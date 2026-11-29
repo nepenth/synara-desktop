@@ -25,7 +25,8 @@ use matrix_sdk_ui::timeline::EventSendState;
 use super::native::{NativeTimelineItem, NativeTimelineReaction};
 use super::view::{TimelineReaction, TimelineReactionSender, TimelineViewDeltaOp, TimelineViewRow};
 
-/// `(target_event_id, sender, key) → annotation event id`.
+/// `(target_event_id, sender, folded key) → annotation event id`. The key is
+/// stored through [`fold_reaction_key`], matching the merged reaction pills.
 pub type AnnotationIdMap = HashMap<(String, String, String), String>;
 
 /// One recovered `m.reaction` annotation.
@@ -35,6 +36,106 @@ pub struct RecoveredAnnotation {
     pub sender: String,
     pub target_event_id: String,
     pub key: String,
+}
+
+/// `key` without U+FE0F (variation selector 16).
+///
+/// Clients disagree on the selector: "❤️" is sent as U+2764 U+FE0F by some
+/// and as bare U+2764 by others (emojibase 18 dropped it from 152 emoji).
+/// Both are the same reaction to a reader, so grouping, own-reaction lookup
+/// and annotation-id recovery compare keys in this folded form. The key
+/// sent to the server is never rewritten.
+pub fn fold_reaction_key(key: &str) -> std::borrow::Cow<'_, str> {
+    if key.contains('\u{FE0F}') {
+        std::borrow::Cow::Owned(key.chars().filter(|ch| *ch != '\u{FE0F}').collect())
+    } else {
+        std::borrow::Cow::Borrowed(key)
+    }
+}
+
+/// Whether two reaction keys differ at most by U+FE0F.
+pub fn same_reaction_key(left: &str, right: &str) -> bool {
+    left == right || fold_reaction_key(left) == fold_reaction_key(right)
+}
+
+/// Groups reaction keys that differ only by U+FE0F, in first-seen order.
+///
+/// Each group is shown under its fully-qualified spelling (the one carrying
+/// U+FE0F) when any sender used it, so the pill does not depend on which
+/// variant arrived first.
+pub fn group_reaction_keys<'a, V: 'a>(
+    reactions: impl IntoIterator<Item = (&'a String, &'a V)>,
+) -> Vec<(&'a str, Vec<&'a V>)> {
+    let mut groups: Vec<(&'a str, Vec<&'a V>)> = Vec::new();
+    let mut index_by_folded: HashMap<std::borrow::Cow<'a, str>, usize> = HashMap::new();
+    for (key, value) in reactions {
+        match index_by_folded.entry(fold_reaction_key(key)) {
+            std::collections::hash_map::Entry::Occupied(slot) => {
+                let group = &mut groups[*slot.get()];
+                if key.len() > group.0.len() {
+                    group.0 = key.as_str();
+                }
+                group.1.push(value);
+            }
+            std::collections::hash_map::Entry::Vacant(slot) => {
+                slot.insert(groups.len());
+                groups.push((key.as_str(), vec![value]));
+            }
+        }
+    }
+    groups
+}
+
+/// The key to toggle when the user asks to toggle `requested`: the spelling
+/// their existing reaction uses, if it differs only by U+FE0F. Toggling the
+/// requested spelling instead would add a second reaction, not remove theirs.
+pub fn own_reaction_key_variant<'a>(
+    own_keys: impl IntoIterator<Item = &'a str>,
+    requested: &str,
+) -> Option<&'a str> {
+    let mut variant = None;
+    for key in own_keys {
+        if key == requested {
+            return Some(key);
+        }
+        if variant.is_none() && same_reaction_key(key, requested) {
+            variant = Some(key);
+        }
+    }
+    variant
+}
+
+/// One sender entry per user for a pill merged from several key spellings.
+/// A user who sent both spellings is counted once; the entry that carries an
+/// annotation id is kept so the reaction stays redactable.
+pub fn merge_reaction_senders<T>(
+    senders: Vec<T>,
+    user_id: impl Fn(&T) -> &str,
+    has_event_id: impl Fn(&T) -> bool,
+) -> Vec<T> {
+    let mut merged: Vec<T> = Vec::with_capacity(senders.len());
+    for sender in senders {
+        match merged
+            .iter_mut()
+            .find(|existing| user_id(existing) == user_id(&sender))
+        {
+            Some(existing) => {
+                if !has_event_id(existing) && has_event_id(&sender) {
+                    *existing = sender;
+                }
+            }
+            None => merged.push(sender),
+        }
+    }
+    merged
+}
+
+fn annotation_id_key(
+    target_event_id: String,
+    sender: String,
+    key: &str,
+) -> (String, String, String) {
+    (target_event_id, sender, fold_reaction_key(key).into_owned())
 }
 
 /// Map 0.19 `ReactionInfo.send_state` onto a public annotation id.
@@ -88,10 +189,10 @@ pub fn fill_sender_event_id(
     if reaction_event_id.is_some() {
         return;
     }
-    if let Some(id) = recovered.get(&(
+    if let Some(id) = recovered.get(&annotation_id_key(
         target_event_id.to_owned(),
         user_id.to_owned(),
-        key.to_owned(),
+        key,
     )) {
         *reaction_event_id = Some(id.clone());
     }
@@ -183,11 +284,7 @@ impl KnownAnnotationIds {
                         self.ids.clear();
                     }
                     self.ids.insert(
-                        (
-                            target.to_owned(),
-                            sender.user_id.clone(),
-                            reaction.key.clone(),
-                        ),
+                        annotation_id_key(target.to_owned(), sender.user_id.clone(), &reaction.key),
                         reaction_event_id.clone(),
                     );
                 }
@@ -351,10 +448,10 @@ pub async fn recover_annotation_ids_in_memory(
             if let Some(annotation) = annotation_from_timeline_event(event) {
                 if targets.contains(&annotation.target_event_id) {
                     recovered.insert(
-                        (
+                        annotation_id_key(
                             annotation.target_event_id,
                             annotation.sender,
-                            annotation.key,
+                            &annotation.key,
                         ),
                         annotation.reaction_event_id,
                     );
@@ -420,10 +517,10 @@ fn extend_recovered_from_events(
     for event in events {
         if let Some(annotation) = annotation_from_timeline_event(&event) {
             recovered.insert(
-                (
+                annotation_id_key(
                     annotation.target_event_id,
                     annotation.sender,
-                    annotation.key,
+                    &annotation.key,
                 ),
                 annotation.reaction_event_id,
             );
@@ -685,5 +782,92 @@ mod tests {
             senders[1].reaction_event_id.as_deref(),
             Some("$bob-reaction:example.org")
         );
+    }
+    #[test]
+    fn reaction_keys_that_differ_only_by_fe0f_form_one_group() {
+        let heart = "\u{2764}".to_owned();
+        let heart_fe0f = "\u{2764}\u{FE0F}".to_owned();
+        let thumbs = "👍".to_owned();
+        let keycap = "1\u{20E3}".to_owned();
+        let keycap_fe0f = "1\u{FE0F}\u{20E3}".to_owned();
+        let reactions = [
+            (&heart, &"bob"),
+            (&thumbs, &"carol"),
+            (&heart_fe0f, &"alice"),
+            (&keycap_fe0f, &"dave"),
+            (&keycap, &"erin"),
+        ];
+
+        assert_eq!(
+            group_reaction_keys(reactions),
+            vec![
+                // Shown with U+FE0F whichever spelling arrived first.
+                (heart_fe0f.as_str(), vec![&"bob", &"alice"]),
+                (thumbs.as_str(), vec![&"carol"]),
+                (keycap_fe0f.as_str(), vec![&"dave", &"erin"]),
+            ]
+        );
+        assert!(same_reaction_key(&heart, &heart_fe0f));
+        assert!(!same_reaction_key(&heart, &thumbs));
+        assert_eq!(fold_reaction_key(&heart_fe0f), heart);
+    }
+
+    #[test]
+    fn toggling_a_merged_pill_targets_the_spelling_this_account_sent() {
+        let heart = "\u{2764}";
+        let heart_fe0f = "\u{2764}\u{FE0F}";
+        // Own reaction is the bare heart; the pill sends the qualified key.
+        assert_eq!(
+            own_reaction_key_variant([heart, "👍"], heart_fe0f),
+            Some(heart)
+        );
+        // An exact own match wins even when both spellings are own.
+        assert_eq!(
+            own_reaction_key_variant([heart, heart_fe0f], heart_fe0f),
+            Some(heart_fe0f)
+        );
+        assert_eq!(own_reaction_key_variant(["👍"], heart_fe0f), None);
+    }
+
+    #[test]
+    fn a_sender_of_both_spellings_is_one_sender_and_keeps_the_annotation_id() {
+        let sender = |user_id: &str, id: Option<&str>| TimelineReactionSender {
+            user_id: user_id.to_owned(),
+            reaction_event_id: id.map(str::to_owned),
+        };
+        let merged = merge_reaction_senders(
+            vec![
+                sender("@alice:example.org", None),
+                sender("@bob:example.org", None),
+                sender("@alice:example.org", Some("$a")),
+            ],
+            |sender| sender.user_id.as_str(),
+            |sender| sender.reaction_event_id.is_some(),
+        );
+        assert_eq!(
+            merged,
+            vec![
+                sender("@alice:example.org", Some("$a")),
+                sender("@bob:example.org", None),
+            ]
+        );
+    }
+
+    #[test]
+    fn annotation_ids_are_found_across_fe0f_spellings() {
+        let mut recovered = AnnotationIdMap::new();
+        recovered.insert(
+            annotation_id_key("$t".to_owned(), "@bob:example.org".to_owned(), "\u{2764}"),
+            "$r".to_owned(),
+        );
+        let mut id = None;
+        fill_sender_event_id(
+            "$t",
+            "\u{2764}\u{FE0F}",
+            "@bob:example.org",
+            &mut id,
+            &recovered,
+        );
+        assert_eq!(id.as_deref(), Some("$r"));
     }
 }

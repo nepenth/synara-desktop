@@ -77,4 +77,19 @@ test('recent emoji moves a used emoji to the front, counts it and drops malforme
   ]);
   const many = Array.from({ length: 120 }, (_, i) => [`e${i}`, 1]);
   assert.equal(nextRecentEmoji(many, 'new').length, 100);
+  // U+2764 U+FE0F stored (emojibase 17), bare U+2764 used (emojibase 18):
+  // one entry, stored spelling kept.
+  assert.deepEqual(
+    nextRecentEmoji(
+      [
+        ['👍', 5],
+        ['\u2764\uFE0F', 2],
+      ],
+      '\u2764'
+    ),
+    [
+      ['\u2764\uFE0F', 3],
+      ['👍', 5],
+    ]
+  );
 });

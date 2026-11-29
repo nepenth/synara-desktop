@@ -34,7 +34,9 @@ use crate::app::agent_questions::{
 };
 use crate::dto::{EventId, LocalEchoState, RoomId, TimelineItemId, UserId};
 
-use super::reactions::project_view_reaction_senders;
+use super::reactions::{
+    group_reaction_keys, merge_reaction_senders, project_view_reaction_senders,
+};
 use super::shield::{project_encryption_shield, TimelineEncryptionShield, STRICT_SHIELDS};
 use super::TimelineMediaRegistry;
 
@@ -1147,14 +1149,27 @@ fn project_reactions(
     content: &matrix_sdk_ui::timeline::MsgLikeContent,
     own_user_id: Option<&RumaUserId>,
 ) -> Vec<TimelineReaction> {
-    content
-        .reactions
-        .iter()
-        .map(|(key, reactions)| TimelineReaction {
-            key: key.clone(),
-            count: reactions.len().try_into().unwrap_or(u32::MAX),
-            own: own_user_id.map(|user_id| reactions.contains_key(user_id)),
-            senders: project_view_reaction_senders(reactions.iter()),
+    // Keys that differ only by U+FE0F ("❤️" and "❤") are one pill.
+    group_reaction_keys(content.reactions.iter())
+        .into_iter()
+        .map(|(key, spellings)| {
+            let senders = merge_reaction_senders(
+                project_view_reaction_senders(
+                    spellings.iter().flat_map(|by_sender| by_sender.iter()),
+                ),
+                |sender| sender.user_id.as_str(),
+                |sender| sender.reaction_event_id.is_some(),
+            );
+            TimelineReaction {
+                key: key.to_owned(),
+                count: senders.len().try_into().unwrap_or(u32::MAX),
+                own: own_user_id.map(|user_id| {
+                    spellings
+                        .iter()
+                        .any(|by_sender| by_sender.contains_key(user_id))
+                }),
+                senders,
+            }
         })
         .collect()
 }

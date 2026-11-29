@@ -80,7 +80,8 @@ use super::{
     project_timeline_item_with_media,
     reactions::{
         enrich_native_items, enrich_native_reactions, enrich_view_delta_ops, enrich_view_rows,
-        reaction_event_id_from_send_state, KnownAnnotationIds,
+        group_reaction_keys, merge_reaction_senders, own_reaction_key_variant,
+        reaction_event_id_from_send_state, same_reaction_key, KnownAnnotationIds,
     },
     reply_draft_readback, should_attach_formatted_body, snapshot_pinned_events,
     ComposerDraftRegistry, NativeAgentApprovalDecisionRequest, NativeAgentApprovalDecisionResult,
@@ -809,7 +810,7 @@ fn approval_reaction_readback(
 ) -> NativeTimelineReaction {
     let mut readback = existing
         .iter()
-        .find(|reaction| reaction.key == reaction_key)
+        .find(|reaction| same_reaction_key(&reaction.key, reaction_key))
         .cloned()
         .unwrap_or_else(|| NativeTimelineReaction {
             key: reaction_key.to_owned(),
@@ -4521,8 +4522,31 @@ async fn toggle_reaction_in(
     validate_reaction_key(key)?;
     slots.live(client, &room_id).await?;
     let timeline = reaction_timeline(slots, &room_id, &target_event_id).await?;
+    // A merged pill may show "❤️" while this account's reaction was sent as
+    // "❤" (or the reverse). Toggle the spelling that exists, or the SDK would
+    // add a second reaction instead of removing the first.
+    let own_spelling = match (
+        client.user_id(),
+        timeline.item_by_event_id(&target_event_id).await,
+    ) {
+        (Some(own_user_id), Some(item)) => item.content().reactions().and_then(|reactions| {
+            own_reaction_key_variant(
+                reactions
+                    .iter()
+                    .filter(|(_, by_sender)| by_sender.contains_key(own_user_id))
+                    .map(|(key, _)| key.as_str()),
+                key,
+            )
+            .map(str::to_owned)
+        }),
+        _ => None,
+    };
+    let toggled_key = own_spelling.as_deref().unwrap_or(key);
     let added = timeline
-        .toggle_reaction(&TimelineEventItemId::EventId(target_event_id.clone()), key)
+        .toggle_reaction(
+            &TimelineEventItemId::EventId(target_event_id.clone()),
+            toggled_key,
+        )
         .await
         .map_err(|_| "v-send.2-reaction-toggle-failed")?;
     let readback = reaction_readback(slots, client, &room_id, &target_event_id, key, false).await?;
@@ -4677,7 +4701,7 @@ async fn reaction_readback(
     let mut reaction = project_item(&raw, client.user_id()).and_then(|item| {
         item.reactions
             .into_iter()
-            .find(|reaction| reaction.key == key)
+            .find(|reaction| same_reaction_key(&reaction.key, key))
     });
     if let Some(reaction) = reaction.as_mut() {
         enrich_native_reactions(
@@ -5818,16 +5842,19 @@ fn project_reactions(
     content: &SdkTimelineItemContent,
     local_user: Option<&matrix_sdk::ruma::UserId>,
 ) -> Vec<NativeTimelineReaction> {
-    content
-        .reactions()
-        .into_iter()
-        .flat_map(|reactions| reactions.iter())
-        .map(|(key, by_sender)| NativeTimelineReaction {
-            key: key.clone(),
-            count: by_sender.len().try_into().unwrap_or(u32::MAX),
-            me: local_user.is_some_and(|user_id| by_sender.contains_key(user_id)),
-            senders: by_sender
+    // Keys that differ only by U+FE0F ("❤️" and "❤") are one reaction.
+    group_reaction_keys(
+        content
+            .reactions()
+            .into_iter()
+            .flat_map(|reactions| reactions.iter()),
+    )
+    .into_iter()
+    .map(|(key, spellings)| {
+        let senders = merge_reaction_senders(
+            spellings
                 .iter()
+                .flat_map(|by_sender| by_sender.iter())
                 .map(|(user_id, info)| NativeTimelineReactionSender {
                     user_id: user_id.to_string(),
                     // 0.19 dropped ReactionStatus. Local echoes that have been
@@ -5836,8 +5863,21 @@ fn project_reactions(
                     reaction_event_id: reaction_event_id_from_send_state(&info.send_state),
                 })
                 .collect(),
-        })
-        .collect()
+            |sender| sender.user_id.as_str(),
+            |sender| sender.reaction_event_id.is_some(),
+        );
+        NativeTimelineReaction {
+            key: key.to_owned(),
+            count: senders.len().try_into().unwrap_or(u32::MAX),
+            me: local_user.is_some_and(|user_id| {
+                spellings
+                    .iter()
+                    .any(|by_sender| by_sender.contains_key(user_id))
+            }),
+            senders,
+        }
+    })
+    .collect()
 }
 
 fn decryption_state(content: &SdkTimelineItemContent) -> Option<NativeDecryptionState> {
