@@ -67,7 +67,10 @@ test('a link whose text is a different web address names its real host', () => {
   ]) {
     assert.equal(nativeLinkHostMismatch(shown, 'https://evil.example/x'), 'evil.example', shown);
   }
-  assert.equal(nativeLinkHostMismatch('https://example.org:443/a', 'https://example.org/b'), undefined);
+  assert.equal(
+    nativeLinkHostMismatch('https://example.org:443/a', 'https://example.org/b'),
+    undefined
+  );
   assert.equal(nativeLinkHostMismatch('example.org.', 'https://example.org/b'), undefined);
   assert.equal(nativeLinkHostMismatch('e.g. this', 'https://evil.example'), undefined);
   assert.equal(nativeLinkHostMismatch('version 1.2.3', 'https://evil.example'), undefined);

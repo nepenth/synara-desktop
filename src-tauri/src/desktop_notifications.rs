@@ -2037,7 +2037,10 @@ mod tests {
         );
         // A server that shows the body verbatim gets it verbatim.
         assert_eq!(linux_notification_body(body, false), body);
-        assert_eq!(linux_notification_body("1 < 2 && 3 > 2", true), "1 &lt; 2 &amp;&amp; 3 &gt; 2");
+        assert_eq!(
+            linux_notification_body("1 < 2 && 3 > 2", true),
+            "1 &lt; 2 &amp;&amp; 3 &gt; 2"
+        );
         // The delivery path goes through it.
         let source = include_str!("desktop_notifications.rs");
         assert!(source.contains("notification.body(&linux_notification_body("));

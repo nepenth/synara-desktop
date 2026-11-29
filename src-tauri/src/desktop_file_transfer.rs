@@ -1158,7 +1158,10 @@ mod tests {
             sanitize_download_filename("invoice\u{202E}fdp.exe"),
             "invoice_fdp.exe"
         );
-        assert_eq!(sanitize_download_filename("a\u{2066}b\u{2069}.txt"), "a_b_.txt");
+        assert_eq!(
+            sanitize_download_filename("a\u{2066}b\u{2069}.txt"),
+            "a_b_.txt"
+        );
         // Windows device names and a cut that ends on a dot or space.
         assert_eq!(sanitize_download_filename("NUL"), "_NUL");
         assert_eq!(sanitize_download_filename("com1.txt"), "_com1.txt");
