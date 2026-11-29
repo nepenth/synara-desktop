@@ -736,6 +736,43 @@ fn linux_server_supports_actions() -> bool {
     })
 }
 
+/// Whether the notification server renders the body as markup (`<b>`, `<a>`,
+/// `<img>`): Plasma, dunst, mako and GNOME Shell say so. An unreachable
+/// server is treated as rendering markup, the safe side for remote text.
+#[cfg(target_os = "linux")]
+fn linux_server_renders_body_markup() -> bool {
+    static RENDERS_MARKUP: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *RENDERS_MARKUP.get_or_init(|| {
+        notify_rust::get_capabilities()
+            .map(|capabilities| {
+                capabilities
+                    .iter()
+                    .any(|capability| capability == "body-markup")
+            })
+            .unwrap_or(true)
+    })
+}
+
+/// The body as the notification server should receive it. The body is text
+/// a remote sender wrote; a server that renders markup would otherwise show
+/// their `<a href>` as a link and their `<b>`/`<img>` as formatting.
+#[cfg(any(target_os = "linux", test))]
+fn linux_notification_body(body: &str, server_renders_markup: bool) -> String {
+    if !server_renders_markup {
+        return body.to_owned();
+    }
+    let mut escaped = String::with_capacity(body.len());
+    for character in body.chars() {
+        match character {
+            '&' => escaped.push_str("&amp;"),
+            '<' => escaped.push_str("&lt;"),
+            '>' => escaped.push_str("&gt;"),
+            other => escaped.push(other),
+        }
+    }
+    escaped
+}
+
 /// The freedesktop sound for a notification that may sound. Daemons that
 /// honour `sound-name` (GNOME Shell, Plasma) play it under the desktop's
 /// own Do Not Disturb rules.
@@ -782,7 +819,10 @@ fn show_notification_with_route_click_handler<R: Runtime>(
     let mut notification = Notification::new();
     notification.summary(title);
     if let Some(body) = body.as_deref() {
-        notification.body(body);
+        notification.body(&linux_notification_body(
+            body,
+            linux_server_renders_body_markup(),
+        ));
     }
     notification.auto_icon();
     match linux_notification_sound_name(notification_payload_sound) {
@@ -1986,6 +2026,21 @@ mod tests {
         let macos = include_str!("desktop_notifications_macos.rs");
         assert!(!macos.contains("let _ = navigate_notification_route"));
         assert!(!macos.contains("let _ = emit_notification_action"));
+    }
+
+    #[test]
+    fn linux_body_markup_from_a_sender_is_shown_as_text() {
+        let body = r#"<a href="https://evil.example">Update now</a> & <img src="file:///x">"#;
+        assert_eq!(
+            linux_notification_body(body, true),
+            "&lt;a href=\"https://evil.example\"&gt;Update now&lt;/a&gt; &amp; &lt;img src=\"file:///x\"&gt;"
+        );
+        // A server that shows the body verbatim gets it verbatim.
+        assert_eq!(linux_notification_body(body, false), body);
+        assert_eq!(linux_notification_body("1 < 2 && 3 > 2", true), "1 &lt; 2 &amp;&amp; 3 &gt; 2");
+        // The delivery path goes through it.
+        let source = include_str!("desktop_notifications.rs");
+        assert!(source.contains("notification.body(&linux_notification_body("));
     }
 
     #[test]
