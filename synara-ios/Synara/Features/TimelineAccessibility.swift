@@ -86,7 +86,9 @@ extension TimelineRowAccessibility {
         }
         if canToggle {
             // Existing reactions first, then quick reactions not already shown.
-            let keys = reactions.keys.sorted() + quickReactions.filter { reactions[$0] == nil }
+            let shown = Set(reactions.keys.map(ReactionKey.folded))
+            let keys = reactions.keys.sorted()
+                + quickReactions.filter { shown.contains(ReactionKey.folded($0)) == false }
             for key in keys {
                 actions.append(.toggleReaction(key: key, isOwn: ownReactions.contains(key)))
             }
