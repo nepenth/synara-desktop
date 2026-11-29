@@ -51,6 +51,29 @@ test('a link whose text is a different web address names its real host', () => {
     undefined
   );
   assert.equal(nativeLinkHostMismatch('the docs', 'https://evil.example'), undefined);
+  // A port, query, fragment, trailing dot, trailing words, another script or
+  // an invisible character does not hide the mismatch.
+  for (const shown of [
+    'https://bank.example:443/login',
+    'https://bank.example?x=1',
+    'https://bank.example#a',
+    'bank.example:443',
+    'bank.example.',
+    'bank.example?x=1',
+    'https://bank.example/login now',
+    'https://bank\u200B.example',
+    'bank\u202E.example',
+    'b\u00FCcher.example',
+  ]) {
+    assert.equal(nativeLinkHostMismatch(shown, 'https://evil.example/x'), 'evil.example', shown);
+  }
+  assert.equal(
+    nativeLinkHostMismatch('https://example.org:443/a', 'https://example.org/b'),
+    undefined
+  );
+  assert.equal(nativeLinkHostMismatch('example.org.', 'https://example.org/b'), undefined);
+  assert.equal(nativeLinkHostMismatch('e.g. this', 'https://evil.example'), undefined);
+  assert.equal(nativeLinkHostMismatch('version 1.2.3', 'https://evil.example'), undefined);
   assert.equal(nativeLinkHostMismatch('mail me', 'mailto:a@example.org'), undefined);
 });
 

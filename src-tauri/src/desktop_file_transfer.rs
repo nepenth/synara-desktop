@@ -12,6 +12,26 @@ pub(crate) const DESKTOP_FILE_IPC_CHUNK_SIZE: usize = 1024 * 1024;
 pub(crate) const MAX_SAVE_FILE_BYTES: u64 = 300 * 1024 * 1024;
 const MAX_ACTIVE_SAVE_TOTAL_BYTES: u64 = 512 * 1024 * 1024;
 
+/// Characters that reorder the text around them. A sender's
+/// `invoice\u{202E}fdp.exe` would otherwise be listed as `invoiceexe.pdf`.
+fn is_bidi_control(ch: char) -> bool {
+    matches!(ch, '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+}
+
+/// Names Windows resolves to a device whatever their extension.
+fn is_windows_device_name(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or("").trim_end();
+    let stem = stem.to_ascii_uppercase();
+    matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || (stem.len() == 4
+            && (stem.starts_with("COM") || stem.starts_with("LPT"))
+            && stem.ends_with(|ch: char| ch.is_ascii_digit() && ch != '0'))
+}
+
+fn trim_download_filename(name: &str) -> &str {
+    name.trim().trim_matches('.').trim()
+}
+
 pub(crate) fn sanitize_download_filename(filename: &str) -> String {
     let safe_name = Path::new(filename)
         .file_name()
@@ -19,7 +39,9 @@ pub(crate) fn sanitize_download_filename(filename: &str) -> String {
         .unwrap_or("download")
         .chars()
         .map(|ch| {
-            if ch.is_control() || matches!(ch, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')
+            if ch.is_control()
+                || is_bidi_control(ch)
+                || matches!(ch, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')
             {
                 '_'
             } else {
@@ -28,11 +50,18 @@ pub(crate) fn sanitize_download_filename(filename: &str) -> String {
         })
         .collect::<String>();
 
-    let trimmed = safe_name.trim().trim_matches('.').trim();
+    // Trim again after the cut, which can end on a space or a dot.
+    let cut = trim_download_filename(&safe_name)
+        .chars()
+        .take(180)
+        .collect::<String>();
+    let trimmed = trim_download_filename(&cut);
     if trimmed.is_empty() {
         "download".to_owned()
+    } else if is_windows_device_name(trimmed) {
+        format!("_{trimmed}")
     } else {
-        trimmed.chars().take(180).collect()
+        trimmed.to_owned()
     }
 }
 
@@ -1124,6 +1153,26 @@ mod tests {
         assert_eq!(sanitize_download_filename("bad:name?.txt"), "bad_name_.txt");
         assert_eq!(sanitize_download_filename("..."), "download");
         assert_eq!(sanitize_download_filename("  report.pdf  "), "report.pdf");
+        // Bidi controls cannot disguise the extension.
+        assert_eq!(
+            sanitize_download_filename("invoice\u{202E}fdp.exe"),
+            "invoice_fdp.exe"
+        );
+        assert_eq!(
+            sanitize_download_filename("a\u{2066}b\u{2069}.txt"),
+            "a_b_.txt"
+        );
+        // Windows device names and a cut that ends on a dot or space.
+        assert_eq!(sanitize_download_filename("NUL"), "_NUL");
+        assert_eq!(sanitize_download_filename("com1.txt"), "_com1.txt");
+        assert_eq!(sanitize_download_filename("console.txt"), "console.txt");
+        let long = format!("{} .tail", "a".repeat(179));
+        assert_eq!(sanitize_download_filename(&long), "a".repeat(179));
+        // Sanitising is stable, which `desktop_reveal_download` relies on.
+        for name in ["invoice\u{202E}fdp.exe", "NUL", long.as_str(), "..."] {
+            let once = sanitize_download_filename(name);
+            assert_eq!(sanitize_download_filename(&once), once);
+        }
     }
 
     #[test]

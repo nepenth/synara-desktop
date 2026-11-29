@@ -121,6 +121,11 @@ fn is_public_ipv6(ip: Ipv6Addr) -> bool {
     if s[..5] == [0; 5] && (s[5] == 0xffff || s[5] == 0) {
         return s[5] == 0xffff && is_public_ipv4(embedded_ipv4(ip, 6));
     }
+    // IPv4-translated ::ffff:0:a.b.c.d (SIIT) reaches the embedded IPv4
+    // address through a translator.
+    if s[..4] == [0; 4] && s[4] == 0xffff && s[5] == 0 {
+        return is_public_ipv4(embedded_ipv4(ip, 6));
+    }
     // NAT64 64:ff9b::/96 reaches the embedded IPv4 address.
     if s[..6] == [0x64, 0xff9b, 0, 0, 0, 0] {
         return is_public_ipv4(embedded_ipv4(ip, 6));
