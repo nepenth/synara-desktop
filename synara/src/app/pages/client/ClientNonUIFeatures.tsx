@@ -192,7 +192,11 @@ function TrayDoNotDisturbSync() {
 }
 
 function PlatformBadgeAndTrayUpdater() {
+  // The totals, not the presentation object: every snapshot carries a fresh
+  // one, and the badge and tray calls below only need to run when a count changes.
   const { presentation } = useNativeRoomListSnapshot();
+  const highlightTotal = presentation.highlightTotal;
+  const unreadTotal = presentation.unreadTotal;
   const { pendingCount: agentApprovalCount } = useApprovalInboxSummary();
   const invites = useAtomValue(allInvitesAtom);
   const laterContent = useAtomValue(laterContentAtom);
@@ -203,8 +207,8 @@ function PlatformBadgeAndTrayUpdater() {
       (item) => !item.completedAt
     ).length;
     const summary = getPlatformNotificationSummary({
-      highlightTotal: presentation.highlightTotal,
-      unreadTotal: presentation.unreadTotal,
+      highlightTotal,
+      unreadTotal,
       laterActiveCount: activeLaterCount,
       inviteCount: invites.length,
       agentApprovalCount,
@@ -222,7 +226,14 @@ function PlatformBadgeAndTrayUpdater() {
         inviteCount: invites.length,
       }).catch(() => undefined);
     }
-  }, [invites.length, laterContent, presentation, showNotifications, agentApprovalCount]);
+  }, [
+    invites.length,
+    laterContent,
+    highlightTotal,
+    unreadTotal,
+    showNotifications,
+    agentApprovalCount,
+  ]);
 
   return null;
 }
