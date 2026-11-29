@@ -45,7 +45,10 @@ const hostOf = (value: string): string | undefined => {
   try {
     const url = new URL(value);
     return url.protocol === 'http:' || url.protocol === 'https:'
-      ? url.hostname.toLowerCase().replace(/^www\./, '')
+      ? url.hostname
+          .toLowerCase()
+          .replace(/\.$/, '')
+          .replace(/^www\./, '')
       : undefined;
   } catch {
     return undefined;
@@ -55,7 +58,23 @@ const hostOf = (value: string): string | undefined => {
 /** Links the desktop opener handles: web and mail (and matrix.to, which is https). */
 export const isNativeOpenableHref = (href: string): boolean => /^(https?|mailto):/i.test(href);
 
-const LOOKS_LIKE_URL = /^(https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}(\/\S*)?$/i;
+/** Zero-width and direction marks, which hide inside a look-alike address. */
+const INVISIBLE_CHARACTERS = /[\u00AD\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g;
+
+const HAS_WEB_SCHEME = /^https?:\/\//i;
+
+/** A bare host (any script), with an optional port, path, query or fragment. */
+const LOOKS_LIKE_BARE_ADDRESS =
+  /^([\p{L}\p{N}-]+\.)+(\p{L}{2,}|xn--[a-z0-9-]+)\.?(:\d+)?([/?#]\S*)?$/iu;
+
+/** The host the visible text claims to lead to, when it reads as a web address. */
+const shownHostOf = (text: string): string | undefined => {
+  const shown = text.replace(INVISIBLE_CHARACTERS, '').trim();
+  // With a scheme, the address ends at the first space: words after it
+  // ("https://bank.example now") do not make it less of an address.
+  if (HAS_WEB_SCHEME.test(shown)) return hostOf(shown.split(/\s/, 1)[0]);
+  return LOOKS_LIKE_BARE_ADDRESS.test(shown) ? hostOf(`https://${shown}`) : undefined;
+};
 
 /**
  * The real destination host when a link's visible text is itself a web
@@ -65,9 +84,7 @@ const LOOKS_LIKE_URL = /^(https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}(\/\S*)?$/i;
 export const nativeLinkHostMismatch = (text: string, href: string): string | undefined => {
   const destination = hostOf(href);
   if (!destination) return undefined;
-  const shown = text.trim();
-  if (!LOOKS_LIKE_URL.test(shown)) return undefined;
-  const shownHost = hostOf(/^https?:\/\//i.test(shown) ? shown : `https://${shown}`);
+  const shownHost = shownHostOf(text);
   if (!shownHost || shownHost === destination) return undefined;
   return destination;
 };
