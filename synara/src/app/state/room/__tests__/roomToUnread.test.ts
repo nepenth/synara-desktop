@@ -7,7 +7,11 @@ import {
   parseRoomListPresentation,
   unreadFromPresentation,
 } from '../../room-list/roomListPresentation';
-import { roomToUnreadFromPresentation, unreadInfosFromPresentation } from '../roomToUnread';
+import {
+  roomToUnreadFromPresentation,
+  sameRoomToUnread,
+  unreadInfosFromPresentation,
+} from '../roomToUnread';
 
 // Which rooms need attention, and how much, is decided by Core and tested in
 // Rust (`room_list::presentation`). These tests cover the renderer readers.
@@ -99,4 +103,36 @@ test('ordering keeps ids Core did not list at the end in their original order', 
     '!x',
     '!y',
   ]);
+});
+
+test('a re-parsed presentation with the same unread rows equals the published map', () => {
+  const published = roomToUnreadFromPresentation(presentation);
+  const reparsed = roomToUnreadFromPresentation(JSON.parse(JSON.stringify(presentation)));
+  assert.notEqual(published, reparsed);
+  assert.equal(sameRoomToUnread(published, reparsed), true);
+  assert.equal(sameRoomToUnread(published, published), true);
+});
+
+test('any unread difference makes the maps differ', () => {
+  const published = roomToUnreadFromPresentation(presentation);
+  const withRows = (unread: RoomListPresentation['unread']) =>
+    roomToUnreadFromPresentation({ ...presentation, unread });
+  const [a, b, space] = presentation.unread;
+  // A count, a highlight, a missing room, an extra room, the order, a rollup source.
+  assert.equal(sameRoomToUnread(published, withRows([{ ...a, total: 3 }, b, space])), false);
+  assert.equal(sameRoomToUnread(published, withRows([a, { ...b, highlight: 1 }, space])), false);
+  assert.equal(sameRoomToUnread(published, withRows([a, space])), false);
+  assert.equal(
+    sameRoomToUnread(
+      published,
+      withRows([a, b, space, { roomId: '!c:example.org', highlight: 0, total: 1 }])
+    ),
+    false
+  );
+  assert.equal(sameRoomToUnread(published, withRows([b, a, space])), false);
+  assert.equal(
+    sameRoomToUnread(published, withRows([a, b, { ...space, fromRoomIds: ['!a:example.org'] }])),
+    false
+  );
+  assert.equal(sameRoomToUnread(published, new Map()), false);
 });

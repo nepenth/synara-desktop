@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## [3.5.3] - 2026-11-29
+
+- Reactions (desktop and iOS): reaction keys that differ only by the variation selector U+FE0F are one pill, toggling removes the spelling this account sent, and recent emoji match folded. iOS quick reactions and VoiceOver actions follow the same rule.
+- Links (desktop): the real-host hint now also appears when the link text shows another address with a port, query, fragment, trailing dot, hidden or bidi characters, a non-ASCII host, ideographic full stops, an address inside a sentence, or an address that does not parse.
+- Saved attachments (desktop): bidi controls, zero-width characters and line separators in a file name are replaced, Windows device names are prefixed, and the length cut no longer ends on a dot or space.
+- Notifications (Linux): the message body is escaped for notification servers that render markup.
+- Link previews: IPv4-translated IPv6 addresses of private hosts are refused.
+- Room list (desktop): published snapshots keep unchanged room summaries, orders and presentation parts; the unread map, badge and tray update only when a count changes; the rank map is built once per order.
+
 ## [3.5.2] - 2026-11-24
 
 - Link previews (desktop and iOS): a message that mentions someone could show a preview card for that person's homeserver ("Synapse is running"). The mention's plain body spells the user ID out, and link detection took the server name of `@puck:example.org` as a web address when the formatted body had no link to preview. A server name that directly follows a Matrix ID's sigil and localpart (`@name:`, `#room:`, `!id:`, `$event:`, `+group:`) is no longer a link, so it is not previewed and not tappable in plain text either.

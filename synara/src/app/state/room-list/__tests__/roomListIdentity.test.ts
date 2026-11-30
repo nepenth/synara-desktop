@@ -7,8 +7,9 @@ import {
   parseNativeRoomListSnapshotReply,
   sameNativeRoomListSnapshot,
   sameStringList,
+  shareNativeRoomListSnapshot,
 } from '../roomList';
-import { EMPTY_ROOM_LIST_PRESENTATION } from '../roomListPresentation';
+import { EMPTY_ROOM_LIST_PRESENTATION, roomRankByOrder } from '../roomListPresentation';
 
 const room = (overrides: Partial<RoomSummary> & Pick<RoomSummary, 'roomId'>): RoomSummary =>
   ({
@@ -141,4 +142,85 @@ test('room list refresh probes with the held revision and skips work when unchan
   );
   assert.match(source, /latestNativeRoomListSnapshot,\s*latestNativeRoomListRevision,/);
   assert.match(source, /latestNativeRoomListRevision = reply\.revision;/);
+});
+
+test('a published snapshot keeps the previous objects for everything that did not change', () => {
+  const presentation = {
+    ...EMPTY_ROOM_LIST_PRESENTATION,
+    recentOrder: ['!a', '!b', '!c'],
+    nameOrder: ['!a', '!b', '!c'],
+    favoriteRoomIds: ['!c'],
+    unread: [{ roomId: '!a', highlight: 0, total: 1 }],
+  };
+  const previous = {
+    sessionGeneration: 3,
+    orderedRoomIds: ['!a', '!b', '!c'],
+    rooms: [
+      room({ roomId: '!a', name: 'A', unreadCount: 1 }),
+      room({ roomId: '!b', name: 'B', heroes: [{ userId: '@h:example.org', inCall: false }] }),
+      room({ roomId: '!c', name: 'C' }),
+    ],
+    presentation,
+  };
+  // What Core sends after one message in !b: all-new objects, !b moved first.
+  const reparsed: typeof previous = JSON.parse(JSON.stringify(previous));
+  const next = {
+    ...reparsed,
+    orderedRoomIds: ['!b', '!a', '!c'],
+    rooms: [
+      { ...reparsed.rooms[1], lastMessagePreview: 'hello' },
+      reparsed.rooms[0],
+      reparsed.rooms[2],
+    ],
+    presentation: { ...reparsed.presentation, recentOrder: ['!b', '!a', '!c'] },
+  };
+  const shared = shareNativeRoomListSnapshot(previous, next);
+
+  // Same values as Core sent.
+  assert.deepEqual(shared, next);
+  // Unchanged rooms keep their object, wherever they moved; the changed one is new.
+  assert.equal(shared.rooms[1], previous.rooms[0]);
+  assert.equal(shared.rooms[2], previous.rooms[2]);
+  assert.equal(shared.rooms[0], next.rooms[0]);
+  // Unchanged presentation parts keep theirs; the changed order is new.
+  assert.equal(shared.presentation.nameOrder, presentation.nameOrder);
+  assert.equal(shared.presentation.favoriteRoomIds, presentation.favoriteRoomIds);
+  assert.equal(shared.presentation.unread, presentation.unread);
+  assert.equal(shared.presentation.folders, presentation.folders);
+  assert.equal(shared.presentation.recentOrder, next.presentation.recentOrder);
+  assert.notEqual(shared.presentation, presentation);
+});
+
+test('a snapshot that only changes one room keeps the lists and the whole presentation', () => {
+  const previous = {
+    sessionGeneration: 3,
+    orderedRoomIds: ['!a', '!b'],
+    rooms: [room({ roomId: '!a', name: 'A' }), room({ roomId: '!b', name: 'B' })],
+    presentation: { ...EMPTY_ROOM_LIST_PRESENTATION, recentOrder: ['!a', '!b'] },
+  };
+  const next: typeof previous = JSON.parse(JSON.stringify(previous));
+  next.rooms[0] = { ...next.rooms[0], lastMessagePreview: 'edited' };
+  const shared = shareNativeRoomListSnapshot(previous, next);
+  assert.deepEqual(shared, next);
+  assert.equal(shared.presentation, previous.presentation);
+  assert.equal(shared.orderedRoomIds, previous.orderedRoomIds);
+  assert.equal(shared.rooms[1], previous.rooms[1]);
+  assert.notEqual(shared.rooms, previous.rooms);
+
+  // Nothing is shared with another session's snapshot.
+  const other = { ...next, sessionGeneration: 4 };
+  assert.equal(shareNativeRoomListSnapshot(previous, other), other);
+});
+
+test('one rank map serves every section sorted by the same order', () => {
+  const order = ['!b', '!a'];
+  assert.equal(roomRankByOrder(order), roomRankByOrder(order));
+  assert.notEqual(roomRankByOrder(order), roomRankByOrder([...order]));
+  assert.deepEqual(
+    [...roomRankByOrder(order)],
+    [
+      ['!b', 0],
+      ['!a', 1],
+    ]
+  );
 });

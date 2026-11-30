@@ -114,6 +114,57 @@ export const sameNativeRoomListSnapshot = (
   return left.rooms.every((room, index) => sameRoomSummary(room, right.rooms[index]));
 };
 
+const sameJson = (left: unknown, right: unknown): boolean =>
+  left === right || JSON.stringify(left) === JSON.stringify(right);
+
+/**
+ * `next`, with every part that is deeply equal to its counterpart in
+ * `previous` replaced by the previous object: each room summary (matched by
+ * room id), the id lists, and the presentation or its parts. A reader sees the
+ * same values either way; only identities are kept, so one room's change does
+ * not give every other room, or an unchanged order, a new identity.
+ */
+export const shareNativeRoomListSnapshot = (
+  previous: NativeRoomListSnapshot,
+  next: NativeRoomListSnapshot
+): NativeRoomListSnapshot => {
+  if (previous === next || previous.sessionGeneration !== next.sessionGeneration) return next;
+  const previousRooms = new Map(previous.rooms.map((room) => [room.roomId, room]));
+  const rooms = next.rooms.map((room) => {
+    const held = previousRooms.get(room.roomId);
+    // The field compare is the cheap filter; identity is kept only on a full match.
+    return held && sameRoomSummary(held, room) && sameJson(held, room) ? held : room;
+  });
+  const before = previous.presentation;
+  const after = next.presentation;
+  const shared: RoomListPresentation = {
+    ...after,
+    recentOrder: sameStringList(before.recentOrder, after.recentOrder)
+      ? before.recentOrder
+      : after.recentOrder,
+    nameOrder: sameStringList(before.nameOrder, after.nameOrder)
+      ? before.nameOrder
+      : after.nameOrder,
+    favoriteRoomIds: sameStringList(before.favoriteRoomIds, after.favoriteRoomIds)
+      ? before.favoriteRoomIds
+      : after.favoriteRoomIds,
+    unread: sameJson(before.unread, after.unread) ? before.unread : after.unread,
+    folders: sameJson(before.folders, after.folders) ? before.folders : after.folders,
+  };
+  return {
+    ...next,
+    orderedRoomIds: sameStringList(previous.orderedRoomIds, next.orderedRoomIds)
+      ? previous.orderedRoomIds
+      : next.orderedRoomIds,
+    rooms:
+      rooms.every((room, index) => room === previous.rooms[index]) &&
+      rooms.length === previous.rooms.length
+        ? previous.rooms
+        : rooms,
+    presentation: sameJson(before, after) ? before : shared,
+  };
+};
+
 /** Written only by `useBindAllRoomsAtom`; exported for tests. */
 export const nativeRoomListSnapshotAtom = atom<NativeRoomListSnapshot>(emptyRoomListSnapshot);
 let latestNativeRoomListSnapshot = emptyRoomListSnapshot;
@@ -369,8 +420,12 @@ export const useBindAllRoomsAtom = (
             setLoaded(true);
             return;
           }
-          const { snapshot } = reply;
-          if (snapshot.sessionGeneration !== session.sessionGeneration) return;
+          if (reply.snapshot.sessionGeneration !== session.sessionGeneration) return;
+          // Unchanged rooms and orders keep the objects already published.
+          const snapshot = shareNativeRoomListSnapshot(
+            latestNativeRoomListSnapshot,
+            reply.snapshot
+          );
           loadedSessionGeneration = snapshot.sessionGeneration;
           setLoaded(true);
           latestNativeRoomListRevision = reply.revision;

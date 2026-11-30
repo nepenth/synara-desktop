@@ -1,0 +1,10 @@
+{
+  "version": "3.5.3",
+  "headline": "Safer links and downloads, one pill per reaction",
+  "items": [
+    { "text": "The same emoji sent by different apps now shows as one reaction, not two.", "platforms": ["desktop", "ios"] },
+    { "text": "A link whose text shows a different address than it opens now names the real site in more disguised cases.", "platforms": ["desktop"] },
+    { "text": "A saved attachment can no longer hide its real file type with invisible characters in its name.", "platforms": ["desktop"] },
+    { "text": "The room list does less work when a message arrives.", "platforms": ["desktop"] }
+  ]
+}

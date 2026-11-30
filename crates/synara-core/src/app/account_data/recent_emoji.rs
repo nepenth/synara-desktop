@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value as JsonValue};
 
 use super::RawAccountDataError;
+use crate::app::timeline::reactions::same_reaction_key;
 
 pub const RECENT_EMOJI_EVENT_TYPE: &str = "io.element.recent_emoji";
 pub const MAX_RECENT_EMOJI: usize = 100;
@@ -76,7 +77,13 @@ pub fn record_recent_emoji(
         return Err(RawAccountDataError::InvalidContent);
     }
     let mut entries = recent_emoji_entries(content.as_ref());
-    let entry = match entries.iter().position(|entry| entry.emoji == emoji) {
+    // "❤️" and "❤" are one emoji: emojibase 18 writes 152 emoji without
+    // U+FE0F, and a list holding both spellings would count them apart. The
+    // stored spelling is kept so other clients still recognize the entry.
+    let entry = match entries
+        .iter()
+        .position(|entry| same_reaction_key(&entry.emoji, emoji))
+    {
         Some(index) => {
             let mut entry = entries.remove(index);
             entry.count = entry.count.saturating_add(1);
@@ -151,6 +158,18 @@ mod tests {
             entries.last().unwrap().emoji,
             "e98",
             "the oldest entry drops off"
+        );
+    }
+
+    #[test]
+    fn a_use_without_the_variation_selector_counts_on_the_stored_entry() {
+        // U+2764 U+FE0F stored (emojibase 17); U+2764 recorded (emojibase 18).
+        let content = json!({ "recent_emoji": [["👍", 5], ["\u{2764}\u{FE0F}", 2]] });
+        let next = record_recent_emoji(Some(content), "\u{2764}").unwrap();
+        assert_eq!(
+            next,
+            json!({ "recent_emoji": [["\u{2764}\u{FE0F}", 3], ["👍", 5]] }),
+            "one entry, stored spelling kept"
         );
     }
 

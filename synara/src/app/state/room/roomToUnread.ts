@@ -48,6 +48,22 @@ export const roomToUnreadFromPresentation = (presentation: RoomListPresentation)
   new Map(presentation.unread.map((row) => [row.roomId, attentionToUnread(row)]));
 
 /**
+ * Same rooms in the same order with equal unread. Lets the binder keep the
+ * published map, so whole-map readers do not re-render on a snapshot that
+ * changed no unread row.
+ */
+export const sameRoomToUnread = (left: RoomToUnread, right: RoomToUnread): boolean => {
+  if (left === right) return true;
+  if (left.size !== right.size) return false;
+  const rightEntries = right.entries();
+  for (const [roomId, unread] of left) {
+    const entry = rightEntries.next().value;
+    if (!entry || entry[0] !== roomId || !unreadEqual(unread, entry[1])) return false;
+  }
+  return true;
+};
+
+/**
  * Drive list/nav/platform unread badges from the native room-list snapshot.
  * Core computes per-room attention and the space parent rollup.
  */
@@ -56,6 +72,8 @@ export const useBindRoomToUnreadAtom = () => {
   const snapshot = useNativeRoomListSnapshot();
 
   useEffect(() => {
-    setRoomToUnread(roomToUnreadFromPresentation(snapshot.presentation));
+    const next = roomToUnreadFromPresentation(snapshot.presentation);
+    // Every snapshot carries a fresh presentation; most change no unread row.
+    setRoomToUnread((previous) => (sameRoomToUnread(previous, next) ? previous : next));
   }, [setRoomToUnread, snapshot.presentation]);
 };

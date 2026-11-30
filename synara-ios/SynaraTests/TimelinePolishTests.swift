@@ -360,6 +360,23 @@ final class TimelinePolishTests: XCTestCase {
     }
 
     @MainActor
+    func testReactionKeysThatDifferOnlyByTheVariationSelectorAreOneEmoji() {
+        let bare = "\u{2764}"
+        let qualified = "\u{2764}\u{FE0F}"
+        XCTAssertNotEqual(bare, qualified, "Swift compares them as different strings")
+        XCTAssertTrue(ReactionKey.same(bare, qualified))
+        XCTAssertFalse(ReactionKey.same(bare, "👍"))
+
+        // A recent heart stored without U+FE0F does not sit beside the fallback heart.
+        let keys = TimelineQuickReactions.keys(from: [SharedCoreRecentEmojiEntry(emoji: bare, count: 4)])
+        XCTAssertEqual(keys, [bare, "👍", "😂", "😮", "😢", "🙏"])
+
+        // The quick heart is this account's reaction whichever spelling was sent.
+        XCTAssertTrue(TimelineReactionOwnership.known([bare]).contains(qualified))
+        XCTAssertFalse(TimelineReactionOwnership.unknown.contains(qualified))
+    }
+
+    @MainActor
     func testRecordingAUseUpdatesTheQuickReactions() async {
         let store = TimelineQuickReactionStore()
         XCTAssertEqual(store.keys, TimelineQuickReactions.fallback, "the fallback shows before the list loads")

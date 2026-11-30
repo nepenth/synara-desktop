@@ -33,7 +33,7 @@ mod pagination;
 mod pins;
 #[cfg(test)]
 mod projection;
-mod reactions;
+pub(crate) mod reactions;
 #[cfg(test)]
 mod registry;
 mod shield;
