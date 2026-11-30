@@ -227,6 +227,8 @@ test("one room's new message preview renders that row, not the list", async ({ p
   expect(sections(cost)).toBe(0);
   expect(cost.renders.RoomNavItemImpl ?? 0).toBeLessThanOrEqual(1);
   expect(cost.layoutReads).toBe(0);
+  // The space list above the rooms keeps its items and renders once.
+  expect(cost.renders.NavPaneHeader ?? 0).toBeLessThanOrEqual(1);
 });
 
 test('a preview in a room that is scrolled out of view renders no section', async ({ page }) => {
