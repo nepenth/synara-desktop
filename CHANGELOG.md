@@ -4,6 +4,7 @@
 
 ## [3.6.0] - 2026-11-30
 
+- Device verification (desktop and iOS): a device that holds the complete private cross-signing identity and a verified own identity but was never signed by the self-signing key now signs itself, as the SDK's recovery path does. It fixes a device stuck on "Unverified" with "Cross-signing: Ready" after a completed emoji comparison, which also blocked draft sync. The repair is skipped during a cross-signing setup or identity reset.
 - Saved attachments (desktop): files saved from a message get `com.apple.quarantine` on macOS and a `Zone.Identifier` stream on Windows; long names are cut by bytes and keep their extension.
 - Mentions (desktop and iOS): a pill's label is the linked user's display name or Matrix ID, never the sender's link text; desktop resolves names from the room's members on every surface. A link whose text is its own `matrix.to` address stays as written.
 - Links: desktop checks a bare address among words against the real target; iOS shows the real host beside mismatched link text and opens only http, https and mailto links.

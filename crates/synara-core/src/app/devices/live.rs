@@ -67,9 +67,12 @@ pub struct NativeDeviceOwner {
     task: JoinHandle<()>,
     delete: Mutex<DeviceDeleteState>,
     room_keys: Arc<AsyncMutex<RoomKeyTransferFlow>>,
-    pending_cross_signing: Mutex<Option<String>>,
+    pending_cross_signing: Arc<Mutex<Option<String>>>,
+    /// Held by every cross-signing setup and identity reset call, so the
+    /// own-device signature repair never queries keys in the middle of one.
+    identity_lock: Arc<AsyncMutex<()>>,
     /// A pending identity reset. Dropped, and cancelled, with the owner.
-    identity_reset: crate::app::cross_signing::IdentityResetFlow,
+    identity_reset: Arc<crate::app::cross_signing::IdentityResetFlow>,
     own_keys_query: OwnKeysQueryGate,
     server_backup: crate::app::backup::ServerBackupCache,
 }
@@ -209,9 +212,77 @@ impl NativeDeviceOwner {
             recovery.map(SecuritySourceUpdate::Recovery).boxed(),
         ]);
         let mut wakeups = Box::pin(security_wakeups(updates, initial));
+        let repair_client = client.clone();
+        let pending_cross_signing = Arc::new(Mutex::new(None::<String>));
+        let identity_lock = Arc::new(AsyncMutex::new(()));
+        let identity_reset = Arc::new(crate::app::cross_signing::IdentityResetFlow::new(
+            session_generation,
+        ));
+        let repair_gate = (
+            Arc::clone(&identity_lock),
+            Arc::clone(&pending_cross_signing),
+            Arc::clone(&identity_reset),
+        );
         let task = tokio::spawn(async move {
-            while wakeups.next().await.is_some() {
-                emit(NativeDeviceUpdateSignal { session_generation });
+            // A device that holds the private cross-signing keys but was never
+            // signed stays unverified for good (see `own_device`). Try once at
+            // start, then again when the security state moves, because shared
+            // secrets arrive some time after an emoji comparison finishes.
+            use crate::app::cross_signing::{repair_own_device_signature, OwnDeviceRepairAttempts};
+            let mut attempts = OwnDeviceRepairAttempts::default();
+            // A setup or reset saves its new private identity before the
+            // homeserver accepts it; an own-user key query in that window
+            // makes the SDK drop those keys. Never repair during one or while
+            // one waits for the user. Skipped attempts run again on the next
+            // security change.
+            let new_repair = |client: Client, delay: Duration| {
+                let (lock, pending_setup, reset) = repair_gate.clone();
+                Box::pin(async move {
+                    use crate::app::cross_signing::OwnDeviceSignatureRepair;
+                    tokio::time::sleep(delay).await;
+                    let Ok(_identity) = lock.try_lock() else {
+                        return OwnDeviceSignatureRepair::NotEligible;
+                    };
+                    let setup_pending = pending_setup
+                        .lock()
+                        .map(|pending| pending.is_some())
+                        .unwrap_or(true);
+                    if setup_pending || reset.is_pending() {
+                        return OwnDeviceSignatureRepair::NotEligible;
+                    }
+                    repair_own_device_signature(&client).await
+                })
+            };
+            let mut repair = Some(new_repair(repair_client.clone(), Duration::ZERO));
+            loop {
+                tokio::select! {
+                    wakeup = wakeups.next() => {
+                        if wakeup.is_none() {
+                            break;
+                        }
+                        emit(NativeDeviceUpdateSignal { session_generation });
+                        if repair.is_none() && attempts.should_attempt() {
+                            repair = Some(new_repair(repair_client.clone(), Duration::ZERO));
+                        }
+                    }
+                    outcome = async {
+                        match repair.as_mut() {
+                            Some(repair) => repair.await,
+                            None => std::future::pending().await,
+                        }
+                    } => {
+                        repair = None;
+                        attempts.record(outcome);
+                        if outcome.changed() {
+                            emit(NativeDeviceUpdateSignal { session_generation });
+                        }
+                        // A failed request (offline at launch) must not wait
+                        // for the next security change, which may never come.
+                        if let Some(delay) = attempts.retry_delay(outcome) {
+                            repair = Some(new_repair(repair_client.clone(), delay));
+                        }
+                    }
+                }
             }
         });
         Ok(Self {
@@ -225,8 +296,9 @@ impl NativeDeviceOwner {
             room_keys: Arc::new(AsyncMutex::new(RoomKeyTransferFlow::new(
                 session_generation,
             ))),
-            pending_cross_signing: Mutex::new(None),
-            identity_reset: crate::app::cross_signing::IdentityResetFlow::new(session_generation),
+            pending_cross_signing,
+            identity_lock,
+            identity_reset,
             own_keys_query: OwnKeysQueryGate::default(),
             server_backup: crate::app::backup::ServerBackupCache::default(),
         })
@@ -346,6 +418,7 @@ impl NativeDeviceOwner {
     pub async fn cross_signing_setup(
         &self,
     ) -> Result<crate::app::cross_signing::NativeCrossSigningSetupResult, &'static str> {
+        let _identity = self.identity_lock.lock().await;
         let (result, pending) =
             crate::app::cross_signing::setup(&self.client, self.session_generation).await?;
         self.set_pending_cross_signing(pending)?;
@@ -371,6 +444,7 @@ impl NativeDeviceOwner {
     pub async fn finish_cross_signing_setup(
         &self,
     ) -> Result<crate::app::cross_signing::NativeCrossSigningSetupResult, &'static str> {
+        let _identity = self.identity_lock.lock().await;
         self.set_pending_cross_signing(None)?;
         crate::app::cross_signing::complete(&self.client, self.session_generation).await
     }
@@ -385,6 +459,7 @@ impl NativeDeviceOwner {
         if password.is_empty() {
             return Err("v-crypto.2-cross-signing-password-empty");
         }
+        let _identity = self.identity_lock.lock().await;
         let auth_session = self.pending_cross_signing_auth()?;
         match crate::app::cross_signing::authenticate_password(
             &self.client,
@@ -413,6 +488,7 @@ impl NativeDeviceOwner {
     pub async fn identity_reset_start(
         &self,
     ) -> Result<crate::app::cross_signing::NativeIdentityResetState, &'static str> {
+        let _identity = self.identity_lock.lock().await;
         let result = self.identity_reset.start(&self.client).await;
         self.server_backup.invalidate().await;
         result
@@ -424,6 +500,7 @@ impl NativeDeviceOwner {
         &self,
         password: &str,
     ) -> Result<crate::app::cross_signing::NativeIdentityResetState, &'static str> {
+        let _identity = self.identity_lock.lock().await;
         let result = self
             .identity_reset
             .authenticate_password(&self.client, password)

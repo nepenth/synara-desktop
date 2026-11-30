@@ -10,6 +10,7 @@ mod error;
 mod identity;
 mod live;
 mod native;
+mod own_device;
 mod reset;
 #[cfg(test)]
 mod reset_tests;
@@ -32,6 +33,9 @@ pub use native::{
     NativeCrossSigningPrivateFlags, NativeCrossSigningPrivateIdentity, NativeCrossSigningReadiness,
     NativeCrossSigningSetupOutcome, NativeCrossSigningSetupResult, NativeCrossSigningStatus,
     NativeOwnIdentityVerification,
+};
+pub use own_device::{
+    repair_own_device_signature, OwnDeviceRepairAttempts, OwnDeviceSignatureRepair,
 };
 pub use reset::{
     IdentityResetFlow, NativeIdentityResetState, NativeIdentityResetStep,
