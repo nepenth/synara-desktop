@@ -228,4 +228,93 @@ final class MediaServiceTests: XCTestCase {
             accessToken: "token"
         )
     }
+
+    func testAttachmentNamesDropPathsAndUnsafeCharacters() {
+        let clean = SynaraAttachmentName.sanitized
+        XCTAssertEqual(clean("../secret.txt", "Attachment"), "secret.txt")
+        XCTAssertEqual(clean("/private/tmp/photo.png", "Attachment"), "photo.png")
+        XCTAssertEqual(clean("folder/", "Attachment"), "folder")
+        XCTAssertEqual(clean("bad:name?.txt", "Attachment"), "bad_name_.txt")
+        XCTAssertEqual(clean(#"a\b*c"d<e>f|g.txt"#, "Attachment"), "a_b_c_d_e_f_g.txt")
+        XCTAssertEqual(clean("tab\there\u{0}\u{7F}\u{85}.txt", "Attachment"), "tab_here___.txt")
+        XCTAssertEqual(clean("  report.pdf  ", "Attachment"), "report.pdf")
+        XCTAssertEqual(clean(".hidden.", "Attachment"), "hidden")
+        // Nothing left falls back.
+        for empty in ["", "...", "..", "/", " . ", "a/.."] {
+            XCTAssertEqual(clean(empty, "Attachment"), "Attachment", empty)
+        }
+        XCTAssertEqual(SynaraAttachmentName.sanitized(""), "Attachment")
+        XCTAssertEqual(SynaraAttachmentName.sanitized("...", fallback: "File"), "File")
+    }
+
+    func testAttachmentNamesCannotDisguiseTheirExtension() {
+        let clean = { SynaraAttachmentName.sanitized($0) }
+        // Bidirectional controls.
+        XCTAssertEqual(clean("invoice\u{202E}fdp.exe"), "invoice_fdp.exe")
+        XCTAssertEqual(clean("a\u{2066}b\u{2069}.txt"), "a_b_.txt")
+        XCTAssertEqual(clean("a\u{061C}b\u{200E}c\u{200F}d\u{202A}e.txt"), "a_b_c_d_e.txt")
+        // Invisible characters and line separators cannot pad a name.
+        XCTAssertEqual(clean("report\u{200B}.pdf\u{2028}.exe"), "report_.pdf_.exe")
+        XCTAssertEqual(clean("report.pdf\u{2029}.exe"), "report.pdf_.exe")
+        XCTAssertEqual(clean("\u{FEFF}a\u{2060}.txt"), "_a_.txt")
+        XCTAssertEqual(clean("a\u{2065}b.txt"), "a_b.txt")
+        // Emoji sequences and scripts keep their joiners.
+        XCTAssertEqual(clean("\u{1F469}\u{200D}\u{1F4BB}.png"), "\u{1F469}\u{200D}\u{1F4BB}.png")
+        XCTAssertEqual(clean("a\u{200C}b.txt"), "a\u{200C}b.txt")
+    }
+
+    func testLongAttachmentNamesAreCutBetweenCharactersKeepingTheExtension() {
+        let clean = { SynaraAttachmentName.sanitized($0) }
+        let ascii = String(repeating: "a", count: 300) + ".docx"
+        XCTAssertEqual(clean(ascii), String(repeating: "a", count: 175) + ".docx")
+        // Cut by bytes when the characters are wide.
+        let cjk = String(repeating: "\u{6587}", count: 200) + ".pdf"
+        XCTAssertEqual(clean(cjk), String(repeating: "\u{6587}", count: 78) + ".pdf")
+        let emoji = String(repeating: "\u{1F600}", count: 120) + ".tar.gz"
+        XCTAssertEqual(clean(emoji), String(repeating: "\u{1F600}", count: 59) + ".gz")
+        // A joined emoji is one character and is never split.
+        let coder = "\u{1F469}\u{200D}\u{1F4BB}"
+        let joined = String(repeating: coder, count: 40) + ".png"
+        XCTAssertEqual(clean(joined), String(repeating: coder, count: 21) + ".png")
+        // An overlong "extension" is not one.
+        let noExtension = "a." + String(repeating: "b", count: 300)
+        XCTAssertEqual(clean(noExtension), "a." + String(repeating: "b", count: 178))
+        let longExtension = String(repeating: "a", count: 200) + "." + String(repeating: "b", count: 17)
+        XCTAssertEqual(clean(longExtension), String(repeating: "a", count: 180))
+        let shortExtension = String(repeating: "a", count: 200) + "." + String(repeating: "b", count: 16)
+        XCTAssertEqual(
+            clean(shortExtension),
+            String(repeating: "a", count: 163) + "." + String(repeating: "b", count: 16)
+        )
+        // A stem that ends on a space or dot after the cut is trimmed.
+        let spaced = String(repeating: "a", count: 175) + " " + String(repeating: "b", count: 50) + ".pdf"
+        XCTAssertEqual(clean(spaced), String(repeating: "a", count: 175) + ".pdf")
+        let tail = String(repeating: "a", count: 179) + " .tail"
+        XCTAssertEqual(clean(tail), String(repeating: "a", count: 175) + ".tail")
+        // Sanitizing is stable and always within both limits.
+        for name in [
+            ascii, cjk, emoji, joined, noExtension, longExtension, shortExtension, spaced, tail,
+            "invoice\u{202E}fdp.exe", "...", ". .a", " . a . ",
+        ] {
+            let once = clean(name)
+            XCTAssertEqual(clean(once), once, name)
+            XCTAssertLessThanOrEqual(once.count, 180, name)
+            XCTAssertLessThanOrEqual(once.utf8.count, 240, name)
+            XCTAssertFalse(once.isEmpty, name)
+        }
+    }
+
+    func testMediaDescriptionsAndUploadRowsUseTheSanitizedName() throws {
+        let resource = MediaResource(
+            id: "$spoof",
+            filename: "invoice\u{202E}fdp.exe",
+            authenticatedURL: nil,
+            requiresAuthentication: true
+        )
+        XCTAssertEqual(resource.safeDescription, "invoice_fdp.exe")
+        XCTAssertEqual(
+            MediaAttachmentSupport.displayName(for: URL(fileURLWithPath: "/tmp/a\u{202E}b.txt")),
+            "a_b.txt"
+        )
+    }
 }

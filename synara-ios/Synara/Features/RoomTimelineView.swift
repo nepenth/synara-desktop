@@ -1264,6 +1264,7 @@ struct RoomTimelineView: View {
                                 currentUserID: currentUserID
                             )
                             let reactorDirectory = TimelineReactorDirectory(items: items)
+                            let knownNames = reactorDirectory.displayNames
                             let threadSummaries = TimelineThreadLocalSummary.summaries(for: items)
                             let questionReplies = SynaraAgentQuestionPresentation.ownReplies(
                                 in: items,
@@ -1354,6 +1355,10 @@ struct RoomTimelineView: View {
                                         discardFailedMessage(item)
                                     },
                                     reactorNames: reactorDirectory.names(for: item),
+                                    mentionNames: TimelineMentionPolicy.names(
+                                        mentionedInHTML: TimelinePendingReconciler.formattedBody(for: item),
+                                        from: knownNames
+                                    ),
                                     onShowReactions: { key in showReactions(for: item, key: key) },
                                     onOpenReplyTarget: { eventID in focusMessage(eventID: eventID) },
                                     threadParticipants: threadSummaries[item.eventID]?.participants ?? [],
@@ -1712,6 +1717,7 @@ struct RoomTimelineView: View {
                 onRetryFailedSend: { retryFailedMessage(eventRow.item) },
                 onDiscardFailedSend: { discardFailedMessage(eventRow.item) },
                 reactorNames: eventRow.reactorNames,
+                mentionNames: eventRow.mentionNames,
                 onShowReactions: { key in showReactions(for: eventRow.item, key: key) },
                 onOpenReplyTarget: { eventID in focusMessage(eventID: eventID) },
                 threadParticipants: eventRow.threadParticipants,
@@ -1736,6 +1742,7 @@ struct RoomTimelineView: View {
         let replyCounts = TimelineReplyCounter.replyCounts(for: items)
         let previews = TimelineReplyPreview.previewsByEventID(in: items, currentUserID: userID)
         let reactorDirectory = TimelineReactorDirectory(items: items)
+        let knownNames = reactorDirectory.displayNames
         let threadSummaries = TimelineThreadLocalSummary.summaries(for: items)
         let questionReplies = SynaraAgentQuestionPresentation.ownReplies(in: items, currentUserID: userID)
         var rows: [StableTimelineViewportRow] = []
@@ -1787,6 +1794,10 @@ struct RoomTimelineView: View {
                             isThreadExpanded: isThreadExpanded(item),
                             timeText: item.timestamp.timelineTime,
                             reactorNames: reactorDirectory.names(for: item),
+                            mentionNames: TimelineMentionPolicy.names(
+                                mentionedInHTML: TimelinePendingReconciler.formattedBody(for: item),
+                                from: knownNames
+                            ),
                             threadParticipants: threadSummaries[item.eventID]?.participants ?? [],
                             lastReplyAt: threadSummaries[item.eventID]?.lastReplyAt,
                             ownQuestionReply: questionReplies[item.eventID]
@@ -5298,6 +5309,7 @@ struct ThreadTimelineView: View {
                             currentUserID: currentUserID
                         )
                         let reactorDirectory = TimelineReactorDirectory(items: visibleItems)
+                        let knownNames = reactorDirectory.displayNames
                         let questionReplies = SynaraAgentQuestionPresentation.ownReplies(
                             in: visibleItems,
                             currentUserID: currentUserID
@@ -5315,6 +5327,10 @@ struct ThreadTimelineView: View {
                                 ),
                                 replyPreviews: replyPreviews,
                                 reactorNames: reactorDirectory.names(for: item),
+                                mentionNames: TimelineMentionPolicy.names(
+                                    mentionedInHTML: TimelinePendingReconciler.formattedBody(for: item),
+                                    from: knownNames
+                                ),
                                 ownQuestionReply: questionReplies[item.eventID]
                             )
                             .id(item.id)
@@ -5361,6 +5377,7 @@ struct ThreadTimelineView: View {
         isGroupedWithPrevious: Bool,
         replyPreviews: [String: TimelineReplyPreview],
         reactorNames: [String: String],
+        mentionNames: [String: String] = [:],
         ownQuestionReply: String? = nil
     ) -> some View {
         TimelineRow(
@@ -5414,6 +5431,7 @@ struct ThreadTimelineView: View {
             onRetryFailedSend: { retryFailedReply(item) },
             onDiscardFailedSend: { discardFailedReply(item) },
             reactorNames: reactorNames,
+            mentionNames: mentionNames,
             onShowReactions: { key in reactionsTarget = TimelineReactionsSheetTarget(item: item, initialKey: key) },
             onAgentQuestionAnswer: { answer in
                 await answerAgentQuestion(answer, sourceEventID: item.eventID)
@@ -6379,6 +6397,8 @@ struct MatrixRichTextPresentationContext {
     var shortensLinks = false
     /// Mentions of this user are painted as your own (gold) pills.
     var currentUserID: String?
+    /// Display names of the users this text mentions, by Matrix ID.
+    var mentionNames: [String: String] = [:]
 
     func shortensLinks(_ enabled: Bool) -> Self {
         var copy = self
@@ -6386,9 +6406,10 @@ struct MatrixRichTextPresentationContext {
         return copy
     }
 
-    func mentions(currentUserID: String) -> Self {
+    func mentions(currentUserID: String, names: [String: String] = [:]) -> Self {
         var copy = self
         copy.currentUserID = currentUserID
+        copy.mentionNames = names
         return copy
     }
 
@@ -6911,14 +6932,34 @@ func attributedRichText(
     presentationContext: MatrixRichTextPresentationContext = .canvas
 ) -> AttributedString {
     var output = AttributedString()
-    for run in richText.runs {
+    let runs = richText.runs
+    // A link's text can span several runs (`<a><b>https://</b>bank</a>`); the
+    // sender's whole text decides a mention's label and the host hint.
+    var linkStart = 0
+    for (index, run) in runs.enumerated() {
+        if index > 0, runs[index - 1].link != run.link {
+            linkStart = index
+        }
+        let endsLink = index + 1 == runs.count || runs[index + 1].link != run.link
         let shortLabel = includeLinks && presentationContext.shortensLinks
             ? run.link.flatMap { SynaraShortLinks.label(text: run.text, url: $0) }
             : nil
         let mentionedUserID = includeLinks ? run.link.flatMap(TimelineMentionPolicy.userID(inPermalink:)) : nil
-        var value = AttributedString(
-            mentionedUserID.map { _ in TimelineMentionPolicy.pillLabel(run.text) } ?? shortLabel ?? run.text
-        )
+        if mentionedUserID != nil, index != linkStart {
+            // The pill was written once, for the whole link.
+            continue
+        }
+        let mentionLabel = mentionedUserID.map { userID in
+            let linkEnd = runs[index...].firstIndex { $0.link != run.link } ?? runs.count
+            return TimelineMentionPolicy.pillLabel(
+                TimelineMentionPolicy.label(
+                    userID: userID,
+                    senderText: runs[linkStart ..< linkEnd].map(\.text).joined(),
+                    names: presentationContext.mentionNames
+                )
+            )
+        }
+        var value = AttributedString(mentionLabel ?? shortLabel ?? run.text)
         var intent: InlinePresentationIntent = []
         if run.style.contains(.bold) {
             intent.insert(.stronglyEmphasized)
@@ -6983,7 +7024,10 @@ func attributedRichText(
                 value.backgroundColor = colors.background
             }
         }
-        if includeLinks {
+        // Only web and mail links open from message text; any other address
+        // is shown after its text instead, to read and copy.
+        let opens = run.link.map(SynaraLinkHostHint.isOpenable) ?? false
+        if includeLinks, opens {
             value.link = run.link
         }
         if let mentionedUserID {
@@ -6993,6 +7037,23 @@ func attributedRichText(
             value.inlinePresentationIntent = (value.inlinePresentationIntent ?? []).union(.stronglyEmphasized)
         }
         output.append(value)
+        if includeLinks, endsLink, mentionedUserID == nil, let link = run.link {
+            var note: String?
+            if opens == false {
+                note = " (\(link.absoluteString))"
+            } else if let host = SynaraLinkHostHint.mismatchedHost(
+                text: runs[linkStart ... index].map(\.text).joined(),
+                href: link.absoluteString
+            ) {
+                // The text reads as another site's address; say where it goes.
+                note = " " + String(localized: "(link to \(host))")
+            }
+            if let note {
+                var hint = AttributedString(note)
+                hint.foregroundColor = SynaraColor.secondaryText
+                output.append(hint)
+            }
+        }
     }
     return output
 }
@@ -7808,6 +7869,52 @@ enum TimelineMentionPolicy {
         return decoded
     }
 
+    /// The name a user mention shows. It names the user the link targets:
+    /// their display name in the room, or their Matrix ID. The sender's link
+    /// text is not shown, so a link to `@mallory:evil` written as
+    /// "@admin:yourserver" cannot read as someone else. Without a known name
+    /// the short form is used only when the sender wrote exactly that.
+    /// Matches desktop's `nativeMentionLabel`.
+    static func label(userID: String, senderText: String, names: [String: String]) -> String {
+        if let name = names[userID]?.trimmingCharacters(in: .whitespacesAndNewlines), name.isEmpty == false {
+            return name
+        }
+        let written = senderText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let bare = written.hasPrefix("@") ? String(written.dropFirst()) : written
+        let localpart = userID.dropFirst()
+            .split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
+            .first.map(String.init) ?? ""
+        if localpart.isEmpty == false, bare.lowercased() == localpart.lowercased() {
+            return localpart
+        }
+        return userID
+    }
+
+    private static let mentionLink = try? NSRegularExpression(
+        pattern: #"matrix\.to/#/((?:@|%40)[^"'\s<>?/]+)"#,
+        options: [.caseInsensitive]
+    )
+
+    /// The entries of `names` for the users a formatted body mentions, so a
+    /// row carries only the names it shows.
+    static func names(mentionedInHTML html: String?, from names: [String: String]) -> [String: String] {
+        guard let html, names.isEmpty == false, let mentionLink,
+              html.range(of: "matrix.to", options: .caseInsensitive) != nil
+        else {
+            return [:]
+        }
+        let ns = html as NSString
+        var mentioned: [String: String] = [:]
+        for match in mentionLink.matches(in: html, range: NSRange(location: 0, length: ns.length)) {
+            let raw = ns.substring(with: match.range(at: 1))
+            let userID = raw.removingPercentEncoding ?? raw
+            if let name = names[userID] {
+                mentioned[userID] = name
+            }
+        }
+        return mentioned
+    }
+
     /// A mention's pill text: "@Name", with hair spaces so its fill has room.
     static func pillLabel(_ text: String) -> String {
         let name = text.trimmingCharacters(in: .whitespaces)
@@ -7852,6 +7959,8 @@ private struct TimelineRow: View {
     var onDiscardFailedSend: () -> Void = {}
     /// Display names for this message's reaction senders, by user id.
     var reactorNames: [String: String] = [:]
+    /// Display names of the users this message mentions, by user id.
+    var mentionNames: [String: String] = [:]
     /// Opens the Reactions sheet on a reaction key (nil: the first one);
     /// nil where the sheet is unavailable.
     var onShowReactions: ((String?) -> Void)?
@@ -8380,7 +8489,7 @@ private struct TimelineRow: View {
                             ? MatrixRichTextPresentationContext.ownMessage
                             : .otherMessage)
                             .shortensLinks(environment.settings.bool(for: SynaraShortLinks.settingKey))
-                            .mentions(currentUserID: currentUserID)
+                            .mentions(currentUserID: currentUserID, names: mentionNames)
                     )
                 }
             case .encryptedPlaceholder:
