@@ -13,6 +13,7 @@
 use std::path::Path;
 
 /// The app name the mark carries (shown by macOS as "downloaded by").
+#[cfg(any(target_os = "macos", test))]
 const AGENT_NAME: &str = "Synara";
 
 /// `com.apple.quarantine`: flags, download time in hex seconds, agent and an
