@@ -606,3 +606,121 @@ async fn redaction_goes_through_the_room_send_queue() {
         "the redaction must be a send-queue request ordered with queued edits"
     );
 }
+
+/// One account reacted with both spellings of the heart (U+2764 and
+/// U+2764 U+FE0F), which the row shows as one pill. One click on that pill
+/// must remove both annotations, so the pill stops being this account's.
+#[tokio::test]
+async fn toggling_a_merged_pill_removes_every_spelling_this_account_sent() {
+    let server = MatrixMockServer::new().await;
+    let client = server.client_builder().build().await;
+    client.event_cache().subscribe().unwrap();
+    let room_id = room_id!("!both-spellings:example.org");
+    let message_id = event_id!("$both-spellings-message");
+    let bare_id = event_id!("$both-spellings-bare");
+    let qualified_id = event_id!("$both-spellings-qualified");
+    let bob_id = event_id!("$both-spellings-bob");
+    let f = EventFactory::new().room(room_id);
+    let own_user_id = client.user_id().unwrap().to_owned();
+    server
+        .sync_room(
+            &client,
+            JoinedRoomBuilder::new(room_id)
+                .add_state_event(f.create(&own_user_id, RoomVersionId::V11))
+                .add_timeline_event(f.text_msg("hello").sender(*BOB).event_id(message_id))
+                .add_timeline_event(
+                    f.reaction(message_id, "\u{2764}")
+                        .sender(&own_user_id)
+                        .event_id(bare_id),
+                )
+                .add_timeline_event(
+                    f.reaction(message_id, "\u{2764}\u{FE0F}")
+                        .sender(&own_user_id)
+                        .event_id(qualified_id),
+                )
+                .add_timeline_event(
+                    f.reaction(message_id, "\u{2764}\u{FE0F}")
+                        .sender(*BOB)
+                        .event_id(bob_id),
+                ),
+        )
+        .await;
+    server.mock_room_state_encryption().plain().mount().await;
+    server
+        .mock_room_messages()
+        .ok(RoomMessagesResponseTemplate::default())
+        .mount()
+        .await;
+    server
+        .mock_room_redact()
+        .ok(event_id!("$both-spellings-redaction"))
+        .expect(2)
+        .mount()
+        .await;
+
+    let owner = NativeTimelineOwner::new(&client, Arc::new(|_| {}), 45);
+    let opened = timeout(
+        Duration::from_secs(8),
+        owner.open_at(NativeTimelineOpenRequest {
+            room_id: room_id.to_string(),
+            position: NativeTimelineOpenPosition::LiveBottom,
+        }),
+    )
+    .await
+    .expect("live open should finish")
+    .expect("live open must succeed");
+    let pills: Vec<_> = opened
+        .snapshot
+        .rows
+        .iter()
+        .filter_map(|row| match row {
+            TimelineViewRow::Message(row) => Some(row.reactions.clone()),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    assert_eq!(pills.len(), 1, "both spellings are one pill: {pills:?}");
+    assert_eq!(pills[0].key, "\u{2764}\u{FE0F}");
+    assert_eq!(pills[0].count, 2, "this account counts once, plus Bob");
+    assert_eq!(pills[0].own, Some(true));
+
+    let removed = timeout(
+        Duration::from_secs(8),
+        owner.toggle_reaction(room_id.as_str(), message_id.as_str(), "\u{2764}\u{FE0F}"),
+    )
+    .await
+    .expect("toggle should finish")
+    .expect("toggle must succeed");
+    assert_eq!(removed.mutation, NativeReactionMutation::Removed);
+    let readback = removed.readback.expect("Bob's reaction keeps the pill");
+    assert!(!readback.me, "one click leaves no spelling of this account");
+    assert_eq!(readback.count, 1);
+
+    let redacted: Vec<String> = server
+        .server()
+        .received_requests()
+        .await
+        .unwrap_or_default()
+        .iter()
+        .filter(|request| request.url.path().contains("/redact/"))
+        .map(|request| request.url.path().to_owned())
+        .collect();
+    assert_eq!(
+        redacted.len(),
+        2,
+        "one redaction per spelling: {redacted:?}"
+    );
+    for annotation in [bare_id, qualified_id] {
+        assert!(
+            redacted.iter().any(
+                |path| path.contains(&annotation.as_str().replace('$', "%24"))
+                    || path.contains(annotation.as_str())
+            ),
+            "{annotation} is redacted: {redacted:?}"
+        );
+    }
+    assert!(
+        redacted.iter().all(|path| !path.contains("bob")),
+        "Bob's reaction is not touched"
+    );
+}
