@@ -10,9 +10,14 @@ import {
   shortLinkLabel,
 } from '../nativeTimelineLinks';
 import {
-  mentionNamesForRoom,
+  isOwnAddressText,
+  knownMentionNames,
+  loadMentionNames,
   nativeMentionLabel,
   nativeRoomPillOverride,
+  offerMentionNames,
+  resetMentionNames,
+  subscribeMentionNames,
 } from '../nativeMentionNames';
 import { projectNativeFormattedBody } from '../nativeTimelinePresentationProjection';
 
@@ -134,6 +139,43 @@ test('a bare address among other words names its real host; ordinary words do no
   );
 });
 
+test('a room keeps its member names for every surface that shows its messages', async () => {
+  resetMentionNames();
+  const roomId = '!r:example.org';
+  const names = new Map([['@alice:example.org', 'Alice A']]);
+  let changes = 0;
+  const unsubscribe = subscribeMentionNames(() => {
+    changes += 1;
+  });
+  assert.equal(knownMentionNames(roomId), undefined);
+  // A list that is still loading (empty) is not an answer.
+  offerMentionNames(roomId, new Map());
+  assert.equal(knownMentionNames(roomId), undefined);
+  offerMentionNames(roomId, names);
+  assert.equal(knownMentionNames(roomId), names);
+  offerMentionNames(roomId, new Map());
+  assert.equal(knownMentionNames(roomId), names);
+  assert.equal(changes, 1);
+  // Known and fresh: the member list is not read again.
+  let reads = 0;
+  const read = async () => {
+    reads += 1;
+    return new Map([['@bob:example.org', 'Bob']]);
+  };
+  await loadMentionNames(roomId, read);
+  assert.equal(reads, 0);
+  // Another room is read once, however many surfaces ask at the same time.
+  const other = '!other:example.org';
+  await Promise.all([loadMentionNames(other, read), loadMentionNames(other, read)]);
+  assert.equal(reads, 1);
+  assert.equal(knownMentionNames(other)?.get('@bob:example.org'), 'Bob');
+  // Stale names are read again; a failed read keeps what is known.
+  await loadMentionNames(other, () => Promise.reject(new Error('offline')), Date.now() + 3600_000);
+  assert.equal(knownMentionNames(other)?.get('@bob:example.org'), 'Bob');
+  unsubscribe();
+  resetMentionNames();
+});
+
 test('a mention pill is labelled from the user it links to', () => {
   const names = new Map([['@mallory:evil.example', 'Mallory']]);
   // The sender's text never names someone else.
@@ -160,18 +202,42 @@ test('a mention pill is labelled from the user it links to', () => {
     nativeMentionLabel('@alice:example.org', 'https://matrix.to/#/@alice:example.org', undefined),
     '@alice:example.org'
   );
-  // Names load once per room and are kept for the next visit.
-  assert.equal(mentionNamesForRoom('!r:example.org', undefined), undefined);
-  assert.equal(mentionNamesForRoom('!r:example.org', honest), honest);
-  assert.equal(mentionNamesForRoom('!r:example.org', new Map()), honest);
-  assert.equal(mentionNamesForRoom('!other:example.org', new Map()), undefined);
   // A room pill that names another room shows the room it opens.
   const room = { kind: 'room' as const, roomIdOrAlias: '#evil:evil.example' };
   assert.equal(nativeRoomPillOverride(room, '#general:home.example'), '#evil:evil.example');
   assert.equal(nativeRoomPillOverride(room, '#evil:evil.example'), undefined);
   assert.equal(nativeRoomPillOverride(room, 'the evil room'), undefined);
+  assert.equal(nativeRoomPillOverride(room, 'https://matrix.to/#/#evil:evil.example'), undefined);
+  assert.equal(
+    nativeRoomPillOverride(room, 'https://matrix.to/#/#general:home.example'),
+    '#evil:evil.example'
+  );
+  // A link whose text is its own matrix.to address stays as the address.
+  const user = { kind: 'user' as const, userId: '@alice:example.org' };
+  assert.equal(
+    isOwnAddressText(user, parseNativePermalink('https://matrix.to/#/@alice:example.org')),
+    true
+  );
+  assert.equal(
+    isOwnAddressText(user, parseNativePermalink('https://matrix.to/#/%40alice%3Aexample.org')),
+    true
+  );
+  assert.equal(
+    isOwnAddressText(user, parseNativePermalink('https://matrix.to/#/@admin:example.org')),
+    false
+  );
+  assert.equal(isOwnAddressText(user, parseNativePermalink('@alice:example.org')), false);
+  assert.equal(
+    isOwnAddressText(room, parseNativePermalink('https://matrix.to/#/#evil:evil.example')),
+    true
+  );
+  assert.equal(
+    isOwnAddressText(room, parseNativePermalink('https://matrix.to/#/#evil:evil.example/$e')),
+    false
+  );
   const body = readFileSync('src/app/features/room/nativeTimelineFormattedBody.tsx', 'utf8');
-  assert.match(body, /nativeMentionLabel\(permalink\.userId, text, context\.mentionNames\)/);
+  assert.match(body, /nativePillLabel\(permalink, text, context\.mentionNames\) \?\? children/);
+  assert.match(body, /nativeMentionLabel\(permalink\.userId, text, mentionNames\)/);
 });
 
 test('only mxc custom emoji load, through a small Core thumbnail', () => {
