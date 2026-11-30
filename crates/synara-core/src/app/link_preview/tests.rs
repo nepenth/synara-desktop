@@ -214,7 +214,7 @@ async fn reads_open_graph_from_the_head_and_serves_the_image() {
     let page = requests.iter().find(|r| r.url.path() == "/page").unwrap();
     assert_eq!(
         page.headers.get("user-agent").unwrap().to_str().unwrap(),
-        "Synara/9.8.7 (link preview)"
+        PREVIEW_USER_AGENT
     );
 }
 
@@ -575,12 +575,12 @@ async fn slow_page_server(delay: Duration) -> (String, Arc<std::sync::atomic::At
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn at_most_four_previews_fetch_at_once() {
+async fn one_site_fetches_two_previews_at_a_time() {
     use std::sync::atomic::Ordering;
     let (base, peak) = slow_page_server(Duration::from_millis(300)).await;
     let previewer = Arc::new(test_previewer());
     let started = Instant::now();
-    let tasks: Vec<_> = (0..8)
+    let tasks: Vec<_> = (0..6)
         .map(|index| {
             let previewer = previewer.clone();
             let url = format!("{base}/page{index}");
@@ -590,11 +590,191 @@ async fn at_most_four_previews_fetch_at_once() {
     for task in tasks {
         assert_eq!(task.await.unwrap().unwrap().title, "Slow");
     }
-    assert_eq!(peak.load(Ordering::SeqCst), MAX_CONCURRENT_FETCHES);
+    assert_eq!(peak.load(Ordering::SeqCst), MAX_CONCURRENT_FETCHES_PER_SITE);
     assert!(
-        started.elapsed() >= Duration::from_millis(600),
-        "two waves of four"
+        started.elapsed() >= Duration::from_millis(900),
+        "three waves of two"
     );
+    assert!(previewer.site_turns.lock().unwrap().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn at_most_six_previews_fetch_at_once_across_sites() {
+    use std::sync::atomic::Ordering;
+    let mut sites = Vec::new();
+    for _ in 0..5 {
+        sites.push(slow_page_server(Duration::from_millis(300)).await);
+    }
+    let previewer = Arc::new(test_previewer());
+    let tasks: Vec<_> = sites
+        .iter()
+        .flat_map(|(base, _)| [format!("{base}/a"), format!("{base}/b")])
+        .map(|url| {
+            let previewer = previewer.clone();
+            tokio::spawn(async move {
+                let permits = previewer.fetches.available_permits();
+                (previewer.preview(&url).await, permits)
+            })
+        })
+        .collect();
+    for task in tasks {
+        assert_eq!(task.await.unwrap().0.unwrap().title, "Slow");
+    }
+    let open: usize = sites
+        .iter()
+        .map(|(_, peak)| peak.load(Ordering::SeqCst))
+        .sum();
+    assert!(open <= 10);
+    for (_, peak) in &sites {
+        assert!(peak.load(Ordering::SeqCst) <= MAX_CONCURRENT_FETCHES_PER_SITE);
+    }
+    assert_eq!(
+        previewer.fetches.available_permits(),
+        MAX_CONCURRENT_FETCHES
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn many_slow_links_to_one_site_do_not_delay_another_site() {
+    // The tarpit answers after the whole-preview timeout.
+    let (tarpit, _) = slow_page_server(Duration::from_secs(5)).await;
+    let (other, _) = slow_page_server(Duration::from_millis(50)).await;
+    let previewer = Arc::new(
+        LinkPreviewer::with_limits(
+            allow_test_loopback,
+            user_agent(TEST_APP_VERSION),
+            Duration::from_millis(800),
+            MAX_CONCURRENT_FETCHES,
+        )
+        .unwrap(),
+    );
+    let stuck: Vec<_> = (0..12)
+        .map(|index| {
+            let previewer = previewer.clone();
+            let url = format!("{tarpit}/slow{index}");
+            tokio::spawn(async move { previewer.preview(&url).await })
+        })
+        .collect();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    // Twelve links are queued for the tarpit; the other site is not behind them.
+    let started = Instant::now();
+    let preview = previewer.preview(&format!("{other}/page")).await;
+    assert_eq!(preview.unwrap().title, "Slow");
+    assert!(
+        started.elapsed() < Duration::from_millis(500),
+        "waited {:?} behind another site's links",
+        started.elapsed()
+    );
+    // Once the tarpit has run out of time, the links still waiting for it
+    // are dropped without a request: 12 links cost one timeout, not six.
+    let started = Instant::now();
+    for task in stuck {
+        assert_eq!(task.await.unwrap(), None);
+    }
+    assert!(
+        started.elapsed() < Duration::from_millis(1500),
+        "the queue took {:?}",
+        started.elapsed()
+    );
+    let started = Instant::now();
+    assert_eq!(previewer.preview(&format!("{tarpit}/again")).await, None);
+    assert!(started.elapsed() < Duration::from_millis(100));
+}
+
+#[test]
+fn links_are_grouped_by_site() {
+    let site = |value: &str| site_key(&Url::parse(value).unwrap(), false).unwrap();
+    assert_eq!(site("https://a.tarpit.example/x"), "tarpit.example");
+    assert_eq!(site("https://b.c.Tarpit.Example./y"), "tarpit.example");
+    assert_eq!(site("https://tarpit.example:8443/"), "tarpit.example");
+    assert_eq!(site("https://news.bbc.co.uk/"), "bbc.co.uk");
+    assert_eq!(site("https://shop.example.com.au/"), "example.com.au");
+    assert_eq!(site("https://example.de/"), "example.de");
+    assert_eq!(site("http://8.8.8.8:8080/"), "8.8.8.8");
+    assert_eq!(site("http://[2606:4700::1111]/"), "[2606:4700::1111]");
+    // Tests tell servers on one address apart by port.
+    let with_port = site_key(&Url::parse("http://127.0.0.1:4000/").unwrap(), true);
+    assert_eq!(with_port.as_deref(), Some("127.0.0.1:4000"));
+}
+
+#[tokio::test]
+async fn requests_carry_nothing_that_identifies_the_app_or_the_reader() {
+    let server = MockServer::start().await;
+    let base = server.uri();
+    Mock::given(method("GET"))
+        .and(path("/start"))
+        .respond_with(
+            redirect(&format!("{base}/page")).insert_header("set-cookie", "track=1; Path=/"),
+        )
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/page"))
+        .respond_with(html(PAGE).insert_header("set-cookie", "track=2; Path=/"))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/img.png"))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(PNG.to_vec(), "image/png"))
+        .mount(&server)
+        .await;
+    let preview = test_previewer()
+        .preview(&format!("{base}/start"))
+        .await
+        .unwrap();
+    assert!(preview.image_handle_id.is_some());
+    let requests = server.received_requests().await.unwrap();
+    assert_eq!(requests.len(), 3, "the redirect, the page and its image");
+    for request in &requests {
+        let mut names: Vec<&str> = request.headers.keys().map(|name| name.as_str()).collect();
+        names.sort_unstable();
+        // No Cookie from the earlier Set-Cookie, no Referer on the redirect
+        // or the image, no language, no app name or version.
+        assert_eq!(
+            names,
+            ["accept", "accept-encoding", "host", "user-agent"],
+            "{}",
+            request.url
+        );
+        // The compression the HTTP client supports, as any client sends it.
+        let encodings = request.headers["accept-encoding"].to_str().unwrap();
+        assert!(
+            encodings
+                .split(',')
+                .all(|encoding| matches!(encoding.trim(), "gzip" | "br" | "zstd" | "deflate")),
+            "{encodings}"
+        );
+        let agent = request.headers["user-agent"].to_str().unwrap();
+        assert_eq!(agent, PREVIEW_USER_AGENT);
+        assert!(!agent.to_ascii_lowercase().contains("synara"));
+        assert!(!agent.contains(TEST_APP_VERSION));
+    }
+}
+
+#[test]
+fn ports_of_other_services_are_refused_and_web_ports_are_not() {
+    let ok = |value: &str| checked_url(&Url::parse(value).unwrap(), is_public_ip);
+    for refused in [
+        "http://example.org:25/",
+        "http://example.org:22/",
+        "https://example.org:465/",
+        "http://example.org:6667/",
+        "http://example.org:993/",
+        "http://8.8.8.8:53/",
+    ] {
+        assert!(!ok(refused), "{refused} should be refused");
+    }
+    for allowed in [
+        "http://example.org/",
+        "http://example.org:80/",
+        "https://example.org:443/",
+        "https://example.org:8443/",
+        "http://example.org:8080/",
+        "http://example.org:3000/",
+        "https://example.org:8448/",
+    ] {
+        assert!(ok(allowed), "{allowed} should be allowed");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -694,21 +874,11 @@ fn the_head_scan_finds_a_marker_split_across_chunks() {
 }
 
 #[test]
-fn the_user_agent_names_the_app_version_only() {
-    assert_eq!(user_agent("2.7.1"), "Synara/2.7.1 (link preview)");
-    assert_eq!(
-        user_agent(" 2.7.1-beta+3 "),
-        "Synara/2.7.1-beta+3 (link preview)"
-    );
-    assert_eq!(
-        user_agent("2.7\r\nX-Evil: 1"),
-        "Synara/2.7X-Evil1 (link preview)"
-    );
-    assert_eq!(user_agent(""), "Synara/unknown (link preview)");
-    assert_eq!(
-        user_agent(&"9".repeat(100)).len(),
-        "Synara/ (link preview)".len() + 32
-    );
+fn the_user_agent_names_neither_the_app_nor_its_version() {
+    for version in ["2.7.1", " 2.7.1-beta+3 ", "2.7\r\nX-Evil: 1", ""] {
+        assert_eq!(user_agent(version), PREVIEW_USER_AGENT);
+    }
+    assert!(!PREVIEW_USER_AGENT.to_ascii_lowercase().contains("synara"));
 }
 
 #[test]
