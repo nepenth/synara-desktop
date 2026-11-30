@@ -69,9 +69,9 @@ pub use last_message::{
     ENCRYPTED_MESSAGE_PREVIEW,
 };
 pub use live::{
-    snapshot_from_sync_owner, snapshot_since_from_sync_owner, NativeRoomListLoading,
-    NativeRoomListOwner, NativeRoomListSnapshot, NativeRoomListUpdateSignal, RoomListSnapshotReply,
-    RoomListUpdateEmit, ROOM_LIST_RECENT_SUBSCRIPTIONS,
+    snapshot_from_sync_owner, snapshot_since_from_sync_owner, space_parents_from_sync_owner,
+    NativeRoomListLoading, NativeRoomListOwner, NativeRoomListSnapshot, NativeRoomListUpdateSignal,
+    RoomListSnapshotReply, RoomListUpdateEmit, ROOM_LIST_RECENT_SUBSCRIPTIONS,
 };
 pub use presentation::{
     is_favorite_room, normalized_room_name, order_room_ids, room_attention, room_list_presentation,

@@ -34,6 +34,13 @@ use super::{
 const HIERARCHY_PAGE_LIMIT: u64 = 100;
 const HIERARCHY_MAX_PAGES: usize = 50;
 
+#[cfg(test)]
+thread_local! {
+    // Graph reads on this thread, so a test can tell a reused graph from a
+    // read (each `#[tokio::test]` runs on its own thread).
+    pub(crate) static SPACE_PARENT_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// Child to parent-space map for grouping and unread rollup.
 ///
 /// Edges come from each joined space's `m.space.child` events and, as in
@@ -46,6 +53,8 @@ pub async fn snapshot_space_parents(
     client: &Client,
     session_generation: u64,
 ) -> Result<NativeSpaceParentsSnapshot, &'static str> {
+    #[cfg(test)]
+    SPACE_PARENT_READS.with(|reads| reads.set(reads.get() + 1));
     let mut edges: Vec<(String, String)> = collect_valid_edges(client)
         .await?
         .into_iter()

@@ -742,6 +742,21 @@ impl NativeRoomJoinRuleOwner {
         snapshot_space_parents(&self.client, self.session_generation).await
     }
 
+    /// [`Self::space_parents_snapshot`] for a graph the caller already holds
+    /// (the room list's cached one), under the same session checks.
+    pub fn space_parents_snapshot_from(
+        &self,
+        entries: Vec<crate::app::spaces::NativeSpaceParentEntry>,
+    ) -> Result<NativeSpaceParentsSnapshot, &'static str> {
+        if self.retired.load(Ordering::Acquire) {
+            return Err("v-send.r-room-profile-join-rule-requires-session");
+        }
+        Ok(NativeSpaceParentsSnapshot {
+            session_generation: self.session_generation,
+            entries,
+        })
+    }
+
     pub async fn space_hierarchy_snapshot(
         &self,
         room_id: &str,
