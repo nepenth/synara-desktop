@@ -32,6 +32,7 @@ const tests = [
   'src/app/hooks/__tests__/roomMembersWiring.test.ts',
   'src/app/plugins/__tests__/via-servers.test.ts',
   'src/app/plugins/__tests__/pdfjs-page.test.ts',
+  'src/app/plugins/__tests__/emoji-data.test.ts',
   'src/app/utils/__tests__/gifProvider.test.ts',
   'src/app/utils/__tests__/gifLinks.test.ts',
   'src/app/utils/__tests__/messageLinks.test.ts',

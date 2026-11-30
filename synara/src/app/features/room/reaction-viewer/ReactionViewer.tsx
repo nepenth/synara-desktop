@@ -18,7 +18,7 @@ import {
 } from 'folds';
 import * as css from './ReactionViewer.css';
 import { Reaction } from '../../../components/message';
-import { getHexcodeForEmoji, getShortcodeFor } from '../../../plugins/emoji';
+import { getShortcodeForEmoji } from '../../../plugins/emoji';
 import { UserAvatar, avatarLadderStyle } from '../../../components/user-avatar';
 import { useMediaAuthentication } from '../../../hooks/useMediaAuthentication';
 import { useOpenUserRoomProfile } from '../../../state/hooks/userRoomProfile';
@@ -85,7 +85,7 @@ export const ReactionViewer = as<'div', ReactionViewerProps>(
     const selectedReaction = findReactionByKey(reactions, selectedKey);
     const selectedSenders = selectedReaction?.senders ?? [];
     const senderNames = useReactionSenderNames();
-    const selectedShortcode = getShortcodeFor(getHexcodeForEmoji(selectedKey)) ?? selectedKey;
+    const selectedShortcode = getShortcodeForEmoji(selectedKey) ?? selectedKey;
 
     const handleRedactReaction = async (key: string, reactionEventId: string | undefined) => {
       if (!resolvedRoomId || !targetEventId || !reactionEventId) return;

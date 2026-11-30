@@ -2,6 +2,7 @@ import { CompactEmoji, fromUnicodeToHexcode } from 'emojibase';
 import emojisData from 'emojibase-data/en/compact.json';
 import joypixels from 'emojibase-data/en/shortcodes/joypixels.json';
 import emojibase from 'emojibase-data/en/shortcodes/emojibase.json';
+import { foldReactionKey } from '../utils/reactionKey';
 
 export type IEmoji = CompactEmoji & {
   shortcode: string;
@@ -33,6 +34,23 @@ export const getShortcodeFor = (hexcode: string): string | undefined => {
 };
 
 export const getHexcodeForEmoji = fromUnicodeToHexcode;
+
+const shortcodeByFoldedUnicode = new Map<string, string>();
+const emojiByFoldedUnicode = new Map<string, IEmoji>();
+
+/**
+ * The shortcode for an emoji as a client sent it. Matching goes through the
+ * emoji itself with presentation selectors folded, so every spelling of
+ * "❤️" finds `heart`, and sequences find theirs: a lookup through
+ * `getHexcodeForEmoji` drops the joiner and misses every ZWJ emoji, keycap
+ * and other sequence whose data hexcode keeps it.
+ */
+export const getShortcodeForEmoji = (unicode: string): string | undefined =>
+  shortcodeByFoldedUnicode.get(foldReactionKey(unicode));
+
+/** The picker entry for an emoji, whichever presentation-selector spelling is given. */
+export const findEmojiByUnicode = (unicode: string): IEmoji | undefined =>
+  emojiByFoldedUnicode.get(foldReactionKey(unicode));
 
 export const emojiGroups: IEmojiGroup[] = [
   {
@@ -106,9 +124,16 @@ emojisData.forEach((emoji) => {
     shortcodes: Array.isArray(myShortCodes) ? myShortCodes : emoji.shortcodes,
   };
 
+  shortcodeByFoldedUnicode.set(foldReactionKey(em.unicode), em.shortcode);
+  em.skins?.forEach((skin) => {
+    const skinShortcode = getShortcodeFor(skin.hexcode);
+    if (skinShortcode) shortcodeByFoldedUnicode.set(foldReactionKey(skin.unicode), skinShortcode);
+  });
+
   const groupIndex = getGroupIndex(em);
   if (groupIndex !== undefined) {
     addEmojiToGroup(groupIndex, em);
     emojis.push(em);
+    emojiByFoldedUnicode.set(foldReactionKey(em.unicode), em);
   }
 });
