@@ -65,6 +65,7 @@ import {
 import {
   roomFoldersSignature,
   roomListNavSections,
+  shareRoomListSections,
   showsEmptyFolderLine,
   type RoomListSectionModel,
 } from '../../../features/room-folders/roomFolderSections';
@@ -452,19 +453,23 @@ export function Home() {
   };
 
   const hasUnread = useCallback((rId: string) => roomToUnread.has(rId), [roomToUnread]);
-  const sections = useMemo(
-    () =>
-      buildHomeRoomListSections({
-        roomIds: rooms,
-        directIds: directs,
-        presentation,
-        sorts,
-        closedCategories,
-        hasUnread,
-        selectedRoomId,
-      }),
-    [rooms, directs, presentation, sorts, closedCategories, hasUnread, selectedRoomId]
-  );
+  // A rebuild keeps the section objects that came out equal, so a change in
+  // one section (or in none, when only an unrelated input changed) leaves the
+  // others as they were.
+  const heldSections = useRef<RoomListSectionModel[]>(undefined);
+  const sections = useMemo(() => {
+    const built = buildHomeRoomListSections({
+      roomIds: rooms,
+      directIds: directs,
+      presentation,
+      sorts,
+      closedCategories,
+      hasUnread,
+      selectedRoomId,
+    });
+    heldSections.current = shareRoomListSections(heldSections.current, built);
+    return heldSections.current;
+  }, [rooms, directs, presentation, sorts, closedCategories, hasUnread, selectedRoomId]);
   const directIdSet = useMemo(() => new Set(directs), [directs]);
 
   const roomLinkPath = useCallback(

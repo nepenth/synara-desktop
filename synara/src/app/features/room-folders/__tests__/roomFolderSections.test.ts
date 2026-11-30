@@ -14,6 +14,7 @@ import {
   roomFolderUnread,
   roomFoldersSignature,
   roomListNavSections,
+  shareRoomListSections,
   showsEmptyFolderLine,
 } from '../roomFolderSections';
 import {
@@ -263,4 +264,84 @@ test('the folder signature changes with ids and names, not with room activity', 
     }),
     base
   );
+});
+
+test('a rebuilt list keeps the sections that did not change', () => {
+  const rebuild = (unreadTotal: number, workRooms: string[]) =>
+    buildHomeRoomListSections({
+      roomIds: ['!a', '!b', '!c', '!d', '!fav'],
+      directIds: ['!dm1', '!dm2'],
+      presentation: presentation({
+        recentOrder: ['!a', '!b', '!c', '!d', '!fav', '!dm1', '!dm2'],
+        nameOrder: ['!a', '!b', '!c', '!d', '!fav', '!dm1', '!dm2'],
+        favoriteRoomIds: ['!fav'],
+        folders: [folder('work', 'Work', workRooms, { unreadTotal }), folder('empty', 'Empty', [])],
+      }),
+      sorts: recent,
+      closedCategories: new Set(),
+      hasUnread: none,
+      selectedRoomId: undefined,
+    });
+  const before = rebuild(0, ['!a']);
+
+  // The same list built again: every object is new, and none is needed.
+  const again = rebuild(0, ['!a']);
+  assert.notEqual(again[0], before[0]);
+  assert.equal(shareRoomListSections(before, again), before);
+  assert.equal(shareRoomListSections(undefined, again), again);
+
+  // Unread in the Work folder: that section is new, with its row lists kept.
+  const unread = shareRoomListSections(before, rebuild(2, ['!a']));
+  assert.deepEqual(unread, rebuild(2, ['!a']));
+  const ids = unread.map((section) => section.id);
+  assert.deepEqual(
+    ids,
+    before.map((section) => section.id)
+  );
+  for (const [index, section] of unread.entries()) {
+    if (section.id === 'folder:work') {
+      assert.notEqual(section, before[index]);
+      assert.equal(section.rows, before[index].rows);
+      assert.equal(section.roomIds, before[index].roomIds);
+      assert.equal(section.folder, before[index].folder);
+      assert.deepEqual(section.unread, { highlight: 0, total: 2 });
+    } else {
+      assert.equal(section, before[index]);
+    }
+  }
+
+  // A room filed into Work: Work and Rooms change, the others are kept.
+  const filed = shareRoomListSections(before, rebuild(0, ['!a', '!b']));
+  assert.deepEqual(filed, rebuild(0, ['!a', '!b']));
+  const changed = filed.filter((section, index) => section !== before[index]).map((s) => s.id);
+  assert.deepEqual(changed, ['folder:work', 'rooms']);
+});
+
+test('sharing never keeps a section whose own fields differ', () => {
+  const base = {
+    id: 'rooms',
+    kind: 'rooms' as const,
+    categoryId: 'home.room',
+    closed: false,
+    roomIds: ['!a', '!b'],
+    rows: ['!a', '!b'],
+  };
+  const variants = [
+    { ...base, closed: true },
+    { ...base, categoryId: 'other' },
+    { ...base, kind: 'directs' as const },
+    { ...base, rows: ['!a'] },
+    { ...base, roomIds: ['!b', '!a'] },
+    { ...base, unread: { highlight: 0, total: 1 } },
+    { ...base, folder: { id: 'f', name: 'F', index: 0, count: 1 } },
+  ];
+  for (const variant of variants) {
+    const [shared] = shareRoomListSections([base], [variant]);
+    assert.notEqual(shared, base);
+    assert.deepEqual(shared, variant);
+  }
+  // A section that went away, or a new one, is taken as built.
+  const other = { ...base, id: 'directs' };
+  assert.deepEqual(shareRoomListSections([base], [other]), [other]);
+  assert.deepEqual(shareRoomListSections([base, other], [base]), [base]);
 });
