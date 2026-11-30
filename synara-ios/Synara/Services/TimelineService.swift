@@ -1,4 +1,5 @@
 import Foundation
+import os
 import UniformTypeIdentifiers
 #if canImport(UIKit)
     import UIKit
@@ -1782,12 +1783,31 @@ final class MockTimelineService: TimelineServicing {
     var newerOutcome: TimelineLoadOutcome?
     var backwardPaginationState: TimelineBackwardPagination = .unknown
     /// Initial loads by focused event id (nil: live), for provider-key tests.
-    private(set) var initialLoadFocusedEventIDs: [String?] = []
-    private(set) var olderLoadFocusedEventIDs: [String?] = []
+    var initialLoadFocusedEventIDs: [String?] {
+        recorded.withLock { $0.initialLoadFocusedEventIDs }
+    }
+
+    var olderLoadFocusedEventIDs: [String?] {
+        recorded.withLock { $0.olderLoadFocusedEventIDs }
+    }
+
+    /// Calls are recorded from several tasks at once: each update stream
+    /// loads on its own task while the session actor loads on another. An
+    /// unguarded array append there corrupts memory and kills the process.
+    private struct RecordedCalls: Sendable {
+        var initialLoadFocusedEventIDs: [String?] = []
+        var olderLoadFocusedEventIDs: [String?] = []
+        var clearSessionCachesCallCount = 0
+    }
+
+    private let recorded = OSAllocatedUnfairLock(initialState: RecordedCalls())
     var loadDelayNanoseconds: UInt64 = 0
     var updateDelayNanoseconds: UInt64 = 0
     var updateIntervalNanoseconds: UInt64 = 0
-    private(set) var clearSessionCachesCallCount = 0
+    var clearSessionCachesCallCount: Int {
+        recorded.withLock { $0.clearSessionCachesCallCount }
+    }
+
     private let usesRoomSpecificCommonEvents: Bool
 
     init() {
@@ -1809,7 +1829,7 @@ final class MockTimelineService: TimelineServicing {
     }
 
     func clearSessionCaches() {
-        clearSessionCachesCallCount += 1
+        recorded.withLock { $0.clearSessionCachesCallCount += 1 }
     }
 
     func loadInitialTimeline(roomID: String) async -> TimelineLoadOutcome {
@@ -1817,7 +1837,7 @@ final class MockTimelineService: TimelineServicing {
     }
 
     func loadInitialTimeline(roomID: String, focusedEventID: String?) async -> TimelineLoadOutcome {
-        initialLoadFocusedEventIDs.append(focusedEventID)
+        recorded.withLock { $0.initialLoadFocusedEventIDs.append(focusedEventID) }
         if loadDelayNanoseconds > 0 {
             try? await Task.sleep(nanoseconds: loadDelayNanoseconds)
         }
@@ -1847,7 +1867,7 @@ final class MockTimelineService: TimelineServicing {
     }
 
     func loadOlderTimeline(roomID: String, before eventID: String, focusedEventID: String?) async -> TimelineLoadOutcome {
-        olderLoadFocusedEventIDs.append(focusedEventID)
+        recorded.withLock { $0.olderLoadFocusedEventIDs.append(focusedEventID) }
         return await loadOlderTimeline(roomID: roomID, before: eventID)
     }
 
