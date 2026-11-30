@@ -739,6 +739,53 @@ async fn build_snapshot(
     owner: &SyncServiceOwner,
     cache_use: SnapshotCacheUse,
 ) -> Result<NativeRoomListSnapshot, &'static str> {
+    build_snapshot_with_graph(owner, cache_use)
+        .await
+        .map(|(snapshot, _)| snapshot)
+}
+
+/// The space graph [`crate::app::spaces::snapshot_space_parents`] returns,
+/// taken from the room list's snapshot cache instead of read again.
+///
+/// A room-list wake makes desktop read the room list and the space parents.
+/// The room list already holds this graph for its space rollup and keeps it
+/// between snapshots (see `snapshot_cache`); reading it a second time walked
+/// every joined room and space on every wake. iOS reads it from the snapshot
+/// for the same reason.
+///
+/// `None` when the caller must read the graph itself: no owner task tracks
+/// changes (the cache is not trusted, and a full list build costs more than
+/// the graph), the list could not be built, or the graph read failed (the
+/// list then shows no rollup, but the caller reports its own error).
+pub async fn space_parents_from_sync_owner(
+    owner: &SyncServiceOwner,
+) -> Option<Vec<NativeSpaceParentEntry>> {
+    let cache = owner.room_list_cache();
+    if !cache.is_tracked() {
+        return None;
+    }
+    {
+        // The usual case: the room-list read of the same wake has already
+        // built its snapshot, and nothing has changed since.
+        let _build = cache.build_gate().await;
+        if let Some(entries) = cache.unchanged_space_parents() {
+            return Some(entries);
+        }
+    }
+    // Something changed since the last snapshot: build one. It reads the
+    // graph only if the change can have touched it, and keeps what it read.
+    let (snapshot, graph_read) = build_snapshot_with_graph(owner, SnapshotCacheUse::Reuse)
+        .await
+        .ok()?;
+    graph_read.then_some(snapshot.space_parents)
+}
+
+/// The snapshot, and whether its space graph was read (reused or fresh)
+/// rather than left empty by a failed read.
+async fn build_snapshot_with_graph(
+    owner: &SyncServiceOwner,
+    cache_use: SnapshotCacheUse,
+) -> Result<(NativeRoomListSnapshot, bool), &'static str> {
     let service = owner.room_list_service();
     let list = service
         .all_rooms()
@@ -826,6 +873,7 @@ async fn build_snapshot(
     if cache_use == SnapshotCacheUse::Reuse {
         cache.finish(room_ids, fresh, &agents, space_parents.clone());
     }
+    let graph_read = space_parents.is_some();
     let space_parents = space_parents.unwrap_or_default();
     let parents = space_parents
         .iter()
@@ -842,15 +890,18 @@ async fn build_snapshot(
     apply_room_folders(&mut rooms, &folders);
     let presentation = room_list_presentation(&rooms, &parents, &folders.snapshot(0).folders);
 
-    Ok(NativeRoomListSnapshot {
-        session_generation: owner.session_generation(),
-        ordered_room_ids,
-        rooms,
-        presentation,
-        loading,
-        agent_room_ids,
-        space_parents,
-    })
+    Ok((
+        NativeRoomListSnapshot {
+            session_generation: owner.session_generation(),
+            ordered_room_ids,
+            rooms,
+            presentation,
+            loading,
+            agent_room_ids,
+            space_parents,
+        },
+        graph_read,
+    ))
 }
 
 /// The agent accounts listed in Agent Notifications settings (the list
@@ -2707,5 +2758,388 @@ mod room_list_cost_tests {
             "an approval prompt marks the room even without a list"
         );
         assert!(!room_is_agent_room(&room(plain), &agents).await);
+    }
+}
+
+/// The space graph the room list keeps, against a fresh read of it, while
+/// spaces gain and lose children and rooms join and leave.
+#[cfg(test)]
+mod space_graph_reuse_tests {
+    use super::*;
+    use crate::app::spaces::{snapshot_space_parents, SPACE_PARENT_READS};
+    use crate::app::sync::{build_sync_service, SyncServiceConfig};
+    use matrix_sdk::test_utils::mocks::MatrixMockServer;
+    use serde_json::json;
+    use std::sync::Mutex;
+    use wiremock::matchers::{body_partial_json, method, path, path_regex};
+    use wiremock::{Mock, ResponseTemplate};
+
+    const SLIDING_SYNC: &str = "/_matrix/client/unstable/org.matrix.simplified_msc3575/sync";
+    const OWN: &str = "@example:localhost";
+    const SPACE: &str = "!graph-space:example.org";
+    const ROOM_A: &str = "!graph-a:example.org";
+    const ROOM_B: &str = "!graph-b:example.org";
+    const ROOM_C: &str = "!graph-c:example.org";
+
+    fn state(event_type: &str, state_key: &str, content: serde_json::Value) -> serde_json::Value {
+        json!({
+            "type": event_type,
+            "state_key": state_key,
+            "event_id": format!("${}-{}-{}", event_type, state_key.len(), content.to_string().len()),
+            "sender": "@bob:example.org",
+            "origin_server_ts": 1,
+            "content": content
+        })
+    }
+
+    fn create(space: bool) -> serde_json::Value {
+        let content = if space {
+            json!({ "room_version": "11", "type": "m.space" })
+        } else {
+            json!({ "room_version": "11" })
+        };
+        state("m.room.create", "", content)
+    }
+
+    fn child(room_id: &str, listed: bool) -> serde_json::Value {
+        let content = if listed {
+            json!({ "via": ["example.org"] })
+        } else {
+            json!({})
+        };
+        state("m.space.child", room_id, content)
+    }
+
+    fn room(name: &str, required_state: Vec<serde_json::Value>) -> serde_json::Value {
+        json!({
+            "initial": true,
+            "name": name,
+            "bump_stamp": 1,
+            "required_state": required_state,
+            "timeline": []
+        })
+    }
+
+    async fn mount_homeserver(server: &MatrixMockServer) {
+        Mock::given(method("GET"))
+            .and(path("/_matrix/client/versions"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "versions": ["v1.12"],
+                "unstable_features": { "org.matrix.simplified_msc3575": true }
+            })))
+            .mount(server.server())
+            .await;
+        server.mock_upload_keys().ok().mount().await;
+        Mock::given(method("GET"))
+            .and(path_regex(r"/state/m\.room\.encryption"))
+            .respond_with(ResponseTemplate::new(404).set_body_json(json!({
+                "errcode": "M_NOT_FOUND", "error": "not found"
+            })))
+            .mount(server.server())
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/_matrix/client/v3/notifications"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "notifications": [] })))
+            .mount(server.server())
+            .await;
+        Mock::given(method("GET"))
+            .and(path_regex(r"/rooms/[^/]+/messages$"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(json!({ "chunk": [], "start": "t0" })),
+            )
+            .mount(server.server())
+            .await;
+    }
+
+    /// Answer the room list's next request with `rooms`, once.
+    async fn mount_rooms(
+        server: &MatrixMockServer,
+        pos: &str,
+        count: usize,
+        rooms: serde_json::Value,
+    ) {
+        Mock::given(method("POST"))
+            .and(path(SLIDING_SYNC))
+            .and(body_partial_json(json!({"conn_id": "room-list"})))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "pos": pos,
+                "lists": { "all_rooms": { "count": count } },
+                "rooms": rooms,
+                "extensions": {}
+            })))
+            .up_to_n_times(1)
+            .with_priority(1)
+            .mount(server.server())
+            .await;
+    }
+
+    type Entries = Vec<(String, Vec<String>)>;
+
+    fn view(entries: Vec<NativeSpaceParentEntry>) -> Entries {
+        entries
+            .into_iter()
+            .map(|entry| (entry.room_id, entry.parent_ids))
+            .collect()
+    }
+
+    fn reads() -> usize {
+        SPACE_PARENT_READS.with(|reads| reads.get())
+    }
+
+    #[tokio::test]
+    async fn the_room_lists_space_graph_matches_a_fresh_read_through_changes() {
+        let server = MatrixMockServer::new().await;
+        let client = server.client_builder().build().await;
+        mount_homeserver(&server).await;
+        mount_rooms(
+            &server,
+            "1",
+            3,
+            json!({
+                SPACE: room("Space", vec![create(true), child(ROOM_A, true)]),
+                ROOM_A: room("A", vec![create(false)]),
+                ROOM_B: room("B", vec![create(false)]),
+            }),
+        )
+        .await;
+        Mock::given(method("POST"))
+            .and(path(SLIDING_SYNC))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(json!({
+                        "pos": "idle", "lists": {}, "rooms": {}, "extensions": {}
+                    }))
+                    .set_delay(Duration::from_millis(100)),
+            )
+            .mount(server.server())
+            .await;
+
+        let owner = Arc::new(
+            build_sync_service(&client, 7, SyncServiceConfig::default())
+                .await
+                .expect("sync service"),
+        );
+        // No owner task yet: the cache is not trusted, the caller reads.
+        assert!(space_parents_from_sync_owner(&owner).await.is_none());
+
+        let signals = Arc::new(Mutex::new(0usize));
+        let sink = Arc::clone(&signals);
+        let live =
+            NativeRoomListOwner::start(&owner, Arc::new(move |_| *sink.lock().unwrap() += 1));
+        owner.start().await.expect("sync starts");
+        let emitted = || *signals.lock().unwrap();
+        // The owner has seen everything up to a wake once it has emitted for it.
+        let wait_for_emit = |after: usize| {
+            let signals = Arc::clone(&signals);
+            async move {
+                tokio::time::timeout(Duration::from_secs(5), async {
+                    while *signals.lock().unwrap() <= after {
+                        tokio::time::sleep(Duration::from_millis(20)).await;
+                    }
+                })
+                .await
+                .expect("the owner wakes for the change");
+                // Let a second wake of the same response join the first.
+                tokio::time::sleep(ROOM_LIST_UPDATE_DEBOUNCE * 2).await;
+            }
+        };
+        let deliver = |pos: &'static str, count: usize, rooms: serde_json::Value| {
+            let server = &server;
+            let wait_for_emit = &wait_for_emit;
+            let before = emitted();
+            async move {
+                mount_rooms(server, pos, count, rooms).await;
+                wait_for_emit(before).await;
+            }
+        };
+        // What the command returned before (a read) and returns now (the
+        // room list's graph), and how many reads the second one cost.
+        let compare = || {
+            let owner = Arc::clone(&owner);
+            let client = client.clone();
+            async move {
+                let fresh = view(
+                    snapshot_space_parents(&client, 0)
+                        .await
+                        .expect("fresh graph")
+                        .entries,
+                );
+                let first = view(
+                    space_parents_from_sync_owner(&owner)
+                        .await
+                        .expect("the tracked room list has the graph"),
+                );
+                let before = reads();
+                let second = view(
+                    space_parents_from_sync_owner(&owner)
+                        .await
+                        .expect("the tracked room list has the graph"),
+                );
+                assert_eq!(first, fresh, "the room list graph matches a fresh read");
+                assert_eq!(second, fresh, "and still does when nothing changed");
+                assert_eq!(reads(), before, "an unchanged graph is not read again");
+                fresh
+            }
+        };
+
+        wait_for_emit(0).await;
+        let initial = compare().await;
+        assert_eq!(initial, vec![(ROOM_A.to_owned(), vec![SPACE.to_owned()])]);
+
+        // The space lists another room.
+        deliver(
+            "2",
+            3,
+            json!({ SPACE: { "required_state": [child(ROOM_B, true)], "timeline": [] } }),
+        )
+        .await;
+        let two_children = compare().await;
+        assert_eq!(
+            two_children,
+            vec![
+                (ROOM_A.to_owned(), vec![SPACE.to_owned()]),
+                (ROOM_B.to_owned(), vec![SPACE.to_owned()]),
+            ]
+        );
+
+        // The space drops its first child (an emptied `m.space.child`).
+        deliver(
+            "3",
+            3,
+            json!({ SPACE: { "required_state": [child(ROOM_A, false)], "timeline": [] } }),
+        )
+        .await;
+        assert_eq!(
+            compare().await,
+            vec![(ROOM_B.to_owned(), vec![SPACE.to_owned()])]
+        );
+
+        // A room is joined that the space already lists.
+        deliver(
+            "4",
+            4,
+            json!({
+                SPACE: { "required_state": [child(ROOM_C, true)], "timeline": [] },
+                ROOM_C: room("C", vec![create(false)]),
+            }),
+        )
+        .await;
+        assert_eq!(
+            compare().await,
+            vec![
+                (ROOM_B.to_owned(), vec![SPACE.to_owned()]),
+                (ROOM_C.to_owned(), vec![SPACE.to_owned()]),
+            ]
+        );
+
+        // A listed room is left. The space still names it, so the graph
+        // keeps the edge, as a fresh read does.
+        let leave = |room_id: &str| {
+            json!({ room_id: {
+                "required_state": [state("m.room.member", OWN, json!({ "membership": "leave" }))],
+                "timeline": []
+            } })
+        };
+        deliver("5", 3, leave(ROOM_B)).await;
+        let left = |room_id: &str| {
+            let room_id = matrix_sdk::ruma::RoomId::parse(room_id).expect("room id");
+            client.get_room(&room_id).map(|room| room.state()) == Some(matrix_sdk::RoomState::Left)
+        };
+        assert!(left(ROOM_B), "the room is left");
+        assert_eq!(
+            compare().await,
+            vec![
+                (ROOM_B.to_owned(), vec![SPACE.to_owned()]),
+                (ROOM_C.to_owned(), vec![SPACE.to_owned()]),
+            ]
+        );
+
+        // The space itself is left: its rooms have no parent any more.
+        deliver("6", 2, leave(SPACE)).await;
+        assert!(left(SPACE), "the space is left");
+        assert_eq!(compare().await, Entries::new());
+
+        assert_eq!(live.health().restarts(), 0);
+        drop(live);
+        owner.stop().await.expect("sync stops");
+    }
+    /// What one room-list wake costs for the space-parents command: a read
+    /// of the graph (before) against the room list's cached graph (after).
+    /// Not a pass/fail test; run it for the numbers with
+    /// `cargo test -p synara-core --lib space_parents_cost -- --ignored --nocapture`.
+    #[tokio::test]
+    #[ignore = "prints timings"]
+    async fn space_parents_cost_per_wake() {
+        const SPACES: usize = 8;
+        const CHILDREN: usize = 7;
+        let server = MatrixMockServer::new().await;
+        let client = server.client_builder().build().await;
+        mount_homeserver(&server).await;
+        let mut rooms = serde_json::Map::new();
+        for space in 0..SPACES {
+            let mut space_state = vec![create(true)];
+            for index in 0..CHILDREN {
+                let child_id = format!("!cost-{space}-{index}:example.org");
+                space_state.push(child(&child_id, true));
+                rooms.insert(
+                    child_id,
+                    room(&format!("Room {space}-{index}"), vec![create(false)]),
+                );
+            }
+            rooms.insert(
+                format!("!cost-space-{space}:example.org"),
+                room(&format!("Space {space}"), space_state),
+            );
+        }
+        let count = rooms.len();
+        mount_rooms(&server, "1", count, serde_json::Value::Object(rooms)).await;
+        Mock::given(method("POST"))
+            .and(path(SLIDING_SYNC))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(json!({
+                        "pos": "idle", "lists": {}, "rooms": {}, "extensions": {}
+                    }))
+                    .set_delay(Duration::from_millis(100)),
+            )
+            .mount(server.server())
+            .await;
+        let owner = Arc::new(
+            build_sync_service(&client, 7, SyncServiceConfig::default())
+                .await
+                .expect("sync service"),
+        );
+        let live = NativeRoomListOwner::start(&owner, Arc::new(|_| {}));
+        owner.start().await.expect("sync starts");
+        tokio::time::timeout(Duration::from_secs(10), async {
+            loop {
+                let listed = space_parents_from_sync_owner(&owner).await;
+                if listed.is_some_and(|entries| entries.len() == SPACES * CHILDREN) {
+                    return;
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        })
+        .await
+        .expect("the rooms are listed");
+        tokio::time::sleep(Duration::from_millis(500)).await;
+
+        const ROUNDS: u32 = 200;
+        let started = std::time::Instant::now();
+        for _ in 0..ROUNDS {
+            snapshot_space_parents(&client, 0).await.expect("graph");
+        }
+        let read = started.elapsed() / ROUNDS;
+        let started = std::time::Instant::now();
+        for _ in 0..ROUNDS {
+            space_parents_from_sync_owner(&owner).await.expect("graph");
+        }
+        let reused = started.elapsed() / ROUNDS;
+        println!(
+            "space parents, {count} rooms ({SPACES} spaces): read {read:?} per wake, \
+             from the room list {reused:?} per wake"
+        );
+        drop(live);
+        owner.stop().await.expect("sync stops");
     }
 }

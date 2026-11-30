@@ -178,7 +178,31 @@ impl RoomListSnapshotCache {
             if let Dirty::Rooms(dirty) = &mut state.dirty {
                 dirty.remove(room_id);
             }
+            // A room that left the list changes the graph, and leaves no
+            // dirty row behind to say so.
+            state.space_graph_dirty = true;
         }
+    }
+
+    /// The space graph of the last snapshot, while a snapshot built now
+    /// would be that same snapshot: an owner tracks changes and has marked
+    /// nothing since (no room, not the graph, not everything). Hold
+    /// [`Self::build_gate`] while calling, so a build in flight has stored
+    /// what it read.
+    pub(crate) fn unchanged_space_parents(&self) -> Option<Vec<NativeSpaceParentEntry>> {
+        if !self.is_tracked() {
+            return None;
+        }
+        let state = self.lock()?;
+        let clean = !state.space_graph_dirty
+            && matches!(&state.dirty, Dirty::Rooms(dirty) if dirty.is_empty());
+        if !clean {
+            return None;
+        }
+        state
+            .space_graph
+            .as_ref()
+            .map(|graph| graph.entries.clone())
     }
 
     pub(crate) fn invalidate_space_graph(&self) {
@@ -425,5 +449,60 @@ mod tests {
             plan.space_parents.is_none(),
             "a failed graph read is not kept"
         );
+    }
+
+    #[test]
+    fn the_graph_is_handed_out_only_while_nothing_changed_since_the_snapshot() {
+        let (cache, guard) = warm();
+        assert_eq!(cache.unchanged_space_parents(), Some(graph()));
+        // Reading it consumes nothing.
+        assert_eq!(cache.unchanged_space_parents(), Some(graph()));
+
+        // Any mark the owner makes ends that until the next snapshot.
+        let rooms = ids(&["!a:x", "!b:x"]);
+        let rebuild = |cache: &RoomListSnapshotCache| {
+            let _ = cache.begin(&rooms, &[]);
+            cache.finish(
+                rooms.clone(),
+                vec![cached("!a:x"), cached("!b:x")],
+                &[],
+                Some(graph()),
+            );
+        };
+        cache.invalidate_rooms([room("!a:x").as_ref()]);
+        assert_eq!(cache.unchanged_space_parents(), None, "a changed room");
+        rebuild(&cache);
+        assert_eq!(cache.unchanged_space_parents(), Some(graph()));
+
+        cache.invalidate_rooms([room("!new:x").as_ref()]);
+        assert_eq!(cache.unchanged_space_parents(), None, "a joined room");
+        rebuild(&cache);
+
+        cache.forget_rooms([room("!b:x").as_ref()]);
+        assert_eq!(cache.unchanged_space_parents(), None, "a room that left");
+        rebuild(&cache);
+
+        cache.invalidate_space_graph();
+        assert_eq!(cache.unchanged_space_parents(), None, "a space event");
+        rebuild(&cache);
+
+        cache.invalidate_all();
+        assert_eq!(
+            cache.unchanged_space_parents(),
+            None,
+            "account data, a pulse"
+        );
+        rebuild(&cache);
+        assert_eq!(cache.unchanged_space_parents(), Some(graph()));
+
+        // A snapshot whose graph read failed has none to hand out.
+        let _ = cache.begin(&rooms, &[]);
+        cache.finish(rooms.clone(), Vec::new(), &[], None);
+        assert_eq!(cache.unchanged_space_parents(), None);
+        rebuild(&cache);
+
+        // Without an owner task nothing marks changes, so nothing is trusted.
+        drop(guard);
+        assert_eq!(cache.unchanged_space_parents(), None);
     }
 }
