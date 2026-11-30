@@ -1,0 +1,3 @@
+Synara 3.6.0 makes mentions, links and attachment names safer on iOS. A mention now shows the name of the person it links to, a link whose text shows a different web address names the real site beside it, and an attachment name can no longer hide its file type with invisible characters. Links that are not web or mail links no longer open other apps. Reactions written in slightly different forms also match in more cases.
+
+Please test: open a room with mentions and check that each one shows the right person's name. Tap a web link in a message and check that it opens. React to a message with an emoji someone else already used and check that it joins their reaction, then remove it with one tap.

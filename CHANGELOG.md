@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## [3.6.0] - 2026-11-30
+
+- Saved attachments (desktop): files saved from a message get `com.apple.quarantine` on macOS and a `Zone.Identifier` stream on Windows; long names are cut by bytes and keep their extension.
+- Mentions (desktop and iOS): a pill's label is the linked user's display name or Matrix ID, never the sender's link text; desktop resolves names from the room's members on every surface. A link whose text is its own `matrix.to` address stays as written.
+- Links: desktop checks a bare address among words against the real target; iOS shows the real host beside mismatched link text and opens only http, https and mailto links.
+- Attachment names (iOS): bidi and invisible characters are replaced and names are cut by bytes.
+- Image packs (desktop): only plain `mxc://` URLs are accepted from packs and written into sent custom emoji; a null image entry no longer breaks pack consumers.
+- Link previews: generic User-Agent with no app name or version, no cookies or referrer; per-site queues with a five-minute skip after a timeout; browser-refused ports are refused.
+- Reactions: desktop matches reaction keys across U+FE0F and U+FE0E spellings in the toggle, in-flight tracking and viewer; one click removes every spelling this account sent; iOS folds U+FE0E; ZWJ sequences are covered by tests.
+- Emoji: emojibase 18; emoji are looked up by their own characters, which restores the names of 261 ZWJ and keycap emoji.
+- Room list (desktop): Home's room ids and sections keep identity on unrelated changes; sections render only when changed; far-off lists mount no rows; the space list and selected-room lookups keep unchanged results; room account data is re-read only while shown.
+- Spaces (desktop): `matrix_space_parents_snapshot` answers from the room list's cached graph; a room leaving the list marks the graph dirty.
+- Timeline (desktop): `@tanstack/react-virtual` 3.14.26; the live tail's rows stay mounted while the timeline follows it.
+- Tests: the dropped-file allowlist uses its production expiry in tests with an injected clock; the macOS secret-store status tests no longer share an injected probe; the iOS mock timeline service guards its call records.
+
 ## [3.5.3] - 2026-11-29
 
 - Reactions (desktop and iOS): reaction keys that differ only by the variation selector U+FE0F are one pill, toggling removes the spelling this account sent, and recent emoji match folded. iOS quick reactions and VoiceOver actions follow the same rule.
