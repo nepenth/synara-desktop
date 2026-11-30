@@ -376,6 +376,26 @@ final class TimelinePolishTests: XCTestCase {
         XCTAssertFalse(TimelineReactionOwnership.unknown.contains(qualified))
     }
 
+    func testReactionKeyFoldingCoversTextStyleAndZeroWidthJoinerSequences() {
+        // U+FE0E (text style) is a presentation hint too, as in core.
+        XCTAssertTrue(ReactionKey.same("\u{2764}\u{FE0E}", "\u{2764}\u{FE0F}"))
+        XCTAssertEqual(ReactionKey.folded("\u{2764}\u{FE0E}"), "\u{2764}")
+
+        // Eye in speech bubble: either part may carry U+FE0F.
+        let eye = "\u{1F441}\u{200D}\u{1F5E8}"
+        for spelling in [
+            "\u{1F441}\u{FE0F}\u{200D}\u{1F5E8}\u{FE0F}",
+            "\u{1F441}\u{FE0F}\u{200D}\u{1F5E8}",
+            "\u{1F441}\u{200D}\u{1F5E8}\u{FE0F}",
+        ] {
+            XCTAssertEqual(ReactionKey.folded(spelling), eye)
+        }
+        // The joiner and skin tones are not presentation hints.
+        XCTAssertFalse(ReactionKey.same("\u{2764}\u{FE0F}\u{200D}\u{1F525}", "\u{2764}\u{FE0F}"))
+        XCTAssertFalse(ReactionKey.same("👍", "👍\u{1F3FD}"))
+        XCTAssertTrue(TimelineReactionOwnership.known([eye]).contains("\u{1F441}\u{FE0F}\u{200D}\u{1F5E8}\u{FE0F}"))
+    }
+
     @MainActor
     func testRecordingAUseUpdatesTheQuickReactions() async {
         let store = TimelineQuickReactionStore()
