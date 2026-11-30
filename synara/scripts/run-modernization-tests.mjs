@@ -243,6 +243,7 @@ const tests = [
   'src/app/features/widgets/__tests__/experimentalWidgets.test.ts',
   'src/app/state/room/__tests__/roomToUnread.test.ts',
   'src/app/state/hooks/__tests__/navigationUnread.test.ts',
+  'src/app/state/hooks/__tests__/selectedRooms.test.ts',
   'src/app/state/room/__tests__/roomToParents.test.ts',
   'src/app/state/__tests__/mDirectList.test.ts',
   'src/app/state/__tests__/typingMembers.test.ts',
