@@ -9,7 +9,7 @@ import React, {
   useState,
 } from 'react';
 import { flushSync } from 'react-dom';
-import { useVirtualizer } from '@tanstack/react-virtual';
+import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual';
 import { useFocusWithin, useHover } from 'react-aria';
 import { useTranslation } from 'react-i18next';
 import FocusTrap, { returnFocusOrFallback } from '../../components/FocusTrap';
@@ -127,6 +127,7 @@ import { UserAvatar } from '../../components/user-avatar';
 import { useSetting } from '../../state/hooks/settings';
 import { settingsAtom } from '../../state/settings';
 import { getMxIdLocalPart } from '../../utils/matrix';
+import { findReactionByKey, foldReactionKey } from '../../utils/reactionKey';
 import { timeFull } from '../../utils/time';
 import colorMXID from '../../../util/colorMXID';
 import { nameInitials } from '../../utils/common';
@@ -155,6 +156,7 @@ import {
   nativeTimelineMeasuredSizeKey,
   nativeVisibleReadFrontier,
   latestNativeReadEventId,
+  liveTailRange,
   rememberNativeTimelineMeasuredSize,
   reservedNativeTimelineMediaSize,
   shouldShowJumpToLastRead,
@@ -303,6 +305,7 @@ const useSlowLoading = (active: boolean, navigation: unknown): boolean => {
 };
 
 const NATIVE_TIMELINE_VIEWPORT_LIMIT = 100;
+const NATIVE_TIMELINE_OVERSCAN = 16;
 const nativeTimelineViewports = new Map<string, NativeTimelineViewport>();
 
 const setNativeTimelineViewport = (roomId: string, viewport: NativeTimelineViewport) => {
@@ -2444,7 +2447,9 @@ const NativeTimelineRowImpl = ({
         : 'reactions' in row
           ? (row.reactions ?? [])
           : [];
-    const projected = reactions.find((reaction) => reaction.key === key);
+    // The emoji board may pick another spelling of a pill already shown
+    // ("❤" for "❤️"); core toggles the pill, so read ownership from it.
+    const projected = findReactionByKey(reactions, key);
     if (projected !== undefined && projected.own === undefined) {
       onActionError('Reaction ownership is unavailable.');
       return;
@@ -2454,7 +2459,8 @@ const NativeTimelineRowImpl = ({
       sessionGeneration,
       roomId,
       eventId,
-      `reaction:${key}`
+      // One flight per emoji, whichever spelling was picked.
+      `reaction:${foldReactionKey(key)}`
     );
     if (!beginNativeTimelineAction(sessionGeneration, actionKey)) {
       onActionError('That reaction is already in progress.');
@@ -3472,6 +3478,14 @@ export function NativeTimelinePresenter({
     },
     [roomId, messageSpacing]
   );
+  // While this view follows the live tail, the rows at the tail stay in the
+  // rendered range whatever offset the virtualizer last heard of (see
+  // `liveTailRange`; @tanstack/virtual-core 3.19 works from an offset a frame
+  // old while rows resize, 3.18 kept it in step).
+  const followTailRange = useCallback(
+    (range: Range) => liveTailRange(range, defaultRangeExtractor(range), followingLiveRef.current),
+    []
+  );
   const virtualizer = useVirtualizer<HTMLDivElement, HTMLDivElement>({
     count: rows.length,
     getScrollElement: useCallback(() => scrollRef.current, []),
@@ -3487,8 +3501,9 @@ export function NativeTimelinePresenter({
     ),
     estimateSize,
     measureElement,
+    rangeExtractor: followTailRange,
     onChange: onVirtualizerChange,
-    overscan: 16,
+    overscan: NATIVE_TIMELINE_OVERSCAN,
   });
   useLayoutEffect(() => {
     const viewport = scrollRef.current;

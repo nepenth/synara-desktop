@@ -72,6 +72,44 @@ const LOOKS_LIKE_BARE_ADDRESS =
   /^([\p{L}\p{N}-]+\.)+(\p{L}{2,}|xn--[a-z0-9-]+)\.?(:\d+)?([/?#]\S*)?$/iu;
 
 /**
+ * Endings common enough that a bare `name.ending` among other words reads as
+ * a site ("bank.com sign in"). Endings that are mostly file types or
+ * product names (`.js`, `.md`, `.py`, `.rs`, `.sh`) are left out on purpose.
+ */
+const COMMON_SITE_ENDINGS = new Set(
+  (
+    'com org net edu gov mil int io co app dev ai me info biz xyz online site ' +
+    'bank us uk ca au de fr es it nl ch at be se no dk fi ie pl pt cz eu ru jp cn in br mx'
+  ).split(' ')
+);
+
+const BARE_ADDRESS_PARTS =
+  /^((?:[\p{L}\p{N}-]+\.)+)(\p{L}{2,}|xn--[a-z0-9-]+)\.?(:\d+)?([/?#]\S*)?$/iu;
+
+/** Brackets, quotes and punctuation around a word. */
+const WORD_WRAPPING = /^[(<["']+|[)>\]"',;:!?]+$/g;
+
+/**
+ * A word among other words that reads as a web address without its scheme:
+ * it has a port, path or query, starts with `www.`, or ends in a common site
+ * ending. "Node.js docs" and "README.md" are not; "bank.example/login now"
+ * and "bank.com sign in" are.
+ */
+const bareAddressAmongWords = (shown: string): string | undefined =>
+  shown.split(/\s+/).find((word) => {
+    const candidate = word.replace(WORD_WRAPPING, '');
+    const parts = BARE_ADDRESS_PARTS.exec(candidate);
+    if (!parts) return false;
+    const [, labels, ending, port, rest] = parts;
+    return (
+      port !== undefined ||
+      (rest !== undefined && rest.length > 1) ||
+      /^www\./i.test(labels) ||
+      COMMON_SITE_ENDINGS.has(ending.toLowerCase())
+    );
+  });
+
+/**
  * The real destination host when a link's visible text is itself a web
  * address for a different host (`<a href="https://evil">https://bank</a>`).
  * Undefined when the text is ordinary words or names the same host.
@@ -85,8 +123,11 @@ export const nativeLinkHostMismatch = (text: string, href: string): string | und
   // still reads as an address to the person, so the real host is named.
   const written = WRITTEN_WEB_ADDRESS.exec(shown)?.[0];
   if (written) return hostOf(written) === destination ? undefined : destination;
-  if (!LOOKS_LIKE_BARE_ADDRESS.test(shown)) return undefined;
-  return hostOf(`https://${shown}`) === destination ? undefined : destination;
+  // The whole text as one bare address, with any ending.
+  const bare = LOOKS_LIKE_BARE_ADDRESS.test(shown) ? shown : bareAddressAmongWords(shown);
+  if (!bare) return undefined;
+  const bareHost = hostOf(`https://${bare.replace(WORD_WRAPPING, '')}`);
+  return bareHost === destination ? undefined : destination;
 };
 
 /** Longest label a bare web address keeps before it is shortened. */

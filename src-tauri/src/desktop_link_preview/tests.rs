@@ -60,9 +60,9 @@ fn the_preview_serializes_in_camel_case_without_empty_fields() {
 }
 
 #[test]
-fn the_user_agent_names_the_desktop_version() {
-    assert_eq!(
-        link_preview::user_agent(env!("CARGO_PKG_VERSION")),
-        format!("Synara/{} (link preview)", env!("CARGO_PKG_VERSION"))
-    );
+fn the_user_agent_does_not_name_the_desktop_app_or_its_version() {
+    let agent = link_preview::user_agent(env!("CARGO_PKG_VERSION"));
+    assert_eq!(agent, link_preview::PREVIEW_USER_AGENT);
+    assert!(!agent.contains("Synara"));
+    assert!(!agent.contains(env!("CARGO_PKG_VERSION")));
 }

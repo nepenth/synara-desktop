@@ -18,11 +18,12 @@ import {
 } from 'folds';
 import * as css from './ReactionViewer.css';
 import { Reaction } from '../../../components/message';
-import { getHexcodeForEmoji, getShortcodeFor } from '../../../plugins/emoji';
+import { getShortcodeForEmoji } from '../../../plugins/emoji';
 import { UserAvatar, avatarLadderStyle } from '../../../components/user-avatar';
 import { useMediaAuthentication } from '../../../hooks/useMediaAuthentication';
 import { useOpenUserRoomProfile } from '../../../state/hooks/userRoomProfile';
 import { getMouseEventCords } from '../../../utils/dom';
+import { findReactionByKey } from '../../../utils/reactionKey';
 import { redactReactionWithNativeOwner, type NativeReactionReadback } from '../nativeReactionOwner';
 import { reactionSenderName, useReactionSenderNames } from '../reactionSenders';
 
@@ -79,10 +80,12 @@ export const ReactionViewer = as<'div', ReactionViewerProps>(
     const [redactingEventId, setRedactingEventId] = useState<string>();
     const [redactError, setRedactError] = useState<string>();
 
-    const selectedReaction = reactions.find(({ key }) => key === selectedKey);
+    // The pill's spelling can change while the viewer is open (a sender
+    // adds the U+FE0F form); keep the selection on the same emoji.
+    const selectedReaction = findReactionByKey(reactions, selectedKey);
     const selectedSenders = selectedReaction?.senders ?? [];
     const senderNames = useReactionSenderNames();
-    const selectedShortcode = getShortcodeFor(getHexcodeForEmoji(selectedKey)) ?? selectedKey;
+    const selectedShortcode = getShortcodeForEmoji(selectedKey) ?? selectedKey;
 
     const handleRedactReaction = async (key: string, reactionEventId: string | undefined) => {
       if (!resolvedRoomId || !targetEventId || !reactionEventId) return;
@@ -117,7 +120,7 @@ export const ReactionViewer = as<'div', ReactionViewerProps>(
                   key={reaction.key}
                   reaction={reaction.key}
                   count={reaction.count}
-                  aria-selected={reaction.key === selectedKey}
+                  aria-selected={reaction === selectedReaction}
                   onClick={() => setSelectedKey(reaction.key)}
                   useAuthentication={useAuthentication}
                 />

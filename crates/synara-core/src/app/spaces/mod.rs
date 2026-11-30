@@ -14,6 +14,8 @@ mod native;
 
 pub use error::SpaceError;
 pub use hierarchy::{space_child, SpaceHierarchy};
+#[cfg(test)]
+pub(crate) use live::SPACE_PARENT_READS;
 pub use live::{
     remove_space_child, reparent_restricted_join_allow, set_space_child, snapshot_space_children,
     snapshot_space_hierarchy, snapshot_space_parents,

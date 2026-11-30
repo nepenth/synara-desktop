@@ -8,7 +8,12 @@ import {
   setNativeSessionForTests,
 } from '../../native/nativeSession';
 import type { NativeInvoke } from '../../native/nativeWire';
-import { getDMRoomFor, guessDmRoomUserId } from '../matrix';
+import {
+  getCanonicalAliasOrRoomId,
+  getDMRoomFor,
+  guessDmRoomUserId,
+  roomLinkIdSignature,
+} from '../matrix';
 
 const ME = '@me:example.org';
 
@@ -122,4 +127,59 @@ test('D15: the room facade reports encryption from Core, so logout can warn', as
       assert.equal(getNativeRoom('!plain:example.org')?.hasEncryptionStateEvent(), false);
     }
   );
+});
+
+// A list that keeps room links between snapshots relies on this: while the
+// signature is unchanged, no room's link id has changed.
+test('the link-id signature changes exactly when some room link id can', async () => {
+  const read = async (rooms: Record<string, unknown>[]) => {
+    let result = { signature: '', links: {} as Record<string, string> };
+    await withRooms(rooms, () => {
+      result = {
+        signature: roomLinkIdSignature(),
+        links: Object.fromEntries(
+          rooms.map((room) => [room.roomId, getCanonicalAliasOrRoomId(String(room.roomId))])
+        ),
+      };
+    });
+    return result;
+  };
+  const a = summary('!a:example.org', { canonicalAlias: '#a:example.org' });
+  const b = summary('!b:example.org');
+  const c = summary('!c:example.org', { canonicalAlias: '#c:example.org' });
+  const base = await read([a, b, c]);
+  assert.equal(base.links['!a:example.org'], '#a:example.org');
+  assert.equal(base.links['!b:example.org'], '!b:example.org');
+
+  // Activity, unread and order change no link id, and not the signature.
+  const busy = await read([
+    c,
+    { ...b, unreadCount: 4, lastMessagePreview: 'hello', lastActivityTs: 9 },
+    { ...a, name: 'Renamed' },
+  ]);
+  assert.deepEqual(busy.links, base.links);
+  assert.equal(busy.signature, base.signature);
+
+  // A new, changed or dropped alias, and a room joining or leaving, change it.
+  const changes = [
+    [a, { ...b, canonicalAlias: '#b:example.org' }, c],
+    [{ ...a, canonicalAlias: '#other:example.org' }, b, c],
+    [{ ...a, canonicalAlias: undefined }, b, c],
+    [a, b],
+    [a, b, c, summary('!d:example.org')],
+  ];
+  for (const rooms of changes) {
+    // eslint-disable-next-line no-await-in-loop
+    assert.notEqual((await read(rooms)).signature, base.signature);
+  }
+
+  // Two rooms claiming one alias: the first listed holds it, so order matters
+  // there, and the signature follows the link ids.
+  const twin = summary('!twin:example.org', { canonicalAlias: '#a:example.org' });
+  const first = await read([a, twin]);
+  const second = await read([twin, a]);
+  assert.equal(first.links['!a:example.org'], '#a:example.org');
+  assert.equal(first.links['!twin:example.org'], '!twin:example.org');
+  assert.equal(second.links['!a:example.org'], '!a:example.org');
+  assert.notEqual(first.signature, second.signature);
 });

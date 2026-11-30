@@ -382,6 +382,25 @@ test('reaction flight waits for both command and exact projection in either orde
   assert.equal(beforeDispatch.has('reaction'), false);
 });
 
+test('reaction flight completes when the pill shows another spelling of the toggled key', () => {
+  // The emoji board toggled the bare heart off; the remaining pill (other
+  // senders) is keyed by the U+FE0F spelling and is no longer this account's.
+  const coordinator = new NativeReactionFlightCoordinator();
+  coordinator.bindSession(10);
+  coordinator.prepare('reaction:heart', '\u2764', false);
+  assert.equal(coordinator.settleDispatch('reaction:heart', true), false);
+  assert.deepEqual(
+    coordinator.observeEventProjection('reaction:', [{ key: '\u2764\uFE0F', own: true }]),
+    [],
+    'still own: the removal has not been projected yet'
+  );
+  assert.deepEqual(
+    coordinator.observeEventProjection('reaction:', [{ key: '\u2764\uFE0F', own: false }]),
+    ['reaction:heart']
+  );
+  assert.equal(coordinator.has('reaction:heart'), false);
+});
+
 test('reaction flight clears on failure and session transition', () => {
   const coordinator = new NativeReactionFlightCoordinator();
   coordinator.bindSession(10);

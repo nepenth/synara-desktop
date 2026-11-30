@@ -962,10 +962,17 @@ pub(super) async fn space_parents_snapshot(
         MatrixIpcError::new(MatrixIpcErrorCategory::Forbidden)
             .with_diagnostic("p2-space-parents-snapshot-no-session")
     })?;
-    let snapshot: NativeSpaceParentsSnapshot = owner
-        .space_parents_snapshot()
-        .await
-        .map_err(space_owner_error)?;
+    // The room list holds the same graph between snapshots; read it there
+    // while its owner tracks changes, and only otherwise walk the rooms again.
+    let cached = match state.sync_owner().ok().flatten() {
+        Some(sync) => space_parents_from_sync_owner(&sync).await,
+        None => None,
+    };
+    let snapshot: NativeSpaceParentsSnapshot = match cached {
+        Some(entries) => owner.space_parents_snapshot_from(entries),
+        None => owner.space_parents_snapshot().await,
+    }
+    .map_err(space_owner_error)?;
     Ok(snapshot)
 }
 

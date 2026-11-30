@@ -8,6 +8,7 @@
  */
 
 import type { DesktopInvokeResult } from '../../utils/desktop';
+import { findReactionByKey } from '../../utils/reactionKey';
 import type {
   NativeTimelineActionKind,
   NativeTimelineActionReadback,
@@ -235,7 +236,8 @@ export class NativeReactionFlightCoordinator {
     const completed: string[] = [];
     for (const [key, flight] of this.flights) {
       if (!key.startsWith(actionPrefix)) continue;
-      const projected = reactions.find((reaction) => reaction.key === flight.reactionKey);
+      // The pill may carry another spelling of the key that was toggled.
+      const projected = findReactionByKey(reactions, flight.reactionKey);
       if (projected !== undefined && projected.own === undefined) continue;
       const owns = projected?.own ?? false;
       if (owns !== flight.expectedOwn) continue;

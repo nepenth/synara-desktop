@@ -1,5 +1,6 @@
 import { Descendant, Editor, Element, Text } from 'slate';
 import { sanitizeText } from '../../utils/sanitize';
+import { isPackImageUrl } from '../../plugins/custom-emoji/PackImageReader';
 import { BlockType } from './types';
 import { CustomElement } from './slate';
 import {
@@ -71,6 +72,10 @@ const elementToCustomHtml = (node: CustomElement, children: string): string => {
       return `<a href="${encodeURI(matrixTo)}">${sanitizeText(node.name)}</a>`;
     }
     case BlockType.Emoticon:
+      // Only a well-formed mxc URI is written into the attribute.
+      if (node.key.startsWith('mxc://') && !isPackImageUrl(node.key)) {
+        return sanitizeText(node.shortcode);
+      }
       return node.key.startsWith('mxc://')
         ? `<img data-mx-emoticon src="${node.key}" alt="${sanitizeText(
             node.shortcode

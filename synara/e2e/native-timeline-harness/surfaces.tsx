@@ -9,6 +9,7 @@ import { ClientConfigProvider } from '../../src/app/hooks/useClientConfig';
 import { makeHighlightRegex } from '../../src/app/utils/highlightText';
 import {
   NativeFormattedBody,
+  NativeMentionNamesProvider,
   NativePermalinkProvider,
   type NativePermalinkHandler,
 } from '../../src/app/features/room/nativeTimelineFormattedBody';
@@ -25,6 +26,15 @@ const INBOX_HTML = [
   '<script>window.__surfaceScriptRan = true</script> <strong>bold</strong></p>',
 ].join('');
 
+const ROOM_MEMBER_NAMES = new Map([['@reader0:example.test', 'Reader Zero']]);
+
+// Link text that claims to be someone, or somewhere, else.
+const DISGUISED_MENTIONS_HTML = [
+  '<p><a href="https://matrix.to/#/@reader0:example.test">@admin:example.test</a> ',
+  '<a href="https://matrix.to/#/@stranger:evil.example">Reader Zero</a> ',
+  '<a href="https://matrix.to/#/#trap:evil.example">#lobby:example.test</a></p>',
+].join('');
+
 const content =
   (value: Record<string, unknown>) =>
   <T,>() =>
@@ -39,17 +49,28 @@ function Surfaces() {
     <ClientConfigProvider value={{}}>
       <NativePermalinkProvider value={onPermalink}>
         <section aria-label="Activity message">
-          <RenderMessageContent
-            displayName="Reader One"
-            msgType="m.text"
-            ts={0}
-            getContent={content({
-              msgtype: 'm.text',
-              body: 'Hi Reader Zero, see this message :party: and tracker bold',
-              format: 'org.matrix.custom.html',
-              formatted_body: INBOX_HTML,
-            })}
-          />
+          {/* As in the inbox: the message's room names the people it mentions. */}
+          <NativeMentionNamesProvider roomId="!room:example.test" names={ROOM_MEMBER_NAMES}>
+            <RenderMessageContent
+              displayName="Reader One"
+              msgType="m.text"
+              ts={0}
+              getContent={content({
+                msgtype: 'm.text',
+                body: 'Hi Reader Zero, see this message :party: and tracker bold',
+                format: 'org.matrix.custom.html',
+                formatted_body: INBOX_HTML,
+              })}
+            />
+          </NativeMentionNamesProvider>
+        </section>
+        <section aria-label="Disguised mentions">
+          <NativeMentionNamesProvider roomId="!room:example.test" names={ROOM_MEMBER_NAMES}>
+            <NativeFormattedBody html={DISGUISED_MENTIONS_HTML} fallbackBody="mentions" />
+          </NativeMentionNamesProvider>
+        </section>
+        <section aria-label="Mentions without a room">
+          <NativeFormattedBody html={DISGUISED_MENTIONS_HTML} fallbackBody="mentions" />
         </section>
         <section aria-label="Search result">
           <RenderMessageContent

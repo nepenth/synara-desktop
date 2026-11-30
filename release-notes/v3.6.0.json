@@ -1,0 +1,44 @@
+{
+  "version": "3.6.0",
+  "headline": "Safer downloads and mentions, a lighter room list",
+  "items": [
+    {
+      "text": "A device that stayed Unverified after its codes matched now becomes verified, so draft sync can reach it.",
+      "platforms": [
+        "desktop",
+        "ios"
+      ]
+    },
+    {
+      "text": "Saved attachments are marked as downloaded so your system checks them, and a mention always shows the person it links to.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "A mention always shows the name of the person it links to, not text the sender chose.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "text": "A link whose text shows a different address than it opens now names the real site.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "text": "Reacting with an emoji someone else already used now joins their reaction in every case, and one click removes yours.",
+      "platforms": [
+        "desktop",
+        "ios"
+      ]
+    },
+    {
+      "text": "The room list and timeline do less work as messages arrive, most of all with many rooms and folders.",
+      "platforms": [
+        "desktop"
+      ]
+    }
+  ]
+}

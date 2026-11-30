@@ -3,6 +3,7 @@ import { AccountDataEvent } from '../../types/matrix/accountData';
 import { isSpace } from '../utils/room';
 import { Membership } from '../../types/matrix/room';
 import { getNativeRoom } from '../native/nativeSession';
+import { keepIfSameJson } from '../utils/nativeListRefresh';
 import {
   getCachedAccountData,
   setNativeAccountData,
@@ -72,7 +73,11 @@ export const useSidebarItems = (
   );
 
   useEffect(() => {
-    setSidebarItems(parseSidebar(orphanSpaces, content ?? undefined));
+    // `orphanSpaces` is a new list on every room-list snapshot, so this runs
+    // on each one. The parse usually comes out the same; keep the items held
+    // then, so the space list does not render a second time per snapshot.
+    const next = parseSidebar(orphanSpaces, content ?? undefined);
+    setSidebarItems((current) => keepIfSameJson(current, next));
   }, [orphanSpaces, content]);
 
   return [sidebarItems, setSidebarItems];

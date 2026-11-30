@@ -90,6 +90,25 @@ export const getCanonicalAliasOrRoomId = (roomId: string): string => {
   return roomId;
 };
 
+/**
+ * Everything `getCanonicalAliasOrRoomId` reads, as one string: which rooms the
+ * facade lists, and for each canonical alias the room that holds it (the first
+ * in list order, as `getCanonicalAliasRoomId` picks). Equal signatures mean
+ * every room's link id is unchanged, so a caller that derives links can keep
+ * them until this changes.
+ */
+export const roomLinkIdSignature = (): string => {
+  const roomIds: string[] = [];
+  const holders = new Map<string, string>();
+  for (const room of getNativeRooms() ?? []) {
+    roomIds.push(room.roomId);
+    const alias = (room as DMRoomReading).getCanonicalAlias();
+    if (alias && !holders.has(alias)) holders.set(alias, room.roomId);
+  }
+  const aliases = [...holders].map(([alias, roomId]) => `${alias} ${roomId}`);
+  return `${roomIds.sort().join('\n')}\n\n${aliases.sort().join('\n')}`;
+};
+
 export const getImageInfo = (img: HTMLImageElement, fileOrBlob: File | Blob): IImageInfo => {
   const info: IImageInfo = {};
   info.w = img.width;

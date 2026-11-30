@@ -38,8 +38,7 @@ struct MediaResource: Identifiable, Equatable {
     }
 
     var safeDescription: String {
-        let safeName = URL(fileURLWithPath: filename).lastPathComponent
-        return safeName.isEmpty ? String(localized: "Attachment") : safeName
+        SynaraAttachmentName.sanitized(filename, fallback: String(localized: "Attachment"))
     }
 
     var resolvedMimeType: String? {
@@ -160,6 +159,94 @@ enum MediaFormatting {
     }
 }
 
+/// A file name taken from event content (or a picked file), made safe to
+/// show, save and share. Matches desktop's `sanitize_download_filename`:
+/// only the last path component is kept, and characters that a file system
+/// refuses, that reorder the text around them (`invoice\u{202E}fdp.exe`
+/// reads as `invoiceexe.pdf`) or that take no space become `_`. Zero-width
+/// joiners stay; emoji and several scripts need them.
+enum SynaraAttachmentName {
+    static let fallback = "Attachment"
+    static let maxCharacters = 180
+    static let maxBytes = 240
+    /// A longer "extension" is part of the name, not a file type to keep.
+    static let maxExtensionBytes = 16
+
+    static func sanitized(_ name: String, fallback: String = SynaraAttachmentName.fallback) -> String {
+        let component = name.split(separator: "/", omittingEmptySubsequences: true).last.map(String.init) ?? ""
+        var scalars = String.UnicodeScalarView()
+        for scalar in component.unicodeScalars {
+            scalars.append(isUnsafe(scalar) ? "_" : scalar)
+        }
+        let cut = trimmed(cutToLimits(trimmed(String(scalars))))
+        return cut.isEmpty ? fallback : cut
+    }
+
+    static func isUnsafe(_ scalar: Unicode.Scalar) -> Bool {
+        if scalar.properties.generalCategory == .control {
+            return true
+        }
+        switch scalar.value {
+        case 0x2F, 0x5C, 0x3A, 0x2A, 0x3F, 0x22, 0x3C, 0x3E, 0x7C:
+            // / \ : * ? " < > |
+            return true
+        case 0x061C, 0x200E, 0x200F, 0x202A ... 0x202E, 0x2066 ... 0x2069:
+            // Bidirectional controls.
+            return true
+        case 0x200B, 0x2060 ... 0x2065, 0xFEFF, 0x2028, 0x2029:
+            // Zero-width and invisible characters, line and paragraph separators.
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// Without surrounding white space and dots, repeated until nothing
+    /// more comes off, so sanitizing a sanitized name changes nothing.
+    private static func trimmed(_ value: String) -> String {
+        var scalars = Substring(value).unicodeScalars
+        while let first = scalars.first, first.properties.isWhitespace || first == "." {
+            scalars.removeFirst()
+        }
+        while let last = scalars.last, last.properties.isWhitespace || last == "." {
+            scalars.removeLast()
+        }
+        return String(scalars)
+    }
+
+    /// At most `maxCharacters` characters and `maxBytes` UTF-8 bytes, never
+    /// splitting a character. A short extension is kept and the stem is cut.
+    private static func cutToLimits(_ value: String) -> String {
+        guard value.count > maxCharacters || value.utf8.count > maxBytes else {
+            return value
+        }
+        var stem = Substring(value)
+        var suffix = ""
+        if let dot = value.lastIndex(of: "."), dot != value.startIndex {
+            let fileExtension = value[value.index(after: dot)...]
+            if fileExtension.isEmpty == false, fileExtension.utf8.count <= maxExtensionBytes {
+                stem = value[..<dot]
+                suffix = "." + fileExtension
+            }
+        }
+        let characterBudget = maxCharacters - suffix.count
+        let byteBudget = maxBytes - suffix.utf8.count
+        var characters = 0
+        var bytes = 0
+        var end = stem.startIndex
+        while end < stem.endIndex {
+            let size = String(stem[end]).utf8.count
+            if characters + 1 > characterBudget || bytes + size > byteBudget {
+                break
+            }
+            characters += 1
+            bytes += size
+            end = stem.index(after: end)
+        }
+        return trimmed(String(stem[..<end])) + suffix
+    }
+}
+
 enum MediaAttachmentSupport {
     static func mimeType(for url: URL) -> String {
         if let type = try? url.resourceValues(forKeys: [.contentTypeKey]).contentType,
@@ -178,8 +265,7 @@ enum MediaAttachmentSupport {
     }
 
     static func displayName(for url: URL) -> String {
-        let name = url.lastPathComponent
-        return name.isEmpty ? "Attachment" : name
+        SynaraAttachmentName.sanitized(url.lastPathComponent)
     }
 
     #if canImport(UIKit)
@@ -308,10 +394,10 @@ enum MediaUploadAcknowledgement {
         if request.mimeType.hasPrefix("image/") {
             previews.store(request.data, key: transactionID)
         }
-        let safeName = URL(fileURLWithPath: request.displayName).lastPathComponent
+        let safeName = SynaraAttachmentName.sanitized(request.displayName)
         let resource = MediaResource(
             id: rowID,
-            filename: safeName.isEmpty ? "Attachment" : safeName,
+            filename: safeName,
             caption: request.caption,
             formattedCaption: request.formattedCaption,
             authenticatedURL: LocalUploadPreviewStore.url(for: transactionID),
@@ -366,14 +452,14 @@ struct MockMediaUploadService: MediaUploading {
         if shouldFail {
             return .failed("Media could not be uploaded.")
         }
-        let safeName = URL(fileURLWithPath: request.displayName).lastPathComponent
+        let safeName = SynaraAttachmentName.sanitized(request.displayName)
         let uploadID = "$upload-\(UUID().uuidString)"
         if request.mimeType.hasPrefix("image/") {
             LocalUploadPreviewStore.shared.store(request.data, key: uploadID)
         }
         let resource = MediaResource(
             id: uploadID,
-            filename: safeName.isEmpty ? "Attachment" : safeName,
+            filename: safeName,
             caption: request.caption,
             formattedCaption: request.formattedCaption,
             authenticatedURL: LocalUploadPreviewStore.url(for: uploadID),

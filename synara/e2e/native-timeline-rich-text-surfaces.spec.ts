@@ -48,6 +48,25 @@ test('inbox text renders mentions, permalinks and custom emoji without row conte
   expect(requests.some((url) => url.startsWith('mxc:'))).toBe(false);
 });
 
+test("a mention names the user it links to, never the sender's link text", async ({ page }) => {
+  await openSurfaces(page);
+  // With the room's members known: the linked user's name, whatever was written.
+  const inRoom = page.getByRole('region', { name: 'Disguised mentions' });
+  const links = inRoom.getByRole('link');
+  await expect(links).toHaveText(['@Reader Zero', '@stranger:evil.example', '#trap:evil.example']);
+  await links.nth(0).click();
+  expect(await opened(page)).toEqual({ kind: 'user', userId: '@reader0:example.test' });
+  await links.nth(1).click();
+  expect(await opened(page)).toEqual({ kind: 'user', userId: '@stranger:evil.example' });
+  // Without a room there is no trustworthy name: the Matrix ID.
+  const noRoom = page.getByRole('region', { name: 'Mentions without a room' });
+  await expect(noRoom.getByRole('link')).toHaveText([
+    '@reader0:example.test',
+    '@stranger:evil.example',
+    '#trap:evil.example',
+  ]);
+});
+
 test('surface text keeps the native sanitizer: no remote images, no scripts', async ({ page }) => {
   const requests = await openSurfaces(page);
   const inbox = page.getByRole('region', { name: 'Activity message' });

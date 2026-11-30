@@ -567,6 +567,170 @@ enum SynaraShortLinks {
     }
 }
 
+/// What a link in a sender's formatted message may open, and where it really
+/// goes. A sender writes both a link's text and its address, so
+/// `<a href="https://evil.example">https://bank.example</a>` reads as the
+/// bank. Matches desktop's `isNativeOpenableHref` and `nativeLinkHostMismatch`.
+enum SynaraLinkHostHint {
+    /// The schemes a tap on message text may open: web and mail (matrix.to
+    /// is https). `ftp:`, `magnet:` and app schemes would hand a sender's
+    /// address to whichever app claims them.
+    static let openableSchemes: Set<String> = ["http", "https", "mailto"]
+
+    static func isOpenable(_ url: URL) -> Bool {
+        url.scheme.map { openableSchemes.contains($0.lowercased()) } ?? false
+    }
+
+    /// Endings common enough that a bare `name.ending` among other words
+    /// reads as a site ("bank.com sign in"). Endings that are mostly file
+    /// types or product names (`.js`, `.md`, `.py`, `.rs`, `.sh`) are left out.
+    static let commonSiteEndings: Set<String> = Set(
+        ("com org net edu gov mil int io co app dev ai me info biz xyz online site "
+            + "bank us uk ca au de fr es it nl ch at be se no dk fi ie pl pt cz eu ru jp cn in br mx")
+            .split(separator: " ").map(String.init)
+    )
+
+    /// An address written with its scheme, anywhere in the text.
+    private static let writtenWebAddress = try? NSRegularExpression(
+        pattern: #"https?://\S*"#,
+        options: [.caseInsensitive]
+    )
+    /// A bare host (any script), with an optional port, path, query or
+    /// fragment: (labels)(ending)(port)(rest).
+    private static let bareAddress = try? NSRegularExpression(
+        pattern: #"^((?:[\p{L}\p{N}-]+\.)+)(\p{L}{2,}|xn--[a-z0-9-]+)\.?(:[0-9]+)?([/?#]\S*)?\z"#,
+        options: [.caseInsensitive]
+    )
+    private static let surroundingPunctuation = try? NSRegularExpression(
+        pattern: #"^[(<\["']+|[)>\]"',;:!?]+\z"#
+    )
+
+    /// The host a web address opens, lowercased, in its ASCII form, without
+    /// a trailing dot or a leading `www.`; nil for anything but http(s).
+    static func host(of value: String) -> String? {
+        guard let components = URLComponents(string: value),
+              let scheme = components.scheme?.lowercased(),
+              scheme == "http" || scheme == "https",
+              var host = components.encodedHost?.lowercased()
+        else {
+            return nil
+        }
+        if host.hasSuffix(".") {
+            host.removeLast()
+        }
+        if host.hasPrefix("www.") {
+            host.removeFirst(4)
+        }
+        return host.isEmpty ? nil : host
+    }
+
+    /// The real destination host when a link's visible text is itself a web
+    /// address for a different host. Nil when the text is ordinary words or
+    /// names the same host.
+    static func mismatchedHost(text: String, href: String) -> String? {
+        guard let destination = host(of: href) else {
+            return nil
+        }
+        var scalars = String.UnicodeScalarView()
+        for scalar in text.unicodeScalars where isInvisible(scalar) == false {
+            // Dots other scripts write, which a browser reads as the host's dots.
+            scalars.append([0x3002, 0xFF0E, 0xFF61].contains(scalar.value) ? "." : scalar)
+        }
+        let shown = trimmed(String(scalars))
+        // An address written with its scheme counts wherever it stands in the
+        // text. One that does not parse still reads as an address to the
+        // person, so the real host is named.
+        if let written = firstMatch(writtenWebAddress, in: shown) {
+            return host(of: written) == destination ? nil : destination
+        }
+        // The whole text as one bare address, with any ending; else a word
+        // among other words that reads as one.
+        guard let bare = bareAddressParts(shown) != nil ? shown : bareAddressAmongWords(shown) else {
+            return nil
+        }
+        return host(of: "https://" + strippingPunctuation(bare)) == destination ? nil : destination
+    }
+
+    /// Zero-width and direction marks, which hide inside a look-alike address.
+    private static func isInvisible(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.value {
+        case 0x00AD, 0x061C, 0x200B ... 0x200F, 0x202A ... 0x202E, 0x2060 ... 0x2069, 0xFEFF:
+            return true
+        default:
+            return false
+        }
+    }
+
+    private static func trimmed(_ value: String) -> String {
+        var scalars = Substring(value).unicodeScalars
+        while let first = scalars.first, first.properties.isWhitespace {
+            scalars.removeFirst()
+        }
+        while let last = scalars.last, last.properties.isWhitespace {
+            scalars.removeLast()
+        }
+        return String(scalars)
+    }
+
+    private static func firstMatch(_ regex: NSRegularExpression?, in text: String) -> String? {
+        let ns = text as NSString
+        guard let match = regex?.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)) else {
+            return nil
+        }
+        return ns.substring(with: match.range)
+    }
+
+    private static func strippingPunctuation(_ word: String) -> String {
+        guard let surroundingPunctuation else {
+            return word
+        }
+        let ns = word as NSString
+        return surroundingPunctuation.stringByReplacingMatches(
+            in: word,
+            range: NSRange(location: 0, length: ns.length),
+            withTemplate: ""
+        )
+    }
+
+    private static func bareAddressParts(
+        _ candidate: String
+    ) -> (labels: String, ending: String, port: String?, rest: String?)? {
+        let ns = candidate as NSString
+        guard let match = bareAddress?.firstMatch(in: candidate, range: NSRange(location: 0, length: ns.length)),
+              match.numberOfRanges == 5
+        else {
+            return nil
+        }
+        func group(_ index: Int) -> String? {
+            let range = match.range(at: index)
+            return range.location == NSNotFound ? nil : ns.substring(with: range)
+        }
+        guard let labels = group(1), let ending = group(2) else {
+            return nil
+        }
+        return (labels, ending, group(3), group(4))
+    }
+
+    /// A word among other words that reads as a web address without its
+    /// scheme: it has a port, path or query, starts with `www.`, or ends in a
+    /// common site ending. "Node.js docs" and "README.md" are not;
+    /// "bank.example/login now" and "bank.com sign in" are.
+    private static func bareAddressAmongWords(_ shown: String) -> String? {
+        let words = shown.unicodeScalars
+            .split(whereSeparator: { $0.properties.isWhitespace })
+            .map { String(String.UnicodeScalarView($0)) }
+        return words.first { word in
+            guard let parts = bareAddressParts(strippingPunctuation(word)) else {
+                return false
+            }
+            return parts.port != nil
+                || (parts.rest.map { $0.count > 1 } ?? false)
+                || parts.labels.lowercased().hasPrefix("www.")
+                || commonSiteEndings.contains(parts.ending.lowercased())
+        }
+    }
+}
+
 private func synaraMessageBubbleTextColor(for variant: SynaraMessageBubbleVariant) -> Color {
     switch variant {
     case .standard, .agent, .critical:

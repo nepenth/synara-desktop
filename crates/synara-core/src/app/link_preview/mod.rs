@@ -25,8 +25,15 @@
 //!   (every page and image hop), a 1 MiB HTML cap read in chunks that stops
 //!   at `</head>`, `text/html` only; the image is capped at 5 MB, must say
 //!   `image/*` and must sniff as PNG, JPEG, GIF, WebP or AVIF (never SVG);
-//! - at most [`MAX_CONCURRENT_FETCHES`] previews fetch at once, and
-//!   concurrent calls for one URL share a single fetch.
+//! - ports of other services (mail, SSH, IRC…, the list browsers refuse)
+//!   are never requested; web servers on other ports are;
+//! - requests carry a fixed User-Agent that names neither the app nor its
+//!   version, Accept and Accept-Encoding, and nothing else: no cookies, no
+//!   Referer;
+//! - at most [`MAX_CONCURRENT_FETCHES`] previews fetch at once and
+//!   [`MAX_CONCURRENT_FETCHES_PER_SITE`] per site, a site that ran out of
+//!   time is not asked again for a few minutes, and concurrent calls for
+//!   one URL share a single fetch.
 //!
 //! Images are kept in memory under an unguessable handle
 //! ([`LinkPreviewer::image`]): desktop serves them on its `synara-media:`
@@ -44,7 +51,12 @@ use url::{Host, Url};
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(8);
 const TOTAL_TIMEOUT: Duration = Duration::from_secs(10);
-const MAX_CONCURRENT_FETCHES: usize = 4;
+const MAX_CONCURRENT_FETCHES: usize = 6;
+/// Fetches in flight for one site. The rest of that site's links wait for
+/// their own site, not in the shared queue, so many slow links from one
+/// sender cannot hold up previews of other sites.
+const MAX_CONCURRENT_FETCHES_PER_SITE: usize = 2;
+const MAX_SLOW_SITES: usize = 256;
 /// Bytes of the previous chunk scanned again for a `</head` or `<body` that
 /// straddles two chunks.
 const HEAD_SCAN_OVERLAP: usize = 8;
@@ -59,8 +71,6 @@ const NEGATIVE_CACHE_TTL: Duration = Duration::from_secs(5 * 60);
 const MAX_CACHE_ENTRIES: usize = 512;
 const MAX_STORED_IMAGES: usize = 64;
 const MAX_STORED_IMAGE_BYTES: usize = 48 * 1024 * 1024;
-
-const MAX_APP_VERSION_CHARS: usize = 32;
 
 /// What a shell draws. `image_handle_id` names an image that
 /// [`LinkPreviewer::image`] returns.
@@ -175,6 +185,7 @@ fn checked_url(url: &Url, allow: AddressPolicy) -> bool {
         || !url.username().is_empty()
         || url.password().is_some()
         || url.as_str().len() > MAX_URL_CHARS
+        || url.port().is_some_and(is_non_web_port)
     {
         return false;
     }
@@ -183,6 +194,46 @@ fn checked_url(url: &Url, allow: AddressPolicy) -> bool {
         Some(Host::Ipv6(ip)) => allow(IpAddr::V6(ip)),
         Some(Host::Domain(domain)) => !is_local_name(domain),
         None => false,
+    }
+}
+
+/// Ports of other services (mail, SSH, IRC, databases...), the list browsers
+/// refuse to fetch from. A link names such a port only to make the reader's
+/// device talk to that service; web servers on other ports (8080, 8443,
+/// 3000...) keep their previews.
+fn is_non_web_port(port: u16) -> bool {
+    const NON_WEB_PORTS: &[u16] = &[
+        1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53, 69, 77, 79, 87, 95, 101,
+        102, 103, 104, 109, 110, 111, 113, 115, 117, 119, 123, 135, 137, 139, 143, 161, 179, 389,
+        427, 465, 512, 513, 514, 515, 526, 530, 531, 532, 540, 548, 554, 556, 563, 587, 601, 636,
+        989, 990, 993, 995, 1719, 1720, 1723, 2049, 3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665,
+        6666, 6667, 6668, 6669, 6679, 6697, 10080,
+    ];
+    NON_WEB_PORTS.contains(&port)
+}
+
+/// The site a URL belongs to, for sharing out fetches: an IP address, or
+/// the name's last two labels (three under a short second level such as
+/// `co.uk`), so `a.tarpit.example` and `b.tarpit.example` count as one.
+/// `with_port` tells apart servers on one address, which tests need.
+fn site_key(url: &Url, with_port: bool) -> Option<String> {
+    let port = match (with_port, url.port()) {
+        (true, Some(port)) => format!(":{port}"),
+        _ => String::new(),
+    };
+    match url.host()? {
+        Host::Ipv4(ip) => Some(format!("{ip}{port}")),
+        Host::Ipv6(ip) => Some(format!("[{ip}]{port}")),
+        Host::Domain(domain) => {
+            let name = domain.trim_end_matches('.').to_ascii_lowercase();
+            let labels: Vec<&str> = name.split('.').collect();
+            let short_second_level = labels.len() >= 3
+                && labels[labels.len() - 1].len() == 2
+                && labels[labels.len() - 2].len() <= 3;
+            let keep = if short_second_level { 3 } else { 2 };
+            let site = labels[labels.len().saturating_sub(keep)..].join(".");
+            (!site.is_empty()).then(|| format!("{site}{port}"))
+        }
     }
 }
 
@@ -217,22 +268,15 @@ struct Fetched {
     body: Vec<u8>,
 }
 
-/// The User-Agent of preview requests, `Synara/<app version> (link
-/// preview)`. Both shells send the same name, so a site cannot tell which
-/// app a reader uses.
-pub fn user_agent(app_version: &str) -> String {
-    let version: String = app_version
-        .trim()
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '+' | '-'))
-        .take(MAX_APP_VERSION_CHARS)
-        .collect();
-    let version = if version.is_empty() {
-        "unknown"
-    } else {
-        version.as_str()
-    };
-    format!("Synara/{version} (link preview)")
+/// The User-Agent of preview requests. It names neither the app nor its
+/// version: the site a sender links to learns that some client fetched a
+/// preview, not which one or how up to date it is. Both shells send it.
+pub const PREVIEW_USER_AGENT: &str = "Mozilla/5.0 (compatible; link preview)";
+
+/// The User-Agent of preview requests. The app version is not part of it;
+/// the parameter remains for the shells that pass one.
+pub fn user_agent(_app_version: &str) -> String {
+    PREVIEW_USER_AGENT.to_owned()
 }
 
 /// The type a preview image sniffs as: PNG, JPEG, GIF, WebP or AVIF. Never
@@ -291,6 +335,10 @@ pub struct LinkPreviewer {
     allow: AddressPolicy,
     total_timeout: Duration,
     fetches: tokio::sync::Semaphore,
+    /// Per-site turns, see [`MAX_CONCURRENT_FETCHES_PER_SITE`].
+    site_turns: Mutex<HashMap<String, Arc<tokio::sync::Semaphore>>>,
+    /// Sites whose last fetch ran out of time, and when.
+    slow_sites: Mutex<HashMap<String, Instant>>,
     cache: Mutex<HashMap<String, (Instant, Option<LinkPreview>)>>,
     in_flight: Mutex<HashMap<String, InFlight>>,
     images: Mutex<VecDeque<StoredImage>>,
@@ -318,6 +366,9 @@ impl LinkPreviewer {
             .timeout(REQUEST_TIMEOUT)
             .connect_timeout(REQUEST_TIMEOUT)
             .redirect(reqwest::redirect::Policy::none())
+            // Nothing that tells requests apart or links them: no Referer,
+            // and this client has no cookie store and no default headers.
+            .referer(false)
             .no_proxy()
             .dns_resolver(GuardedResolver { allow })
             .user_agent(user_agent)
@@ -328,6 +379,8 @@ impl LinkPreviewer {
             allow,
             total_timeout,
             fetches: tokio::sync::Semaphore::new(permits),
+            site_turns: Mutex::new(HashMap::new()),
+            slow_sites: Mutex::new(HashMap::new()),
             cache: Mutex::new(HashMap::new()),
             in_flight: Mutex::new(HashMap::new()),
             images: Mutex::new(VecDeque::new()),
@@ -504,14 +557,76 @@ impl LinkPreviewer {
         preview
     }
 
-    /// One preview fetch under the concurrency limit, all of its page and
-    /// image hops within the total timeout.
+    /// One preview fetch under the concurrency limits, all of its page and
+    /// image hops within the total timeout. A site waits for its own turn
+    /// before it takes a shared permit, and a site that ran out of time is
+    /// not asked again for a while.
     async fn fetch_bounded(&self, url: &str) -> Option<LinkPreview> {
+        let site = site_key(&Url::parse(url).ok()?, cfg!(test))?;
+        if self.is_slow_site(&site) {
+            return None;
+        }
+        let turns = self.site_turns(&site);
+        let preview = self.fetch_in_turn(url, &site, &turns).await;
+        if let Ok(mut all) = self.site_turns.lock() {
+            // The map's own reference and this one: nobody is waiting.
+            if Arc::strong_count(&turns) <= 2 {
+                all.remove(&site);
+            }
+        }
+        preview
+    }
+
+    async fn fetch_in_turn(
+        &self,
+        url: &str,
+        site: &str,
+        turns: &tokio::sync::Semaphore,
+    ) -> Option<LinkPreview> {
+        let _turn = turns.acquire().await.ok()?;
+        // The site may have run out of time while this link waited.
+        if self.is_slow_site(site) {
+            return None;
+        }
         let _permit = self.fetches.acquire().await.ok()?;
-        tokio::time::timeout(self.total_timeout, self.fetch_preview(url))
+        let started = Instant::now();
+        let preview = tokio::time::timeout(self.total_timeout, self.fetch_preview(url))
             .await
             .ok()
-            .flatten()
+            .flatten();
+        if preview.is_none() && started.elapsed() >= self.total_timeout / 2 {
+            self.mark_slow_site(site);
+        }
+        preview
+    }
+
+    fn site_turns(&self, site: &str) -> Arc<tokio::sync::Semaphore> {
+        let fresh = || Arc::new(tokio::sync::Semaphore::new(MAX_CONCURRENT_FETCHES_PER_SITE));
+        match self.site_turns.lock() {
+            Ok(mut all) => all.entry(site.to_owned()).or_insert_with(fresh).clone(),
+            Err(_) => fresh(),
+        }
+    }
+
+    fn is_slow_site(&self, site: &str) -> bool {
+        self.slow_sites
+            .lock()
+            .ok()
+            .and_then(|slow| slow.get(site).map(|at| at.elapsed() < NEGATIVE_CACHE_TTL))
+            .unwrap_or(false)
+    }
+
+    fn mark_slow_site(&self, site: &str) {
+        let Ok(mut slow) = self.slow_sites.lock() else {
+            return;
+        };
+        if slow.len() >= MAX_SLOW_SITES {
+            slow.retain(|_, at| at.elapsed() < NEGATIVE_CACHE_TTL);
+            if slow.len() >= MAX_SLOW_SITES {
+                slow.clear();
+            }
+        }
+        slow.insert(site.to_owned(), Instant::now());
     }
 }
 

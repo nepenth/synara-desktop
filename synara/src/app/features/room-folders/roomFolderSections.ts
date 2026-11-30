@@ -143,6 +143,77 @@ export const buildRoomFolderSections = ({
   });
 };
 
+const sameIds = (left: readonly string[], right: readonly string[]): boolean =>
+  left === right ||
+  (left.length === right.length && left.every((value, index) => value === right[index]));
+
+const sameSectionFolder = (
+  left: RoomListSectionModel['folder'],
+  right: RoomListSectionModel['folder']
+): boolean =>
+  left === right ||
+  (!!left &&
+    !!right &&
+    left.id === right.id &&
+    left.name === right.name &&
+    left.index === right.index &&
+    left.count === right.count);
+
+const sameSectionUnread = (
+  left: RoomFolderUnread | undefined,
+  right: RoomFolderUnread | undefined
+): boolean =>
+  left === right ||
+  (!!left && !!right && left.highlight === right.highlight && left.total === right.total);
+
+/**
+ * `next`, keeping from `previous` every section that is equal to its new
+ * build (matched by id), and otherwise the equal parts of it (its room lists,
+ * folder and unread). A list rebuilt because one section changed then hands
+ * the other sections the objects they already had, so they need not render.
+ */
+export const shareRoomListSections = (
+  previous: readonly RoomListSectionModel[] | undefined,
+  next: RoomListSectionModel[]
+): RoomListSectionModel[] => {
+  if (!previous || previous === next) return next;
+  const held = new Map(previous.map((section) => [section.id, section]));
+  const shared = next.map((section) => {
+    const before = held.get(section.id);
+    if (!before) return section;
+    const roomIds = sameIds(before.roomIds, section.roomIds) ? before.roomIds : section.roomIds;
+    const rows = sameIds(before.rows, section.rows) ? before.rows : section.rows;
+    const folder = sameSectionFolder(before.folder, section.folder)
+      ? before.folder
+      : section.folder;
+    const unread = sameSectionUnread(before.unread, section.unread)
+      ? before.unread
+      : section.unread;
+    if (
+      before.kind === section.kind &&
+      before.categoryId === section.categoryId &&
+      before.closed === section.closed &&
+      roomIds === before.roomIds &&
+      rows === before.rows &&
+      folder === before.folder &&
+      unread === before.unread
+    ) {
+      return before;
+    }
+    return {
+      ...section,
+      roomIds,
+      rows,
+      ...(folder ? { folder } : {}),
+      ...(unread ? { unread } : {}),
+    };
+  });
+  return shared.length === previous.length &&
+    shared.every((section, index) => section === previous[index])
+    ? (previous as RoomListSectionModel[])
+    : shared;
+};
+
 /** Every room filed in a section of `sections` (those leave the default sections). */
 export const roomIdsInFolderSections = (sections: readonly RoomListSectionModel[]): Set<string> =>
   new Set(sections.flatMap((section) => (section.kind === 'folder' ? section.roomIds : [])));

@@ -417,3 +417,40 @@ test('retained approval action carries its original generation to native SDK adm
   await assert.rejects(decideAgentApprovalWithNativeOwner(input, invoke), /stale session/);
   assert.deepEqual(admitted, [7]);
 });
+
+test('toggle accepts the merged pill readback when the picked key is another spelling', async () => {
+  // The emoji board picked the bare heart; the row shows one pill under the
+  // U+FE0F spelling and this account owned it, so the toggle removes it.
+  const request = {
+    roomId: '!room:example.org',
+    eventId: '$event:example.org',
+    key: '\u2764',
+    expectedOwn: false,
+  };
+  const removed = await toggleReactionWithNativeOwner(request, async () => ({
+    available: true,
+    value: {
+      roomId: request.roomId,
+      targetEventId: request.eventId,
+      key: request.key,
+      mutation: 'removed',
+      readback: { key: '\u2764\uFE0F', count: 1, me: false, senders: [] },
+    },
+  }));
+  assert.equal(removed.mutation, 'removed');
+
+  // A readback for a different emoji is still refused.
+  await assert.rejects(
+    toggleReactionWithNativeOwner(request, async () => ({
+      available: true,
+      value: {
+        roomId: request.roomId,
+        targetEventId: request.eventId,
+        key: request.key,
+        mutation: 'removed',
+        readback: { key: '👍', count: 1, me: false, senders: [] },
+      },
+    })),
+    /did not match/
+  );
+});

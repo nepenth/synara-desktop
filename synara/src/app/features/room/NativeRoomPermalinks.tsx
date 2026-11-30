@@ -1,5 +1,5 @@
 import React, { ReactNode } from 'react';
-import { NativePermalinkProvider } from './nativeTimelineFormattedBody';
+import { NativeMentionNamesProvider, NativePermalinkProvider } from './nativeTimelineFormattedBody';
 import { useNativePermalinkHandler } from './useNativePermalinkHandler';
 
 /**
@@ -15,5 +15,9 @@ export function NativeRoomPermalinks({
   children: ReactNode;
 }) {
   const handler = useNativePermalinkHandler(roomId);
-  return <NativePermalinkProvider value={handler}>{children}</NativePermalinkProvider>;
+  return (
+    <NativePermalinkProvider value={handler}>
+      <NativeMentionNamesProvider roomId={roomId}>{children}</NativeMentionNamesProvider>
+    </NativePermalinkProvider>
+  );
 }
