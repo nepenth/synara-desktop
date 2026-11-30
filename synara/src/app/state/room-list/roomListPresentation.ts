@@ -112,6 +112,21 @@ export const parseRoomListPresentation = (value: unknown): RoomListPresentation 
 
 export type PresentationSort = 'recent' | 'name';
 
+const rankByOrder = new WeakMap<readonly string[], ReadonlyMap<string, number>>();
+
+/**
+ * Each room's position in one of Core's orders, built once per order array:
+ * every section and folder of a list sorts by the same order.
+ */
+export const roomRankByOrder = (order: readonly string[]): ReadonlyMap<string, number> => {
+  let rank = rankByOrder.get(order);
+  if (!rank) {
+    rank = new Map(order.map((roomId, index) => [roomId, index]));
+    rankByOrder.set(order, rank);
+  }
+  return rank;
+};
+
 /**
  * Order a section's ids by Core's order. Ids Core did not list (a room added
  * after the snapshot) keep their relative order at the end.
@@ -121,8 +136,7 @@ export const orderRoomIdsByPresentation = (
   presentation: RoomListPresentation,
   sort: PresentationSort
 ): string[] => {
-  const order = sort === 'name' ? presentation.nameOrder : presentation.recentOrder;
-  const rank = new Map(order.map((roomId, index) => [roomId, index]));
+  const rank = roomRankByOrder(sort === 'name' ? presentation.nameOrder : presentation.recentOrder);
   return roomIds
     .map((roomId, index) => ({ roomId, index, rank: rank.get(roomId) }))
     .sort((left, right) => {
