@@ -25,6 +25,23 @@ enum SharedCoreRecentEmoji {
     }
 }
 
+/// Reaction keys compared the way synara-core's `fold_reaction_key` does:
+/// without U+FE0F (variation selector 16). Clients disagree on it ("❤️" is
+/// sent as U+2764 U+FE0F by some and bare U+2764 by others), core shows both
+/// under one pill, and a key picked here may be the other spelling.
+enum ReactionKey {
+    static func folded(_ key: String) -> String {
+        guard key.unicodeScalars.contains("\u{FE0F}") else { return key }
+        var scalars = String.UnicodeScalarView()
+        scalars.append(contentsOf: key.unicodeScalars.filter { $0 != "\u{FE0F}" })
+        return String(scalars)
+    }
+
+    static func same(_ lhs: String, _ rhs: String) -> Bool {
+        lhs == rhs || folded(lhs) == folded(rhs)
+    }
+}
+
 /// The quick-reaction choices in a message's long-press menu: the user's
 /// most-used emoji (as desktop's `getRecentEmojis` ranks them), padded with
 /// a fixed set. The full picker comes later.
@@ -43,7 +60,10 @@ enum TimelineQuickReactions {
             }
             .map(\.element.emoji)
         var keys: [String] = []
-        for key in ranked + fallback where keys.contains(key) == false {
+        // "❤️" and "❤" are one emoji (see `ReactionKey.folded`): a recent
+        // entry stored without U+FE0F must not sit beside the fallback heart.
+        var seen = Set<String>()
+        for key in ranked + fallback where seen.insert(ReactionKey.folded(key)).inserted {
             keys.append(key)
             if keys.count == limit {
                 break

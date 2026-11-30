@@ -113,7 +113,8 @@ enum TimelineReactionOwnership: Equatable {
 
     func contains(_ key: String) -> Bool {
         guard case let .known(keys) = self else { return false }
-        return keys.contains(key)
+        // A quick reaction may spell the key with or without U+FE0F.
+        return keys.contains(key) || keys.contains { ReactionKey.same($0, key) }
     }
 }
 
