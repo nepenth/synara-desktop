@@ -12,6 +12,7 @@ mod build_info;
 mod desktop;
 mod desktop_agent_actions;
 mod desktop_deep_link;
+mod desktop_download_mark;
 mod desktop_environment;
 mod desktop_file_transfer;
 mod desktop_integration;

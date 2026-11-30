@@ -59,6 +59,44 @@ fn trim_download_filename(name: &str) -> &str {
     name.trim().trim_matches('.').trim()
 }
 
+/// Longest saved name in characters and in UTF-8 bytes. File systems allow
+/// 255 bytes (255 UTF-16 units on Windows and APFS); the margin leaves room
+/// for the ` (n)` a name collision adds.
+const MAX_DOWNLOAD_NAME_CHARS: usize = 180;
+const MAX_DOWNLOAD_NAME_BYTES: usize = 240;
+/// Longest extension kept whole when the name is cut.
+const MAX_KEPT_EXTENSION_BYTES: usize = 20;
+
+/// `name` cut to the limits above without splitting a character. The cut
+/// comes out of the stem, so `<long name>.pdf` is still a `.pdf`.
+fn cut_download_filename(name: &str) -> String {
+    if name.chars().count() <= MAX_DOWNLOAD_NAME_CHARS && name.len() <= MAX_DOWNLOAD_NAME_BYTES {
+        return name.to_owned();
+    }
+    let (stem, extension) = match name.rfind('.') {
+        Some(dot) if dot > 0 && name.len() - dot <= MAX_KEPT_EXTENSION_BYTES => name.split_at(dot),
+        _ => (name, ""),
+    };
+    let mut chars_left = MAX_DOWNLOAD_NAME_CHARS.saturating_sub(extension.chars().count());
+    let mut bytes_left = MAX_DOWNLOAD_NAME_BYTES.saturating_sub(extension.len());
+    let mut cut = String::with_capacity(MAX_DOWNLOAD_NAME_BYTES);
+    for ch in stem.chars() {
+        if chars_left == 0 || ch.len_utf8() > bytes_left {
+            break;
+        }
+        chars_left -= 1;
+        bytes_left -= ch.len_utf8();
+        cut.push(ch);
+    }
+    // A stem that ends on a space or dot would leave `name .pdf`.
+    let kept = cut
+        .trim_end_matches(|ch: char| ch.is_whitespace() || ch == '.')
+        .len();
+    cut.truncate(kept);
+    cut.push_str(extension);
+    cut
+}
+
 pub(crate) fn sanitize_download_filename(filename: &str) -> String {
     let safe_name = Path::new(filename)
         .file_name()
@@ -78,10 +116,7 @@ pub(crate) fn sanitize_download_filename(filename: &str) -> String {
         .collect::<String>();
 
     // Trim again after the cut, which can end on a space or a dot.
-    let cut = trim_download_filename(&safe_name)
-        .chars()
-        .take(180)
-        .collect::<String>();
+    let cut = cut_download_filename(trim_download_filename(&safe_name));
     let trimmed = trim_download_filename(&cut);
     if trimmed.is_empty() {
         "download".to_owned()
@@ -147,6 +182,7 @@ fn save_exclusive_download_in(
         ensure_inside_downloads(downloads, &path)?;
         match partial.claim(&path) {
             Ok(()) => {
+                crate::desktop_download_mark::mark_downloaded(&path);
                 return Ok(path
                     .file_name()
                     .and_then(|name| name.to_str())
@@ -512,6 +548,7 @@ fn finalize_save_session(session: SaveFileSession) -> Result<String, String> {
     write_exclusive_download(&downloads, &destination, &[])?;
     fs::rename(&session.temp_path, &destination)
         .map_err(|err| format!("Unable to finalize saved file: {err}"))?;
+    crate::desktop_download_mark::mark_downloaded(&destination);
 
     Ok(destination
         .file_name()
@@ -534,6 +571,7 @@ pub fn desktop_save_file(payload: DesktopSaveFilePayload) -> Result<String, Stri
     let filename = sanitize_download_filename(&payload.filename);
     let path = unique_download_path(&downloads, &filename);
     write_exclusive_download(&downloads, &path, &payload.bytes)?;
+    crate::desktop_download_mark::mark_downloaded(&path);
 
     Ok(path
         .file_name()
@@ -1215,12 +1253,82 @@ mod tests {
             "\u{1F469}\u{200D}\u{1F4BB}.png"
         );
         let long = format!("{} .tail", "a".repeat(179));
-        assert_eq!(sanitize_download_filename(&long), "a".repeat(179));
+        assert_eq!(
+            sanitize_download_filename(&long),
+            format!("{}.tail", "a".repeat(175))
+        );
+        // A long name is cut by bytes, between characters, keeping its extension.
+        let cjk = format!("{}.pdf", "\u{6587}".repeat(200));
+        let cut = sanitize_download_filename(&cjk);
+        assert!(cut.len() <= 240, "{} bytes", cut.len());
+        assert_eq!(cut, format!("{}.pdf", "\u{6587}".repeat(78)));
+        let emoji = format!("{}.tar.gz", "\u{1F600}".repeat(120));
+        let cut = sanitize_download_filename(&emoji);
+        assert!(cut.len() <= 240 && cut.ends_with(".gz"), "{cut}");
+        assert_eq!(cut.chars().filter(|ch| *ch == '\u{1F600}').count(), 59);
+        let ascii = format!("{}.docx", "a".repeat(300));
+        assert_eq!(
+            sanitize_download_filename(&ascii),
+            format!("{}.docx", "a".repeat(175))
+        );
+        // An overlong "extension" is not one; a stem ending on a space is trimmed.
+        let no_ext = format!("a.{}", "b".repeat(300));
+        assert_eq!(sanitize_download_filename(&no_ext).chars().count(), 180);
+        let spaced = format!("{} {}.pdf", "a".repeat(175), "b".repeat(50));
+        assert_eq!(
+            sanitize_download_filename(&spaced),
+            format!("{}.pdf", "a".repeat(175))
+        );
+        for name in [
+            cjk.as_str(),
+            emoji.as_str(),
+            ascii.as_str(),
+            no_ext.as_str(),
+            spaced.as_str(),
+        ] {
+            let once = sanitize_download_filename(name);
+            assert_eq!(sanitize_download_filename(&once), once, "{name}");
+            assert!(once.len() <= 240 && once.chars().count() <= 180);
+        }
         // Sanitising is stable, which `desktop_reveal_download` relies on.
         for name in ["invoice\u{202E}fdp.exe", "NUL", long.as_str(), "..."] {
             let once = sanitize_download_filename(name);
             assert_eq!(sanitize_download_filename(&once), once);
         }
+    }
+
+    /// Every way bytes reach Downloads leaves the file quarantined.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn saved_files_are_quarantined_on_macos() {
+        let quarantine = |path: &std::path::Path| {
+            let output = std::process::Command::new("/usr/bin/xattr")
+                .args(["-p", "com.apple.quarantine"])
+                .arg(path)
+                .output()
+                .expect("xattr runs");
+            assert!(output.status.success(), "{}: {output:?}", path.display());
+            String::from_utf8(output.stdout).expect("utf-8")
+        };
+        let dir = tempfile::tempdir().expect("temp dir");
+        let saved =
+            super::save_exclusive_download_in(dir.path(), "setup.dmg", b"bytes").expect("save");
+        let value = quarantine(&dir.path().join(saved));
+        assert!(value.starts_with("0081;"), "{value}");
+        assert!(value.trim().ends_with(";Synara;"), "{value}");
+        // A second save of the same name gets its own mark.
+        let again =
+            super::save_exclusive_download_in(dir.path(), "setup.dmg", b"bytes").expect("save");
+        assert_eq!(again, "setup (1).dmg");
+        assert!(quarantine(&dir.path().join(again)).starts_with("0081;"));
+        let source = include_str!("desktop_file_transfer.rs");
+        assert_eq!(
+            source
+                .matches("crate::desktop_download_mark::mark_downloaded(&")
+                .count(),
+            // The three save paths, and this assertion.
+            4
+        );
     }
 
     #[test]
