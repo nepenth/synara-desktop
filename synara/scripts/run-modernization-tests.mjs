@@ -39,6 +39,7 @@ const tests = [
   'src/app/utils/__tests__/later.test.ts',
   'src/app/utils/__tests__/roomNotes.test.ts',
   'src/app/utils/__tests__/roomIcon.test.ts',
+  'src/app/utils/__tests__/reactionKey.test.ts',
   'src/app/utils/__tests__/common.test.ts',
   'src/app/utils/__tests__/userAgent.test.ts',
   'src/app/utils/__tests__/colorMXID.test.ts',

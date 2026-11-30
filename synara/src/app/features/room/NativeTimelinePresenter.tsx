@@ -127,6 +127,7 @@ import { UserAvatar } from '../../components/user-avatar';
 import { useSetting } from '../../state/hooks/settings';
 import { settingsAtom } from '../../state/settings';
 import { getMxIdLocalPart } from '../../utils/matrix';
+import { findReactionByKey, foldReactionKey } from '../../utils/reactionKey';
 import { timeFull } from '../../utils/time';
 import colorMXID from '../../../util/colorMXID';
 import { nameInitials } from '../../utils/common';
@@ -2444,7 +2445,9 @@ const NativeTimelineRowImpl = ({
         : 'reactions' in row
           ? (row.reactions ?? [])
           : [];
-    const projected = reactions.find((reaction) => reaction.key === key);
+    // The emoji board may pick another spelling of a pill already shown
+    // ("❤" for "❤️"); core toggles the pill, so read ownership from it.
+    const projected = findReactionByKey(reactions, key);
     if (projected !== undefined && projected.own === undefined) {
       onActionError('Reaction ownership is unavailable.');
       return;
@@ -2454,7 +2457,8 @@ const NativeTimelineRowImpl = ({
       sessionGeneration,
       roomId,
       eventId,
-      `reaction:${key}`
+      // One flight per emoji, whichever spelling was picked.
+      `reaction:${foldReactionKey(key)}`
     );
     if (!beginNativeTimelineAction(sessionGeneration, actionKey)) {
       onActionError('That reaction is already in progress.');
