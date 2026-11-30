@@ -1,0 +1,3 @@
+Synara 3.5.3 fixes duplicate reactions. A heart or other emoji that two apps send in slightly different forms now counts as one reaction, and the quick reactions in the message menu match it.
+
+Please test: react to a message with a heart from Synara and from another Matrix app, and check that the message shows one heart with both people. Open the message menu and check that the heart offers Remove, not Add.
