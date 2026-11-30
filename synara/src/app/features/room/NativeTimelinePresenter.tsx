@@ -9,7 +9,7 @@ import React, {
   useState,
 } from 'react';
 import { flushSync } from 'react-dom';
-import { useVirtualizer } from '@tanstack/react-virtual';
+import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual';
 import { useFocusWithin, useHover } from 'react-aria';
 import { useTranslation } from 'react-i18next';
 import FocusTrap, { returnFocusOrFallback } from '../../components/FocusTrap';
@@ -155,6 +155,7 @@ import {
   nativeTimelineMeasuredSizeKey,
   nativeVisibleReadFrontier,
   latestNativeReadEventId,
+  liveTailRange,
   rememberNativeTimelineMeasuredSize,
   reservedNativeTimelineMediaSize,
   shouldShowJumpToLastRead,
@@ -303,6 +304,7 @@ const useSlowLoading = (active: boolean, navigation: unknown): boolean => {
 };
 
 const NATIVE_TIMELINE_VIEWPORT_LIMIT = 100;
+const NATIVE_TIMELINE_OVERSCAN = 16;
 const nativeTimelineViewports = new Map<string, NativeTimelineViewport>();
 
 const setNativeTimelineViewport = (roomId: string, viewport: NativeTimelineViewport) => {
@@ -3472,6 +3474,14 @@ export function NativeTimelinePresenter({
     },
     [roomId, messageSpacing]
   );
+  // While this view follows the live tail, the rows at the tail stay in the
+  // rendered range whatever offset the virtualizer last heard of (see
+  // `liveTailRange`; @tanstack/virtual-core 3.19 works from an offset a frame
+  // old while rows resize, 3.18 kept it in step).
+  const followTailRange = useCallback(
+    (range: Range) => liveTailRange(range, defaultRangeExtractor(range), followingLiveRef.current),
+    []
+  );
   const virtualizer = useVirtualizer<HTMLDivElement, HTMLDivElement>({
     count: rows.length,
     getScrollElement: useCallback(() => scrollRef.current, []),
@@ -3487,8 +3497,9 @@ export function NativeTimelinePresenter({
     ),
     estimateSize,
     measureElement,
+    rangeExtractor: followTailRange,
     onChange: onVirtualizerChange,
-    overscan: 16,
+    overscan: NATIVE_TIMELINE_OVERSCAN,
   });
   useLayoutEffect(() => {
     const viewport = scrollRef.current;
