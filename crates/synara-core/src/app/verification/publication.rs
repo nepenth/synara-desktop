@@ -7,7 +7,15 @@
 //! Publish only the SDK's existing signed public device object, never private
 //! keys, one-time keys, or a replacement identity. The SDK continues to own all
 //! cryptographic generation, signing, trust and outgoing one-time-key traffic.
+//!
+//! The stored own device is the homeserver's copy, so it also carries what
+//! the homeserver added: cross-signing signatures and `unsigned`. Those are
+//! not this device's to publish. Synapse keeps a published cross-signing
+//! signature without checking it and then skips every later signature from
+//! the same key, so republishing a stale one leaves the device unverifiable.
+//! Only the device's own signature goes out.
 
+use matrix_sdk::ruma::{DeviceKeyAlgorithm, DeviceKeyId};
 use matrix_sdk::{
     config::RequestConfig,
     ruma::api::client::keys::{get_keys, upload_keys},
@@ -35,8 +43,9 @@ pub(super) async fn ensure_own_device_keys_published(client: &Client) -> Result<
         return Ok(());
     }
 
+    let publishable = publishable_device_keys(keys)?;
     let mut upload = upload_keys::v3::Request::new();
-    upload.device_keys = Some(keys.to_raw());
+    upload.device_keys = Some(publishable.to_raw());
     client
         .send(upload)
         .with_request_config(publication_request_config())
@@ -46,6 +55,26 @@ pub(super) async fn ensure_own_device_keys_published(client: &Client) -> Result<
         return Err("v-crypto.1-own-device-publication-missing");
     }
     Ok(())
+}
+
+/// The device object as the device itself signed it: its own signature and
+/// nothing a homeserver or another device added.
+fn publishable_device_keys(stored: &DeviceKeys) -> Result<DeviceKeys, &'static str> {
+    let own_key = DeviceKeyId::from_parts(DeviceKeyAlgorithm::Ed25519, &stored.device_id);
+    let own_signature = stored
+        .signatures
+        .get_signature(&stored.user_id, &own_key)
+        .ok_or("v-crypto.1-own-device-self-signature-missing")?;
+    let mut publishable = stored.clone();
+    publishable.signatures.clear();
+    publishable
+        .signatures
+        .add_signature(stored.user_id.clone(), own_key, own_signature);
+    publishable.unsigned = Default::default();
+    publishable
+        .check_self_signature()
+        .map_err(|_| "v-crypto.1-own-device-self-signature-invalid")?;
+    Ok(publishable)
 }
 
 fn publication_request_config() -> RequestConfig {

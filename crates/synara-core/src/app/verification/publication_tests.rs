@@ -188,3 +188,79 @@ async fn upload_failure_or_missing_readback_prevents_verification() {
         assert!(requests.iter().all(|r| r.url.path().contains("/keys/")));
     }
 }
+
+/// The stored own device is the homeserver's copy. What the homeserver added
+/// to it (another key's signature, `unsigned`) must not be published back.
+#[tokio::test]
+async fn republishing_sends_only_the_devices_own_signature() {
+    let (server, client, original) = fixture().await;
+    let user = original["user_id"].as_str().unwrap().to_owned();
+    let device = original["device_id"].as_str().unwrap().to_owned();
+
+    // The store learns the homeserver's annotated copy from a key query.
+    let mut annotated = original.clone();
+    annotated["signatures"][&user]["ed25519:STALESELFSIGNINGKEY"] = json!(
+        "dXGy8oapJ1z+q04jvIspWUPb4cO/xxttl4G8V2z8I5JHnmh+oqEwxhzKeFHp1ZHXB6PoJbBRL6wB9IHSW076Cw"
+    );
+    annotated["unsigned"] = json!({"device_display_name": "Synara iOS"});
+    let learned = Mock::given(method("POST"))
+        .and(path_regex(r"^/_matrix/client/.*/keys/query$"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(query_response(&annotated)))
+        .mount_as_scoped(server.server())
+        .await;
+    client
+        .encryption()
+        .request_user_identity(client.user_id().unwrap())
+        .await
+        .unwrap();
+    drop(learned);
+    let stored = client.encryption().get_own_device().await.unwrap().unwrap();
+    let stored = serde_json::to_value(stored.as_device_keys()).unwrap();
+    assert!(
+        stored["signatures"][&user]["ed25519:STALESELFSIGNINGKEY"].is_string(),
+        "the store holds the annotated copy"
+    );
+
+    // After a logout the homeserver has no keys for the device.
+    let published = Arc::new(Mutex::new(None::<Value>));
+    let queried = published.clone();
+    Mock::given(method("POST"))
+        .and(path_regex(r"^/_matrix/client/.*/keys/query$"))
+        .respond_with(move |_: &wiremock::Request| {
+            let body = queried
+                .lock()
+                .unwrap()
+                .as_ref()
+                .map(query_response)
+                .unwrap_or_else(|| json!({"device_keys": {}}));
+            ResponseTemplate::new(200).set_body_json(body)
+        })
+        .mount(server.server())
+        .await;
+    let uploaded = published.clone();
+    Mock::given(method("POST"))
+        .and(path_regex(r"^/_matrix/client/.*/keys/upload$"))
+        .respond_with(move |request: &wiremock::Request| {
+            let body: Value = request.body_json().unwrap();
+            *uploaded.lock().unwrap() = Some(body["device_keys"].clone());
+            ResponseTemplate::new(200).set_body_json(json!({"one_time_key_counts": {}}))
+        })
+        .expect(1)
+        .mount(server.server())
+        .await;
+
+    ensure_own_device_keys_published(&client).await.unwrap();
+
+    let sent = published
+        .lock()
+        .unwrap()
+        .clone()
+        .expect("keys were published");
+    assert_eq!(sent, original, "exactly the device's own signed object");
+    let signers = sent["signatures"][&user].as_object().unwrap();
+    assert_eq!(
+        signers.keys().collect::<Vec<_>>(),
+        [&format!("ed25519:{device}")]
+    );
+    assert!(sent.get("unsigned").is_none());
+}
