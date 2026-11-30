@@ -23,6 +23,7 @@ import {
   shouldRestoreNativeTimelineViewport,
   shouldShowJumpToLastRead,
   shouldShowJumpToLatest,
+  liveTailRange,
 } from '../nativeTimelineViewportPolicy';
 
 test('restores at-bottom when the room has no unread', () => {
@@ -441,4 +442,44 @@ test('presenter honors the 250ms placement lock, skips in-flight viewport saves,
   assert.match(presenter, /if \(visualTop !== undefined\) parkedVisualTopRef.current = visualTop/);
   assert.match(presenter, /schedule\(3\)/);
   assert.doesNotMatch(presenter, /scrollEl\.scrollTop \+= offsetPx/);
+});
+
+const span = (start: number, end: number) =>
+  Array.from({ length: end - start + 1 }, (_, index) => start + index);
+
+test('a range that reaches the end of the list is returned as it is', () => {
+  const range = { count: 63, overscan: 16 };
+  const atTail = span(41, 62);
+  assert.equal(liveTailRange(range, atTail, true), atTail);
+  // Not following the live tail: the virtualizer's range is never touched.
+  const inHistory = span(20, 53);
+  assert.equal(liveTailRange(range, inHistory, false), inHistory);
+  assert.equal(liveTailRange({ count: 0, overscan: 16 }, [], true).length, 0);
+});
+
+test('following the live tail keeps the last rows when the range falls short of them', () => {
+  // What virtual-core 3.19 chose at 200% zoom while its offset was a frame
+  // behind: rows 20 to 53 of 63, with rows 57 to 62 on screen.
+  const stale = span(20, 53);
+  const kept = liveTailRange({ count: 63, overscan: 16 }, stale, true);
+  assert.deepEqual(kept, [...stale, ...span(54, 62)]);
+  for (const onScreen of span(57, 62)) assert.ok(kept.includes(onScreen));
+
+  // Farther behind: the range, a gap, then one overscan of rows at the tail.
+  const far = liveTailRange({ count: 200, overscan: 16 }, span(10, 40), true);
+  assert.deepEqual(far, [...span(10, 40), ...span(183, 199)]);
+  // Ascending, no repeats.
+  assert.ok(far.every((index, at) => at === 0 || index > far[at - 1]));
+
+  // Nothing mounted yet (the first range of a new list).
+  assert.deepEqual(liveTailRange({ count: 5, overscan: 16 }, [], true), span(0, 4));
+});
+
+test('the timeline virtualizer renders through the live-tail range', () => {
+  const presenter = readFileSync('src/app/features/room/NativeTimelinePresenter.tsx', 'utf8');
+  assert.match(
+    presenter,
+    /liveTailRange\(range, defaultRangeExtractor\(range\), followingLiveRef\.current\)/
+  );
+  assert.match(presenter, /rangeExtractor: followTailRange/);
 });

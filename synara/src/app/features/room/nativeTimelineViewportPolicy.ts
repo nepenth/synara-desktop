@@ -329,3 +329,30 @@ export const estimateNativeTimelineRowSize = (hint: NativeTimelineRowSizeHint): 
       return NATIVE_TIMELINE_DEFAULT_ROW_ESTIMATE_PX;
   }
 };
+
+/**
+ * The rows to render: the virtualizer's own `indexes`, plus, while the view
+ * follows the live tail, the last rows of the list (one overscan of them).
+ *
+ * The view moves the scroller to the tail itself, and the virtualizer hears of
+ * that from the scroll event a frame later. If rows resize in between, a
+ * virtualizer working from its last-known offset can choose a range that no
+ * longer reaches the end and unmount the rows on screen until the event
+ * arrives. Keeping the tail in the range rules that out. When the range
+ * already reaches the end, `indexes` is returned as it is.
+ *
+ * The result is ascending and without repeats, as the virtualizer expects.
+ */
+export const liveTailRange = (
+  range: { count: number; overscan: number },
+  indexes: number[],
+  followingLive: boolean
+): number[] => {
+  if (!followingLive || range.count === 0) return indexes;
+  const last = indexes.length > 0 ? indexes[indexes.length - 1] : -1;
+  if (last >= range.count - 1) return indexes;
+  const tailStart = Math.max(range.count - 1 - range.overscan, last + 1, 0);
+  const tail: number[] = [];
+  for (let index = tailStart; index < range.count; index += 1) tail.push(index);
+  return [...indexes, ...tail];
+};

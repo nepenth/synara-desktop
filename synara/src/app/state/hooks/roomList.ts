@@ -1,5 +1,4 @@
 import { Atom, useAtomValue } from 'jotai';
-import { selectAtom } from 'jotai/utils';
 import { useCallback, useMemo } from 'react';
 import { getAllParents, isRoom, isSpace, isUnsupportedRoom } from '../../utils/room';
 import { compareRoomsEqual } from '../room-list/utils';
@@ -10,33 +9,36 @@ import { getNativeRoom } from '../../native/nativeSession';
 export type RoomsAtom = Atom<string[]>;
 export type RoomSelector = (roomId: string) => boolean | undefined;
 
-export const selectedRoomsAtom = (
-  roomsAtom: RoomsAtom,
-  selector: (roomId: string) => boolean | undefined,
-  nativeSnapshot?: unknown
-) =>
-  selectAtom(
-    roomsAtom,
-    (rooms) => {
-      // Capture the native revision: summary mutations retain room IDs but
-      // must still cause callers to read the updated facade wrapper.
-      void nativeSnapshot;
-      return rooms.filter(selector);
-    },
-    compareRoomsEqual
-  );
+/**
+ * Keeps a filtered room list while its contents are equal: the first list is
+ * returned as given, and a later one with the same ids in the same order
+ * returns the list already held.
+ */
+export const keepEqualRoomList = (): ((filtered: string[]) => string[]) => {
+  let held: string[] | undefined;
+  return (filtered) => {
+    if (!held || !compareRoomsEqual(held, filtered)) held = filtered;
+    return held;
+  };
+};
 
 export const useSelectedRooms = (roomsAtom: RoomsAtom, selector: RoomSelector) => {
   // Native room wrappers update their summaries in place. Observe the native
   // projection as a revision source so a same-ID list still re-renders names,
-  // avatars, membership, and unread state after a live snapshot.
+  // avatars, membership, and unread state after a live snapshot: each snapshot
+  // gives callers a new list, which they read the updated wrappers through.
   const nativeSnapshot = useNativeRoomListSnapshot();
-  const anAtom = useMemo(
-    () => selectedRoomsAtom(roomsAtom, selector, nativeSnapshot),
-    [roomsAtom, selector, nativeSnapshot]
-  );
-
-  return useAtomValue(anAtom);
+  const rooms = useAtomValue(roomsAtom);
+  // Within one snapshot an equal list keeps its identity. This used to be a
+  // derived atom made, subscribed and dropped again on every snapshot; the
+  // list it produced is the same.
+  const keep = useMemo(() => {
+    void roomsAtom;
+    void selector;
+    void nativeSnapshot;
+    return keepEqualRoomList();
+  }, [roomsAtom, selector, nativeSnapshot]);
+  return useMemo(() => keep(rooms.filter(selector)), [keep, rooms, selector]);
 };
 
 export type SpaceChildSelectorFactory = (parentId: string) => RoomSelector;

@@ -151,6 +151,8 @@ test('the room menu files a room, shows its folder and takes it out again', asyn
 
 test('direct messages offer no folders', async ({ page }) => {
   await open(page);
+  // Direct messages is the last section; its rows mount once it is near the viewport.
+  await section(page, 'directs').scrollIntoViewIfNeeded();
   await pane(page)
     .locator(`a[data-room-nav-id="${roomId('dm-bob')}"]`)
     .click({ button: 'right' });
@@ -323,6 +325,8 @@ test('a folder of hundreds of rooms renders only what is on screen', async ({ pa
   expect(rendered).toBeGreaterThan(0);
   expect(rendered).toBeLessThan(80);
   // Keyboard navigation reaches rows on either side that are not rendered.
+  // Side projects, the folder before Archive, is out of view by now.
+  await section(page, 'folder:side').scrollIntoViewIfNeeded();
   await row(page, 'legal-2').click();
   const composer = page.getByRole('textbox', { name: 'Composer' });
   await composer.click();

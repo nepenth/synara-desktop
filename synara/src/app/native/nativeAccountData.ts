@@ -12,8 +12,10 @@ import { UNAVAILABLE_MESSAGE, type NativeInvoke } from './nativeWire';
  * Global and room account data through Core's raw account-data commands.
  *
  * Reads are cached so synchronous call sites (sidebar layout, recent emoji)
- * can read the last known content. Every type read once is refreshed when Core
- * reports an account-data change. Secret-bearing types are refused by Core.
+ * can read the last known content. Every global type read once is refreshed
+ * when Core reports an account-data change; a room's types are refreshed while
+ * something shows that room's account data (`watchRoomAccountData`).
+ * Secret-bearing types are refused by Core.
  */
 
 export type AccountDataObject = Record<string, unknown>;
@@ -38,6 +40,7 @@ export const setNativeAccountDataInvokeForTests = (next: NativeInvoke): void => 
   refreshEnabled = false;
   cache.clear();
   tracked.clear();
+  watchedRooms.clear();
   stopRefresh?.();
   stopRefresh = undefined;
 };
@@ -60,13 +63,51 @@ export const parseAccountDataTypes = (value: unknown): string[] | undefined => {
   return [...types].sort();
 };
 
+/** Rooms whose account data something is showing, with how many watchers. */
+const watchedRooms = new Map<string, number>();
+
+/**
+ * Global types stay tracked for good: synchronous callers read their cached
+ * content at any time. A room's types are read only by what shows that room's
+ * account data, so they are tracked while the room is watched and no longer.
+ */
+const track = (key: string, eventType: string, roomId?: string) => {
+  if (roomId === undefined || watchedRooms.has(roomId)) tracked.set(key, { eventType, roomId });
+};
+
+/**
+ * Keep one room's account data current while something shows it. When the
+ * last watcher leaves, the room's types stop being re-read on every
+ * account-data wake; the cache keeps their last content. Returns the release.
+ */
+export const watchRoomAccountData = (roomId: string): (() => void) => {
+  watchedRooms.set(roomId, (watchedRooms.get(roomId) ?? 0) + 1);
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    const left = (watchedRooms.get(roomId) ?? 1) - 1;
+    if (left > 0) {
+      watchedRooms.set(roomId, left);
+      return;
+    }
+    watchedRooms.delete(roomId);
+    tracked.forEach((entry, key) => {
+      if (entry.roomId === roomId) tracked.delete(key);
+    });
+  };
+};
+
+/** Re-read every tracked type (one command each); run on each account-data wake. */
+export const refreshTrackedAccountData = (): void => {
+  tracked.forEach(({ eventType, roomId }) => {
+    void loadNativeAccountData(eventType, roomId).catch(() => undefined);
+  });
+};
+
 const ensureRefresh = () => {
   if (stopRefresh || !refreshEnabled) return;
-  stopRefresh = startRoomListUpdateDrivenPoll(() => {
-    tracked.forEach(({ eventType, roomId }) => {
-      void loadNativeAccountData(eventType, roomId).catch(() => undefined);
-    });
-  });
+  stopRefresh = startRoomListUpdateDrivenPoll(refreshTrackedAccountData);
 };
 
 /** Last known content; `undefined` when never loaded, `null` when absent. */
@@ -81,7 +122,7 @@ export const loadNativeAccountData = async (
   roomId?: string
 ): Promise<AccountDataObject | null> => {
   const key = cacheKey(eventType, roomId);
-  tracked.set(key, { eventType, roomId });
+  track(key, eventType, roomId);
   const result = await invoke('matrix_account_data_get', { eventType, roomId });
   if (!result.available) return null;
   const parsed = parseAccountDataContent(result.value);
@@ -103,7 +144,7 @@ export const setNativeAccountData = async (
   if (!result.available) throw new Error(UNAVAILABLE_MESSAGE);
   const parsed = parseAccountDataContent(result.value);
   const key = cacheKey(eventType, roomId);
-  tracked.set(key, { eventType, roomId });
+  track(key, eventType, roomId);
   cache.set(key, parsed?.content ?? content);
   notify();
   ensureRefresh();
@@ -130,8 +171,10 @@ export const useNativeAccountData = (
   enabled = true
 ): AccountDataObject | null | undefined => {
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) return undefined;
+    const release = roomId === undefined ? undefined : watchRoomAccountData(roomId);
     void loadNativeAccountData(eventType, roomId).catch(() => undefined);
+    return release;
   }, [eventType, roomId, enabled]);
   return useSyncExternalStore(subscribeNativeAccountData, () =>
     enabled ? getCachedAccountData(eventType, roomId) : undefined
