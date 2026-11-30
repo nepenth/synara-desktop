@@ -331,10 +331,10 @@ pub(crate) const DROPPED_FILE_READ_CHUNK_SIZE: usize = 8 * 1024 * 1024;
 /// Every file of one drop is read through its own session.
 const MAX_DROPPED_READ_SESSIONS: usize = MAX_DROPPED_FILES * 2;
 
-#[cfg(not(test))]
+/// How long a dropped path stays readable. Tests use the same value and pass
+/// their own clock to the `_at` functions: a short test-only TTL measured on
+/// the wall clock expired entries under a loaded test run.
 const DROPPED_FILE_ALLOWLIST_TTL: Option<Duration> = Some(Duration::from_secs(60));
-#[cfg(test)]
-const DROPPED_FILE_ALLOWLIST_TTL: Option<Duration> = Some(Duration::from_millis(5));
 const MAX_ACTIVE_FILE_TRANSFERS: usize = 16;
 const FILE_TRANSFER_SESSION_TTL: Duration = Duration::from_secs(300);
 
@@ -813,6 +813,10 @@ pub fn clear_dropped_file_allowlist_on_drag_leave() {
 }
 
 pub fn remember_dropped_paths(paths: &[PathBuf]) {
+    remember_dropped_paths_at(paths, Instant::now());
+}
+
+fn remember_dropped_paths_at(paths: &[PathBuf], now: Instant) {
     let Ok(mut session) = drag_drop_session().lock() else {
         return;
     };
@@ -822,7 +826,6 @@ pub fn remember_dropped_paths(paths: &[PathBuf]) {
     let Ok(mut allowlist) = dropped_file_allowlist().lock() else {
         return;
     };
-    let now = Instant::now();
     allowlist.purge_expired(now);
 
     for path in paths {
@@ -847,12 +850,16 @@ fn dropped_file_allowlist_len_for_tests() -> usize {
 }
 
 fn take_allowed_dropped_path(path: &str) -> Result<PathBuf, String> {
+    take_allowed_dropped_path_at(path, Instant::now())
+}
+
+fn take_allowed_dropped_path_at(path: &str, now: Instant) -> Result<PathBuf, String> {
     let canonical =
         fs::canonicalize(path).map_err(|err| format!("Unable to read dropped path: {err}"))?;
     let mut allowlist = dropped_file_allowlist()
         .lock()
         .map_err(|_| "Unable to access dropped file registry".to_owned())?;
-    allowlist.purge_expired(Instant::now());
+    allowlist.purge_expired(now);
 
     if allowlist.remove(&canonical) {
         Ok(canonical)
@@ -1559,20 +1566,30 @@ mod command_tests {
 
     #[test]
     fn dropped_file_allowlist_expires_stale_entries() {
-        use std::thread::sleep;
-
         let _guard = DROPPED_FILE_ALLOWLIST_TEST_LOCK
             .lock()
             .expect("drop allowlist test lock should not be poisoned");
         clear_dropped_file_registry_for_tests();
-        let (temp_dir, file_path) = write_temp_drop_fixture("ttl-expire.txt", b"expires");
+        let ttl = DROPPED_FILE_ALLOWLIST_TTL.expect("dropped paths expire");
+        let (temp_dir, fresh_path) = write_temp_drop_fixture("ttl-fresh.txt", b"fresh");
+        let stale_path = temp_dir.join("ttl-expire.txt");
+        fs::write(&stale_path, b"expires").expect("drop fixture should be written");
 
-        remember_dropped_paths(std::slice::from_ref(&file_path));
-        sleep(Duration::from_millis(10));
+        // The clock is passed in: nothing here depends on how long the test
+        // itself takes to run.
+        let dropped_at = Instant::now();
+        remember_dropped_paths_at(&[fresh_path.clone(), stale_path.clone()], dropped_at);
+        assert_eq!(dropped_file_allowlist_len_for_tests(), 2);
 
-        let result =
-            desktop_read_dropped_files(vec![file_path.to_string_lossy().into_owned()], None);
-        assert!(result.is_err());
+        // Still readable at the end of the window.
+        take_allowed_dropped_path_at(&fresh_path.to_string_lossy(), dropped_at + ttl)
+            .expect("an entry at the TTL is still allowed");
+
+        // Just past it, the entry is gone and the read is refused.
+        let result = take_allowed_dropped_path_at(
+            &stale_path.to_string_lossy(),
+            dropped_at + ttl + Duration::from_millis(1),
+        );
         assert!(result
             .expect_err("expired allowlist entry should be rejected")
             .contains("not available"));
