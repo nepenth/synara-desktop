@@ -35,6 +35,14 @@ import {
   type NativePermalinkTarget,
 } from './nativeTimelineLinks';
 import { useSetting } from '../../state/hooks/settings';
+import { useOptionalRoom } from '../../hooks/useRoom';
+import { ReactionSenderNamesContext } from './reactionSenders';
+import {
+  mentionNamesForRoom,
+  nativeMentionLabel,
+  nativeRoomPillOverride,
+  type NativeMentionNames,
+} from './nativeMentionNames';
 import { settingsAtom } from '../../state/settings';
 
 /** Opens a matrix.to user, room or event link inside Synara. */
@@ -47,6 +55,40 @@ const NativePermalinkContext = createContext<NativePermalinkHandler | undefined>
  * it (no router, e.g. a test harness) they stay ordinary external links.
  */
 export const NativePermalinkProvider = NativePermalinkContext.Provider;
+
+const NativeMentionNamesContext = createContext<NativeMentionNames | undefined>(undefined);
+
+/**
+ * Member display names for mention pills: the provider's (inbox, search), or
+ * in a room the member list the timeline already loaded.
+ */
+const useNativeMentionNames = (): NativeMentionNames | undefined => {
+  const provided = useContext(NativeMentionNamesContext);
+  const timelineNames = useContext(ReactionSenderNamesContext);
+  const roomId = useOptionalRoom()?.roomId;
+  return useMemo(() => {
+    if (provided) return provided;
+    return roomId ? mentionNamesForRoom(roomId, timelineNames) : timelineNames;
+  }, [provided, roomId, timelineNames]);
+};
+
+/** Member display names for mention pills in the message text below. */
+export function NativeMentionNamesProvider({
+  roomId,
+  names,
+  children,
+}: {
+  roomId: string;
+  names: NativeMentionNames | undefined;
+  children: React.ReactNode;
+}) {
+  const value = useMemo(() => mentionNamesForRoom(roomId, names), [roomId, names]);
+  return (
+    <NativeMentionNamesContext.Provider value={value}>
+      {children}
+    </NativeMentionNamesContext.Provider>
+  );
+}
 
 /** The in-app permalink handler, if this timeline has one. */
 export const useNativePermalink = (): NativePermalinkHandler | undefined =>
@@ -202,6 +244,8 @@ function NativeSpoiler({
 type NativeFormattedRenderContext = {
   onPermalink?: NativePermalinkHandler;
   ownUserId?: string;
+  /** Member display names, for mention pill labels. */
+  mentionNames?: NativeMentionNames;
   /** Search terms to mark in the text (message search results). */
   highlightRegex?: RegExp;
   /** Show a long bare web address as a short label; the link is unchanged. */
@@ -235,7 +279,9 @@ const renderNativeAnchor = (
             }
           : { target: '_blank', rel: 'noreferrer noopener' })}
       >
-        {children}
+        {permalink.kind === 'user'
+          ? nativeMentionLabel(permalink.userId, text, context.mentionNames)
+          : (nativeRoomPillOverride(permalink, text) ?? children)}
       </a>
     );
   }
@@ -417,6 +463,7 @@ export function NativeFormattedBody({
   after?: React.ReactNode;
 }) {
   const onPermalink = useContext(NativePermalinkContext);
+  const mentionNames = useNativeMentionNames();
   const ownUserId = getMyUserId() ?? undefined;
   const [shortenLinks] = useSetting(settingsAtom, 'shortenLinks');
   const parserOptions = useMemo(
@@ -424,10 +471,11 @@ export function NativeFormattedBody({
       createNativeFormattedHtmlParserOptions({
         onPermalink,
         ownUserId,
+        mentionNames,
         highlightRegex,
         shortenLinks,
       }),
-    [onPermalink, ownUserId, highlightRegex, shortenLinks]
+    [onPermalink, ownUserId, mentionNames, highlightRegex, shortenLinks]
   );
   const projection = useMemo(() => projectNativeFormattedBody(html), [html]);
   const parsed = useMemo(() => {
@@ -491,11 +539,19 @@ export function NativeLinkifiedText({
   highlightRegex?: RegExp;
 }) {
   const onPermalink = useContext(NativePermalinkContext);
+  const mentionNames = useNativeMentionNames();
   const ownUserId = getMyUserId() ?? undefined;
   const [shortenLinks] = useSetting(settingsAtom, 'shortenLinks');
   const content = useMemo(
-    () => renderNativeLinkifiedText(text, { onPermalink, ownUserId, highlightRegex, shortenLinks }),
-    [text, onPermalink, ownUserId, highlightRegex, shortenLinks]
+    () =>
+      renderNativeLinkifiedText(text, {
+        onPermalink,
+        ownUserId,
+        mentionNames,
+        highlightRegex,
+        shortenLinks,
+      }),
+    [text, onPermalink, ownUserId, mentionNames, highlightRegex, shortenLinks]
   );
   return <>{content}</>;
 }

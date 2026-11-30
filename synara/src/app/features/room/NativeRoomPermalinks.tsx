@@ -1,5 +1,7 @@
-import React, { ReactNode } from 'react';
-import { NativePermalinkProvider } from './nativeTimelineFormattedBody';
+import React, { ReactNode, useMemo } from 'react';
+import { NativeMentionNamesProvider, NativePermalinkProvider } from './nativeTimelineFormattedBody';
+import { useRoomMembers } from '../../hooks/useRoomMembers';
+import { reactionSenderNamesFromMembers } from './reactionSenders';
 import { useNativePermalinkHandler } from './useNativePermalinkHandler';
 
 /**
@@ -15,5 +17,14 @@ export function NativeRoomPermalinks({
   children: ReactNode;
 }) {
   const handler = useNativePermalinkHandler(roomId);
-  return <NativePermalinkProvider value={handler}>{children}</NativePermalinkProvider>;
+  // Mention pills are labelled from the member list, not the sender's text.
+  const members = useRoomMembers(roomId, true);
+  const names = useMemo(() => reactionSenderNamesFromMembers(members), [members]);
+  return (
+    <NativePermalinkProvider value={handler}>
+      <NativeMentionNamesProvider roomId={roomId} names={names}>
+        {children}
+      </NativeMentionNamesProvider>
+    </NativePermalinkProvider>
+  );
 }
