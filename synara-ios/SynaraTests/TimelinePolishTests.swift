@@ -234,6 +234,174 @@ final class TimelinePolishTests: XCTestCase {
         XCTAssertEqual(TimelineMentionPolicy.pillLabel("@Ada"), "\u{200A}@Ada\u{200A}")
     }
 
+    func testMentionLabelsNameTheLinkedUserNotTheSendersText() {
+        let names = ["@ada:example.org": "Ada Lovelace", "@blank:example.org": "  "]
+        func label(_ userID: String, _ written: String, _ names: [String: String] = [:]) -> String {
+            TimelineMentionPolicy.label(userID: userID, senderText: written, names: names)
+        }
+        // A known member reads by their name in the room, whatever was written.
+        XCTAssertEqual(label("@ada:example.org", "Ada", names), "Ada Lovelace")
+        XCTAssertEqual(label("@ada:example.org", "@admin:yourserver", names), "Ada Lovelace")
+        // No name known: the Matrix ID, so the text cannot name someone else.
+        XCTAssertEqual(label("@mallory:evil.example", "@admin:yourserver"), "@mallory:evil.example")
+        XCTAssertEqual(label("@mallory:evil.example", "Admin"), "@mallory:evil.example")
+        XCTAssertEqual(label("@mallory:evil.example", ""), "@mallory:evil.example")
+        XCTAssertEqual(label("@blank:example.org", "Someone", names), "@blank:example.org")
+        // The short form only when the sender wrote exactly that.
+        XCTAssertEqual(label("@puck:example.org", "Puck"), "puck")
+        XCTAssertEqual(label("@puck:example.org", " @puck "), "puck")
+        XCTAssertEqual(label("@puck:example.org", "puck:other.example"), "@puck:example.org")
+        XCTAssertEqual(
+            TimelineMentionPolicy.pillLabel(label("@mallory:evil.example", "@admin:yourserver")),
+            "\u{200A}@mallory:evil.example\u{200A}"
+        )
+        XCTAssertEqual(TimelineMentionPolicy.pillLabel(label("@puck:example.org", "Puck")), "\u{200A}@puck\u{200A}")
+    }
+
+    func testMentionNamesForARowAreOnlyTheUsersItsBodyLinks() {
+        let known = ["@ada:example.org": "Ada", "@bob:example.org": "Bob", "@cy:example.org": "Cy"]
+        func names(_ html: String?) -> [String: String] {
+            TimelineMentionPolicy.names(mentionedInHTML: html, from: known)
+        }
+        XCTAssertEqual(
+            names(#"<a href="https://matrix.to/#/@ada:example.org">x</a> and <a href='https://matrix.to/#/%40bob%3Aexample.org?via=example.org'>y</a>"#),
+            ["@ada:example.org": "Ada", "@bob:example.org": "Bob"]
+        )
+        XCTAssertEqual(names(#"<a href="https://matrix.to/#/@zed:example.org">Cy</a>"#), [:])
+        XCTAssertEqual(names(#"<a href="https://matrix.to/#/!room:example.org">@cy:example.org</a>"#), [:])
+        XCTAssertEqual(names("plain @ada:example.org"), [:])
+        XCTAssertEqual(names(nil), [:])
+        XCTAssertEqual(
+            TimelineMentionPolicy.names(mentionedInHTML: #"<a href="https://matrix.to/#/@ada:example.org">x</a>"#, from: [:]),
+            [:]
+        )
+    }
+
+    func testALinkWhoseTextIsADifferentWebAddressNamesItsRealHost() {
+        let mismatch = SynaraLinkHostHint.mismatchedHost
+        XCTAssertEqual(mismatch("https://bank.example", "https://evil.example/x"), "evil.example")
+        XCTAssertEqual(mismatch("bank.example/login", "https://evil.example"), "evil.example")
+        XCTAssertNil(mismatch("https://www.example.org/a", "https://example.org/b"))
+        XCTAssertNil(mismatch("the docs", "https://evil.example"))
+        // A port, query, fragment, trailing dot, trailing words, another script
+        // or an invisible character does not hide the mismatch.
+        for shown in [
+            "https://bank.example:443/login",
+            "https://bank.example?x=1",
+            "https://bank.example#a",
+            "bank.example:443",
+            "bank.example.",
+            "bank.example?x=1",
+            "https://bank.example/login now",
+            "https://bank\u{200B}.example",
+            "bank\u{202E}.example",
+            "b\u{00FC}cher.example",
+            "Sign in at https://bank.example now",
+            "HTTPS://BANK.EXAMPLE",
+            "bank\u{3002}example",
+            "https://bank\u{FF0E}example/login",
+            "https://bank.example\u{2028}/login",
+            "https://ba nk.example",
+            "https://bank.example@other.example",
+            "https://%62ank.example",
+            "https://xn--bcher-kva.example",
+        ] {
+            XCTAssertEqual(mismatch(shown, "https://evil.example/x"), "evil.example", shown)
+        }
+        XCTAssertNil(mismatch("https://example.org:443/a", "https://example.org/b"))
+        XCTAssertNil(mismatch("example.org.", "https://example.org/b"))
+        XCTAssertNil(mismatch("e.g. this", "https://evil.example"))
+        XCTAssertNil(mismatch("see https://evil.example/x here", "https://evil.example/y"))
+        XCTAssertNil(mismatch("b\u{00FC}cher.example", "https://xn--bcher-kva.example"))
+        XCTAssertNil(mismatch("version 1.2.3", "https://evil.example"))
+        XCTAssertNil(mismatch("mail me", "mailto:a@example.org"))
+        XCTAssertEqual(mismatch("https://bank.example", "https://WWW.Evil.Example./x"), "evil.example")
+    }
+
+    func testABareAddressAmongOtherWordsNamesItsRealHostAndOrdinaryWordsDoNot() {
+        let mismatch = SynaraLinkHostHint.mismatchedHost
+        for shown in [
+            "bank.example/login now",
+            "Sign in at bank.example/login",
+            "bank.com sign in",
+            "Go to www.bank.example today",
+            "bank.example:8443 portal",
+            "(bank.com)",
+            "bank.com, then sign in",
+            "bank.example?next=/account please",
+        ] {
+            XCTAssertEqual(mismatch(shown, "https://evil.example/x"), "evil.example", shown)
+        }
+        for shown in [
+            "Node.js docs",
+            "the README.md file",
+            "Vue.js and Next.js",
+            "e.g. this",
+            "version 1.2.3 notes",
+            "main.rs line 4",
+            "run setup.sh first",
+            "config.json schema",
+            "i.e. the docs",
+            "Mr. Smith",
+            "wait...what",
+            "a/b testing",
+        ] {
+            XCTAssertNil(mismatch(shown, "https://evil.example/x"), shown)
+        }
+        XCTAssertNil(mismatch("docs at example.org/a here", "https://example.org/b"))
+    }
+
+    func testOnlyWebAndMailLinksOpenFromMessageText() throws {
+        for openable in ["https://example.org", "HTTP://example.org", "mailto:a@example.org", "https://matrix.to/#/@a:b"] {
+            XCTAssertTrue(SynaraLinkHostHint.isOpenable(try XCTUnwrap(URL(string: openable))), openable)
+        }
+        for refused in [
+            "ftp://example.org/file", "magnet:?xt=urn:btih:abc", "tel:+15550100", "sms:+15550100",
+            "facetime:a@example.org", "file:///etc/hosts", "synara://settings", "itms-apps://example", "/relative",
+        ] {
+            XCTAssertFalse(SynaraLinkHostHint.isOpenable(try XCTUnwrap(URL(string: refused))), refused)
+        }
+    }
+
+    func testFormattedLinksShowTheirRealHostAndMentionsTheirRealUser() throws {
+        func rendered(_ html: String, names: [String: String] = [:]) -> AttributedString {
+            attributedRichText(
+                MatrixHTMLRenderer.richText(body: "fallback", html: html),
+                presentationContext: .otherMessage.mentions(currentUserID: "@me:example.org", names: names)
+            )
+        }
+        func text(_ value: AttributedString) -> String {
+            String(value.characters)
+        }
+
+        // The hint follows the whole link, even when its text is styled in parts.
+        let spoof = rendered(#"<a href="https://evil.example/x"><b>https://</b>bank.example</a> now"#)
+        XCTAssertEqual(text(spoof), "https://bank.example (link to evil.example) now")
+        let hint = try XCTUnwrap(spoof.runs.first { text(AttributedString(spoof[$0.range])).contains("link to") })
+        XCTAssertNil(hint.link, "the hint is plain text")
+        XCTAssertEqual(
+            Set(spoof.runs.compactMap(\.link).map(\.absoluteString)),
+            ["https://evil.example/x"]
+        )
+        XCTAssertEqual(text(rendered(#"<a href="https://example.org/a">the docs</a>"#)), "the docs")
+        XCTAssertEqual(text(rendered(#"<a href="https://example.org/a">example.org</a>"#)), "example.org")
+
+        // Links the app does not open show their address and are not tappable.
+        let magnet = rendered(#"<a href="magnet:?xt=urn:btih:abc">Release notes</a>"#)
+        XCTAssertEqual(text(magnet), "Release notes (magnet:?xt=urn:btih:abc)")
+        XCTAssertTrue(magnet.runs.allSatisfy { $0.link == nil })
+
+        // A mention reads as the user it links, once, whatever its text says.
+        let mention = rendered(#"<a href="https://matrix.to/#/@mallory:evil.example"><b>@admin</b>:yourserver</a> says hi"#)
+        XCTAssertEqual(text(mention), "\u{200A}@mallory:evil.example\u{200A} says hi")
+        let named = rendered(
+            #"<a href="https://matrix.to/#/@ada:example.org">@admin:yourserver</a>"#,
+            names: ["@ada:example.org": "Ada"]
+        )
+        XCTAssertEqual(text(named), "\u{200A}@Ada\u{200A}")
+        XCTAssertEqual(named.runs.first?.link?.absoluteString, "https://matrix.to/#/@ada:example.org")
+    }
+
     func testComposerMentionQueryNeedsTheAtToStartAWord() {
         XCTAssertEqual(ComposerMentions.query(in: "hi @al", cursor: 6), .init(location: 3, text: "al"))
         XCTAssertEqual(ComposerMentions.query(in: "@", cursor: 1), .init(location: 0, text: ""))

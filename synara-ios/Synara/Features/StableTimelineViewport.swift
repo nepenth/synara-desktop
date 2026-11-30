@@ -511,6 +511,9 @@ import SwiftUI
         /// Display names of this row's reaction senders; part of the row so
         /// a sender's rename reconfigures the cell.
         var reactorNames: [String: String] = [:]
+        /// Display names of the users this row's message mentions; part of
+        /// the row so a rename reconfigures the cell.
+        var mentionNames: [String: String] = [:]
         /// The thread chip's people and recency, from the loaded window.
         var threadParticipants: [TimelineThreadParticipant] = []
         var lastReplyAt: Date? = nil

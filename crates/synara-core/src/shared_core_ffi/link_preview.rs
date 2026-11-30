@@ -95,13 +95,11 @@ mod tests {
 
     #[test]
     fn the_ios_user_agent_matches_desktop() {
-        assert_eq!(
-            LinkPreviews::new("2.7.1").user_agent,
-            "Synara/2.7.1 (link preview)"
-        );
-        assert_eq!(
-            LinkPreviews::new("").user_agent,
-            "Synara/unknown (link preview)"
-        );
+        for version in ["2.7.1", ""] {
+            assert_eq!(
+                LinkPreviews::new(version).user_agent,
+                link_preview::PREVIEW_USER_AGENT
+            );
+        }
     }
 }
