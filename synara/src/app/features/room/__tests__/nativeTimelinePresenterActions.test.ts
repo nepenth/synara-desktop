@@ -182,7 +182,9 @@ test('transient action surfaces use persistent locks and preserve editable arrow
   assert.match(presenter, /const nativeTimelineActionsInFlight = new Set<string>\(\)/);
   assert.match(
     presenter,
-    /nativeTimelineActionFlightKey\(\s*sessionGeneration,\s*roomId,\s*eventId,\s*`reaction:\$\{key\}`/
+    // One flight per emoji: the key is folded, so picking "❤" while the
+    // "❤️" pill is toggling is the same flight.
+    /nativeTimelineActionFlightKey\(\s*sessionGeneration,\s*roomId,\s*eventId,\s*(?:\/\/[^\n]*\s*)?`reaction:\$\{foldReactionKey\(key\)\}`/
   );
   assert.match(presenter, /nativePollFlights\.prepare\(actionKey, answerIds\)/);
   assert.match(presenter, /nativePollFlights\.settleDispatch\(actionKey, true\)/);

@@ -2,7 +2,7 @@ import React from 'react';
 import { Box, Text, as } from 'folds';
 import classNames from 'classnames';
 import * as css from './Reaction.css';
-import { getHexcodeForEmoji, getShortcodeFor } from '../../plugins/emoji';
+import { getShortcodeForEmoji } from '../../plugins/emoji';
 import { getMemberDisplayName } from '../../utils/room';
 import { eventWithShortcode, getMxIdLocalPart } from '../../utils/matrix';
 import { resolveOptionalMatrixMediaUrl } from '../../matrix/media';
@@ -55,9 +55,7 @@ type ReactionTooltipMsgProps = {
 export function ReactionTooltipMsg({ room, reaction, events }: ReactionTooltipMsgProps) {
   const shortCodeEvt = events.find(eventWithShortcode);
   const shortcode =
-    shortCodeEvt?.getContent().shortcode ??
-    getShortcodeFor(getHexcodeForEmoji(reaction)) ??
-    reaction;
+    shortCodeEvt?.getContent().shortcode ?? getShortcodeForEmoji(reaction) ?? reaction;
   const names = events.map(
     (ev: ReactionEvent) =>
       getMemberDisplayName(room, ev.getSender() ?? 'Unknown') ??

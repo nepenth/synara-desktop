@@ -1268,6 +1268,29 @@ final class TimelineServiceTests: XCTestCase {
         XCTAssertTrue(service.initialLoadFocusedEventIDs.contains(marker))
     }
 
+    func testMockTimelineServiceRecordsLoadsFromConcurrentTasks() async {
+        // Each update stream loads on its own task while the session actor
+        // loads on another. Recording those calls in an unguarded array was a
+        // data race that killed the test process now and then (seen in CI as
+        // testJumpToLastReadSwitchesToAFocusedProviderHoldingTheMarker
+        // "failing" in 0.000 s with no assertion, then a new process id).
+        let service = MockTimelineService(items: TimelineFixtures.largeTimeline(count: 2))
+        let loads = 200
+        await withTaskGroup(of: Void.self) { group in
+            for index in 0 ..< loads {
+                group.addTask {
+                    _ = await service.loadInitialTimeline(roomID: "!room:matrix.org", focusedEventID: "$\(index)")
+                    _ = await service.loadOlderTimeline(roomID: "!room:matrix.org", before: "$x", focusedEventID: nil)
+                    for await _ in service.timelineUpdates(roomID: "!room:matrix.org", focusedEventID: nil) {}
+                }
+            }
+        }
+        // One direct load and one from the update stream per task.
+        XCTAssertEqual(service.initialLoadFocusedEventIDs.count, loads * 2)
+        XCTAssertEqual(service.initialLoadFocusedEventIDs.compactMap { $0 }.count, loads)
+        XCTAssertEqual(service.olderLoadFocusedEventIDs.count, loads)
+    }
+
     func testTimelineWindowKeepsRowsFromTheHistoryFloor() {
         let items = TimelineFixtures.largeTimeline(count: 500)
 

@@ -5,6 +5,7 @@ import {
   type ApprovalDecision,
 } from '../approvals/approvalDecisionEvents';
 import { invokeDesktopWithAvailability, type DesktopInvokeResult } from '../../utils/desktop';
+import { sameReactionKey } from '../../utils/reactionKey';
 import type {
   AgentQuestionAnswer,
   NativeAgentQuestionAnswerResult,
@@ -95,7 +96,9 @@ function acceptsNativeReactionReadback(
     return false;
   }
   const projected = value.readback;
-  if (projected && projected.key !== input.key) return false;
+  // Core reads back the merged pill, whose key may be another spelling
+  // (U+FE0F / U+FE0E) of the one requested.
+  if (projected && !sameReactionKey(projected.key, input.key)) return false;
   switch (value.mutation) {
     case 'added':
       if (expectedOwn === false) return false;

@@ -26,15 +26,21 @@ enum SharedCoreRecentEmoji {
 }
 
 /// Reaction keys compared the way synara-core's `fold_reaction_key` does:
-/// without U+FE0F (variation selector 16). Clients disagree on it ("❤️" is
-/// sent as U+2764 U+FE0F by some and bare U+2764 by others), core shows both
-/// under one pill, and a key picked here may be the other spelling.
+/// without the presentation selectors U+FE0F (emoji style) and U+FE0E (text
+/// style). Clients disagree on them ("❤️" is sent as U+2764 U+FE0F by some
+/// and bare U+2764 by others, and each part of a ZWJ sequence may or may not
+/// carry one), core shows every spelling under one pill, and a key picked
+/// here may be another spelling. Skin tones and ZWJ are kept.
 enum ReactionKey {
     static func folded(_ key: String) -> String {
-        guard key.unicodeScalars.contains("\u{FE0F}") else { return key }
+        guard key.unicodeScalars.contains(where: isPresentationSelector) else { return key }
         var scalars = String.UnicodeScalarView()
-        scalars.append(contentsOf: key.unicodeScalars.filter { $0 != "\u{FE0F}" })
+        scalars.append(contentsOf: key.unicodeScalars.filter { isPresentationSelector($0) == false })
         return String(scalars)
+    }
+
+    private static func isPresentationSelector(_ scalar: Unicode.Scalar) -> Bool {
+        scalar == "\u{FE0E}" || scalar == "\u{FE0F}"
     }
 
     static func same(_ lhs: String, _ rhs: String) -> Bool {

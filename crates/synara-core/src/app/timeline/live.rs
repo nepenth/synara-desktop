@@ -80,7 +80,7 @@ use super::{
     project_timeline_item_with_media,
     reactions::{
         enrich_native_items, enrich_native_reactions, enrich_view_delta_ops, enrich_view_rows,
-        group_reaction_keys, merge_reaction_senders, own_reaction_key_variant,
+        group_reaction_keys, merge_reaction_senders, own_reaction_key_spellings,
         reaction_event_id_from_send_state, same_reaction_key, KnownAnnotationIds,
     },
     reply_draft_readback, should_attach_formatted_body, snapshot_pinned_events,
@@ -4523,32 +4523,49 @@ async fn toggle_reaction_in(
     slots.live(client, &room_id).await?;
     let timeline = reaction_timeline(slots, &room_id, &target_event_id).await?;
     // A merged pill may show "❤️" while this account's reaction was sent as
-    // "❤" (or the reverse). Toggle the spelling that exists, or the SDK would
-    // add a second reaction instead of removing the first.
-    let own_spelling = match (
+    // "❤", or as both. Remove every spelling that exists: toggling only the
+    // requested one would add a second reaction, or leave the pill own.
+    let own_spellings: Vec<String> = match (
         client.user_id(),
         timeline.item_by_event_id(&target_event_id).await,
     ) {
-        (Some(own_user_id), Some(item)) => item.content().reactions().and_then(|reactions| {
-            own_reaction_key_variant(
-                reactions
-                    .iter()
-                    .filter(|(_, by_sender)| by_sender.contains_key(own_user_id))
-                    .map(|(key, _)| key.as_str()),
-                key,
-            )
-            .map(str::to_owned)
-        }),
-        _ => None,
+        (Some(own_user_id), Some(item)) => item
+            .content()
+            .reactions()
+            .map(|reactions| {
+                own_reaction_key_spellings(
+                    reactions
+                        .iter()
+                        .filter(|(_, by_sender)| by_sender.contains_key(own_user_id))
+                        .map(|(key, _)| key.as_str()),
+                    key,
+                )
+                .into_iter()
+                .map(str::to_owned)
+                .collect()
+            })
+            .unwrap_or_default(),
+        _ => Vec::new(),
     };
-    let toggled_key = own_spelling.as_deref().unwrap_or(key);
-    let added = timeline
-        .toggle_reaction(
-            &TimelineEventItemId::EventId(target_event_id.clone()),
-            toggled_key,
-        )
-        .await
-        .map_err(|_| "v-send.2-reaction-toggle-failed")?;
+    let item_id = TimelineEventItemId::EventId(target_event_id.clone());
+    let added = if own_spellings.is_empty() {
+        timeline
+            .toggle_reaction(&item_id, key)
+            .await
+            .map_err(|_| "v-send.2-reaction-toggle-failed")?
+    } else {
+        // Each call removes one spelling. Should a spelling have gone in the
+        // meantime the SDK adds it back; report that as an add so the caller
+        // does not take the pill for removed.
+        let mut added = false;
+        for spelling in &own_spellings {
+            added |= timeline
+                .toggle_reaction(&item_id, spelling)
+                .await
+                .map_err(|_| "v-send.2-reaction-toggle-failed")?;
+        }
+        added
+    };
     let readback = reaction_readback(slots, client, &room_id, &target_event_id, key, false).await?;
     Ok(NativeReactionMutationResult {
         room_id,

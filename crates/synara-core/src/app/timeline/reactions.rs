@@ -38,31 +38,60 @@ pub struct RecoveredAnnotation {
     pub key: String,
 }
 
-/// `key` without U+FE0F (variation selector 16).
+/// `key` without its presentation selectors, U+FE0F (variation selector
+/// 16, emoji style) and U+FE0E (variation selector 15, text style).
 ///
-/// Clients disagree on the selector: "❤️" is sent as U+2764 U+FE0F by some
-/// and as bare U+2764 by others (emojibase 18 dropped it from 152 emoji).
-/// Both are the same reaction to a reader, so grouping, own-reaction lookup
-/// and annotation-id recovery compare keys in this folded form. The key
-/// sent to the server is never rewritten.
+/// Clients disagree on the selectors: "❤️" is sent as U+2764 U+FE0F by some
+/// and as bare U+2764 by others (emojibase 18 dropped U+FE0F from 152
+/// emoji), and inside a ZWJ sequence each part may or may not carry one.
+/// U+FE0E can arrive too: a reaction key is free text, and system character
+/// pickers and bridges emit text-style symbols such as U+2764 U+FE0E. The
+/// selector only asks for a glyph style; our emoji font draws all three
+/// spellings alike, so they are the same reaction to a reader. Grouping,
+/// own-reaction lookup and annotation-id recovery compare keys in this
+/// folded form. The key sent to the server is never rewritten.
+///
+/// Skin-tone modifiers and ZWJ are not presentation selectors and are kept:
+/// "👍🏽" and "👍" stay different reactions.
 pub fn fold_reaction_key(key: &str) -> std::borrow::Cow<'_, str> {
-    if key.contains('\u{FE0F}') {
-        std::borrow::Cow::Owned(key.chars().filter(|ch| *ch != '\u{FE0F}').collect())
+    if key.contains(is_presentation_selector) {
+        std::borrow::Cow::Owned(
+            key.chars()
+                .filter(|ch| !is_presentation_selector(*ch))
+                .collect(),
+        )
     } else {
         std::borrow::Cow::Borrowed(key)
     }
 }
 
-/// Whether two reaction keys differ at most by U+FE0F.
+fn is_presentation_selector(ch: char) -> bool {
+    matches!(ch, '\u{FE0E}' | '\u{FE0F}')
+}
+
+/// Whether two reaction keys differ at most by presentation selectors.
 pub fn same_reaction_key(left: &str, right: &str) -> bool {
     left == right || fold_reaction_key(left) == fold_reaction_key(right)
 }
 
-/// Groups reaction keys that differ only by U+FE0F, in first-seen order.
+/// How strongly a spelling asks for emoji presentation: one point per
+/// U+FE0F, minus one per U+FE0E. The pill shows the highest-ranked spelling.
+fn emoji_presentation_rank(key: &str) -> isize {
+    key.chars()
+        .map(|ch| match ch {
+            '\u{FE0F}' => 1,
+            '\u{FE0E}' => -1,
+            _ => 0,
+        })
+        .sum()
+}
+
+/// Groups reaction keys that differ only by presentation selectors, in
+/// first-seen order.
 ///
-/// Each group is shown under its fully-qualified spelling (the one carrying
-/// U+FE0F) when any sender used it, so the pill does not depend on which
-/// variant arrived first.
+/// Each group is shown under its most emoji-qualified spelling (the one
+/// carrying the most U+FE0F, and a bare key before a U+FE0E one), so the
+/// pill does not depend on which variant arrived first.
 pub fn group_reaction_keys<'a, V: 'a>(
     reactions: impl IntoIterator<Item = (&'a String, &'a V)>,
 ) -> Vec<(&'a str, Vec<&'a V>)> {
@@ -72,7 +101,7 @@ pub fn group_reaction_keys<'a, V: 'a>(
         match index_by_folded.entry(fold_reaction_key(key)) {
             std::collections::hash_map::Entry::Occupied(slot) => {
                 let group = &mut groups[*slot.get()];
-                if key.len() > group.0.len() {
+                if emoji_presentation_rank(key) > emoji_presentation_rank(group.0) {
                     group.0 = key.as_str();
                 }
                 group.1.push(value);
@@ -86,23 +115,20 @@ pub fn group_reaction_keys<'a, V: 'a>(
     groups
 }
 
-/// The key to toggle when the user asks to toggle `requested`: the spelling
-/// their existing reaction uses, if it differs only by U+FE0F. Toggling the
-/// requested spelling instead would add a second reaction, not remove theirs.
-pub fn own_reaction_key_variant<'a>(
+/// Every spelling of `requested` among this account's reaction keys.
+///
+/// A merged pill may show "❤️" while this account's reaction was sent as
+/// "❤", or as both. Toggling the pill must remove each spelling that exists:
+/// toggling only the requested one would add a second reaction, or leave the
+/// pill "own" after the click.
+pub fn own_reaction_key_spellings<'a>(
     own_keys: impl IntoIterator<Item = &'a str>,
     requested: &str,
-) -> Option<&'a str> {
-    let mut variant = None;
-    for key in own_keys {
-        if key == requested {
-            return Some(key);
-        }
-        if variant.is_none() && same_reaction_key(key, requested) {
-            variant = Some(key);
-        }
-    }
-    variant
+) -> Vec<&'a str> {
+    own_keys
+        .into_iter()
+        .filter(|key| same_reaction_key(key, requested))
+        .collect()
 }
 
 /// One sender entry per user for a pill merged from several key spellings.
@@ -813,20 +839,91 @@ mod tests {
     }
 
     #[test]
-    fn toggling_a_merged_pill_targets_the_spelling_this_account_sent() {
+    fn toggling_a_merged_pill_targets_every_spelling_this_account_sent() {
         let heart = "\u{2764}";
         let heart_fe0f = "\u{2764}\u{FE0F}";
         // Own reaction is the bare heart; the pill sends the qualified key.
         assert_eq!(
-            own_reaction_key_variant([heart, "👍"], heart_fe0f),
-            Some(heart)
+            own_reaction_key_spellings([heart, "👍"], heart_fe0f),
+            vec![heart]
         );
-        // An exact own match wins even when both spellings are own.
+        // Both spellings are own: one click removes both.
         assert_eq!(
-            own_reaction_key_variant([heart, heart_fe0f], heart_fe0f),
-            Some(heart_fe0f)
+            own_reaction_key_spellings([heart, "👍", heart_fe0f], heart_fe0f),
+            vec![heart, heart_fe0f]
         );
-        assert_eq!(own_reaction_key_variant(["👍"], heart_fe0f), None);
+        assert!(own_reaction_key_spellings(["👍"], heart_fe0f).is_empty());
+    }
+
+    #[test]
+    fn text_presentation_selector_folds_like_the_emoji_one() {
+        let bare = "\u{2764}".to_owned();
+        let text = "\u{2764}\u{FE0E}".to_owned();
+        let emoji = "\u{2764}\u{FE0F}".to_owned();
+        assert!(same_reaction_key(&text, &bare));
+        assert!(same_reaction_key(&text, &emoji));
+        assert_eq!(fold_reaction_key(&text), bare);
+
+        // The pill prefers emoji style, then the bare key, then text style,
+        // whatever the arrival order.
+        assert_eq!(
+            group_reaction_keys([(&text, &1), (&bare, &2)]),
+            vec![(bare.as_str(), vec![&1, &2])]
+        );
+        assert_eq!(
+            group_reaction_keys([(&bare, &1), (&text, &2), (&emoji, &3)]),
+            vec![(emoji.as_str(), vec![&1, &2, &3])]
+        );
+        assert_eq!(
+            group_reaction_keys([(&text, &1)]),
+            vec![(text.as_str(), vec![&1])],
+            "a lone text-style key is shown as sent"
+        );
+    }
+
+    #[test]
+    fn zwj_sequences_fold_with_or_without_selectors_on_any_part() {
+        // Heart on fire: U+2764 [U+FE0F] ZWJ U+1F525.
+        let on_fire = "\u{2764}\u{FE0F}\u{200D}\u{1F525}".to_owned();
+        let on_fire_bare = "\u{2764}\u{200D}\u{1F525}".to_owned();
+        // Eye in speech bubble: U+1F441 [U+FE0F] ZWJ U+1F5E8 [U+FE0F].
+        let eye_full = "\u{1F441}\u{FE0F}\u{200D}\u{1F5E8}\u{FE0F}".to_owned();
+        let eye_first = "\u{1F441}\u{FE0F}\u{200D}\u{1F5E8}".to_owned();
+        let eye_second = "\u{1F441}\u{200D}\u{1F5E8}\u{FE0F}".to_owned();
+        let eye_bare = "\u{1F441}\u{200D}\u{1F5E8}".to_owned();
+        // Woman health worker: U+1F469 ZWJ U+2695 [U+FE0F].
+        let worker = "\u{1F469}\u{200D}\u{2695}\u{FE0F}".to_owned();
+        let worker_bare = "\u{1F469}\u{200D}\u{2695}".to_owned();
+        // Different emoji that must stay apart.
+        let heart = "\u{2764}\u{FE0F}".to_owned();
+        let worker_tone = "\u{1F469}\u{1F3FD}\u{200D}\u{2695}\u{FE0F}".to_owned();
+
+        assert_eq!(
+            group_reaction_keys([
+                (&on_fire_bare, &1),
+                (&eye_second, &2),
+                (&eye_bare, &3),
+                (&heart, &4),
+                (&eye_full, &5),
+                (&worker_bare, &6),
+                (&on_fire, &7),
+                (&eye_first, &8),
+                (&worker_tone, &9),
+                (&worker, &10),
+            ]),
+            vec![
+                (on_fire.as_str(), vec![&1, &7]),
+                (eye_full.as_str(), vec![&2, &3, &5, &8]),
+                (heart.as_str(), vec![&4]),
+                (worker.as_str(), vec![&6, &10]),
+                (worker_tone.as_str(), vec![&9]),
+            ]
+        );
+        // ZWJ itself is never folded away: the sequence is not its parts.
+        assert_eq!(fold_reaction_key(&on_fire), on_fire_bare);
+        assert!(!same_reaction_key(&on_fire, &heart));
+        assert!(!same_reaction_key(&worker, &worker_tone));
+        assert!(!same_reaction_key("👍", "👍\u{1F3FD}"));
     }
 
     #[test]
