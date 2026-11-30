@@ -9,7 +9,7 @@
 // Query flags: `light`, `readOnly` (a newer client's format), `maxFolders=N`,
 // `tooLarge` (create and file fail with content-too-large), `manyFiled` (300
 // more rooms filed in an "Archive" folder), `space` (open the Design space).
-import React, { useCallback, useLayoutEffect, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useState, type ReactNode } from 'react';
 import { Provider } from 'jotai';
 import { enableMapSet } from 'immer';
 import { MemoryRouter, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom';
@@ -25,7 +25,10 @@ import {
   getNativeRoom,
   setNativeSessionForTests,
 } from '../../src/app/native/nativeSession';
-import { useBindAllRoomsAtom } from '../../src/app/state/room-list/roomList';
+import {
+  useBindAllRoomsAtom,
+  useNativeRoomListSnapshot,
+} from '../../src/app/state/room-list/roomList';
 import { useBindMDirectAtom } from '../../src/app/state/mDirectList';
 import { useBindRoomToUnreadAtom } from '../../src/app/state/room/roomToUnread';
 import { useBindRoomToParentsAtom } from '../../src/app/state/room/roomToParents';
@@ -414,6 +417,8 @@ function ContentPage() {
 
 function SpaceList() {
   const { spaceIdOrAlias } = useParams();
+  // The space is not listed until the first snapshot arrives.
+  useNativeRoomListSnapshot();
   const space = getNativeRoom(decodeURIComponent(spaceIdOrAlias ?? ''));
   if (!space) return <p data-testid="space-missing">No space</p>;
   return (
@@ -467,7 +472,12 @@ function Panes() {
   );
 }
 
-function Client() {
+/**
+ * The list owners, as the app mounts them (`ClientBindAtoms`): around the
+ * client, which they hand through untouched, so a snapshot re-renders this
+ * component and not the tree below it.
+ */
+function BindAtoms({ children }: { children: ReactNode }) {
   useBindAllRoomsAtom(
     useCallback((snapshot) => fixtureSession.applyRoomListSnapshot(snapshot), []),
     useCallback((snapshot) => fixtureSession.applySessionSnapshot(snapshot), [])
@@ -475,6 +485,10 @@ function Client() {
   useBindMDirectAtom();
   useBindRoomToParentsAtom();
   useBindRoomToUnreadAtom();
+  return children;
+}
+
+function Client() {
   return (
     <main
       className={`${configClass} ${varsClass} ${light ? lightTheme : `${darkTheme} dark-theme`}`}
@@ -528,7 +542,9 @@ export function RoomFoldersFixture() {
           <NavToActivePathProvider value={nav}>
             <OpenedSidebarFolderProvider value={openedFolders}>
               <ApprovalInboxProvider>
-                <Client />
+                <BindAtoms>
+                  <Client />
+                </BindAtoms>
               </ApprovalInboxProvider>
             </OpenedSidebarFolderProvider>
           </NavToActivePathProvider>

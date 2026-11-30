@@ -1,5 +1,7 @@
 import React, {
   MouseEventHandler,
+  ReactNode,
+  RefObject,
   forwardRef,
   useCallback,
   useMemo,
@@ -23,6 +25,7 @@ import {
   toRem,
 } from 'folds';
 import { useTranslation } from 'react-i18next';
+import { useLatestRef } from '../../../hooks/useLatestRef';
 import { useAtom, useAtomValue } from 'jotai';
 import FocusTrap from '../../../components/FocusTrap';
 import {
@@ -41,7 +44,7 @@ import {
   getHomeJoinPath,
   getHomeRoomPath,
 } from '../../pathUtils';
-import { getCanonicalAliasOrRoomId } from '../../../utils/matrix';
+import { getCanonicalAliasOrRoomId, roomLinkIdSignature } from '../../../utils/matrix';
 import { useSelectedRoom } from '../../../hooks/router/useSelectedRoom';
 import {
   useHomeCreateSelected,
@@ -409,6 +412,91 @@ const useHomeSectionLabels = (): Record<RoomListSection, string> => {
   );
 };
 
+type HomeSectionProps = {
+  section: RoomListSectionModel;
+  /** Every section but the first has space above its header. */
+  spaced: boolean;
+  scrollRef: RefObject<HTMLDivElement | null>;
+  /** The default sections' label and sort; a folder section has neither. */
+  label?: string;
+  sort?: RoomListSort;
+  sortOptions: ReturnType<typeof useRoomListSortOptions>;
+  onSortChange?: (sort: RoomListSort) => void;
+  onToggle: MouseEventHandler<HTMLButtonElement>;
+  renderRoom: (roomId: string) => ReactNode;
+  emptyLine: ReactNode;
+  onReveal: (reveal: RoomSectionReveal | undefined) => void;
+  layoutKey: string;
+};
+
+function HomeSectionImpl({
+  section,
+  spaced,
+  scrollRef,
+  label,
+  sort,
+  sortOptions,
+  onSortChange,
+  onToggle,
+  renderRoom,
+  emptyLine,
+  onReveal,
+  layoutKey,
+}: HomeSectionProps) {
+  const header =
+    section.kind === 'folder' && section.folder ? (
+      <RoomFolderSectionHeader
+        folderId={section.folder.id}
+        name={section.folder.name}
+        index={section.folder.index}
+        folderCount={section.folder.count}
+        categoryId={section.categoryId}
+        closed={section.closed}
+        onToggle={onToggle}
+        spaced={spaced}
+        unread={section.unread}
+      />
+    ) : (
+      <NavSectionHeader
+        label={label ?? ''}
+        sectionId={section.id}
+        spaced={spaced}
+        closed={section.closed}
+        categoryId={section.categoryId}
+        onToggle={onToggle}
+        actions={
+          sort && onSortChange ? (
+            <RoomListSortMenu
+              sectionLabel={label ?? ''}
+              value={sort}
+              options={sortOptions}
+              onChange={onSortChange}
+            />
+          ) : undefined
+        }
+      />
+    );
+  return (
+    <VirtualRoomSection
+      sectionId={section.id}
+      scrollRef={scrollRef}
+      header={header}
+      rows={section.rows}
+      renderRoom={renderRoom}
+      empty={showsEmptyFolderLine(section) ? emptyLine : undefined}
+      onReveal={onReveal}
+      layoutKey={layoutKey}
+    />
+  );
+}
+
+/**
+ * One section of the Home list. Memoised on its section object and on props
+ * that keep their identity, so a room-list snapshot that leaves this section
+ * as it was does not render its header or its rows again.
+ */
+const HomeSection = React.memo(HomeSectionImpl);
+
 /**
  * The one Home list (NAV-12, Slack and iOS): Favorites, one section per room
  * folder, Rooms, Direct messages. It is the nav pane for both `/home/` and
@@ -447,10 +535,18 @@ export function Home() {
 
   const sortStorage = typeof localStorage === 'undefined' ? undefined : localStorage;
   const [sorts, setSorts] = useState<RoomListSorts>(() => readRoomListSorts(sortStorage));
-  const handleSectionSort = (section: RoomListSection) => (sort: RoomListSort) => {
-    setSorts((current) => ({ ...current, [section]: sort }));
-    writeRoomListSort(sortStorage, sort, section);
-  };
+  // One handler per default section, kept for the life of the list.
+  const sectionSortHandlers = useMemo(() => {
+    const handler = (section: RoomListSection) => (sort: RoomListSort) => {
+      setSorts((current) => ({ ...current, [section]: sort }));
+      writeRoomListSort(sortStorage, sort, section);
+    };
+    return {
+      favorites: handler('favorites'),
+      rooms: handler('rooms'),
+      directs: handler('directs'),
+    };
+  }, [sortStorage]);
 
   const hasUnread = useCallback((rId: string) => roomToUnread.has(rId), [roomToUnread]);
   // A rebuild keeps the section objects that came out equal, so a change in
@@ -472,12 +568,18 @@ export function Home() {
   }, [rooms, directs, presentation, sorts, closedCategories, hasUnread, selectedRoomId]);
   const directIdSet = useMemo(() => new Set(directs), [directs]);
 
+  // A room's link uses its canonical alias, read from the room facade when a
+  // row renders. Sections that did not change are not rendered again, so the
+  // link builder (and with it every section) is renewed when any room's link
+  // id may have changed, and only then.
+  const linkIdSignature = roomLinkIdSignature();
   const roomLinkPath = useCallback(
     (roomId: string) => {
+      void linkIdSignature;
       const idOrAlias = getCanonicalAliasOrRoomId(roomId);
       return directIdSet.has(roomId) ? getDirectRoomPath(idOrAlias) : getHomeRoomPath(idOrAlias);
     },
-    [directIdSet]
+    [directIdSet, linkIdSignature]
   );
 
   // Each section's virtual list registers how to scroll a row into view.
@@ -509,70 +611,60 @@ export function Home() {
     )
   );
 
-  const handleCategoryClick = useCategoryHandler(setClosedCategories, (categoryId) =>
-    closedCategories.has(categoryId)
+  // The handler reads the closed set when a header is clicked; the sections
+  // get one function that does not change with it.
+  const latestCategoryClick = useLatestRef(
+    useCategoryHandler(setClosedCategories, (categoryId) => closedCategories.has(categoryId))
+  );
+  const handleCategoryClick = useCallback<MouseEventHandler<HTMLButtonElement>>(
+    (evt) => latestCategoryClick.current(evt),
+    [latestCategoryClick]
   );
 
-  const renderHeader = (section: RoomListSectionModel, spaced: boolean) => {
-    if (section.kind === 'folder' && section.folder) {
+  const renderRoom = useCallback(
+    (roomId: string) => {
+      const room = getNativeRoom(roomId);
+      if (!room) return null;
       return (
-        <RoomFolderSectionHeader
-          folderId={section.folder.id}
-          name={section.folder.name}
-          index={section.folder.index}
-          folderCount={section.folder.count}
-          categoryId={section.categoryId}
-          closed={section.closed}
-          onToggle={handleCategoryClick}
-          spaced={spaced}
-          unread={section.unread}
+        <RoomNavItem
+          room={room}
+          selected={selectedRoomId === roomId}
+          linkPath={roomLinkPath(roomId)}
+          notificationMode={getRoomNotificationMode(notificationPreferences, room.roomId)}
         />
       );
-    }
-    const kind = section.kind as RoomListSection;
-    return (
-      <NavSectionHeader
-        label={labels[kind]}
-        sectionId={section.id}
-        spaced={spaced}
-        closed={section.closed}
-        categoryId={section.categoryId}
-        onToggle={handleCategoryClick}
-        actions={
-          <RoomListSortMenu
-            sectionLabel={labels[kind]}
-            value={sorts[kind]}
-            options={sortOptions}
-            onChange={handleSectionSort(kind)}
-          />
-        }
-      />
-    );
-  };
+    },
+    [selectedRoomId, roomLinkPath, notificationPreferences]
+  );
 
-  const renderRoom = (roomId: string) => {
-    const room = getNativeRoom(roomId);
-    if (!room) return null;
-    return (
-      <RoomNavItem
-        room={room}
-        selected={selectedRoomId === roomId}
-        linkPath={roomLinkPath(roomId)}
-        notificationMode={getRoomNotificationMode(notificationPreferences, room.roomId)}
-      />
-    );
-  };
+  const emptyFolderLine = useMemo(
+    () => (
+      <Text
+        as="p"
+        size="T200"
+        priority="300"
+        className={navCss.NavSectionEmpty}
+        data-room-folder-empty=""
+      >
+        {t('modernization.nav.folder_no_rooms', 'No rooms')}
+      </Text>
+    ),
+    [t]
+  );
 
-  const emptyFolderLine = (
-    <Text
-      as="p"
-      size="T200"
-      priority="300"
-      className={navCss.NavSectionEmpty}
-      data-room-folder-empty=""
-    >
-      {t('modernization.nav.folder_no_rooms', 'No rooms')}
-    </Text>
+  // Where each section starts depends on the sections before it. A section
+  // that did not change is not rendered again, so this tells every section
+  // when the list's layout did: the sections, their order, and how many rows
+  // (or the "No rooms" line) each shows.
+  const layoutKey = useMemo(
+    () =>
+      sections
+        .map(
+          (section) =>
+            `${section.id}:${section.rows.length}:${showsEmptyFolderLine(section) ? 1 : 0}`
+        )
+        .join('|'),
+    [sections]
   );
 
   return (
@@ -588,18 +680,26 @@ export function Home() {
         <PageNavContent scrollRef={scrollRef}>
           {/* Sections are spaced by their headers (`spaced`), not a gap. */}
           <Box direction="Column" data-testid="home-room-list">
-            {sections.map((section, index) => (
-              <VirtualRoomSection
-                key={section.id}
-                sectionId={section.id}
-                scrollRef={scrollRef}
-                header={renderHeader(section, index > 0)}
-                rows={section.rows}
-                renderRoom={renderRoom}
-                empty={showsEmptyFolderLine(section) ? emptyFolderLine : undefined}
-                onReveal={revealSetter(section.id)}
-              />
-            ))}
+            {sections.map((section, index) => {
+              const kind = section.kind === 'folder' ? undefined : section.kind;
+              return (
+                <HomeSection
+                  key={section.id}
+                  section={section}
+                  spaced={index > 0}
+                  scrollRef={scrollRef}
+                  label={kind && labels[kind]}
+                  sort={kind && sorts[kind]}
+                  sortOptions={sortOptions}
+                  onSortChange={kind && sectionSortHandlers[kind]}
+                  onToggle={handleCategoryClick}
+                  renderRoom={renderRoom}
+                  emptyLine={emptyFolderLine}
+                  onReveal={revealSetter(section.id)}
+                  layoutKey={layoutKey}
+                />
+              );
+            })}
           </Box>
         </PageNavContent>
       )}

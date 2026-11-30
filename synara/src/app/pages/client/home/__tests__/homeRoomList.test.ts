@@ -152,7 +152,9 @@ test('desktop and iOS room lists no longer implement a Recent 24h partition', ()
   assert.equal(home.includes("value: 'name' as const"), true);
   // Sections are a list now: one sort per default section (Favorites, Rooms,
   // Direct messages), persisted per section; folders follow Rooms and have none.
-  assert.equal(home.includes('onChange={handleSectionSort(kind)}'), true);
+  // Each default section keeps one handler, so a section's props stay stable.
+  assert.equal(home.includes('onSortChange={kind && sectionSortHandlers[kind]}'), true);
+  assert.equal(home.includes('onChange={onSortChange}'), true);
   assert.equal(home.includes('readRoomListSorts(sortStorage)'), true);
   assert.equal(home.includes('writeRoomListSort(sortStorage, sort, section)'), true);
   assert.equal(home.includes('<RoomFolderSectionHeader'), true);

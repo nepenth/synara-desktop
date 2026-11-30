@@ -16,6 +16,7 @@ export default defineConfig({
     'nav-pane.spec.ts',
     'nav-pane-viewport.spec.ts',
     'room-folders.spec.ts',
+    'room-list-render-counts.spec.ts',
   ],
   fullyParallel: false,
   retries: 0,
