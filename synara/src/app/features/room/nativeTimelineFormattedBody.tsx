@@ -1,6 +1,13 @@
 import { isTag, isText, type ChildNode } from 'domhandler';
 import { reactDomNodes } from '../../utils/reactDomNodes';
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { attributesToProps, domToReact, HTMLReactParserOptions } from 'html-react-parser';
 import '../../plugins/react-prism/ReactPrism.css';
 import {
@@ -36,13 +43,18 @@ import {
 } from './nativeTimelineLinks';
 import { useSetting } from '../../state/hooks/settings';
 import { useOptionalRoom } from '../../hooks/useRoom';
-import { ReactionSenderNamesContext } from './reactionSenders';
+import { ReactionSenderNamesContext, reactionSenderNamesFromMembers } from './reactionSenders';
 import {
-  mentionNamesForRoom,
+  isOwnAddressText,
+  knownMentionNames,
+  loadMentionNames,
   nativeMentionLabel,
   nativeRoomPillOverride,
+  offerMentionNames,
+  subscribeMentionNames,
   type NativeMentionNames,
 } from './nativeMentionNames';
+import { readRoomMembersWithNativeOwner } from '../../hooks/nativeRoomMembersOwner';
 import { settingsAtom } from '../../state/settings';
 
 /** Opens a matrix.to user, room or event link inside Synara. */
@@ -56,37 +68,78 @@ const NativePermalinkContext = createContext<NativePermalinkHandler | undefined>
  */
 export const NativePermalinkProvider = NativePermalinkContext.Provider;
 
-const NativeMentionNamesContext = createContext<NativeMentionNames | undefined>(undefined);
+/** The room whose members name the mentions in the message text below. */
+const NativeMentionRoomContext = createContext<
+  { roomId: string; names?: NativeMentionNames } | undefined
+>(undefined);
+
+const readMentionNames = async (roomId: string): Promise<NativeMentionNames | undefined> =>
+  reactionSenderNamesFromMembers(await readRoomMembersWithNativeOwner(roomId, true));
 
 /**
- * Member display names for mention pills: the provider's (inbox, search), or
- * in a room the member list the timeline already loaded.
+ * How long a room view waits for the timeline's own member list before it
+ * reads one for mention labels, so a room is not read twice on opening.
+ */
+const TIMELINE_NAMES_GRACE_MS = 1500;
+
+/**
+ * Display names for mention pills, from the member list of the room the
+ * text belongs to: the list the timeline already loaded, or one read for
+ * the surface (inbox, search, pins, topic). Undefined when no room is known
+ * or its members cannot be read; pills then show the Matrix ID.
  */
 const useNativeMentionNames = (): NativeMentionNames | undefined => {
-  const provided = useContext(NativeMentionNamesContext);
+  const surface = useContext(NativeMentionRoomContext);
+  const surfaceRoomId = surface?.roomId;
+  const suppliedNames = surface?.names;
+  const viewedRoomId = useOptionalRoom()?.roomId;
+  const roomId = surfaceRoomId ?? viewedRoomId;
   const timelineNames = useContext(ReactionSenderNamesContext);
-  const roomId = useOptionalRoom()?.roomId;
-  return useMemo(() => {
-    if (provided) return provided;
-    return roomId ? mentionNamesForRoom(roomId, timelineNames) : timelineNames;
-  }, [provided, roomId, timelineNames]);
+  const haveTimelineNames = timelineNames.size > 0;
+  const known = useSyncExternalStore(subscribeMentionNames, () =>
+    roomId ? knownMentionNames(roomId) : undefined
+  );
+
+  useEffect(() => {
+    if (!roomId || suppliedNames) return undefined;
+    // In the room being viewed the timeline's list is this room's.
+    if (haveTimelineNames && roomId === viewedRoomId) {
+      offerMentionNames(roomId, timelineNames);
+      return undefined;
+    }
+    const load = () => {
+      void loadMentionNames(roomId, readMentionNames);
+    };
+    if (surfaceRoomId) {
+      load();
+      return undefined;
+    }
+    const timer = window.setTimeout(load, TIMELINE_NAMES_GRACE_MS);
+    return () => window.clearTimeout(timer);
+  }, [roomId, surfaceRoomId, suppliedNames, viewedRoomId, haveTimelineNames, timelineNames]);
+
+  if (suppliedNames) return suppliedNames;
+  if (haveTimelineNames && roomId !== undefined && roomId === viewedRoomId) return timelineNames;
+  return known;
 };
 
-/** Member display names for mention pills in the message text below. */
+/**
+ * Names the room of the message text below, so its mention pills are
+ * labelled from that room's members. `names` supplies them directly (a test
+ * harness, or a caller that already has the list).
+ */
 export function NativeMentionNamesProvider({
   roomId,
   names,
   children,
 }: {
   roomId: string;
-  names: NativeMentionNames | undefined;
+  names?: NativeMentionNames;
   children: React.ReactNode;
 }) {
-  const value = useMemo(() => mentionNamesForRoom(roomId, names), [roomId, names]);
+  const value = useMemo(() => ({ roomId, names }), [roomId, names]);
   return (
-    <NativeMentionNamesContext.Provider value={value}>
-      {children}
-    </NativeMentionNamesContext.Provider>
+    <NativeMentionRoomContext.Provider value={value}>{children}</NativeMentionRoomContext.Provider>
   );
 }
 
@@ -252,6 +305,23 @@ type NativeFormattedRenderContext = {
   shortenLinks?: boolean;
 };
 
+/**
+ * The text a permalink pill shows in place of the sender's link text, or
+ * undefined to keep that text: the link's own matrix.to address stays as
+ * written, a user mention is named from the linked user, and a room link
+ * that names another room shows the room it opens.
+ */
+const nativePillLabel = (
+  permalink: NativePermalinkTarget,
+  text: string,
+  mentionNames: NativeMentionNames | undefined
+): string | undefined => {
+  if (isOwnAddressText(permalink, parseNativePermalink(text.trim()))) return undefined;
+  return permalink.kind === 'user'
+    ? nativeMentionLabel(permalink.userId, text, mentionNames)
+    : nativeRoomPillOverride(permalink, text);
+};
+
 const renderNativeAnchor = (
   href: string,
   text: string,
@@ -279,9 +349,7 @@ const renderNativeAnchor = (
             }
           : { target: '_blank', rel: 'noreferrer noopener' })}
       >
-        {permalink.kind === 'user'
-          ? nativeMentionLabel(permalink.userId, text, context.mentionNames)
-          : (nativeRoomPillOverride(permalink, text) ?? children)}
+        {nativePillLabel(permalink, text, context.mentionNames) ?? children}
       </a>
     );
   }
