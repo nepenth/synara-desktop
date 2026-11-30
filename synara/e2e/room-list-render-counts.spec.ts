@@ -271,12 +271,11 @@ test('activity that reorders Rooms renders that section only', async ({ page }) 
   expect(sections(cost)).toBeLessThanOrEqual(1);
 });
 
-test('sections scrolled out of view keep no rows mounted', async ({ page }) => {
-  await open(page);
-  const perSection = await pane(page)
+const rowsPerSection = (page: Page) =>
+  pane(page)
     .locator('[data-room-section]')
-    .evaluateAll((sections) =>
-      sections.map((section) => {
+    .evaluateAll((all) =>
+      all.map((section) => {
         let scroller: Element | null = section.parentElement;
         while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) {
           scroller = scroller.parentElement;
@@ -287,13 +286,63 @@ test('sections scrolled out of view keep no rows mounted', async ({ page }) => {
           const box = row.getBoundingClientRect();
           return box.bottom > view.top && box.top < view.bottom;
         });
+        const list = section.lastElementChild?.getBoundingClientRect();
         return {
-          section: section.getAttribute('data-room-section'),
+          section: section.getAttribute('data-room-section') ?? '',
           mounted: rows.length,
           visible: visible.length,
+          // How far the section's list is from the visible part of the pane.
+          distance: list ? Math.max(list.top - view.bottom, view.top - list.bottom, 0) : 0,
         };
       })
     );
-  report.rowsPerSection = perSection;
+
+test('a section far from the viewport mounts no rows, and mounts them as it comes near', async ({
+  page,
+}) => {
+  // 300 more rooms in an Archive folder put Rooms and Direct messages far below.
+  await page.addInitScript(installCounters);
+  await page.goto('/e2e/room-list-harness/index.html?roomFolders&manyFiled');
+  await expect(pane(page).locator('a[data-room-nav-link]').first()).toBeVisible();
+  await settle(page);
+  const top = await rowsPerSection(page);
+  report.rowsPerSectionAtTop = top;
+  report.mountedRowsAtTop = top.reduce((sum, section) => sum + section.mounted, 0);
   report.viewport = page.viewportSize();
+
+  // The end of the list: Direct messages in view, the first sections far above.
+  await pane(page)
+    .locator('[data-room-section="directs"]')
+    .evaluate((section) => section.scrollIntoView({ block: 'end' }));
+  await expect(
+    pane(page).locator('[data-room-section="directs"] a[data-room-nav-link]')
+  ).toHaveCount(3);
+  await settle(page);
+  const end = await rowsPerSection(page);
+  report.rowsPerSectionAtEnd = end;
+  report.mountedRowsAtEnd = end.reduce((sum, section) => sum + section.mounted, 0);
+
+  // Back to the top: the first sections mount again.
+  await pane(page)
+    .locator('[data-room-section="favorites"]')
+    .evaluate((section) => section.scrollIntoView({ block: 'start' }));
+  await expect(
+    pane(page).locator('[data-room-section="favorites"] a[data-room-nav-link]')
+  ).toHaveCount(2);
+  await settle(page);
+  const back = await rowsPerSection(page);
+  if (!budgets) return;
+
+  // Rows mount up to the overscan (10 rows of 32px) from the viewport.
+  const reach = 320;
+  for (const sections of [top, end, back]) {
+    for (const section of sections) {
+      if (section.distance > reach) {
+        expect(section.mounted, `${section.section} at ${section.distance}px`).toBe(0);
+      }
+    }
+    expect(sections.some((section) => section.distance > reach)).toBe(true);
+    expect(sections.some((section) => section.visible > 0)).toBe(true);
+  }
+  expect(back.map((section) => section.mounted)).toEqual(top.map((section) => section.mounted));
 });

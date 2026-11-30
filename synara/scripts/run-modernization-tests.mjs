@@ -21,6 +21,7 @@ const tests = [
   'src/app/utils/__tests__/remoteContent.test.ts',
   'src/app/contracts/__tests__/contractSchemas.test.ts',
   'src/app/hooks/__tests__/useRoomState.test.ts',
+  'src/app/hooks/__tests__/sharedScrollVirtualizer.test.ts',
   'src/app/components/app-error/__tests__/errorMessage.test.ts',
   'src/app/hooks/__tests__/useAsyncSearchRenderSafety.test.ts',
   'src/app/hooks/__tests__/useAsyncSearch.test.ts',

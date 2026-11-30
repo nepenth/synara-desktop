@@ -23,7 +23,8 @@ type VirtualRoomSectionProps = {
   /**
    * For a list whose sections are memoised: a value that changes whenever
    * the sections before this one may have moved it (their order or row
-   * counts). The section renders again and re-reads where it starts.
+   * counts). The section renders again and re-reads where it starts; without
+   * it, the section re-reads that after every render.
    */
   layoutKey?: string;
 };
@@ -45,6 +46,7 @@ function VirtualRoomSectionImpl({
   empty,
   onReveal,
   sectionId,
+  layoutKey,
 }: VirtualRoomSectionProps) {
   // The scroller belongs to the parent, whose ref (re)attaches after this
   // section's layout effects on every commit. Read it once the commit is
@@ -65,7 +67,8 @@ function VirtualRoomSectionImpl({
     getKey,
     10,
     // Room rows (`RoomSurface`) are 32px.
-    32
+    32,
+    layoutKey
   );
 
   useEffect(() => {
