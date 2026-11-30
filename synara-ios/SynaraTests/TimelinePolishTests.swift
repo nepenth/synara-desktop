@@ -376,6 +376,7 @@ final class TimelinePolishTests: XCTestCase {
         XCTAssertFalse(TimelineReactionOwnership.unknown.contains(qualified))
     }
 
+    @MainActor
     func testRecordingAUseUpdatesTheQuickReactions() async {
         let store = TimelineQuickReactionStore()
         XCTAssertEqual(store.keys, TimelineQuickReactions.fallback, "the fallback shows before the list loads")
