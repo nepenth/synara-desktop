@@ -206,6 +206,18 @@ static MACOS_SECRET_STORE_STATUS_CACHE: OnceLock<Mutex<Option<DesktopSecretStore
 #[cfg(target_os = "macos")]
 fn macos_secret_store_status_cached() -> DesktopSecretStoreStatus {
     let cache = MACOS_SECRET_STORE_STATUS_CACHE.get_or_init(|| Mutex::new(None));
+    macos_secret_store_status_cached_in(cache, macos_keychain_probe)
+}
+
+/// The cached status, probing once when `cache` is empty. The cache and the
+/// probe are parameters so a test brings its own: tests that reset the
+/// process-wide cache and injected a result through a shared static raced
+/// each other in a parallel test run.
+#[cfg(target_os = "macos")]
+fn macos_secret_store_status_cached_in(
+    cache: &Mutex<Option<DesktopSecretStoreStatus>>,
+    probe: impl FnOnce() -> Result<(), KeyringError>,
+) -> DesktopSecretStoreStatus {
     let mut guard = cache
         .lock()
         .expect("macos secret store status cache should not be poisoned");
@@ -213,7 +225,7 @@ fn macos_secret_store_status_cached() -> DesktopSecretStoreStatus {
         return status;
     }
 
-    let status = macos_secret_store_status_from_probe(macos_keychain_probe());
+    let status = macos_secret_store_status_from_probe(probe());
     *guard = Some(status);
     status
 }
@@ -226,41 +238,8 @@ fn macos_keychain_probe_entry() -> Result<Entry, KeyringError> {
     )
 }
 
-#[cfg(all(test, target_os = "macos"))]
-static MACOS_KEYCHAIN_PROBE_TEST_OVERRIDE: Mutex<Option<Result<(), KeyringError>>> =
-    Mutex::new(None);
-
-#[cfg(all(test, target_os = "macos"))]
-fn set_macos_keychain_probe_test_override(result: Option<Result<(), KeyringError>>) {
-    if let Ok(mut guard) = MACOS_KEYCHAIN_PROBE_TEST_OVERRIDE.lock() {
-        *guard = result;
-    }
-}
-
-#[cfg(all(test, target_os = "macos"))]
-fn take_macos_keychain_probe_test_override() -> Option<Result<(), KeyringError>> {
-    MACOS_KEYCHAIN_PROBE_TEST_OVERRIDE
-        .lock()
-        .ok()
-        .and_then(|mut guard| guard.take())
-}
-
-#[cfg(all(test, target_os = "macos"))]
-fn reset_macos_secret_store_status_cache_for_tests() {
-    if let Some(cache) = MACOS_SECRET_STORE_STATUS_CACHE.get() {
-        *cache
-            .lock()
-            .expect("macos secret store status cache should not be poisoned") = None;
-    }
-}
-
 #[cfg(target_os = "macos")]
 fn macos_keychain_probe() -> Result<(), KeyringError> {
-    #[cfg(all(test, target_os = "macos"))]
-    if let Some(override_result) = take_macos_keychain_probe_test_override() {
-        return override_result;
-    }
-
     let entry = macos_keychain_probe_entry()?;
     match entry.get_password() {
         Ok(_) | Err(KeyringError::NoEntry) => Ok(()),
@@ -682,9 +661,9 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn platform_secret_store_status_probes_macos_keychain() {
-        reset_macos_secret_store_status_cache_for_tests();
-        set_macos_keychain_probe_test_override(None);
-        let status = platform_secret_store_status();
+        // The real Keychain probe, through a cache of this test's own.
+        let cache = Mutex::new(None);
+        let status = macos_secret_store_status_cached_in(&cache, macos_keychain_probe);
 
         assert!(status.available);
         assert_eq!(status.backend, DESKTOP_SECRET_STORE_BACKEND_MACOS_KEYCHAIN);
@@ -695,15 +674,17 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn platform_secret_store_status_honors_injected_macos_keychain_probe_failure() {
-        reset_macos_secret_store_status_cache_for_tests();
-        set_macos_keychain_probe_test_override(Some(Err(KeyringError::NoStorageAccess(Box::new(
-            std::io::Error::new(
-                std::io::ErrorKind::PermissionDenied,
-                "simulated locked keychain",
-            ),
-        )))));
+        let cache = Mutex::new(None);
+        let locked_keychain = || {
+            Err(KeyringError::NoStorageAccess(Box::new(
+                std::io::Error::new(
+                    std::io::ErrorKind::PermissionDenied,
+                    "simulated locked keychain",
+                ),
+            )))
+        };
 
-        let status = platform_secret_store_status();
+        let status = macos_secret_store_status_cached_in(&cache, locked_keychain);
 
         assert!(!status.available);
         assert_eq!(
@@ -711,8 +692,11 @@ mod tests {
             Some(DESKTOP_SECRET_STORE_MACOS_KEYCHAIN_LOCKED)
         );
 
-        reset_macos_secret_store_status_cache_for_tests();
-        set_macos_keychain_probe_test_override(None);
+        // The result is cached: the probe does not run a second time.
+        let cached = macos_secret_store_status_cached_in(&cache, || {
+            panic!("a cached status must not probe the Keychain again")
+        });
+        assert!(cached == status);
     }
 
     #[test]
