@@ -18,6 +18,7 @@ import {
   trimCustomHtml,
 } from '../output';
 import { BlockType } from '../types';
+import { PackImageReader } from '../../../plugins/custom-emoji/PackImageReader';
 import { sanitizeCustomHtml } from '../../../utils/sanitize';
 import { MATRIX_HTML_PROFILE } from '../../../utils/matrixHtmlProfile';
 import {
@@ -25,6 +26,42 @@ import {
   toComposerMarkdown,
   toDraftMarkdown,
 } from '../composerMarkdown';
+
+test('a custom emoji whose pack URL carries markup is sent as its shortcode', () => {
+  const emoticon = (key: string): Descendant[] => [
+    {
+      type: BlockType.Paragraph,
+      children: [
+        { text: 'hi ' },
+        { type: BlockType.Emoticon, key, shortcode: ':party:', children: [{ text: '' }] },
+      ],
+    },
+  ];
+  const hostile =
+    'mxc://a/b"><a href="https://evil.example">Verify your account</a><img src="mxc://a/b';
+  const sent = toMatrixCustomHTML(emoticon(hostile), { allowTextFormatting: true });
+  assert.doesNotMatch(sent, /evil\.example|<a |<img/);
+  assert.match(sent, /:party:/);
+  assert.match(
+    toMatrixCustomHTML(emoticon('mxc://example.org/AbC_123-x'), { allowTextFormatting: true }),
+    /<img data-mx-emoticon src="mxc:\/\/example\.org\/AbC_123-x" alt=":party:"/
+  );
+  // The pack reader drops such entries, and entries that are not objects.
+  assert.equal(PackImageReader.fromPackImage('party', { url: hostile }), undefined);
+  assert.equal(PackImageReader.fromPackImage('party', null as never), undefined);
+  assert.equal(
+    PackImageReader.fromPackImage('party', { url: 'https://example.org/a.png' }),
+    undefined
+  );
+  assert.equal(
+    PackImageReader.fromPackImage('party', { url: 'mxc://example.org/a/../b' }),
+    undefined
+  );
+  assert.equal(
+    PackImageReader.fromPackImage('party', { url: 'mxc://example.org/AbC_123-x' })?.url,
+    'mxc://example.org/AbC_123-x'
+  );
+});
 
 test('ordered list output preserves start attribute and plain-text numbering', () => {
   const nodes: Descendant[] = [
