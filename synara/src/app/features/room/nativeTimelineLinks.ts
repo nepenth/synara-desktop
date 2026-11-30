@@ -61,20 +61,15 @@ export const isNativeOpenableHref = (href: string): boolean => /^(https?|mailto)
 /** Zero-width and direction marks, which hide inside a look-alike address. */
 const INVISIBLE_CHARACTERS = /[\u00AD\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g;
 
-const HAS_WEB_SCHEME = /^https?:\/\//i;
+/** An address written with its scheme, anywhere in the text. */
+const WRITTEN_WEB_ADDRESS = /https?:\/\/\S*/i;
+
+/** Dots other scripts write, which a browser reads as the host's dots. */
+const DOT_LOOKALIKES = /[\u3002\uFF0E\uFF61]/g;
 
 /** A bare host (any script), with an optional port, path, query or fragment. */
 const LOOKS_LIKE_BARE_ADDRESS =
   /^([\p{L}\p{N}-]+\.)+(\p{L}{2,}|xn--[a-z0-9-]+)\.?(:\d+)?([/?#]\S*)?$/iu;
-
-/** The host the visible text claims to lead to, when it reads as a web address. */
-const shownHostOf = (text: string): string | undefined => {
-  const shown = text.replace(INVISIBLE_CHARACTERS, '').trim();
-  // With a scheme, the address ends at the first space: words after it
-  // ("https://bank.example now") do not make it less of an address.
-  if (HAS_WEB_SCHEME.test(shown)) return hostOf(shown.split(/\s/, 1)[0]);
-  return LOOKS_LIKE_BARE_ADDRESS.test(shown) ? hostOf(`https://${shown}`) : undefined;
-};
 
 /**
  * The real destination host when a link's visible text is itself a web
@@ -84,9 +79,14 @@ const shownHostOf = (text: string): string | undefined => {
 export const nativeLinkHostMismatch = (text: string, href: string): string | undefined => {
   const destination = hostOf(href);
   if (!destination) return undefined;
-  const shownHost = shownHostOf(text);
-  if (!shownHost || shownHost === destination) return undefined;
-  return destination;
+  const shown = text.replace(INVISIBLE_CHARACTERS, '').replace(DOT_LOOKALIKES, '.').trim();
+  // An address written with its scheme counts wherever it stands in the
+  // text ("Sign in at https://bank.example now"). One that does not parse
+  // still reads as an address to the person, so the real host is named.
+  const written = WRITTEN_WEB_ADDRESS.exec(shown)?.[0];
+  if (written) return hostOf(written) === destination ? undefined : destination;
+  if (!LOOKS_LIKE_BARE_ADDRESS.test(shown)) return undefined;
+  return hostOf(`https://${shown}`) === destination ? undefined : destination;
 };
 
 /** Longest label a bare web address keeps before it is shortened. */

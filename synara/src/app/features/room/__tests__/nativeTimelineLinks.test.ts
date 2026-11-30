@@ -64,6 +64,15 @@ test('a link whose text is a different web address names its real host', () => {
     'https://bank\u200B.example',
     'bank\u202E.example',
     'b\u00FCcher.example',
+    'Sign in at https://bank.example now',
+    'HTTPS://BANK.EXAMPLE',
+    'bank\u3002example',
+    'https://bank\uFF0Eexample/login',
+    'https://bank.example\u2028/login',
+    'https://ba nk.example',
+    'https://bank.example@other.example',
+    'https://%62ank.example',
+    'https://xn--bcher-kva.example',
   ]) {
     assert.equal(nativeLinkHostMismatch(shown, 'https://evil.example/x'), 'evil.example', shown);
   }
@@ -73,6 +82,14 @@ test('a link whose text is a different web address names its real host', () => {
   );
   assert.equal(nativeLinkHostMismatch('example.org.', 'https://example.org/b'), undefined);
   assert.equal(nativeLinkHostMismatch('e.g. this', 'https://evil.example'), undefined);
+  assert.equal(
+    nativeLinkHostMismatch('see https://evil.example/x here', 'https://evil.example/y'),
+    undefined
+  );
+  assert.equal(
+    nativeLinkHostMismatch('b\u00FCcher.example', 'https://xn--bcher-kva.example'),
+    undefined
+  );
   assert.equal(nativeLinkHostMismatch('version 1.2.3', 'https://evil.example'), undefined);
   assert.equal(nativeLinkHostMismatch('mail me', 'mailto:a@example.org'), undefined);
 });
