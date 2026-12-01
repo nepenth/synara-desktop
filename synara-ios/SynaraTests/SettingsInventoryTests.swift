@@ -74,7 +74,7 @@ final class SettingsInventoryTests: XCTestCase {
                 + " | Troubleshooting [NotificationDiagnosticsLink]",
             "messages: Drafts [SyncDraftsToggle]",
             "mediaLinks: GIFs [RichLinkGifSearchToggle, RichLinkInlineGifToggle]"
-                + " | Links [RichLinkLinkPreviewsToggle, RichLinkXPostsToggle, RichLinkShortenLinksToggle]",
+                + " | Links [RichLinkLinkPreviewsPicker, RichLinkXPostsToggle, RichLinkShortenLinksToggle]",
             "privacy: Activity [AppearanceHideActivityToggle]"
                 + " | Blocked users [SettingsBlockedUser-, SettingsIgnoreUserField, SettingsBlockUserButton]",
             "security: Verification [SecurityDeviceVerificationRow, SecurityCrossSigningRow,"
@@ -121,7 +121,7 @@ final class SettingsInventoryTests: XCTestCase {
             "SyncDraftsToggle": "synara.settings.syncDrafts",
             "RichLinkGifSearchToggle": "synara.settings.gifSearch",
             "RichLinkInlineGifToggle": "synara.settings.inlineGifLinks",
-            "RichLinkLinkPreviewsToggle": "synara.settings.linkPreviews",
+            "RichLinkLinkPreviewsPicker": "synara.settings.linkPreviewsMode",
             "RichLinkXPostsToggle": "synara.settings.xEmbeds",
             "RichLinkShortenLinksToggle": "synara.settings.shortenLinks",
             "AppearanceHideActivityToggle": "synara.settings.hideActivity",
@@ -181,7 +181,7 @@ final class SettingsInventoryTests: XCTestCase {
             DraftSyncSettings.syncDraftsKey: "DraftSyncSettings.syncDraftsKey",
             RichLinkSettings.gifSearchKey: "RichLinkSettings.gifSearchKey",
             RichLinkSettings.inlineGifLinksKey: "RichLinkSettings.inlineGifLinksKey",
-            RichLinkSettings.linkPreviewsKey: "RichLinkSettings.linkPreviewsKey",
+            RichLinkSettings.linkPreviewsModeKey: "RichLinkSettings.linkPreviewsModeKey",
             RichLinkSettings.xEmbedsKey: "RichLinkSettings.xEmbedsKey",
             SynaraShortLinks.settingKey: "SynaraShortLinks.settingKey",
             SynaraSharedConstants.hideActivityKey: "SynaraSharedConstants.hideActivityKey",

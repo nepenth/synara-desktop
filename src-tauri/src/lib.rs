@@ -722,6 +722,7 @@ pub fn run() {
             matrix::auth::product::matrix_store_recovery_prepare,
             matrix::auth::product::matrix_store_recovery_confirm,
             matrix::auth::product::matrix_login_flows,
+            matrix::auth::product::matrix_resolve_homeserver,
             matrix::auth::product::matrix_password_reset_request_email_token,
             matrix::auth::product::matrix_password_reset_complete,
             matrix::auth::product::matrix_register_flows,

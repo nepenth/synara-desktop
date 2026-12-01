@@ -1088,6 +1088,7 @@ struct RoomDetails: Equatable {
     let notificationMode: SynaraRoomNotificationMode
     let avatarURL: String?
     let members: [RoomMemberSummary]
+    var joinRule: String? = nil
 
     var isEncrypted: Bool { encryptionStatus == .encrypted }
 
@@ -1561,7 +1562,7 @@ final class MockRoomManagementService: RoomManagementServicing {
             encryptionStatus: roomID.localizedCaseInsensitiveContains("encrypted")
                 ? .encrypted
                 : .notEncrypted,
-            isPublic: nil,
+            isPublic: roomID == "!project:matrix.org" ? false : nil,
             memberCount: 3,
             canInvite: true,
             canEditName: true,
@@ -1571,7 +1572,8 @@ final class MockRoomManagementService: RoomManagementServicing {
             powerLevels: .fullPower,
             notificationMode: .default,
             avatarURL: nil,
-            members: RoomMemberSummary.previewMembers()
+            members: RoomMemberSummary.previewMembers(),
+            joinRule: roomID == "!project:matrix.org" ? "invite" : nil
         )
     }
 
@@ -1648,7 +1650,7 @@ final class MockRoomManagementService: RoomManagementServicing {
             encryptionStatus: roomID.localizedCaseInsensitiveContains("encrypted")
                 ? .encrypted
                 : .notEncrypted,
-            isPublic: nil,
+            isPublic: roomID == "!project:matrix.org" ? false : nil,
             memberCount: 3,
             canInvite: true,
             canEditName: true,
@@ -1658,7 +1660,8 @@ final class MockRoomManagementService: RoomManagementServicing {
             powerLevels: .fullPower,
             notificationMode: .default,
             avatarURL: nil,
-            members: RoomMemberSummary.previewMembers()
+            members: RoomMemberSummary.previewMembers(),
+            joinRule: roomID == "!project:matrix.org" ? "invite" : nil
         )
     }
 

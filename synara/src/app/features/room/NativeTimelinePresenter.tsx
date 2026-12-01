@@ -551,6 +551,8 @@ type NativeTimelineRowProps = {
   sessionGeneration: number;
   pinnedEventIds?: string[];
   sourceEncryptionStatus?: RoomEncryptionStatus;
+  roomIsDirect?: boolean;
+  roomJoinRule?: string | null;
   onActionError: (message: string) => void;
   onFocusEvent: (eventId: string) => void;
   onViewReactions: (request: {
@@ -2385,6 +2387,8 @@ const NativeTimelineRowImpl = ({
   sessionGeneration,
   pinnedEventIds,
   sourceEncryptionStatus,
+  roomIsDirect,
+  roomJoinRule,
   onActionError,
   onFocusEvent,
   onViewReactions,
@@ -2782,6 +2786,8 @@ const NativeTimelineRowImpl = ({
                     formattedBody={row.formattedBody}
                     messageType={row.messageType}
                     hasMedia={Boolean(row.media)}
+                    isDirect={roomIsDirect}
+                    joinRule={roomJoinRule}
                     skip={Boolean(
                       approvalPrompt || agentQuestion || agentPayload || inlineGif || xPostUrl
                     )}
@@ -3312,7 +3318,8 @@ export function NativeTimelinePresenter({
     [roomId]
   );
   // This room only: the whole room list changes on any room's activity.
-  const sourceEncryptionStatus = useNativeRoomSummary(roomId)?.encryptionStatus;
+  const roomSummary = useNativeRoomSummary(roomId);
+  const sourceEncryptionStatus = roomSummary?.encryptionStatus;
   const scrollRef = useRef<HTMLDivElement>(null);
   const paginationInFlightRef = useRef<'backwards' | 'forwards' | undefined>(undefined);
   const [paginationInFlight, setPaginationInFlight] = useState<'backwards' | 'forwards'>();
@@ -4908,6 +4915,8 @@ export function NativeTimelinePresenter({
                         roomId={roomId}
                         pinnedEventIds={snapshot.pinnedEventIds}
                         sourceEncryptionStatus={sourceEncryptionStatus}
+                        roomIsDirect={roomSummary?.isDirect}
+                        roomJoinRule={roomSummary?.joinRule}
                         onActionError={showActionError}
                         onFocusEvent={rowOnFocusEvent}
                         onViewReactions={viewReactions}

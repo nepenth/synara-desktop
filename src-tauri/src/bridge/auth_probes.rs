@@ -6,6 +6,7 @@
 //! known Core DTO back into the pre-existing Tauri response shape.
 
 use synara_core::app::auth::{MatrixLoginFlowsResponse, RegisterFlowsProbe};
+use synara_core::core_api::{MatrixResolveHomeserverRequest, MatrixResolveHomeserverResponse};
 use synara_core::transport::{MatrixIpcError, MatrixIpcErrorCategory};
 use synara_core::Core;
 
@@ -19,6 +20,17 @@ pub(crate) async fn login_flows(
     homeserver_url: String,
 ) -> Result<MatrixLoginFlowsResponse, MatrixAuthCommandError> {
     core.login_flows(synara_core::core_api::MatrixLoginFlowsRequest { homeserver_url })
+        .await
+        .map_err(map_login_flows_core_error)
+}
+
+/// Resolve a server name or homeserver URL (`.well-known`, `/versions`, and
+/// `/login`) through the managed Core's SDK client.
+pub(crate) async fn resolve_homeserver(
+    core: &Core,
+    server_name_or_url: String,
+) -> Result<MatrixResolveHomeserverResponse, MatrixAuthCommandError> {
+    core.resolve_homeserver(MatrixResolveHomeserverRequest { server_name_or_url })
         .await
         .map_err(map_login_flows_core_error)
 }
@@ -206,6 +218,10 @@ mod tests {
             (
                 "matrix_login_flows",
                 "crate::bridge::auth_probes::login_flows",
+            ),
+            (
+                "matrix_resolve_homeserver",
+                "crate::bridge::auth_probes::resolve_homeserver",
             ),
             (
                 "matrix_register_flows",

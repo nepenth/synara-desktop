@@ -21,6 +21,24 @@ enum LinkPreviewPolicy {
         var hasXPost = false
     }
 
+    /// Direct messages and invite-only rooms load previews automatically under
+    /// the default "Trusted rooms" setting; public, knock, restricted, and
+    /// unknown-join-rule rooms require an explicit tap.
+    static func isTrustedRoom(isDirect: Bool, joinRule: String?) -> Bool {
+        isDirect || joinRule == "invite" || joinRule == "private"
+    }
+
+    static func loadsAutomatically(mode: LinkPreviewMode, isDirect: Bool, joinRule: String?) -> Bool {
+        switch mode {
+        case .always:
+            return true
+        case .never:
+            return false
+        case .trusted:
+            return isTrustedRoom(isDirect: isDirect, joinRule: joinRule)
+        }
+    }
+
     static func previewURL(for row: Row) -> URL? {
         guard row.isEnabled,
               let body = row.body,
@@ -120,7 +138,9 @@ enum LinkPreviewPolicy {
     static func isPublic(_ address: IPv6Address) -> Bool {
         let bytes = [UInt8](address.rawValue)
         guard bytes.count == 16 else { return false }
-        // IPv4-mapped and IPv4-compatible addresses (including :: and ::1).
+        let segment0 = (UInt16(bytes[0]) << 8) | UInt16(bytes[1])
+        let segment1 = (UInt16(bytes[2]) << 8) | UInt16(bytes[3])
+        // IPv4-mapped ::ffff:a.b.c.d and IPv4-compatible ::a.b.c.d (including :: and ::1).
         if bytes[0 ..< 10].allSatisfy({ $0 == 0 }) {
             guard bytes[10] == 0xff, bytes[11] == 0xff,
                   let v4 = IPv4Address(Data(bytes[12 ..< 16]))
@@ -129,12 +149,32 @@ enum LinkPreviewPolicy {
             }
             return isPublic(v4)
         }
-        return !((bytes[0] & 0xfe) == 0xfc // unique local
-            || (bytes[0] == 0xfe && (bytes[1] & 0xc0) == 0x80) // link-local
-            || (bytes[0] == 0xfe && (bytes[1] & 0xc0) == 0xc0) // site-local
-            || bytes[0] == 0xff // multicast
-            || (bytes[0] == 0x20 && bytes[1] == 0x01 && bytes[2] == 0x0d && bytes[3] == 0xb8)
-            || (bytes[0] == 0x00 && bytes[1] == 0x64 && bytes[2] == 0xff && bytes[3] == 0x9b))
+        // IPv4-translated ::ffff:0:a.b.c.d (SIIT).
+        if bytes[0 ..< 8].allSatisfy({ $0 == 0 }),
+           bytes[8] == 0xff, bytes[9] == 0xff, bytes[10] == 0, bytes[11] == 0,
+           let v4 = IPv4Address(Data(bytes[12 ..< 16]))
+        {
+            return isPublic(v4)
+        }
+        // Well-known NAT64 64:ff9b::/96.
+        if bytes[0] == 0x00, bytes[1] == 0x64, bytes[2] == 0xff, bytes[3] == 0x9b,
+           bytes[4 ..< 12].allSatisfy({ $0 == 0 }),
+           let v4 = IPv4Address(Data(bytes[12 ..< 16]))
+        {
+            return isPublic(v4)
+        }
+        // 6to4 2002::/16 embeds IPv4 in bytes 2..6.
+        if segment0 == 0x2002, let v4 = IPv4Address(Data(bytes[2 ..< 6])) {
+            return isPublic(v4)
+        }
+        // Allowlist IANA Global Unicast (2000::/3) minus RFC 6890/9637
+        // special-purpose prefixes (2001::/23, 2001:db8::/32, 3fff::/20).
+        guard (segment0 & 0xe000) == 0x2000 else {
+            return false
+        }
+        return !((segment0 == 0x2001 && (segment1 & 0xfe00) == 0)
+            || (segment0 == 0x2001 && segment1 == 0x0db8)
+            || (segment0 == 0x3fff && (segment1 & 0xf000) == 0))
     }
 }
 

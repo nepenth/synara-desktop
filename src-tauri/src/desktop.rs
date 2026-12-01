@@ -1,5 +1,5 @@
 use serde::Serialize;
-use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewWindow};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::build_info;
@@ -14,6 +14,7 @@ use crate::desktop_tray::{self, DesktopTrayState};
 use crate::desktop_url;
 
 pub const MAIN_WINDOW_LABEL: &str = "main";
+pub const DESKTOP_NAVIGATE_EVENT: &str = "synara://navigate";
 
 pub(crate) const ROUTE_HOME: &str = "/";
 pub(crate) const ROUTE_LATER: &str = "/inbox/later/";
@@ -98,9 +99,8 @@ pub fn navigate_main_window<R: Runtime>(app: &AppHandle<R>, route: &str) -> taur
     show_main_window(app)?;
 
     if let Some(window) = main_window(app) {
-        let hash = format!("#{}", route.trim_start_matches('#'));
-        let hash_json = serde_json::to_string(&hash).unwrap_or_else(|_| "\"#/\"".to_owned());
-        window.eval(format!("window.location.hash = {};", hash_json))?;
+        let normalized = route.trim_start_matches('#');
+        window.emit(DESKTOP_NAVIGATE_EVENT, normalized)?;
     }
 
     Ok(())

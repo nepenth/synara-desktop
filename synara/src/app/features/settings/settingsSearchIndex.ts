@@ -451,7 +451,7 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
     section: 'Links',
     title: 'Link previews',
     description:
-      'When a message has a link, Synara fetches the page from this device to show a preview. The site can see your IP address.',
+      'Load previews automatically in direct messages and invite-only rooms, or everywhere. In other rooms, choose Show preview on a link. The site can see your IP address.',
     synonyms: ['link', 'url', 'preview', 'unfurl', 'embed', 'open graph'],
   },
   {

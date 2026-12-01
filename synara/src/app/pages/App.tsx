@@ -16,6 +16,7 @@ import { useDesktopExternalLinkInterceptor } from '../utils/appLinks';
 import { useMotionPolicy } from '../hooks/useMotionPolicy';
 import { reportDesktopRenderingStarted } from '../utils/desktopRendering';
 import { useNativeBeforeQuit } from '../utils/beforeQuit';
+import { useNativeDesktopNavigate } from '../utils/desktopNavigate';
 import { WhatsNewStartup } from '../features/whats-new/WhatsNewCard';
 import '../styles/FocusRing.css';
 import '../styles/motion.css';
@@ -28,6 +29,7 @@ function App() {
   useDesktopExternalLinkInterceptor();
   useMotionPolicy();
   useNativeBeforeQuit();
+  useNativeDesktopNavigate();
   // The app shell is up: once it has drawn, the shell knows this start
   // worked and keeps the hardware acceleration mode for the next one.
   useEffect(() => reportDesktopRenderingStarted(), []);

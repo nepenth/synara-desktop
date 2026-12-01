@@ -1482,13 +1482,13 @@ final class SynaraUITests: XCTestCase {
         let inlineGifs = app.switches["RichLinkInlineGifToggle"]
         let gifSearch = app.switches["RichLinkGifSearchToggle"]
         let xPosts = app.switches["RichLinkXPostsToggle"]
-        let linkPreviews = app.switches["RichLinkLinkPreviewsToggle"]
-        for toggle in [inlineGifs, gifSearch, xPosts, linkPreviews] {
+        for toggle in [inlineGifs, gifSearch, xPosts] {
             XCTAssertTrue(revealForDirectHit(toggle, in: screen, app: app))
         }
+        let trustedPreviews = identifiedElement(in: app, "RichLinkLinkPreviews-trusted")
+        XCTAssertTrue(revealForDirectHit(trustedPreviews, in: screen, app: app))
         XCTAssertEqual(inlineGifs.value as? String, "1")
         XCTAssertEqual(xPosts.value as? String, "1")
-        XCTAssertEqual(linkPreviews.value as? String, "1")
         // Test builds carry no Klipy key, so GIF search is off and cannot be turned on.
         XCTAssertEqual(gifSearch.value as? String, "0")
         XCTAssertFalse(gifSearch.isEnabled)

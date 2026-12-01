@@ -1,6 +1,5 @@
-//! CSP unit tests: they assert the scoped loopback discovery sources in
-//! tauri.conf.json, so this test-only file is the one place in the desktop
-//! shell allowed to spell Matrix client paths (DESKTOP-REST-EXCEPTION-004).
+//! CSP unit tests: verify production CSP restricts network and media sources
+//! to the app, Tauri IPC, the local media protocol, and the built-in GIF/X CDNs.
 
 fn csp(key: &str) -> String {
     let config: serde_json::Value =
@@ -65,31 +64,32 @@ fn production_csp_loads_media_only_through_the_app() {
 }
 
 #[test]
-fn production_csp_reaches_loopback_only_for_homeserver_discovery() {
+fn production_csp_forbids_blanket_https_and_loopback_matrix_paths() {
     let connect = directive(&csp("csp"), "connect-src");
-    // Sign-in still discovers the homeserver from the renderer, so https:
-    // stays; nothing opens WebSockets any more.
-    assert!(connect.iter().any(|source| source == "https:"));
+    // Homeserver discovery runs in Rust Core via Tauri IPC; the webview only
+    // reaches its own bundle, IPC, synara-media, and the built-in GIF search APIs.
+    assert_eq!(
+        connect,
+        [
+            "'self'",
+            "blob:",
+            "ipc:",
+            "http://ipc.localhost",
+            "synara-media:",
+            "http://synara-media.localhost",
+            "https://api.klipy.com",
+            "https://api.giphy.com"
+        ]
+    );
     assert!(!connect
         .iter()
-        .any(|source| source.starts_with("ws") || source == "http:"));
-    for source in connect
-        .iter()
-        .filter(|source| source.starts_with("http://"))
-    {
-        // Windows serves IPC and the media protocol over http on .localhost.
-        if source == "http://ipc.localhost" || source == "http://synara-media.localhost" {
-            continue;
-        }
-        assert!(
-            source.ends_with("/.well-known/matrix/client")
-                || source.ends_with("/_matrix/client/versions"),
-            "unscoped loopback source {source}"
-        );
-    }
-    assert!(connect
-        .iter()
-        .any(|source| source == "http://localhost:*/_matrix/client/versions"));
+        .any(|source| source == "https:" || source == "http:" || source.starts_with("ws")));
+    assert!(!connect.iter().any(|source| {
+        source.contains("localhost:")
+            || source.contains("127.0.0.1")
+            || source.contains("[::1]")
+            || source.contains("/.well-known/")
+    }));
 }
 
 #[test]

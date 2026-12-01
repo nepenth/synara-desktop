@@ -1,14 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import {
-  AutoDiscoveryAction,
-  AutoDiscoveryInfo,
-  SpecVersions,
-  autoDiscovery,
-  specVersions,
-} from '../../cs-api';
+import { AutoDiscoveryInfo, SpecVersions } from '../../cs-api';
 import type { AuthFlows } from '../../hooks/useAuthFlows';
 import { RegisterFlowStatus } from '../../hooks/useAuthFlows';
-import { discoverLoginFlows } from './login/nativeLoginFlows';
+import { NativeLoginFlowsError, resolveHomeserverNative } from './login/nativeLoginFlows';
 
 /** Everything the auth pages need from one homeserver. */
 export type ResolvedAuthServer = {
@@ -22,64 +16,57 @@ export type AuthServerResolution =
   { ok: true; resolved: ResolvedAuthServer } | { ok: false; message: string };
 
 export type AuthServerResolutionDeps = {
-  discover: typeof autoDiscovery;
-  versions: typeof specVersions;
-  loginFlows: typeof discoverLoginFlows;
-  request: typeof fetch;
+  resolveHomeserver: typeof resolveHomeserverNative;
 };
 
 const defaultDeps = (): AuthServerResolutionDeps => ({
-  discover: autoDiscovery,
-  versions: specVersions,
-  loginFlows: discoverLoginFlows,
-  request: fetch,
+  resolveHomeserver: resolveHomeserverNative,
 });
 
 /**
- * Discovery, spec versions and login flows as one step, so the auth pages
- * swap servers once, when the new server is fully usable.
+ * Discovery, spec versions and login flows as one native Core step, so the
+ * auth pages swap servers once when the new server is fully usable and the
+ * webview never sends direct homeserver HTTP requests.
  */
 export const resolveAuthServer = async (
   serverName: string,
   deps: AuthServerResolutionDeps = defaultDeps()
 ): Promise<AuthServerResolution> => {
-  let discovery: Awaited<ReturnType<typeof autoDiscovery>>;
   try {
-    discovery = await deps.discover(deps.request, serverName);
-  } catch {
-    return { ok: false, message: `Couldn't find a homeserver at ${serverName}.` };
-  }
-  const [discoveryError, autoDiscoveryInfo] = discovery;
-  if (discoveryError) {
+    const resolved = await deps.resolveHomeserver(serverName);
     return {
-      ok: false,
-      message:
-        discoveryError.action === AutoDiscoveryAction.FAIL_PROMPT
-          ? `${discoveryError.host} advertises a homeserver that can't be used.`
-          : `${serverName} has an invalid homeserver address.`,
+      ok: true,
+      resolved: {
+        serverName,
+        autoDiscoveryInfo: {
+          'm.homeserver': {
+            base_url: resolved.homeserverUrl,
+          },
+        },
+        specVersions: {
+          versions: resolved.specVersions,
+        },
+        authFlows: {
+          loginFlows: resolved.loginFlows,
+          // Registration flows are probed natively by the Register page.
+          registerFlows: { status: RegisterFlowStatus.InvalidRequest },
+        },
+      },
     };
-  }
-  const baseUrl = autoDiscoveryInfo['m.homeserver'].base_url;
-  let versions: SpecVersions;
-  try {
-    versions = await deps.versions(deps.request, baseUrl);
-  } catch {
-    return { ok: false, message: `${serverName} isn't responding right now.` };
-  }
-  let authFlows: AuthFlows;
-  try {
-    authFlows = {
-      loginFlows: await deps.loginFlows(baseUrl),
-      // Registration flows are probed natively by the Register page.
-      registerFlows: { status: RegisterFlowStatus.InvalidRequest },
-    };
-  } catch {
+  } catch (error) {
+    if (error instanceof NativeLoginFlowsError) {
+      if (error.code === 'InvalidRequest') {
+        return { ok: false, message: `${serverName} has an invalid homeserver address.` };
+      }
+      if (error.code === 'InvalidServer') {
+        return { ok: false, message: `${serverName} isn't responding right now.` };
+      }
+      if (error.code === 'RateLimited') {
+        return { ok: false, message: `${serverName} is rate-limiting requests right now.` };
+      }
+    }
     return { ok: false, message: `Couldn't load sign-in options from ${serverName}.` };
   }
-  return {
-    ok: true,
-    resolved: { serverName, autoDiscoveryInfo, specVersions: versions, authFlows },
-  };
 };
 
 export type AuthServerStatus = {

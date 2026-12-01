@@ -1228,6 +1228,14 @@ impl Core {
         login_flows(&self.state, request).await
     }
 
+    /// Typed `matrix_resolve_homeserver`.
+    pub async fn resolve_homeserver(
+        &self,
+        request: MatrixResolveHomeserverRequest,
+    ) -> Result<MatrixResolveHomeserverResponse, MatrixIpcError> {
+        resolve_homeserver(&self.state, request).await
+    }
+
     /// Typed `matrix_register_flows`.
     pub async fn register_flows(
         &self,

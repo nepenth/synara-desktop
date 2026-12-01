@@ -12,6 +12,8 @@ import * as htmlCss from './nativeTimelineHtml.css';
 import {
   fetchDeviceLinkPreview,
   linkPreviewImagePath,
+  linkPreviewsEnabled,
+  linkPreviewsLoadAutomatically,
   linkPreviewSource,
   timelinePreviewUrl,
   type NativeLinkPreview,
@@ -123,9 +125,10 @@ export function NativeLinkUnfurlCard({
 
 /**
  * The preview card for a message's first link, fetched from this device when
- * Settings > Media & links > Link previews is on, in encrypted rooms too. Nothing
- * is fetched for media messages or when `skip` says another card (an X post,
- * an inline GIF, an approval or agent card) already shows the link.
+ * Settings > Media & links > Link previews allows it, in encrypted rooms too.
+ * Under the default "Trusted rooms" mode, direct messages and invite-only
+ * rooms load automatically; other rooms show a click-to-load "Show preview"
+ * button so no request leaves the device until the reader asks for it.
  */
 export function NativeTimelineLinkUnfurl({
   body,
@@ -133,37 +136,45 @@ export function NativeTimelineLinkUnfurl({
   messageType,
   hasMedia,
   skip,
+  isDirect,
+  joinRule,
 }: {
   body: string;
   formattedBody?: string;
   messageType?: string;
   hasMedia?: boolean;
   skip?: boolean;
+  isDirect?: boolean;
+  joinRule?: string | null;
 }) {
   const [linkPreviews] = useSetting(settingsAtom, 'linkPreviews');
+  const enabled = linkPreviewsEnabled(linkPreviews);
+  const automatic = linkPreviewsLoadAutomatically(linkPreviews, { isDirect, joinRule });
   const url = useMemo(
     () =>
       timelinePreviewUrl({
-        enabled: linkPreviews,
+        enabled,
         body,
         formattedBody,
         messageType,
         hasMedia,
         skip,
       }),
-    [body, formattedBody, hasMedia, linkPreviews, messageType, skip]
+    [body, enabled, formattedBody, hasMedia, messageType, skip]
   );
+  const [revealedUrl, setRevealedUrl] = useState<string | null>(null);
   const [preview, setPreview] = useState<NativeLinkPreview | null>(null);
+  const shouldFetch = Boolean(url) && (automatic || revealedUrl === url);
 
   useEffect(() => {
-    if (!url) {
+    if (!url || !shouldFetch) {
       setPreview(null);
       return undefined;
     }
     let cancelled = false;
     void fetchDeviceLinkPreview({
       url,
-      enabled: linkPreviews,
+      enabled,
       desktopAvailable: isSynaraDesktop(),
       invoke: invokeDesktopWithAvailability,
     }).then((next) => {
@@ -172,8 +183,25 @@ export function NativeTimelineLinkUnfurl({
     return () => {
       cancelled = true;
     };
-  }, [linkPreviews, url]);
+  }, [enabled, shouldFetch, url]);
 
-  if (!url || !preview || preview.url !== url) return null;
+  if (!url) return null;
+  if (!shouldFetch) {
+    const host = linkPreviewSource(url);
+    return (
+      <div>
+        <button
+          type="button"
+          className={htmlCss.UnfurlRevealButton}
+          onClick={() => setRevealedUrl(url)}
+          aria-label={`Show link preview for ${host}`}
+        >
+          <Icon src={Icons.Link} size="50" aria-hidden />
+          <span>Show preview · {host}</span>
+        </button>
+      </div>
+    );
+  }
+  if (!preview || preview.url !== url) return null;
   return <NativeLinkUnfurlCard preview={preview} />;
 }
