@@ -268,10 +268,6 @@ impl NativeVerificationOwner {
             .client
             .user_id()
             .ok_or("v-crypto.1-start-requires-session")?;
-        // Remote peers reject a request from a session whose public device
-        // keys are missing, even though `/devices` lists that session. Restore
-        // retained-store publication before sending any verification event.
-        super::publication::ensure_own_device_keys_published(&self.client).await?;
         let (request, other_device_id) = match device_id {
             Some(device_id) => {
                 let device_id = OwnedDeviceId::from(device_id);
@@ -633,7 +629,7 @@ async fn start_self_verification(
     // this device. A direct `Device::request_verification` only establishes
     // local peer trust and therefore cannot implement this route.
     // Refresh through the SDK so the identity and eligible recipient devices
-    // come from the current server key set, including the publication above.
+    // come from the current server key set.
     let identity = encryption
         .request_user_identity(user_id)
         .await

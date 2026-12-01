@@ -2005,6 +2005,9 @@
     "Log out session?" : {
 
     },
+    "Logging out deletes this account's message keys and other local data from this device. Your encrypted messages come back after you log in again only if key backup or recovery is set up. Synara also tries to end this session on the server and remove its push registration, which needs a connection." : {
+
+    },
     "Logging out is taking too long. Try logging out again." : {
 
     },
@@ -3496,9 +3499,6 @@
 
     },
     "This approval was already decided on this account." : {
-
-    },
-    "This clears local sign-in data and cached rooms. Synara also attempts to revoke this session and remove its push registration; remote cleanup requires a connection." : {
 
     },
     "This device" : {

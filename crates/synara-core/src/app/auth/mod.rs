@@ -25,7 +25,10 @@ mod reset_password;
 mod uia;
 
 pub use client_config::{homeserver_url_for_client_builder, identity_with_discovered_homeserver};
-pub use crypto_device::{existing_sqlite_crypto_device_id, has_account_store};
+pub use crypto_device::{
+    existing_sqlite_crypto_device_id, has_account_store, inspect_sign_in_store,
+    wipe_leftover_store, SignInStore, LOGIN_STORE_WIPE_INCOMPLETE_DIAGNOSTIC_ID,
+};
 pub use detached_sign_in::{
     forget_login_account, login_store_identity, remember_login_account, DetachedSignIn,
 };

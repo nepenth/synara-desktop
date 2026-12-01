@@ -1,5 +1,13 @@
 import type { NativeDeviceSnapshot } from '../features/settings/devices/nativeDevices';
 
+/**
+ * Logging out wipes this account's local store and its key from this device
+ * (D-LOGOUT-WIPE in docs/matrix-rust-sdk/migration-ux-decision.md), and the
+ * next sign-in is a new device. The copy must not promise that anything stays.
+ */
+export const LOGOUT_LOCAL_DATA_DESCRIPTION =
+  "Logging out deletes this account's message keys and other local data from this device. Your encrypted messages come back after you log in again only if key backup or recovery is set up.";
+
 export const LAST_DEVICE_LOGOUT_TITLE = 'Save your recovery key first';
 
 export const LAST_DEVICE_LOGOUT_WARNING =

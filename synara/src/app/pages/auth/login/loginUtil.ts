@@ -240,6 +240,8 @@ const SAFE_NATIVE_LOGIN_DIAGNOSTIC_IDS = new Set([
   'p3.2-login-store-migration-required',
   'p3.2-login-store-open-failed',
   'p3.2-login-store-reset-required',
+  // A leftover store, or a sign-out's pending wipe, could not be removed yet.
+  'p3.2-login-store-wipe-incomplete',
   'p3.2-login-olm-unavailable',
   'p3.2-login-uiaa-required',
   'p3.2-login-unknown',

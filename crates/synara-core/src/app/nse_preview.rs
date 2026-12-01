@@ -170,6 +170,16 @@ async fn resolve_event_preview_unbounded(
     let parsed_room = OwnedRoomId::try_from(room_id.trim()).map_err(|_| event_unavailable())?;
     let parsed_event = OwnedEventId::try_from(event_id.trim()).map_err(|_| event_unavailable())?;
 
+    // The extension only reads an existing store. Opening one builds its
+    // directory tree, so after a sign-out wipe (or while one is pending) it
+    // would re-create the store the user removed.
+    if !account_store_is_open_for_extension(root, &identity) {
+        return Err(failed(
+            "p4-s3b-material-missing",
+            "The notification session is unavailable.",
+        ));
+    }
+
     let session_id = SessionMaterialId::from_identity(&identity);
     let session_blob = secrets.get(session_id.account())?.ok_or_else(|| {
         failed(
@@ -263,6 +273,15 @@ async fn resolve_event_preview_unbounded(
     drop(notification_client);
     drop(client);
     Ok(preview)
+}
+
+/// The account's store exists and no sign-out wipe of it is pending.
+fn account_store_is_open_for_extension(root: &Path, identity: &AccountIdentity) -> bool {
+    let Ok(target) = crate::app::lifecycle::WipeTarget::resolve(root, identity.clone()) else {
+        return false;
+    };
+    !crate::app::lifecycle::has_pending_wipe(&target)
+        && std::fs::symlink_metadata(target.account_root()).is_ok_and(|meta| meta.is_dir())
 }
 
 fn valid_store_root(value: &str) -> Result<&Path, NsePreviewError> {
@@ -519,27 +538,77 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn missing_session_reads_only_the_derived_session_key_and_fails_closed() {
-        let reader = RecordingReader::default();
-        let error = resolve_event_preview(
-            &reader,
+    fn extension_store_root(tag: &str) -> std::path::PathBuf {
+        std::env::temp_dir().join(format!(
+            "synara-nse-{tag}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ))
+    }
+
+    fn alice() -> AccountIdentity {
+        AccountIdentity::new("@alice:example.org", "https://matrix.example.org").unwrap()
+    }
+
+    async fn resolve_in(root: &Path, reader: &RecordingReader) -> NsePreviewError {
+        resolve_event_preview(
+            reader,
             "@alice:example.org",
             "https://matrix.example.org",
-            "/tmp/synara-nse-test-store",
+            root.to_str().unwrap(),
             "!room:example.org",
             "$event:example.org",
             "2.2.6",
         )
         .await
-        .expect_err("missing session must fail closed");
+        .expect_err("must fail closed")
+    }
+
+    #[tokio::test]
+    async fn missing_session_reads_only_the_derived_session_key_and_fails_closed() {
+        let root = extension_store_root("missing-session");
+        crate::app::store::StorePaths::derive(&root, &alice())
+            .unwrap()
+            .ensure_dirs()
+            .unwrap();
+        let reader = RecordingReader::default();
+        let error = resolve_in(&root, &reader).await;
 
         assert_eq!(error.code(), "p4-s3b-material-missing");
-        let keys = reader.keys.lock().expect("keys");
+        let keys = reader.keys.lock().expect("keys").clone();
         assert_eq!(keys.len(), 1);
         assert!(keys[0].starts_with("matrix-session:"));
         assert!(!error.to_string().contains("@alice"));
         assert!(!error.to_string().contains("matrix.example.org"));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// After a sign-out wipe, or while one is pending, the extension must
+    /// not open (and so re-create) the account's store, even with secrets
+    /// it read before the wipe.
+    #[tokio::test]
+    async fn a_wiped_or_pending_wipe_store_is_never_opened_or_recreated() {
+        let root = extension_store_root("wiped");
+        let reader = RecordingReader::default();
+        let paths = crate::app::store::StorePaths::derive(&root, &alice()).unwrap();
+        assert_eq!(
+            resolve_in(&root, &reader).await.code(),
+            "p4-s3b-material-missing"
+        );
+        assert!(!paths.account_root().exists(), "no store was created");
+
+        paths.ensure_dirs().unwrap();
+        let target = crate::app::lifecycle::WipeTarget::resolve(&root, alice()).unwrap();
+        crate::app::lifecycle::mark_wipe_pending(&target).unwrap();
+        assert_eq!(
+            resolve_in(&root, &reader).await.code(),
+            "p4-s3b-material-missing"
+        );
+        assert!(reader.keys.lock().unwrap().is_empty(), "no secret was read");
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]
