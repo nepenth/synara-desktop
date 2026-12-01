@@ -162,7 +162,7 @@ struct RootShellView: View {
             Text(cryptoVerificationActionError ?? String(localized: "Try the verification step again."))
         }
         // Once, after a sign-in that replaced an earlier session's local data.
-        .synaraTransientNotice($signInNotice, systemImage: "info.circle")
+        .synaraTransientNotice($signInNotice, systemImage: "info.circle", seconds: 8)
         .onAppear {
             if let message = SignInNotice.take() {
                 signInNotice = message
