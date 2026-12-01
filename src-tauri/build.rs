@@ -53,6 +53,7 @@ const DESKTOP_COMMANDS: &[&str] = &[
     "desktop_updater_install",
     "desktop_updater_relaunch",
     "matrix_login_flows",
+    "matrix_resolve_homeserver",
     "matrix_login_password",
     "matrix_logout",
     "matrix_restore_session",

@@ -236,39 +236,29 @@ test('failed renderer metadata leaves the real native sync recovery controls rea
   expect(errors).toEqual([]);
 });
 
-test('the default pre-login metadata loader still blocks and retries failed server validation', async ({
+test('the pre-login native server resolver blocks and retries failed server validation without direct renderer HTTP', async ({
   page,
 }) => {
   const errors: string[] = [];
+  const metadataRequests: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  let attempts = 0;
-  let releaseRequest: (() => void) | undefined;
-  const hold = new Promise<void>((resolve) => {
-    releaseRequest = resolve;
-  });
   await page.route('**/mock-homeserver/_matrix/client/versions', async (route) => {
-    attempts += 1;
-    if (attempts === 1) {
-      await hold;
-      await route.abort('failed');
-    } else {
-      await route.fulfill({ json: { versions: ['v1.11'], unstable_features: {} } });
-    }
+    metadataRequests.push(route.request().url());
+    await route.abort('failed');
   });
-  try {
-    await page.goto(
-      '/e2e/runtime-maturity-harness/index.html?sync-recovery=idle&pre-login-versions'
-    );
-    await expect(page.getByText('Checking login server')).toBeVisible();
-    await expect(page.getByText('Login server validated:', { exact: false })).toHaveCount(0);
-    releaseRequest?.();
-    await page.getByRole('button', { name: 'Retry login server check' }).click();
-    await expect(page.getByText('Login server validated: v1.11')).toBeVisible();
-    expect(attempts).toBe(2);
-    expect(errors).toEqual([]);
-  } finally {
-    releaseRequest?.();
-  }
+  await page.route('**/.well-known/matrix/client', async (route) => {
+    metadataRequests.push(route.request().url());
+    await route.abort('failed');
+  });
+  await page.goto('/e2e/runtime-maturity-harness/index.html?sync-recovery=idle&pre-login-versions');
+  await expect(page.getByText('Checking login server')).toBeVisible();
+  await expect(page.getByText('Login server validated:', { exact: false })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Release pre-login check' }).click();
+  await page.getByRole('button', { name: 'Retry login server check' }).click();
+  await expect(page.getByText('Login server validated: v1.11')).toBeVisible();
+  await expect(page.getByTestId('pre-login-resolve-count')).toHaveText('2');
+  expect(metadataRequests).toEqual([]);
+  expect(errors).toEqual([]);
 });
 
 test('the typed update hook, dialog focus trap and PDF worker run without Node polyfills', async ({
