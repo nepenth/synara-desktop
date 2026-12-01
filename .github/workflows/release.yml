@@ -16,13 +16,14 @@ permissions:
 jobs:
   validate:
     name: Validate release tag and version
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -63,13 +64,53 @@ jobs:
             exit 1
           fi
 
+  # Build the OS-independent desktop web runtime once and share it across
+  # Linux, Windows, and both macOS architecture jobs.
+  build-frontend:
+    name: Build desktop frontend bundle
+    if: startsWith(github.ref_name, 'v')
+    needs: [validate]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js and npm download cache
+        uses: ./.github/actions/setup-node
+
+      - name: Install desktop dependencies
+        run: npm ci
+
+      - name: Install runtime dependencies
+        run: npm ci
+        working-directory: synara
+
+      - name: Build desktop frontend assets
+        run: npm run build:runtime
+        env:
+          NODE_OPTIONS: "--max_old_space_size=4096"
+          SYNARA_KLIPY_API_KEY: ${{ secrets.SYNARA_KLIPY_API_KEY }}
+
+      - name: Upload built frontend assets
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-frontend-dist
+          path: |
+            devAssets
+            synara/config.json
+          if-no-files-found: error
+          retention-days: 1
+
   # Tags are cut from main merges whose release PR already passed CI. The
   # release reuses that proof instead of re-running the suite at the tag, and
   # fails if the tagged commit (or the merged PR head) has no green gate.
   quality-gate:
     name: Require proven CI Quality gate
     needs: [validate]
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
       - name: Checkout tagged commit
@@ -84,16 +125,19 @@ jobs:
           SYNARA_QUALITY_GATE_WAIT_MINUTES: "45"
         run: node scripts/reuse-proven-quality-gate.mjs --require
 
+  # Kept on ubuntu-22.04 so the .deb links against older glibc for broad distros.
   linux-deb:
     name: Linux .deb release artifact
     if: startsWith(github.ref_name, 'v')
     runs-on: ubuntu-22.04
     timeout-minutes: 60
     # Builds produce artifacts only; publication waits for the quality gate.
-    needs: [validate]
+    needs: [validate, build-frontend]
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js and npm download cache
         uses: ./.github/actions/setup-node
@@ -118,18 +162,17 @@ jobs:
       - name: Install desktop dependencies
         run: npm ci
 
-      - name: Install runtime dependencies
-        run: npm ci
-        working-directory: synara
+      - name: Download built frontend assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-frontend-dist
+          path: .
 
       - name: Check version metadata
         run: npm run check:versions
 
       - name: Build Linux .deb package
-        run: npm run tauri build -- --bundles deb
-        env:
-          NODE_OPTIONS: "--max_old_space_size=4096"
-          SYNARA_KLIPY_API_KEY: ${{ secrets.SYNARA_KLIPY_API_KEY }}
+        run: npm run tauri build -- --bundles deb --config '{"build":{"beforeBuildCommand":""}}'
 
       - name: Upload Linux .deb for release
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -161,13 +204,15 @@ jobs:
   linux-arch:
     name: Linux pacman repo artifact
     if: startsWith(github.ref_name, 'v')
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     container: archlinux:base-devel@sha256:8745817f349ed24373341ddb92776209eeec3f0364ea48f7f645ac5800d30a50
     needs: [linux-deb]
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Arch runtime dependencies
         run: scripts/install-arch-package-dependencies.sh
@@ -200,7 +245,7 @@ jobs:
     # The installers are not Authenticode-signed yet, so SmartScreen warns on
     # first run. The in-app updater checks them with the Tauri updater key,
     # which is separate from Authenticode.
-    needs: [validate]
+    needs: [validate, build-frontend]
     defaults:
       run:
         shell: bash
@@ -219,18 +264,24 @@ jobs:
           toolchain: 1.96
           targets: x86_64-pc-windows-msvc
 
-      - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - name: Setup Node.js and npm download cache
+        uses: ./.github/actions/setup-node
+
+      - name: Restore Windows Rust compilation cache
+        uses: ./.github/actions/setup-windows-rust-cache
         with:
-          node-version-file: .node-version
-          package-manager-cache: false
+          family: release-windows
+          profile-dir: target/release
+          save-cache: "false"
 
       - name: Install desktop dependencies
         run: npm ci
 
-      - name: Install runtime dependencies
-        run: npm ci
-        working-directory: synara
+      - name: Download built frontend assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-frontend-dist
+          path: .
 
       - name: Configure release updater channel
         run: node scripts/configure-release-updater.mjs
@@ -241,12 +292,13 @@ jobs:
       - name: Require signed updater release channel
         run: npm run check:release-updater -- --require-enabled
 
+      - name: Prepare prebuilt frontend Tauri config override
+        run: printf '{"build":{"beforeBuildCommand":""}}\n' > "$RUNNER_TEMP/tauri-prebuilt-frontend.json"
+
       - name: Build MSI and NSIS installers
         shell: cmd
-        run: npm run tauri build -- --bundles msi,nsis
+        run: npm run tauri build -- --bundles msi,nsis --config "%RUNNER_TEMP%\tauri-prebuilt-frontend.json"
         env:
-          NODE_OPTIONS: "--max_old_space_size=4096"
-          SYNARA_KLIPY_API_KEY: ${{ secrets.SYNARA_KLIPY_API_KEY }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
@@ -275,38 +327,39 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Collect Windows updater artifacts
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: windows-updater-artifacts
-          if-no-files-found: error
-          path: |
-            target/release/bundle/msi/Synara_*_x64_en-US.msi
-            target/release/bundle/msi/Synara_*_x64_en-US.msi.sig
-            target/release/bundle/nsis/Synara_*_x64-setup.exe
-            target/release/bundle/nsis/Synara_*_x64-setup.exe.sig
-
-      - name: Upload Windows installers for release
+      - name: Upload Windows installers and updater signatures
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gh-release-windows
           path: |
             target/release/bundle/msi/Synara_*_x64_en-US.msi
+            target/release/bundle/msi/Synara_*_x64_en-US.msi.sig
             target/release/bundle/nsis/Synara_*_x64-setup.exe
+            target/release/bundle/nsis/Synara_*_x64-setup.exe.sig
           if-no-files-found: error
           retention-days: 7
 
+  # Parallel Apple Silicon + Intel builds cut macOS compile and notarization
+  # wall-clock time roughly in half and halve updater download size per arch.
   macos:
-    name: macOS release artifacts
+    name: macOS release artifacts (${{ matrix.arch_label }})
     if: startsWith(github.ref_name, 'v')
     runs-on: macos-15
-    # A cold universal build takes ~55 minutes; the nightly CI run keeps the
-    # release-macos cache warm so a normal release needs ~15.
-    timeout-minutes: 90
-    needs: [validate]
+    timeout-minutes: 60
+    needs: [validate, build-frontend]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            arch_label: aarch64
+          - target: x86_64-apple-darwin
+            arch_label: x64
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js and npm download cache
         uses: ./.github/actions/setup-node
@@ -315,20 +368,22 @@ jobs:
         uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # pinned action; toolchain 1.96
         with:
           toolchain: 1.96
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
+          targets: ${{ matrix.target }}
 
       - name: Cache Rust compilation
         uses: ./.github/actions/setup-rust-cache
         with:
-          family: release-macos
+          family: release-macos-${{ matrix.arch_label }}
           save-cache: "false"
 
       - name: Install desktop dependencies
         run: npm ci
 
-      - name: Install runtime dependencies
-        run: npm ci
-        working-directory: synara
+      - name: Download built frontend assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-frontend-dist
+          path: .
 
       - name: Configure release updater channel
         run: node scripts/configure-release-updater.mjs
@@ -431,23 +486,26 @@ jobs:
           echo "SYNARA_MACOS_PROVISIONING_PROFILE=$profile_path" >> "$GITHUB_ENV"
           echo "SYNARA_MACOS_SIGNING_ENTITLEMENTS=$entitlements_path" >> "$GITHUB_ENV"
 
-      - name: Build macOS universal release packages
+      - name: Build macOS release packages
         shell: bash
         run: |
           config_json="$(node - <<'NODE'
-          process.stdout.write(JSON.stringify({ bundle: { macOS: {
-            signingIdentity: process.env.APPLE_SIGNING_IDENTITY,
-            providerShortName: process.env.APPLE_TEAM_ID,
-            entitlements: process.env.SYNARA_MACOS_SIGNING_ENTITLEMENTS,
-            files: { "embedded.provisionprofile": process.env.SYNARA_MACOS_PROVISIONING_PROFILE },
-          } } }));
+          process.stdout.write(JSON.stringify({
+            build: { beforeBuildCommand: "" },
+            bundle: { macOS: {
+              signingIdentity: process.env.APPLE_SIGNING_IDENTITY,
+              providerShortName: process.env.APPLE_TEAM_ID,
+              entitlements: process.env.SYNARA_MACOS_SIGNING_ENTITLEMENTS,
+              files: { "embedded.provisionprofile": process.env.SYNARA_MACOS_PROVISIONING_PROFILE },
+            } },
+          }));
           NODE
           )"
           # Notarization is a network call to Apple that fails intermittently.
-          # A retry reuses the compiled target directory, so it repeats only
-          # bundling, signing and notarization (minutes, not a rebuild).
+          # Because beforeBuildCommand is empty and target/ is already compiled,
+          # a retry repeats only bundling, signing and notarization.
           for attempt in 1 2 3; do
-            if npm run tauri build -- --target universal-apple-darwin --bundles app,dmg --config "$config_json"; then
+            if npm run tauri build -- --target "$MACOS_TARGET" --bundles app,dmg --config "$config_json"; then
               exit 0
             fi
             echo "::warning::macOS bundle/sign/notarize attempt ${attempt} failed"
@@ -455,8 +513,7 @@ jobs:
           done
           exit 1
         env:
-          NODE_OPTIONS: "--max_old_space_size=4096"
-          SYNARA_KLIPY_API_KEY: ${{ secrets.SYNARA_KLIPY_API_KEY }}
+          MACOS_TARGET: ${{ matrix.target }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
@@ -466,22 +523,26 @@ jobs:
 
       - name: Verify macOS app signature
         env:
+          MACOS_TARGET: ${{ matrix.target }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          codesign --verify --all-architectures --deep --strict --verbose=2 target/universal-apple-darwin/release/bundle/macos/Synara.app
-          spctl --assess --type execute --verbose=4 target/universal-apple-darwin/release/bundle/macos/Synara.app
+          app_path="target/${MACOS_TARGET}/release/bundle/macos/Synara.app"
+          codesign --verify --all-architectures --deep --strict --verbose=2 "$app_path"
+          spctl --assess --type execute --verbose=4 "$app_path"
           python3 scripts/check-macos-provisioning-profile.py "$SYNARA_MACOS_PROVISIONING_PROFILE" \
-            --team "$APPLE_TEAM_ID" --identity "$APPLE_SIGNING_IDENTITY" --app "target/universal-apple-darwin/release/bundle/macos/Synara.app"
+            --team "$APPLE_TEAM_ID" --identity "$APPLE_SIGNING_IDENTITY" --app "$app_path"
 
       - name: Verify macOS distributable contents
         shell: bash
         env:
+          MACOS_TARGET: ${{ matrix.target }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          dmg_path="$(find target/universal-apple-darwin/release/bundle/dmg -name 'Synara_*.dmg' -print -quit)"
-          updater_archive="$(find target/universal-apple-darwin/release/bundle/macos -name 'Synara.app.tar.gz' -print -quit)"
+          bundle_root="target/${MACOS_TARGET}/release/bundle"
+          dmg_path="$(find "$bundle_root/dmg" -name 'Synara_*.dmg' -print -quit)"
+          updater_archive="$(find "$bundle_root/macos" -name 'Synara.app.tar.gz' -print -quit)"
           if [[ -z "$dmg_path" ]]; then
             echo "No Synara DMG found" >&2
             exit 1
@@ -514,11 +575,12 @@ jobs:
       - name: Notarize and staple macOS DMG
         shell: bash
         env:
+          MACOS_TARGET: ${{ matrix.target }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          dmg_path="$(find target/universal-apple-darwin/release/bundle/dmg -name 'Synara_*.dmg' -print -quit)"
+          dmg_path="$(find "target/${MACOS_TARGET}/release/bundle/dmg" -name 'Synara_*.dmg' -print -quit)"
           if [[ -z "$dmg_path" ]]; then
             echo "No Synara DMG found" >&2
             exit 1
@@ -545,30 +607,35 @@ jobs:
           retry xcrun stapler staple "$dmg_path"
 
       - name: Verify macOS notarization staple
+        env:
+          MACOS_TARGET: ${{ matrix.target }}
         run: |
-          xcrun stapler validate target/universal-apple-darwin/release/bundle/macos/Synara.app
-          xcrun stapler validate target/universal-apple-darwin/release/bundle/dmg/Synara_*.dmg
-          spctl --assess --type open --context context:primary-signature --verbose=4 target/universal-apple-darwin/release/bundle/dmg/Synara_*.dmg
+          bundle_root="target/${MACOS_TARGET}/release/bundle"
+          xcrun stapler validate "$bundle_root/macos/Synara.app"
+          xcrun stapler validate "$bundle_root/dmg"/Synara_*.dmg
+          spctl --assess --type open --context context:primary-signature --verbose=4 "$bundle_root/dmg"/Synara_*.dmg
 
-      - name: Collect macOS updater artifacts
+      # Name each architecture's updater tarball distinctly so GitHub Release
+      # assets never collide and latest.json serves the exact arch download.
+      - name: Stage architecture-named macOS release assets
+        env:
+          MACOS_TARGET: ${{ matrix.target }}
+          MACOS_ARCH_LABEL: ${{ matrix.arch_label }}
+        run: |
+          bundle_root="target/${MACOS_TARGET}/release/bundle"
+          stage="$RUNNER_TEMP/macos-release-assets"
+          mkdir -p "$stage/dmg" "$stage/macos"
+          cp "$bundle_root/dmg"/Synara_*.dmg "$stage/dmg/"
+          cp "$bundle_root/macos/Synara.app.tar.gz" "$stage/macos/Synara_${MACOS_ARCH_LABEL}.app.tar.gz"
+          cp "$bundle_root/macos/Synara.app.tar.gz.sig" "$stage/macos/Synara_${MACOS_ARCH_LABEL}.app.tar.gz.sig"
+
+      - name: Upload macOS release and updater assets
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: macos-updater-artifacts
+          name: gh-release-macos-${{ matrix.arch_label }}
+          path: ${{ runner.temp }}/macos-release-assets
           if-no-files-found: error
-          path: |
-            target/universal-apple-darwin/release/bundle/macos/*.tar.gz
-            target/universal-apple-darwin/release/bundle/macos/*.tar.gz.sig
-
-      - name: Upload macOS release assets for GH release
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gh-release-macos
-          path: |
-            target/universal-apple-darwin/release/bundle/dmg/Synara_*.dmg
-            target/universal-apple-darwin/release/bundle/dmg/*.sig
-            target/universal-apple-darwin/release/bundle/macos/*.tar.gz
-            target/universal-apple-darwin/release/bundle/macos/*.tar.gz.sig
-          if-no-files-found: error
+          retention-days: 7
 
       - name: Cleanup macOS keychain
         if: always()
@@ -583,12 +650,14 @@ jobs:
   updater-metadata:
     name: Signed macOS and Windows updater metadata
     if: startsWith(github.ref_name, 'v')
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     needs: [macos, windows]
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -596,11 +665,17 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
 
-      - name: Download updater artifacts
+      - name: Download macOS release assets
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: "*-updater-artifacts"
+          pattern: "gh-release-macos-*"
           path: updater-artifacts
+
+      - name: Download Windows release assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: gh-release-windows
+          path: updater-artifacts/gh-release-windows
 
       - name: Generate signed updater metadata
         run: |
@@ -618,27 +693,34 @@ jobs:
           path: latest.json
           if-no-files-found: error
 
+  # Starts immediately on validate so the heavy Rust + XCFramework + Xcode
+  # archive runs in parallel with desktop builds and CI quality-gate waiting.
+  # App Store Connect upload still waits for a proven green Quality gate.
   ios-testflight-upload:
     name: Upload iOS internal TestFlight build
     if: startsWith(github.ref_name, 'v')
-    needs: [quality-gate]
+    needs: [validate]
     runs-on: macos-26
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     # Match exact-tag iOS: UniFFI generate + archive exceed 45m.
     timeout-minutes: 90
     outputs:
-      marketing_version: ${{ steps.upload_ios.outputs.marketing_version }}
-      build_number: ${{ steps.upload_ios.outputs.build_number }}
+      marketing_version: ${{ steps.archive_ios.outputs.marketing_version }}
+      build_number: ${{ steps.archive_ios.outputs.build_number }}
     environment:
       name: testflight
       url: https://appstoreconnect.apple.com/apps
     permissions:
       contents: read
+      checks: read
       deployments: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -854,8 +936,8 @@ jobs:
           echo "SYNARA_ASC_KEY_PATH=$api_key_path" >> "$GITHUB_ENV"
           echo "SYNARA_CI_ASC_KEY_PATH=$api_key_path" >> "$GITHUB_ENV"
 
-      - name: Archive and upload TestFlight build
-        id: upload_ios
+      - name: Archive and verify iOS build
+        id: archive_ios
         env:
           SYNARA_ASC_KEY_ID: ${{ secrets.SYNARA_ASC_KEY_ID }}
           SYNARA_ASC_ISSUER_ID: ${{ secrets.SYNARA_ASC_ISSUER_ID }}
@@ -864,7 +946,26 @@ jobs:
           SYNARA_KLIPY_API_KEY: ${{ secrets.SYNARA_KLIPY_API_KEY }}
           SYNARA_TESTFLIGHT_INTERNAL_ONLY: ${{ vars.SYNARA_TESTFLIGHT_INTERNAL_ONLY || 'true' }}
           SYNARA_IOS_DIAGNOSTICS_DIR: ${{ runner.temp }}/synara-ios-testflight-diagnostics
-        run: synara-ios/scripts/upload-testflight-internal.sh
+        run: synara-ios/scripts/upload-testflight-internal.sh --archive-only
+
+      - name: Require proven CI Quality gate before TestFlight upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SYNARA_QUALITY_GATE_WAIT_MINUTES: "45"
+        run: node scripts/reuse-proven-quality-gate.mjs --require
+
+      - name: Upload verified iOS archive to TestFlight
+        env:
+          SYNARA_ASC_KEY_ID: ${{ secrets.SYNARA_ASC_KEY_ID }}
+          SYNARA_ASC_ISSUER_ID: ${{ secrets.SYNARA_ASC_ISSUER_ID }}
+          SYNARA_IOS_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          SYNARA_PUSH_GATEWAY_URL: ${{ vars.SYNARA_PUSH_GATEWAY_URL }}
+          SYNARA_TESTFLIGHT_INTERNAL_ONLY: ${{ vars.SYNARA_TESTFLIGHT_INTERNAL_ONLY || 'true' }}
+          SYNARA_IOS_MARKETING_VERSION: ${{ steps.archive_ios.outputs.marketing_version }}
+          SYNARA_IOS_BUILD_NUMBER: ${{ steps.archive_ios.outputs.build_number }}
+          SYNARA_IOS_ARCHIVE_PATH: ${{ steps.archive_ios.outputs.archive_path }}
+          SYNARA_IOS_DIAGNOSTICS_DIR: ${{ runner.temp }}/synara-ios-testflight-diagnostics
+        run: synara-ios/scripts/upload-testflight-internal.sh --upload-archive "$SYNARA_IOS_ARCHIVE_PATH"
 
       - name: Clean signing material
         if: always()
@@ -900,7 +1001,7 @@ jobs:
     name: Verify and promote internal TestFlight build
     if: startsWith(github.ref_name, 'v')
     needs: [ios-testflight-upload]
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 50
     environment:
       name: testflight
@@ -911,6 +1012,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -962,7 +1065,7 @@ jobs:
   publish-gh-release:
     name: Publish GitHub Release (all clients)
     if: startsWith(github.ref_name, 'v')
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     needs:
       - quality-gate
@@ -987,6 +1090,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -997,6 +1101,13 @@ jobs:
       - name: Download release artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          pattern: "gh-release-*"
+          path: release-artifacts
+
+      - name: Download Linux repository artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "synara-*-repo-assets"
           path: release-artifacts
 
       - name: Sign APT repository metadata
@@ -1010,11 +1121,14 @@ jobs:
         run: |
           find release-artifacts -type f | sort
           compgen -G 'release-artifacts/gh-release-linux-deb/Synara_*.deb' >/dev/null
-          compgen -G 'release-artifacts/gh-release-macos/dmg/Synara_*.dmg' >/dev/null
+          compgen -G 'release-artifacts/gh-release-macos-aarch64/dmg/Synara_*.dmg' >/dev/null
+          compgen -G 'release-artifacts/gh-release-macos-x64/dmg/Synara_*.dmg' >/dev/null
+          test -f release-artifacts/gh-release-macos-aarch64/macos/Synara_aarch64.app.tar.gz
+          test -f release-artifacts/gh-release-macos-aarch64/macos/Synara_aarch64.app.tar.gz.sig
+          test -f release-artifacts/gh-release-macos-x64/macos/Synara_x64.app.tar.gz
+          test -f release-artifacts/gh-release-macos-x64/macos/Synara_x64.app.tar.gz.sig
           compgen -G 'release-artifacts/gh-release-windows/msi/Synara_*_x64_en-US.msi' >/dev/null
           compgen -G 'release-artifacts/gh-release-windows/nsis/Synara_*_x64-setup.exe' >/dev/null
-          test -f release-artifacts/gh-release-macos/macos/Synara.app.tar.gz
-          test -f release-artifacts/gh-release-macos/macos/Synara.app.tar.gz.sig
           test -f release-artifacts/gh-release-updater/latest.json
           compgen -G 'release-artifacts/synara-pacman-repo-assets/synara-desktop-bin-*.pkg.tar.zst' >/dev/null
           test -f release-artifacts/synara-apt-repo-assets/Packages
@@ -1048,11 +1162,14 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             release-artifacts/gh-release-linux-deb/Synara_*.deb
-            release-artifacts/gh-release-macos/dmg/Synara_*.dmg
+            release-artifacts/gh-release-macos-aarch64/dmg/Synara_*.dmg
+            release-artifacts/gh-release-macos-x64/dmg/Synara_*.dmg
+            release-artifacts/gh-release-macos-aarch64/macos/Synara_aarch64.app.tar.gz
+            release-artifacts/gh-release-macos-aarch64/macos/Synara_aarch64.app.tar.gz.sig
+            release-artifacts/gh-release-macos-x64/macos/Synara_x64.app.tar.gz
+            release-artifacts/gh-release-macos-x64/macos/Synara_x64.app.tar.gz.sig
             release-artifacts/gh-release-windows/msi/Synara_*_x64_en-US.msi
             release-artifacts/gh-release-windows/nsis/Synara_*_x64-setup.exe
-            release-artifacts/gh-release-macos/macos/Synara.app.tar.gz
-            release-artifacts/gh-release-macos/macos/Synara.app.tar.gz.sig
             release-artifacts/gh-release-updater/latest.json
             release-artifacts/synara-pacman-repo-assets/synara-desktop-bin-*.pkg.tar.zst
 
@@ -1068,20 +1185,31 @@ jobs:
             --notes "Stable pacman repository assets for Synara Desktop Arch-family installs." \
             --latest=false
 
-      - name: Replace fixed pacman repository assets
+      # Upload new package before updating the database index, then prune
+      # obsolete packages after—matching APT so pacman -Syu never hits a 404.
+      - name: Publish fixed pacman repository assets
+        shell: bash
         run: |
           pacman_assets="release-artifacts/synara-pacman-repo-assets"
-          mapfile -t asset_names < <(
-            gh release view "$PACMAN_REPO_TAG" --json assets --jq '.assets[].name' |
-              grep -E '^(synara[.](db|db[.]tar[.]gz|files|files[.]tar[.]gz)|synara-desktop-bin-.*[.]pkg[.]tar[.]zst)$' ||
-              true
-          )
+          package_asset="$(compgen -G "$pacman_assets/synara-desktop-bin-*.pkg.tar.zst")"
+          package_name="$(basename "$package_asset")"
 
-          for asset_name in "${asset_names[@]}"; do
-            gh release delete-asset "$PACMAN_REPO_TAG" "$asset_name" --yes
+          gh release upload "$PACMAN_REPO_TAG" "$package_asset" --clobber
+          for index_file in "$pacman_assets"/synara.db "$pacman_assets"/synara.db.tar.gz "$pacman_assets"/synara.files "$pacman_assets"/synara.files.tar.gz; do
+            if [[ -f "$index_file" ]]; then
+              gh release upload "$PACMAN_REPO_TAG" "$index_file" --clobber
+            fi
           done
 
-          gh release upload "$PACMAN_REPO_TAG" "$pacman_assets"/* --clobber
+          mapfile -t obsolete_packages < <(
+            gh release view "$PACMAN_REPO_TAG" --json assets --jq '.assets[].name' |
+              grep -E '^synara-desktop-bin-.*[.]pkg[.]tar[.]zst$' |
+              grep -Fvx "$package_name" ||
+              true
+          )
+          for obsolete_package in "${obsolete_packages[@]}"; do
+            gh release delete-asset "$PACMAN_REPO_TAG" "$obsolete_package" --yes
+          done
 
       - name: Create fixed APT repository release
         run: |

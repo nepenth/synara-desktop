@@ -8,13 +8,12 @@ on:
     branches: [main]
   pull_request:
     # No labeled/unlabeled: label events re-ran (and cancelled) the whole
-    # suite. Opt-in labels (needs-ios, needs-ios-ui) apply from the next push.
+    # suite. Opt-in labels (needs-ios, needs-ios-ui, needs-synapse) apply from
+    # the next push.
     types: [opened, synchronize, reopened, ready_for_review]
     branches:
       [
         main,
-        "feature/matrix-rust-sdk-full-replacement",
-        "feature/shared-native-core",
         "release/**",
       ]
   schedule:
@@ -31,7 +30,7 @@ on:
         type: boolean
         default: false
       packages:
-        description: Also build Linux/Arch/macOS packages and seed the release caches
+        description: Also build Linux/Arch/macOS/Windows packages and seed the release caches
         type: boolean
         default: false
 
@@ -47,7 +46,7 @@ permissions:
 jobs:
   changes:
     name: Detect CI scopes
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     # actions: read lets the scope look up an earlier run's iOS proof.
     permissions:
@@ -95,13 +94,13 @@ jobs:
     name: Rust format and lint
     needs: [changes]
     if: needs.changes.outputs.validate_rust == 'true'
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          persist-credentials: false
 
       - name: Install Rust 1.96
         uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # pinned action; toolchain 1.96
@@ -154,7 +153,7 @@ jobs:
     name: Rust tests (${{ matrix.shard }})
     needs: [changes]
     if: needs.changes.outputs.validate_rust == 'true'
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -164,7 +163,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          persist-credentials: false
 
       - name: Install Rust 1.96
         uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # pinned action; toolchain 1.96
@@ -177,7 +176,9 @@ jobs:
           family: validate-rust-desktop
           save-cache: "false"
 
+      # Only desktop-shell links webkit2gtk/gtk; Core and bindgen shards need none.
       - name: Install Linux Tauri dependencies
+        if: matrix.shard == 'desktop-shell'
         run: scripts/install-linux-tauri-dependencies.sh
 
       - name: Test Rust desktop shell
@@ -216,21 +217,24 @@ jobs:
             exit 1
           fi
 
-  # The only validate-rust-desktop writer. It builds every graph the test
-  # shards, lint and Synapse proofs read, without running tests, and saves one
-  # weekly snapshot. It runs on main only, never on a pull request's critical
-  # path, and is not part of the Quality gate.
+  # The only validate-rust-desktop writer. Runs nightly, on manual dispatch, or
+  # on main pushes that changed Cargo manifests/lockfile/workflow config—never
+  # on PRs or ordinary main source commits—and publishes a fresh SHA-keyed
+  # snapshot that prune-caches keeps to one retained entry.
   rust-cache-writer:
     name: Write Rust compilation cache
     needs: [changes]
-    if: needs.changes.outputs.validate_rust == 'true' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-22.04
+    if: >-
+      needs.changes.outputs.validate_rust == 'true' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || needs.changes.outputs.rust_audit == 'true')
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          persist-credentials: false
 
       - name: Install Rust 1.96
         uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # pinned action; toolchain 1.96
@@ -264,11 +268,13 @@ jobs:
     name: Rust dependency audit (cargo-audit)
     needs: [changes]
     if: needs.changes.outputs.rust_audit == 'true'
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Rust 1.96
         uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # pinned action; toolchain 1.96
@@ -286,17 +292,18 @@ jobs:
       - name: Audit Rust workspace dependencies (RustSec advisory DB)
         run: cargo audit
 
-  validate-frontend:
-    name: Validate Node desktop runtime
+  # Fast static, contract, typecheck, and unit-test lane: no Playwright browsers.
+  frontend-fast:
+    name: Validate Node runtime (static & unit)
     needs: [changes]
     if: needs.changes.outputs.validate_frontend == 'true'
-    runs-on: ubuntu-22.04
-    timeout-minutes: 45
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Node.js and npm download cache
         uses: ./.github/actions/setup-node
@@ -322,16 +329,6 @@ jobs:
 
       - name: Install runtime dependencies
         run: npm ci
-        working-directory: synara
-
-      # Playwright's --with-deps runs apt with the system sources; make sure
-      # one is reachable first, so an unreachable mirror fails fast or is
-      # replaced instead of hanging the step.
-      - name: Ensure a reachable apt package source
-        run: scripts/install-linux-tauri-dependencies.sh --sources-only
-
-      - name: Install Chromium and WebKit for browser tests
-        run: npx playwright install --with-deps chromium webkit
         working-directory: synara
 
       - name: Check repository contracts
@@ -374,7 +371,73 @@ jobs:
         run: npm run test:modernization
         working-directory: synara
 
+      - name: Check production dependency advisories
+        run: npm run check:security
+        working-directory: synara
+
+  # Two parallel Playwright shards with cached browser binaries (main-only write).
+  frontend-e2e:
+    name: Browser E2E (${{ matrix.shard }})
+    needs: [changes]
+    if: needs.changes.outputs.validate_frontend == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: timeline-and-webkit
+            browsers: chromium webkit
+          - shard: desktop-polish
+            browsers: chromium
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js and npm download cache
+        uses: ./.github/actions/setup-node
+
+      - name: Install desktop dependencies
+        run: npm ci
+
+      - name: Install runtime dependencies
+        run: npm ci
+        working-directory: synara
+
+      - name: Restore Playwright browsers for readers
+        if: github.ref != 'refs/heads/main'
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-v1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.shard }}-${{ hashFiles('synara/package-lock.json') }}
+          restore-keys: playwright-v1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.shard }}-
+
+      - name: Restore and save Playwright browsers on main
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-v1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.shard }}-${{ hashFiles('synara/package-lock.json') }}
+          restore-keys: playwright-v1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.shard }}-
+
+      # Playwright's install-deps runs apt with the system sources; make sure
+      # one is reachable first, so an unreachable mirror fails fast or is
+      # replaced instead of hanging the step.
+      - name: Ensure a reachable apt package source
+        run: scripts/install-linux-tauri-dependencies.sh --sources-only
+
+      - name: Install Playwright browsers and system libraries
+        env:
+          PLAYWRIGHT_BROWSERS: ${{ matrix.browsers }}
+        run: |
+          read -r -a browsers <<<"$PLAYWRIGHT_BROWSERS"
+          npx playwright install --with-deps "${browsers[@]}"
+        working-directory: synara
+
       - name: Test real-layout timeline scrolling
+        if: matrix.shard == 'timeline-and-webkit'
         id: browser_timeline
         run: npm run test:browser:timeline
         working-directory: synara
@@ -382,29 +445,28 @@ jobs:
       # One retry: the Hermes frame-timing assertion is timing-sensitive on
       # shared runners. A test that passes only on retry is reported as flaky.
       - name: Test native timeline navigation and macOS layout
+        if: matrix.shard == 'timeline-and-webkit'
         id: browser_native_timeline
         run: npm run test:browser:native-timeline -- --retries=1
         working-directory: synara
 
-      - name: Test desktop room navigation and approvals in Chromium
-        id: browser_desktop_polish
-        run: npm run test:browser:desktop-polish:ci
-        working-directory: synara
-
       - name: macOS navigation unread regression tests
+        if: matrix.shard == 'timeline-and-webkit'
         id: browser_navigation_unread
         run: npx playwright test --config e2e/room-list-harness/playwright.config.ts navigation-unread.spec.ts --project=webkit
         working-directory: synara
 
-      - name: Check production dependency advisories
-        run: npm run check:security
+      - name: Test desktop room navigation and approvals in Chromium
+        if: matrix.shard == 'desktop-polish'
+        id: browser_desktop_polish
+        run: npm run test:browser:desktop-polish:ci
         working-directory: synara
 
       - name: Upload failed browser diagnostics
         if: failure() && (steps.browser_timeline.outcome == 'failure' || steps.browser_native_timeline.outcome == 'failure' || steps.browser_desktop_polish.outcome == 'failure' || steps.browser_navigation_unread.outcome == 'failure')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: node-browser-failure-diagnostics
+          name: node-browser-failure-diagnostics-${{ matrix.shard }}
           path: |
             synara/test-results
             synara/playwright-report
@@ -602,11 +664,13 @@ jobs:
     name: Synapse live proofs
     needs: [changes]
     if: needs.changes.outputs.synapse == 'true'
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Rust 1.96
         uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # pinned action; toolchain 1.96
@@ -664,6 +728,7 @@ jobs:
 
   # Nightly (or dispatch with packages=true): installable package smoke, which
   # also writes the release compiler caches from main so tag builds start warm.
+  # Kept on ubuntu-22.04 so the .deb links against older glibc for broad distros.
   package-linux:
     name: Linux .deb package
     needs: [changes]
@@ -673,6 +738,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js and npm download cache
         uses: ./.github/actions/setup-node
@@ -726,12 +793,14 @@ jobs:
     name: Linux Arch package
     needs: [changes, package-linux]
     if: needs.changes.outputs.packages == 'true'
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     container: archlinux:base-devel@sha256:8745817f349ed24373341ddb92776209eeec3f0364ea48f7f645ac5800d30a50
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Arch runtime dependencies
         run: scripts/install-arch-package-dependencies.sh
@@ -754,14 +823,24 @@ jobs:
           retention-days: 3
 
   package-macos:
-    name: macOS universal app bundle
+    name: macOS app bundle (${{ matrix.arch_label }})
     needs: [changes]
     if: needs.changes.outputs.packages == 'true'
     runs-on: macos-15
-    timeout-minutes: 90
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            arch_label: aarch64
+          - target: x86_64-apple-darwin
+            arch_label: x64
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js and npm download cache
         uses: ./.github/actions/setup-node
@@ -770,12 +849,12 @@ jobs:
         uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # pinned action; toolchain 1.96
         with:
           toolchain: 1.96
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
+          targets: ${{ matrix.target }}
 
-      - name: Cache universal macOS Rust compilation
+      - name: Cache macOS Rust compilation
         uses: ./.github/actions/setup-rust-cache
         with:
-          family: release-macos
+          family: release-macos-${{ matrix.arch_label }}
           save-cache: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install desktop dependencies
@@ -789,22 +868,78 @@ jobs:
         run: npm run check:versions
 
       # Same target as the signed release build, ad hoc signed, so this run
-      # both smokes the bundle and warms the release-macos cache.
-      - name: Build unsigned universal macOS app bundle
-        run: npm run tauri build -- --target universal-apple-darwin --bundles app --config '{"bundle":{"createUpdaterArtifacts":false,"macOS":{"entitlements":"Entitlements.adhoc.plist"}}}'
+      # both smokes the bundle and warms the release-macos-<arch> cache.
+      - name: Build unsigned macOS app bundle
+        run: npm run tauri build -- --target "$MACOS_TARGET" --bundles app --config '{"bundle":{"createUpdaterArtifacts":false,"macOS":{"entitlements":"Entitlements.adhoc.plist"}}}'
         env:
+          MACOS_TARGET: ${{ matrix.target }}
           NODE_OPTIONS: "--max_old_space_size=4096"
 
       - name: Verify macOS app signature
-        run: codesign --verify --all-architectures --deep --strict --verbose=2 target/universal-apple-darwin/release/bundle/macos/Synara.app
+        env:
+          MACOS_TARGET: ${{ matrix.target }}
+        run: codesign --verify --all-architectures --deep --strict --verbose=2 "target/${MACOS_TARGET}/release/bundle/macos/Synara.app"
 
       - name: Upload macOS app artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: synara-macos-app
-          path: target/universal-apple-darwin/release/bundle/macos/Synara.app
+          name: synara-macos-app-${{ matrix.arch_label }}
+          path: target/${{ matrix.target }}/release/bundle/macos/Synara.app
           if-no-files-found: error
           retention-days: 3
+
+  # Warms the release-windows Rust and npm caches from main so tag releases do
+  # not perform a 60+ minute cold compile on Windows.
+  package-windows:
+    name: Seed Windows release Rust cache
+    needs: [changes]
+    if: needs.changes.outputs.packages == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_TERM_COLOR: never
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js and npm download cache
+        uses: ./.github/actions/setup-node
+
+      - name: Install Rust 1.96
+        uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # pinned action; toolchain 1.96
+        with:
+          toolchain: 1.96
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Windows Rust compilation
+        uses: ./.github/actions/setup-windows-rust-cache
+        with:
+          family: release-windows
+          profile-dir: target/release
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Install desktop dependencies
+        run: npm ci
+
+      - name: Install runtime dependencies
+        run: npm ci
+        working-directory: synara
+
+      - name: Build Windows release binary
+        run: cargo build --locked --release --manifest-path src-tauri/Cargo.toml
+
+      # Keep third-party compiled crates in the snapshot; drop workspace
+      # artifacts that churn on every commit so cache size stays bounded.
+      - name: Trim workspace outputs from cached target directory
+        run: |
+          rm -rf target/release/bundle
+          rm -rf target/release/deps/synara* target/release/deps/libsynara* target/release/deps/app_lib*
+          rm -rf target/release/.fingerprint/synara* target/release/.fingerprint/app_lib*
 
   seed-apple-device:
     name: Seed iOS device Rust cache
@@ -854,9 +989,24 @@ jobs:
   # repository cache limit instead of being evicted by older CI snapshots.
   prune-caches:
     name: Prune superseded Actions caches
-    needs: [changes, rust-cache-writer, ios-tests, package-linux, package-macos, seed-apple-device]
-    if: always() && !cancelled() && needs.changes.outputs.packages == 'true' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-22.04
+    needs:
+      [
+        changes,
+        rust-cache-writer,
+        frontend-e2e,
+        ios-tests,
+        package-linux,
+        package-macos,
+        package-windows,
+        seed-apple-device,
+      ]
+    if: >-
+      always() && !cancelled() && github.ref == 'refs/heads/main' &&
+      (needs.changes.outputs.packages == 'true' ||
+       needs.rust-cache-writer.result == 'success' ||
+       needs.ios-tests.result == 'success' ||
+       needs.frontend-e2e.result == 'success')
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       actions: write
@@ -889,7 +1039,8 @@ jobs:
         rust-lint,
         rust-tests,
         rust-dependency-audit,
-        validate-frontend,
+        frontend-fast,
+        frontend-e2e,
         ios-tests,
         ios-ui-tests,
         ios-compile,
@@ -897,9 +1048,10 @@ jobs:
         package-linux,
         package-arch,
         package-macos,
+        package-windows,
         seed-apple-device,
       ]
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Require every scheduled job to pass or be skipped by scope
