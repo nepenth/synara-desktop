@@ -489,9 +489,10 @@ mod tests {
                 .unwrap();
         let snapshot = tokio::time::timeout(Duration::from_secs(10), async {
             loop {
-                let snapshot = owner.snapshot().await.unwrap();
+                // Outcome first: a snapshot taken before it is recorded
+                // would not carry the detail the outcome produces.
                 if owner.last_own_device_repair().is_some() {
-                    return snapshot;
+                    return owner.snapshot().await.unwrap();
                 }
                 tokio::time::sleep(Duration::from_millis(50)).await;
             }
@@ -628,9 +629,10 @@ mod tests {
             .unwrap();
         let snapshot = tokio::time::timeout(Duration::from_secs(10), async {
             loop {
-                let snapshot = owner.snapshot().await.unwrap();
+                // Outcome first: a snapshot taken before it is recorded
+                // would not carry the detail the outcome produces.
                 if owner.last_own_device_repair().is_some() {
-                    return snapshot;
+                    return owner.snapshot().await.unwrap();
                 }
                 tokio::time::sleep(Duration::from_millis(50)).await;
             }

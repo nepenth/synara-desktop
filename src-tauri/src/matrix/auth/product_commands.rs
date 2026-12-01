@@ -115,8 +115,10 @@ pub async fn matrix_login_password(
             )
         },
         || forget_login_account(&app_data_root, &homeserver_url, &login_user),
-        &KeyringSessionMaterialVault::new(),
-        &KeyringStoreKeyVault::new(),
+        SignInVaults {
+            session: &KeyringSessionMaterialVault::new(),
+            key: &KeyringStoreKeyVault::new(),
+        },
     )
     .await?;
     let existing_device_id = sign_in_store.login_device_id();
@@ -1729,6 +1731,13 @@ fn map_store_key_vault_error(error: StoreKeyVaultError) -> MatrixAuthCommandErro
     MatrixAuthCommandError::unavailable(diagnostic_id)
 }
 
+/// The two vaults a sign-in may have to clean: session material and the
+/// account's store key.
+pub(super) struct SignInVaults<'a, V: ?Sized, K: ?Sized> {
+    pub(super) session: &'a V,
+    pub(super) key: &'a K,
+}
+
 /// Settle the account's store after [`inspect_sign_in_store`] and before the
 /// sign-in builds its client. Returns the memory-only sign-in to install, if
 /// any.
@@ -1746,8 +1755,7 @@ pub(super) async fn settle_sign_in_store<SignIn, SignInFuture, V, K>(
     detached: Option<DetachedSignIn>,
     sign_in: SignIn,
     forget_remembered_account: impl FnOnce(),
-    session_vault: &V,
-    key_vault: &K,
+    vaults: SignInVaults<'_, V, K>,
 ) -> Result<Option<DetachedSignIn>, MatrixAuthCommandError>
 where
     SignIn: FnOnce() -> SignInFuture,
@@ -1755,6 +1763,10 @@ where
     V: crate::matrix::lifecycle::SessionMaterialVault + ?Sized,
     K: StoreKeyVault + ?Sized,
 {
+    let SignInVaults {
+        session: session_vault,
+        key: key_vault,
+    } = vaults;
     match (sign_in_store, detached) {
         // The homeserver still holds the soft-logged-out device: drop the
         // new one and sign in again reusing it.

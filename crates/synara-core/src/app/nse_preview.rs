@@ -170,16 +170,6 @@ async fn resolve_event_preview_unbounded(
     let parsed_room = OwnedRoomId::try_from(room_id.trim()).map_err(|_| event_unavailable())?;
     let parsed_event = OwnedEventId::try_from(event_id.trim()).map_err(|_| event_unavailable())?;
 
-    // The extension only reads an existing store. Opening one builds its
-    // directory tree, so after a sign-out wipe (or while one is pending) it
-    // would re-create the store the user removed.
-    if !account_store_is_open_for_extension(root, &identity) {
-        return Err(failed(
-            "p4-s3b-material-missing",
-            "The notification session is unavailable.",
-        ));
-    }
-
     let session_id = SessionMaterialId::from_identity(&identity);
     let session_blob = secrets.get(session_id.account())?.ok_or_else(|| {
         failed(
@@ -216,8 +206,12 @@ async fn resolve_event_preview_unbounded(
             )
         })?;
 
-    // A sign-out may have landed while the secrets were read. Check again
-    // right before the build creates the store's folders. A sign-out landing
+    // The extension only reads an existing store. Opening one builds its
+    // directory tree, so after a sign-out wipe (or while one is pending) it
+    // would re-create the store the user removed. Check right before the
+    // build creates the store's folders, after the secrets were read, so a
+    // sign-out that landed during the read is seen and a cancelled request
+    // still reports the cancellation. A sign-out landing
     // in the remaining window can still leave a re-created folder: its key
     // is deleted by then, so the next sign-in sees "store exists, key gone",
     // which is a leftover it wipes, and restore has no session material.

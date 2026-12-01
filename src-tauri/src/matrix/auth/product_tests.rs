@@ -3040,8 +3040,10 @@ async fn a_refused_or_offline_sign_in_keeps_the_leftover_store() {
             None,
             || async { Err(error) },
             || panic!("no account answered"),
-            &sessions,
-            &keys,
+            SignInVaults {
+                session: &sessions,
+                key: &keys,
+            },
         )
         .await;
         assert!(result.is_err());
@@ -3056,9 +3058,7 @@ async fn a_refused_or_offline_sign_in_keeps_the_leftover_store() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_accepted_sign_in_replaces_the_leftover_store() {
-    use matrix_sdk::test_utils::mocks::MatrixMockServer;
-    use wiremock::matchers::{method, path};
-    use wiremock::{Mock, ResponseTemplate};
+    use matrix_sdk::test_utils::mocks::{LoginResponseTemplate200, MatrixMockServer};
     let server = MatrixMockServer::new().await;
     server
         .mock_versions()
@@ -3066,14 +3066,14 @@ async fn an_accepted_sign_in_replaces_the_leftover_store() {
         .ok()
         .mount()
         .await;
-    Mock::given(method("POST"))
-        .and(path("/_matrix/client/v3/login"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
-            "user_id": "@alice:example.org",
-            "access_token": "syt_new",
-            "device_id": "NEWDEVICE",
-        })))
-        .mount(server.server())
+    server
+        .mock_login()
+        .ok_with(LoginResponseTemplate200::new(
+            "syt_new",
+            matrix_sdk::ruma::device_id!("NEWDEVICE"),
+            matrix_sdk::ruma::user_id!("@alice:example.org"),
+        ))
+        .mount()
         .await;
     let root = std::env::temp_dir().join(format!(
         "synara-accepted-leftover-{}-{}",
@@ -3100,8 +3100,10 @@ async fn an_accepted_sign_in_replaces_the_leftover_store() {
         None,
         || sign_in_detached(&root, &uri, &user, "fixture-password"),
         || panic!("the server named the requested account"),
-        &sessions,
-        &keys,
+        SignInVaults {
+            session: &sessions,
+            key: &keys,
+        },
     )
     .await
     .expect("accepted")

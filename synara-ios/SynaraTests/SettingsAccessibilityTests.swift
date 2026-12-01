@@ -70,7 +70,10 @@ final class SignOutConfirmationTests: XCTestCase {
             let source = try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
             XCTAssertTrue(source.contains(".signOutConfirmation("), "\(path) asks before signing out")
             XCTAssertFalse(source.contains("logoutAndWipe()"), "\(path) cannot sign out without confirmation")
-            XCTAssertFalse(source.contains("ConfirmedSignOut()"), "\(path) cannot mint a confirmation")
+            // Only the confirmation model, in SettingsView.swift, may mint one.
+            if path != "Synara/Features/SettingsView.swift" {
+                XCTAssertFalse(source.contains("ConfirmedSignOut()"), "\(path) cannot mint a confirmation")
+            }
         }
         let roomList = try String(
             contentsOf: root.appendingPathComponent("Synara/Features/RoomListView.swift"),
