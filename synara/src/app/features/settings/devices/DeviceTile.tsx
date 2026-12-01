@@ -10,7 +10,15 @@ import { LogoutDialog } from '../../../components/LogoutDialog';
 import { InlineMessage } from '../../../components/inline-message';
 import { useSetting } from '../../../state/hooks/settings';
 import { settingsAtom } from '../../../state/settings';
-import { NativeDevice, nativeDeviceTrustLabel, renameNativeDevice } from './nativeDevices';
+import {
+  NATIVE_DEVICE_TRUST_COPY,
+  NativeDevice,
+  NativeOwnDeviceVerification,
+  nativeDeviceRowLabel,
+  nativeDeviceRowTrust,
+  nativeDeviceTrustDetail,
+  renameNativeDevice,
+} from './nativeDevices';
 import { RefreshDeviceList } from '../../../hooks/useDeviceList';
 import { composerErrorMessage } from '../../room/composerSendError';
 
@@ -49,24 +57,33 @@ function DeviceActiveTime({ ts }: { ts: number }) {
   return <DeviceTimestamp label="Last activity: " ts={ts} />;
 }
 
-function deviceTrustChip(trust: NativeDevice['trust']): {
+// Green only for cross-signed sessions (and certificate trust).
+function deviceTrustChip(
+  device: NativeDevice,
+  trust: NativeDevice['trust']
+): {
   variant: 'Success' | 'Critical' | 'Secondary';
   label: string;
 } {
-  if (trust === 'verified' || trust === 'verified_locally_only') {
-    return { variant: 'Success', label: nativeDeviceTrustLabel(trust) };
+  const label = nativeDeviceRowLabel(device, trust);
+  if (device.staleSignature === true) return { variant: 'Critical', label };
+  if (trust === 'verified' || trust === 'verified_by_certificate') {
+    return { variant: 'Success', label };
   }
-  if (trust === 'verified_by_certificate') {
-    return { variant: 'Success', label: nativeDeviceTrustLabel(trust) };
+  if (trust === 'unverified' || trust === 'verified_locally_only') {
+    return { variant: 'Critical', label };
   }
-  if (trust === 'unverified') {
-    return { variant: 'Critical', label: nativeDeviceTrustLabel(trust) };
-  }
-  return { variant: 'Secondary', label: nativeDeviceTrustLabel(trust) };
+  return { variant: 'Secondary', label };
 }
 
-function DeviceTrustChip({ trust }: { trust: NativeDevice['trust'] }) {
-  const { variant, label } = deviceTrustChip(trust);
+function DeviceTrustChip({
+  device,
+  trust,
+}: {
+  device: NativeDevice;
+  trust: NativeDevice['trust'];
+}) {
+  const { variant, label } = deviceTrustChip(device, trust);
   return (
     <Chip as="span" variant={variant} radii="Pill" outlined>
       <Text size="B300">{label}</Text>
@@ -74,11 +91,22 @@ function DeviceTrustChip({ trust }: { trust: NativeDevice['trust'] }) {
   );
 }
 
-function DeviceDetails({ device }: { device: NativeDevice }) {
+function DeviceDetails({
+  device,
+  signedByIdentity,
+}: {
+  device: NativeDevice;
+  signedByIdentity: boolean;
+}) {
   const firstSeenTs = device.firstSeenTs;
   const lastSeenTs = device.lastSeenTs;
   return (
     <>
+      {signedByIdentity && (
+        <Text className={BreakWord} size="T200" priority="300">
+          {NATIVE_DEVICE_TRUST_COPY.signedByIdentity}
+        </Text>
+      )}
       {typeof device.deviceId === 'string' && (
         <Text className={BreakWord} size="T200" priority="300">
           Session ID: <i>{device.deviceId}</i>
@@ -261,6 +289,8 @@ export function DeviceDeleteBtn({
 
 type DeviceTileProps = {
   device: NativeDevice;
+  /** For the current row: the snapshot's own verification, which its label follows. */
+  ownVerification?: NativeOwnDeviceVerification;
   deleted?: boolean;
   refreshDeviceList: RefreshDeviceList;
   disabled?: boolean;
@@ -269,6 +299,7 @@ type DeviceTileProps = {
 };
 export function DeviceTile({
   device,
+  ownVerification,
   deleted,
   refreshDeviceList,
   disabled,
@@ -276,6 +307,8 @@ export function DeviceTile({
   children,
 }: DeviceTileProps) {
   const activeTs = device.lastSeenTs;
+  const trust = nativeDeviceRowTrust(device, ownVerification);
+  const trustDetail = nativeDeviceTrustDetail(device, trust);
   const [details, setDetails] = useState(false);
   const [edit, setEdit] = useState(false);
 
@@ -327,13 +360,21 @@ export function DeviceTile({
               <Text size="B300">This session</Text>
             </Chip>
           )}
-          <DeviceTrustChip trust={device.trust} />
+          <DeviceTrustChip device={device} trust={trust} />
         </Box>
         <Box direction="Column">
+          {trustDetail && (
+            <Text className={BreakWord} size="T200" priority="300">
+              {trustDetail}
+            </Text>
+          )}
           {typeof activeTs === 'number' && !details && <DeviceActiveTime ts={activeTs} />}
           {details && (
             <>
-              <DeviceDetails device={device} />
+              <DeviceDetails
+                device={device}
+                signedByIdentity={device.isCrossSignedByOwner === true && trust === 'verified'}
+              />
               {children}
             </>
           )}

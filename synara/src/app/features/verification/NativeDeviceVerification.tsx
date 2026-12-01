@@ -42,8 +42,46 @@ import {
   VERIFICATION_CLOSE_FAILED_COPY,
 } from './nativeVerification';
 import { useBlockWhatsNew } from '../../state/whatsNew';
+import {
+  getNativeDeviceSnapshot,
+  NATIVE_DEVICE_TRUST_COPY,
+  NativeDeviceSnapshot,
+  ownStaleSignatureMessage,
+  subscribeNativeDeviceUpdates,
+} from '../settings/devices/nativeDevices';
 
 const POLL_INTERVAL_MS = 500;
+
+/**
+ * The finished state. Matching codes do not by themselves sign this session:
+ * when the core knows why it is still not verified, say that instead.
+ */
+function VerificationDoneMessage() {
+  const [detail, setDetail] = useState<NativeDeviceSnapshot['ownVerificationDetail']>();
+  useEffect(() => {
+    let disposed = false;
+    const read = () => {
+      getNativeDeviceSnapshot()
+        .then((snapshot) => {
+          if (!disposed) setDetail(snapshot.ownVerificationDetail);
+        })
+        .catch(() => undefined);
+    };
+    read();
+    // The session signs itself after the shared keys arrive; the owner wakes
+    // device readers when that settles.
+    const unsubscribe = subscribeNativeDeviceUpdates(read);
+    return () => {
+      disposed = true;
+      unsubscribe();
+    };
+  }, []);
+  if (detail === 'stale_signature') return <Text>{ownStaleSignatureMessage()}</Text>;
+  if (detail === 'repair_failed') {
+    return <Text priority="300">{NATIVE_DEVICE_TRUST_COPY.ownRepairFailed}</Text>;
+  }
+  return <Text>Your device is verified.</Text>;
+}
 
 function Waiting({ children }: { children: string }) {
   return (
@@ -450,7 +488,7 @@ export function NativeDeviceVerification({
               )}
               {request.phase === 'done' && (
                 <>
-                  <Text>Your device is verified.</Text>
+                  <VerificationDoneMessage />
                   <Button variant="Primary" onClick={() => void close()}>
                     <Text size="B400">Done</Text>
                   </Button>

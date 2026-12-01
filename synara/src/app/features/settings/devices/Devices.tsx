@@ -8,6 +8,7 @@ import { useDeviceList, useSplitCurrentDevice } from '../../../hooks/useDeviceLi
 import { LocalBackup } from './LocalBackup';
 import { DeviceLogoutBtn, DeviceTile, DeviceTilePlaceholder } from './DeviceTile';
 import { OtherDevices } from './OtherDevices';
+import { NATIVE_DEVICE_TRUST_COPY, nativeDeviceIsNotVerified } from './nativeDevices';
 import {
   canStartCurrentDeviceVerification,
   resolveDeviceVerificationStatus,
@@ -76,8 +77,8 @@ export function SecurityRecovery({ requestClose }: DevicesProps) {
     snapshotFailed,
   } = useDeviceSnapshotState();
   const crossSigningActive = crossSigning.active;
-  const unverifiedDeviceCount =
-    otherDevices?.filter((device) => device.trust === 'unverified').length ?? 0;
+  const unverifiedDeviceCount = otherDevices?.filter(nativeDeviceIsNotVerified).length ?? 0;
+  const ownDetail = deviceSnapshot?.ownVerificationDetail;
   const offerCurrentVerification =
     deviceSnapshot !== undefined &&
     canOfferNativeDeviceVerification(crossSigning.nativeStatus) &&
@@ -143,7 +144,20 @@ export function SecurityRecovery({ requestClose }: DevicesProps) {
               }
             />
           )}
-          {offerCurrentVerification && (
+          {ownDetail === 'stale_signature' && (
+            // Verifying again cannot help; only a new session does.
+            <InfoCard
+              variant="Warning"
+              title={NATIVE_DEVICE_TRUST_COPY.ownStaleSignatureTitle}
+              description={NATIVE_DEVICE_TRUST_COPY.ownStaleSignature}
+            />
+          )}
+          {ownDetail === 'repair_failed' && (
+            <Text size="T200" priority="300">
+              {NATIVE_DEVICE_TRUST_COPY.ownRepairFailed}
+            </Text>
+          )}
+          {offerCurrentVerification && ownDetail !== 'stale_signature' && (
             <VerifyCurrentDeviceTile
               hasDevicesToVerifyAgainst={deviceSnapshot.hasDevicesToVerifyAgainst}
               canStart={canStartCurrentVerification}
@@ -221,8 +235,14 @@ export function SecurityRecovery({ requestClose }: DevicesProps) {
 
 /** Sessions: this session, the account's other sessions, and key export/import. */
 export function Devices({ requestClose }: DevicesProps) {
-  const { currentDevice, otherDevices, refreshDeviceList, verificationStatus, snapshotPending } =
-    useDeviceSnapshotState();
+  const {
+    deviceSnapshot,
+    currentDevice,
+    otherDevices,
+    refreshDeviceList,
+    verificationStatus,
+    snapshotPending,
+  } = useDeviceSnapshotState();
 
   return (
     <SettingsPage
@@ -240,6 +260,7 @@ export function Devices({ requestClose }: DevicesProps) {
           >
             <DeviceTile
               device={currentDevice}
+              ownVerification={deviceSnapshot?.ownVerification}
               refreshDeviceList={refreshDeviceList}
               options={<DeviceLogoutBtn />}
             ></DeviceTile>
