@@ -11,8 +11,10 @@ import {
   archiveAndRebuildNativeStore,
   canOfferNativeStoreRecovery,
   loginPassword,
+  transientNativeStoreLoginMessage,
   type PasswordLoginInvoke,
 } from '../loginUtil';
+import { REPLACED_LEFTOVER_STORE_NOTICE, takeSignInNotice } from '../../../../state/signInNotice';
 
 // Work from the package root (synara/) the same way modernization tests do.
 const packageRoot = process.cwd();
@@ -171,6 +173,64 @@ test('loginPassword invokes matrix_login_password on desktop and returns native 
   assert.equal(result.native, true);
   assert.equal(result.identity.userId, '@alice:example.org');
   assert.equal(result.identity.deviceId, 'DEVICEID');
+});
+
+test('a sign-in that replaced an earlier session’s local data leaves one notice', async () => {
+  for (const replacedLeftoverStore of [true, false, undefined]) {
+    const invoke: PasswordLoginInvoke = async () => ({
+      available: true,
+      value: {
+        userId: '@alice:example.org',
+        deviceId: 'NEWDEVICE',
+        homeserverUrl: 'https://matrix.example.org',
+        ...(replacedLeftoverStore === undefined ? {} : { replacedLeftoverStore }),
+      },
+    });
+    const result = await loginPassword(
+      'https://matrix.example.org',
+      {
+        type: 'm.login.password',
+        identifier: { type: 'm.id.user', user: '@alice:example.org' },
+        password: 's3cret',
+      },
+      { isDesktop: () => true, invoke }
+    );
+    assert.deepEqual(result.identity, {
+      userId: '@alice:example.org',
+      deviceId: 'NEWDEVICE',
+      homeserverUrl: 'https://matrix.example.org',
+    });
+    if (replacedLeftoverStore === true) {
+      assert.equal(takeSignInNotice(), REPLACED_LEFTOVER_STORE_NOTICE);
+      assert.equal(takeSignInNotice(), undefined, 'shown once');
+    } else {
+      assert.equal(takeSignInNotice(), undefined);
+    }
+  }
+  assert.equal(
+    REPLACED_LEFTOVER_STORE_NOTICE,
+    'Local data from an earlier session on this device was removed. Encrypted messages come back from your key backup.'
+  );
+  const root = readFileSync(path.join(packageRoot, 'src/app/pages/client/ClientRoot.tsx'), 'utf8');
+  assert.match(root, /\{splashView === 'client' && <SignInNotice \/>\}/);
+  assert.match(root, /<InlineMessage tone="info">\{notice\}<\/InlineMessage>/);
+});
+
+test('busy or unreadable local data gets plain copy and no destructive offer', () => {
+  const expected: Record<string, RegExp> = {
+    'p3.2-login-store-locked': /in use\. Close other Synara windows and try again\./,
+    'p3.2-login-store-open-failed': /could not open .* Nothing was deleted\./,
+    'p3.2-login-store-wipe-incomplete': /still removing local data from an earlier log out/,
+  };
+  for (const [diagnosticId, message] of Object.entries(expected)) {
+    assert.match(transientNativeStoreLoginMessage(diagnosticId) ?? '', message);
+    assert.equal(canOfferNativeStoreRecovery(diagnosticId), false, diagnosticId);
+  }
+  assert.equal(transientNativeStoreLoginMessage('p3.2-login-store-reset-required'), undefined);
+  assert.equal(transientNativeStoreLoginMessage(undefined), undefined);
+  const form = readFileSync(path.join(loginDir, 'PasswordLoginForm.tsx'), 'utf8');
+  assert.match(form, /<FieldError message=\{transientStoreMessage\} \/>/);
+  assert.match(form, /LoginError\.Unknown && !transientStoreMessage/);
 });
 
 test('loginPassword fails closed when not desktop (no js client construction)', async () => {
