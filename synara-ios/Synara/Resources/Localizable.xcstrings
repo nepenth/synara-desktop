@@ -1966,6 +1966,9 @@
     "Load older messages" : {
 
     },
+    "Load previews automatically in direct messages and invite-only rooms. In other rooms, tap Show preview on a link. The site can see your IP address." : {
+
+    },
     "Loading" : {
 
     },
@@ -2210,6 +2213,9 @@
 
     },
     "Needs Verification" : {
+
+    },
+    "Never fetch link previews from this device." : {
 
     },
     "New" : {
@@ -3363,6 +3369,9 @@
     "Synara deletes this account's saved data on this iPhone, then signs in again. Rooms come back from your homeserver; use your recovery key afterwards to read older encrypted messages." : {
 
     },
+    "Synara fetches the page from this device to show its title and image in every room; the site can see your IP address." : {
+
+    },
     "Synara fetches the page from this device to show its title and image; the site can see your IP address." : {
 
     },
@@ -3631,6 +3640,9 @@
 
     },
     "Troubleshooting" : {
+
+    },
+    "Trusted rooms" : {
 
     },
     "Try Again" : {
