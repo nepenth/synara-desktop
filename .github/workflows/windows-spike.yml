@@ -54,6 +54,13 @@ jobs:
           toolchain: 1.96
           targets: x86_64-pc-windows-msvc
 
+      - name: Cache Windows Rust compilation
+        uses: ./.github/actions/setup-windows-rust-cache
+        with:
+          family: windows-spike
+          profile-dir: target/x86_64-pc-windows-msvc/debug
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
+
       - name: Record the build environment
         run: |
           mkdir -p "$LOGS"
@@ -162,11 +169,15 @@ jobs:
           toolchain: 1.96
           targets: x86_64-pc-windows-msvc
 
-      - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - name: Setup Node.js and npm download cache
+        uses: ./.github/actions/setup-node
+
+      - name: Cache Windows Rust compilation
+        uses: ./.github/actions/setup-windows-rust-cache
         with:
-          node-version-file: .node-version
-          package-manager-cache: false
+          family: release-windows
+          profile-dir: target/release
+          save-cache: "false"
 
       - name: Install desktop dependencies
         run: npm ci

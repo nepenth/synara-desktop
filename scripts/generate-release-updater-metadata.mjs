@@ -76,6 +76,15 @@ const classifyArtifact = (artifactPath) => {
     normalized.includes("darwin") ||
     normalized.endsWith(".app.tar.gz")
   ) {
+    const base = path.basename(normalized).toLowerCase();
+    const hasArm64 = /(?:^|[._-])(aarch64|arm64)(?:[._-]|$)/.test(base);
+    const hasX64 = /(?:^|[._-])(x86_64|x64)(?:[._-]|$)/.test(base);
+    if (hasArm64 && !hasX64) {
+      return ["darwin-aarch64"];
+    }
+    if (hasX64 && !hasArm64) {
+      return ["darwin-x86_64"];
+    }
     return MACOS_PLATFORMS;
   }
   return [];
