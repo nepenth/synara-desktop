@@ -48,9 +48,44 @@ final class SignOutConfirmationTests: XCTestCase {
         }
         XCTAssertTrue(model.message.hasPrefix(SignOutCopy.lastDeviceWarning), "last device: warn before wiping")
 
-        model.confirm { signOuts += 1 }
+        model.confirm { _ in signOuts += 1 }
         XCTAssertEqual(signOuts, 1)
         XCTAssertFalse(model.isPresented)
+    }
+
+    /// Logging out wipes the account's keys and data, so every sign-out entry
+    /// point needs the token only the confirmation dialog hands out. The
+    /// failed room-list screen offers Retry first and asks before signing out.
+    func testEverySignOutEntryPointGoesThroughTheConfirmation() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let callers = [
+            "Synara/Features/RoomListView.swift",
+            "Synara/Features/SettingsView.swift",
+            "Synara/Features/PlaceholderScreen.swift",
+            "Synara/App/RootShellView.swift",
+        ]
+        for path in callers {
+            let source = try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
+            XCTAssertTrue(source.contains(".signOutConfirmation("), "\(path) asks before signing out")
+            XCTAssertFalse(source.contains("logoutAndWipe()"), "\(path) cannot sign out without confirmation")
+            // Only the confirmation model, in SettingsView.swift, may mint one.
+            if path != "Synara/Features/SettingsView.swift" {
+                XCTAssertFalse(source.contains("ConfirmedSignOut()"), "\(path) cannot mint a confirmation")
+            }
+        }
+        let roomList = try String(
+            contentsOf: root.appendingPathComponent("Synara/Features/RoomListView.swift"),
+            encoding: .utf8
+        )
+        let failed = try XCTUnwrap(
+            roomList.components(separatedBy: "case .failed(let message):").dropFirst().first?
+                .components(separatedBy: "case .loaded").first
+        )
+        XCTAssertTrue(failed.contains("loadRooms(startUpdatesAfterLoad: true)"), "Retry reloads")
+        XCTAssertTrue(failed.contains("signOutConfirmation.request("), "Sign in again only opens the dialog")
+        XCTAssertFalse(failed.contains("signInAgain()"))
     }
 
     func testKnownLastDeviceWarnsImmediatelyAndCancelKeepsTheSession() {

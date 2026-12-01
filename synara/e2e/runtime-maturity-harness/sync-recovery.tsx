@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { configClass, varsClass } from 'folds';
 import 'folds/dist/style.css';
 import '../../src/index.css';
@@ -19,6 +20,7 @@ export function mountSyncRecovery() {
   let roomReads = 0;
   let logouts = 0;
   let resolveAttempts = 0;
+  const queryClient = new QueryClient();
   let updateControls: () => void = () => undefined;
   let finishRecovery: ((success: boolean, connected?: boolean) => void) | undefined;
   let releaseResolve: (() => void) | undefined;
@@ -37,7 +39,7 @@ export function mountSyncRecovery() {
   });
   Object.assign(window, {
     __TAURI_INTERNALS__: {
-      invoke: async (command: string) => {
+      invoke: async (command: string, args?: Record<string, unknown>) => {
         if (command === 'matrix_restore_session') {
           restores += 1;
           updateControls();
@@ -75,6 +77,8 @@ export function mountSyncRecovery() {
         }
         if (command === 'matrix_logout') {
           logouts += 1;
+          // Survives the reload a completed logout performs.
+          sessionStorage.setItem('fixture-logout-args', JSON.stringify(args ?? null));
           updateControls();
           return { status: 'logged_out' };
         }
@@ -149,37 +153,40 @@ export function mountSyncRecovery() {
       return <PreLoginResolveFixture />;
     }
     return (
-      <MemoryRouter>
-        <section
-          aria-label="Native sync fixture controls"
-          style={{ position: 'fixed', top: 8, right: 8, zIndex: 10000 }}
-        >
-          <output data-testid="native-recovery-count">{recoveries}</output>
-          <output data-testid="native-restore-count">{restores}</output>
-          <output data-testid="native-readiness">{readiness}</output>
-          <output data-testid="native-logout-count">{logouts}</output>
-          <button disabled={!finishRecovery} onClick={() => finishRecovery?.(true)}>
-            Complete native recovery
-          </button>
-          <button disabled={!finishRecovery} onClick={() => finishRecovery?.(false)}>
-            Fail native recovery
-          </button>
-          <button disabled={!finishRecovery} onClick={() => finishRecovery?.(true, false)}>
-            Acknowledge recovery without readiness
-          </button>
-          <button
-            onClick={() => {
-              readiness = 'offline';
-              updateControls();
-            }}
+      // Production renders ClientRoot inside QueryClientProvider (App.tsx).
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <section
+            aria-label="Native sync fixture controls"
+            style={{ position: 'fixed', top: 8, right: 8, zIndex: 10000 }}
           >
-            Lose native connection
-          </button>
-        </section>
-        <ClientRoot>
-          <NativeReady />
-        </ClientRoot>
-      </MemoryRouter>
+            <output data-testid="native-recovery-count">{recoveries}</output>
+            <output data-testid="native-restore-count">{restores}</output>
+            <output data-testid="native-readiness">{readiness}</output>
+            <output data-testid="native-logout-count">{logouts}</output>
+            <button disabled={!finishRecovery} onClick={() => finishRecovery?.(true)}>
+              Complete native recovery
+            </button>
+            <button disabled={!finishRecovery} onClick={() => finishRecovery?.(false)}>
+              Fail native recovery
+            </button>
+            <button disabled={!finishRecovery} onClick={() => finishRecovery?.(true, false)}>
+              Acknowledge recovery without readiness
+            </button>
+            <button
+              onClick={() => {
+                readiness = 'offline';
+                updateControls();
+              }}
+            >
+              Lose native connection
+            </button>
+          </section>
+          <ClientRoot>
+            <NativeReady />
+          </ClientRoot>
+        </MemoryRouter>
+      </QueryClientProvider>
     );
   }
   createRoot(document.getElementById('root')!).render(<RecoveryFixture />);

@@ -94,10 +94,10 @@ if [[ "${GITHUB_BASE_REF:-}" == release/* || "${GITHUB_HEAD_REF:-}" == release/*
   RELEASE_PR=true
 fi
 
-# Release PRs and explicit iOS opt-ins must reach their gates even when the
+# Release PRs and explicit opt-ins must reach their gates even when the
 # diff is only release notes or icons.
 FORCE_CLIENT_GATES=false
-if [[ "$RELEASE_PR" == "true" ]] || has_label needs-ios || has_label needs-ios-ui; then
+if [[ "$RELEASE_PR" == "true" ]] || has_label needs-ios || has_label needs-ios-ui || has_label needs-synapse; then
   FORCE_CLIENT_GATES=true
 fi
 
@@ -142,11 +142,21 @@ if changed .github/workflows/ci.yml Cargo.lock Cargo.toml src-tauri/Cargo.toml \
   RUST_AUDIT=true
 fi
 
-# Live Synapse proofs: the desktop tests in src-tauri drive the shared Core
-# send, timeline, sync and auth owners, so Core sources count too.
+# Live Synapse proofs: heavy Docker suite (6 serial disposable Synapse
+# lifecycles). Runs nightly, on manual dispatch, on release PRs, on explicit
+# `needs-synapse` opt-in, and on `main` pushes when Core/matrix/Synapse paths
+# changed. Ordinary feature PRs skip it to keep the PR critical path fast.
+SYNAPSE_PATHS_CHANGED=false
 if changed .github/workflows/ci.yml scripts/ci-scopes.sh scripts/synapse-integration.sh \
   integration/synapse Cargo.lock crates/synara-core/src crates/synara-core/Cargo.toml \
   src-tauri/src/matrix src-tauri/src/bridge src-tauri/Cargo.toml; then
+  SYNAPSE_PATHS_CHANGED=true
+fi
+if [[ "${EVENT_NAME}" == "pull_request" ]]; then
+  if [[ "$RELEASE_PR" == "true" ]] || has_label needs-synapse; then
+    SYNAPSE=true
+  fi
+elif [[ "${EVENT_NAME}" == "push" && "$SYNAPSE_PATHS_CHANGED" == "true" ]]; then
   SYNAPSE=true
 fi
 

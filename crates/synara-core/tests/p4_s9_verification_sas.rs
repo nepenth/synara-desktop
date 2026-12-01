@@ -193,10 +193,12 @@ fn verification_sas_without_started_sync_returns_handler_result_without_echo() {
     drop(rt);
     let _ = fs::remove_dir_all(&root);
 
-    // Publication is checked before selecting a peer or sending a request.
-    // The planted session has no reachable homeserver to confirm its keys.
+    // The planted session has no reachable homeserver, so the request to the
+    // selected device cannot be sent. (A fresh device publishes its own keys
+    // through ordinary sync; there is no pre-start publication step since
+    // sign-out wipes the store and sign-in gets a new device.)
     assert!(
-        start_text.contains("v-crypto.1-own-device-publication-query-failed"),
+        start_text.contains("v-crypto.1-device-request-failed"),
         "start must return the registered owner diagnostic: {start_text}"
     );
     assert!(

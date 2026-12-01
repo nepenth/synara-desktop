@@ -143,18 +143,18 @@ private struct AccountMenuSheet: View {
             }
             // Same confirmation as Settings, last-device warning included.
             .signOutConfirmation(logoutConfirmation, confirmIdentifier: "AccountMenuConfirmLogoutButton") {
-                logout()
+                logout($0)
             }
         }
     }
 
-    private func logout() {
+    private func logout(_ confirmation: ConfirmedSignOut) {
         isLoggingOut = true
         logoutError = nil
 
         Task {
             do {
-                try await environment.wipe.logoutAndWipe()
+                try await environment.wipe.logoutAndWipe(confirmation)
                 await MainActor.run {
                     isLoggingOut = false
                     environment.logger.info("Local logout completed from account menu", category: .auth)

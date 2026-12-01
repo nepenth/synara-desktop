@@ -327,3 +327,17 @@ test("non-release check warns instead of failing while updater is intentionally 
   assert.equal(result.errors.length, 0);
   assert.ok(result.warnings.length >= 8);
 });
+
+test("release updater gate accepts matrix single-arch macOS targets with Apple notarization", () => {
+  const result = inspectReleaseUpdaterReadiness({
+    ...readyInputs,
+    releaseWorkflow: readyInputs.releaseWorkflow.replace(
+      "npm run tauri build -- --target universal-apple-darwin",
+      "npm run tauri build -- --target ${{ matrix.target }}",
+    ),
+    requireEnabled: true,
+  });
+
+  assert.equal(result.ok, true, result.errors.join("\n"));
+  assert.deepEqual(result.errors, []);
+});

@@ -1913,6 +1913,8 @@ struct SynaraDesignTokenGallery_Previews: PreviewProvider {
 struct SynaraTransientNotice: ViewModifier {
     @Binding var message: String?
     var systemImage: String
+    /// How long the notice stays. A sentence or two needs longer than a word.
+    var seconds: Double = 2
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
@@ -1927,10 +1929,12 @@ struct SynaraTransientNotice: ViewModifier {
                         .background(SynaraColor.elevatedSurface, in: Capsule())
                         .synaraDepth(.floating, shape: Capsule())
                         .padding(.bottom, SynaraSpacing.medium)
+                        .padding(.horizontal, SynaraSpacing.large)
+                        .fixedSize(horizontal: false, vertical: true)
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                         .accessibilityIdentifier("SynaraTransientNotice")
                         .task(id: message) {
-                            try? await Task.sleep(nanoseconds: 2_000_000_000)
+                            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
                             guard Task.isCancelled == false else { return }
                             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
                                 self.message = nil
@@ -1950,7 +1954,11 @@ struct SynaraTransientNotice: ViewModifier {
 }
 
 extension View {
-    func synaraTransientNotice(_ message: Binding<String?>, systemImage: String) -> some View {
-        modifier(SynaraTransientNotice(message: message, systemImage: systemImage))
+    func synaraTransientNotice(
+        _ message: Binding<String?>,
+        systemImage: String,
+        seconds: Double = 2
+    ) -> some View {
+        modifier(SynaraTransientNotice(message: message, systemImage: systemImage, seconds: seconds))
     }
 }

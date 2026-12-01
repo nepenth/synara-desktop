@@ -21,6 +21,8 @@ pub use features::{
 };
 #[cfg(feature = "full-app")]
 pub use open::build_auth_probe_client;
+#[cfg(feature = "full-app")]
+pub(crate) use open::classify_sqlite_open_error;
 pub use open::{
     apply_event_cache_policy, build_discovery_client, build_memory_only_client,
     build_unauthenticated_client,

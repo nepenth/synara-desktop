@@ -561,3 +561,41 @@ test('the actual PDF viewer removes the old page and exposes render and retry fa
   await expect(viewer.locator('canvas')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('Log Out on the sync-recovery screen asks first and only the confirmation wipes', async ({
+  page,
+}) => {
+  await page.route('**/mock-homeserver/_matrix/client/versions', (route) =>
+    route.fulfill({ json: { versions: ['v1.11'], unstable_features: {} } })
+  );
+  await page.route('**/.well-known/matrix/client', (route) => route.fulfill({ json: {} }));
+  await page.clock.install();
+  await page.goto('/e2e/runtime-maturity-harness/index.html?sync-recovery=failed');
+  await expect(page.getByText('Sync is retrying', { exact: true })).toBeVisible();
+  await page.clock.fastForward(30_001);
+  await expect(page.getByText('Sync is taking longer than expected.')).toBeVisible();
+
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.getByRole('button', { name: 'Log Out', exact: true }).click();
+  await page.clock.runFor(100);
+  expect(errors).toEqual([]);
+  const dialog = page.getByRole('alertdialog', { name: 'Log out of Synara?' });
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByText("Logging out deletes this account's message keys", { exact: false })
+  ).toBeVisible();
+  await expect(page.getByTestId('native-logout-count')).toHaveText('0');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId('native-logout-count')).toHaveText('0');
+
+  await page.getByRole('button', { name: 'Log Out', exact: true }).click();
+  await page
+    .getByRole('alertdialog', { name: 'Log out of Synara?' })
+    .getByRole('button', { name: 'Log out', exact: true })
+    .click();
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem('fixture-logout-args')))
+    .toBe(JSON.stringify({ wipeLocalData: true }));
+});

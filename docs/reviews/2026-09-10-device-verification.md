@@ -185,3 +185,25 @@ subscriptions are shared with iOS, but an iOS UI proof and a Linux desktop UI
 proof were not performed in this change. The Linux Synara device observed in the
 baseline will reconcile its own keys when verification is started in a build
 containing this repair; this macOS run does not modify another device's keys.
+
+## Update 2026-12-01: the retained-store route and this repair are removed
+
+The record above stays as it was. Since 2026-12-01 a sign-out the user asks
+for wipes that account's store and store key, and the next password sign-in
+gets a new device ID from the homeserver. A leftover store (including one an
+earlier version kept) is wiped at sign-in; only a soft logout keeps the store
+and device. See `D-LOGOUT-WIPE` in
+[`../matrix-rust-sdk/migration-ux-decision.md`](../matrix-rust-sdk/migration-ux-decision.md).
+
+The reason is a later incident on this route. Synapse keeps cross-signing
+signatures for a deleted device ID, attaches them to a device re-created with
+the same ID without validating them, and refuses a new signature from the same
+self-signing key. A stale signature therefore made a device permanently
+unverifiable, and the key republication added here kept sending it back. With
+no device ID reuse there is nothing to republish: a new device uploads its own
+keys through ordinary sync, and a soft-logged-out device still has its keys on
+the server. `verification/publication.rs` and its call in
+`NativeVerificationOwner::start` were removed, together with the retained-store
+live regression. Its replacement, `live_sign_in_after_sign_out_gets_a_new_device`
+in `crates/synara-core/src/app/auth/crypto_device.rs`, checks that a sign-in
+after a sign-out gets a new device ID.

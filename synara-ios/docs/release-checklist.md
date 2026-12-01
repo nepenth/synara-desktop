@@ -37,8 +37,9 @@ or external App Store release gates.
 - Keychain-backed session store implemented before real login persistence.
 - Logging redaction tests cover tokens, Matrix IDs, event IDs, URLs with
   credentials, APNs tokens, and recovery-key-like strings.
-- Logout wipes Keychain entries, SDK stores, caches, drafts, and pending push
-  registration state.
+- Logout wipes Keychain entries, that account's SDK store and store key,
+  caches, drafts, and pending push registration state; the next sign-in is a
+  new device (`D-LOGOUT-WIPE`).
 - Push payloads default to generic content.
 - Privacy manifest included in the app target.
 - Privacy data inventory drafted.

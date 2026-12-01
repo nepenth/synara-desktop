@@ -22,7 +22,7 @@ permissions:
 jobs:
   promote:
     name: Verify and promote an uploaded internal TestFlight build
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 50
     environment:
       name: testflight

@@ -7,8 +7,10 @@ import UserNotifications
 
 /// Log Out confirmation copy, including the last-device warning.
 enum SignOutCopy {
+    /// Logging out wipes this account's store and its key from this device
+    /// (D-LOGOUT-WIPE), so the copy must not promise that anything stays.
     static let standardMessage =
-        String(localized: "This clears local sign-in data and cached rooms. Synara also attempts to revoke this session and remove its push registration; remote cleanup requires a connection.")
+        String(localized: "Logging out deletes this account's message keys and other local data from this device. Your encrypted messages come back after you log in again only if key backup or recovery is set up. Synara also tries to end this session on the server and remove its push registration, which needs a connection.")
     static let lastDeviceWarning =
         String(localized: "This is your last signed-in device. Save your recovery key before logging out, or you will lose access to your encrypted messages.")
 
@@ -58,16 +60,31 @@ final class SignOutConfirmationModel: ObservableObject {
         request(known: store.status, refresh: { await store.refresh() })
     }
 
-    func confirm(_ signOut: () -> Void) {
+    func confirm(_ signOut: (ConfirmedSignOut) -> Void) {
         isPresented = false
-        signOut()
+        signOut(ConfirmedSignOut())
     }
+}
+
+/// Proof that the user confirmed Log Out in the confirmation dialog.
+///
+/// Logging out deletes this account's message keys and local data from the
+/// device (D-LOGOUT-WIPE), so `LocalWiping.logoutAndWipe` takes one. In the
+/// app only `SignOutConfirmationModel.confirm` creates it: no error screen,
+/// banner or retry can sign out (and wipe) without the dialog.
+struct ConfirmedSignOut: Equatable {
+    fileprivate init() {}
+
+    #if DEBUG
+    /// Tests only: stands in for a confirmed dialog.
+    static let forTesting = ConfirmedSignOut()
+    #endif
 }
 
 private struct SignOutConfirmationDialog: ViewModifier {
     @ObservedObject var model: SignOutConfirmationModel
     let confirmIdentifier: String
-    let onConfirm: () -> Void
+    let onConfirm: (ConfirmedSignOut) -> Void
 
     func body(content: Content) -> some View {
         content.confirmationDialog(
@@ -91,7 +108,7 @@ extension View {
     func signOutConfirmation(
         _ model: SignOutConfirmationModel,
         confirmIdentifier: String,
-        onConfirm: @escaping () -> Void
+        onConfirm: @escaping (ConfirmedSignOut) -> Void
     ) -> some View {
         modifier(SignOutConfirmationDialog(model: model, confirmIdentifier: confirmIdentifier, onConfirm: onConfirm))
     }
@@ -254,7 +271,7 @@ struct SettingsView: View {
                 .accessibilityIdentifier("LogoutButton")
                 .accessibilityHint("Requires confirmation and clears local session data from this device")
                 .signOutConfirmation(logoutConfirmation, confirmIdentifier: "ConfirmLogoutButton") {
-                    logout()
+                    logout($0)
                 }
             }
 
@@ -267,7 +284,7 @@ struct SettingsView: View {
             }
     }
 
-    private func logout() {
+    private func logout(_ confirmation: ConfirmedSignOut) {
         state = .loading
         logoutAttempt += 1
         let attempt = logoutAttempt
@@ -278,7 +295,7 @@ struct SettingsView: View {
             work = inFlightLogout
         } else {
             let wipe = environment.wipe
-            work = Task { try await wipe.logoutAndWipe() }
+            work = Task { try await wipe.logoutAndWipe(confirmation) }
             inFlightLogout = work
             // Forget the task once it settles, even after a timeout, so a later
             // tap starts a fresh attempt instead of rereading a stale failure.
@@ -1075,11 +1092,16 @@ private struct SessionDeviceRow: View {
                     .foregroundStyle(SynaraColor.secondaryText)
                     .textSelection(.enabled)
             }
-            Text(SharedCoreDevicesLive.trustDisplayName(device.trust))
+            Text(device.trustDisplayName)
                 .font(SynaraTypography.supporting)
                 .foregroundStyle(SynaraColor.secondaryText)
                 .accessibilityIdentifier("SettingsSessionTrust-\(device.id)")
-            if device.isCrossSignedByOwner {
+            if let trustDetail = device.trustDetail {
+                Text(trustDetail)
+                    .font(SynaraTypography.supporting)
+                    .foregroundStyle(SynaraColor.secondaryText)
+            }
+            if device.isCrossSignedByOwner && device.staleSignature == false {
                 Text("Signed by your identity")
                     .font(SynaraTypography.supporting)
                     .foregroundStyle(SynaraColor.secondaryText)
@@ -2024,6 +2046,10 @@ final class SessionCryptoStatusObserver: ObservableObject {
         SecuritySettingsVerificationPolicy.availabilityMessage(status)
     }
 
+    var verificationDetailMessage: String? {
+        SecuritySettingsVerificationPolicy.detailMessage(status)
+    }
+
     /// Mirror the shared store while the calling view is on screen. Every
     /// screen shares the store's one wakeup subscription and its reads.
     func start(store: SessionCryptoStore) async {
@@ -2220,8 +2246,13 @@ private struct SecuritySettingsView: View {
             } header: {
                 Text("Verification")
             } footer: {
-                if sessionCrypto.showsVerifyThisDevice {
-                    Text(sessionCrypto.verificationAvailabilityMessage)
+                VStack(alignment: .leading, spacing: SynaraSpacing.xSmall) {
+                    if let detail = sessionCrypto.verificationDetailMessage {
+                        Text(detail)
+                    }
+                    if sessionCrypto.showsVerifyThisDevice {
+                        Text(sessionCrypto.verificationAvailabilityMessage)
+                    }
                 }
             }
 

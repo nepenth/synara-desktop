@@ -57,10 +57,15 @@ const workflowConfiguresUpdaterChannel = (workflow) =>
   hasWorkflowPattern(workflow, /SYNARA_UPDATER_ENDPOINT/);
 
 const workflowConfiguresTauriNotarization = (workflow) => {
-  const buildStep = workflowStepContaining(
-    workflow,
-    "npm run tauri build -- --target universal-apple-darwin",
-  );
+  const buildStep =
+    workflowStepContaining(
+      workflow,
+      "npm run tauri build -- --target universal-apple-darwin",
+    ) ||
+    workflowStepContaining(
+      workflow,
+      "npm run tauri build -- --target",
+    );
   return (
     hasWorkflowPattern(
       buildStep,

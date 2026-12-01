@@ -175,7 +175,7 @@ function assertBuildNotarizationCredentials(workflow, name) {
 }
 
 for (const [file, name] of [
-  ["release.yml", "Build macOS universal release packages"],
+  ["release.yml", "Build macOS release packages"],
 ]) {
   test(`${file} provides notarization credentials to the actual Tauri build`, () => {
     const workflow = readFileSync(`.github/workflows/${file}`, "utf8");

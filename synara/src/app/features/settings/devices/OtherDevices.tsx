@@ -18,6 +18,7 @@ import {
   NativeDeviceDeleteResult,
   startNativeDeviceDelete,
   isNativeDeviceSelectableForLogout,
+  nativeDeviceOffersVerification,
 } from './nativeDevices';
 import { RefreshDeviceList } from '../../../hooks/useDeviceList';
 import { SettingsSection } from '../../../components/settings-layout';
@@ -230,7 +231,7 @@ export function OtherDevices({ devices, refreshDeviceList, showVerification }: O
                 ) : undefined
               }
             />
-            {showVerification && device.trust === 'unverified' && (
+            {showVerification && nativeDeviceOffersVerification(device) && (
               <VerifyOtherDeviceTile
                 deviceId={device.deviceId}
                 onVerified={() => void refreshDeviceList()}

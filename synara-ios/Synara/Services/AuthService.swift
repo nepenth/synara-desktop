@@ -91,12 +91,13 @@ protocol AuthServicing {
     func login(_ request: LoginRequest) async throws -> AuthenticatedSession
     /// Delete this account's local store and its key after the user
     /// confirmed a `.localDataUnreadable` reset. Other accounts stay.
-    func resetLocalData(for request: LoginRequest) async throws
+    func resetLocalData(for request: LoginRequest, confirmation: ConfirmedStoreReset) async throws
 }
 
 extension AuthServicing {
-    func resetLocalData(for request: LoginRequest) async throws {
+    func resetLocalData(for request: LoginRequest, confirmation: ConfirmedStoreReset) async throws {
         _ = request
+        _ = confirmation
         throw LoginError.unsupported
     }
 }

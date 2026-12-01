@@ -107,7 +107,9 @@ protocol MatrixClientServicing: PushRuleSettingsServicing {
         session: AuthenticatedSession,
         _ operation: @escaping () async -> Bool
     ) async -> Bool
-    func resetLocalState(for session: AuthenticatedSession?) async
+    /// Stop the local client and delete this account's local data and keys
+    /// from the device. Only a confirmed Log Out supplies `confirmation`.
+    func deleteAccountLocalData(for session: AuthenticatedSession?, confirmation: ConfirmedSignOut) async
     /// Optional, display-only readback. It must not affect SDK lifecycle or
     /// session/credential ownership.
     func coreSessionIdentity() async -> CoreSessionIdentity?
@@ -407,6 +409,18 @@ enum SynaraCryptoVerificationStatus: Equatable {
     case unverified
 }
 
+/// Why this device is not verified, when Core knows (the snapshot's
+/// `ownVerificationDetail`).
+enum SynaraCryptoVerificationDetail: Equatable {
+    case none
+    /// The homeserver holds a signature on this session that does not verify
+    /// and cannot be replaced. Only a new session gets out of it.
+    case staleSignature
+    /// This session holds the account's keys but its attempt to sign itself
+    /// failed. Core retries.
+    case repairFailed
+}
+
 enum SynaraCryptoRecoveryStatus: Equatable {
     case unknown
     case enabled
@@ -537,6 +551,7 @@ struct SessionCryptoStatus: Equatable {
     /// True when the account has no recovery yet, so Security offers
     /// "Set Up Recovery". Nil until secret storage has been read.
     var recoverySetupAvailable: Bool? = nil
+    var verificationDetail: SynaraCryptoVerificationDetail = .none
 
     // Session crypto metadata does not scan message history. A missing count
     // must never be presented as proof that every encrypted event decrypted.
@@ -1289,8 +1304,9 @@ final class PlaceholderMatrixClientService: MatrixClientServicing {
         return false
     }
 
-    func resetLocalState(for session: AuthenticatedSession?) async {
+    func deleteAccountLocalData(for session: AuthenticatedSession?, confirmation: ConfirmedSignOut) async {
         _ = session
+        _ = confirmation
         syncStatus = .stopped
     }
 }
@@ -1940,7 +1956,8 @@ final class MockMatrixClientService: MatrixClientServicing {
 
     private(set) var resetSessions: [AuthenticatedSession?] = []
 
-    func resetLocalState(for session: AuthenticatedSession?) async {
+    func deleteAccountLocalData(for session: AuthenticatedSession?, confirmation: ConfirmedSignOut) async {
+        _ = confirmation
         onOperation?("matrix-reset")
         resetCallCount += 1
         resetSessions.append(session)

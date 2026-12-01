@@ -9,12 +9,37 @@ enum CryptoVerificationPresentationPolicy {
 }
 
 enum SecuritySettingsVerificationPolicy {
+    /// A stale signature cannot be fixed by verifying again; Security says
+    /// what does instead of offering the dead end.
     static func showsVerifyThisDevice(_ status: SessionCryptoStatus) -> Bool {
-        status.verification != .verified
+        status.verification != .verified && status.verificationDetail != .staleSignature
     }
 
     static func enablesVerifyThisDevice(_ status: SessionCryptoStatus) -> Bool {
-        status.verification != .verified && status.hasDevicesToVerifyAgainst == true
+        showsVerifyThisDevice(status) && status.hasDevicesToVerifyAgainst == true
+    }
+
+    /// Why this device is not verified, when Core knows.
+    static func detailMessage(_ status: SessionCryptoStatus) -> String? {
+        guard status.verification != .verified else { return nil }
+        switch status.verificationDetail {
+        case .staleSignature:
+            return SharedCoreDevicesLive.ownStaleSignatureMessage
+        case .repairFailed:
+            return SharedCoreDevicesLive.ownRepairFailedMessage
+        case .none:
+            return nil
+        }
+    }
+
+    /// The verification sheet's finished state. Matching codes do not by
+    /// themselves sign this session.
+    static func finishedDetail(_ status: SessionCryptoStatus) -> String {
+        if status.verification == .verified {
+            return String(localized: "The codes matched on both devices. This device is verified for encrypted conversations.")
+        }
+        return detailMessage(status)
+            ?? String(localized: "The codes matched on both devices. This device’s verified status is not confirmed yet. Check Security settings if it does not update.")
     }
 
     static func availabilityMessage(_ status: SessionCryptoStatus) -> String {

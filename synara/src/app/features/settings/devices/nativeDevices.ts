@@ -3,12 +3,14 @@ import type {
   NativeDeviceDeleteChallenge,
   NativeDeviceTrust,
   NativeOwnDeviceVerification,
+  NativeOwnVerificationDetail,
 } from '../../matrix-dto/generated';
 export type {
   NativeDeviceDeleteAuthentication,
   NativeDeviceDeleteChallenge,
   NativeDeviceTrust,
   NativeOwnDeviceVerification,
+  NativeOwnVerificationDetail,
 } from '../../matrix-dto/generated';
 
 // Minimum spacing between refreshes one subscriber runs for device signals.
@@ -83,12 +85,17 @@ export type NativeDevice = {
   isCrossSignedByOwner?: boolean;
   firstSeenTs?: number;
   ed25519Fingerprint?: string;
+  /** Set only when true: the homeserver holds a signature on this session that
+   * does not verify and cannot be replaced. */
+  staleSignature?: boolean;
 };
 
 export type NativeDeviceSnapshot = {
   sessionGeneration: number;
   ownVerification: NativeOwnDeviceVerification;
   hasDevicesToVerifyAgainst: boolean | null;
+  /** Set only when there is something to say (absent means `none`). */
+  ownVerificationDetail?: Exclude<NativeOwnVerificationDetail, 'none'>;
   devices: NativeDevice[];
 };
 
@@ -128,12 +135,80 @@ const parseTrust = (value: unknown): NativeDeviceTrust | undefined => {
   return undefined;
 };
 
+// Verified means cross-signed: the account identity signed the session, so
+// every device can rely on it (the SDK's meaning). Codes compared on this
+// device alone (`verified_locally_only`) sign nothing and nobody else sees it.
 export const nativeDeviceTrustLabel = (trust: NativeDeviceTrust): string => {
-  if (trust === 'verified' || trust === 'verified_locally_only') return 'Verified';
+  if (trust === 'verified') return 'Verified';
   if (trust === 'verified_by_certificate') return 'Verified (certificate)';
+  if (trust === 'verified_locally_only') return 'Not verified';
   if (trust === 'unverified') return 'Unverified';
   if (trust === 'dehydrated') return 'Backup device';
   return 'Not encrypted';
+};
+
+export const NATIVE_DEVICE_TRUST_COPY = {
+  notVerified: 'Not verified',
+  signedByIdentity: 'Signed by your identity',
+  verifiedLocallyOnly:
+    'Codes matched on this device, but this session is not signed by your identity.',
+  otherStaleSignature:
+    'Your homeserver holds an outdated signature for this session. Sign it out and sign in again there.',
+  ownStaleSignatureTitle: "This session can't be verified",
+  ownStaleSignature:
+    'Your homeserver holds an outdated signature for it. Sign out and sign in again to create a new session.',
+  ownRepairFailed:
+    "This session holds your account's keys but could not finish verifying itself. It will try again; check your connection.",
+} as const;
+
+/** The full stale-signature sentence for this session, as one line. */
+export const ownStaleSignatureMessage = (): string =>
+  `${NATIVE_DEVICE_TRUST_COPY.ownStaleSignatureTitle}. ${NATIVE_DEVICE_TRUST_COPY.ownStaleSignature}`;
+
+/**
+ * The trust a row shows. A device always trusts itself locally, so the current
+ * row follows the snapshot's own verification (what Security shows), never
+ * its local trust.
+ */
+export const nativeDeviceRowTrust = (
+  device: NativeDevice,
+  ownVerification?: NativeOwnDeviceVerification
+): NativeDeviceTrust => {
+  if (!device.isCurrent) return device.trust;
+  if (device.trust === 'no_encryption' || device.trust === 'dehydrated') return device.trust;
+  if (ownVerification === 'verified') return 'verified';
+  if (ownVerification === 'unverified') return 'unverified';
+  return device.trust === 'verified' ? 'verified' : 'unverified';
+};
+
+/** Not verified for counts and warnings: unverified, matched only locally, or stale. */
+export const nativeDeviceIsNotVerified = (device: NativeDevice): boolean =>
+  device.staleSignature === true ||
+  device.trust === 'unverified' ||
+  device.trust === 'verified_locally_only';
+
+/** Another session the Verify action can help. A stale one cannot be fixed by verifying. */
+export const nativeDeviceOffersVerification = (device: NativeDevice): boolean =>
+  !device.isCurrent && device.staleSignature !== true && nativeDeviceIsNotVerified(device);
+
+/** Chip label for a row; a stale signature reads "Not verified". */
+export const nativeDeviceRowLabel = (device: NativeDevice, trust: NativeDeviceTrust): string =>
+  device.staleSignature === true
+    ? NATIVE_DEVICE_TRUST_COPY.notVerified
+    : nativeDeviceTrustLabel(trust);
+
+/** The line under a row's label that explains "Not verified", if any. */
+export const nativeDeviceTrustDetail = (
+  device: NativeDevice,
+  trust: NativeDeviceTrust
+): string | undefined => {
+  if (device.staleSignature === true) {
+    return device.isCurrent
+      ? ownStaleSignatureMessage()
+      : NATIVE_DEVICE_TRUST_COPY.otherStaleSignature;
+  }
+  if (trust === 'verified_locally_only') return NATIVE_DEVICE_TRUST_COPY.verifiedLocallyOnly;
+  return undefined;
 };
 
 export const isNativeDeviceSelectableForLogout = (device: NativeDevice): boolean =>
@@ -141,6 +216,14 @@ export const isNativeDeviceSelectableForLogout = (device: NativeDevice): boolean
 
 const parseOwnVerification = (value: unknown): NativeOwnDeviceVerification | undefined => {
   if (value === 'unknown' || value === 'unverified' || value === 'verified') return value;
+  return undefined;
+};
+
+// Additive: older hosts omit it, and an unknown value says nothing.
+const parseOwnVerificationDetail = (
+  value: unknown
+): NativeDeviceSnapshot['ownVerificationDetail'] => {
+  if (value === 'stale_signature' || value === 'repair_failed') return value;
   return undefined;
 };
 
@@ -170,6 +253,7 @@ const parseDevice = (value: unknown): NativeDevice | undefined => {
   if (fingerprint && /^[A-Za-z0-9+/ ]+$/.test(fingerprint)) {
     device.ed25519Fingerprint = fingerprint;
   }
+  if (value.staleSignature === true) device.staleSignature = true;
   return device;
 };
 
@@ -191,12 +275,16 @@ export const parseNativeDeviceSnapshot = (value: unknown): NativeDeviceSnapshot 
     if (!parsed) return undefined;
     devices.push(parsed);
   }
-  return {
+  const snapshot: NativeDeviceSnapshot = {
     sessionGeneration: value.sessionGeneration,
     ownVerification,
     hasDevicesToVerifyAgainst: value.hasDevicesToVerifyAgainst,
     devices,
   };
+  // Verified has nothing more to explain.
+  const detail = parseOwnVerificationDetail(value.ownVerificationDetail);
+  if (detail && ownVerification !== 'verified') snapshot.ownVerificationDetail = detail;
+  return snapshot;
 };
 
 const parseNativeDeviceDeleteResult = (value: unknown): NativeDeviceDeleteResult | undefined => {

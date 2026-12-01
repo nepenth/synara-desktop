@@ -743,3 +743,172 @@ async fn confirm_before_a_scan_still_requires_sas() {
         .expect("flow listed");
     assert_ne!(listed.phase, NativeVerificationPhase::Confirmed);
 }
+
+/// One `/sync` that tells `recipient` the account's device list changed, then
+/// a second one so the SDK sends the key query the first one queued.
+async fn sync_own_device_list_change(devices: &TwoDevices, recipient: &Client) {
+    let user = recipient.user_id().expect("user").to_owned();
+    for changed in [vec![user.to_string()], vec![]] {
+        let next_batch = devices.next_batch.fetch_add(1, Ordering::Relaxed);
+        let body = json!({
+            "device_one_time_keys_count": {},
+            "next_batch": format!("synara-dl-{next_batch}"),
+            "device_lists": { "changed": changed, "left": [] },
+            "rooms": { "invite": {}, "join": {}, "leave": {}, "knock": {} },
+            "to_device": { "events": [] },
+            "presence": { "events": [] },
+            "account_data": { "events": [] },
+        });
+        let _scope = Mock::given(method("GET"))
+            .and(path("/_matrix/client/v3/sync"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(body))
+            .mount_as_scoped(devices.server.server())
+            .await;
+        recipient
+            .sync_once(Default::default())
+            .await
+            .expect("device-list sync");
+    }
+}
+
+async fn own_state(client: &Client) -> String {
+    let encryption = client.encryption();
+    let user = client.user_id().expect("user");
+    let private = encryption.cross_signing_status().await;
+    let identity = encryption.get_user_identity(user).await.ok().flatten();
+    let device = encryption.get_own_device().await.ok().flatten();
+    format!(
+        "state={:?} private_complete={:?} identity_verified={:?} device_signed={:?} device_cs_verified={:?}",
+        encryption.verification_state().get(),
+        private.map(|status| status.is_complete()),
+        identity.map(|identity| identity.is_verified()),
+        device.as_ref().map(|device| device.is_cross_signed_by_owner()),
+        device.as_ref().map(|device| device.is_verified_with_cross_signing()),
+    )
+}
+
+/// The iPhone flow: the new device asks, the verified device accepts, the
+/// new device starts the emoji comparison, both confirm.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_new_device_is_verified_after_emoji_comparison_with_a_verified_one() {
+    let devices = two_own_devices().await;
+    let phone = sas_only_owner(&devices.alice2);
+    let desktop = show_qr_owner(&devices.alice);
+    let desktop_device = devices.alice.device_id().expect("alice device").to_string();
+    let flow_id = phone
+        .start(Some(desktop_device))
+        .await
+        .expect("phone asks")
+        .flow_id;
+    wait_for_owner_phase(
+        &devices,
+        &desktop,
+        &flow_id,
+        NativeVerificationPhase::Requested,
+    )
+    .await;
+    desktop.accept(&flow_id).await.expect("desktop accepts");
+    wait_for_owner_phase(&devices, &phone, &flow_id, NativeVerificationPhase::Ready).await;
+    phone.begin_sas(&flow_id).await.expect("phone starts SAS");
+    wait_for_owner_phase(
+        &devices,
+        &phone,
+        &flow_id,
+        NativeVerificationPhase::SasReady,
+    )
+    .await;
+    wait_for_owner_phase(
+        &devices,
+        &desktop,
+        &flow_id,
+        NativeVerificationPhase::SasReady,
+    )
+    .await;
+    phone.confirm(&flow_id).await.expect("phone confirms");
+    desktop.confirm(&flow_id).await.expect("desktop confirms");
+    wait_for_owner_phase(&devices, &phone, &flow_id, NativeVerificationPhase::Done).await;
+    wait_for_owner_phase(&devices, &desktop, &flow_id, NativeVerificationPhase::Done).await;
+    pump(&devices).await;
+    sync_own_device_list_change(&devices, &devices.alice).await;
+    sync_own_device_list_change(&devices, &devices.alice2).await;
+    pump(&devices).await;
+    let user = devices.alice2.user_id().expect("user").to_owned();
+    let seen = devices
+        .alice
+        .encryption()
+        .get_device(&user, devices.alice2.device_id().expect("device"))
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(seen.is_verified_with_cross_signing());
+    assert!(seen.is_cross_signed_by_owner());
+    assert_eq!(
+        devices.alice2.encryption().verification_state().get(),
+        matrix_sdk::encryption::VerificationState::Verified,
+        "{}",
+        own_state(&devices.alice2).await
+    );
+}
+
+/// The iPhone flow: the new device asks, the verified device accepts, the
+/// new device starts the emoji comparison, both confirm.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_new_device_is_verified_when_the_verified_device_confirms_first() {
+    let devices = two_own_devices().await;
+    let phone = sas_only_owner(&devices.alice2);
+    let desktop = show_qr_owner(&devices.alice);
+    let desktop_device = devices.alice.device_id().expect("alice device").to_string();
+    let flow_id = phone
+        .start(Some(desktop_device))
+        .await
+        .expect("phone asks")
+        .flow_id;
+    wait_for_owner_phase(
+        &devices,
+        &desktop,
+        &flow_id,
+        NativeVerificationPhase::Requested,
+    )
+    .await;
+    desktop.accept(&flow_id).await.expect("desktop accepts");
+    wait_for_owner_phase(&devices, &phone, &flow_id, NativeVerificationPhase::Ready).await;
+    phone.begin_sas(&flow_id).await.expect("phone starts SAS");
+    wait_for_owner_phase(
+        &devices,
+        &phone,
+        &flow_id,
+        NativeVerificationPhase::SasReady,
+    )
+    .await;
+    wait_for_owner_phase(
+        &devices,
+        &desktop,
+        &flow_id,
+        NativeVerificationPhase::SasReady,
+    )
+    .await;
+    desktop.confirm(&flow_id).await.expect("desktop confirms");
+    phone.confirm(&flow_id).await.expect("phone confirms");
+    wait_for_owner_phase(&devices, &phone, &flow_id, NativeVerificationPhase::Done).await;
+    wait_for_owner_phase(&devices, &desktop, &flow_id, NativeVerificationPhase::Done).await;
+    pump(&devices).await;
+    sync_own_device_list_change(&devices, &devices.alice).await;
+    sync_own_device_list_change(&devices, &devices.alice2).await;
+    pump(&devices).await;
+    let user = devices.alice2.user_id().expect("user").to_owned();
+    let seen = devices
+        .alice
+        .encryption()
+        .get_device(&user, devices.alice2.device_id().expect("device"))
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(seen.is_verified_with_cross_signing());
+    assert!(seen.is_cross_signed_by_owner());
+    assert_eq!(
+        devices.alice2.encryption().verification_state().get(),
+        matrix_sdk::encryption::VerificationState::Verified,
+        "{}",
+        own_state(&devices.alice2).await
+    );
+}

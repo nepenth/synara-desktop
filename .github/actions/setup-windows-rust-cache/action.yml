@@ -1,0 +1,91 @@
+name: Setup Windows Rust Cargo and target cache
+description: Cache Cargo downloads and compiled third-party target artifacts on Windows; only main publishes snapshots.
+inputs:
+  family:
+    description: Compatible Windows compilation graph family (e.g. release-windows, windows-spike)
+    required: true
+  profile-dir:
+    description: Cargo target profile directory to cache (e.g. target/release or target/x86_64-pc-windows-msvc/debug)
+    default: target/release
+  save-cache:
+    description: Whether this lane is an authorized main-branch writer
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - name: Compute Windows Rust cache prefix
+      id: identity
+      shell: bash
+      env:
+        SYNARA_CACHE_FAMILY: ${{ inputs.family }}
+        SYNARA_CACHE_WRITER: ${{ inputs.save-cache }}
+      run: |
+        set -euo pipefail
+        [[ "${SYNARA_CACHE_FAMILY}" =~ ^[a-z0-9][a-z0-9-]*$ ]] || {
+          echo "Invalid Windows Rust cache family" >&2
+          exit 1
+        }
+        case "${SYNARA_CACHE_WRITER}" in
+          true)
+            [[ "${GITHUB_REF:-}" == refs/heads/main ]] || {
+              echo "Only main may publish Windows Rust caches" >&2
+              exit 1
+            }
+            ;;
+          false) ;;
+          *)
+            echo "Windows Rust cache writer must be true or false" >&2
+            exit 1
+            ;;
+        esac
+        digest="$(rustc -vV | sha256sum | cut -d ' ' -f 1)"
+        echo "prefix=synara-win-rust-v1-${SYNARA_CACHE_FAMILY}-${RUNNER_OS}-${RUNNER_ARCH}-${digest}" >> "$GITHUB_OUTPUT"
+        echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"
+
+    - name: Restore Windows Cargo downloads for readers
+      if: inputs.save-cache != 'true'
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          ~/.cargo/git/db
+        key: synara-cargo-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
+        restore-keys: synara-cargo-v1-${{ runner.os }}-${{ runner.arch }}-
+
+    - name: Restore and publish Windows Cargo downloads for main writers
+      if: inputs.save-cache == 'true' && github.ref == 'refs/heads/main'
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          ~/.cargo/git/db
+        key: synara-cargo-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
+        restore-keys: synara-cargo-v1-${{ runner.os }}-${{ runner.arch }}-
+
+    - name: Restore compiled Windows dependencies for readers
+      if: inputs.save-cache != 'true'
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: |
+          ${{ inputs.profile-dir }}/deps
+          ${{ inputs.profile-dir }}/build
+          ${{ inputs.profile-dir }}/.fingerprint
+        key: ${{ steps.identity.outputs.prefix }}-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
+        restore-keys: |
+          ${{ steps.identity.outputs.prefix }}-${{ hashFiles('Cargo.lock') }}-
+          ${{ steps.identity.outputs.prefix }}-
+
+    - name: Restore and publish compiled Windows dependencies for main writers
+      if: inputs.save-cache == 'true' && github.ref == 'refs/heads/main'
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: |
+          ${{ inputs.profile-dir }}/deps
+          ${{ inputs.profile-dir }}/build
+          ${{ inputs.profile-dir }}/.fingerprint
+        key: ${{ steps.identity.outputs.prefix }}-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
+        restore-keys: |
+          ${{ steps.identity.outputs.prefix }}-${{ hashFiles('Cargo.lock') }}-
+          ${{ steps.identity.outputs.prefix }}-

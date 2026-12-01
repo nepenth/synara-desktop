@@ -367,10 +367,16 @@ export const createNativeSession = (invoke: NativeInvoke) => {
       stopped = true;
       clearSession();
     },
-    async logout(): Promise<void> {
+    /**
+     * End the native session. `wipeLocalData` is the user's confirmed Log Out
+     * (LogoutDialog): only then does native delete this account's store and
+     * keys. Every other caller, such as the clean-up after a server-ended
+     * session, leaves local data alone.
+     */
+    async logout({ wipeLocalData = false }: { wipeLocalData?: boolean } = {}): Promise<void> {
       logoutInFlight = true;
       try {
-        const result = await invoke('matrix_logout');
+        const result = await invoke('matrix_logout', { wipeLocalData });
         if (!result.available) throw new Error(UNAVAILABLE_MESSAGE);
         if (!result.value || (result.value as NativeSessionSnapshot).status !== 'logged_out') {
           throw new Error('Native logout did not complete. Retry before signing out.');
