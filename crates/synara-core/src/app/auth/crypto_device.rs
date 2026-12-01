@@ -27,7 +27,8 @@ use matrix_sdk_sqlite::SqliteCryptoStore;
 
 use super::error::AuthError;
 use crate::app::lifecycle::{
-    complete_pending_wipe, soft_logout_device_id, wipe_account_store_durably, WipeTarget,
+    complete_pending_wipe, has_pending_wipe, soft_logout_device_id, wipe_account_store_durably,
+    WipeTarget,
 };
 use crate::app::store::{
     get_or_migrate_store_key, AccountIdentity, StoreKeyCreationPolicy, StoreKeyVault,
@@ -89,7 +90,32 @@ pub async fn inspect_crypto_store(state_dir: &Path, passphrase: &str) -> CryptoS
     match CryptoStore::load_account(&store).await {
         Ok(Some(account)) => CryptoStoreInspection::Device(account.device_id().to_string()),
         Ok(None) => CryptoStoreInspection::NoAccount,
-        Err(_) => CryptoStoreInspection::Unusable,
+        Err(error) => classify_load_account_error(&error),
+    }
+}
+
+type SqliteCryptoError = <SqliteCryptoStore as CryptoStore>::Error;
+
+/// A failed account read is "unusable" only for an unpickle failure or a
+/// SQLite corruption result code (the same rule as
+/// `classify_sqlite_open_error`). Pool and connection errors, BUSY, IOERR,
+/// CANTOPEN and everything else only mean the read did not happen.
+fn classify_load_account_error(error: &SqliteCryptoError) -> CryptoStoreInspection {
+    use rusqlite::ErrorCode;
+    match error {
+        SqliteCryptoError::Unpickle | SqliteCryptoError::Pickle(_) => {
+            CryptoStoreInspection::Unusable
+        }
+        SqliteCryptoError::Sqlite(rusqlite::Error::SqliteFailure(failure, _)) => {
+            match failure.code {
+                ErrorCode::DatabaseCorrupt => CryptoStoreInspection::Unusable,
+                ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked => {
+                    CryptoStoreInspection::OpenFailed { locked: true }
+                }
+                _ => CryptoStoreInspection::OpenFailed { locked: false },
+            }
+        }
+        _ => CryptoStoreInspection::OpenFailed { locked: false },
     }
 }
 
@@ -134,6 +160,14 @@ pub enum SignInStore {
 }
 
 impl SignInStore {
+    /// Whether a sign-in that completes with this decision removed local data
+    /// an earlier session left (a [`SignInStore::Leftover`]). The user is
+    /// told once. Not for finishing the wipe of a confirmed log out (the user
+    /// knew), a fresh device, or a soft-logout reuse.
+    pub fn replaces_leftover_store(&self) -> bool {
+        matches!(self, Self::Leftover)
+    }
+
     /// The device ID to send with `/login`, if any.
     pub fn login_device_id(&self) -> Option<String> {
         match self {
@@ -165,8 +199,11 @@ pub async fn inspect_sign_in_store<K: StoreKeyVault + ?Sized>(
     let failed = |diagnostic_id| AuthError::SdkInvariant { diagnostic_id };
     let target = WipeTarget::resolve(app_data_root, identity.clone())
         .map_err(|_| failed(LOGIN_STORE_WIPE_INCOMPLETE_DIAGNOSTIC_ID))?;
-    let finished_pending_wipe = complete_pending_wipe(&target, key_vault)
-        .map_err(|_| failed(LOGIN_STORE_WIPE_INCOMPLETE_DIAGNOSTIC_ID))?;
+    // An unreadable marker is "could not determine": fail, wipe nothing.
+    let pending = has_pending_wipe(&target).map_err(|_| failed(STORE_OPEN_FAILED))?;
+    let finished_pending_wipe = pending
+        && complete_pending_wipe(&target, key_vault)
+            .map_err(|_| failed(LOGIN_STORE_WIPE_INCOMPLETE_DIAGNOSTIC_ID))?;
     let paths = target.paths();
     match paths.key_creation_policy() {
         Ok(StoreKeyCreationPolicy::AllowForFreshStore) => {
@@ -370,6 +407,83 @@ mod tests {
             SignInStore::Leftover
         );
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A failed account read is "unusable" (wipeable as a leftover) only for
+    /// an unpickle failure or SQLite corruption. BUSY, IOERR and anything
+    /// else only mean the read did not happen.
+    #[test]
+    fn a_failed_account_read_is_unusable_only_for_corruption() {
+        let sqlite = |code: i32| {
+            SqliteCryptoError::Sqlite(rusqlite::Error::SqliteFailure(
+                rusqlite::ffi::Error::new(code),
+                None,
+            ))
+        };
+        assert_eq!(
+            classify_load_account_error(&sqlite(rusqlite::ffi::SQLITE_BUSY)),
+            CryptoStoreInspection::OpenFailed { locked: true }
+        );
+        assert_eq!(
+            classify_load_account_error(&sqlite(rusqlite::ffi::SQLITE_IOERR)),
+            CryptoStoreInspection::OpenFailed { locked: false }
+        );
+        assert_eq!(
+            classify_load_account_error(&sqlite(rusqlite::ffi::SQLITE_CANTOPEN)),
+            CryptoStoreInspection::OpenFailed { locked: false }
+        );
+        assert_eq!(
+            classify_load_account_error(&SqliteCryptoError::StoreClosed),
+            CryptoStoreInspection::OpenFailed { locked: false }
+        );
+        assert_eq!(
+            classify_load_account_error(&sqlite(rusqlite::ffi::SQLITE_CORRUPT)),
+            CryptoStoreInspection::Unusable
+        );
+        assert_eq!(
+            classify_load_account_error(&SqliteCryptoError::Unpickle),
+            CryptoStoreInspection::Unusable
+        );
+    }
+
+    /// Only a readable marker counts. An unreadable one fails the sign-in
+    /// before any credentials are checked, and nothing is removed.
+    #[tokio::test]
+    async fn an_unreadable_marker_fails_inspection_without_wiping() {
+        let root = temp_dir("unreadable-marker");
+        let vault = InMemoryStoreKeyVault::new();
+        leftover_store(&root, &vault, "OLDDEVICE").await;
+        let target = WipeTarget::resolve(&root, identity()).unwrap();
+        std::fs::create_dir_all(pending_wipe_marker_path(&target)).unwrap();
+        let error = inspect_sign_in_store(&root, &identity(), &vault)
+            .await
+            .expect_err("could not determine");
+        assert_eq!(error.diagnostic_id(), STORE_OPEN_FAILED);
+        assert!(target.account_root().exists());
+        assert!(vault
+            .get(&StoreKeyId::from_identity(&identity()))
+            .unwrap()
+            .is_some());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Only a replaced leftover is news to the user.
+    #[test]
+    fn only_a_replaced_leftover_is_reported() {
+        assert!(SignInStore::Leftover.replaces_leftover_store());
+        for quiet in [
+            SignInStore::Fresh {
+                finished_pending_wipe: false,
+            },
+            SignInStore::Fresh {
+                finished_pending_wipe: true,
+            },
+            SignInStore::ReuseSoftLogout {
+                device_id: "D".into(),
+            },
+        ] {
+            assert!(!quiet.replaces_leftover_store());
+        }
     }
 
     #[test]

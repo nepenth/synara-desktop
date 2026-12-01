@@ -119,7 +119,7 @@ async fn session_logout_forgets_credentials_when_restore_is_unavailable() {
     assert!(bob_paths.account_root().exists());
     assert!(root_level.exists() && ready_marker.exists());
     let target = crate::app::lifecycle::WipeTarget::resolve(&root, identity.clone()).unwrap();
-    assert!(!crate::app::lifecycle::has_pending_wipe(&target));
+    assert!(!crate::app::lifecycle::has_pending_wipe(&target).unwrap());
     drop(vault);
     let _ = fs::remove_dir_all(root);
 }
@@ -212,9 +212,81 @@ async fn ios_restore_finishes_a_pending_wipe_instead_of_restoring() {
         matches!(error, SessionRestoreError::Failed { code, .. } if code == MATERIAL_MISSING_CODE)
     );
     assert!(!paths.account_root().exists());
-    assert!(!crate::app::lifecycle::has_pending_wipe(&target));
+    assert!(!crate::app::lifecycle::has_pending_wipe(&target).unwrap());
     assert!(vault_session_entries_are_empty(&entries, &identity));
     assert!(store_key_entry(&entries, &identity).is_none());
+    let _ = fs::remove_dir_all(root);
+}
+
+/// A marker that cannot be read is "could not determine": the restore fails
+/// and the session material, the store and its key all stay.
+#[tokio::test]
+async fn ios_restore_with_an_unreadable_marker_fails_without_wiping() {
+    let identity = alice();
+    let entries = Arc::new(Mutex::new(HashMap::new()));
+    let shared = SharedCore::new_with_secret_store(Box::new(MemoryCallbackVault(entries.clone())));
+    let root = temp_root("restore-unreadable-marker");
+    let paths = StorePaths::derive(&root, &identity).unwrap();
+    paths.ensure_dirs().unwrap();
+    let material =
+        SessionMaterial::from_matrix_tokens(&identity, "DEVICE", "syt_kept", None).unwrap();
+    persist_session_material(
+        &SecretStoreSessionVault {
+            store: Arc::clone(&shared.secret_store),
+        },
+        &identity,
+        &material,
+    )
+    .unwrap();
+    entries.lock().unwrap().insert(
+        StoreKeyId::from_identity(&identity).account().to_owned(),
+        vec![7; 32],
+    );
+    let target = crate::app::lifecycle::WipeTarget::resolve(&root, identity.clone()).unwrap();
+    fs::create_dir_all(crate::app::lifecycle::pending_wipe_marker_path(&target)).unwrap();
+
+    let error = shared
+        .restore_persisted_session(
+            identity.user_id().into(),
+            identity.homeserver_url().into(),
+            root.to_string_lossy().into_owned(),
+        )
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(error, SessionRestoreError::Failed { code, .. } if code == RESTORE_FAILED_CODE)
+    );
+    assert!(paths.account_root().exists());
+    assert!(!vault_session_entries_are_empty(&entries, &identity));
+    assert!(store_key_entry(&entries, &identity).is_some());
+    let _ = fs::remove_dir_all(root);
+}
+
+/// Finishing the wipe of a confirmed log out at sign-in is not news to the
+/// user: no "earlier session removed" notice.
+#[tokio::test]
+async fn ios_sign_in_that_finishes_a_pending_wipe_reports_no_replaced_leftover() {
+    let server = mock_login_server("NEWDEVICE").await;
+    let entries = Arc::new(Mutex::new(HashMap::new()));
+    let root = retired_session_store(&entries, &server, "pending-wipe-sign-in", false).await;
+    let identity = AccountIdentity::new("@alice:example.org", &server.uri()).unwrap();
+    let target = crate::app::lifecycle::WipeTarget::resolve(&root, identity.clone()).unwrap();
+    crate::app::lifecycle::mark_wipe_pending(&target).unwrap();
+    let shared = SharedCore::new_with_secret_store(Box::new(MemoryCallbackVault(entries.clone())));
+    let dto = shared
+        .login_with_password_inner(
+            "@alice:example.org",
+            &server.uri(),
+            &root.to_string_lossy(),
+            "fixture-password",
+            None,
+        )
+        .await
+        .expect("sign in");
+    assert_eq!(dto.device_id, "NEWDEVICE");
+    assert!(!dto.replaced_leftover_store);
+    assert!(!crate::app::lifecycle::has_pending_wipe(&target).unwrap());
+    drop(shared);
     let _ = fs::remove_dir_all(root);
 }
 
@@ -1621,6 +1693,10 @@ async fn ios_sign_in_after_a_hard_server_logout_wipes_the_store_and_gets_a_new_d
         .await
         .expect("sign in");
     assert_eq!(dto.device_id, "NEWDEVICE");
+    assert!(
+        dto.replaced_leftover_store,
+        "the leftover was replaced: tell the user"
+    );
     let bodies = login_bodies(&server).await;
     assert_eq!(bodies.len(), 1, "one sign-in, on a memory-only client");
     assert!(bodies[0].get("device_id").is_none());
@@ -1718,6 +1794,10 @@ async fn ios_sign_in_after_a_soft_logout_reuses_the_store_and_device() {
         .await
         .expect("sign in");
     assert_eq!(dto.device_id, "OLDDEVICE");
+    assert!(
+        !dto.replaced_leftover_store,
+        "a soft-logout reuse replaces nothing"
+    );
     let bodies = login_bodies(&server).await;
     assert_eq!(bodies.len(), 1);
     assert_eq!(bodies[0]["device_id"], "OLDDEVICE");
@@ -1763,6 +1843,7 @@ async fn ios_proxy_sign_in_after_a_soft_logout_revokes_the_throwaway_and_reuses_
         .await
         .expect("sign in");
     assert_eq!(dto.device_id, "OLDDEVICE");
+    assert!(!dto.replaced_leftover_store);
     let bodies = login_bodies(&server).await;
     assert_eq!(bodies.len(), 2, "throwaway, then the kept device");
     assert!(bodies[0].get("device_id").is_none());
@@ -2337,6 +2418,10 @@ async fn ios_localpart_login_behind_a_proxy_host_uses_the_returned_user_id() {
         .expect("login");
     assert_eq!(dto.user_id, "@pete:matrix.example.org");
     assert_eq!(dto.device_id, "PETEDEVICE");
+    assert!(
+        !dto.replaced_leftover_store,
+        "a fresh device replaces nothing"
+    );
 
     let bodies = login_bodies(&server).await;
     assert_eq!(
@@ -2678,6 +2763,7 @@ async fn ios_keyless_leftover_of_the_returned_account_is_wiped_not_a_reset_promp
         .await
         .expect("the leftover is replaced, not a reset prompt");
     assert_eq!(dto.device_id, "PETENEW");
+    assert!(dto.replaced_leftover_store);
     assert!(!stale.exists(), "the leftover's files are gone");
     assert!(
         real_paths.account_root().exists(),

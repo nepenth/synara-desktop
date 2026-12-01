@@ -106,6 +106,10 @@ pub struct SessionLoginDto {
     pub user_id: String,
     pub device_id: String,
     pub homeserver_url: String,
+    /// This sign-in removed local data an earlier session left on the
+    /// device (not a confirmed log out's pending wipe, not a fresh device,
+    /// not a soft-logout reuse). The app tells the user once.
+    pub replaced_leftover_store: bool,
 }
 
 /// Static fail-closed login error. Fields are source constants only.
@@ -1131,7 +1135,12 @@ impl SharedCore {
                 if let Ok(target) =
                     crate::app::lifecycle::WipeTarget::resolve(&root, identity.clone())
                 {
-                    if crate::app::lifecycle::has_pending_wipe(&target) {
+                    let pending = crate::app::lifecycle::has_pending_wipe(&target)
+                        // An unreadable marker: fail this restore, destroy nothing.
+                        .map_err(|_| {
+                            restore_failed(RESTORE_FAILED_CODE, RESTORE_FAILED_DESCRIPTION)
+                        })?;
+                    if pending {
                         let _ = vault.clear(&SessionMaterialId::from_identity(&identity));
                         let _ = crate::app::lifecycle::complete_pending_wipe(
                             &target,
@@ -1433,7 +1442,10 @@ impl SharedCore {
         self.remember_session_store_root(root);
         // "Verify this device" is offered once, after a password sign-in.
         let _ = self.core.arm_device_verification_prompt(sign_in);
-        Ok(login)
+        Ok(SessionLoginDto {
+            replaced_leftover_store: sign_in_store.replaces_leftover_store(),
+            ..login
+        })
     }
 
     fn ios_login_options(device_id: Option<String>) -> LoginOptions {
@@ -1599,6 +1611,7 @@ impl SharedCore {
             user_id: identity.user_id().to_owned(),
             device_id,
             homeserver_url: identity.homeserver_url().to_owned(),
+            replaced_leftover_store: false,
         })
     }
 
