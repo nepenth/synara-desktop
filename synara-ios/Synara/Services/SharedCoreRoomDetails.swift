@@ -67,7 +67,8 @@ enum SharedCoreRoomDetails {
                     membership: $0.membership,
                     powerLevel: $0.powerLevel
                 )
-            }
+            },
+            joinRule: joinRule
         )
     }
 

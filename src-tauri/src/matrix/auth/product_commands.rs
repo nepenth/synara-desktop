@@ -7,6 +7,7 @@ use synara_core::app::media_cache::NativeMediaRetentionOwner;
 
 /// V-AUTH.3 desktop compatibility re-exports for the shared command response.
 pub use synara_core::app::auth::MatrixLoginFlowsResponse;
+pub use synara_core::core_api::MatrixResolveHomeserverResponse;
 
 /// V-AUTH.3 / SNC-P3.1 — discover login flows through the managed shared Core.
 ///
@@ -19,6 +20,17 @@ pub async fn matrix_login_flows(
     homeserver_url: String,
 ) -> Result<MatrixLoginFlowsResponse, MatrixAuthCommandError> {
     crate::bridge::auth_probes::login_flows(core.inner().as_ref(), homeserver_url).await
+}
+
+/// Resolve a typed server name or homeserver URL (`.well-known`, `/versions`,
+/// and `/login`) through the managed shared Core so the webview needs no
+/// direct homeserver HTTP access.
+#[tauri::command]
+pub async fn matrix_resolve_homeserver(
+    core: State<'_, Arc<synara_core::Core>>,
+    server_name_or_url: String,
+) -> Result<MatrixResolveHomeserverResponse, MatrixAuthCommandError> {
+    crate::bridge::auth_probes::resolve_homeserver(core.inner().as_ref(), server_name_or_url).await
 }
 
 #[allow(clippy::too_many_arguments)]

@@ -41,12 +41,25 @@ final class LinkPreviewsTests: XCTestCase {
         XCTAssertNil(LinkPreviewPolicy.previewURL(for: row(body, xPost: true)))
     }
 
-    func testTheSettingDefaultsOn() {
+    func testTheSettingDefaultsToTrustedRoomsAndMigratesLegacyBool() {
         XCTAssertEqual(RichLinkSettings.registeredDefaults[RichLinkSettings.linkPreviewsKey], true)
         let store = InMemorySettingsStore()
-        XCTAssertTrue(store.bool(for: RichLinkSettings.linkPreviewsKey))
+        XCTAssertEqual(LinkPreviewMode.resolve(from: store), .trusted)
+        // Legacy boolean opt-out migrates to .never without losing the choice.
         store.set(false, for: RichLinkSettings.linkPreviewsKey)
-        XCTAssertFalse(store.bool(for: RichLinkSettings.linkPreviewsKey))
+        XCTAssertEqual(LinkPreviewMode.resolve(from: store), .never)
+        // Explicit string mode takes precedence.
+        store.setString(LinkPreviewMode.always.rawValue, for: RichLinkSettings.linkPreviewsModeKey)
+        XCTAssertEqual(LinkPreviewMode.resolve(from: store), .always)
+
+        XCTAssertTrue(LinkPreviewPolicy.loadsAutomatically(mode: .trusted, isDirect: true, joinRule: "public"))
+        XCTAssertTrue(LinkPreviewPolicy.loadsAutomatically(mode: .trusted, isDirect: false, joinRule: "invite"))
+        XCTAssertTrue(LinkPreviewPolicy.loadsAutomatically(mode: .trusted, isDirect: false, joinRule: "private"))
+        XCTAssertFalse(LinkPreviewPolicy.loadsAutomatically(mode: .trusted, isDirect: false, joinRule: "public"))
+        XCTAssertFalse(LinkPreviewPolicy.loadsAutomatically(mode: .trusted, isDirect: false, joinRule: "knock"))
+        XCTAssertFalse(LinkPreviewPolicy.loadsAutomatically(mode: .trusted, isDirect: false, joinRule: nil))
+        XCTAssertTrue(LinkPreviewPolicy.loadsAutomatically(mode: .always, isDirect: false, joinRule: "public"))
+        XCTAssertFalse(LinkPreviewPolicy.loadsAutomatically(mode: .never, isDirect: true, joinRule: "invite"))
     }
 
     func testOnlyPublicWebLinksArePreviewed() throws {
@@ -79,6 +92,13 @@ final class LinkPreviewsTests: XCTestCase {
             "http://[fd00::1]/",
             "http://[fe80::1]/",
             "http://[ff02::1]/",
+            "http://[2001:2::1]/",
+            "http://[2001:20::1]/",
+            "http://[3fff::1]/",
+            "http://[100::1]/",
+            "http://[4000::1]/",
+            "http://[64:ff9b::10.0.0.1]/",
+            "http://[2002:7f00:1::]/",
         ] {
             XCTAssertFalse(try previewable(refused), refused)
         }

@@ -327,8 +327,8 @@ enum SettingsInventory {
                     key: RichLinkSettings.inlineGifLinksKey, was: "GIFs & Link Previews"),
             ]),
             Section(title: "Links", rows: [
-                Row(title: "Link previews", identifier: "RichLinkLinkPreviewsToggle",
-                    key: RichLinkSettings.linkPreviewsKey, was: "GIFs & Link Previews"),
+                Row(title: "Link previews", identifier: "RichLinkLinkPreviewsPicker",
+                    key: RichLinkSettings.linkPreviewsModeKey, was: "GIFs & Link Previews"),
                 Row(title: "Show X posts", identifier: "RichLinkXPostsToggle", key: RichLinkSettings.xEmbedsKey,
                     was: "GIFs & Link Previews"),
                 Row(title: "Shorten long links", identifier: "RichLinkShortenLinksToggle",

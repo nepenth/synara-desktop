@@ -138,14 +138,14 @@ test('modernization opt-in settings default off', () => {
   assert.equal(defaultSettings.desktopDiagnosticsOverlay, false);
 });
 
-test('GIF search, inline GIF links and X posts default on', () => {
+test('GIF search, inline GIF links and X posts default on; link previews default to trusted rooms', () => {
   const store = createLocalStorageSettingsStore(createMemoryStorage());
 
   assert.equal(defaultSettings.gifSearchEnabled, true);
   assert.equal(defaultSettings.inlineGifLinks, true);
   assert.equal(defaultSettings.xEmbeds, true);
-  assert.equal(defaultSettings.linkPreviews, true);
-  assert.equal(store.getSettings().linkPreviews, true);
+  assert.equal(defaultSettings.linkPreviews, 'trusted');
+  assert.equal(store.getSettings().linkPreviews, 'trusted');
   assert.equal(store.getSettings().gifSearchEnabled, true);
   assert.equal(store.getSettings().xEmbeds, true);
 });
@@ -159,16 +159,16 @@ test('settings saved before 2.5 turn GIFs and X posts on once; later choices sta
   assert.equal(migrated.gifSearchEnabled, true);
   assert.equal(migrated.inlineGifLinks, true);
   assert.equal(migrated.xEmbeds, true);
-  assert.equal(migrated.linkPreviews, true);
+  assert.equal(migrated.linkPreviews, 'trusted');
 
   // Turning one off afterwards is a choice and survives the next read.
   store.setSharedSettings({ ...migrated, xEmbeds: false });
-  assert.equal(storage.getObject('settings')?.previewDefaultsVersion, 3);
+  assert.equal(storage.getObject('settings')?.previewDefaultsVersion, 4);
   assert.equal(store.getSharedSettings().xEmbeds, false);
   assert.equal(store.getSharedSettings().gifSearchEnabled, true);
 });
 
-test('settings saved by 2.5 to 2.7 turn link previews on once and keep GIF and X choices', () => {
+test('settings saved by 2.5 to 2.7 enable trusted-room link previews once and keep GIF and X choices', () => {
   const storage = createMemoryStorage({
     settings: JSON.stringify({
       gifSearchEnabled: false,
@@ -180,14 +180,36 @@ test('settings saved by 2.5 to 2.7 turn link previews on once and keep GIF and X
   });
   const store = createLocalStorageSettingsStore(storage);
   const migrated = store.getSharedSettings();
-  assert.equal(migrated.linkPreviews, true);
+  assert.equal(migrated.linkPreviews, 'trusted');
   assert.equal(migrated.gifSearchEnabled, false);
   assert.equal(migrated.inlineGifLinks, false);
   assert.equal(migrated.xEmbeds, false);
 
-  store.setSharedSettings({ ...migrated, linkPreviews: false });
-  assert.equal(storage.getObject('settings')?.previewDefaultsVersion, 3);
-  assert.equal(store.getSharedSettings().linkPreviews, false);
+  store.setSharedSettings({ ...migrated, linkPreviews: 'never' });
+  assert.equal(storage.getObject('settings')?.previewDefaultsVersion, 4);
+  assert.equal(store.getSharedSettings().linkPreviews, 'never');
+});
+
+test('v3 boolean linkPreviews migrates true to trusted and preserves false as never', () => {
+  const optedOut = createLocalStorageSettingsStore(
+    createMemoryStorage({
+      settings: JSON.stringify({
+        linkPreviews: false,
+        previewDefaultsVersion: 3,
+      }),
+    })
+  ).getSharedSettings();
+  assert.equal(optedOut.linkPreviews, 'never');
+
+  const defaultOn = createLocalStorageSettingsStore(
+    createMemoryStorage({
+      settings: JSON.stringify({
+        linkPreviews: true,
+        previewDefaultsVersion: 3,
+      }),
+    })
+  ).getSharedSettings();
+  assert.equal(defaultOn.linkPreviews, 'trusted');
 });
 
 test('settings written by a newer version are left alone after a downgrade', () => {
@@ -196,15 +218,15 @@ test('settings written by a newer version are left alone after a downgrade', () 
       gifSearchEnabled: false,
       inlineGifLinks: false,
       xEmbeds: false,
-      linkPreviews: false,
-      previewDefaultsVersion: 4,
+      linkPreviews: 'never',
+      previewDefaultsVersion: 5,
     }),
   });
   const settings = createLocalStorageSettingsStore(storage).getSharedSettings();
-  assert.equal(settings.linkPreviews, false);
+  assert.equal(settings.linkPreviews, 'never');
   assert.equal(settings.gifSearchEnabled, false);
   assert.equal(settings.xEmbeds, false);
-  assert.equal(settings.previewDefaultsVersion, 4);
+  assert.equal(settings.previewDefaultsVersion, 5);
 });
 
 test('shared settings defaults exclude desktop shortcut settings', () => {

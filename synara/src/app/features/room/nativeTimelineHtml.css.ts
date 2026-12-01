@@ -1107,6 +1107,30 @@ export const UnfurlThumb = style({
   background: color.Surface.ContainerHover,
 });
 
+export const UnfurlRevealButton = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: config.space.S100,
+  marginTop: config.space.S200,
+  padding: `${config.space.S100} ${config.space.S200}`,
+  border: `1px solid ${color.Surface.ContainerLine}`,
+  borderRadius: config.radii.R300,
+  background: color.Surface.Container,
+  color: color.Surface.OnContainer,
+  font: 'inherit',
+  fontSize: config.fontSize.T200,
+  cursor: 'pointer',
+  selectors: {
+    '&:hover': {
+      background: color.Surface.ContainerHover,
+    },
+    '&:focus-visible': {
+      outline: `2px solid ${color.Primary.Main}`,
+      outlineOffset: '2px',
+    },
+  },
+});
+
 /** A GIF link played in place of its text (see `NativeInlineGif`). */
 export const InlineGif = style({
   display: 'block',

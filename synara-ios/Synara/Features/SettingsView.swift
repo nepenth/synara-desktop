@@ -1672,7 +1672,7 @@ private struct RichLinkSettingsView: View {
     @State private var inlineGifLinks = true
     @State private var gifSearch = true
     @State private var xEmbeds = true
-    @State private var linkPreviews = true
+    @State private var linkPreviewMode = LinkPreviewMode.defaultMode
     @State private var shortenLinks = true
     @State private var didLoad = false
     /// Builds without a Klipy key (local, dev and CI test builds) cannot search.
@@ -1713,16 +1713,25 @@ private struct RichLinkSettingsView: View {
             }
 
             Section {
-                Toggle("Link previews", isOn: $linkPreviews)
-                    .accessibilityIdentifier("RichLinkLinkPreviewsToggle")
-                    .onChange(of: linkPreviews) { value in
-                        guard didLoad else { return }
-                        environment.settings.set(value, for: RichLinkSettings.linkPreviewsKey)
+                Picker("Link previews", selection: $linkPreviewMode) {
+                    ForEach(LinkPreviewMode.allCases) { mode in
+                        Text(mode.title)
+                            .tag(mode)
+                            .accessibilityIdentifier("RichLinkLinkPreviews-\(mode.rawValue)")
                     }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+                .accessibilityIdentifier("RichLinkLinkPreviewsPicker")
+                .onChange(of: linkPreviewMode) { value in
+                    guard didLoad else { return }
+                    environment.settings.setString(value.rawValue, for: RichLinkSettings.linkPreviewsModeKey)
+                    environment.settings.set(value != .never, for: RichLinkSettings.linkPreviewsKey)
+                }
             } header: {
                 Text("Links")
             } footer: {
-                Text("Synara fetches the page from this device to show its title and image; the site can see your IP address.")
+                Text(linkPreviewMode.detail)
             }
 
             Section {
@@ -1754,7 +1763,7 @@ private struct RichLinkSettingsView: View {
             inlineGifLinks = environment.settings.bool(for: RichLinkSettings.inlineGifLinksKey)
             gifSearch = environment.settings.bool(for: RichLinkSettings.gifSearchKey)
             xEmbeds = environment.settings.bool(for: RichLinkSettings.xEmbedsKey)
-            linkPreviews = environment.settings.bool(for: RichLinkSettings.linkPreviewsKey)
+            linkPreviewMode = LinkPreviewMode.resolve(from: environment.settings)
             shortenLinks = environment.settings.bool(for: SynaraShortLinks.settingKey)
             DispatchQueue.main.async {
                 didLoad = true

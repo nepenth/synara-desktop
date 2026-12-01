@@ -96,6 +96,7 @@
     "allow-matrix-store-recovery-prepare",
     "allow-matrix-store-recovery-confirm",
     "allow-matrix-login-flows",
+    "allow-matrix-resolve-homeserver",
     "allow-matrix-password-reset-request-email-token",
     "allow-matrix-password-reset-complete",
     "allow-matrix-register-flows",

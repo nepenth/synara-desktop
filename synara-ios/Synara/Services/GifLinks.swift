@@ -79,15 +79,64 @@ enum GifCommand {
     }
 }
 
-/// The rich-link settings on Settings › Media & links, as on desktop. All four
-/// default on; each one controls whether this device contacts a third party.
+/// Controls when Synara fetches link previews from this device.
+/// Defaults to `trusted` (automatic in DMs and invite-only rooms; tap to load
+/// in public, knock, restricted, or unknown-join-rule rooms).
+enum LinkPreviewMode: String, CaseIterable, Identifiable, Sendable {
+    case trusted
+    case always
+    case never
+
+    static let defaultMode: LinkPreviewMode = .trusted
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .trusted:
+            return String(localized: "Trusted rooms")
+        case .always:
+            return String(localized: "Always")
+        case .never:
+            return String(localized: "Off")
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .trusted:
+            return String(localized: "Load previews automatically in direct messages and invite-only rooms. In other rooms, tap Show preview on a link. The site can see your IP address.")
+        case .always:
+            return String(localized: "Synara fetches the page from this device to show its title and image in every room; the site can see your IP address.")
+        case .never:
+            return String(localized: "Never fetch link previews from this device.")
+        }
+    }
+
+    static func resolve(_ rawValue: String?, legacyEnabled: Bool = true) -> LinkPreviewMode {
+        if let rawValue, let parsed = LinkPreviewMode(rawValue: rawValue) {
+            return parsed
+        }
+        return legacyEnabled ? defaultMode : .never
+    }
+
+    static func resolve(from settings: SettingsStoring) -> LinkPreviewMode {
+        resolve(
+            settings.string(for: RichLinkSettings.linkPreviewsModeKey),
+            legacyEnabled: settings.bool(for: RichLinkSettings.linkPreviewsKey)
+        )
+    }
+}
+
+/// The rich-link settings on Settings › Media & links, as on desktop.
 enum RichLinkSettings {
     static let inlineGifLinksKey = "synara.settings.inlineGifLinks"
     static let gifSearchKey = "synara.settings.gifSearch"
     static let xEmbedsKey = "synara.settings.xEmbeds"
-    /// Desktop `linkPreviews`: a title and image card for a message's first
-    /// link, fetched from this device.
+    /// Legacy boolean key preserved for migration from pre-3.7 installs.
     static let linkPreviewsKey = "synara.settings.linkPreviews"
+    /// Desktop `linkPreviews` 3-way mode (`trusted`, `always`, `never`).
+    static let linkPreviewsModeKey = "synara.settings.linkPreviewsMode"
 
     static var registeredDefaults: [String: Bool] {
         [

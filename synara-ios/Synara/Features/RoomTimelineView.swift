@@ -656,6 +656,7 @@ struct RoomTimelineView: View {
     @State private var forwardTarget: TimelineItem?
     @State private var reactionsTarget: TimelineReactionsSheetTarget?
     @State private var threadDisplay: ThreadDisplayMode = ThreadDisplayMode.defaultMode
+    @State private var roomJoinRule: String? = nil
     @State private var expandedThreadRoots: Set<String> = []
     @State private var threadSheet: ThreadSheetTarget?
     @State private var eventRouteNotice: String?
@@ -1050,6 +1051,7 @@ struct RoomTimelineView: View {
             applyOutgoingQueueToTimeline()
             _ = await initialCryptoStatus
             await ownAvatarLoad
+            roomJoinRule = await environment.roomManagement.roomDetails(roomID: roomID)?.joinRule
             let openedStatus = await loadCryptoStatus()
             guard !Task.isCancelled, expectedTimelineTaskID == timelineTaskID else { return }
             // A verified session without undecryptable rows has nothing to
@@ -1366,7 +1368,11 @@ struct RoomTimelineView: View {
                                     onAgentQuestionAnswer: { answer in
                                         await answerAgentQuestion(answer, sourceEventID: item.eventID)
                                     },
-                                    ownQuestionReply: questionReplies[item.eventID]
+                                    ownQuestionReply: questionReplies[item.eventID],
+                                    isTrustedLinkPreviewRoom: LinkPreviewPolicy.isTrustedRoom(
+                                        isDirect: roomSummary?.kind == .directMessage,
+                                        joinRule: roomJoinRule
+                                    )
                                 )
                                 .id(item.eventID)
                                 .onAppear {
@@ -1725,7 +1731,11 @@ struct RoomTimelineView: View {
                 onAgentQuestionAnswer: { answer in
                     await answerAgentQuestion(answer, sourceEventID: eventRow.item.eventID)
                 },
-                ownQuestionReply: eventRow.ownQuestionReply
+                ownQuestionReply: eventRow.ownQuestionReply,
+                isTrustedLinkPreviewRoom: LinkPreviewPolicy.isTrustedRoom(
+                    isDirect: roomSummary?.kind == .directMessage,
+                    joinRule: roomJoinRule
+                )
             )
             .padding(.horizontal, timelineHorizontalPadding)
             .padding(.bottom, SynaraSpacing.xSmall)
@@ -7976,6 +7986,8 @@ private struct TimelineRow: View {
     var onAgentQuestionAnswer: ((SynaraAgentQuestionAnswer) async -> Bool)? = nil
     /// This account's latest loaded reply to this row's question card.
     var ownQuestionReply: String? = nil
+    /// Whether this room is trusted for automatic link previews (DM or invite-only).
+    var isTrustedLinkPreviewRoom: Bool = false
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.appEnvironment) private var environment
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
@@ -8354,7 +8366,11 @@ private struct TimelineRow: View {
             if let xPostLink {
                 XPostEmbedView(url: xPostLink)
             } else if let linkPreviewURL {
-                LinkPreviewEmbedView(url: linkPreviewURL)
+                let mode = LinkPreviewMode.resolve(from: environment.settings)
+                LinkPreviewEmbedView(
+                    url: linkPreviewURL,
+                    automatic: mode == .always || (mode == .trusted && isTrustedLinkPreviewRoom)
+                )
             }
 
             if item.reactions.isEmpty == false {
@@ -8592,7 +8608,7 @@ private struct TimelineRow: View {
         return LinkPreviewPolicy.previewURL(for: LinkPreviewPolicy.Row(
             body: body,
             html: html,
-            isEnabled: environment.settings.bool(for: RichLinkSettings.linkPreviewsKey),
+            isEnabled: LinkPreviewMode.resolve(from: environment.settings) != .never,
             isAgentApproval: item.isAgentApproval,
             hasInlineGif: inlineGif != nil,
             hasXPost: xPostLink != nil

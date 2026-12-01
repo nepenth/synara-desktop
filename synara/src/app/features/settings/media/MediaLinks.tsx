@@ -1,11 +1,11 @@
 import React from 'react';
-import { Switch } from 'folds';
+import { Box, Button, Icon, Icons, Switch, Text } from 'folds';
 import { useTranslation } from 'react-i18next';
 import { SequenceCard } from '../../../components/sequence-card';
 import { useSetting } from '../../../state/hooks/settings';
-import { settingsAtom } from '../../../state/settings';
+import { LINK_PREVIEWS_MODES, settingsAtom, type LinkPreviewsMode } from '../../../state/settings';
 import { SettingTile } from '../../../components/setting-tile';
-import { SequenceCardStyle } from '../styles.css';
+import { SequenceCardStyle, SettingsQuietControl } from '../styles.css';
 import { useClientConfig } from '../../../hooks/useClientConfig';
 import { gifPickerEnabled } from '../../../utils/gifProvider';
 import { SettingsPage, SettingsSection } from '../../../components/settings-layout';
@@ -73,6 +73,12 @@ function Gifs() {
   );
 }
 
+const LINK_PREVIEWS_LABELS: Record<LinkPreviewsMode, string> = {
+  trusted: 'Trusted rooms',
+  always: 'Always',
+  never: 'Off',
+};
+
 function Links() {
   const { t } = useTranslation();
   const [linkPreviews, setLinkPreviews] = useSetting(settingsAtom, 'linkPreviews');
@@ -86,9 +92,34 @@ function Links() {
           title={t('modernization.settings.link_previews.title', 'Link previews')}
           description={t(
             'modernization.settings.link_previews.description',
-            'When a message has a link, Synara fetches the page from this device to show a preview. The site can see your IP address.'
+            'Load previews automatically in direct messages and invite-only rooms, or everywhere. In other rooms, choose Show preview on a link. The site can see your IP address.'
           )}
-          after={<Switch variant="Primary" value={linkPreviews} onChange={setLinkPreviews} />}
+          after={
+            <Box gap="100" role="group" aria-label="Link previews">
+              {LINK_PREVIEWS_MODES.map((mode) => (
+                <Button
+                  key={mode}
+                  className={SettingsQuietControl}
+                  size="300"
+                  radii="300"
+                  variant="Secondary"
+                  fill={linkPreviews === mode ? 'Soft' : 'None'}
+                  aria-pressed={linkPreviews === mode}
+                  before={
+                    <Icon
+                      size="100"
+                      src={Icons.Check}
+                      aria-hidden
+                      style={{ visibility: linkPreviews === mode ? 'visible' : 'hidden' }}
+                    />
+                  }
+                  onClick={() => setLinkPreviews(mode)}
+                >
+                  <Text size="B300">{LINK_PREVIEWS_LABELS[mode]}</Text>
+                </Button>
+              ))}
+            </Box>
+          }
         />
       </SequenceCard>
       <SequenceCard className={SequenceCardStyle} variant="SurfaceVariant" direction="Column">

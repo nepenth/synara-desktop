@@ -1,9 +1,33 @@
 import { findMessageLinks } from '../../utils/messageLinks';
 import type { DesktopInvokeResult } from '../../utils/desktop';
+import type { LinkPreviewsMode } from '../../state/settings';
 import { hasForbiddenWireFields, isObject } from '../matrix-dto/parseUtil';
 import { projectNativeFormattedBody } from './nativeTimelinePresentationProjection';
 
 export const COMPOSER_UNFURL_DEBOUNCE_MS = 400;
+
+/**
+ * A room where link previews may load automatically under the default
+ * "Trusted rooms" setting: direct messages and invite-only rooms. Public,
+ * knock, restricted, and unknown-join-rule rooms require an explicit click
+ * so an untrusted room member cannot harvest readers' IPs on sight.
+ */
+export const isTrustedLinkPreviewRoom = (room: {
+  isDirect?: boolean;
+  joinRule?: string | null;
+}): boolean => room.isDirect === true || room.joinRule === 'invite' || room.joinRule === 'private';
+
+export const linkPreviewsEnabled = (mode: LinkPreviewsMode | boolean): boolean =>
+  mode === true || (mode !== false && mode !== 'never');
+
+export const linkPreviewsLoadAutomatically = (
+  mode: LinkPreviewsMode | boolean,
+  room: { isDirect?: boolean; joinRule?: string | null }
+): boolean => {
+  if (mode === 'always') return true;
+  if (mode === 'never' || mode === false) return false;
+  return isTrustedLinkPreviewRoom(room);
+};
 
 const ATTACHMENT_MESSAGE_TYPES = new Set(['image', 'file', 'audio', 'video']);
 const HANDLE_PATTERN = /^[0-9a-f]{64}$/i;

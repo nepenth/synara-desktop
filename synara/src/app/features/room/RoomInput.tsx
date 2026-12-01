@@ -178,6 +178,7 @@ import {
 import {
   COMPOSER_UNFURL_DEBOUNCE_MS,
   fetchDeviceLinkPreview,
+  linkPreviewsEnabled,
   trailingComposerPreviewUrl,
   type NativeLinkPreview,
 } from './nativeLinkUnfurl';
@@ -868,7 +869,8 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
         setComposerPreview(null);
         return undefined;
       }
-      if (composerPreviewUrl === composerPreviewDismissed || !linkPreviews) {
+      const previewsAllowed = linkPreviewsEnabled(linkPreviews);
+      if (composerPreviewUrl === composerPreviewDismissed || !previewsAllowed) {
         if (composerPreviewUrl !== composerPreviewDismissed) {
           setComposerPreview(null);
         }
@@ -878,7 +880,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
       let cancelled = false;
       void fetchDeviceLinkPreview({
         url: composerPreviewUrl,
-        enabled: linkPreviews,
+        enabled: previewsAllowed,
         desktopAvailable: isSynaraDesktop(),
         invoke: invokeDesktopWithAvailability,
       }).then((preview) => {

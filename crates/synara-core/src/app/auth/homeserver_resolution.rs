@@ -27,6 +27,8 @@ const MAX_INPUT_CHARS: usize = 2048;
 pub struct ResolvedHomeserver {
     /// Client-API base URL to sign in against (no trailing slash).
     pub homeserver_url: String,
+    /// Matrix client-server spec versions advertised by `/versions`.
+    pub spec_versions: Vec<String>,
     /// Login flows the resolved homeserver advertises.
     pub login_flows: Vec<LoginFlow>,
     /// The SDK would select native simplified sliding sync (MSC4186).
@@ -64,18 +66,22 @@ async fn resolve(input: &str, user_agent: &str) -> Result<ResolvedHomeserver, Au
     .map_err(map_build_error)?;
     let homeserver_url = normalize_homeserver_url(client.homeserver().as_str())?.into_string();
     // A well-known target has not been checked yet; `/versions` validates it
-    // and carries the sliding-sync verdict for both paths.
-    let supported =
-        client
-            .supported_versions()
-            .await
-            .map_err(|_| AuthError::HomeserverUnavailable {
-                diagnostic_id: "p3.1-resolve-versions-unavailable",
-            })?;
-    let native_sliding_sync = crate::app::sync::supports_native_sliding_sync(&supported);
+    // and carries both the spec versions and the sliding-sync verdict.
+    let versions_response = client
+        .fetch_server_versions(Some(matrix_sdk::config::RequestConfig::new().skip_auth()))
+        .await
+        .map_err(|_| AuthError::HomeserverUnavailable {
+            diagnostic_id: "p3.1-resolve-versions-unavailable",
+        })?;
+    let native_sliding_sync = crate::app::sync::server_supports_sliding_sync(
+        &versions_response.versions,
+        &versions_response.unstable_features,
+    );
+    let spec_versions = versions_response.versions;
     let login_flows = login_flows(&client).await?;
     Ok(ResolvedHomeserver {
         homeserver_url,
+        spec_versions,
         login_flows,
         native_sliding_sync,
     })

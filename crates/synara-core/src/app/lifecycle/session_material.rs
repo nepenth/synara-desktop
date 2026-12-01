@@ -14,6 +14,7 @@ use std::fmt;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
+use zeroize::Zeroize;
 
 use crate::app::store::AccountIdentity;
 
@@ -131,15 +132,15 @@ impl SessionMaterial {
         self.blob.is_empty()
     }
 
-    /// Privacy-safe metadata decoded from a sealed v1 envelope (no tokens).
+    /// privacy-safe metadata decoded from a sealed v1 envelope (no tokens).
     pub fn public_meta(&self) -> Result<SessionMaterialMeta, LifecycleError> {
-        let env = decode_envelope_v1(&self.blob)?;
+        let mut env = decode_envelope_v1(&self.blob)?;
         Ok(SessionMaterialMeta {
             format_version: env.v,
-            kind: env.kind,
-            user_id: env.user_id,
-            device_id: env.device_id,
-            homeserver_url: env.homeserver_url,
+            kind: std::mem::take(&mut env.kind),
+            user_id: std::mem::take(&mut env.user_id),
+            device_id: std::mem::take(&mut env.device_id),
+            homeserver_url: std::mem::take(&mut env.homeserver_url),
             has_refresh_token: env.refresh_token.is_some(),
         })
     }
@@ -149,7 +150,7 @@ impl SessionMaterial {
     /// Used for refresh rotation overwrite and (later) P3.6 restore assembly.
     /// Does **not** call SDK `restore_session`.
     pub fn decode_host_secrets(&self) -> Result<HostMatrixSessionSecrets, LifecycleError> {
-        let env = decode_envelope_v1(&self.blob)?;
+        let mut env = decode_envelope_v1(&self.blob)?;
         if env.kind != SESSION_KIND_MATRIX {
             return Err(LifecycleError::Vault {
                 diagnostic_id: "p3.5-session-kind-unsupported",
@@ -157,11 +158,11 @@ impl SessionMaterial {
             });
         }
         Ok(HostMatrixSessionSecrets {
-            user_id: env.user_id,
-            device_id: env.device_id,
-            homeserver_url: env.homeserver_url,
-            access_token: env.access_token,
-            refresh_token: env.refresh_token,
+            user_id: std::mem::take(&mut env.user_id),
+            device_id: std::mem::take(&mut env.device_id),
+            homeserver_url: std::mem::take(&mut env.homeserver_url),
+            access_token: std::mem::take(&mut env.access_token),
+            refresh_token: env.refresh_token.take(),
         })
     }
 }
@@ -174,12 +175,7 @@ impl fmt::Debug for SessionMaterial {
 
 impl Drop for SessionMaterial {
     fn drop(&mut self) {
-        for b in &mut self.blob {
-            unsafe {
-                std::ptr::write_volatile(b, 0);
-            }
-        }
-        self.blob.clear();
+        self.blob.zeroize();
     }
 }
 
@@ -228,9 +224,9 @@ impl fmt::Debug for HostMatrixSessionSecrets {
 
 impl Drop for HostMatrixSessionSecrets {
     fn drop(&mut self) {
-        zeroize_string(&mut self.access_token);
+        self.access_token.zeroize();
         if let Some(ref mut rt) = self.refresh_token {
-            zeroize_string(rt);
+            rt.zeroize();
         }
     }
 }
@@ -246,6 +242,15 @@ struct SessionEnvelopeV1 {
     access_token: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     refresh_token: Option<String>,
+}
+
+impl Drop for SessionEnvelopeV1 {
+    fn drop(&mut self) {
+        self.access_token.zeroize();
+        if let Some(ref mut rt) = self.refresh_token {
+            rt.zeroize();
+        }
+    }
 }
 
 fn decode_envelope_v1(blob: &[u8]) -> Result<SessionEnvelopeV1, LifecycleError> {
@@ -267,18 +272,6 @@ fn decode_envelope_v1(blob: &[u8]) -> Result<SessionEnvelopeV1, LifecycleError> 
         });
     }
     Ok(env)
-}
-
-fn zeroize_string(s: &mut String) {
-    // Overwrite then clear so Drop of the String does not leave plaintext.
-    // SAFETY: we only write zeros into the existing UTF-8 buffer, then clear.
-    unsafe {
-        let bytes = s.as_bytes_mut();
-        for b in bytes.iter_mut() {
-            std::ptr::write_volatile(b, 0);
-        }
-    }
-    s.clear();
 }
 
 /// Read/write/clear session credentials by account identity.

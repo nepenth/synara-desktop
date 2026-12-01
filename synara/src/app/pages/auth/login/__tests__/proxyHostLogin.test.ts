@@ -63,18 +63,18 @@ test('a Matrix ID on the chosen server uses its base URL without discovery', () 
 
 test('a Matrix ID whose server is unreachable signs in through the chosen proxy', async () => {
   const requested: string[] = [];
-  const unreachable: typeof fetch = async (input) => {
-    requested.push(String(input));
+  const unreachable = async (server: string) => {
+    requested.push(server);
     throw new TypeError('connect ETIMEDOUT');
   };
   const resolved = mxIdLoginBaseUrl(openConfig, SERVER_NAME, PROXY, PROXY_BASE_URL, unreachable);
   assert.equal(typeof resolved, 'function');
   assert.equal(await (resolved as () => Promise<string>)(), PROXY_BASE_URL);
-  assert.ok(requested.some((url) => url.startsWith(`https://${SERVER_NAME}/`)));
+  assert.deepEqual(requested, [SERVER_NAME]);
 });
 
 test('a Matrix ID never falls back to the default server the user did not pick', async () => {
-  const unreachable: typeof fetch = async () => {
+  const unreachable = async () => {
     throw new TypeError('connect ETIMEDOUT');
   };
   const resolved = mxIdLoginBaseUrl(
@@ -88,18 +88,9 @@ test('a Matrix ID never falls back to the default server the user did not pick',
 });
 
 test('a Matrix ID on a reachable other server still signs in there', async () => {
-  const reachable: typeof fetch = async (input) => {
-    const url = String(input);
-    if (url === 'https://example.org/.well-known/matrix/client') {
-      return new Response(
-        JSON.stringify({ 'm.homeserver': { base_url: 'https://matrix-client.example.org' } }),
-        { status: 200 }
-      );
-    }
-    if (url === 'https://matrix-client.example.org/_matrix/client/versions') {
-      return new Response(JSON.stringify({ versions: ['v1.11'] }), { status: 200 });
-    }
-    return new Response(null, { status: 404 });
+  const reachable = async (server: string) => {
+    assert.equal(server, 'example.org');
+    return 'https://matrix-client.example.org';
   };
   const resolved = mxIdLoginBaseUrl(openConfig, 'example.org', PROXY, PROXY_BASE_URL, reachable);
   assert.equal(await (resolved as () => Promise<string>)(), 'https://matrix-client.example.org');

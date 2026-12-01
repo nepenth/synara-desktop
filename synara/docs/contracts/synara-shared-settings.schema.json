@@ -117,7 +117,9 @@
     "gifOnboardingDismissed": { "type": "boolean" },
     "inlineGifLinks": { "type": "boolean" },
     "xEmbeds": { "type": "boolean" },
-    "linkPreviews": { "type": "boolean" },
+    "linkPreviews": {
+      "anyOf": [{ "type": "boolean" }, { "type": "string", "enum": ["trusted", "always", "never"] }]
+    },
     "syncDrafts": { "type": "boolean" },
     "shortenLinks": { "type": "boolean" },
     "previewDefaultsVersion": { "type": "number" },

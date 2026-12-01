@@ -8,7 +8,7 @@ import 'folds/dist/style.css';
 import '../../src/index.css';
 import { darkTheme } from '../../src/colors.css';
 import { ClientRoot } from '../../src/app/pages/client/ClientRoot';
-import { SpecVersionsLoader } from '../../src/app/components/SpecVersionsLoader';
+import { useAuthServerResolution } from '../../src/app/pages/auth/authServerResolution';
 import { setSessionBootstrapResult } from '../../src/app/state/sessionBootstrap';
 import type { NativeReadiness } from '../../src/app/native/nativeWire';
 
@@ -19,9 +19,11 @@ export function mountSyncRecovery() {
   let restores = 0;
   let roomReads = 0;
   let logouts = 0;
+  let resolveAttempts = 0;
   const queryClient = new QueryClient();
   let updateControls: () => void = () => undefined;
   let finishRecovery: ((success: boolean, connected?: boolean) => void) | undefined;
+  let releaseResolve: (() => void) | undefined;
   const identity = {
     userId: '@fixture:example.invalid',
     deviceId: 'FIXTURE',
@@ -80,6 +82,32 @@ export function mountSyncRecovery() {
           updateControls();
           return { status: 'logged_out' };
         }
+        if (command === 'matrix_resolve_homeserver') {
+          resolveAttempts += 1;
+          const attempt = resolveAttempts;
+          updateControls();
+          if (attempt === 1) {
+            await new Promise<void>((resolve) => {
+              releaseResolve = () => {
+                releaseResolve = undefined;
+                resolve();
+                updateControls();
+              };
+              updateControls();
+            });
+            throw {
+              code: 'InvalidServer',
+              message: 'The Matrix homeserver is unavailable.',
+              diagnosticId: 'snc-p3-1-login-flows-homeserver-unavailable',
+            };
+          }
+          return {
+            homeserverUrl: identity.homeserverUrl,
+            specVersions: ['v1.11'],
+            loginFlows: { flows: [{ kind: 'password', matrixType: 'm.login.password' }] },
+            nativeSlidingSync: true,
+          };
+        }
         // Diagnostic logging is part of the normal failed IPC route.
         if (command === 'desktop_append_log') return true;
         throw new Error(`Unexpected fixture command: ${command}`);
@@ -101,19 +129,28 @@ export function mountSyncRecovery() {
     return <p>Native client ready</p>;
   }
 
+  function PreLoginResolveFixture() {
+    const [status, retry] = useAuthServerResolution('example.invalid');
+    return (
+      <div>
+        <output data-testid="pre-login-resolve-count">{resolveAttempts}</output>
+        <button disabled={!releaseResolve} onClick={() => releaseResolve?.()}>
+          Release pre-login check
+        </button>
+        {status.pending ? <p>Checking login server</p> : null}
+        {status.error ? <button onClick={retry}>Retry login server check</button> : null}
+        {status.ready && status.resolved ? (
+          <p>Login server validated: {status.resolved.specVersions.versions.join(',')}</p>
+        ) : null}
+      </div>
+    );
+  }
+
   function RecoveryFixture() {
     const [, update] = useState(0);
     updateControls = () => update((value) => value + 1);
     if (query.has('pre-login-versions')) {
-      return (
-        <SpecVersionsLoader
-          baseUrl={identity.homeserverUrl}
-          fallback={() => <p>Checking login server</p>}
-          error={(_error, retry) => <button onClick={retry}>Retry login server check</button>}
-        >
-          {(versions) => <p>Login server validated: {versions.versions.join(',')}</p>}
-        </SpecVersionsLoader>
-      );
+      return <PreLoginResolveFixture />;
     }
     return (
       // Production renders ClientRoot inside QueryClientProvider (App.tsx).

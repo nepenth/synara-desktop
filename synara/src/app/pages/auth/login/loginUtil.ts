@@ -13,7 +13,7 @@ import {
   clientAllowedServer,
   clientDefaultServer,
 } from '../../../hooks/useClientConfig';
-import { autoDiscovery, specVersions } from '../../../cs-api';
+import { resolveHomeserverNative } from './nativeLoginFlows';
 import {
   deleteAfterLoginRedirectPath,
   getAfterLoginRedirectPath,
@@ -36,30 +36,23 @@ export enum GetBaseUrlError {
   NotAllow = 'NotAllow',
   NotFound = 'NotFound',
 }
+export type ResolveHomeserverUrl = (serverNameOrUrl: string) => Promise<string>;
+
+const defaultResolveHomeserverUrl: ResolveHomeserverUrl = async (serverNameOrUrl) =>
+  (await resolveHomeserverNative(serverNameOrUrl)).homeserverUrl;
+
 export const factoryGetBaseUrl = (
   clientConfig: ClientConfig,
   server: string,
-  request: typeof fetch = fetch
+  resolveUrl: ResolveHomeserverUrl = defaultResolveHomeserverUrl
 ) => {
   const getBaseUrl = async (): Promise<string> => {
     if (!clientAllowedServer(clientConfig, server)) {
       throw new Error(GetBaseUrlError.NotAllow);
     }
 
-    const discovery = await autoDiscovery(request, server).catch(() => undefined);
-
-    let mxIdBaseUrl: string | undefined;
-    const [, discoveryInfo] = discovery ?? [];
-
-    if (discoveryInfo) {
-      mxIdBaseUrl = discoveryInfo['m.homeserver'].base_url;
-    }
-
+    const mxIdBaseUrl = await resolveUrl(server).catch(() => undefined);
     if (!mxIdBaseUrl) {
-      throw new Error(GetBaseUrlError.NotFound);
-    }
-    const versions = await specVersions(request, mxIdBaseUrl).catch(() => undefined);
-    if (!versions) {
       throw new Error(GetBaseUrlError.NotFound);
     }
     return mxIdBaseUrl;
@@ -70,10 +63,22 @@ export const factoryGetBaseUrl = (
 /** Discovery for a typed Matrix ID's server gives up after this long. */
 export const MXID_DISCOVERY_TIMEOUT_MS = 8000;
 
-const fetchWithTimeout =
-  (request: typeof fetch, timeoutMs: number): typeof fetch =>
-  (input, init) =>
-    request(input, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+const resolveWithTimeout =
+  (resolveUrl: ResolveHomeserverUrl, timeoutMs: number): ResolveHomeserverUrl =>
+  (server) =>
+    new Promise<string>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(GetBaseUrlError.NotFound)), timeoutMs);
+      resolveUrl(server).then(
+        (value) => {
+          clearTimeout(timer);
+          resolve(value);
+        },
+        (error) => {
+          clearTimeout(timer);
+          reject(error);
+        }
+      );
+    });
 
 /**
  * Where a password login with a typed Matrix ID is sent.
@@ -93,13 +98,13 @@ export const mxIdLoginBaseUrl = (
   mxIdServer: string,
   chosenServer: string,
   chosenBaseUrl: string,
-  request: typeof fetch = fetch
+  resolveUrl: ResolveHomeserverUrl = defaultResolveHomeserverUrl
 ): string | (() => Promise<string>) => {
   if (mxIdServer.toLowerCase() === chosenServer.toLowerCase()) return chosenBaseUrl;
   const discover = factoryGetBaseUrl(
     clientConfig,
     mxIdServer,
-    fetchWithTimeout(request, MXID_DISCOVERY_TIMEOUT_MS)
+    resolveWithTimeout(resolveUrl, MXID_DISCOVERY_TIMEOUT_MS)
   );
   return async () => {
     try {

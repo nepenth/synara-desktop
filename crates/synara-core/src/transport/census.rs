@@ -109,6 +109,7 @@ pub const REACT_MATRIX_COMMAND_CENSUS: &[&str] = &[
     "matrix_register",
     "matrix_register_flows",
     "matrix_register_request_email_token",
+    "matrix_resolve_homeserver",
     "matrix_restore_session",
     "matrix_restricted_join_reparent",
     "matrix_room_alias_check",

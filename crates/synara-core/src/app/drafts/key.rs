@@ -34,7 +34,7 @@ use matrix_sdk::{
 };
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
-use zeroize::Zeroizing;
+use zeroize::{Zeroize, Zeroizing};
 
 use super::{DraftsKey, DRAFTS_KEY_BYTES};
 
@@ -326,6 +326,12 @@ struct KeyShareContent {
     key: String,
     #[serde(default, skip_serializing_if = "is_zero")]
     generation: u32,
+}
+
+impl Drop for KeyShareContent {
+    fn drop(&mut self) {
+        self.key.zeroize();
+    }
 }
 
 #[allow(clippy::trivially_copy_pass_by_ref)]
@@ -663,10 +669,10 @@ async fn accept_share(
     if verified_own_sender(client, encryption_info).await.is_none() {
         return PeerEventOutcome::Ignored;
     }
-    let Ok(event) = raw.deserialize_as_unchecked::<RawToDevice<KeyShareContent>>() else {
+    let Ok(mut event) = raw.deserialize_as_unchecked::<RawToDevice<KeyShareContent>>() else {
         return PeerEventOutcome::Ignored;
     };
-    let key_text = Zeroizing::new(event.content.key);
+    let key_text = Zeroizing::new(std::mem::take(&mut event.content.key));
     // Only answers to our own requests: an unsolicited key is never adopted.
     if event.event_type != DRAFTS_KEY_SHARE_EVENT_TYPE || !state.asked(&event.content.request_id) {
         return PeerEventOutcome::Ignored;

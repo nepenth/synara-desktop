@@ -34,17 +34,6 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       allowCustomHomeservers: true,
     });
   }
-  if (url.pathname === '/.well-known/matrix/client') {
-    discoveryRequests.push(url.host);
-    await sleep(delayMs);
-    if (url.host.startsWith('down.')) throw new TypeError('Failed to fetch');
-    return json({ 'm.homeserver': { base_url: `https://${url.host}` } });
-  }
-  if (url.pathname === '/_matrix/client/versions') {
-    await sleep(delayMs);
-    if (url.host.startsWith('down.')) throw new TypeError('Failed to fetch');
-    return json({ versions: ['v1.11', 'v1.12'], unstable_features: {} });
-  }
   return realFetch(input, init);
 };
 
@@ -64,7 +53,25 @@ Object.assign(window, {
       callbackId += 1;
       return callbackId;
     },
-    invoke: async (command: string) => {
+    invoke: async (command: string, args?: Record<string, unknown>) => {
+      if (command === 'matrix_resolve_homeserver') {
+        const server = String(args?.serverNameOrUrl ?? '');
+        discoveryRequests.push(server);
+        await sleep(delayMs);
+        if (server.startsWith('down.')) {
+          throw {
+            code: 'InvalidServer',
+            message: 'The Matrix homeserver is unavailable.',
+            diagnosticId: 'snc-p3-1-login-flows-homeserver-unavailable',
+          };
+        }
+        return {
+          homeserverUrl: `https://${server}`,
+          specVersions: ['v1.11', 'v1.12'],
+          loginFlows: { flows: [{ kind: 'password', matrixType: 'm.login.password' }] },
+          nativeSlidingSync: true,
+        };
+      }
       if (command in fixtures) {
         if (command === 'matrix_login_flows') await sleep(delayMs);
         return fixtures[command];

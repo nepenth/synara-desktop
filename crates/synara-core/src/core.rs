@@ -15,9 +15,9 @@ use crate::app::account_data::{
     RoomNoteMoveDirection, SynaraLaterItem, SynaraRoomNoteItem,
 };
 use crate::app::auth::{
-    discover_login_flows, login_flows_response, probe_register_flows, AuthError,
-    HttpLoginFlowTransport, HttpRegisterFlowTransport, MatrixLoginFlowsResponse,
-    RegisterFlowsProbe,
+    discover_login_flows, login_flows_response, probe_register_flows,
+    resolve_homeserver_with_user_agent, AuthError, HttpLoginFlowTransport,
+    HttpRegisterFlowTransport, MatrixLoginFlowsResponse, RegisterFlowsProbe,
 };
 use crate::app::backup::{MatrixRestoreBackupResult, NativeBackupStatus};
 use crate::app::cross_signing::NativeCrossSigningSetupResult;
