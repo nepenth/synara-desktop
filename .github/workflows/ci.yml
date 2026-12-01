@@ -303,6 +303,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # feature-parity-traceability-v2.test.mjs inspects a pinned historical commit via git show.
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Setup Node.js and npm download cache
