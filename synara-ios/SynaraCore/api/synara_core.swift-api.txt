@@ -124,6 +124,7 @@ extension OwnProfileCommandError: Sendable
 extension OwnProfileDto: Sendable
 extension OwnProfileUploadDto: Sendable
 extension OwnProfileWriteDto: Sendable
+extension OwnVerificationDetailDto: Sendable
 extension OwnerUpdateDto: Sendable
 extension OwnerUpdateError: Sendable
 extension PlainMediaError: Sendable
@@ -868,6 +869,10 @@ public enum OwnDeviceVerificationDto: Equatable, Hashable
 public enum OwnProfileCommandError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError
   case Failed(code: String, description: String)
   public var errorDescription: String?
+public enum OwnVerificationDetailDto: Equatable, Hashable
+  case none
+  case staleSignature
+  case repairFailed
 public enum OwnerUpdateError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError
   case Failed(code: String, description: String)
   public var errorDescription: String?
@@ -1573,8 +1578,9 @@ public struct DeviceSnapshotDto: Equatable, Hashable
   public var sessionGeneration: UInt64
   public var ownVerification: OwnDeviceVerificationDto
   public var hasDevicesToVerifyAgainst: Bool?
+  public var ownVerificationDetail: OwnVerificationDetailDto
   public var devices: [DeviceSummaryDto]
-  public init(sessionGeneration: UInt64, ownVerification: OwnDeviceVerificationDto, hasDevicesToVerifyAgainst: Bool?, devices: [DeviceSummaryDto])
+  public init(sessionGeneration: UInt64, ownVerification: OwnDeviceVerificationDto, hasDevicesToVerifyAgainst: Bool?, ownVerificationDetail: OwnVerificationDetailDto, devices: [DeviceSummaryDto])
 public struct DeviceSummaryDto: Equatable, Hashable
   public var deviceId: String
   public var displayName: String?
@@ -1585,7 +1591,8 @@ public struct DeviceSummaryDto: Equatable, Hashable
   public var isCrossSignedByOwner: Bool?
   public var firstSeenTs: UInt64?
   public var ed25519Fingerprint: String?
-  public init(deviceId: String, displayName: String?, lastSeenIp: String?, lastSeenTs: UInt64?, trust: DeviceTrustDto, isCurrent: Bool, isCrossSignedByOwner: Bool?, firstSeenTs: UInt64?, ed25519Fingerprint: String?)
+  public var staleSignature: Bool
+  public init(deviceId: String, displayName: String?, lastSeenIp: String?, lastSeenTs: UInt64?, trust: DeviceTrustDto, isCurrent: Bool, isCrossSignedByOwner: Bool?, firstSeenTs: UInt64?, ed25519Fingerprint: String?, staleSignature: Bool)
 public struct DeviceVerificationPromptDto: Equatable, Hashable
   public var sessionGeneration: UInt64
   public var show: Bool
