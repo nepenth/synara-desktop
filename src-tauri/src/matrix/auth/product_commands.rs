@@ -101,58 +101,24 @@ pub async fn matrix_login_password(
             return Err(error);
         }
     };
-    let detached = match (&sign_in_store, detached) {
-        // The homeserver still holds the soft-logged-out device: drop the
-        // new one and sign in again reusing it.
-        (SignInStore::ReuseSoftLogout { .. }, Some(detached)) => {
-            detached.revoke();
-            None
-        }
-        (SignInStore::Leftover, detached) => {
-            // Only credentials the homeserver accepted may cost the leftover
-            // store: sign in on a memory-only client first.
-            let detached = match detached {
-                Some(detached) => detached,
-                None => {
-                    let detached = sign_in_detached(
-                        &app_data_root,
-                        &homeserver_url,
-                        &login_user,
-                        password.as_str(),
-                    )
-                    .await?;
-                    if let Err(error) = authenticated_login_identity(
-                        detached.identity().user_id(),
-                        detached.identity().homeserver_url(),
-                        &requested_identity,
-                    ) {
-                        // The store looked up for this username belongs to
-                        // another account; look it up afresh next time.
-                        forget_login_account(&app_data_root, &homeserver_url, &login_user);
-                        detached.revoke();
-                        return Err(error);
-                    }
-                    detached
-                }
-            };
-            // Dropping `detached` on an error revokes its session.
-            replace_leftover_store(&app_data_root, &requested_identity)?;
-            Some(detached)
-        }
-        (
-            SignInStore::Fresh {
-                finished_pending_wipe,
-            },
-            detached,
-        ) => {
-            if *finished_pending_wipe {
-                // Material an interrupted sign-out left names the removed device.
-                clear_stale_session_material(&requested_identity)?;
-            }
-            detached
-        }
-        (SignInStore::ReuseSoftLogout { .. }, None) => None,
-    };
+    let detached = settle_sign_in_store(
+        &app_data_root,
+        &requested_identity,
+        &sign_in_store,
+        detached,
+        || {
+            sign_in_detached(
+                &app_data_root,
+                &homeserver_url,
+                &login_user,
+                password.as_str(),
+            )
+        },
+        || forget_login_account(&app_data_root, &homeserver_url, &login_user),
+        &KeyringSessionMaterialVault::new(),
+        &KeyringStoreKeyVault::new(),
+    )
+    .await?;
     let existing_device_id = sign_in_store.login_device_id();
     let indexed_message_search = indexed_message_search.unwrap_or(true);
     let (client, session_persistence) = match build_client(
@@ -201,6 +167,12 @@ pub async fn matrix_login_password(
             .await
         }
     };
+    if attempt.is_ok() && matches!(sign_in_store, SignInStore::ReuseSoftLogout { .. }) {
+        // The soft-logged-out device is now this attempt's session. A rollback
+        // `/logout` from here on deletes it, so the record must not offer its
+        // ID to the next sign-in.
+        consume_soft_logout_record(&app_data_root, &requested_identity);
+    }
     let result = match finish_password_login_attempt(
         attempt,
         &client,
@@ -310,6 +282,7 @@ pub async fn matrix_login_password(
     })
     .await?;
     drop(install);
+    state.forget_server_ended_account();
     remember_login_account(&app_data_root, &login_user, &live_identity);
     // This session supersedes how the last one ended.
     if let Ok(paths) = StorePaths::derive(&app_data_root, &live_identity) {
@@ -851,7 +824,13 @@ pub async fn matrix_logout(
     state: State<'_, MatrixAuthState>,
     core: State<'_, Arc<synara_core::Core>>,
     expected_session_generation: Option<u64>,
+    wipe_local_data: Option<bool>,
 ) -> Result<MatrixSessionSnapshot, MatrixAuthCommandError> {
+    // Wiping needs explicit user intent from the confirmed Log Out dialog
+    // (`wipeLocalData: true`). It is never inferred from a missing generation
+    // or the orphan path: the renderer's own clean-up after a server-ended
+    // session sends none, and the rejection watcher can never wipe.
+    let intent = LogoutIntent::from_request(expected_session_generation, wipe_local_data);
     // The owner's transition gate serializes this teardown with every other
     // logout (including the rejection watcher), restore, login and register.
     // The session mutex is held only to validate and take the session.
@@ -879,19 +858,22 @@ pub async fn matrix_logout(
                 let root = root.clone()?;
                 ensure_logout_retry_locator(&root, &active.identity)?;
                 let account = account_identity(&active.identity).ok();
-                let ending = match expected_session_generation {
-                    // The user asked to leave this device: wipe after teardown.
-                    None => account.map(SessionEnding::SignedOut),
+                let ending = account.map(|account| match intent {
+                    // The user confirmed Log Out: wipe after teardown.
+                    LogoutIntent::UserConfirmedWipe => SessionEnding::SignedOut(account),
+                    // Synara ends the session itself without being asked to
+                    // wipe: keep the store, but never as a reusable device.
+                    LogoutIntent::LocalOnly => SessionEnding::EndedBySynara(account),
                     // The homeserver ended it: never wipe now; record a soft
                     // logout so the next sign-in may reuse the device.
-                    Some(_) => account.map(|account| SessionEnding::ServerEnded {
+                    LogoutIntent::ServerEnded => SessionEnding::ServerEnded {
                         account,
                         soft_logout_device_id: active
                             .sync
                             .rejection_is_soft_logout()
                             .then(|| active.identity.device_id.clone()),
-                    }),
-                };
+                    },
+                });
                 Ok(LogoutPlan {
                     root,
                     remote_logout_allowed: remote_logout_allowed(
@@ -909,26 +891,14 @@ pub async fn matrix_logout(
                     ),
                     || {
                         orphan_root.and_then(|root| {
-                            // No live session: a sign-out the user asked for
-                            // still wipes the account the locator names.
-                            let signed_out = expected_session_generation
-                                .is_none()
-                                .then(|| read_active_identity(&root).ok())
-                                .flatten()
-                                .and_then(|identity| account_identity(&identity).ok());
-                            let cleared = clear_persisted_logout_material(
-                                &KeyringSessionMaterialVault::new(),
+                            finish_orphan_sign_out(
                                 &root,
+                                intent,
+                                state.server_ended_account(),
+                                &KeyringSessionMaterialVault::new(),
+                                &KeyringStoreKeyVault::new(),
+                                |identity| state.record_pending_cleanup(identity),
                             )
-                            .inspect_err(|_| {
-                                if let Ok(identity) = read_active_identity(&root) {
-                                    state.record_pending_cleanup(identity);
-                                }
-                            });
-                            if let Some(account) = signed_out {
-                                wipe_after_sign_out(&root, &account, cleared.is_ok());
-                            }
-                            cleared
                         })
                     },
                 )
@@ -1007,11 +977,19 @@ pub async fn matrix_logout(
                             Some(SessionEnding::ServerEnded {
                                 account,
                                 soft_logout_device_id,
-                            }) => record_server_ended_session(
-                                &close_root,
-                                &account,
-                                soft_logout_device_id.as_deref(),
-                            ),
+                            }) => {
+                                record_server_ended_session(
+                                    &close_root,
+                                    &account,
+                                    soft_logout_device_id.as_deref(),
+                                );
+                                // A confirmed Log Out that arrives after this
+                                // retirement still wipes this account.
+                                state.note_server_ended_account(account);
+                            }
+                            Some(SessionEnding::EndedBySynara(account)) => {
+                                record_server_ended_session(&close_root, &account, None)
+                            }
                             None => {}
                         }
                         closed
@@ -1033,11 +1011,40 @@ pub(super) struct LogoutPlan {
     ending: Option<SessionEnding>,
 }
 
+/// What a `matrix_logout` call may do to the account's local store.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum LogoutIntent {
+    /// The user confirmed Log Out in the dialog (`wipeLocalData: true`).
+    UserConfirmedWipe,
+    /// Any other caller, including the renderer's automatic clean-up after a
+    /// server-ended session: end the session, never wipe.
+    LocalOnly,
+    /// The rejection watcher retiring a rejected generation. Never wipes.
+    ServerEnded,
+}
+
+impl LogoutIntent {
+    pub(super) fn from_request(
+        expected_session_generation: Option<u64>,
+        wipe_local_data: Option<bool>,
+    ) -> Self {
+        match (expected_session_generation, wipe_local_data) {
+            (Some(_), _) => Self::ServerEnded,
+            (None, Some(true)) => Self::UserConfirmedWipe,
+            (None, _) => Self::LocalOnly,
+        }
+    }
+}
+
 /// Why this session ends, which decides what happens to its local store.
 pub(super) enum SessionEnding {
     /// The user signed out: the store and its key are wiped (D-LOGOUT-WIPE),
     /// whether or not the homeserver answered `/logout`.
     SignedOut(AccountIdentity),
+    /// Synara ended the session without a request to wipe. The store stays,
+    /// and any soft-logout record is cleared: the device is gone from the
+    /// server, so the next sign-in treats the store as a leftover.
+    EndedBySynara(AccountIdentity),
     /// The homeserver rejected the session. Nothing is wiped now; the next
     /// sign-in reuses the store only after a soft logout.
     ServerEnded {
@@ -1169,6 +1176,7 @@ pub async fn matrix_restore_session(
     })
     .await?;
     drop(install);
+    state.forget_server_ended_account();
     Ok(identity)
 }
 
@@ -1707,30 +1715,109 @@ fn map_store_key_vault_error(error: StoreKeyVaultError) -> MatrixAuthCommandErro
     MatrixAuthCommandError::unavailable(diagnostic_id)
 }
 
+/// Settle the account's store after [`inspect_sign_in_store`] and before the
+/// sign-in builds its client. Returns the memory-only sign-in to install, if
+/// any.
+///
+/// - Soft logout: a memory-only sign-in is revoked; `/login` reuses the device.
+/// - Leftover: the credentials are proved first (`sign_in`, a memory-only
+///   sign-in, unless one exists); a refused or offline sign-in returns its
+///   error and removes nothing. Only then are the store, its key and its
+///   session material removed.
+/// - Fresh after a finished pending wipe: leftover session material goes.
+pub(super) async fn settle_sign_in_store<SignIn, SignInFuture, V, K>(
+    app_data_root: &Path,
+    requested_identity: &AccountIdentity,
+    sign_in_store: &SignInStore,
+    detached: Option<DetachedSignIn>,
+    sign_in: SignIn,
+    forget_remembered_account: impl FnOnce(),
+    session_vault: &V,
+    key_vault: &K,
+) -> Result<Option<DetachedSignIn>, MatrixAuthCommandError>
+where
+    SignIn: FnOnce() -> SignInFuture,
+    SignInFuture: std::future::Future<Output = Result<DetachedSignIn, MatrixAuthCommandError>>,
+    V: crate::matrix::lifecycle::SessionMaterialVault + ?Sized,
+    K: StoreKeyVault + ?Sized,
+{
+    match (sign_in_store, detached) {
+        // The homeserver still holds the soft-logged-out device: drop the
+        // new one and sign in again reusing it.
+        (SignInStore::ReuseSoftLogout { .. }, Some(detached)) => {
+            detached.revoke();
+            Ok(None)
+        }
+        (SignInStore::ReuseSoftLogout { .. }, None) => Ok(None),
+        (SignInStore::Leftover, detached) => {
+            // Only credentials the homeserver accepted may cost the leftover
+            // store: sign in on a memory-only client first.
+            let detached = match detached {
+                Some(detached) => detached,
+                None => {
+                    let detached = sign_in().await?;
+                    if let Err(error) = authenticated_login_identity(
+                        detached.identity().user_id(),
+                        detached.identity().homeserver_url(),
+                        requested_identity,
+                    ) {
+                        // The store looked up for this username belongs to
+                        // another account; look it up afresh next time.
+                        forget_remembered_account();
+                        detached.revoke();
+                        return Err(error);
+                    }
+                    detached
+                }
+            };
+            // Dropping `detached` on an error revokes its session.
+            replace_leftover_store(app_data_root, requested_identity, session_vault, key_vault)?;
+            Ok(Some(detached))
+        }
+        (
+            SignInStore::Fresh {
+                finished_pending_wipe,
+            },
+            detached,
+        ) => {
+            if *finished_pending_wipe {
+                // Material an interrupted sign-out left names the removed device.
+                clear_stale_session_material(requested_identity, session_vault)?;
+            }
+            Ok(detached)
+        }
+    }
+}
+
 /// Remove a leftover store (one a sign-in may not reuse) with its key and
 /// session material, after the homeserver accepted the credentials and
 /// before the new session opens a store.
-fn replace_leftover_store(
+fn replace_leftover_store<
+    V: crate::matrix::lifecycle::SessionMaterialVault + ?Sized,
+    K: StoreKeyVault + ?Sized,
+>(
     app_data_root: &Path,
     identity: &AccountIdentity,
+    session_vault: &V,
+    key_vault: &K,
 ) -> Result<(), MatrixAuthCommandError> {
     // The material names the leftover's device: restoring it onto the new
     // store would re-create that device ID.
-    clear_stale_session_material(identity)?;
+    clear_stale_session_material(identity, session_vault)?;
     synara_core::ffi_runtime::block_in_place_if_worker(|| {
-        wipe_leftover_store(app_data_root, identity, &KeyringStoreKeyVault::new())
+        wipe_leftover_store(app_data_root, identity, key_vault)
     })
     .map_err(map_auth_error)
 }
 
 /// Forget session material whose store is gone. Keyring work is
 /// synchronous D-Bus/Keychain I/O.
-fn clear_stale_session_material(identity: &AccountIdentity) -> Result<(), MatrixAuthCommandError> {
+fn clear_stale_session_material<V: crate::matrix::lifecycle::SessionMaterialVault + ?Sized>(
+    identity: &AccountIdentity,
+    session_vault: &V,
+) -> Result<(), MatrixAuthCommandError> {
     synara_core::ffi_runtime::block_in_place_if_worker(|| {
-        synara_core::app::lifecycle::clear_session_material(
-            &KeyringSessionMaterialVault::new(),
-            identity,
-        )
+        synara_core::app::lifecycle::clear_session_material(session_vault, identity)
     })
     .map(|_| ())
     .map_err(|_| MatrixAuthCommandError::unavailable("d0.1-session-clear-failed"))
@@ -1773,6 +1860,41 @@ pub(super) fn wipe_after_sign_out_with<K: StoreKeyVault + ?Sized>(
             let _ = synara_core::app::lifecycle::mark_wipe_pending(&target);
         }
     });
+}
+
+/// Logout with no installed session (the renderer's clean-up after a
+/// server-ended session, or a confirmed Log Out that lost the race to the
+/// rejection watcher). Clears whatever credentials the locator names. Wipes
+/// only for [`LogoutIntent::UserConfirmedWipe`]: the account the locator
+/// names, else the account the watcher just retired. When the credential
+/// clean-up failed, the wipe is only marked pending.
+pub(super) fn finish_orphan_sign_out<
+    V: crate::matrix::lifecycle::SessionMaterialVault + ?Sized,
+    K: StoreKeyVault + ?Sized,
+>(
+    root: &Path,
+    intent: LogoutIntent,
+    server_ended_account: Option<AccountIdentity>,
+    session_vault: &V,
+    key_vault: &K,
+    record_pending_cleanup: impl FnOnce(MatrixLoginIdentity),
+) -> Result<(), MatrixAuthCommandError> {
+    let located = read_active_identity(root).ok();
+    let cleared = clear_persisted_logout_material(session_vault, root).inspect_err(|_| {
+        if let Some(identity) = located.clone() {
+            record_pending_cleanup(identity);
+        }
+    });
+    if intent == LogoutIntent::UserConfirmedWipe {
+        let account = located
+            .as_ref()
+            .and_then(|identity| account_identity(identity).ok())
+            .or(server_ended_account);
+        if let Some(account) = account {
+            wipe_after_sign_out_with(root, &account, cleared.is_ok(), key_vault);
+        }
+    }
+    cleared
 }
 
 /// A sign-out of this account whose wipe has not finished: nothing of it may
@@ -2690,15 +2812,11 @@ mod tests {
         assert!(login.contains("inspect_sign_in_store("));
         assert!(login.contains("let existing_device_id = sign_in_store.login_device_id();"));
         assert!(login.contains("device_id: existing_device_id"));
-        let leftover = login
-            .split("(SignInStore::Leftover, detached) => {")
-            .nth(1)
-            .expect("leftover arm");
-        let signed_in = leftover.find("sign_in_detached(").expect("signs in first");
-        let replaced = leftover
-            .find("replace_leftover_store(")
-            .expect("then replaces");
-        assert!(signed_in < replaced);
+        // Behaviour of the leftover handling is tested on
+        // `settle_sign_in_store` in product_tests.rs.
+        assert!(login.contains("settle_sign_in_store("));
+        assert!(login.contains("sign_in_detached("));
+        assert!(login.contains("consume_soft_logout_record(&app_data_root, &requested_identity)"));
         assert!(!login.contains("existing_sqlite_crypto_device_id"));
         assert!(
             !login.contains("reset_store_for_recovery"),
