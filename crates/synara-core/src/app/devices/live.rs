@@ -1018,7 +1018,7 @@ async fn snapshot_with_gate(
     let current_device_id = current_device_id.to_owned();
     let stale = crypto_devices
         .as_ref()
-        .map(|devices| StaleSignatures::project(devices, user_id, &current_device_id, last_repair))
+        .map(|devices| StaleSignatures::project(devices, user_id, &current_device_id))
         .unwrap_or_default();
     let own_verification_detail = own_verification_detail(
         own_verification,
@@ -1123,7 +1123,6 @@ impl StaleSignatures {
         devices: &UserDevices,
         user_id: &matrix_sdk::ruma::UserId,
         current_device_id: &matrix_sdk::ruma::DeviceId,
-        last_repair: Option<OwnDeviceSignatureRepair>,
     ) -> Self {
         let rows = devices
             .devices()
@@ -1143,26 +1142,17 @@ impl StaleSignatures {
         let own = rows
             .iter()
             .find(|(device_id, _, _, _)| device_id == current_device_id);
-        let own_key_id = current_self_signing_key_id(cross_signed.clone());
+        // Only an exactly known current key ID makes a claim.
+        let key_id = current_self_signing_key_id(cross_signed);
         let own_stale = own.is_some_and(|(_, cross_signed, _, signers)| {
-            device_has_stale_signature(
-                signers,
-                *cross_signed,
-                own_key_id.as_ref(),
-                last_repair == Some(OwnDeviceSignatureRepair::StaleSignature),
-            )
+            device_has_stale_signature(signers, *cross_signed, key_id.as_ref())
         });
-        // A stale own device also carries the current key ID; let it narrow
-        // the deduction for the other devices.
-        let key_id = current_self_signing_key_id(
-            cross_signed.chain(own.filter(|_| own_stale).map(|(_, _, _, signers)| signers)),
-        );
         let others = rows
             .iter()
             .filter(|(device_id, cross_signed, dehydrated, signers)| {
                 device_id != current_device_id
                     && !dehydrated
-                    && device_has_stale_signature(signers, *cross_signed, key_id.as_ref(), false)
+                    && device_has_stale_signature(signers, *cross_signed, key_id.as_ref())
             })
             .map(|(device_id, _, _, _)| device_id.clone())
             .collect();
@@ -1184,8 +1174,13 @@ fn own_verification_detail(
     } else if own_stale {
         NativeOwnVerificationDetail::StaleSignature
     } else if holds_private_identity
-        && matches!(last_repair, Some(OwnDeviceSignatureRepair::Failed(_)))
+        && matches!(
+            last_repair,
+            Some(OwnDeviceSignatureRepair::Failed(_) | OwnDeviceSignatureRepair::StaleSignature)
+        )
     {
+        // A stale outcome the snapshot can no longer confirm (the key ID is
+        // ambiguous now) says only that this session could not sign itself.
         NativeOwnVerificationDetail::RepairFailed
     } else {
         NativeOwnVerificationDetail::None
