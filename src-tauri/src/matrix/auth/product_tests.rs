@@ -2949,7 +2949,7 @@ fn the_automatic_clean_up_after_a_server_ended_session_never_wipes() {
             "no wipe without intent"
         );
         let target = synara_core::app::lifecycle::WipeTarget::resolve(&root, alice).unwrap();
-        assert!(!synara_core::app::lifecycle::has_pending_wipe(&target));
+        assert!(!synara_core::app::lifecycle::has_pending_wipe(&target).unwrap());
         let _ = fs::remove_dir_all(root);
     }
 }
@@ -3007,7 +3007,7 @@ fn a_confirmed_log_out_after_the_watcher_retired_the_session_still_wipes() {
     )
     .is_err());
     let target = synara_core::app::lifecycle::WipeTarget::resolve(&root, alice.clone()).unwrap();
-    assert!(synara_core::app::lifecycle::has_pending_wipe(&target));
+    assert!(synara_core::app::lifecycle::has_pending_wipe(&target).unwrap());
     assert!(store_is_intact(&root, &alice, &keys));
     let _ = fs::remove_dir_all(root);
 }
@@ -3166,8 +3166,67 @@ fn desktop_sign_out_wipes_exactly_that_account_and_its_key() {
         .is_some());
     assert!(beside.exists());
     let target = synara_core::app::lifecycle::WipeTarget::resolve(&root, alice).unwrap();
-    assert!(!synara_core::app::lifecycle::has_pending_wipe(&target));
+    assert!(!synara_core::app::lifecycle::has_pending_wipe(&target).unwrap());
     let _ = fs::remove_dir_all(root);
+}
+
+/// At app start an unreadable marker is "could not determine": the restore
+/// fails with a retryable error, and credentials, store and key all stay.
+#[test]
+fn an_unreadable_marker_at_app_start_wipes_nothing() {
+    let (root, alice, _) = sign_out_fixture("unreadable-marker");
+    let keys = keyed_store(&root, &alice);
+    let identity = MatrixLoginIdentity {
+        user_id: alice.user_id().into(),
+        device_id: "DEVICE".into(),
+        homeserver_url: alice.homeserver_url().into(),
+    };
+    let sessions = ToggleSessionVault::new(false);
+    let material = SessionMaterial::from_matrix_tokens(&alice, "DEVICE", "syt_kept", None).unwrap();
+    synara_core::app::lifecycle::persist_session_material(&sessions, &alice, &material).unwrap();
+    write_active_identity(&root, &identity).unwrap();
+    let target = synara_core::app::lifecycle::WipeTarget::resolve(&root, alice.clone()).unwrap();
+    fs::create_dir_all(synara_core::app::lifecycle::pending_wipe_marker_path(
+        &target,
+    ))
+    .unwrap();
+
+    let error =
+        refuse_restore_after_sign_out_with(&root, &identity, &alice, &sessions, &keys).unwrap_err();
+    assert_eq!(error.diagnostic_id, "p3.2-login-store-open-failed");
+    assert!(store_is_intact(&root, &alice, &keys));
+    assert!(load_session_material(&sessions, &alice).unwrap().is_some());
+    assert!(active_identity_path(&root).exists());
+    let _ = fs::remove_dir_all(root);
+}
+
+/// The login command returns the same identity fields as before, plus the
+/// fact the renderer turns into the one-time notice.
+#[test]
+fn the_password_login_outcome_carries_the_replaced_leftover_fact() {
+    let outcome = MatrixPasswordLoginOutcome {
+        identity: MatrixLoginIdentity {
+            user_id: "@alice:example.org".into(),
+            device_id: "NEWDEVICE".into(),
+            homeserver_url: "https://example.org".into(),
+        },
+        replaced_leftover_store: true,
+    };
+    assert_eq!(
+        serde_json::to_value(&outcome).unwrap(),
+        serde_json::json!({
+            "userId": "@alice:example.org",
+            "deviceId": "NEWDEVICE",
+            "homeserverUrl": "https://example.org",
+            "replacedLeftoverStore": true,
+        })
+    );
+    let login = AUTH_PRODUCT_COMMANDS_SOURCE
+        .split("pub async fn matrix_login_password")
+        .nth(1)
+        .and_then(|rest| rest.split("pub struct MatrixPasswordLoginOutcome").next())
+        .expect("login body");
+    assert!(login.contains("replaced_leftover_store: sign_in_store.replaces_leftover_store()"));
 }
 
 /// Credential cleanup or Core close did not finish: nothing is removed under
@@ -3184,7 +3243,7 @@ fn an_unfinished_sign_out_leaves_the_wipe_pending_for_the_next_restore() {
     let paths = StorePaths::derive(&root, &alice).unwrap();
     assert!(paths.account_root().exists(), "not removed yet");
     let target = synara_core::app::lifecycle::WipeTarget::resolve(&root, alice.clone()).unwrap();
-    assert!(synara_core::app::lifecycle::has_pending_wipe(&target));
+    assert!(synara_core::app::lifecycle::has_pending_wipe(&target).unwrap());
 
     let identity = MatrixLoginIdentity {
         user_id: alice.user_id().into(),
@@ -3200,7 +3259,7 @@ fn an_unfinished_sign_out_leaves_the_wipe_pending_for_the_next_restore() {
         refuse_restore_after_sign_out_with(&root, &identity, &alice, &sessions, &keys).unwrap_err();
     assert_eq!(error.diagnostic_id, "d0.1-session-restore-failed");
     assert!(!paths.account_root().exists());
-    assert!(!synara_core::app::lifecycle::has_pending_wipe(&target));
+    assert!(!synara_core::app::lifecycle::has_pending_wipe(&target).unwrap());
     assert!(keys.get(&key_id).unwrap().is_none());
     assert!(load_session_material(&sessions, &alice).unwrap().is_none());
     assert!(!active_identity_path(&root).exists());

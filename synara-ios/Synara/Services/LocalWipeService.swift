@@ -102,7 +102,6 @@ struct AppLocalWipeService: LocalWiping {
     var sessionReadiness: SignedInSessionReadinessServicing = ImmediateSignedInSessionReadiness()
 
     func logoutAndWipe(_ confirmation: ConfirmedSignOut) async throws {
-        _ = confirmation
         let activeSession = await MainActor.run { () -> AuthenticatedSession? in
             if case .signedIn(let signedInSession) = session.currentState {
                 return signedInSession
@@ -133,7 +132,7 @@ struct AppLocalWipeService: LocalWiping {
         await matrix.stop()
         // Wipes this account's store and its key (D-LOGOUT-WIPE) once Core
         // dropped the client, whether or not the server answered `/logout`.
-        await matrix.resetLocalState(for: activeSession)
+        await matrix.deleteAccountLocalData(for: activeSession, confirmation: confirmation)
         // Core owners are gone; the startup gate must forget this identity or a
         // same-device re-login is considered already prepared and never restarts
         // the Matrix client.

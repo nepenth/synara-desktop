@@ -291,7 +291,7 @@ fn account_store_is_open_for_extension(root: &Path, identity: &AccountIdentity) 
     let Ok(target) = crate::app::lifecycle::WipeTarget::resolve(root, identity.clone()) else {
         return false;
     };
-    !crate::app::lifecycle::has_pending_wipe(&target)
+    matches!(crate::app::lifecycle::has_pending_wipe(&target), Ok(false))
         && std::fs::symlink_metadata(target.account_root()).is_ok_and(|meta| meta.is_dir())
 }
 

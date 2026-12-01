@@ -38,6 +38,8 @@ import {
 } from '../../../client/cryptoStoreContinuity';
 import { SplashScreen } from '../../components/splash-screen';
 import { LogoutDialog } from '../../components/LogoutDialog';
+import { InlineMessage } from '../../components/inline-message';
+import { takeSignInNotice } from '../../state/signInNotice';
 import { SynaraMark } from '../auth/SynaraMark';
 import { ServerConfigsLoader } from '../../components/ServerConfigsLoader';
 import { CapabilitiesProvider } from '../../hooks/useCapabilities';
@@ -170,6 +172,30 @@ function ClientRootOptions({
       />
     </IconButton>
   );
+}
+
+/** How long the one-time sign-in notice stays before it leaves on its own. */
+export const SIGN_IN_NOTICE_MS = 12_000;
+
+/**
+ * Once, after a sign-in that replaced an earlier session's local data: an
+ * info status line (not an error) that leaves on its own.
+ */
+function SignInNotice() {
+  const [notice, setNotice] = useState<string>();
+  useEffect(() => {
+    // Taken in an effect: a repeated mount (StrictMode) finds nothing left
+    // and keeps what the first run set.
+    const pending = takeSignInNotice();
+    if (pending) setNotice(pending);
+  }, []);
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = window.setTimeout(() => setNotice(undefined), SIGN_IN_NOTICE_MS);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+  if (!notice) return null;
+  return <InlineMessage tone="info">{notice}</InlineMessage>;
 }
 
 /**
@@ -497,6 +523,7 @@ export function ClientRoot({ children }: ClientRootProps) {
     // fetches neither /.well-known nor /versions itself (D83).
     <>
       {loadedSession && <SyncStatus session={loadedSession} />}
+      {splashView === 'client' && <SignInNotice />}
       {sessionSaveFailed && (
         <Text role="alert">
           Your refreshed session could not be saved. Check free disk space and unlock your system

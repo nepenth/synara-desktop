@@ -2195,7 +2195,8 @@ public struct SessionLoginDto: Equatable, Hashable
   public var userId: String
   public var deviceId: String
   public var homeserverUrl: String
-  public init(userId: String, deviceId: String, homeserverUrl: String)
+  public var replacedLeftoverStore: Bool
+  public init(userId: String, deviceId: String, homeserverUrl: String, replacedLeftoverStore: Bool)
 public struct SessionProjection: Equatable, Hashable
   public var generation: UInt64
   public var userId: String

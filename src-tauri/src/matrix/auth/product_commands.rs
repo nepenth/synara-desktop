@@ -32,7 +32,7 @@ pub async fn matrix_login_password(
     password: String,
     indexed_message_search: Option<bool>,
     server_name: Option<String>,
-) -> Result<MatrixLoginIdentity, MatrixAuthCommandError> {
+) -> Result<MatrixPasswordLoginOutcome, MatrixAuthCommandError> {
     let password = zeroize::Zeroizing::new(password);
     let mut install = state.begin_install().await;
     settle_pending_logout_cleanup_for_install(&app, &install);
@@ -292,7 +292,21 @@ pub async fn matrix_login_password(
     if let Some(sign_in) = sign_in {
         let _ = core.arm_device_verification_prompt(sign_in);
     }
-    Ok(identity)
+    Ok(MatrixPasswordLoginOutcome {
+        identity,
+        replaced_leftover_store: sign_in_store.replaces_leftover_store(),
+    })
+}
+
+/// What a password sign-in returns over IPC: the session identity (same
+/// fields as before) and whether this sign-in removed local data an earlier
+/// session left on the device, so the renderer tells the user once.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MatrixPasswordLoginOutcome {
+    #[serde(flatten)]
+    pub identity: MatrixLoginIdentity,
+    pub replaced_leftover_store: bool,
 }
 
 /// Opaque process-local confirmation returned only after a failed native
@@ -1928,7 +1942,11 @@ pub(super) fn refuse_restore_after_sign_out_with<
         .map_err(|_| {
         MatrixAuthCommandError::unavailable("p3.2-login-store-migration-failed")
     })?;
-    if !synara_core::app::lifecycle::has_pending_wipe(&target) {
+    // An unreadable marker is "could not determine": fail this restore (the
+    // splash offers Retry) and touch neither credentials nor the store.
+    let pending = synara_core::app::lifecycle::has_pending_wipe(&target)
+        .map_err(|_| MatrixAuthCommandError::unavailable("p3.2-login-store-open-failed"))?;
+    if !pending {
         return Ok(());
     }
     synara_core::ffi_runtime::block_in_place_if_worker(|| {
@@ -1988,17 +2006,22 @@ pub(super) async fn build_client(
     if let Ok(target) =
         synara_core::app::lifecycle::WipeTarget::resolve(app_data_root, identity.clone())
     {
-        synara_core::ffi_runtime::block_in_place_if_worker(|| {
-            synara_core::app::lifecycle::complete_pending_wipe(
-                &target,
-                &KeyringStoreKeyVault::new(),
-            )
-        })
-        .map_err(|_| {
-            MatrixAuthCommandError::unavailable(
-                synara_core::app::auth::LOGIN_STORE_WIPE_INCOMPLETE_DIAGNOSTIC_ID,
-            )
-        })?;
+        // Unreadable marker: fail without destroying anything.
+        let pending = synara_core::app::lifecycle::has_pending_wipe(&target)
+            .map_err(|_| MatrixAuthCommandError::unavailable("p3.2-login-store-open-failed"))?;
+        if pending {
+            synara_core::ffi_runtime::block_in_place_if_worker(|| {
+                synara_core::app::lifecycle::complete_pending_wipe(
+                    &target,
+                    &KeyringStoreKeyVault::new(),
+                )
+            })
+            .map_err(|_| {
+                MatrixAuthCommandError::unavailable(
+                    synara_core::app::auth::LOGIN_STORE_WIPE_INCOMPLETE_DIAGNOSTIC_ID,
+                )
+            })?;
+        }
     }
     let key_creation_policy = store_paths
         .key_creation_policy()
