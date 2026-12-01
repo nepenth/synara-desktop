@@ -216,6 +216,17 @@ async fn resolve_event_preview_unbounded(
             )
         })?;
 
+    // A sign-out may have landed while the secrets were read. Check again
+    // right before the build creates the store's folders. A sign-out landing
+    // in the remaining window can still leave a re-created folder: its key
+    // is deleted by then, so the next sign-in sees "store exists, key gone",
+    // which is a leftover it wipes, and restore has no session material.
+    if !account_store_is_open_for_extension(root, &identity) {
+        return Err(failed(
+            "p4-s3b-material-missing",
+            "The notification session is unavailable.",
+        ));
+    }
     let client = build_unauthenticated_client(&config).await.map_err(|_| {
         failed(
             "p4-s3b-restore-failed",

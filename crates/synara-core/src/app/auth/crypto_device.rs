@@ -1,15 +1,21 @@
 //! Decide what a password sign-in does with a leftover local store.
 //!
-//! A sign-out the user asked for wipes the account's store, so the next
+//! A sign-out the user confirmed wipes the account's store, so the next
 //! sign-in normally finds none and the homeserver assigns a new device. A
 //! leftover store is reused, with its device ID, only after a soft logout
 //! (the homeserver ended the session with `soft_logout: true` and keeps the
-//! device and its keys). Every other leftover, including stores that earlier
-//! app versions kept across sign-out, is wiped once the homeserver has
-//! accepted the credentials, before the new session opens a store (a refused
-//! sign-in never wipes). Re-creating a deleted
-//! device ID lets the homeserver attach stale cross-signing signatures to it
-//! (see `docs/matrix-rust-sdk/migration-ux-decision.md`, D-LOGOUT-WIPE).
+//! device and its keys). Re-creating a deleted device ID lets the homeserver
+//! attach stale cross-signing signatures to it (see
+//! `docs/matrix-rust-sdk/migration-ux-decision.md`, D-LOGOUT-WIPE).
+//!
+//! A leftover is wiped only when it was positively inspected (its crypto
+//! database opened and was read, or there is none) or is known to be
+//! unusable by the existing reset classification (its store key is missing
+//! or corrupt, or SQLite reports the database corrupt), and only after the
+//! homeserver accepted the credentials. A store that merely failed to open
+//! (a lock held by the notification extension or another instance, a busy
+//! timeout, an I/O error) is never wiped: the sign-in fails with
+//! `p3.2-login-store-locked` / `p3.2-login-store-open-failed` instead.
 //!
 //! The crypto peek is read-only: it never logs or returns account
 //! identifiers other than the device id needed for login.
@@ -27,6 +33,7 @@ use crate::app::store::{
     get_or_migrate_store_key, AccountIdentity, StoreKeyCreationPolicy, StoreKeyVault,
     StoreKeyVaultError, StorePaths,
 };
+use crate::transport::MatrixIpcErrorCategory;
 
 const CRYPTO_DB_NAME: &str = "matrix-sdk-crypto.sqlite3";
 
@@ -34,36 +41,56 @@ const CRYPTO_DB_NAME: &str = "matrix-sdk-crypto.sqlite3";
 /// pending, cannot be removed before signing in. The sign-in is refused and
 /// nothing is reused.
 pub const LOGIN_STORE_WIPE_INCOMPLETE_DIAGNOSTIC_ID: &str = "p3.2-login-store-wipe-incomplete";
+const STORE_LOCKED: &str = "p3.2-login-store-locked";
+const STORE_OPEN_FAILED: &str = "p3.2-login-store-open-failed";
+const STORE_RESET_REQUIRED: &str = "p3.2-login-store-reset-required";
 
-/// Return the leftover crypto device id for this account store, if any.
-///
-/// - Missing crypto database → `Ok(None)`.
-/// - Existing unreadable/unpicklable database → `p3.2-login-store-reset-required`.
-/// - Open/pool failures (including a lock held by another instance) → `None`.
-pub async fn existing_sqlite_crypto_device_id(
-    state_dir: &Path,
-    passphrase: Option<&str>,
-) -> Result<Option<String>, AuthError> {
+/// What opening an account's SDK crypto database showed. Read-only.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CryptoStoreInspection {
+    /// There is no crypto database.
+    Absent,
+    /// It opened and holds the Olm account of this device.
+    Device(String),
+    /// It opened and holds no Olm account.
+    NoAccount,
+    /// Known unusable: SQLite reports it corrupt, or its account cannot be
+    /// read (the classification that asks for the store reset).
+    Unusable,
+    /// It could not be opened, which says nothing about its contents: a lock
+    /// (another process), a busy timeout, an I/O or permission error, or a
+    /// key that does not open it. Never grounds for a wipe.
+    OpenFailed { locked: bool },
+}
+
+/// Open the crypto database read-only and classify what it holds.
+pub async fn inspect_crypto_store(state_dir: &Path, passphrase: &str) -> CryptoStoreInspection {
     let db_path = state_dir.join(CRYPTO_DB_NAME);
-    if !db_path.is_file() {
-        return Ok(None);
+    match std::fs::symlink_metadata(&db_path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return CryptoStoreInspection::Absent;
+        }
+        Err(_) => return CryptoStoreInspection::OpenFailed { locked: false },
+        Ok(meta) if !meta.is_file() => return CryptoStoreInspection::OpenFailed { locked: false },
+        Ok(_) => {}
     }
-
-    let store = match SqliteCryptoStore::open(state_dir, passphrase).await {
+    let store = match SqliteCryptoStore::open(state_dir, Some(passphrase)).await {
         Ok(store) => store,
-        Err(_) => return Ok(None),
-    };
-
-    let account = match CryptoStore::load_account(&store).await {
-        Ok(account) => account,
-        Err(_) => {
-            return Err(AuthError::SdkInvariant {
-                diagnostic_id: "p3.2-login-store-reset-required",
-            });
+        Err(error) => {
+            return match crate::app::client_builder::classify_sqlite_open_error(&error).0 {
+                MatrixIpcErrorCategory::StoreCorrupt => CryptoStoreInspection::Unusable,
+                MatrixIpcErrorCategory::StoreLocked => {
+                    CryptoStoreInspection::OpenFailed { locked: true }
+                }
+                _ => CryptoStoreInspection::OpenFailed { locked: false },
+            };
         }
     };
-
-    Ok(account.map(|account| account.device_id().to_string()))
+    match CryptoStore::load_account(&store).await {
+        Ok(Some(account)) => CryptoStoreInspection::Device(account.device_id().to_string()),
+        Ok(None) => CryptoStoreInspection::NoAccount,
+        Err(_) => CryptoStoreInspection::Unusable,
+    }
 }
 
 /// Whether this account has a local store from an earlier sign-in.
@@ -93,12 +120,16 @@ pub enum SignInStore {
         finished_pending_wipe: bool,
     },
     /// The last session ended by a soft logout and the store still holds
-    /// that device: sign in again with this device ID.
+    /// that device: sign in again with this device ID. Once that `/login`
+    /// succeeds, clear the soft-logout record at once: from then on Synara
+    /// owns the session, and any `/logout` it sends (a rollback) must not
+    /// leave a record that offers the deleted device ID again.
     ReuseSoftLogout { device_id: String },
-    /// A store from an earlier session that may not be reused. Once the
-    /// homeserver has accepted the credentials (a sign-in that was refused
-    /// never wipes), remove it with [`wipe_leftover_store`] and its session
-    /// material, then sign in as [`SignInStore::Fresh`].
+    /// A store from an earlier session that may not be reused and was either
+    /// read or is known unusable. Once the homeserver has accepted the
+    /// credentials (a refused sign-in never wipes), remove it with
+    /// [`wipe_leftover_store`] and its session material, then sign in as
+    /// [`SignInStore::Fresh`].
     Leftover,
 }
 
@@ -113,32 +144,29 @@ impl SignInStore {
 }
 
 /// Inspect the account's store before a password sign-in opens or creates
-/// it. Call it under the shell's install gate.
+/// it. Call it under the shell's install gate. Nothing is removed here
+/// except a wipe the user's sign-out left pending.
 ///
-/// 1. A wipe a sign-out left pending is finished first (the user asked for
-///    it; nothing else of that store may be used).
-/// 2. No account root: [`SignInStore::Fresh`].
-/// 3. A soft-logout record whose device the crypto store still holds:
-///    [`SignInStore::ReuseSoftLogout`]. A crypto store that exists but cannot
-///    be read is `p3.2-login-store-reset-required`: a failed store open never
-///    wipes, and the user-confirmed reset stays the way out.
-/// 4. Anything else: [`SignInStore::Leftover`]. Nothing is removed here.
-///
-/// Errors: [`LOGIN_STORE_WIPE_INCOMPLETE_DIAGNOSTIC_ID`] when a pending wipe
-/// cannot finish, `p3.2-login-store-locked` when the store-key vault is
-/// unavailable.
+/// | Store | Result |
+/// | --- | --- |
+/// | wipe pending | finished, then as below |
+/// | no account root | `Fresh` |
+/// | key vault unavailable | error `p3.2-login-store-locked` |
+/// | key missing or corrupt (reset classification) | `Leftover` |
+/// | crypto DB cannot be opened (lock, busy, I/O, key does not open it) | error `p3.2-login-store-locked` / `p3.2-login-store-open-failed` |
+/// | soft-logout record and the crypto DB holds that device | `ReuseSoftLogout` |
+/// | soft-logout record and the crypto DB is corrupt | error `p3.2-login-store-reset-required` |
+/// | anything else that was read (no DB, other device, no account, corrupt without a record) | `Leftover` |
 pub async fn inspect_sign_in_store<K: StoreKeyVault + ?Sized>(
     app_data_root: &Path,
     identity: &AccountIdentity,
     key_vault: &K,
 ) -> Result<SignInStore, AuthError> {
-    let wipe_incomplete = || AuthError::SdkInvariant {
-        diagnostic_id: LOGIN_STORE_WIPE_INCOMPLETE_DIAGNOSTIC_ID,
-    };
-    let target =
-        WipeTarget::resolve(app_data_root, identity.clone()).map_err(|_| wipe_incomplete())?;
-    let finished_pending_wipe =
-        complete_pending_wipe(&target, key_vault).map_err(|_| wipe_incomplete())?;
+    let failed = |diagnostic_id| AuthError::SdkInvariant { diagnostic_id };
+    let target = WipeTarget::resolve(app_data_root, identity.clone())
+        .map_err(|_| failed(LOGIN_STORE_WIPE_INCOMPLETE_DIAGNOSTIC_ID))?;
+    let finished_pending_wipe = complete_pending_wipe(&target, key_vault)
+        .map_err(|_| failed(LOGIN_STORE_WIPE_INCOMPLETE_DIAGNOSTIC_ID))?;
     let paths = target.paths();
     match paths.key_creation_policy() {
         Ok(StoreKeyCreationPolicy::AllowForFreshStore) => {
@@ -147,34 +175,41 @@ pub async fn inspect_sign_in_store<K: StoreKeyVault + ?Sized>(
             });
         }
         Ok(StoreKeyCreationPolicy::ForbidForExistingStore) => {}
-        Err(_) => return Err(wipe_incomplete()),
+        Err(_) => return Err(failed(STORE_OPEN_FAILED)),
     }
 
-    if let Some(device_id) = soft_logout_device_id(paths) {
-        match get_or_migrate_store_key(
-            key_vault,
-            identity,
-            StoreKeyCreationPolicy::ForbidForExistingStore,
-        ) {
-            Ok(key) => {
-                let passphrase = passphrase_hex(key.as_bytes());
-                let held =
-                    existing_sqlite_crypto_device_id(paths.state_dir(), Some(passphrase.as_str()))
-                        .await?;
-                if held.as_deref() == Some(device_id.as_str()) {
-                    return Ok(SignInStore::ReuseSoftLogout { device_id });
-                }
-            }
-            Err(StoreKeyVaultError::BackendUnavailable { .. }) => {
-                return Err(AuthError::SdkInvariant {
-                    diagnostic_id: "p3.2-login-store-locked",
-                });
-            }
-            // A soft logout whose store key is gone cannot be reused.
-            Err(_) => {}
+    let key = match get_or_migrate_store_key(
+        key_vault,
+        identity,
+        StoreKeyCreationPolicy::ForbidForExistingStore,
+    ) {
+        Ok(key) => key,
+        Err(StoreKeyVaultError::BackendUnavailable { .. }) => return Err(failed(STORE_LOCKED)),
+        // "Store exists, key gone": nothing can ever open it.
+        Err(
+            StoreKeyVaultError::MissingKeyForExistingStore | StoreKeyVaultError::CorruptPayload,
+        ) => {
+            return Ok(SignInStore::Leftover);
         }
+        Err(_) => return Err(failed(STORE_OPEN_FAILED)),
+    };
+    let passphrase = passphrase_hex(key.as_bytes());
+    let inspection = inspect_crypto_store(paths.state_dir(), passphrase.as_str()).await;
+    let soft_device = soft_logout_device_id(paths);
+    match (inspection, soft_device) {
+        (CryptoStoreInspection::OpenFailed { locked }, _) => Err(failed(if locked {
+            STORE_LOCKED
+        } else {
+            STORE_OPEN_FAILED
+        })),
+        (CryptoStoreInspection::Device(held), Some(device_id)) if held == device_id => {
+            Ok(SignInStore::ReuseSoftLogout { device_id })
+        }
+        // A soft-logged-out device whose store is corrupt keeps the manual
+        // reset: a failed store open never wipes a store meant for reuse.
+        (CryptoStoreInspection::Unusable, Some(_)) => Err(failed(STORE_RESET_REQUIRED)),
+        _ => Ok(SignInStore::Leftover),
     }
-    Ok(SignInStore::Leftover)
 }
 
 /// Remove a [`SignInStore::Leftover`] store and its key, durably, after the
@@ -192,6 +227,15 @@ pub fn wipe_leftover_store<K: StoreKeyVault + ?Sized>(
     wipe_account_store_durably(&target, key_vault)
         .map(|_| ())
         .map_err(|_| wipe_incomplete())
+}
+
+/// After a [`SignInStore::ReuseSoftLogout`] `/login` succeeded: the record
+/// has been used, and a later `/logout` by Synara itself (an install
+/// rollback) must not leave it behind. Best effort.
+pub fn consume_soft_logout_record(app_data_root: &Path, identity: &AccountIdentity) {
+    if let Ok(paths) = StorePaths::derive(app_data_root, identity) {
+        let _ = crate::app::lifecycle::clear_session_end_record(&paths);
+    }
 }
 
 /// The SQLite passphrase for a store key, as `ClientBuildConfig` derives it.
@@ -256,13 +300,87 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn missing_crypto_db_has_no_device() {
+    async fn missing_crypto_db_is_absent() {
         let dir = temp_dir("missing");
-        let result = existing_sqlite_crypto_device_id(&dir, None)
-            .await
-            .expect("peek");
-        assert_eq!(result, None);
+        assert_eq!(
+            inspect_crypto_store(&dir, "unused").await,
+            CryptoStoreInspection::Absent
+        );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Make the crypto database impossible to open without saying anything
+    /// about its contents (a directory where the file should be: an I/O
+    /// error, like a lock or a busy timeout would be).
+    fn block_crypto_open(root: &Path) {
+        let paths = StorePaths::derive(root, &identity()).unwrap();
+        let db = paths.state_dir().join(CRYPTO_DB_NAME);
+        let _ = std::fs::remove_file(&db);
+        std::fs::create_dir_all(&db).unwrap();
+    }
+
+    /// A store that merely fails to open is never a leftover: with or without
+    /// a soft-logout record the sign-in fails and nothing is removed.
+    #[tokio::test]
+    async fn a_store_that_cannot_be_opened_is_never_wiped() {
+        for soft in [true, false] {
+            let root = temp_dir(if soft {
+                "unopenable-soft"
+            } else {
+                "unopenable"
+            });
+            let vault = InMemoryStoreKeyVault::new();
+            leftover_store(&root, &vault, "SOFTDEVICE").await;
+            let paths = StorePaths::derive(&root, &identity()).unwrap();
+            if soft {
+                record_soft_logout(&paths, "SOFTDEVICE").unwrap();
+            }
+            block_crypto_open(&root);
+            let error = inspect_sign_in_store(&root, &identity(), &vault)
+                .await
+                .expect_err("cannot inspect");
+            assert_eq!(error.diagnostic_id(), STORE_OPEN_FAILED);
+            assert!(paths.account_root().exists());
+            assert!(vault
+                .get(&StoreKeyId::from_identity(&identity()))
+                .unwrap()
+                .is_some());
+            if soft {
+                assert_eq!(soft_logout_device_id(&paths).as_deref(), Some("SOFTDEVICE"));
+            }
+            let _ = std::fs::remove_dir_all(&root);
+        }
+    }
+
+    /// A folder the notification extension re-created after a wipe (its key
+    /// already deleted) is unusable by the reset classification: a leftover,
+    /// not a reset prompt and not a reusable store.
+    #[tokio::test]
+    async fn a_store_recreated_after_its_key_was_deleted_is_a_leftover() {
+        let root = temp_dir("recreated");
+        let vault = InMemoryStoreKeyVault::new();
+        leftover_store(&root, &vault, "OLDDEVICE").await;
+        vault
+            .delete(&StoreKeyId::from_identity(&identity()))
+            .unwrap();
+        assert_eq!(
+            inspect_sign_in_store(&root, &identity(), &vault)
+                .await
+                .unwrap(),
+            SignInStore::Leftover
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn using_the_soft_logout_record_clears_it() {
+        let root = temp_dir("consume");
+        let paths = StorePaths::derive(&root, &identity()).unwrap();
+        paths.ensure_dirs().unwrap();
+        record_soft_logout(&paths, "SOFTDEVICE").unwrap();
+        consume_soft_logout_record(&root, &identity());
+        assert_eq!(soft_logout_device_id(&paths), None);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[tokio::test]

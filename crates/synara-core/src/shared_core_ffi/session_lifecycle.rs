@@ -1398,6 +1398,12 @@ impl SharedCore {
             }
         }
         .map_err(|error| login_auth_error(&error))?;
+        if matches!(sign_in_store, SignInStore::ReuseSoftLogout { .. }) {
+            // The soft-logged-out device is now this attempt's session: an
+            // error below drops (and logs out) the client, so the record must
+            // not offer the deleted device ID to the next sign-in.
+            crate::app::auth::consume_soft_logout_record(root, identity);
+        }
         let live_identity = AccountIdentity::new(&outcome.user_id, &outcome.homeserver_url)
             .map_err(|_| login_failed(LOGIN_FAILED_CODE, LOGIN_FAILED_DESCRIPTION))?;
         if live_identity != *identity {
