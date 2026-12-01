@@ -107,7 +107,9 @@ protocol MatrixClientServicing: PushRuleSettingsServicing {
         session: AuthenticatedSession,
         _ operation: @escaping () async -> Bool
     ) async -> Bool
-    func resetLocalState(for session: AuthenticatedSession?) async
+    /// Stop the local client and delete this account's local data and keys
+    /// from the device. Only a confirmed Log Out supplies `confirmation`.
+    func deleteAccountLocalData(for session: AuthenticatedSession?, confirmation: ConfirmedSignOut) async
     /// Optional, display-only readback. It must not affect SDK lifecycle or
     /// session/credential ownership.
     func coreSessionIdentity() async -> CoreSessionIdentity?
@@ -1288,8 +1290,9 @@ final class PlaceholderMatrixClientService: MatrixClientServicing {
         return false
     }
 
-    func resetLocalState(for session: AuthenticatedSession?) async {
+    func deleteAccountLocalData(for session: AuthenticatedSession?, confirmation: ConfirmedSignOut) async {
         _ = session
+        _ = confirmation
         syncStatus = .stopped
     }
 }
@@ -1937,7 +1940,8 @@ final class MockMatrixClientService: MatrixClientServicing {
 
     private(set) var resetSessions: [AuthenticatedSession?] = []
 
-    func resetLocalState(for session: AuthenticatedSession?) async {
+    func deleteAccountLocalData(for session: AuthenticatedSession?, confirmation: ConfirmedSignOut) async {
+        _ = confirmation
         onOperation?("matrix-reset")
         resetCallCount += 1
         resetSessions.append(session)

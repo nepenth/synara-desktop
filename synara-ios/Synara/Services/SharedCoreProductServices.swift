@@ -194,6 +194,9 @@ struct SharedCoreAuthService: AuthServicing {
                 serverName: request.serverName,
                 core: host.core
             )
+            // Core reports when this sign-in removed an earlier session's
+            // local data; the signed-in shell tells the user once.
+            SignInNotice.record(replacedLeftoverStore: dto.replacedLeftoverStore)
             return AuthenticatedSession(
                 userID: dto.userId,
                 deviceID: dto.deviceId,
@@ -205,7 +208,7 @@ struct SharedCoreAuthService: AuthServicing {
         }
     }
 
-    func resetLocalData(for request: LoginRequest) async throws {
+    func resetLocalData(for request: LoginRequest, confirmation: ConfirmedStoreReset) async throws {
         let homeserverURL = request.homeserverURL.absoluteString
         // The store the failed sign-in opened: behind a proxy host that is
         // the account the server named, not the guessed `request.userID`.
@@ -215,10 +218,74 @@ struct SharedCoreAuthService: AuthServicing {
             storeRoot: host.storeRoot.path,
             serverName: request.serverName
         ) ?? request.userID
-        _ = try await host.core.resetLocalAccountStore(
+        _ = try await SharedCoreAccountLocalData.delete(
+            core: host.core,
+            userID: userID,
+            homeserverURL: homeserverURL,
+            storeRoot: host.storeRoot.path,
+            reason: .storeReset(confirmation)
+        )
+    }
+}
+
+/// One-time notice about how the last sign-in went, shown by the signed-in
+/// shell after it appears. Only Core's `replacedLeftoverStore` sets it: a
+/// sign-in that replaced local data an earlier session left on the device
+/// (not finishing a confirmed log out, not a fresh device, not a reused one).
+enum SignInNotice {
+    static let replacedLeftoverStoreMessage = String(localized: "Local data from an earlier session on this device was removed. Encrypted messages come back from your key backup.")
+
+    private final class Pending: @unchecked Sendable {
+        private let lock = NSLock()
+        private var message: String?
+
+        func set(_ value: String?) {
+            lock.withLock { message = value }
+        }
+
+        func take() -> String? {
+            lock.withLock {
+                defer { message = nil }
+                return message
+            }
+        }
+    }
+
+    private static let pending = Pending()
+
+    static func record(replacedLeftoverStore: Bool) {
+        pending.set(replacedLeftoverStore ? replacedLeftoverStoreMessage : nil)
+    }
+
+    /// The notice to show, once: a second call returns nil.
+    static func take() -> String? {
+        pending.take()
+    }
+}
+
+/// The only caller of Core's `resetLocalAccountStore`, which deletes one
+/// account's store, store key and session material from this device. Each
+/// reason carries the proof that the user confirmed it in a dialog.
+enum SharedCoreAccountLocalData {
+    enum Reason {
+        /// The confirmed Log Out dialog.
+        case signOut(ConfirmedSignOut)
+        /// The confirmed "Reset local data for this account?" dialog.
+        case storeReset(ConfirmedStoreReset)
+    }
+
+    static func delete(
+        core: SharedCore,
+        userID: String,
+        homeserverURL: String,
+        storeRoot: String,
+        reason: Reason
+    ) async throws -> LeftoverAckDto {
+        _ = reason
+        return try await core.resetLocalAccountStore(
             userId: userID,
             homeserverUrl: homeserverURL,
-            storeRoot: host.storeRoot.path
+            storeRoot: storeRoot
         )
     }
 }
@@ -904,7 +971,10 @@ final class SharedCoreMatrixClientService: MatrixClientServicing {
         }
     }
 
-    func resetLocalState(for session: AuthenticatedSession?) async {
+    func deleteAccountLocalData(
+        for session: AuthenticatedSession?,
+        confirmation: ConfirmedSignOut
+    ) async {
         _ = try? await SharedCoreLeftovers.logout(core: host.core)
         guard let session else {
             return
@@ -916,10 +986,12 @@ final class SharedCoreMatrixClientService: MatrixClientServicing {
         // accounts' stores stay. A wipe that cannot finish now (the
         // notification extension still holds a file) is finished before
         // anything opens this store again.
-        _ = try? await host.core.resetLocalAccountStore(
-            userId: session.userID,
-            homeserverUrl: session.homeserverURL.absoluteString,
-            storeRoot: host.storeRoot.path
+        _ = try? await SharedCoreAccountLocalData.delete(
+            core: host.core,
+            userID: session.userID,
+            homeserverURL: session.homeserverURL.absoluteString,
+            storeRoot: host.storeRoot.path,
+            reason: .signOut(confirmation)
         )
     }
 

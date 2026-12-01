@@ -995,7 +995,7 @@ const assertions = [
   [sharedCoreAgentApprovals, "core: SharedCore", "P4-S34 helper takes an already-constructed SharedCore"],
   [sharedCoreLeftovers, "core: SharedCore", "P4-S10 leftover helper takes an already-constructed SharedCore"],
   [sharedCoreProductServices, "SharedCoreAuthService", "P4-S10 product auth uses SharedCore"],
-  [sharedCoreProductServices, "_ = try? await host.core.resetLocalAccountStore(", "D-LOGOUT-WIPE sign-out wipes exactly the signed-out account's store and key"],
+  [sharedCoreProductServices, "reason: .signOut(confirmation)", "D-LOGOUT-WIPE sign-out wipes exactly the signed-out account's store and key"],
   [sharedCoreProductServices, "SharedCoreRoomListService", "P4-S10 product room list uses SharedCore"],
   [readFileSync(resolve(root, "synara-ios/Synara.xcodeproj/project.pbxproj"), "utf8"), "SharedCoreLeftovers.swift in Sources", "P4-S10 leftover helper in Xcode target"],
   [readFileSync(resolve(root, "synara-ios/Synara.xcodeproj/project.pbxproj"), "utf8"), "SharedCoreProductServices.swift in Sources", "P4-S10 product adapters in Xcode target"],

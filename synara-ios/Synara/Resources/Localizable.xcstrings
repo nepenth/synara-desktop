@@ -1987,6 +1987,9 @@
     "Local delivery diagnostics" : {
 
     },
+    "Local data from an earlier session on this device was removed. Encrypted messages come back from your key backup." : {
+
+    },
     "Log In" : {
 
     },

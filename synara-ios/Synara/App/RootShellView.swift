@@ -19,6 +19,7 @@ struct RootShellView: View {
     @StateObject private var bannerSignOutConfirmation = SignOutConfirmationModel()
     /// The confirmed sign-out a "Try Again" after a failure repeats.
     @State private var confirmedSignOut: ConfirmedSignOut?
+    @State private var signInNotice: String?
     @State private var tabBarScrollTailHeight: CGFloat = 0
     @ObservedObject private var themePaint = SynaraThemePaint.shared
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -159,6 +160,13 @@ struct RootShellView: View {
             }
         } message: {
             Text(cryptoVerificationActionError ?? String(localized: "Try the verification step again."))
+        }
+        // Once, after a sign-in that replaced an earlier session's local data.
+        .synaraTransientNotice($signInNotice, systemImage: "info.circle")
+        .onAppear {
+            if let message = SignInNotice.take() {
+                signInNotice = message
+            }
         }
         // On the shell, not the banner: the banner may hide while it is open.
         .signOutConfirmation(

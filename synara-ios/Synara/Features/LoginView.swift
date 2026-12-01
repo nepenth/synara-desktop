@@ -146,19 +146,19 @@ struct LoginView: View {
             titleVisibility: .visible
         ) {
             Button("Reset and sign in", role: .destructive) {
-                resetLocalDataAndLogin()
+                resetLocalDataAndLogin(ConfirmedStoreReset())
             }
         } message: {
             Text("Synara deletes this account's saved data on this iPhone, then signs in again. Rooms come back from your homeserver; use your recovery key afterwards to read older encrypted messages.")
         }
     }
 
-    private func resetLocalDataAndLogin() {
+    private func resetLocalDataAndLogin(_ confirmation: ConfirmedStoreReset) {
         guard let request = storeResetRequest else { return }
         state = .loading
         Task {
             do {
-                try await environment.auth.resetLocalData(for: request)
+                try await environment.auth.resetLocalData(for: request, confirmation: confirmation)
             } catch {
                 await MainActor.run {
                     state = .failed(String(localized: "Synara could not reset local data. Try again."))
@@ -256,4 +256,16 @@ struct LoginView_Previews: PreviewProvider {
         }
         .environment(\.appEnvironment, AppEnvironment.mock())
     }
+}
+
+/// Proof that the user confirmed "Reset local data for this account?". The
+/// reset deletes the account's store and key, so `AuthServicing.resetLocalData`
+/// takes one; only that confirmation button creates it.
+struct ConfirmedStoreReset: Equatable {
+    fileprivate init() {}
+
+    #if DEBUG
+    /// Tests only: stands in for a confirmed dialog.
+    static let forTesting = ConfirmedStoreReset()
+    #endif
 }

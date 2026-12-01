@@ -19,7 +19,7 @@ final class MatrixLifecycleTests: XCTestCase {
         let matrix = MockMatrixClientService(syncStatus: .syncing)
 
         await matrix.stop()
-        await matrix.resetLocalState(for: nil)
+        await matrix.deleteAccountLocalData(for: nil, confirmation: .forTesting)
 
         XCTAssertEqual(matrix.syncStatus, .stopped)
         XCTAssertEqual(matrix.stopCallCount, 1)
