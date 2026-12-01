@@ -17,9 +17,13 @@
 //! A homeserver can also hold a signature on this device, under the account's
 //! current self-signing key, that does not verify. Synapse never validates
 //! such a signature and silently refuses to store a replacement from the same
-//! key, so no client can repair it: signing again changes nothing. The repair
-//! reports that as `StaleSignature` and stops; the user-side fix is a new
-//! session (sign out and in again).
+//! key, so no client can repair it: signing again changes nothing. When the
+//! current self-signing key ID is known and the device carries a signature
+//! under exactly it, the repair reports `StaleSignature` and stops; the
+//! user-side fix is a new session (sign out and in again). Without the key
+//! ID an old key's signature looks the same, so the repair reports an
+//! ordinary, retryable failure instead: advice that leads to signing out
+//! (and losing local keys) needs the exact rule.
 
 use std::collections::BTreeSet;
 use std::time::Duration;
@@ -45,8 +49,9 @@ pub enum OwnDeviceSignatureRepair {
     /// The device signed itself and the signature is in the local store.
     Signed,
     /// The device signed itself and uploaded the signature, but the
-    /// homeserver still returns a signature on it from the account's
-    /// self-signing key that does not verify (see `device_has_stale_signature`).
+    /// homeserver still returns a signature on it under the account's current
+    /// self-signing key ID that does not verify (see
+    /// `device_has_stale_signature`; only claimed with the key ID known).
     /// Signing again cannot help, so this is settled, with an issue to show.
     StaleSignature,
     /// A request failed or the signature did not come back. Retryable.
@@ -93,10 +98,14 @@ pub fn owner_signer_key_ids(device: &Device, owner: &UserId) -> BTreeSet<OwnedDe
 /// (`UserIdentity` offers only `master_key()`), so it is deduced: a device the
 /// SDK reports cross-signed by its owner carries a signature that verified
 /// under the current self-signing key ID, so that ID is in every such
-/// device's signer set. `sources` are those sets (plus, when known, the
-/// signer set of a device the repair proved stale). The ID is known only when
+/// device's signer set. `sources` are those sets. The ID is known only when
 /// the sets agree on exactly one key; an old key that every source also
 /// carries makes it ambiguous, and ambiguity answers `None` (no claim).
+///
+/// The repair cannot learn the ID from its own signing either: matrix-sdk's
+/// `Device::verify()` builds the signature upload inside the crypto crate
+/// (`PrivateCrossSigningIdentity::sign_device`) and sends it itself,
+/// returning `()`; the request is never exposed outside `olm_machine`.
 pub fn current_self_signing_key_id<'a>(
     sources: impl IntoIterator<Item = &'a BTreeSet<OwnedDeviceKeyId>>,
 ) -> Option<OwnedDeviceKeyId> {
@@ -116,25 +125,15 @@ pub fn current_self_signing_key_id<'a>(
 /// the account's current self-signing key ID, yet the SDK does not find the
 /// device cross-signed by its owner, so the signature does not verify.
 ///
-/// With the current key ID known (`current_self_signing_key_id`) the check is
-/// exact. Without it, `repair_proved_stale` stands in: this device signed
-/// itself with the current key, uploaded the signature and still did not get
-/// it back, while the device carries an owner signature from some other key
-/// than its own. That fallback cannot tell an old key's signature from the
-/// current one's, which is why the key ID is preferred whenever it is known.
+/// Claimed only with the current key ID known (`current_self_signing_key_id`):
+/// without it an old key's signature cannot be told from the current one's,
+/// and the advice that follows (sign out) would rest on a guess.
 pub fn device_has_stale_signature(
     signers: &BTreeSet<OwnedDeviceKeyId>,
     cross_signed_by_owner: bool,
     current_key_id: Option<&OwnedDeviceKeyId>,
-    repair_proved_stale: bool,
 ) -> bool {
-    if cross_signed_by_owner {
-        return false;
-    }
-    match current_key_id {
-        Some(key_id) => signers.contains(key_id),
-        None => repair_proved_stale && !signers.is_empty(),
-    }
+    !cross_signed_by_owner && current_key_id.is_some_and(|key_id| signers.contains(key_id))
 }
 
 /// Whether the own device, which the repair just signed without getting the
@@ -161,7 +160,6 @@ async fn own_device_signature_is_stale(
         &owner_signer_key_ids(own, user_id),
         own.is_cross_signed_by_owner(),
         current_key_id.as_ref(),
-        true,
     ))
 }
 
@@ -385,34 +383,14 @@ mod tests {
         let key = key_ids(&["ed25519:CURRENT"]).into_iter().next();
         let unsigned = BTreeSet::new();
         let old_only = key_ids(&["ed25519:OLD"]);
-        assert!(device_has_stale_signature(
-            &current,
-            false,
-            key.as_ref(),
-            false
-        ));
-        assert!(!device_has_stale_signature(
-            &current,
-            true,
-            key.as_ref(),
-            true
-        ));
-        assert!(!device_has_stale_signature(
-            &old_only,
-            false,
-            key.as_ref(),
-            true
-        ));
-        assert!(!device_has_stale_signature(
-            &unsigned,
-            false,
-            key.as_ref(),
-            true
-        ));
-        // Without the key ID only the repair's proof counts.
-        assert!(!device_has_stale_signature(&old_only, false, None, false));
-        assert!(device_has_stale_signature(&old_only, false, None, true));
-        assert!(!device_has_stale_signature(&unsigned, false, None, true));
+        assert!(device_has_stale_signature(&current, false, key.as_ref()));
+        assert!(!device_has_stale_signature(&current, true, key.as_ref()));
+        assert!(!device_has_stale_signature(&old_only, false, key.as_ref()));
+        assert!(!device_has_stale_signature(&unsigned, false, key.as_ref()));
+        // Without the key ID there is no claim, whatever the device carries.
+        assert!(!device_has_stale_signature(&current, false, None));
+        assert!(!device_has_stale_signature(&old_only, false, None));
+        assert!(!device_has_stale_signature(&unsigned, false, None));
     }
 
     /// What the homeserver in the incident held: a signature on the device
@@ -464,6 +442,63 @@ mod tests {
             .with_priority(1)
             .mount(server.server())
             .await;
+    }
+
+    /// Uploads whose body does not name `allowed` (a key ID the test adds on
+    /// purpose).
+    struct SignaturesWithout(String);
+
+    impl wiremock::Match for SignaturesWithout {
+        fn matches(&self, request: &wiremock::Request) -> bool {
+            !String::from_utf8_lossy(&request.body).contains(&self.0)
+        }
+    }
+
+    /// A homeserver that drops every signature upload, from the start,
+    /// except the ones naming `allowed`: no device of the account ever gets a
+    /// self-signing signature that verifies.
+    async fn drop_signature_uploads_except(
+        server: &matrix_sdk::test_utils::mocks::MatrixMockServer,
+        allowed: &str,
+    ) {
+        use wiremock::{
+            matchers::{method, path_regex},
+            Mock, ResponseTemplate,
+        };
+        Mock::given(method("POST"))
+            .and(path_regex(r"^/_matrix/client/.*/keys/signatures/upload$"))
+            .and(SignaturesWithout(allowed.to_owned()))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "failures": {}
+            })))
+            .with_priority(1)
+            .mount(server.server())
+            .await;
+    }
+
+    /// Starts an owner on `client` and waits for its first repair outcome.
+    async fn owner_after_repair(
+        client: &Client,
+    ) -> (
+        crate::app::devices::NativeDeviceOwner,
+        crate::app::devices::NativeDeviceSnapshot,
+    ) {
+        let owner =
+            crate::app::devices::NativeDeviceOwner::start(client, std::sync::Arc::new(|_| {}), 1)
+                .await
+                .unwrap();
+        let snapshot = tokio::time::timeout(Duration::from_secs(10), async {
+            loop {
+                let snapshot = owner.snapshot().await.unwrap();
+                if owner.last_own_device_repair().is_some() {
+                    return snapshot;
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        })
+        .await
+        .expect("the owner's repair runs");
+        (owner, snapshot)
     }
 
     async fn serve_device_list(
@@ -697,6 +732,142 @@ mod tests {
             snapshot.own_verification_detail,
             crate::app::devices::NativeOwnVerificationDetail::None
         );
+    }
+
+    /// The only device of the account, signed only by an old self-signing
+    /// key, whose new signature the homeserver drops. No device is
+    /// cross-signed, so the current key ID is unknown and an old key cannot be
+    /// told from the current one: a retryable failure, never "sign out".
+    #[tokio::test]
+    async fn a_single_device_with_an_old_key_signature_is_a_failed_repair_not_stale() {
+        use crate::app::devices::NativeOwnVerificationDetail;
+        let server = keys_server().await;
+        let user = user_id!("@alice:example.org");
+        let old_key = format!("ed25519:{}", "A".repeat(43));
+        drop_signature_uploads_except(&server, &old_key).await;
+        let first = alice(&server, device_id!("FIRSTDEVICE")).await;
+        // Device keys go up first, so the bootstrap's own-device signature
+        // travels as a signature upload, which the homeserver drops.
+        server.mock_sync().ok_and_run(&first, |_| {}).await;
+        bootstrap_after_login(&first, PASSWORD).await;
+        first
+            .encryption()
+            .request_user_identity(user)
+            .await
+            .unwrap();
+        add_bogus_signature(&first, device_id!("FIRSTDEVICE"), &old_key).await;
+        serve_device_list(&server, &["FIRSTDEVICE"]).await;
+        first
+            .encryption()
+            .request_user_identity(user)
+            .await
+            .unwrap();
+        let own = first.encryption().get_own_device().await.unwrap().unwrap();
+        assert!(!own.is_cross_signed_by_owner());
+        assert!(owner_signer_key_ids(&own, user).contains(old_key.as_str()));
+        assert!(first
+            .encryption()
+            .cross_signing_status()
+            .await
+            .is_some_and(|status| status.is_complete()));
+
+        let (owner, snapshot) = owner_after_repair(&first).await;
+        assert_eq!(
+            owner.last_own_device_repair(),
+            Some(OwnDeviceSignatureRepair::Failed(
+                "v-crypto.2-own-device-repair-signature-not-returned"
+            ))
+        );
+        assert_eq!(
+            snapshot.own_verification_detail,
+            NativeOwnVerificationDetail::RepairFailed
+        );
+        assert!(snapshot
+            .devices
+            .iter()
+            .all(|device| !device.stale_signature));
+        let mut attempts = OwnDeviceRepairAttempts::default();
+        attempts.record(owner.last_own_device_repair().unwrap());
+        assert!(
+            attempts.should_attempt(),
+            "failures keep their bounded retries"
+        );
+    }
+
+    /// Two devices, neither cross-signed (the homeserver dropped every
+    /// signature), the own one signed only by an old key: the same answer.
+    #[tokio::test]
+    async fn an_old_key_signature_without_another_signed_device_is_a_failed_repair() {
+        use crate::app::devices::NativeOwnVerificationDetail;
+        let server = keys_server().await;
+        let user = user_id!("@alice:example.org");
+        let old_key = format!("ed25519:{}", "A".repeat(43));
+        drop_signature_uploads_except(&server, &old_key).await;
+        let first = alice(&server, device_id!("FIRSTDEVICE")).await;
+        // Device keys go up first, so the bootstrap's own-device signature
+        // travels as a signature upload, which the homeserver drops.
+        server.mock_sync().ok_and_run(&first, |_| {}).await;
+        bootstrap_after_login(&first, PASSWORD).await;
+        let export = first
+            .olm_machine_for_testing()
+            .await
+            .as_ref()
+            .unwrap()
+            .export_cross_signing_keys()
+            .await
+            .unwrap()
+            .unwrap();
+        let second = server
+            .set_up_new_device_for_encryption(&first, device_id!("SECONDDEVICE"), vec![])
+            .await;
+        second
+            .encryption()
+            .request_user_identity(user)
+            .await
+            .unwrap();
+        second
+            .olm_machine_for_testing()
+            .await
+            .as_ref()
+            .unwrap()
+            .import_cross_signing_keys(export)
+            .await
+            .unwrap();
+        first
+            .encryption()
+            .request_user_identity(user)
+            .await
+            .unwrap();
+        add_bogus_signature(&first, device_id!("SECONDDEVICE"), &old_key).await;
+        serve_device_list(&server, &["FIRSTDEVICE", "SECONDDEVICE"]).await;
+        second
+            .encryption()
+            .request_user_identity(user)
+            .await
+            .unwrap();
+        let devices = second.encryption().get_user_devices(user).await.unwrap();
+        assert!(
+            devices
+                .devices()
+                .all(|device| !device.is_cross_signed_by_owner()),
+            "no device to learn the current key ID from"
+        );
+
+        let (owner, snapshot) = owner_after_repair(&second).await;
+        assert_eq!(
+            owner.last_own_device_repair(),
+            Some(OwnDeviceSignatureRepair::Failed(
+                "v-crypto.2-own-device-repair-signature-not-returned"
+            ))
+        );
+        assert_eq!(
+            snapshot.own_verification_detail,
+            NativeOwnVerificationDetail::RepairFailed
+        );
+        assert!(snapshot
+            .devices
+            .iter()
+            .all(|device| !device.stale_signature));
     }
 
     /// A device signed only by an old self-signing key gets the new signature
