@@ -792,7 +792,6 @@ async fn own_state(client: &Client) -> String {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_new_device_is_verified_after_emoji_comparison_with_a_verified_one() {
     let devices = two_own_devices().await;
-    eprintln!("before: alice2 {}", own_state(&devices.alice2).await);
     let phone = sas_only_owner(&devices.alice2);
     let desktop = show_qr_owner(&devices.alice);
     let desktop_device = devices.alice.device_id().expect("alice device").to_string();
@@ -830,11 +829,9 @@ async fn a_new_device_is_verified_after_emoji_comparison_with_a_verified_one() {
     wait_for_owner_phase(&devices, &phone, &flow_id, NativeVerificationPhase::Done).await;
     wait_for_owner_phase(&devices, &desktop, &flow_id, NativeVerificationPhase::Done).await;
     pump(&devices).await;
-    eprintln!("after done: alice2 {}", own_state(&devices.alice2).await);
     sync_own_device_list_change(&devices, &devices.alice).await;
     sync_own_device_list_change(&devices, &devices.alice2).await;
     pump(&devices).await;
-    eprintln!("after sync: alice2 {}", own_state(&devices.alice2).await);
     let user = devices.alice2.user_id().expect("user").to_owned();
     let seen = devices
         .alice
@@ -843,11 +840,8 @@ async fn a_new_device_is_verified_after_emoji_comparison_with_a_verified_one() {
         .await
         .unwrap()
         .unwrap();
-    eprintln!(
-        "desktop sees phone: cs_verified={} signed={}",
-        seen.is_verified_with_cross_signing(),
-        seen.is_cross_signed_by_owner()
-    );
+    assert!(seen.is_verified_with_cross_signing());
+    assert!(seen.is_cross_signed_by_owner());
     assert_eq!(
         devices.alice2.encryption().verification_state().get(),
         matrix_sdk::encryption::VerificationState::Verified,
@@ -861,7 +855,6 @@ async fn a_new_device_is_verified_after_emoji_comparison_with_a_verified_one() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_new_device_is_verified_when_the_verified_device_confirms_first() {
     let devices = two_own_devices().await;
-    eprintln!("before: alice2 {}", own_state(&devices.alice2).await);
     let phone = sas_only_owner(&devices.alice2);
     let desktop = show_qr_owner(&devices.alice);
     let desktop_device = devices.alice.device_id().expect("alice device").to_string();
@@ -899,11 +892,9 @@ async fn a_new_device_is_verified_when_the_verified_device_confirms_first() {
     wait_for_owner_phase(&devices, &phone, &flow_id, NativeVerificationPhase::Done).await;
     wait_for_owner_phase(&devices, &desktop, &flow_id, NativeVerificationPhase::Done).await;
     pump(&devices).await;
-    eprintln!("after done: alice2 {}", own_state(&devices.alice2).await);
     sync_own_device_list_change(&devices, &devices.alice).await;
     sync_own_device_list_change(&devices, &devices.alice2).await;
     pump(&devices).await;
-    eprintln!("after sync: alice2 {}", own_state(&devices.alice2).await);
     let user = devices.alice2.user_id().expect("user").to_owned();
     let seen = devices
         .alice
@@ -912,11 +903,8 @@ async fn a_new_device_is_verified_when_the_verified_device_confirms_first() {
         .await
         .unwrap()
         .unwrap();
-    eprintln!(
-        "desktop sees phone: cs_verified={} signed={}",
-        seen.is_verified_with_cross_signing(),
-        seen.is_cross_signed_by_owner()
-    );
+    assert!(seen.is_verified_with_cross_signing());
+    assert!(seen.is_cross_signed_by_owner());
     assert_eq!(
         devices.alice2.encryption().verification_state().get(),
         matrix_sdk::encryption::VerificationState::Verified,

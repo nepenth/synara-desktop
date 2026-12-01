@@ -596,23 +596,71 @@ mod tests {
     /// it read before the wipe.
     #[tokio::test]
     async fn a_wiped_or_pending_wipe_store_is_never_opened_or_recreated() {
+        struct PreWipeReader {
+            session_key: String,
+            session_blob: Vec<u8>,
+            store_key: String,
+            store_key_bytes: Vec<u8>,
+        }
+
+        impl NseSecretReader for PreWipeReader {
+            fn get(&self, key: &str) -> Result<Option<Vec<u8>>, NsePreviewError> {
+                if key == self.session_key {
+                    Ok(Some(self.session_blob.clone()))
+                } else if key == self.store_key {
+                    Ok(Some(self.store_key_bytes.clone()))
+                } else {
+                    Ok(None)
+                }
+            }
+        }
+
         let root = extension_store_root("wiped");
-        let reader = RecordingReader::default();
-        let paths = crate::app::store::StorePaths::derive(&root, &alice()).unwrap();
-        assert_eq!(
-            resolve_in(&root, &reader).await.code(),
-            "p4-s3b-material-missing"
-        );
+        let identity = alice();
+        let session =
+            SessionMaterial::from_matrix_tokens(&identity, "DEV1", "syt_token", None).unwrap();
+        let reader = PreWipeReader {
+            session_key: SessionMaterialId::from_identity(&identity)
+                .account()
+                .to_owned(),
+            session_blob: session.as_bytes().to_vec(),
+            store_key: StoreKeyId::from_identity(&identity).account().to_owned(),
+            store_key_bytes: vec![7_u8; STORE_KEY_LEN],
+        };
+        let paths = crate::app::store::StorePaths::derive(&root, &identity).unwrap();
+        let wiped_error = resolve_event_preview(
+            &reader,
+            "@alice:example.org",
+            "https://matrix.example.org",
+            root.to_str().unwrap(),
+            "!room:example.org",
+            "$event:example.org",
+            "2.2.6",
+        )
+        .await
+        .expect_err("must fail closed after wipe");
+        assert_eq!(wiped_error.code(), "p4-s3b-material-missing");
         assert!(!paths.account_root().exists(), "no store was created");
 
         paths.ensure_dirs().unwrap();
-        let target = crate::app::lifecycle::WipeTarget::resolve(&root, alice()).unwrap();
+        let target = crate::app::lifecycle::WipeTarget::resolve(&root, identity).unwrap();
         crate::app::lifecycle::mark_wipe_pending(&target).unwrap();
-        assert_eq!(
-            resolve_in(&root, &reader).await.code(),
-            "p4-s3b-material-missing"
+        let pending_error = resolve_event_preview(
+            &reader,
+            "@alice:example.org",
+            "https://matrix.example.org",
+            root.to_str().unwrap(),
+            "!room:example.org",
+            "$event:example.org",
+            "2.2.6",
+        )
+        .await
+        .expect_err("must fail closed while wipe is pending");
+        assert_eq!(pending_error.code(), "p4-s3b-material-missing");
+        assert!(
+            !paths.state_dir().join("matrix-sdk-state.sqlite3").exists(),
+            "store database was not opened"
         );
-        assert!(reader.keys.lock().unwrap().is_empty(), "no secret was read");
         let _ = std::fs::remove_dir_all(root);
     }
 
