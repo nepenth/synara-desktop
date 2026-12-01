@@ -1638,6 +1638,64 @@ async fn ios_sign_in_after_a_hard_server_logout_wipes_the_store_and_gets_a_new_d
     let _ = fs::remove_dir_all(root);
 }
 
+/// Refuses to save session material, as a locked Keychain would.
+struct SessionSaveFailingVault(Arc<Mutex<HashMap<String, Vec<u8>>>>);
+
+impl IosSecretVault for SessionSaveFailingVault {
+    fn get(&self, key: String) -> Result<Option<Vec<u8>>, IosSecretVaultError> {
+        Ok(self.0.lock().expect("vault").get(&key).cloned())
+    }
+
+    fn put(&self, key: String, value: Vec<u8>) -> Result<(), IosSecretVaultError> {
+        if key.starts_with("matrix-session:") {
+            return Err(IosSecretVaultError::Unavailable {
+                code: "test-locked".into(),
+                description: "locked".into(),
+            });
+        }
+        self.0.lock().expect("vault").insert(key, value);
+        Ok(())
+    }
+
+    fn delete(&self, key: String) -> Result<(), IosSecretVaultError> {
+        self.0.lock().expect("vault").remove(&key);
+        Ok(())
+    }
+}
+
+/// Once the reuse `/login` succeeded the soft-logged-out device belongs to
+/// this attempt; if the install then fails, the record must be gone so the
+/// next sign-in never offers that (possibly logged-out) device ID again.
+#[tokio::test]
+async fn ios_soft_logout_record_is_used_up_even_when_the_install_fails() {
+    let server = mock_login_server("OLDDEVICE").await;
+    let entries = Arc::new(Mutex::new(HashMap::new()));
+    let root = retired_session_store(&entries, &server, "soft-logout-failed-install", true).await;
+    let identity = AccountIdentity::new("@alice:example.org", &server.uri()).unwrap();
+    let paths = StorePaths::derive(&root, &identity).unwrap();
+    assert_eq!(
+        crate::app::lifecycle::soft_logout_device_id(&paths).as_deref(),
+        Some("OLDDEVICE")
+    );
+
+    let shared =
+        SharedCore::new_with_secret_store(Box::new(SessionSaveFailingVault(entries.clone())));
+    shared
+        .login_with_password_inner(
+            "@alice:example.org",
+            &server.uri(),
+            &root.to_string_lossy(),
+            "fixture-password",
+            None,
+        )
+        .await
+        .expect_err("the session cannot be saved");
+    assert_eq!(login_bodies(&server).await[0]["device_id"], "OLDDEVICE");
+    assert_eq!(crate::app::lifecycle::soft_logout_device_id(&paths), None);
+    drop(shared);
+    let _ = fs::remove_dir_all(root);
+}
+
 /// A soft logout (the homeserver kept the device) keeps the store, and the
 /// next sign-in asks for the same device ID.
 #[tokio::test]

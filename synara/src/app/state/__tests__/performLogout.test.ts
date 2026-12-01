@@ -9,6 +9,7 @@ import {
   performLogout,
 } from '../../../client/initMatrix';
 import {
+  createNativeSession,
   nativeSession,
   setNativeSessionForTests,
   type NativeSession,
@@ -381,10 +382,58 @@ test('attemptLogout resolves logged_out after native and renderer cleanup', asyn
 
 test('LogoutDialog renders the fixed retry copy from the logout outcome', () => {
   const dialog = readFileSync('src/app/components/LogoutDialog.tsx', 'utf8');
-  assert.match(dialog, /attemptLogout\(nativeSession\(\)\)/);
+  assert.match(dialog, /attemptLogout\(nativeSession\(\), \{ wipeLocalData: true \}\)/);
   assert.match(dialog, /logoutState\.data === 'retry'/);
   assert.match(dialog, /\{LOGOUT_RETRY_COPY\}/);
   assert.doesNotMatch(dialog, /\.catch\(\(\) => undefined\)/);
   assert.doesNotMatch(dialog, /\(\) => \{\s*\/\/[^\n]*\n[^}]*\}\s*\)/);
   assert.equal(LOGOUT_RETRY_COPY, 'Local log out did not complete. Retry to finish local cleanup.');
+});
+
+test('only a confirmed log out asks native to wipe local data', async () => {
+  const sent: unknown[] = [];
+  const deps = {
+    ...createLogoutDeps().deps,
+    logoutNativeSession: async (options: { wipeLocalData?: boolean }) => {
+      sent.push(options);
+    },
+  };
+  await performLogout(undefined, deps);
+  await performLogout(undefined, { ...deps, wipeLocalData: true });
+  assert.deepEqual(sent, [{ wipeLocalData: false }, { wipeLocalData: true }]);
+
+  const seen: unknown[] = [];
+  const mx = {
+    logout: async (options: unknown) => {
+      seen.push(options);
+    },
+  } as unknown as NativeSession;
+  await performLogout(mx, deps);
+  await attemptLogout(mx, { ...deps, wipeLocalData: true });
+  assert.deepEqual(seen, [{ wipeLocalData: false }, { wipeLocalData: true }]);
+});
+
+test('the native session sends wipeLocalData only when asked', async () => {
+  const args: unknown[] = [];
+  const client = createNativeSession(async (command, commandArgs) => {
+    if (command === 'matrix_logout') {
+      args.push(commandArgs);
+      return { available: true, value: { status: 'logged_out' } };
+    }
+    return { available: false };
+  });
+  await client.logout();
+  await client.logout({ wipeLocalData: true });
+  assert.deepEqual(args, [{ wipeLocalData: false }, { wipeLocalData: true }]);
+});
+
+test('every client-root log out goes through LogoutDialog and the clean-up never wipes', () => {
+  const root = readFileSync('src/app/pages/client/ClientRoot.tsx', 'utf8');
+  assert.doesNotMatch(root, /void logout\(\)/, 'no button logs out without the dialog');
+  assert.match(root, /<LogoutDialog onClose=/);
+  assert.equal((root.match(/onClick=\{requestLogout\}/g) ?? []).length, 2);
+  assert.match(root, /requestLogout\(\);/);
+  assert.doesNotMatch(root, /wipeLocalData/, 'the automatic clean-up never asks for a wipe');
+  assert.match(root, /useLogoutListener\(loadedSession, finishLoggedOut\)/);
+  assert.doesNotMatch(root, /stays on this device|still intact/);
 });

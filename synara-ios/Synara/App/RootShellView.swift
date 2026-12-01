@@ -17,6 +17,8 @@ struct RootShellView: View {
     @State private var signOutError: String?
     @StateObject private var verifyDevicePrompt = VerifyDevicePromptPresentation()
     @StateObject private var bannerSignOutConfirmation = SignOutConfirmationModel()
+    /// The confirmed sign-out a "Try Again" after a failure repeats.
+    @State private var confirmedSignOut: ConfirmedSignOut?
     @State private var tabBarScrollTailHeight: CGFloat = 0
     @ObservedObject private var themePaint = SynaraThemePaint.shared
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -163,12 +165,15 @@ struct RootShellView: View {
             bannerSignOutConfirmation,
             confirmIdentifier: "ConnectionStatusConfirmSignOutButton"
         ) {
-            signOut()
+            signOut($0)
         }
         .alert("Could not log out", isPresented: signOutErrorBinding) {
-            Button("Try Again") {
-                signOutError = nil
-                signOut()
+            // Retries the sign-out the user already confirmed.
+            if let confirmedSignOut {
+                Button("Try Again") {
+                    signOutError = nil
+                    signOut(confirmedSignOut)
+                }
             }
             Button("OK", role: .cancel) {
                 signOutError = nil
@@ -228,11 +233,12 @@ struct RootShellView: View {
         )
     }
 
-    private func signOut() {
+    private func signOut(_ confirmation: ConfirmedSignOut) {
         signOutError = nil
+        confirmedSignOut = confirmation
         Task {
             do {
-                try await environment.wipe.logoutAndWipe()
+                try await environment.wipe.logoutAndWipe(confirmation)
             } catch {
                 await MainActor.run {
                     signOutError = LocalWipeError.displayMessage(for: error)

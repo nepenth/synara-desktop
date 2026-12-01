@@ -60,16 +60,31 @@ final class SignOutConfirmationModel: ObservableObject {
         request(known: store.status, refresh: { await store.refresh() })
     }
 
-    func confirm(_ signOut: () -> Void) {
+    func confirm(_ signOut: (ConfirmedSignOut) -> Void) {
         isPresented = false
-        signOut()
+        signOut(ConfirmedSignOut())
     }
+}
+
+/// Proof that the user confirmed Log Out in the confirmation dialog.
+///
+/// Logging out deletes this account's message keys and local data from the
+/// device (D-LOGOUT-WIPE), so `LocalWiping.logoutAndWipe` takes one. In the
+/// app only `SignOutConfirmationModel.confirm` creates it: no error screen,
+/// banner or retry can sign out (and wipe) without the dialog.
+struct ConfirmedSignOut: Equatable {
+    fileprivate init() {}
+
+    #if DEBUG
+    /// Tests only: stands in for a confirmed dialog.
+    static let forTesting = ConfirmedSignOut()
+    #endif
 }
 
 private struct SignOutConfirmationDialog: ViewModifier {
     @ObservedObject var model: SignOutConfirmationModel
     let confirmIdentifier: String
-    let onConfirm: () -> Void
+    let onConfirm: (ConfirmedSignOut) -> Void
 
     func body(content: Content) -> some View {
         content.confirmationDialog(
@@ -93,7 +108,7 @@ extension View {
     func signOutConfirmation(
         _ model: SignOutConfirmationModel,
         confirmIdentifier: String,
-        onConfirm: @escaping () -> Void
+        onConfirm: @escaping (ConfirmedSignOut) -> Void
     ) -> some View {
         modifier(SignOutConfirmationDialog(model: model, confirmIdentifier: confirmIdentifier, onConfirm: onConfirm))
     }
@@ -256,7 +271,7 @@ struct SettingsView: View {
                 .accessibilityIdentifier("LogoutButton")
                 .accessibilityHint("Requires confirmation and clears local session data from this device")
                 .signOutConfirmation(logoutConfirmation, confirmIdentifier: "ConfirmLogoutButton") {
-                    logout()
+                    logout($0)
                 }
             }
 
@@ -269,7 +284,7 @@ struct SettingsView: View {
             }
     }
 
-    private func logout() {
+    private func logout(_ confirmation: ConfirmedSignOut) {
         state = .loading
         logoutAttempt += 1
         let attempt = logoutAttempt
@@ -280,7 +295,7 @@ struct SettingsView: View {
             work = inFlightLogout
         } else {
             let wipe = environment.wipe
-            work = Task { try await wipe.logoutAndWipe() }
+            work = Task { try await wipe.logoutAndWipe(confirmation) }
             inFlightLogout = work
             // Forget the task once it settles, even after a timeout, so a later
             // tap starts a fresh attempt instead of rereading a stale failure.

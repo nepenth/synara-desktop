@@ -31,7 +31,8 @@ export function LogoutDialog({ onClose }: LogoutDialogProps) {
   const lastSignedInDevice = isLastSignedInDevice(deviceSnapshot) === true;
 
   const [logoutState, logout] = useAsyncCallback<LogoutAttemptOutcome, Error, []>(
-    useCallback(() => attemptLogout(nativeSession()), [])
+    // The user confirmed this dialog: the only path that deletes local data.
+    useCallback(() => attemptLogout(nativeSession(), { wipeLocalData: true }), [])
   );
 
   const ongoingLogout = logoutState.status === AsyncStatus.Loading;

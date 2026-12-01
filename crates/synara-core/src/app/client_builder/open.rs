@@ -311,7 +311,7 @@ fn map_build_error(err: matrix_sdk::ClientBuildError) -> ClientBuilderError {
     }
 }
 
-fn classify_sqlite_open_error(
+pub(crate) fn classify_sqlite_open_error(
     error: &matrix_sdk_sqlite::OpenStoreError,
 ) -> (MatrixIpcErrorCategory, &'static str) {
     use std::error::Error;
