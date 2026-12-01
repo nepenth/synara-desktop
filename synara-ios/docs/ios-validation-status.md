@@ -303,8 +303,9 @@ The repeatable live-smoke checklist is
 - Live redaction and reaction actions use Matrix Rust SDK timeline APIs and
   update through SDK timeline state.
 - Settings exposes logout through a local wipe service that stops sync, clears
-  cached rooms, clears push registration state, deletes the secure session, and
-  returns to the signed-out shell.
+  cached rooms, clears push registration state, deletes the secure session,
+  deletes that account's SDK store and store key (since 2026-12-01,
+  `D-LOGOUT-WIPE`), and returns to the signed-out shell.
 - Settings exposes account, notifications, appearance, security, About,
   Licenses, Privacy Policy, Support, and confirmed destructive logout flows.
 - Settings exposes crypto verification, recovery, key backup, decryption issue

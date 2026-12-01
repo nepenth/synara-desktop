@@ -7,7 +7,7 @@ Status: initial Phase 6 review complete for the native MVP. External TestFlight 
 ## Reviewed Surfaces
 
 - Auth/session: password login persists Matrix sessions through Keychain-backed secure storage.
-- Local stores: logout wipe stops Matrix sync, resets SDK stores, clears room cache, clears push registration state, deletes secure session data, and resets navigation.
+- Local stores: logout wipe stops Matrix sync, deletes the session material, deletes that account's SDK store tree and store key (other accounts stay; a wipe blocked by an open file is finished before anything reopens the store), clears room cache, clears push registration state, deletes secure session data, and resets navigation. The next sign-in is a new device; the old device ID is reused only after a server soft logout (`D-LOGOUT-WIPE`, 2026-12-01).
 - Push: push payload parsing routes only to internal app destinations and badge counts; payloads must stay generic on the APNs path.
 - Notification previews: the Notification Service Extension reads the app-group
   preview setting and shared Keychain session, then performs a bounded on-device
