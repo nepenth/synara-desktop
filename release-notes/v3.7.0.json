@@ -1,0 +1,34 @@
+{
+  "version": "3.7.0",
+  "headline": "Logging out now clears this device",
+  "items": [
+    {
+      "text": "Logging out deletes this account's message keys and local data from the device. Your key backup restores encrypted messages.",
+      "platforms": [
+        "desktop",
+        "ios"
+      ]
+    },
+    {
+      "text": "Each log in is a new session, so an old session's problems can no longer follow you.",
+      "platforms": [
+        "desktop",
+        "ios"
+      ]
+    },
+    {
+      "text": "A session reads Verified only when your identity has signed it. Matching codes on one device alone now reads Not verified.",
+      "platforms": [
+        "desktop",
+        "ios"
+      ]
+    },
+    {
+      "text": "If a session can't be verified because your homeserver holds an outdated signature, Synara says so and how to fix it.",
+      "platforms": [
+        "desktop",
+        "ios"
+      ]
+    }
+  ]
+}
