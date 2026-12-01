@@ -45,7 +45,7 @@ migration. Sole owner after cutover is Rust only — never a runtime SDK selecto
 | `D-ROLLBACK`            | `decided`                     | Rollback = prior product build + preserved inert legacy data; **not** dual-runtime                                                  | P11.x packaging, P13.6, P14.2               |
 | `D-PRESERVE-LOCAL`      | `decided`                     | Drafts, platform settings, downloads, unrelated storage survive cutover and cleanup                                                 | P3.7, P3.8, P6 drafts                       |
 | `D-ACCOUNT-SWITCH`      | `decided`                     | Sequential single-active account isolation; separate store dirs/keys/generations; no concurrent multi-account promise               | P3.6, P3.7                                  |
-| `D-LOGOUT-WIPE`         | `decided`                     | Logout and local wipe are distinct actions with distinct confirmations                                                              | P3.8, P2.x                                  |
+| `D-LOGOUT-WIPE`         | `decided`                     | Logout and local wipe are distinct actions; a user sign-out wipes that account's store and the next sign-in is a new device         | P3.8, P2.x                                  |
 | `D-USER-COPY`           | `decided`                     | Honest one-time sign-in + recovery messaging; never secrets in copy                                                                 | P3.7, P3.8, product copy                    |
 | `D-FAILURE`             | `decided`                     | Failed transition leaves legacy data intact and offers retry                                                                        | P3.7                                        |
 | `D-NO-DUAL-BACKEND`     | `decided`                     | Hard constraint: no dual production backend, selector, or dual-client same session                                                  | All phases                                  |
@@ -148,8 +148,9 @@ Numbered steps for a user who upgrades into the first Rust-owned desktop release
 - Initial device display name: **`Synara macOS`** or **`Synara Linux`** (plan §7.1; iOS remains `Synara iOS` for that platform—not part of desktop cutover UX).
 - The previous JS-era device remains a separate other-device until the user signs it out from Settings → Devices or it is otherwise invalidated.
 - Do not attempt to “claim” the old device ID for the Rust store.
+- The same holds after a Synara sign-out: the next password sign-in gets a **new** device from the homeserver. A device ID is reused only after a soft logout, when the homeserver kept that device (`D-LOGOUT-WIPE`).
 
-**Rationale.** Plan §8.2 prefers clearly named new devices; §3.1 forbids concurrent reuse of one device ID from two SDK stores.
+**Rationale.** Plan §8.2 prefers clearly named new devices; §3.1 forbids concurrent reuse of one device ID from two SDK stores. Re-creating a deleted device ID also inherits stale server-side cross-signing signatures (see `D-LOGOUT-WIPE`).
 
 ---
 
@@ -326,6 +327,15 @@ Either bound elapsing enables default cleanup eligibility; user may clean earlie
 Crash recovery **must not** auto-wipe (plan §8.3). UI labels and confirmations must not conflate “Sign out” with “Delete local data.”
 
 **Rationale.** Plan §8.3 distinct semantics; Phase 3 P3.8 task.
+
+**Update 2026-12-01 — a sign-out the user asks for wipes that account's local store.** The "clear or seal" choice for Logout above is now settled as *clear*:
+
+- **User sign-out** (desktop `matrix_logout` without a session generation; iOS `LocalWipeService.logoutAndWipe`): after the `/logout` attempt (a failed or offline `/logout` still wipes), the session lease is revoked, sync stops, the session material is deleted from the vault, Core closes and the client is dropped. Then that account's store tree (`{app_data}/matrix/{account_segment}/`) and its store key are deleted. Other accounts and root-level files stay. The confirmation says so on both platforms: message keys and local data leave this device, and encrypted history comes back only through key backup or recovery.
+- **A wipe that cannot finish** (a file still open, a Windows sharing violation past the 5 s release wait, a locked keyring) leaves a durable "wipe pending" marker beside the account root (`{account_segment}.wipe-pending`). Restore, sign-in, registration and the iOS notification extension finish or respect it before anything opens the store; "store exists but key is gone" is completed, never shown as a reset prompt.
+- **A session the homeserver ended** (the rejected-session retirement) is not wiped at that moment. If the server said `M_UNKNOWN_TOKEN` with `soft_logout: true`, a `session-end.json` record in the account root keeps the store and device for the next password sign-in. Any other leftover store, including stores that earlier versions kept across sign-out, is wiped at the next sign-in once the homeserver has accepted the password, and the homeserver assigns a new device.
+- Nothing auto-wipes on a crash, a failed store open or an auth error. The user-confirmed store reset stays the recovery path for an unreadable store.
+
+**Why.** Keeping the store and reusing its device ID is not how the Matrix SDK is meant to be used, and it caused a real incident: Synapse keeps cross-signing signatures for a deleted device ID, attaches them to a re-created device with that ID without validating them, and refuses a new signature from the same self-signing key. The stale signature made the device permanently unverifiable, and a key-republish workaround kept sending it back (removed with this change). Keeping the store also left the device's private keys and message keys on disk after the user signed out.
 
 ---
 

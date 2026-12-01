@@ -30,6 +30,7 @@ import { recordClientDiagnostic } from '../../../utils/clientDiagnostics';
 import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../../utils/desktop';
 import { recordDesktopDiagnostic } from '../../../utils/desktopDiagnostics';
 import { getSettings } from '../../../state/settings';
+import { recordSignInOutcome } from '../../../state/signInNotice';
 
 export enum GetBaseUrlError {
   NotAllow = 'NotAllow',
@@ -240,6 +241,8 @@ const SAFE_NATIVE_LOGIN_DIAGNOSTIC_IDS = new Set([
   'p3.2-login-store-migration-required',
   'p3.2-login-store-open-failed',
   'p3.2-login-store-reset-required',
+  // A leftover store, or a sign-out's pending wipe, could not be removed yet.
+  'p3.2-login-store-wipe-incomplete',
   'p3.2-login-olm-unavailable',
   'p3.2-login-uiaa-required',
   'p3.2-login-unknown',
@@ -280,6 +283,25 @@ const RECOVERABLE_NATIVE_STORE_DIAGNOSTIC_IDS = new Set([
 
 export const canOfferNativeStoreRecovery = (diagnosticId: string | undefined): boolean =>
   diagnosticId !== undefined && RECOVERABLE_NATIVE_STORE_DIAGNOSTIC_IDS.has(diagnosticId);
+
+/**
+ * Plain copy for native sign-in outcomes that are transient conditions of the
+ * local store. None of them offers a destructive action: nothing was deleted,
+ * and a later retry can succeed.
+ */
+const TRANSIENT_NATIVE_STORE_MESSAGES: Record<string, string> = {
+  'p3.2-login-store-locked':
+    "Synara's local data for this account is in use. Close other Synara windows and try again.",
+  'p3.2-login-store-open-failed':
+    "Synara could not open this account's local data. Nothing was deleted. Try again in a moment.",
+  'p3.2-login-store-wipe-incomplete':
+    'Synara is still removing local data from an earlier log out. Close other Synara windows and try again.',
+};
+
+export const transientNativeStoreLoginMessage = (
+  diagnosticId: string | undefined
+): string | undefined =>
+  diagnosticId === undefined ? undefined : TRANSIENT_NATIVE_STORE_MESSAGES[diagnosticId];
 
 /** The visible acknowledgement required before the one-use native confirmation is requested. */
 export const STORE_RECOVERY_CONFIRMATION_TEXT = 'ARCHIVE';
@@ -428,9 +450,15 @@ export const loginPassword = async (
     if (!result.available || !result.value) {
       throw new PasswordLoginError(LoginError.Unknown, 'Native password login is unavailable.');
     }
+    const outcome = result.value as NativeLoginIdentity & { replacedLeftoverStore?: boolean };
+    recordSignInOutcome(outcome.replacedLeftoverStore === true);
     return {
       native: true,
-      identity: result.value as NativeLoginIdentity,
+      identity: {
+        userId: outcome.userId,
+        deviceId: outcome.deviceId,
+        homeserverUrl: outcome.homeserverUrl,
+      },
     };
   } catch (error) {
     if (error instanceof PasswordLoginError) throw error;

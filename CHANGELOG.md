@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## [3.7.0] - 2026-12-01
+
+- Log out (desktop and iOS): a confirmed log out wipes the account's store tree and store key and deletes its session material; an interrupted wipe is recorded in a `.wipe-pending` marker and finished before any later store open. Only explicit intent from the confirmation wipes; the rejection watcher, automatic clean-up, failed opens and refused sign-ins never do.
+- Sign in (desktop and iOS): `/login` no longer sends the previous device ID. A leftover store is reused only when `session-end.json` records a soft logout for the same device; otherwise it is replaced after the homeserver accepts the credentials, and the sign-in result reports `replacedLeftoverStore` for a one-time notice. Unreadable or busy stores fail the sign-in with `store-locked` or `store-open-failed`.
+- Removed: the own-device key republish (`verification/publication.rs`) and the device ID peek as the default sign-in path.
+- Verification status (desktop and iOS): only cross-signed sessions read "Verified"; `verified_locally_only` reads "Not verified" with a detail line and offers Verify; the current session's row follows the own-verification state; desktop shows "Signed by your identity".
+- Stale signature (desktop and iOS): the device snapshot reports `own_verification_detail` (`stale_signature`, `repair_failed`) and a per-device `stale_signature`, claimed only when the current self-signing key ID is known; the own-device signature repair settles after detecting it.
+- Notification extension: refuses to open or create a store whose account root is missing or has a pending wipe.
+- Docs: D-LOGOUT-WIPE and the destructive lifecycle notes record the new behaviour and its reason.
+
 ## [3.6.0] - 2026-11-30
 
 - Device verification (desktop and iOS): a device that holds the complete private cross-signing identity and a verified own identity but was never signed by the self-signing key now signs itself, as the SDK's recovery path does. It fixes a device stuck on "Unverified" with "Cross-signing: Ready" after a completed emoji comparison, which also blocked draft sync. The repair is skipped during a cross-signing setup or identity reset.

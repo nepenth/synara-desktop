@@ -59,6 +59,19 @@ final class SynaraUITests: XCTestCase {
         assertVerificationStaysClosed(in: app)
     }
 
+    func testCompletedComparisonExplainsAStaleSignature() {
+        let app = launchVerificationApp(verified: false, staleSignature: true)
+        XCTAssertTrue(app.buttons["AcceptDeviceVerificationButton"].waitForExistence(timeout: 10))
+        app.buttons["AcceptDeviceVerificationButton"].tap()
+        app.buttons["ConfirmDeviceVerificationButton"].tap()
+        XCTAssertTrue(app.staticTexts["Verification complete"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Device verified"].exists)
+        let stale = "This session can't be verified. Your homeserver holds an outdated signature for it."
+            + " Sign out and sign in again to create a new session."
+        XCTAssertTrue(app.staticTexts[stale].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "not confirmed yet")).firstMatch.exists)
+    }
+
     func testCompletedComparisonDoesNotClaimOwnDeviceTrust() {
         let app = launchVerificationApp(verified: false)
         XCTAssertTrue(app.buttons["AcceptDeviceVerificationButton"].waitForExistence(timeout: 10))
@@ -102,11 +115,16 @@ final class SynaraUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Codes did not match"].waitForExistence(timeout: 5))
     }
 
-    private func launchVerificationApp(verified: Bool = true, contentSizeCategory: String? = nil) -> XCUIApplication {
+    private func launchVerificationApp(
+        verified: Bool = true,
+        staleSignature: Bool = false,
+        contentSizeCategory: String? = nil
+    ) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["SYNARA_UI_TESTS"] = "1"
         app.launchEnvironment["SYNARA_UI_TEST_SIGNED_IN"] = "1"
-        app.launchEnvironment["SYNARA_UI_TEST_VERIFICATION"] = verified ? "verified" : "unverified"
+        app.launchEnvironment["SYNARA_UI_TEST_VERIFICATION"] = staleSignature
+            ? "stale_signature" : verified ? "verified" : "unverified"
         launch(app, contentSizeCategory: contentSizeCategory)
         return app
     }

@@ -4,7 +4,13 @@ import test from 'node:test';
 import {
   parseNativeDeviceSnapshot,
   nativeDeviceTrustLabel,
+  nativeDeviceIsNotVerified,
+  nativeDeviceOffersVerification,
+  nativeDeviceRowLabel,
+  nativeDeviceRowTrust,
+  nativeDeviceTrustDetail,
   isNativeDeviceSelectableForLogout,
+  type NativeDevice,
   type NativeDeviceSnapshot,
 } from '../nativeDevices';
 
@@ -52,7 +58,8 @@ test('device snapshot parser accepts additive trust fields and aliases unsupport
 
 test('device trust labels distinguish backup devices from unencrypted sessions', () => {
   assert.equal(nativeDeviceTrustLabel('verified'), 'Verified');
-  assert.equal(nativeDeviceTrustLabel('verified_locally_only'), 'Verified');
+  // Verified is cross-signed only; codes matched on one device sign nothing.
+  assert.equal(nativeDeviceTrustLabel('verified_locally_only'), 'Not verified');
   assert.equal(nativeDeviceTrustLabel('verified_by_certificate'), 'Verified (certificate)');
   assert.equal(nativeDeviceTrustLabel('unverified'), 'Unverified');
   assert.equal(nativeDeviceTrustLabel('dehydrated'), 'Backup device');
@@ -152,4 +159,103 @@ test('device snapshot parser rejects malformed trust and missing identity', () =
     }),
     undefined
   );
+});
+
+test('the current row follows the own verification, never its local self-trust', () => {
+  const current: NativeDevice = {
+    deviceId: 'PHONE',
+    trust: 'verified_locally_only',
+    isCurrent: true,
+  };
+  assert.equal(nativeDeviceRowTrust(current, 'unverified'), 'unverified');
+  assert.equal(nativeDeviceRowTrust(current, 'verified'), 'verified');
+  assert.equal(nativeDeviceRowTrust(current, 'unknown'), 'unverified');
+  assert.equal(nativeDeviceRowTrust({ ...current, trust: 'verified' }, 'unknown'), 'verified');
+  assert.equal(
+    nativeDeviceTrustDetail(current, nativeDeviceRowTrust(current, 'unverified')),
+    undefined
+  );
+  const other: NativeDevice = { deviceId: 'MAC', trust: 'verified_locally_only', isCurrent: false };
+  assert.equal(nativeDeviceRowTrust(other, 'verified'), 'verified_locally_only');
+});
+
+test('locally matched and stale sessions read Not verified, count as not verified, and explain why', () => {
+  const local: NativeDevice = { deviceId: 'MAC', trust: 'verified_locally_only', isCurrent: false };
+  const signed: NativeDevice = {
+    deviceId: 'TABLET',
+    trust: 'verified',
+    isCurrent: false,
+    isCrossSignedByOwner: true,
+  };
+  const stale: NativeDevice = {
+    deviceId: 'OLDPHONE',
+    trust: 'unverified',
+    isCurrent: false,
+    staleSignature: true,
+  };
+  assert.equal(nativeDeviceRowLabel(local, local.trust), 'Not verified');
+  assert.equal(
+    nativeDeviceTrustDetail(local, local.trust),
+    'Codes matched on this device, but this session is not signed by your identity.'
+  );
+  assert.equal(nativeDeviceRowLabel(signed, signed.trust), 'Verified');
+  assert.equal(nativeDeviceTrustDetail(signed, signed.trust), undefined);
+  assert.equal(nativeDeviceRowLabel(stale, stale.trust), 'Not verified');
+  assert.equal(
+    nativeDeviceTrustDetail(stale, stale.trust),
+    'Your homeserver holds an outdated signature for this session. Sign it out and sign in again there.'
+  );
+  assert.equal(
+    nativeDeviceTrustDetail({ ...stale, isCurrent: true }, 'unverified'),
+    "This session can't be verified. Your homeserver holds an outdated signature for it. Sign out and sign in again to create a new session."
+  );
+  assert.deepEqual(
+    [local, signed, stale].filter(nativeDeviceIsNotVerified).map((device) => device.deviceId),
+    ['MAC', 'OLDPHONE']
+  );
+  // Verify helps a locally matched session; it cannot fix a stale signature.
+  assert.equal(nativeDeviceOffersVerification(local), true);
+  assert.equal(nativeDeviceOffersVerification({ ...local, trust: 'unverified' }), true);
+  assert.equal(nativeDeviceOffersVerification(stale), false);
+  assert.equal(nativeDeviceOffersVerification(signed), false);
+});
+
+test('device snapshot parser reads the stale-signature fields and drops unknown details', () => {
+  const snapshot = parseNativeDeviceSnapshot({
+    sessionGeneration: 4,
+    ownVerification: 'unverified',
+    hasDevicesToVerifyAgainst: true,
+    ownVerificationDetail: 'stale_signature',
+    devices: [
+      { deviceId: 'PHONE', trust: 'verified_locally_only', isCurrent: true, staleSignature: true },
+      { deviceId: 'MAC', trust: 'verified', isCurrent: false, staleSignature: false },
+    ],
+  });
+  assert.ok(snapshot);
+  assert.equal(snapshot.ownVerificationDetail, 'stale_signature');
+  assert.equal(snapshot.devices[0]?.staleSignature, true);
+  assert.equal('staleSignature' in (snapshot.devices[1] ?? {}), false);
+  const repair = parseNativeDeviceSnapshot({
+    sessionGeneration: 4,
+    ownVerification: 'unverified',
+    hasDevicesToVerifyAgainst: true,
+    ownVerificationDetail: 'repair_failed',
+    devices: [],
+  });
+  assert.equal(repair?.ownVerificationDetail, 'repair_failed');
+  for (const [ownVerification, detail] of [
+    ['unverified', 'none'],
+    ['unverified', 'mystery'],
+    ['verified', 'stale_signature'],
+  ] as const) {
+    const parsed = parseNativeDeviceSnapshot({
+      sessionGeneration: 4,
+      ownVerification,
+      hasDevicesToVerifyAgainst: true,
+      ownVerificationDetail: detail,
+      devices: [],
+    });
+    assert.ok(parsed);
+    assert.equal(parsed.ownVerificationDetail, undefined);
+  }
 });

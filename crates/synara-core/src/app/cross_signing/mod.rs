@@ -35,6 +35,7 @@ pub use native::{
     NativeOwnIdentityVerification,
 };
 pub use own_device::{
+    current_self_signing_key_id, device_has_stale_signature, owner_signer_key_ids,
     repair_own_device_signature, OwnDeviceRepairAttempts, OwnDeviceSignatureRepair,
 };
 pub use reset::{

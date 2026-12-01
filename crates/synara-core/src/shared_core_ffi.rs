@@ -43,10 +43,11 @@ use crate::app::account_data::{
     SynaraRoomNoteItemKind,
 };
 use crate::app::auth::{
-    existing_sqlite_crypto_device_id, forget_login_account, login_ephemeral_user_id,
-    login_store_identity, login_with_password as core_login_with_password, remember_login_account,
-    require_native_sliding_sync, AuthError, DetachedSignIn, DevicePlatform, LoginOptions,
-    LoginUser, LOGIN_SLIDING_SYNC_UNSUPPORTED_DIAGNOSTIC_ID,
+    forget_login_account, inspect_sign_in_store, login_ephemeral_user_id, login_store_identity,
+    login_with_password as core_login_with_password, remember_login_account,
+    require_native_sliding_sync, wipe_leftover_store, AuthError, DetachedSignIn, DevicePlatform,
+    LoginOptions, LoginUser, SignInStore, LOGIN_SLIDING_SYNC_UNSUPPORTED_DIAGNOSTIC_ID,
+    LOGIN_STORE_WIPE_INCOMPLETE_DIAGNOSTIC_ID,
 };
 use crate::app::client_builder::{build_unauthenticated_client, ClientBuildConfig};
 use crate::app::dehydrated_devices::NativeDehydratedDevicesOwner;
@@ -672,7 +673,21 @@ pub struct SharedCore {
     /// The generation (and account) whose sync reported a rejected refresh.
     /// Latched when observed so retirement does not depend on the live sync
     /// owner still existing, or still reporting, after the shell stops it.
-    rejected_session: Mutex<Option<(u64, AccountIdentity)>>,
+    rejected_session: Mutex<Option<RejectedSession>>,
+    /// Store root of the session restore or sign-in last installed. Retiring
+    /// a rejected generation records how it ended in that account's store.
+    session_store_root: Mutex<Option<std::path::PathBuf>>,
+}
+
+/// A generation whose sync reported a rejected session.
+#[derive(Debug, Clone)]
+pub(crate) struct RejectedSession {
+    generation: u64,
+    identity: AccountIdentity,
+    /// The device, when the homeserver ended the session by a soft logout:
+    /// retirement records it so the next sign-in may reuse the store.
+    soft_logout_device_id: Option<String>,
+    store_root: Option<std::path::PathBuf>,
 }
 
 impl Default for SharedCore {

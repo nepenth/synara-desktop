@@ -19,7 +19,7 @@ final class MatrixLifecycleTests: XCTestCase {
         let matrix = MockMatrixClientService(syncStatus: .syncing)
 
         await matrix.stop()
-        await matrix.resetLocalState(for: nil)
+        await matrix.deleteAccountLocalData(for: nil, confirmation: .forTesting)
 
         XCTAssertEqual(matrix.syncStatus, .stopped)
         XCTAssertEqual(matrix.stopCallCount, 1)
@@ -483,6 +483,58 @@ final class MatrixLifecycleTests: XCTestCase {
         await observer.start(store: SessionCryptoStore(crypto: crypto))
         XCTAssertEqual(observer.status.verification, .verified)
         XCTAssertFalse(observer.showsVerifyThisDevice)
+    }
+
+    func testSecuritySettingsExplainsAStaleSignatureAndAFailedRepair() {
+        var stale = SessionCryptoStatus(
+            verification: .unverified,
+            recovery: .unknown,
+            backup: .unknown,
+            hasDevicesToVerifyAgainst: true,
+            isLastDevice: false,
+            unableToDecryptCount: 0
+        )
+        XCTAssertNil(SecuritySettingsVerificationPolicy.detailMessage(stale))
+        XCTAssertTrue(
+            SecuritySettingsVerificationPolicy.finishedDetail(stale).contains("not confirmed yet")
+        )
+        stale.verificationDetail = .staleSignature
+        // Verifying again cannot help; Security says what does.
+        XCTAssertFalse(SecuritySettingsVerificationPolicy.showsVerifyThisDevice(stale))
+        XCTAssertFalse(SecuritySettingsVerificationPolicy.enablesVerifyThisDevice(stale))
+        let staleMessage = "This session can't be verified. Your homeserver holds an outdated signature for it."
+            + " Sign out and sign in again to create a new session."
+        XCTAssertEqual(SecuritySettingsVerificationPolicy.detailMessage(stale), staleMessage)
+        XCTAssertEqual(SecuritySettingsVerificationPolicy.finishedDetail(stale), staleMessage)
+
+        var repair = stale
+        repair.verificationDetail = .repairFailed
+        XCTAssertTrue(SecuritySettingsVerificationPolicy.showsVerifyThisDevice(repair))
+        XCTAssertEqual(
+            SecuritySettingsVerificationPolicy.detailMessage(repair),
+            "This session holds your account's keys but could not finish verifying itself. It will try again; check your connection."
+        )
+
+        let verified = SessionCryptoStatus(
+            verification: .verified,
+            recovery: .unknown,
+            backup: .unknown,
+            hasDevicesToVerifyAgainst: true,
+            isLastDevice: false,
+            unableToDecryptCount: 0,
+            verificationDetail: .staleSignature
+        )
+        XCTAssertNil(SecuritySettingsVerificationPolicy.detailMessage(verified))
+        XCTAssertTrue(SecuritySettingsVerificationPolicy.finishedDetail(verified).contains("is verified"))
+        XCTAssertEqual(
+            SharedCoreSessionCrypto.verificationDetail(.staleSignature, verification: .unverified),
+            .staleSignature
+        )
+        XCTAssertEqual(
+            SharedCoreSessionCrypto.verificationDetail(.staleSignature, verification: .verified),
+            SynaraCryptoVerificationDetail.none
+        )
+        XCTAssertEqual(SharedCoreSessionCrypto.verificationDetail(nil, verification: .unknown), SynaraCryptoVerificationDetail.none)
     }
 
     @MainActor

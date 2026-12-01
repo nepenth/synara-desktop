@@ -2705,7 +2705,8 @@ fn v_auth_logout_clears_orphaned_native_identity_when_restore_never_installed_a_
         .nth(1)
         .and_then(|source| source.split("|active, plan|").next())
         .expect("matrix_logout missing-session branch");
-    assert!(no_active_session.contains("clear_persisted_logout_material"));
+    // `finish_orphan_sign_out` clears the material (behaviour tested below).
+    assert!(no_active_session.contains("finish_orphan_sign_out("));
     assert!(no_active_session.contains("record_pending_cleanup"));
 }
 
@@ -2783,7 +2784,7 @@ fn product_client_persists_rotated_sdk_tokens_in_native_vault_and_logout_is_loca
     );
     assert!(
         logout.contains("clear_native_logout_material")
-            && logout.contains("clear_persisted_logout_material"),
+            && logout.contains("finish_orphan_sign_out("),
         "local logout must clear native session material and identity"
     );
     assert!(
@@ -2791,9 +2792,523 @@ fn product_client_persists_rotated_sdk_tokens_in_native_vault_and_logout_is_loca
         "logout must not depend on a renderer-facing credential store"
     );
     assert!(
-        !logout.contains("wipePersistedStores"),
-        "logout must not delete crypto stores"
+        !logout.contains("wipePersistedStores") && !logout.contains("wipe_persisted_stores"),
+        "logout never removes the whole store root"
     );
+    // D-LOGOUT-WIPE: a user sign-out wipes exactly that account's store and
+    // key after Core closed; a server-ended session never wipes here and only
+    // records a soft logout for the next sign-in.
+    assert!(logout.contains("LogoutIntent::UserConfirmedWipe => SessionEnding::SignedOut(account)"));
+    assert!(
+        logout.contains("LogoutIntent::from_request(expected_session_generation, wipe_local_data)")
+    );
+    assert!(logout.contains("Some(SessionEnding::SignedOut(account)) => wipe_after_sign_out("));
+    assert!(logout.contains("rejection_is_soft_logout()"));
+    assert!(logout.contains("record_server_ended_session("));
+    let close = logout
+        .find("close_after_desktop_session_removal(\n                                core.inner().as_ref(),\n                            )\n                            .await;")
+        .expect("the active teardown closes Core first");
+    let wipe = logout
+        .find("Some(SessionEnding::SignedOut(account)) => wipe_after_sign_out(")
+        .expect("then wipes");
+    assert!(close < wipe, "the store is wiped only after Core closed");
+    assert!(
+        logout
+            .contains("closed.is_ok()\n                                    && credentials_cleared"),
+        "an unfinished teardown leaves the wipe pending instead of wiping under a live owner"
+    );
+}
+/// A session-material vault whose clear fails (a locked keyring) or works.
+struct ToggleSessionVault {
+    inner: crate::matrix::lifecycle::InMemorySessionMaterialVault,
+    fail_clear: std::sync::atomic::AtomicBool,
+}
+
+impl ToggleSessionVault {
+    fn new(fail_clear: bool) -> Self {
+        Self {
+            inner: crate::matrix::lifecycle::InMemorySessionMaterialVault::new(),
+            fail_clear: std::sync::atomic::AtomicBool::new(fail_clear),
+        }
+    }
+}
+
+impl crate::matrix::lifecycle::SessionMaterialVault for ToggleSessionVault {
+    fn get(
+        &self,
+        id: &crate::matrix::lifecycle::SessionMaterialId,
+    ) -> Result<Option<SessionMaterial>, crate::matrix::lifecycle::LifecycleError> {
+        self.inner.get(id)
+    }
+    fn set(
+        &self,
+        id: &crate::matrix::lifecycle::SessionMaterialId,
+        material: &SessionMaterial,
+    ) -> Result<(), crate::matrix::lifecycle::LifecycleError> {
+        self.inner.set(id, material)
+    }
+    fn clear(
+        &self,
+        id: &crate::matrix::lifecycle::SessionMaterialId,
+    ) -> Result<bool, crate::matrix::lifecycle::LifecycleError> {
+        if self.fail_clear.load(std::sync::atomic::Ordering::Relaxed) {
+            return Err(crate::matrix::lifecycle::LifecycleError::Vault {
+                diagnostic_id: "test-keyring-locked",
+                category: crate::matrix::ipc::MatrixIpcErrorCategory::StoreUnavailable,
+            });
+        }
+        self.inner.clear(id)
+    }
+}
+
+fn keyed_store(
+    root: &Path,
+    account: &AccountIdentity,
+) -> synara_core::app::store::InMemoryStoreKeyVault {
+    let keys = synara_core::app::store::InMemoryStoreKeyVault::new();
+    keys.set(
+        &synara_core::app::store::StoreKeyId::from_identity(account),
+        &StoreKeyMaterial::from_bytes([5; 32]),
+    )
+    .unwrap();
+    assert!(StorePaths::derive(root, account)
+        .unwrap()
+        .account_root()
+        .exists());
+    keys
+}
+
+fn store_is_intact(
+    root: &Path,
+    account: &AccountIdentity,
+    keys: &synara_core::app::store::InMemoryStoreKeyVault,
+) -> bool {
+    StorePaths::derive(root, account)
+        .unwrap()
+        .account_root()
+        .exists()
+        && keys
+            .get(&synara_core::app::store::StoreKeyId::from_identity(account))
+            .unwrap()
+            .is_some()
+}
+
+#[test]
+fn only_a_confirmed_log_out_carries_the_intent_to_wipe() {
+    assert_eq!(
+        LogoutIntent::from_request(None, Some(true)),
+        LogoutIntent::UserConfirmedWipe
+    );
+    for wipe in [None, Some(false)] {
+        assert_eq!(
+            LogoutIntent::from_request(None, wipe),
+            LogoutIntent::LocalOnly
+        );
+    }
+    for wipe in [None, Some(false), Some(true)] {
+        assert_eq!(
+            LogoutIntent::from_request(Some(7), wipe),
+            LogoutIntent::ServerEnded,
+            "the rejection watcher never wipes"
+        );
+    }
+}
+
+/// The renderer's own clean-up after a server-ended session (no intent)
+/// reaches the orphan path. It never wipes, also when the keyring refuses the
+/// credential delete and the locator therefore survives.
+#[test]
+fn the_automatic_clean_up_after_a_server_ended_session_never_wipes() {
+    for keyring_fails in [false, true] {
+        let (root, alice, _) = sign_out_fixture(if keyring_fails {
+            "auto-cleanup-keyring"
+        } else {
+            "auto-cleanup"
+        });
+        let keys = keyed_store(&root, &alice);
+        let sessions = ToggleSessionVault::new(keyring_fails);
+        let identity = MatrixLoginIdentity {
+            user_id: alice.user_id().into(),
+            device_id: "OLDDEVICE".into(),
+            homeserver_url: alice.homeserver_url().into(),
+        };
+        write_active_identity(&root, &identity).unwrap();
+        let mut pending = None;
+        let result = finish_orphan_sign_out(
+            &root,
+            LogoutIntent::LocalOnly,
+            Some(alice.clone()),
+            &sessions,
+            &keys,
+            |identity| pending = Some(identity),
+        );
+        assert_eq!(result.is_err(), keyring_fails);
+        assert_eq!(pending.is_some(), keyring_fails);
+        assert!(
+            store_is_intact(&root, &alice, &keys),
+            "no wipe without intent"
+        );
+        let target = synara_core::app::lifecycle::WipeTarget::resolve(&root, alice).unwrap();
+        assert!(!synara_core::app::lifecycle::has_pending_wipe(&target).unwrap());
+        let _ = fs::remove_dir_all(root);
+    }
+}
+
+/// The user confirmed Log Out, but the rejection watcher had already retired
+/// the session (locator gone, soft-logout record written): the account is
+/// still wiped, record and all.
+#[test]
+fn a_confirmed_log_out_after_the_watcher_retired_the_session_still_wipes() {
+    let (root, alice, bob) = sign_out_fixture("after-retire");
+    let keys = keyed_store(&root, &alice);
+    let paths = StorePaths::derive(&root, &alice).unwrap();
+    record_server_ended_session(&root, &alice, Some("SOFTDEV"));
+    assert!(!active_identity_path(&root).exists());
+    finish_orphan_sign_out(
+        &root,
+        LogoutIntent::UserConfirmedWipe,
+        Some(alice.clone()),
+        &ToggleSessionVault::new(false),
+        &keys,
+        |_| panic!("nothing to clean up"),
+    )
+    .unwrap();
+    assert!(!paths.account_root().exists());
+    assert_eq!(
+        synara_core::app::lifecycle::soft_logout_device_id(&paths),
+        None
+    );
+    assert!(keys
+        .get(&synara_core::app::store::StoreKeyId::from_identity(&alice))
+        .unwrap()
+        .is_none());
+    assert!(StorePaths::derive(&root, &bob)
+        .unwrap()
+        .account_root()
+        .exists());
+
+    // With the keyring refusing the credential delete the wipe is only
+    // marked pending, for the next restore or sign-in to finish.
+    let (root, alice, _) = sign_out_fixture("after-retire-keyring");
+    let keys = keyed_store(&root, &alice);
+    let identity = MatrixLoginIdentity {
+        user_id: alice.user_id().into(),
+        device_id: "OLDDEVICE".into(),
+        homeserver_url: alice.homeserver_url().into(),
+    };
+    write_active_identity(&root, &identity).unwrap();
+    assert!(finish_orphan_sign_out(
+        &root,
+        LogoutIntent::UserConfirmedWipe,
+        None,
+        &ToggleSessionVault::new(true),
+        &keys,
+        |_| {},
+    )
+    .is_err());
+    let target = synara_core::app::lifecycle::WipeTarget::resolve(&root, alice.clone()).unwrap();
+    assert!(synara_core::app::lifecycle::has_pending_wipe(&target).unwrap());
+    assert!(store_is_intact(&root, &alice, &keys));
+    let _ = fs::remove_dir_all(root);
+}
+
+/// A leftover store is removed only after the homeserver accepted the
+/// password. A refused or offline sign-in removes nothing.
+#[tokio::test]
+async fn a_refused_or_offline_sign_in_keeps_the_leftover_store() {
+    for (tag, error) in [
+        (
+            "refused",
+            MatrixAuthCommandError::new("Forbidden", "rejected", "p3.2-login-rejected"),
+        ),
+        (
+            "offline",
+            MatrixAuthCommandError::new("InvalidServer", "offline", "p3.2-login-http-connect"),
+        ),
+    ] {
+        let (root, alice, _) = sign_out_fixture(tag);
+        let keys = keyed_store(&root, &alice);
+        let sessions = ToggleSessionVault::new(false);
+        let material =
+            SessionMaterial::from_matrix_tokens(&alice, "OLDDEVICE", "syt_old", None).unwrap();
+        synara_core::app::lifecycle::persist_session_material(&sessions, &alice, &material)
+            .unwrap();
+        let result = settle_sign_in_store(
+            &root,
+            &alice,
+            &SignInStore::Leftover,
+            None,
+            || async { Err(error) },
+            || panic!("no account answered"),
+            SignInVaults {
+                session: &sessions,
+                key: &keys,
+            },
+        )
+        .await;
+        assert!(result.is_err());
+        assert!(
+            store_is_intact(&root, &alice, &keys),
+            "{tag}: nothing removed"
+        );
+        assert!(load_session_material(&sessions, &alice).unwrap().is_some());
+        let _ = fs::remove_dir_all(root);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_accepted_sign_in_replaces_the_leftover_store() {
+    use matrix_sdk::test_utils::mocks::{LoginResponseTemplate200, MatrixMockServer};
+    let server = MatrixMockServer::new().await;
+    server
+        .mock_versions()
+        .with_simplified_sliding_sync()
+        .ok()
+        .mount()
+        .await;
+    server
+        .mock_login()
+        .ok_with(LoginResponseTemplate200::new(
+            "syt_new",
+            matrix_sdk::ruma::device_id!("NEWDEVICE"),
+            matrix_sdk::ruma::user_id!("@alice:example.org"),
+        ))
+        .mount()
+        .await;
+    let root = std::env::temp_dir().join(format!(
+        "synara-accepted-leftover-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let alice = AccountIdentity::new("@alice:example.org", &server.uri()).unwrap();
+    let paths = StorePaths::derive(&root, &alice).unwrap();
+    paths.ensure_dirs().unwrap();
+    let keys = keyed_store(&root, &alice);
+    let sessions = ToggleSessionVault::new(false);
+    let material =
+        SessionMaterial::from_matrix_tokens(&alice, "OLDDEVICE", "syt_old", None).unwrap();
+    synara_core::app::lifecycle::persist_session_material(&sessions, &alice, &material).unwrap();
+    let user = LoginUser::parse("@alice:example.org").unwrap();
+    let uri = server.uri();
+    let detached = settle_sign_in_store(
+        &root,
+        &alice,
+        &SignInStore::Leftover,
+        None,
+        || sign_in_detached(&root, &uri, &user, "fixture-password"),
+        || panic!("the server named the requested account"),
+        SignInVaults {
+            session: &sessions,
+            key: &keys,
+        },
+    )
+    .await
+    .expect("accepted")
+    .expect("memory-only sign-in to install");
+    assert_eq!(detached.identity(), &alice);
+    assert!(!paths.account_root().exists());
+    assert!(keys
+        .get(&synara_core::app::store::StoreKeyId::from_identity(&alice))
+        .unwrap()
+        .is_none());
+    assert!(load_session_material(&sessions, &alice).unwrap().is_none());
+    detached.revoke();
+    let _ = fs::remove_dir_all(root);
+}
+fn sign_out_fixture(tag: &str) -> (PathBuf, AccountIdentity, AccountIdentity) {
+    let root = std::env::temp_dir().join(format!(
+        "synara-sign-out-{tag}-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let alice = AccountIdentity::new("@alice:example.org", "https://example.org").unwrap();
+    let bob = AccountIdentity::new("@bob:example.org", "https://example.org").unwrap();
+    for account in [&alice, &bob] {
+        let paths = StorePaths::derive(&root, account).unwrap();
+        paths.ensure_dirs().unwrap();
+        fs::write(paths.state_dir().join("matrix-sdk-crypto.sqlite3"), b"x").unwrap();
+    }
+    (root, alice, bob)
+}
+
+#[test]
+fn desktop_sign_out_wipes_exactly_that_account_and_its_key() {
+    let (root, alice, bob) = sign_out_fixture("wipe");
+    let keys = synara_core::app::store::InMemoryStoreKeyVault::new();
+    for account in [&alice, &bob] {
+        keys.set(
+            &synara_core::app::store::StoreKeyId::from_identity(account),
+            &StoreKeyMaterial::from_bytes([5; 32]),
+        )
+        .unwrap();
+    }
+    let beside = root.join("matrix").join("login-accounts.json");
+    fs::write(&beside, b"{}").unwrap();
+
+    wipe_after_sign_out_with(&root, &alice, true, &keys);
+    let alice_paths = StorePaths::derive(&root, &alice).unwrap();
+    assert!(!alice_paths.account_root().exists());
+    assert!(keys
+        .get(&synara_core::app::store::StoreKeyId::from_identity(&alice))
+        .unwrap()
+        .is_none());
+    assert!(StorePaths::derive(&root, &bob)
+        .unwrap()
+        .account_root()
+        .exists());
+    assert!(keys
+        .get(&synara_core::app::store::StoreKeyId::from_identity(&bob))
+        .unwrap()
+        .is_some());
+    assert!(beside.exists());
+    let target = synara_core::app::lifecycle::WipeTarget::resolve(&root, alice).unwrap();
+    assert!(!synara_core::app::lifecycle::has_pending_wipe(&target).unwrap());
+    let _ = fs::remove_dir_all(root);
+}
+
+/// At app start an unreadable marker is "could not determine": the restore
+/// fails with a retryable error, and credentials, store and key all stay.
+#[test]
+fn an_unreadable_marker_at_app_start_wipes_nothing() {
+    let (root, alice, _) = sign_out_fixture("unreadable-marker");
+    let keys = keyed_store(&root, &alice);
+    let identity = MatrixLoginIdentity {
+        user_id: alice.user_id().into(),
+        device_id: "DEVICE".into(),
+        homeserver_url: alice.homeserver_url().into(),
+    };
+    let sessions = ToggleSessionVault::new(false);
+    let material = SessionMaterial::from_matrix_tokens(&alice, "DEVICE", "syt_kept", None).unwrap();
+    synara_core::app::lifecycle::persist_session_material(&sessions, &alice, &material).unwrap();
+    write_active_identity(&root, &identity).unwrap();
+    let target = synara_core::app::lifecycle::WipeTarget::resolve(&root, alice.clone()).unwrap();
+    fs::create_dir_all(synara_core::app::lifecycle::pending_wipe_marker_path(
+        &target,
+    ))
+    .unwrap();
+
+    let error =
+        refuse_restore_after_sign_out_with(&root, &identity, &alice, &sessions, &keys).unwrap_err();
+    assert_eq!(error.diagnostic_id, "p3.2-login-store-open-failed");
+    assert!(store_is_intact(&root, &alice, &keys));
+    assert!(load_session_material(&sessions, &alice).unwrap().is_some());
+    assert!(active_identity_path(&root).exists());
+    let _ = fs::remove_dir_all(root);
+}
+
+/// The login command returns the same identity fields as before, plus the
+/// fact the renderer turns into the one-time notice.
+#[test]
+fn the_password_login_outcome_carries_the_replaced_leftover_fact() {
+    let outcome = MatrixPasswordLoginOutcome {
+        identity: MatrixLoginIdentity {
+            user_id: "@alice:example.org".into(),
+            device_id: "NEWDEVICE".into(),
+            homeserver_url: "https://example.org".into(),
+        },
+        replaced_leftover_store: true,
+    };
+    assert_eq!(
+        serde_json::to_value(&outcome).unwrap(),
+        serde_json::json!({
+            "userId": "@alice:example.org",
+            "deviceId": "NEWDEVICE",
+            "homeserverUrl": "https://example.org",
+            "replacedLeftoverStore": true,
+        })
+    );
+    let login = AUTH_PRODUCT_COMMANDS_SOURCE
+        .split("pub async fn matrix_login_password")
+        .nth(1)
+        .and_then(|rest| rest.split("pub struct MatrixPasswordLoginOutcome").next())
+        .expect("login body");
+    assert!(login.contains("replaced_leftover_store: sign_in_store.replaces_leftover_store()"));
+}
+
+/// Credential cleanup or Core close did not finish: nothing is removed under
+/// a possibly live owner, but the wipe is pending, and the next restore
+/// finishes it and restores nothing.
+#[test]
+fn an_unfinished_sign_out_leaves_the_wipe_pending_for_the_next_restore() {
+    let (root, alice, _) = sign_out_fixture("pending");
+    let keys = synara_core::app::store::InMemoryStoreKeyVault::new();
+    let key_id = synara_core::app::store::StoreKeyId::from_identity(&alice);
+    keys.set(&key_id, &StoreKeyMaterial::from_bytes([5; 32]))
+        .unwrap();
+    wipe_after_sign_out_with(&root, &alice, false, &keys);
+    let paths = StorePaths::derive(&root, &alice).unwrap();
+    assert!(paths.account_root().exists(), "not removed yet");
+    let target = synara_core::app::lifecycle::WipeTarget::resolve(&root, alice.clone()).unwrap();
+    assert!(synara_core::app::lifecycle::has_pending_wipe(&target).unwrap());
+
+    let identity = MatrixLoginIdentity {
+        user_id: alice.user_id().into(),
+        device_id: "OLDDEVICE".into(),
+        homeserver_url: alice.homeserver_url().into(),
+    };
+    let sessions = crate::matrix::lifecycle::InMemorySessionMaterialVault::new();
+    let material =
+        SessionMaterial::from_matrix_tokens(&alice, "OLDDEVICE", "syt_stale", None).unwrap();
+    synara_core::app::lifecycle::persist_session_material(&sessions, &alice, &material).unwrap();
+    write_active_identity(&root, &identity).unwrap();
+    let error =
+        refuse_restore_after_sign_out_with(&root, &identity, &alice, &sessions, &keys).unwrap_err();
+    assert_eq!(error.diagnostic_id, "d0.1-session-restore-failed");
+    assert!(!paths.account_root().exists());
+    assert!(!synara_core::app::lifecycle::has_pending_wipe(&target).unwrap());
+    assert!(keys.get(&key_id).unwrap().is_none());
+    assert!(load_session_material(&sessions, &alice).unwrap().is_none());
+    assert!(!active_identity_path(&root).exists());
+    // Nothing pending any more: restore proceeds as usual.
+    refuse_restore_after_sign_out_with(&root, &identity, &alice, &sessions, &keys).unwrap();
+    let _ = fs::remove_dir_all(root);
+}
+
+/// The homeserver ended the session: the store stays until the next sign-in
+/// and only a soft logout is recorded for it.
+#[test]
+fn a_server_ended_session_keeps_its_store_and_records_only_a_soft_logout() {
+    let (root, alice, _) = sign_out_fixture("server-ended");
+    let paths = StorePaths::derive(&root, &alice).unwrap();
+    record_server_ended_session(&root, &alice, Some("SOFTDEV"));
+    assert!(paths.account_root().exists());
+    assert_eq!(
+        synara_core::app::lifecycle::soft_logout_device_id(&paths).as_deref(),
+        Some("SOFTDEV")
+    );
+    record_server_ended_session(&root, &alice, None);
+    assert!(paths.account_root().exists());
+    assert_eq!(
+        synara_core::app::lifecycle::soft_logout_device_id(&paths),
+        None
+    );
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn sign_out_wipe_is_durable_and_a_server_ended_session_is_never_wiped() {
+    let wipe = AUTH_PRODUCT_COMMANDS_SOURCE
+        .split("pub(super) fn wipe_after_sign_out_with<")
+        .nth(1)
+        .and_then(|source| source.split("\n}\n").next())
+        .expect("wipe helper");
+    assert!(wipe.contains("wipe_account_store_durably("));
+    assert!(wipe.contains("mark_wipe_pending("));
+    assert!(!wipe.contains("wipe_account_store("));
+    let ended = AUTH_PRODUCT_COMMANDS_SOURCE
+        .split("pub(super) fn record_server_ended_session(")
+        .nth(1)
+        .and_then(|source| source.split("\n}\n").next())
+        .expect("server-ended helper");
+    assert!(ended.contains("record_soft_logout("));
+    assert!(ended.contains("clear_session_end_record("));
+    assert!(!ended.contains("wipe"));
 }
 
 #[test]
@@ -2844,7 +3359,8 @@ fn the_watcher_retires_through_the_tick_helper_with_its_generation() {
     assert!(watch_body.contains(".maintenance_tick("));
     assert!(watch_body.contains("retry_failed_session_save"));
     assert!(watch_body.contains("clear_native_logout_material"));
-    assert!(watch_body.contains("matrix_logout(retire_app, retire_state, core, Some(generation))"));
+    assert!(watch_body
+        .contains("matrix_logout(retire_app, retire_state, core, Some(generation), None)"));
     assert!(!watch_body.contains("client.matrix_auth().logout()"));
     assert!(!watch_body.contains("wipePersistedStores"));
 }

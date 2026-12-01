@@ -45,12 +45,13 @@ use tokio::sync::Mutex;
 use zeroize::Zeroize;
 
 use super::{
-    complete_password_reset, existing_sqlite_crypto_device_id, forget_login_account,
-    login_ephemeral_user_id, login_store_identity, login_with_password, normalize_homeserver_url,
-    password_reset_ephemeral_user_id, register_ephemeral_user_id, register_submit,
-    remember_login_account, request_password_email_token, request_register_email_token, AuthError,
-    DetachedSignIn, LoginOptions, LoginUser, PasswordEmailTokenResult, PasswordResetOutcome,
-    RegisterAuthStage, RegisterFlowsProbe, RegisterSubmitOutcome, RegisterUiaFlow,
+    complete_password_reset, consume_soft_logout_record, forget_login_account,
+    inspect_sign_in_store, login_ephemeral_user_id, login_store_identity, login_with_password,
+    normalize_homeserver_url, password_reset_ephemeral_user_id, register_ephemeral_user_id,
+    register_submit, remember_login_account, request_password_email_token,
+    request_register_email_token, wipe_leftover_store, AuthError, DetachedSignIn, LoginOptions,
+    LoginUser, PasswordEmailTokenResult, PasswordResetOutcome, RegisterAuthStage,
+    RegisterFlowsProbe, RegisterSubmitOutcome, RegisterUiaFlow, SignInStore,
 };
 
 use crate::matrix::account_data::{
@@ -289,6 +290,10 @@ pub struct ManagedMatrixSession {
 #[derive(Default)]
 pub struct MatrixAuthState {
     lifecycle: SessionLifecycleOwner<ManagedMatrixSession>,
+    /// The account whose session the rejection watcher retired last, until a
+    /// new session installs. A confirmed Log Out that arrives after that
+    /// retirement (the locator is already gone) still wipes this account.
+    server_ended_account: std::sync::Mutex<Option<AccountIdentity>>,
 }
 
 impl std::ops::Deref for MatrixAuthState {
@@ -334,6 +339,27 @@ impl MatrixAuthState {
 
     pub fn new() -> Self {
         Self::default()
+    }
+
+    pub(crate) fn note_server_ended_account(&self, account: AccountIdentity) {
+        if let Ok(mut slot) = self.server_ended_account.lock() {
+            *slot = Some(account);
+        }
+    }
+
+    pub(crate) fn server_ended_account(&self) -> Option<AccountIdentity> {
+        self.server_ended_account
+            .lock()
+            .ok()
+            .and_then(|slot| slot.clone())
+    }
+
+    /// A new session installs: an older retirement no longer names the
+    /// account a Log Out would wipe.
+    pub(crate) fn forget_server_ended_account(&self) {
+        if let Ok(mut slot) = self.server_ended_account.lock() {
+            *slot = None;
+        }
     }
 
     /// The installed session's generation and account. The session lock is
@@ -743,7 +769,7 @@ pub fn spawn_suspend_resume_watch(app: AppHandle) {
                     },
                     |generation| async move {
                         let core = core.expect("retire runs only when Core is present");
-                        matrix_logout(retire_app, retire_state, core, Some(generation))
+                        matrix_logout(retire_app, retire_state, core, Some(generation), None)
                             .await
                             .map(|_| ())
                     },

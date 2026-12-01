@@ -124,7 +124,7 @@ final class LocalWipeServiceTests: XCTestCase {
             outgoingSends: outgoingSends
         )
 
-        try await wipe.logoutAndWipe()
+        try await wipe.logoutAndWipe(.forTesting)
 
         XCTAssertEqual(session.currentState, .signedOut)
         XCTAssertEqual(matrix.stopCallCount, 1)
@@ -172,7 +172,7 @@ final class LocalWipeServiceTests: XCTestCase {
         )
 
         do {
-            try await wipe.logoutAndWipe()
+            try await wipe.logoutAndWipe(.forTesting)
             XCTFail("Expected secure session deletion to fail")
         } catch {
             XCTAssertEqual(error as? LocalWipeError, .sessionDeleteFailed)
@@ -212,7 +212,7 @@ final class LocalWipeServiceTests: XCTestCase {
             router: AppRouter()
         )
 
-        try await wipe.logoutAndWipe()
+        try await wipe.logoutAndWipe(.forTesting)
 
         XCTAssertEqual(
             recorder.events,
@@ -245,7 +245,7 @@ final class LocalWipeServiceTests: XCTestCase {
             roomList: MockRoomListService(), timeline: MockTimelineService(),
             drafts: DraftStore(), push: push, router: AppRouter()
         )
-        try await wipe.logoutAndWipe()
+        try await wipe.logoutAndWipe(.forTesting)
         XCTAssertEqual(push.clearCallCount, 1)
         XCTAssertEqual(push.completeRegistrationTeardownCallCount, 1)
         XCTAssertEqual(session.currentState, .signedOut)
@@ -254,23 +254,118 @@ final class LocalWipeServiceTests: XCTestCase {
         XCTAssertEqual(relaunched.currentState, .signedOut)
     }
 
-    func testProductResetLocalStateDoesNotWipePersistedStores() throws {
-        let source = try String(
-            contentsOf: URL(fileURLWithPath: #filePath)
-                .deletingLastPathComponent()
-                .deletingLastPathComponent()
-                .appendingPathComponent("Synara/Services/SharedCoreProductServices.swift"),
-            encoding: .utf8
-        )
+    /// Sign-out wipes exactly the signed-out account's store and key
+    /// (`resetLocalAccountStore`), never the whole store root that other
+    /// accounts and the notification extension's ready marker live in.
+    func testProductResetLocalStateWipesOnlyTheSignedOutAccountStore() throws {
+        let services = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Synara/Services/SharedCoreProductServices.swift")
+        let source = try String(contentsOf: services, encoding: .utf8)
         let reset = source
-            .components(separatedBy: "func resetLocalState(for session: AuthenticatedSession?) async")
+            .components(separatedBy: "func deleteAccountLocalData(")
             .dropFirst()
             .first?
             .components(separatedBy: "func coreSessionIdentity()")
             .first ?? ""
         XCTAssertFalse(reset.isEmpty)
+        XCTAssertTrue(reset.contains("confirmation: ConfirmedSignOut"))
         XCTAssertTrue(reset.contains("SharedCoreLeftovers.logout"))
+        XCTAssertTrue(reset.contains("SharedCoreAccountLocalData.delete("))
+        XCTAssertTrue(reset.contains("reason: .signOut(confirmation)"))
+        XCTAssertTrue(reset.contains("userID: session.userID"))
         XCTAssertFalse(reset.contains("wipePersistedStores"))
+        // The local teardown runs before the wipe, so no client holds the store.
+        let teardown = try XCTUnwrap(reset.range(of: "SharedCoreLeftovers.logout"))
+        let wipe = try XCTUnwrap(reset.range(of: "SharedCoreAccountLocalData.delete("))
+        XCTAssertLessThan(teardown.lowerBound, wipe.lowerBound)
+    }
+
+    /// Core's `replacedLeftoverStore` becomes one notice, shown once by the
+    /// signed-in shell; any other sign-in shows none.
+    func testSignInNoticeIsShownOnceAndOnlyForAReplacedLeftover() throws {
+        SignInNotice.record(replacedLeftoverStore: false)
+        XCTAssertNil(SignInNotice.take())
+        SignInNotice.record(replacedLeftoverStore: true)
+        XCTAssertEqual(SignInNotice.take(), SignInNotice.replacedLeftoverStoreMessage)
+        XCTAssertNil(SignInNotice.take(), "once")
+        SignInNotice.record(replacedLeftoverStore: true)
+        SignInNotice.record(replacedLeftoverStore: false)
+        XCTAssertNil(SignInNotice.take(), "a later ordinary sign-in replaces the notice")
+
+        let app = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Synara")
+        let shell = try String(
+            contentsOf: app.appendingPathComponent("App/RootShellView.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(shell.contains(".synaraTransientNotice($signInNotice"))
+        XCTAssertTrue(shell.contains("SignInNotice.take()"))
+        let services = try String(
+            contentsOf: app.appendingPathComponent("Services/SharedCoreProductServices.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(services.contains("SignInNotice.record(replacedLeftoverStore: dto.replacedLeftoverStore)"))
+    }
+
+    /// The function that deletes local data cannot be reached without the
+    /// proof of a confirmed dialog: Core's `resetLocalAccountStore` is called
+    /// only from `SharedCoreAccountLocalData.delete`, whose every reason
+    /// carries a token that only a confirmation dialog can create.
+    func testTheLocalDataWipeNeedsAConfirmationToken() throws {
+        let app = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Synara")
+        var callers: [String] = []
+        let enumerator = FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil)
+        while let url = enumerator?.nextObject() as? URL {
+            guard url.pathExtension == "swift" else { continue }
+            let source = try String(contentsOf: url, encoding: .utf8)
+            if source.contains(".resetLocalAccountStore(") {
+                callers.append(url.lastPathComponent)
+            }
+            if url.lastPathComponent != "SettingsView.swift" {
+                XCTAssertFalse(source.contains("ConfirmedSignOut()"), url.lastPathComponent)
+            }
+            if url.lastPathComponent != "LoginView.swift" {
+                XCTAssertFalse(source.contains("ConfirmedStoreReset()"), url.lastPathComponent)
+            }
+        }
+        XCTAssertEqual(callers, ["SharedCoreProductServices.swift"])
+        let services = try String(
+            contentsOf: app.appendingPathComponent("Services/SharedCoreProductServices.swift"),
+            encoding: .utf8
+        )
+        XCTAssertEqual(services.components(separatedBy: ".resetLocalAccountStore(").count, 2)
+        let wrapper = try XCTUnwrap(
+            services.components(separatedBy: "enum SharedCoreAccountLocalData {").dropFirst().first
+        )
+        XCTAssertTrue(wrapper.contains("case signOut(ConfirmedSignOut)"))
+        XCTAssertTrue(wrapper.contains("case storeReset(ConfirmedStoreReset)"))
+        XCTAssertTrue(wrapper.contains("core.resetLocalAccountStore("))
+    }
+
+    /// The store wipe needs the signed-out account, even when the homeserver
+    /// could not be reached for `/logout`.
+    func testSignOutWipesTheSignedOutAccountEvenWhenTheServerIsUnreachable() async throws {
+        let persisted = try makeSession()
+        let secureStore = InMemorySecureSessionStore(session: persisted)
+        let session = AppSessionStore(secureStore: secureStore, restorePersistedSession: true)
+        let matrix = MockMatrixClientService(syncStatus: .syncing)
+        matrix.serverRevocationResult = false
+        let wipe = AppLocalWipeService(
+            session: session, matrix: matrix,
+            roomList: MockRoomListService(), timeline: MockTimelineService(),
+            drafts: DraftStore(), push: MockPushService(), router: AppRouter()
+        )
+        try await wipe.logoutAndWipe(.forTesting)
+        XCTAssertEqual(matrix.resetSessions.count, 1)
+        XCTAssertEqual(matrix.resetSessions.first??.userID, persisted.userID)
+        XCTAssertEqual(matrix.resetSessions.first??.homeserverURL, persisted.homeserverURL)
     }
 
     func testServerRevocationFailureStillCompletesLocalWipe() async throws {
@@ -292,7 +387,7 @@ final class LocalWipeServiceTests: XCTestCase {
             router: AppRouter()
         )
 
-        try await wipe.logoutAndWipe()
+        try await wipe.logoutAndWipe(.forTesting)
 
         XCTAssertEqual(session.currentState, .signedOut)
         XCTAssertEqual(matrix.revokedSessions.count, 1)
@@ -323,7 +418,7 @@ final class LocalWipeServiceTests: XCTestCase {
             sessionReadiness: readiness
         )
 
-        try await wipe.logoutAndWipe()
+        try await wipe.logoutAndWipe(.forTesting)
 
         let reclaimed = await readiness.claimPreparation(for: persistedSession)
         XCTAssertTrue(
@@ -353,7 +448,7 @@ final class LocalWipeServiceTests: XCTestCase {
         )
 
         do {
-            try await wipe.logoutAndWipe()
+            try await wipe.logoutAndWipe(.forTesting)
             XCTFail("expected sessionDeleteFailed")
         } catch {
             XCTAssertEqual(error as? LocalWipeError, .sessionDeleteFailed)

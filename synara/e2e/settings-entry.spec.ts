@@ -97,6 +97,46 @@ test('an unverified session: the avatar warns and opens Security & recovery', as
   await shot(page, 'settings-avatar-unverified');
 });
 
+test('a stale signature: Security says why, and Sessions label only cross-signed sessions Verified', async ({
+  page,
+}) => {
+  await page.goto(`${HARNESS}?staleSignature#/settings/security/`);
+  await expect(pageTitle(page)).toHaveText('Security & recovery');
+  await expect(dialog(page).getByText("This session can't be verified")).toBeVisible();
+  await expect(
+    dialog(page).getByText(
+      'Your homeserver holds an outdated signature for it. Sign out and sign in again to create a new session.'
+    )
+  ).toBeVisible();
+  // Verifying again cannot help, so the dead-end prompt is not offered.
+  await expect(dialog(page).getByText('This session is not verified')).toHaveCount(0);
+  await shot(page, 'settings-security-stale-signature');
+
+  await nav(page).getByRole('button', { name: 'Sessions', exact: true }).click();
+  await expect(pageTitle(page)).toHaveText('Sessions');
+  await expect(dialog(page).getByText('Synara iOS')).toBeVisible();
+  // Only the cross-signed phone reads Verified; this session, the stale
+  // tablet and the locally matched laptop read Not verified.
+  await expect(dialog(page).getByText('Verified', { exact: true })).toHaveCount(1);
+  await expect(dialog(page).getByText('Not verified', { exact: true })).toHaveCount(3);
+  await expect(
+    dialog(page).getByText(
+      'Codes matched on this device, but this session is not signed by your identity.'
+    )
+  ).toBeVisible();
+  await expect(
+    dialog(page).getByText(
+      'Your homeserver holds an outdated signature for this session. Sign it out and sign in again there.'
+    )
+  ).toBeVisible();
+  await expect(
+    dialog(page).getByText(
+      "This session can't be verified. Your homeserver holds an outdated signature for it. Sign out and sign in again to create a new session."
+    )
+  ).toBeVisible();
+  await shot(page, 'settings-sessions-stale-signature');
+});
+
 test('the avatar keeps its picture moving between Home and Activity', async ({ page }) => {
   await serveMedia(page);
   await page.goto(`${HARNESS}?avatar#/home/`);

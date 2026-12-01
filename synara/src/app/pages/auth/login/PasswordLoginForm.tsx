@@ -42,6 +42,7 @@ import {
   StoreRecoveryError,
   archiveAndRebuildNativeStore,
   canOfferNativeStoreRecovery,
+  transientNativeStoreLoginMessage,
   loginPassword,
   mxIdLoginBaseUrl,
   useLoginComplete,
@@ -151,6 +152,11 @@ export function PasswordLoginForm({ defaultUsername, defaultEmail }: PasswordLog
   const { handoffFailed, retryHandoff } = useLoginComplete(
     loginState.status === AsyncStatus.Success ? loginState.data : undefined
   );
+  // A busy or unreadable local store is transient: plain copy, no reset offer.
+  const transientStoreMessage =
+    loginState.status === AsyncStatus.Error
+      ? transientNativeStoreLoginMessage(loginState.error.diagnosticId)
+      : undefined;
   const usernameInputId = useId();
   const passwordInputId = useId();
 
@@ -332,7 +338,10 @@ export function PasswordLoginForm({ defaultUsername, defaultEmail }: PasswordLog
               {loginState.error.errcode === LoginError.RateLimited && (
                 <FieldError message="Failed to login. Your login request has been rate-limited by server, Please try after some time." />
               )}
-              {loginState.error.errcode === LoginError.Unknown && (
+              {loginState.error.errcode === LoginError.Unknown && transientStoreMessage && (
+                <FieldError message={transientStoreMessage} />
+              )}
+              {loginState.error.errcode === LoginError.Unknown && !transientStoreMessage && (
                 <>
                   <FieldError message="Failed to login. Unknown reason." />
                   {loginState.error.diagnosticId && (

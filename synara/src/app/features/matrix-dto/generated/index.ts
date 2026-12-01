@@ -83,6 +83,7 @@ export type { NativeMutualRooms } from './NativeMutualRooms';
 export type { NativeNotificationObservation } from './NativeNotificationObservation';
 export type { NativeOwnDeviceVerification } from './NativeOwnDeviceVerification';
 export type { NativeOwnIdentityVerification } from './NativeOwnIdentityVerification';
+export type { NativeOwnVerificationDetail } from './NativeOwnVerificationDetail';
 export type { NativePowerLevelWriteResult } from './NativePowerLevelWriteResult';
 export type { NativeReactionMutation } from './NativeReactionMutation';
 export type { NativeReactionMutationResult } from './NativeReactionMutationResult';

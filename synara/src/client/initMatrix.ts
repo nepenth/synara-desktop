@@ -145,8 +145,17 @@ export type PerformLogoutDeps = {
   clearSessionLocalStorage: typeof clearSessionLocalStorage;
   /** Withdraws delivered banners and zeroes the app badge and tray counts. */
   clearNotificationSurfaces: () => Promise<void>;
-  logoutNativeSession: () => Promise<void>;
+  logoutNativeSession: (options: LogoutOptions) => Promise<void>;
   reload: () => void;
+};
+
+export type LogoutOptions = {
+  /**
+   * True only for the Log Out the user confirmed in LogoutDialog: native then
+   * deletes this account's local store and keys (D-LOGOUT-WIPE). Automatic
+   * clean-up, for example after the homeserver ended the session, never sets it.
+   */
+  wipeLocalData?: boolean;
 };
 
 const defaultPerformLogoutDeps = (): PerformLogoutDeps => ({
@@ -156,8 +165,10 @@ const defaultPerformLogoutDeps = (): PerformLogoutDeps => ({
   // Notification Center and the old account's counts would otherwise stay.
   clearNotificationSurfaces: () =>
     clearDesktopNotificationSurfaces({ doNotDisturb: !getSettings().showNotifications }),
-  logoutNativeSession: async () => {
-    const result = await invokeDesktopWithAvailability<NativeSessionSnapshot>('matrix_logout');
+  logoutNativeSession: async ({ wipeLocalData = false }) => {
+    const result = await invokeDesktopWithAvailability<NativeSessionSnapshot>('matrix_logout', {
+      wipeLocalData,
+    });
     if (!result.available || result.value?.status !== 'logged_out') {
       throw new Error('Native logout did not complete. Retry before signing out.');
     }
@@ -167,16 +178,20 @@ const defaultPerformLogoutDeps = (): PerformLogoutDeps => ({
 
 export const performLogout = async (
   mx?: MatrixClient,
-  { storage, ...depsOverrides }: Partial<PerformLogoutDeps> & { storage?: SessionLocalStorage } = {}
+  {
+    storage,
+    wipeLocalData = false,
+    ...depsOverrides
+  }: Partial<PerformLogoutDeps> & { storage?: SessionLocalStorage } & LogoutOptions = {}
 ): Promise<void> => {
   const deps = { ...defaultPerformLogoutDeps(), ...depsOverrides };
 
   // Native completion includes session and credential cleanup. Preserve renderer
   // state on failure so the user can retry; the native owner handles remote errors.
   if (mx) {
-    await mx.logout();
+    await mx.logout({ wipeLocalData });
   } else {
-    await deps.logoutNativeSession();
+    await deps.logoutNativeSession({ wipeLocalData });
   }
 
   // Once native confirms logout, every remaining renderer cleanup is attempted.
@@ -196,7 +211,8 @@ export const LOGOUT_RETRY_COPY = 'Local log out did not complete. Retry to finis
 export type LogoutAttemptOutcome = 'logged_out' | 'retry';
 
 /**
- * One user-initiated Sign Out. A rejected or incomplete native logout keeps
+ * One user-initiated Sign Out, after LogoutDialog's confirmation (which passes
+ * `wipeLocalData: true`). A rejected or incomplete native logout keeps
  * the signed-in screen and resolves `retry`; it is never swallowed silently.
  * Native error text is not surfaced, only the fixed retry outcome.
  */
