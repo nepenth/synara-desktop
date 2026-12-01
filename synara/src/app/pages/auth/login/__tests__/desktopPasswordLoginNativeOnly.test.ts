@@ -397,6 +397,7 @@ test('loginPassword preserves refined store/olm static diagnostic ids', async ()
     'p3.2-login-store-migration-required',
     'p3.2-login-store-open-failed',
     'p3.2-login-store-reset-required',
+    'p3.2-login-store-wipe-incomplete',
     'p3.2-login-olm-unavailable',
     'p3.2-empty-device-id',
     'p3.2-device-id-too-long',

@@ -254,7 +254,10 @@ final class LocalWipeServiceTests: XCTestCase {
         XCTAssertEqual(relaunched.currentState, .signedOut)
     }
 
-    func testProductResetLocalStateDoesNotWipePersistedStores() throws {
+    /// Sign-out wipes exactly the signed-out account's store and key
+    /// (`resetLocalAccountStore`), never the whole store root that other
+    /// accounts and the notification extension's ready marker live in.
+    func testProductResetLocalStateWipesOnlyTheSignedOutAccountStore() throws {
         let source = try String(
             contentsOf: URL(fileURLWithPath: #filePath)
                 .deletingLastPathComponent()
@@ -270,7 +273,32 @@ final class LocalWipeServiceTests: XCTestCase {
             .first ?? ""
         XCTAssertFalse(reset.isEmpty)
         XCTAssertTrue(reset.contains("SharedCoreLeftovers.logout"))
+        XCTAssertTrue(reset.contains("host.core.resetLocalAccountStore("))
+        XCTAssertTrue(reset.contains("userId: session.userID"))
         XCTAssertFalse(reset.contains("wipePersistedStores"))
+        // The local teardown runs before the wipe, so no client holds the store.
+        let teardown = try XCTUnwrap(reset.range(of: "SharedCoreLeftovers.logout"))
+        let wipe = try XCTUnwrap(reset.range(of: "resetLocalAccountStore"))
+        XCTAssertLessThan(teardown.lowerBound, wipe.lowerBound)
+    }
+
+    /// The store wipe needs the signed-out account, even when the homeserver
+    /// could not be reached for `/logout`.
+    func testSignOutWipesTheSignedOutAccountEvenWhenTheServerIsUnreachable() async throws {
+        let persisted = try makeSession()
+        let secureStore = InMemorySecureSessionStore(session: persisted)
+        let session = AppSessionStore(secureStore: secureStore, restorePersistedSession: true)
+        let matrix = MockMatrixClientService(syncStatus: .syncing)
+        matrix.serverRevocationResult = false
+        let wipe = AppLocalWipeService(
+            session: session, matrix: matrix,
+            roomList: MockRoomListService(), timeline: MockTimelineService(),
+            drafts: DraftStore(), push: MockPushService(), router: AppRouter()
+        )
+        try await wipe.logoutAndWipe()
+        XCTAssertEqual(matrix.resetSessions.count, 1)
+        XCTAssertEqual(matrix.resetSessions.first??.userID, persisted.userID)
+        XCTAssertEqual(matrix.resetSessions.first??.homeserverURL, persisted.homeserverURL)
     }
 
     func testServerRevocationFailureStillCompletesLocalWipe() async throws {

@@ -2791,9 +2791,162 @@ fn product_client_persists_rotated_sdk_tokens_in_native_vault_and_logout_is_loca
         "logout must not depend on a renderer-facing credential store"
     );
     assert!(
-        !logout.contains("wipePersistedStores"),
-        "logout must not delete crypto stores"
+        !logout.contains("wipePersistedStores") && !logout.contains("wipe_persisted_stores"),
+        "logout never removes the whole store root"
     );
+    // D-LOGOUT-WIPE: a user sign-out wipes exactly that account's store and
+    // key after Core closed; a server-ended session never wipes here and only
+    // records a soft logout for the next sign-in.
+    assert!(logout.contains("None => account.map(SessionEnding::SignedOut)"));
+    assert!(logout.contains("Some(SessionEnding::SignedOut(account)) => wipe_after_sign_out("));
+    assert!(logout.contains("rejection_is_soft_logout()"));
+    assert!(logout.contains("record_server_ended_session("));
+    let close = logout
+        .find("close_after_desktop_session_removal(\n                                core.inner().as_ref(),\n                            )\n                            .await;")
+        .expect("the active teardown closes Core first");
+    let wipe = logout
+        .find("Some(SessionEnding::SignedOut(account)) => wipe_after_sign_out(")
+        .expect("then wipes");
+    assert!(close < wipe, "the store is wiped only after Core closed");
+    assert!(
+        logout
+            .contains("closed.is_ok()\n                                    && credentials_cleared"),
+        "an unfinished teardown leaves the wipe pending instead of wiping under a live owner"
+    );
+}
+
+fn sign_out_fixture(tag: &str) -> (PathBuf, AccountIdentity, AccountIdentity) {
+    let root = std::env::temp_dir().join(format!(
+        "synara-sign-out-{tag}-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let alice = AccountIdentity::new("@alice:example.org", "https://example.org").unwrap();
+    let bob = AccountIdentity::new("@bob:example.org", "https://example.org").unwrap();
+    for account in [&alice, &bob] {
+        let paths = StorePaths::derive(&root, account).unwrap();
+        paths.ensure_dirs().unwrap();
+        fs::write(paths.state_dir().join("matrix-sdk-crypto.sqlite3"), b"x").unwrap();
+    }
+    (root, alice, bob)
+}
+
+#[test]
+fn desktop_sign_out_wipes_exactly_that_account_and_its_key() {
+    let (root, alice, bob) = sign_out_fixture("wipe");
+    let keys = synara_core::app::store::InMemoryStoreKeyVault::new();
+    for account in [&alice, &bob] {
+        keys.set(
+            &synara_core::app::store::StoreKeyId::from_identity(account),
+            &StoreKeyMaterial::from_bytes([5; 32]),
+        )
+        .unwrap();
+    }
+    let beside = root.join("matrix").join("login-accounts.json");
+    fs::write(&beside, b"{}").unwrap();
+
+    wipe_after_sign_out_with(&root, &alice, true, &keys);
+    let alice_paths = StorePaths::derive(&root, &alice).unwrap();
+    assert!(!alice_paths.account_root().exists());
+    assert!(keys
+        .get(&synara_core::app::store::StoreKeyId::from_identity(&alice))
+        .unwrap()
+        .is_none());
+    assert!(StorePaths::derive(&root, &bob)
+        .unwrap()
+        .account_root()
+        .exists());
+    assert!(keys
+        .get(&synara_core::app::store::StoreKeyId::from_identity(&bob))
+        .unwrap()
+        .is_some());
+    assert!(beside.exists());
+    let target = synara_core::app::lifecycle::WipeTarget::resolve(&root, alice).unwrap();
+    assert!(!synara_core::app::lifecycle::has_pending_wipe(&target));
+    let _ = fs::remove_dir_all(root);
+}
+
+/// Credential cleanup or Core close did not finish: nothing is removed under
+/// a possibly live owner, but the wipe is pending, and the next restore
+/// finishes it and restores nothing.
+#[test]
+fn an_unfinished_sign_out_leaves_the_wipe_pending_for_the_next_restore() {
+    let (root, alice, _) = sign_out_fixture("pending");
+    let keys = synara_core::app::store::InMemoryStoreKeyVault::new();
+    let key_id = synara_core::app::store::StoreKeyId::from_identity(&alice);
+    keys.set(&key_id, &StoreKeyMaterial::from_bytes([5; 32]))
+        .unwrap();
+    wipe_after_sign_out_with(&root, &alice, false, &keys);
+    let paths = StorePaths::derive(&root, &alice).unwrap();
+    assert!(paths.account_root().exists(), "not removed yet");
+    let target = synara_core::app::lifecycle::WipeTarget::resolve(&root, alice.clone()).unwrap();
+    assert!(synara_core::app::lifecycle::has_pending_wipe(&target));
+
+    let identity = MatrixLoginIdentity {
+        user_id: alice.user_id().into(),
+        device_id: "OLDDEVICE".into(),
+        homeserver_url: alice.homeserver_url().into(),
+    };
+    let sessions = crate::matrix::lifecycle::InMemorySessionMaterialVault::new();
+    let material =
+        SessionMaterial::from_matrix_tokens(&alice, "OLDDEVICE", "syt_stale", None).unwrap();
+    synara_core::app::lifecycle::persist_session_material(&sessions, &alice, &material).unwrap();
+    write_active_identity(&root, &identity).unwrap();
+    let error =
+        refuse_restore_after_sign_out_with(&root, &identity, &alice, &sessions, &keys).unwrap_err();
+    assert_eq!(error.diagnostic_id, "d0.1-session-restore-failed");
+    assert!(!paths.account_root().exists());
+    assert!(!synara_core::app::lifecycle::has_pending_wipe(&target));
+    assert!(keys.get(&key_id).unwrap().is_none());
+    assert!(load_session_material(&sessions, &alice).unwrap().is_none());
+    assert!(!active_identity_path(&root).exists());
+    // Nothing pending any more: restore proceeds as usual.
+    refuse_restore_after_sign_out_with(&root, &identity, &alice, &sessions, &keys).unwrap();
+    let _ = fs::remove_dir_all(root);
+}
+
+/// The homeserver ended the session: the store stays until the next sign-in
+/// and only a soft logout is recorded for it.
+#[test]
+fn a_server_ended_session_keeps_its_store_and_records_only_a_soft_logout() {
+    let (root, alice, _) = sign_out_fixture("server-ended");
+    let paths = StorePaths::derive(&root, &alice).unwrap();
+    record_server_ended_session(&root, &alice, Some("SOFTDEV"));
+    assert!(paths.account_root().exists());
+    assert_eq!(
+        synara_core::app::lifecycle::soft_logout_device_id(&paths).as_deref(),
+        Some("SOFTDEV")
+    );
+    record_server_ended_session(&root, &alice, None);
+    assert!(paths.account_root().exists());
+    assert_eq!(
+        synara_core::app::lifecycle::soft_logout_device_id(&paths),
+        None
+    );
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn sign_out_wipe_is_durable_and_a_server_ended_session_is_never_wiped() {
+    let wipe = AUTH_PRODUCT_COMMANDS_SOURCE
+        .split("pub(super) fn wipe_after_sign_out_with<")
+        .nth(1)
+        .and_then(|source| source.split("\n}\n").next())
+        .expect("wipe helper");
+    assert!(wipe.contains("wipe_account_store_durably("));
+    assert!(wipe.contains("mark_wipe_pending("));
+    assert!(!wipe.contains("wipe_account_store("));
+    let ended = AUTH_PRODUCT_COMMANDS_SOURCE
+        .split("pub(super) fn record_server_ended_session(")
+        .nth(1)
+        .and_then(|source| source.split("\n}\n").next())
+        .expect("server-ended helper");
+    assert!(ended.contains("record_soft_logout("));
+    assert!(ended.contains("clear_session_end_record("));
+    assert!(!ended.contains("wipe"));
 }
 
 #[test]

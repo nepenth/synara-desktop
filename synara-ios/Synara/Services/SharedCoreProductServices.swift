@@ -905,11 +905,22 @@ final class SharedCoreMatrixClientService: MatrixClientServicing {
     }
 
     func resetLocalState(for session: AuthenticatedSession?) async {
-        _ = session
-        // Keep the per-account crypto store so the next password login can
-        // reuse this device id. Wiping here minted a new Matrix session on
-        // every sign-in.
         _ = try? await SharedCoreLeftovers.logout(core: host.core)
+        guard let session else {
+            return
+        }
+        // Signing out removes this account's store and its key from this
+        // device: message keys, cached history, media and search index. The
+        // next sign-in gets a new device from the homeserver, so the old
+        // device ID (and any server-side trust on it) is never reused. Other
+        // accounts' stores stay. A wipe that cannot finish now (the
+        // notification extension still holds a file) is finished before
+        // anything opens this store again.
+        _ = try? await host.core.resetLocalAccountStore(
+            userId: session.userID,
+            homeserverUrl: session.homeserverURL.absoluteString,
+            storeRoot: host.storeRoot.path
+        )
     }
 
     func coreSessionIdentity() async -> CoreSessionIdentity? {

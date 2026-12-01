@@ -128,6 +128,8 @@ struct AppLocalWipeService: LocalWiping {
         push.completeRegistrationTeardown()
 
         await matrix.stop()
+        // Wipes this account's store and its key (D-LOGOUT-WIPE) once Core
+        // dropped the client, whether or not the server answered `/logout`.
         await matrix.resetLocalState(for: activeSession)
         // Core owners are gone; the startup gate must forget this identity or a
         // same-device re-login is considered already prepared and never restarts

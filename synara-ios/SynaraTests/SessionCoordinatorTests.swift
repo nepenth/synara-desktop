@@ -127,9 +127,10 @@ final class SessionCoordinatorTests: XCTestCase {
 
         await readiness.resetForSignOut()
 
-        // Re-login reuses the crypto device, so the token is identical. It must
-        // be claimable again, and content that starts waiting before the shell
-        // claims must be allowed to wait rather than fail closed.
+        // A sign-in after a soft logout reuses the device, so the token can be
+        // identical. It must be claimable again, and content that starts
+        // waiting before the shell claims must be allowed to wait rather than
+        // fail closed.
         let earlyWaiter = Task { await readiness.waitUntilPrepared(for: session) }
         await Task.yield()
         let reclaim = await readiness.claimPreparation(for: session)

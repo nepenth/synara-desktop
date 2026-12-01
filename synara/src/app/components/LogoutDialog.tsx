@@ -14,6 +14,7 @@ import {
   isLastSignedInDevice,
   LAST_DEVICE_LOGOUT_TITLE,
   LAST_DEVICE_LOGOUT_WARNING,
+  LOGOUT_LOCAL_DATA_DESCRIPTION,
 } from './logoutLastDevice';
 
 import { getNativeRooms, nativeSession } from '../native/nativeSession';
@@ -43,7 +44,7 @@ export function LogoutDialog({ onClose }: LogoutDialogProps) {
   return (
     <ConfirmDialog
       title="Log out of Synara?"
-      description="This device stops receiving messages until you log in again."
+      description={LOGOUT_LOCAL_DATA_DESCRIPTION}
       confirmLabel={logoutNeedsRetry ? 'Retry log out' : 'Log out'}
       busyLabel="Logging out…"
       tone="critical"
@@ -60,7 +61,7 @@ export function LogoutDialog({ onClose }: LogoutDialogProps) {
             <InfoCard
               variant="Warning"
               title="Verify this device before logging out"
-              description="An unverified device cannot restore your encrypted messages later."
+              description="Messages this unverified device decrypted may not be in your key backup. After logging out you may not be able to read them again."
             />
           )
         ) : (

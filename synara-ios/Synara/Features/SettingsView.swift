@@ -7,8 +7,10 @@ import UserNotifications
 
 /// Log Out confirmation copy, including the last-device warning.
 enum SignOutCopy {
+    /// Logging out wipes this account's store and its key from this device
+    /// (D-LOGOUT-WIPE), so the copy must not promise that anything stays.
     static let standardMessage =
-        String(localized: "This clears local sign-in data and cached rooms. Synara also attempts to revoke this session and remove its push registration; remote cleanup requires a connection.")
+        String(localized: "Logging out deletes this account's message keys and other local data from this device. Your encrypted messages come back after you log in again only if key backup or recovery is set up. Synara also tries to end this session on the server and remove its push registration, which needs a connection.")
     static let lastDeviceWarning =
         String(localized: "This is your last signed-in device. Save your recovery key before logging out, or you will lose access to your encrypted messages.")
 
