@@ -309,23 +309,45 @@ test("a main push with missing diff metadata still keeps UI tests opt-in", () =>
   assert.equal(result.ios_ui, "false");
 });
 
-test("shared Core sources run the live Synapse proofs; renderer-only changes do not", () => {
-  for (const file of [
+test("live Synapse proofs skip ordinary feature PRs and run on release PRs, needs-synapse, main pushes, nightly and dispatch", () => {
+  const synapseFiles = [
     "crates/synara-core/src/app/timeline/live.rs",
     "crates/synara-core/src/app/send/room_queue.rs",
     "src-tauri/src/matrix/send/live_synapse_proof/tests.rs",
     "src-tauri/src/bridge/send_text.rs",
     "integration/synapse/homeserver.yaml",
     "Cargo.lock",
-  ]) {
-    assert.equal(scopes([file]).synapse, "true", file);
+  ];
+  for (const file of synapseFiles) {
+    assert.equal(scopes([file]).synapse, "false", `feature PR skips ${file}`);
+    assert.equal(
+      scopes([file], { EVENT_NAME: "push", GITHUB_REF_NAME: "main" }).synapse,
+      "true",
+      `main push runs ${file}`,
+    );
   }
+  assert.equal(
+    scopes(["docs/releases/v2.1.2.md"], { GITHUB_HEAD_REF: "release/v2.1.2" }).synapse,
+    "true",
+    "release PR runs Synapse proofs",
+  );
+  assert.equal(
+    scopes(["docs/releases/v2.1.2.md"], { PR_LABELS: "needs-synapse" }).synapse,
+    "true",
+    "needs-synapse label runs Synapse proofs",
+  );
+  assert.equal(scopes([], { EVENT_NAME: "schedule" }).synapse, "true");
+  assert.equal(scopes([], { EVENT_NAME: "workflow_dispatch" }).synapse, "true");
   for (const file of [
     "synara/src/app/pages/auth/AuthFooter.tsx",
     "docs/releases/v2.1.2.md",
     "synara-ios/Synara/App/SynaraApp.swift",
   ]) {
-    assert.equal(scopes([file]).synapse, "false", file);
+    assert.equal(
+      scopes([file], { EVENT_NAME: "push", GITHUB_REF_NAME: "main" }).synapse,
+      "false",
+      file,
+    );
   }
 });
 

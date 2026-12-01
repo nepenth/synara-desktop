@@ -24,6 +24,10 @@ test("cache families drop lockfile, commit, compiler digest and week suffixes", 
     cacheFamily(`xcode-compilation-v1-macOS-ARM64-${lock}-2026-W41`),
     "xcode-compilation-v1-macOS-ARM64",
   );
+  assert.equal(
+    cacheFamily(`synara-win-rust-v1-release-windows-Windows-X64-${digest}-${lock}-${sha}`),
+    "synara-win-rust-v1-release-windows-Windows-X64",
+  );
 });
 
 test("keeps the newest entry per family and ref", () => {

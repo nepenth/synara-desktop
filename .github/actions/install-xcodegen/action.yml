@@ -12,7 +12,7 @@ runs:
       run: |
         set -euo pipefail
         archive="$RUNNER_TEMP/xcodegen-$XCODEGEN_VERSION.zip"
-        curl --fail --silent --show-error --location --retry 3 --output "$archive" \
+        curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 2 --output "$archive" \
           "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
         echo "$XCODEGEN_SHA256  $archive" | shasum -a 256 -c -
         install_dir="$RUNNER_TEMP/xcodegen-$XCODEGEN_VERSION"

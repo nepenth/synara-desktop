@@ -65,21 +65,26 @@ and tested by `scripts/__tests__/ci-scopes.test.mjs`.
 | ---------------------- | ------------------------------------------------------------- | ------------------ |
 | Rust format and lint   | Rust, Cargo or CI changes                                      | Always             |
 | Rust tests (4 shards)  | Same; shards and lint run in parallel                          | Always             |
-| Node desktop runtime   | Renderer, scripts, workflow or packaging changes               | Always             |
+| Node runtime (static & unit) | Renderer, scripts, workflow or packaging changes (no browsers) | Always             |
+| Browser E2E (2 shards) | Same; Chromium/WebKit suites in parallel with cached browsers  | Always             |
 | Rust dependency audit  | Lockfile or manifest changes                                   | Always             |
 | iOS compile gate       | iOS/FFI changes when the simulator lane is skipped             | —                  |
 | iOS simulator tests    | Release PRs, `needs-ios`, `main` pushes touching iOS/FFI       | Always             |
 | iOS simulator UI tests | `needs-ios-ui` only                                            | Always             |
-| Synapse live proofs    | Core, desktop Matrix bridge, Synapse harness or lockfile       | Always             |
+| Synapse live proofs    | Release PRs, `needs-synapse`, `main` pushes touching Core/matrix/Synapse | Always             |
 | Package builds         | —                                                              | Nightly, or dispatch with `packages: true` |
 
 The nightly run has its own concurrency lane, so pushes to `main` no longer
 cancel it. The package jobs build the Linux `.deb`, the Arch package (from
-the same Linux binary) and an ad hoc signed universal macOS app; on `main` they
-also write the release compiler caches, and a final job prunes superseded cache
-snapshots. Pull-request label events do not trigger CI; a `needs-ios` or
-`needs-ios-ui` label applies from the next push. Flaky lanes retry once: the
-native-timeline Playwright suite (`--retries=1`) and the iOS simulator suites
+the same Linux binary), parallel ad hoc signed macOS (`aarch64` and `x64`)
+apps, and the Windows release binary; on `main` they also publish SHA-keyed
+release compiler caches, and `prune-caches` deletes superseded snapshots so
+total cache storage stays within the repository limit. `rust-cache-writer`
+refreshes the desktop test/lint cache nightly, on manual dispatch, and on
+`main` pushes that touch Cargo manifests/lockfiles. Pull-request label events
+do not trigger CI; a `needs-ios`, `needs-ios-ui`, or `needs-synapse` label
+applies from the next push. Flaky lanes retry once: the native-timeline
+Playwright suite (`--retries=1`) and the iOS simulator suites
 (`IOS_TEST_RETRY_ON_FAILURE=1`). Retried passes stay visible in the reports.
 
 Release PRs force the iOS simulator unit lane, but a later push to the same

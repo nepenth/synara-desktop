@@ -321,3 +321,74 @@ test("metadata carries the notes, and the CLI reads them from the notes file", (
     ]);
     assert.equal(JSON.parse(readFileSync(output, "utf8")).notes, "Faster\n• Rooms open faster.");
   }));
+
+test("maps separate aarch64 and x64 macOS updater archives to distinct platforms", () =>
+  withTempDir((dir) => {
+    writeArtifact(
+      dir,
+      "gh-release-macos-aarch64/Synara_aarch64.app.tar.gz",
+      "macos-arm64-signature"
+    );
+    writeArtifact(
+      dir,
+      "gh-release-macos-x64/Synara_x64.app.tar.gz",
+      "macos-x64-signature"
+    );
+    writeArtifact(
+      dir,
+      "gh-release-windows/nsis/Synara_3.6.0_x64-setup.exe",
+      "nsis-signature"
+    );
+    writeArtifact(
+      dir,
+      "gh-release-windows/msi/Synara_3.6.0_x64_en-US.msi",
+      "msi-signature"
+    );
+
+    const metadata = generateReleaseUpdaterMetadata({
+      artifactsDir: dir,
+      repo: "nepenth/synara-desktop",
+      tag: "v3.6.0",
+      version: "3.6.0",
+      pubDate: "2026-12-01T00:00:00.000Z",
+    });
+
+    assert.deepEqual(metadata.platforms["darwin-aarch64"], {
+      signature: "macos-arm64-signature",
+      url: "https://github.com/nepenth/synara-desktop/releases/download/v3.6.0/Synara_aarch64.app.tar.gz",
+    });
+    assert.deepEqual(metadata.platforms["darwin-x86_64"], {
+      signature: "macos-x64-signature",
+      url: "https://github.com/nepenth/synara-desktop/releases/download/v3.6.0/Synara_x64.app.tar.gz",
+    });
+  }));
+
+test("requires both macOS architectures when only one arch archive is present", () =>
+  withTempDir((dir) => {
+    writeArtifact(
+      dir,
+      "gh-release-macos-aarch64/Synara_aarch64.app.tar.gz",
+      "macos-arm64-signature"
+    );
+    writeArtifact(
+      dir,
+      "gh-release-windows/nsis/Synara_3.6.0_x64-setup.exe",
+      "nsis-signature"
+    );
+    writeArtifact(
+      dir,
+      "gh-release-windows/msi/Synara_3.6.0_x64_en-US.msi",
+      "msi-signature"
+    );
+
+    assert.throws(
+      () =>
+        generateReleaseUpdaterMetadata({
+          artifactsDir: dir,
+          repo: "nepenth/synara-desktop",
+          tag: "v3.6.0",
+          version: "3.6.0",
+        }),
+      /Missing updater metadata for darwin-x86_64/
+    );
+  }));

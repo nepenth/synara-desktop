@@ -20,6 +20,7 @@ async function createHarness({
   exportRetries,
   retrySeconds = 0,
   klipyKey = "",
+  args = [],
 } = {}) {
   const root = await mkdtemp(
     path.join(os.tmpdir(), "synara-testflight-upload-"),
@@ -163,12 +164,14 @@ printf 'checked\\n' > "$SYNARA_ARCHIVE_CHECK_MARKER"
     env.SYNARA_TESTFLIGHT_EXPORT_RETRIES = String(exportRetries);
   }
 
-  const result = spawnSync(uploadScript, {
+  const result = spawnSync(uploadScript, args, {
     cwd: repositoryRoot,
     encoding: "utf8",
     env,
   });
   return {
+    root,
+    env,
     archiveCheckMarker,
     archiveCountFile,
     diagnosticsDirectory,
@@ -357,4 +360,33 @@ test("builds without GIF search when no Klipy key is set", async () => {
   assert.equal(harness.result.status, 0, harness.result.stderr);
   assert.match(harness.result.stdout, /will not offer GIF search/);
   await assert.rejects(readFile(harness.klipyXcconfigSeen, "utf8"), { code: "ENOENT" });
+});
+
+test("supports two-phase --archive-only then --upload-archive execution", async () => {
+  const harness = await createHarness({ args: ["--archive-only"] });
+  assert.equal(harness.result.status, 0, harness.result.stderr);
+  assert.equal(await readFile(harness.archiveCountFile, "utf8"), "1\n");
+  assert.equal(await readFile(harness.exportCountFile, "utf8"), "0");
+  assert.equal(await readFile(harness.archiveCheckMarker, "utf8"), "checked\n");
+  const outputs = await readFile(harness.outputFile, "utf8");
+  const archivePath = outputs.match(/^archive_path=(.+)$/m)?.[1];
+  assert.ok(archivePath, "archive_path output emitted");
+  await mkdir(archivePath, { recursive: true });
+
+  const uploadResult = spawnSync(
+    uploadScript,
+    ["--upload-archive", archivePath],
+    {
+      cwd: repositoryRoot,
+      encoding: "utf8",
+      env: {
+        ...harness.env,
+        SYNARA_IOS_MARKETING_VERSION: "1.2.56",
+        SYNARA_IOS_BUILD_NUMBER: "1.2.57",
+      },
+    },
+  );
+  assert.equal(uploadResult.status, 0, uploadResult.stderr);
+  assert.equal(await readFile(harness.archiveCountFile, "utf8"), "1\n");
+  assert.equal(await readFile(harness.exportCountFile, "utf8"), "1\n");
 });
