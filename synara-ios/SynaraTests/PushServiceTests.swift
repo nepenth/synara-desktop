@@ -964,7 +964,7 @@ final class PushServiceTests: XCTestCase {
 
         let logout = Task { () -> LocalWipeError? in
             do {
-                try await wipe.logoutAndWipe()
+                try await wipe.logoutAndWipe(.forTesting)
                 return nil
             } catch let error as LocalWipeError {
                 return error

@@ -124,7 +124,7 @@ final class LocalWipeServiceTests: XCTestCase {
             outgoingSends: outgoingSends
         )
 
-        try await wipe.logoutAndWipe()
+        try await wipe.logoutAndWipe(.forTesting)
 
         XCTAssertEqual(session.currentState, .signedOut)
         XCTAssertEqual(matrix.stopCallCount, 1)
@@ -172,7 +172,7 @@ final class LocalWipeServiceTests: XCTestCase {
         )
 
         do {
-            try await wipe.logoutAndWipe()
+            try await wipe.logoutAndWipe(.forTesting)
             XCTFail("Expected secure session deletion to fail")
         } catch {
             XCTAssertEqual(error as? LocalWipeError, .sessionDeleteFailed)
@@ -212,7 +212,7 @@ final class LocalWipeServiceTests: XCTestCase {
             router: AppRouter()
         )
 
-        try await wipe.logoutAndWipe()
+        try await wipe.logoutAndWipe(.forTesting)
 
         XCTAssertEqual(
             recorder.events,
@@ -245,7 +245,7 @@ final class LocalWipeServiceTests: XCTestCase {
             roomList: MockRoomListService(), timeline: MockTimelineService(),
             drafts: DraftStore(), push: push, router: AppRouter()
         )
-        try await wipe.logoutAndWipe()
+        try await wipe.logoutAndWipe(.forTesting)
         XCTAssertEqual(push.clearCallCount, 1)
         XCTAssertEqual(push.completeRegistrationTeardownCallCount, 1)
         XCTAssertEqual(session.currentState, .signedOut)
@@ -295,7 +295,7 @@ final class LocalWipeServiceTests: XCTestCase {
             roomList: MockRoomListService(), timeline: MockTimelineService(),
             drafts: DraftStore(), push: MockPushService(), router: AppRouter()
         )
-        try await wipe.logoutAndWipe()
+        try await wipe.logoutAndWipe(.forTesting)
         XCTAssertEqual(matrix.resetSessions.count, 1)
         XCTAssertEqual(matrix.resetSessions.first??.userID, persisted.userID)
         XCTAssertEqual(matrix.resetSessions.first??.homeserverURL, persisted.homeserverURL)
@@ -320,7 +320,7 @@ final class LocalWipeServiceTests: XCTestCase {
             router: AppRouter()
         )
 
-        try await wipe.logoutAndWipe()
+        try await wipe.logoutAndWipe(.forTesting)
 
         XCTAssertEqual(session.currentState, .signedOut)
         XCTAssertEqual(matrix.revokedSessions.count, 1)
@@ -351,7 +351,7 @@ final class LocalWipeServiceTests: XCTestCase {
             sessionReadiness: readiness
         )
 
-        try await wipe.logoutAndWipe()
+        try await wipe.logoutAndWipe(.forTesting)
 
         let reclaimed = await readiness.claimPreparation(for: persistedSession)
         XCTAssertTrue(
@@ -381,7 +381,7 @@ final class LocalWipeServiceTests: XCTestCase {
         )
 
         do {
-            try await wipe.logoutAndWipe()
+            try await wipe.logoutAndWipe(.forTesting)
             XCTFail("expected sessionDeleteFailed")
         } catch {
             XCTAssertEqual(error as? LocalWipeError, .sessionDeleteFailed)

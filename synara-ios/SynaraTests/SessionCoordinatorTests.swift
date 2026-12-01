@@ -185,7 +185,7 @@ final class SessionCoordinatorTests: XCTestCase {
         await SessionCoordinator.startSignedInSession(environment: environment, session: session)
         XCTAssertEqual(matrix.startedSessions, [session])
 
-        try await environment.wipe.logoutAndWipe()
+        try await environment.wipe.logoutAndWipe(.forTesting)
         let stateAfterLogout = await MainActor.run { sessionStore.currentState }
         XCTAssertEqual(stateAfterLogout, .signedOut)
 

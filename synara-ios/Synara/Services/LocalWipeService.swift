@@ -1,7 +1,9 @@
 import Foundation
 
 protocol LocalWiping {
-    func logoutAndWipe() async throws
+    /// Signs out and deletes this account's local data and keys. Only a
+    /// confirmed Log Out dialog can supply `confirmation`.
+    func logoutAndWipe(_ confirmation: ConfirmedSignOut) async throws
 }
 
 enum LocalWipeError: LocalizedError, Equatable {
@@ -99,7 +101,8 @@ struct AppLocalWipeService: LocalWiping {
     var outgoingSends: OutgoingSendCoordinator? = nil
     var sessionReadiness: SignedInSessionReadinessServicing = ImmediateSignedInSessionReadiness()
 
-    func logoutAndWipe() async throws {
+    func logoutAndWipe(_ confirmation: ConfirmedSignOut) async throws {
+        _ = confirmation
         let activeSession = await MainActor.run { () -> AuthenticatedSession? in
             if case .signedIn(let signedInSession) = session.currentState {
                 return signedInSession
@@ -150,7 +153,8 @@ final class MockLocalWipeService: LocalWiping {
     private(set) var wipeCallCount = 0
     var error: Error?
 
-    func logoutAndWipe() async throws {
+    func logoutAndWipe(_ confirmation: ConfirmedSignOut) async throws {
+        _ = confirmation
         wipeCallCount += 1
         if let error {
             throw error
