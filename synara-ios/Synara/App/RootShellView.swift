@@ -732,9 +732,7 @@ private struct CryptoVerificationSheet: View {
         case .confirmed:
             return String(localized: "This device accepted the codes. Wait for the other session to finish.")
         case .finished:
-            return sessionCrypto.status.verification == .verified
-                ? String(localized: "The codes matched on both devices. This device is verified for encrypted conversations.")
-                : String(localized: "The codes matched on both devices. This device’s verified status is not confirmed yet. Check Security settings if it does not update.")
+            return SecuritySettingsVerificationPolicy.finishedDetail(sessionCrypto.status)
         case .cancelled:
             return String(localized: "The verification flow was cancelled.")
         case .failed:

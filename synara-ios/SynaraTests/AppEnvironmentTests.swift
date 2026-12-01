@@ -44,7 +44,7 @@ final class AppEnvironmentTests: XCTestCase {
         XCTAssertEqual(device.id, "DEVICEABC")
         XCTAssertEqual(device.displayName, "MacBook")
         XCTAssertEqual(SharedCoreDevicesLive.trustDisplayName(device.trust), "Verified")
-        XCTAssertEqual(SharedCoreDevicesLive.trustDisplayName(.verifiedLocallyOnly), "Verified")
+        XCTAssertEqual(SharedCoreDevicesLive.trustDisplayName(.verifiedLocallyOnly), "Not verified")
         XCTAssertEqual(SharedCoreDevicesLive.trustDisplayName(.verifiedByCertificate), "Verified (certificate)")
         XCTAssertEqual(SharedCoreDevicesLive.trustDisplayName(.unverified), "Unverified")
         XCTAssertEqual(SharedCoreDevicesLive.trustDisplayName(.noEncryption), "Not encrypted")
@@ -79,6 +79,61 @@ final class AppEnvironmentTests: XCTestCase {
                 firstSeenTs: detailed.firstSeenTs,
                 now: Date(timeIntervalSince1970: 1_700_000_360)
             )
+        )
+    }
+
+    /// Only cross-signed reads Verified; the current row follows the
+    /// snapshot's own verification, as Security does.
+    func testSessionRowsTellCrossSignedFromLocalAndStaleTrust() {
+        let local = SharedCoreDevicesLive.devices(
+            deviceId: "MAC", displayName: "Mac", isCurrent: false, trust: .verifiedLocallyOnly
+        )
+        XCTAssertEqual(local.trustDisplayName, "Not verified")
+        XCTAssertEqual(
+            local.trustDetail,
+            "Codes matched on this device, but this session is not signed by your identity."
+        )
+        let signed = SharedCoreDevicesLive.devices(
+            deviceId: "MAC", displayName: "Mac", isCurrent: false, trust: .verified, isCrossSignedByOwner: true
+        )
+        XCTAssertEqual(signed.trustDisplayName, "Verified")
+        XCTAssertNil(signed.trustDetail)
+
+        // A device always trusts itself locally; that is not verification.
+        let current = SharedCoreDevicesLive.devices(
+            deviceId: "PHONE", displayName: "iPhone", isCurrent: true, trust: .verifiedLocallyOnly,
+            ownVerification: .unverified
+        )
+        XCTAssertEqual(current.trustDisplayName, "Unverified")
+        XCTAssertNil(current.trustDetail)
+        let currentVerified = SharedCoreDevicesLive.devices(
+            deviceId: "PHONE", displayName: "iPhone", isCurrent: true, trust: .verifiedLocallyOnly,
+            ownVerification: .verified
+        )
+        XCTAssertEqual(currentVerified.trustDisplayName, "Verified")
+        let other = SharedCoreDevicesLive.devices(
+            deviceId: "MAC", displayName: "Mac", isCurrent: false, trust: .verifiedLocallyOnly,
+            ownVerification: .verified
+        )
+        XCTAssertEqual(other.trustDisplayName, "Not verified", "other rows keep their own trust")
+
+        let staleOther = SharedCoreDevicesLive.devices(
+            deviceId: "TABLET", displayName: "iPad", isCurrent: false, trust: .unverified, staleSignature: true
+        )
+        XCTAssertEqual(staleOther.trustDisplayName, "Not verified")
+        XCTAssertEqual(
+            staleOther.trustDetail,
+            "Your homeserver holds an outdated signature for this session. Sign it out and sign in again there."
+        )
+        let staleCurrent = SharedCoreDevicesLive.devices(
+            deviceId: "PHONE", displayName: "iPhone", isCurrent: true, trust: .verifiedLocallyOnly,
+            staleSignature: true, ownVerification: .unverified
+        )
+        XCTAssertEqual(staleCurrent.trustDisplayName, "Not verified")
+        XCTAssertEqual(
+            staleCurrent.trustDetail,
+            "This session can't be verified. Your homeserver holds an outdated signature for it."
+                + " Sign out and sign in again to create a new session."
         )
     }
 

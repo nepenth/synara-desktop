@@ -58,6 +58,17 @@ super::wire_enum::wire_enum_from!(crate::app::devices::NativeOwnDeviceVerificati
 });
 
 super::wire_enum::wire_enum! {
+    pub enum OwnVerificationDetailDto {
+        None => "none",
+        StaleSignature => "stale_signature",
+        RepairFailed => "repair_failed",
+    }
+}
+super::wire_enum::wire_enum_from!(crate::app::devices::NativeOwnVerificationDetail => OwnVerificationDetailDto {
+    None, StaleSignature, RepairFailed
+});
+
+super::wire_enum::wire_enum! {
     pub enum DeviceDeleteAuthenticationDto {
         Password => "password",
     }
@@ -257,6 +268,9 @@ pub struct DeviceSummaryDto {
     pub is_cross_signed_by_owner: Option<bool>,
     pub first_seen_ts: Option<u64>,
     pub ed25519_fingerprint: Option<String>,
+    /// The homeserver holds a signature on this session that does not verify
+    /// and cannot be replaced; only a new session gets out of it.
+    pub stale_signature: bool,
 }
 
 /// Privacy-safe device inbox. No tokens or password.
@@ -265,6 +279,8 @@ pub struct DeviceSnapshotDto {
     pub session_generation: u64,
     pub own_verification: OwnDeviceVerificationDto,
     pub has_devices_to_verify_against: Option<bool>,
+    /// Why this device is not verified, when the core knows.
+    pub own_verification_detail: OwnVerificationDetailDto,
     pub devices: Vec<DeviceSummaryDto>,
 }
 
@@ -326,6 +342,7 @@ pub(super) fn device_snapshot_dto(snapshot: NativeDeviceSnapshot) -> DeviceSnaps
         session_generation: snapshot.session_generation,
         own_verification: snapshot.own_verification.into(),
         has_devices_to_verify_against: snapshot.has_devices_to_verify_against,
+        own_verification_detail: snapshot.own_verification_detail.into(),
         devices: snapshot
             .devices
             .into_iter()
@@ -339,6 +356,7 @@ pub(super) fn device_snapshot_dto(snapshot: NativeDeviceSnapshot) -> DeviceSnaps
                 is_cross_signed_by_owner: Some(device.is_cross_signed_by_owner),
                 first_seen_ts: device.first_seen_ts,
                 ed25519_fingerprint: device.ed25519_fingerprint,
+                stale_signature: device.stale_signature,
             })
             .collect(),
     }

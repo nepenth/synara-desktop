@@ -252,7 +252,10 @@ const fixtures: Record<string, Fixture> = {
   },
   // `?unverified`: cross-signing is set up and this session is not verified, so
   // the Settings avatar carries the warning and opens Security & recovery.
-  ...(query.has('unverified')
+  // `?staleSignature` adds the stuck state: the homeserver holds an outdated
+  // signature for this session and for one other, and a third session only
+  // matched codes with this one.
+  ...(query.has('unverified') || query.has('staleSignature')
     ? {
         matrix_cross_signing_status: {
           sessionGeneration: 1,
@@ -264,20 +267,61 @@ const fixtures: Record<string, Fixture> = {
           ownIdentityVerification: 'unverified',
           bootstrap: 'not_needed',
         },
-        matrix_device_snapshot: {
-          sessionGeneration: 1,
-          ownVerification: 'unverified',
-          hasDevicesToVerifyAgainst: true,
-          devices: [
-            {
-              deviceId: 'REVIEW',
-              displayName: 'Synara desktop',
-              trust: 'unverified',
-              isCurrent: true,
+        matrix_device_snapshot: query.has('staleSignature')
+          ? {
+              sessionGeneration: 1,
+              ownVerification: 'unverified',
+              hasDevicesToVerifyAgainst: true,
+              ownVerificationDetail: 'stale_signature',
+              devices: [
+                {
+                  deviceId: 'REVIEW',
+                  displayName: 'Synara desktop',
+                  trust: 'verified_locally_only',
+                  isCurrent: true,
+                  staleSignature: true,
+                },
+                {
+                  deviceId: 'PHONE',
+                  displayName: 'Synara iOS',
+                  trust: 'verified',
+                  isCurrent: false,
+                  isCrossSignedByOwner: true,
+                },
+                {
+                  deviceId: 'LAPTOP',
+                  displayName: 'Element web',
+                  trust: 'verified_locally_only',
+                  isCurrent: false,
+                },
+                {
+                  deviceId: 'TABLET',
+                  displayName: 'Synara iPad',
+                  trust: 'unverified',
+                  isCurrent: false,
+                  staleSignature: true,
+                },
+              ],
+            }
+          : {
+              sessionGeneration: 1,
+              ownVerification: 'unverified',
+              hasDevicesToVerifyAgainst: true,
+              devices: [
+                {
+                  deviceId: 'REVIEW',
+                  displayName: 'Synara desktop',
+                  trust: 'unverified',
+                  isCurrent: true,
+                },
+                {
+                  deviceId: 'PHONE',
+                  displayName: 'Synara iOS',
+                  trust: 'verified',
+                  isCurrent: false,
+                },
+              ],
             },
-            { deviceId: 'PHONE', displayName: 'Synara iOS', trust: 'verified', isCurrent: false },
-          ],
-        },
       }
     : {}),
   // "Verify This Device" after sign-in (`?verifyPrompt`) and Reset Identity.

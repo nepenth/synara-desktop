@@ -47,6 +47,7 @@ import { useNavigateToApprovals } from '../../hooks/useNavigateToApprovals';
 import { useCrossSigning } from '../../hooks/useCrossSigning';
 import { canOfferNativeDeviceVerification } from '../cross-signing/nativeCrossSigning';
 import { useDeviceList, useSplitCurrentDevice } from '../../hooks/useDeviceList';
+import { nativeDeviceIsNotVerified } from '../settings/devices/nativeDevices';
 import { useUserProfile } from '../../hooks/useUserProfile';
 import { useMediaAuthentication } from '../../hooks/useMediaAuthentication';
 import { resolveMatrixThumbnailUrl } from '../../matrix/media';
@@ -412,8 +413,7 @@ function DeviceVerificationProbe({
   const [deviceSnapshot] = useDeviceList();
   const [, otherDevices] = useSplitCurrentDevice(deviceSnapshot?.devices);
   const ownUnverified = deviceSnapshot?.ownVerification === 'unverified';
-  const otherUnverifiedCount =
-    otherDevices?.filter((device) => device.trust === 'unverified').length ?? 0;
+  const otherUnverifiedCount = otherDevices?.filter(nativeDeviceIsNotVerified).length ?? 0;
   useEffect(() => {
     onChange({ ownUnverified, otherUnverifiedCount });
   }, [onChange, ownUnverified, otherUnverifiedCount]);
