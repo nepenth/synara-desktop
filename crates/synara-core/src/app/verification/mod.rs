@@ -11,9 +11,6 @@ mod identity_warnings;
 mod inbox;
 mod live;
 mod native;
-mod publication;
-#[cfg(test)]
-mod publication_tests;
 #[cfg(test)]
 mod two_device_tests;
 

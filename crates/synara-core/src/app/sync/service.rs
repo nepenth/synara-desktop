@@ -7,7 +7,7 @@
 
 use std::collections::HashSet;
 use std::sync::{
-    atomic::{AtomicBool, Ordering},
+    atomic::{AtomicBool, AtomicU8, Ordering},
     Arc,
 };
 use std::time::{Duration, Instant};
@@ -167,6 +167,8 @@ pub struct SyncServiceOwner {
     /// this owner so it never outlives the session generation.
     send_queue_recovery: tokio::task::JoinHandle<()>,
     authentication_rejected: Arc<AtomicBool>,
+    /// What the homeserver said about soft logout while rejecting the session.
+    rejection_evidence: Arc<RejectionEvidence>,
     sync_requested: Arc<AtomicBool>,
     lifecycle_gate: Arc<Mutex<()>>,
     heartbeat: Arc<SyncHeartbeat>,
@@ -210,9 +212,11 @@ impl SyncServiceOwner {
         // `state()` returns a Subscriber; read the current value without async.
         let subscriber = self.service.state();
         let current: SdkSyncState = subscriber.get();
-        if matches!(&current, SdkSyncState::Error(error) if is_terminal_auth_error(error.as_ref()))
-        {
-            self.authentication_rejected.store(true, Ordering::Release);
+        if let SdkSyncState::Error(error) = &current {
+            if is_terminal_auth_error(error.as_ref()) {
+                self.rejection_evidence.note_error(error.as_ref());
+                self.authentication_rejected.store(true, Ordering::Release);
+            }
         }
         let mut snapshot =
             snapshot_from_sdk_state(&current, self.session_generation, self.offline_mode_enabled)
@@ -251,6 +255,16 @@ impl SyncServiceOwner {
             snapshot.readiness = SyncReadiness::Offline;
         }
         snapshot
+    }
+
+    /// Whether the homeserver ended this rejected session by a *soft logout*
+    /// (`M_UNKNOWN_TOKEN` with `soft_logout: true`): the device and its keys
+    /// still exist on the server, so a password sign-in may reuse the local
+    /// store and device ID. `false` unless the session is rejected, and
+    /// `false` as soon as any rejection evidence says the logout was hard.
+    pub fn rejection_is_soft_logout(&self) -> bool {
+        let _ = self.observe();
+        self.authentication_rejected.load(Ordering::Acquire) && self.rejection_evidence.is_soft()
     }
 
     /// Whether the SDK reports `Running` but no response arrived in time.
@@ -485,18 +499,23 @@ pub(crate) async fn build_sync_service_with_heartbeat(
             .map_err(map_build_error)?,
     );
     let authentication_rejected = Arc::new(AtomicBool::new(false));
+    let rejection_evidence = Arc::new(RejectionEvidence::default());
     let sync_requested = Arc::new(AtomicBool::new(false));
     let lifecycle_gate = Arc::new(Mutex::new(()));
     let room_subscriptions = Arc::new(Mutex::new(RoomSubscriptions::default()));
     let heartbeat = Arc::new(SyncHeartbeat::default());
     let heartbeat_task = spawn_sync_heartbeat(&service, heartbeat.clone());
-    let session_change_task =
-        spawn_session_change_classifier(client.clone(), authentication_rejected.clone());
+    let session_change_task = spawn_session_change_classifier(
+        client.clone(),
+        authentication_rejected.clone(),
+        rejection_evidence.clone(),
+    );
     let recovery_task = config.offline_mode.then(|| {
         spawn_network_recovery(
             RecoveryContext {
                 service: service.clone(),
                 authentication_rejected: authentication_rejected.clone(),
+                rejection_evidence: rejection_evidence.clone(),
                 sync_requested: sync_requested.clone(),
                 lifecycle_gate: lifecycle_gate.clone(),
                 room_subscriptions: room_subscriptions.clone(),
@@ -537,6 +556,7 @@ pub(crate) async fn build_sync_service_with_heartbeat(
         recovery_task,
         send_queue_recovery,
         authentication_rejected,
+        rejection_evidence,
         sync_requested,
         lifecycle_gate,
         heartbeat,
@@ -666,6 +686,117 @@ pub(crate) fn is_terminal_auth_error(error: &(dyn std::error::Error + 'static)) 
     error.source().is_some_and(is_terminal_auth_error)
 }
 
+/// What a terminal authentication error says about soft logout, walking the
+/// same typed wrappers as [`is_terminal_auth_error`]: `Some(soft_logout)` for
+/// a typed `M_UNKNOWN_TOKEN`, `Some(false)` for any other rejection kind, and
+/// `None` when the error does not say (`RefreshTokenRequired` from the
+/// classifier's refresh probe, or a refresh that failed for another reason
+/// after the SDK already broadcast the server's original answer).
+pub(crate) fn terminal_auth_soft_logout(error: &(dyn std::error::Error + 'static)) -> Option<bool> {
+    use matrix_sdk::ruma::api::error::ErrorKind;
+    use matrix_sdk::{HttpError, RefreshTokenError};
+    fn from_kind(kind: Option<&ErrorKind>) -> Option<bool> {
+        match kind? {
+            ErrorKind::UnknownToken(data) => Some(data.soft_logout),
+            _ => Some(false),
+        }
+    }
+    if let Some(error) = error.downcast_ref::<matrix_sdk_ui::sync_service::Error>() {
+        return match error {
+            matrix_sdk_ui::sync_service::Error::RoomList(inner) => terminal_auth_soft_logout(inner),
+            matrix_sdk_ui::sync_service::Error::EncryptionSync(inner) => {
+                terminal_auth_soft_logout(inner)
+            }
+            _ => None,
+        };
+    }
+    if let Some(error) = error.downcast_ref::<matrix_sdk_ui::room_list_service::Error>() {
+        return match error {
+            matrix_sdk_ui::room_list_service::Error::SlidingSync(inner) => {
+                terminal_auth_soft_logout(inner)
+            }
+            _ => None,
+        };
+    }
+    if let Some(error) = error.downcast_ref::<matrix_sdk_ui::encryption_sync_service::Error>() {
+        return match error {
+            matrix_sdk_ui::encryption_sync_service::Error::SlidingSync(inner)
+            | matrix_sdk_ui::encryption_sync_service::Error::LockError(inner)
+            | matrix_sdk_ui::encryption_sync_service::Error::ClientError(inner) => {
+                terminal_auth_soft_logout(inner)
+            }
+        };
+    }
+    if let Some(error) = error.downcast_ref::<matrix_sdk::Error>() {
+        return match error {
+            matrix_sdk::Error::Http(inner) => terminal_auth_soft_logout(inner.as_ref()),
+            _ => None,
+        };
+    }
+    if let Some(http) = error.downcast_ref::<HttpError>() {
+        return match http {
+            HttpError::RefreshToken(RefreshTokenError::MatrixAuth(inner)) => {
+                from_kind(inner.client_api_error_kind())
+            }
+            HttpError::RefreshToken(_) => None,
+            HttpError::Cached(inner) => terminal_auth_soft_logout(inner.as_ref()),
+            _ => from_kind(http.client_api_error_kind()),
+        };
+    }
+    error.source().and_then(terminal_auth_soft_logout)
+}
+
+const EVIDENCE_NONE: u8 = 0;
+const EVIDENCE_HARD: u8 = 1;
+const EVIDENCE_SOFT: u8 = 2;
+
+/// Soft-logout evidence for one session generation.
+///
+/// Two sources: the typed error that latched the rejection, and the
+/// `soft_logout` flag of the SDK's `UnknownToken` session-change broadcast,
+/// which carries the server's original answer when the error itself only
+/// says the session has no refresh token. Hard evidence from either source
+/// is final, so a session counts as soft-logged-out only when nothing said
+/// otherwise; missing evidence means a hard logout.
+#[derive(Debug, Default)]
+pub(crate) struct RejectionEvidence {
+    latched: AtomicU8,
+    broadcast: AtomicU8,
+}
+
+impl RejectionEvidence {
+    fn record(slot: &AtomicU8, soft: bool) {
+        if soft {
+            let _ = slot.compare_exchange(
+                EVIDENCE_NONE,
+                EVIDENCE_SOFT,
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            );
+        } else {
+            slot.store(EVIDENCE_HARD, Ordering::Release);
+        }
+    }
+
+    pub(crate) fn note_error(&self, error: &(dyn std::error::Error + 'static)) {
+        if let Some(soft) = terminal_auth_soft_logout(error) {
+            Self::record(&self.latched, soft);
+        }
+    }
+
+    pub(crate) fn note_broadcast(&self, soft_logout: bool) {
+        Self::record(&self.broadcast, soft_logout);
+    }
+
+    pub(crate) fn is_soft(&self) -> bool {
+        let latched = self.latched.load(Ordering::Acquire);
+        let broadcast = self.broadcast.load(Ordering::Acquire);
+        latched != EVIDENCE_HARD
+            && broadcast != EVIDENCE_HARD
+            && (latched == EVIDENCE_SOFT || broadcast == EVIDENCE_SOFT)
+    }
+}
+
 /// True for the typed sliding-sync `M_UNKNOWN_POS` error. The SDK has already
 /// expired the session (and cleared room subscriptions) before reporting it,
 /// so a restart can begin immediately instead of waiting out a network delay.
@@ -791,6 +922,7 @@ fn is_successful_room_list_state(state: &RoomListState) -> bool {
 fn spawn_session_change_classifier(
     client: Client,
     authentication_rejected: Arc<AtomicBool>,
+    rejection_evidence: Arc<RejectionEvidence>,
 ) -> SupervisedTask {
     let mut first = Some(client.subscribe_to_session_changes());
     spawn_supervised(RestartPolicy::default(), move || {
@@ -799,13 +931,15 @@ fn spawn_session_change_classifier(
             .unwrap_or_else(|| client.subscribe_to_session_changes());
         let client = client.clone();
         let authentication_rejected = Arc::clone(&authentication_rejected);
-        session_change_classifier_run(client, authentication_rejected, changes)
+        let rejection_evidence = Arc::clone(&rejection_evidence);
+        session_change_classifier_run(client, authentication_rejected, rejection_evidence, changes)
     })
 }
 
 async fn session_change_classifier_run(
     client: Client,
     authentication_rejected: Arc<AtomicBool>,
+    rejection_evidence: Arc<RejectionEvidence>,
     mut changes: tokio::sync::broadcast::Receiver<matrix_sdk::SessionChange>,
 ) {
     let mut last_probe: Option<Instant> = None;
@@ -815,9 +949,14 @@ async fn session_change_classifier_run(
             Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
             Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
         };
-        if !matches!(change, matrix_sdk::SessionChange::UnknownToken(_))
-            || authentication_rejected.load(Ordering::Acquire)
-        {
+        let matrix_sdk::SessionChange::UnknownToken(unknown_token) = change else {
+            continue;
+        };
+        // The server's own words about this token, kept even after the
+        // rejection latched: they decide whether the next sign-in may
+        // reuse the device.
+        rejection_evidence.note_broadcast(unknown_token.soft_logout);
+        if authentication_rejected.load(Ordering::Acquire) {
             continue;
         }
         let now = Instant::now();
@@ -827,17 +966,24 @@ async fn session_change_classifier_run(
             continue;
         }
         last_probe = Some(now);
-        if refresh_confirms_rejection(&client).await {
+        if refresh_confirms_rejection(&client, &rejection_evidence).await {
             authentication_rejected.store(true, Ordering::Release);
         }
     }
 }
 
 /// One explicit refresh, classified by type, never by text.
-async fn refresh_confirms_rejection(client: &Client) -> bool {
+async fn refresh_confirms_rejection(client: &Client, evidence: &RejectionEvidence) -> bool {
     match client.matrix_auth().refresh_access_token().await {
         Ok(_) => false,
-        Err(error) => is_terminal_auth_error(&matrix_sdk::HttpError::RefreshToken(error)),
+        Err(error) => {
+            let error = matrix_sdk::HttpError::RefreshToken(error);
+            let terminal = is_terminal_auth_error(&error);
+            if terminal {
+                evidence.note_error(&error);
+            }
+            terminal
+        }
     }
 }
 
@@ -845,6 +991,7 @@ async fn refresh_confirms_rejection(client: &Client) -> bool {
 struct RecoveryContext {
     service: Arc<SyncService>,
     authentication_rejected: Arc<AtomicBool>,
+    rejection_evidence: Arc<RejectionEvidence>,
     sync_requested: Arc<AtomicBool>,
     lifecycle_gate: Arc<Mutex<()>>,
     room_subscriptions: Arc<Mutex<RoomSubscriptions>>,
@@ -919,6 +1066,7 @@ async fn network_recovery_run(
         };
         match state {
             SdkSyncState::Error(error) if is_terminal_auth_error(error.as_ref()) => {
+                context.rejection_evidence.note_error(error.as_ref());
                 context
                     .authentication_rejected
                     .store(true, Ordering::Release);
@@ -1086,6 +1234,129 @@ mod auth_recovery_tests {
             )),
         );
         assert!(is_terminal_auth_error(&error));
+    }
+
+    #[tokio::test]
+    async fn a_rejected_refresh_reports_the_servers_soft_logout_flag() {
+        for (body, soft) in [
+            (
+                serde_json::json!({"errcode":"M_UNKNOWN_TOKEN","error":"x","soft_logout":true}),
+                Some(true),
+            ),
+            (
+                serde_json::json!({"errcode":"M_UNKNOWN_TOKEN","error":"x"}),
+                Some(false),
+            ),
+            (
+                serde_json::json!({"errcode":"M_FORBIDDEN","error":"x"}),
+                Some(false),
+            ),
+        ] {
+            let server = MatrixMockServer::new().await;
+            let client = refreshing_client(&server).await;
+            Mock::given(method("POST"))
+                .and(path("/_matrix/client/v3/refresh"))
+                .respond_with(ResponseTemplate::new(401).set_body_json(body))
+                .mount(server.server())
+                .await;
+            let error = matrix_sdk::HttpError::RefreshToken(
+                client
+                    .matrix_auth()
+                    .refresh_access_token()
+                    .await
+                    .unwrap_err(),
+            );
+            assert!(is_terminal_auth_error(&error));
+            let wrapped = matrix_sdk_ui::sync_service::Error::RoomList(
+                matrix_sdk_ui::room_list_service::Error::SlidingSync(matrix_sdk::Error::Http(
+                    Box::new(error),
+                )),
+            );
+            assert_eq!(terminal_auth_soft_logout(&wrapped), soft);
+        }
+    }
+
+    /// A session without a refresh token (iOS): the SDK cannot refresh, so
+    /// it returns the server's own `M_UNKNOWN_TOKEN` and broadcasts the same
+    /// data. Both carry the `soft_logout` flag.
+    #[tokio::test]
+    async fn a_session_without_a_refresh_token_reports_soft_logout_in_error_and_broadcast() {
+        let server = MatrixMockServer::new().await;
+        let client = server
+            .client_builder()
+            .unlogged()
+            .on_builder(|builder| {
+                builder
+                    .handle_refresh_tokens()
+                    .request_config(matrix_sdk::config::RequestConfig::new().retry_limit(0))
+            })
+            .build()
+            .await;
+        client
+            .matrix_auth()
+            .restore_session(
+                MatrixSession {
+                    meta: SessionMeta {
+                        user_id: user_id!("@alice:example.org").to_owned(),
+                        device_id: device_id!("DEVICE").to_owned(),
+                    },
+                    tokens: SessionTokens {
+                        access_token: "test-access-expired".into(),
+                        refresh_token: None,
+                    },
+                },
+                RoomLoadSettings::default(),
+            )
+            .await
+            .unwrap();
+        Mock::given(method("GET"))
+            .and(path("/_matrix/client/versions"))
+            .respond_with(ResponseTemplate::new(401).set_body_json(serde_json::json!(
+                {"errcode":"M_UNKNOWN_TOKEN","error":"expired","soft_logout":true}
+            )))
+            .mount(server.server())
+            .await;
+        let mut changes = client.subscribe_to_session_changes();
+        let error = client.fetch_server_versions(None).await.unwrap_err();
+        assert!(is_terminal_auth_error(&error));
+        assert_eq!(terminal_auth_soft_logout(&error), Some(true));
+        let matrix_sdk::SessionChange::UnknownToken(data) = changes.recv().await.unwrap() else {
+            panic!("expected an UnknownToken broadcast");
+        };
+        assert!(data.soft_logout);
+
+        let evidence = RejectionEvidence::default();
+        assert!(!evidence.is_soft(), "no evidence means a hard logout");
+        evidence.note_error(&error);
+        assert!(evidence.is_soft());
+        // An error that says nothing (no refresh token on a refresh probe)
+        // leaves the broadcast to decide.
+        let silent = RejectionEvidence::default();
+        silent.note_error(&matrix_sdk::HttpError::RefreshToken(
+            matrix_sdk::RefreshTokenError::RefreshTokenRequired,
+        ));
+        assert!(!silent.is_soft());
+        silent.note_broadcast(data.soft_logout);
+        assert!(silent.is_soft());
+    }
+
+    #[test]
+    fn hard_rejection_evidence_is_final() {
+        let evidence = RejectionEvidence::default();
+        evidence.note_broadcast(true);
+        assert!(evidence.is_soft());
+        evidence.note_broadcast(false);
+        assert!(!evidence.is_soft());
+        evidence.note_broadcast(true);
+        assert!(
+            !evidence.is_soft(),
+            "a later soft flag cannot undo a hard one"
+        );
+
+        let evidence = RejectionEvidence::default();
+        evidence.note_broadcast(true);
+        RejectionEvidence::record(&evidence.latched, false);
+        assert!(!evidence.is_soft(), "a hard error beats a soft broadcast");
     }
 
     #[tokio::test]

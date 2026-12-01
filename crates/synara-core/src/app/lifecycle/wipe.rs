@@ -5,6 +5,10 @@
 //! accounts, or non-Matrix local data.
 //!
 //! Store open / vault failures must **not** call into this module (plan §8.3).
+//! Its callers are a user-initiated sign-out, a user-confirmed store reset,
+//! and a password sign-in that finds a leftover store without a soft-logout
+//! record, once the homeserver accepted the credentials
+//! (`app::auth::inspect_sign_in_store`, `app::auth::wipe_leftover_store`).
 
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -192,6 +196,148 @@ pub fn wipe_account_store<K: StoreKeyVault + ?Sized>(
     })
 }
 
+/// Suffix of the durable "wipe pending" marker, a file beside the account
+/// root (`{matrix_root}/{account_segment}.wipe-pending`). It lives outside
+/// the account root so removing that tree cannot remove the marker first.
+pub const PENDING_WIPE_MARKER_SUFFIX: &str = ".wipe-pending";
+const PENDING_WIPE_MARKER_BODY: &[u8] = b"synara-account-wipe-pending-v1\n";
+
+/// Path of the "wipe pending" marker for `target`'s account.
+pub fn pending_wipe_marker_path(target: &WipeTarget) -> PathBuf {
+    target.matrix_root().join(format!(
+        "{}{PENDING_WIPE_MARKER_SUFFIX}",
+        target.account_segment()
+    ))
+}
+
+/// Whether a sign-out of this account started a wipe that has not finished.
+///
+/// While it is set, nothing may open, restore or reuse the account's store:
+/// the user signed out, so the store, its key and any session material left
+/// behind are leftovers to remove. An unreadable marker location counts as
+/// pending so callers fail closed.
+pub fn has_pending_wipe(target: &WipeTarget) -> bool {
+    match fs::symlink_metadata(pending_wipe_marker_path(target)) {
+        Ok(_) => true,
+        Err(error) => error.kind() != std::io::ErrorKind::NotFound,
+    }
+}
+
+/// Record durably that this account's store must be wiped before any later
+/// store open or sign-in. Never creates the account root.
+pub fn mark_wipe_pending(target: &WipeTarget) -> Result<(), LifecycleError> {
+    assert_exact_account_root(target)?;
+    let matrix_root = target.matrix_root();
+    if fs::symlink_metadata(matrix_root).is_ok_and(|meta| meta.file_type().is_symlink()) {
+        return Err(LifecycleError::WipeRefused {
+            diagnostic_id: "p2.6-refuse-symlink-matrix-root",
+            reason: "refusing to write a wipe marker under a symlink",
+        });
+    }
+    fs::create_dir_all(matrix_root)?;
+    let marker = pending_wipe_marker_path(target);
+    let staged = marker.with_extension("wipe-pending.tmp");
+    {
+        use std::io::Write;
+        let mut file = fs::File::create(&staged)?;
+        file.write_all(PENDING_WIPE_MARKER_BODY)?;
+        file.sync_all()?;
+    }
+    fs::rename(&staged, &marker)?;
+    sync_directory(matrix_root);
+    Ok(())
+}
+
+fn clear_wipe_pending(target: &WipeTarget) -> Result<(), LifecycleError> {
+    match fs::remove_file(pending_wipe_marker_path(target)) {
+        Ok(()) => {
+            sync_directory(target.matrix_root());
+            Ok(())
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error.into()),
+    }
+}
+
+#[cfg(unix)]
+fn sync_directory(path: &Path) {
+    if let Ok(directory) = fs::File::open(path) {
+        let _ = directory.sync_all();
+    }
+}
+
+#[cfg(not(unix))]
+fn sync_directory(_path: &Path) {}
+
+/// Wipe one account's store tree and store key, durably.
+///
+/// The "wipe pending" marker is written before anything is removed and
+/// cleared only after the tree is gone and the key is deleted, so a crash,
+/// a file another process still holds open (a Windows sharing violation
+/// that outlasts the release wait) or a locked keyring leaves the marker for
+/// [`complete_pending_wipe`] to finish. The key is deleted even when the
+/// tree could not be removed: what is left can no longer be decrypted.
+///
+/// Returns the first failure after attempting every step.
+pub fn wipe_account_store_durably<K: StoreKeyVault + ?Sized>(
+    target: &WipeTarget,
+    key_vault: &K,
+) -> Result<WipeReport, LifecycleError> {
+    assert_path_is_wipe_allowed(target, target.account_root())?;
+    // Best effort: if even the marker cannot be written, the sign-in rule
+    // (a leftover store without a soft-logout record is wiped) still covers
+    // what this wipe leaves behind.
+    let marked = mark_wipe_pending(target);
+
+    let account_root = target.account_root();
+    let tree = if account_root.exists() {
+        remove_dir_all_once_released(account_root).map_err(LifecycleError::from)
+    } else {
+        Ok(())
+    };
+    let tree = tree.and_then(|()| {
+        if account_root.exists() {
+            Err(LifecycleError::WipeRefused {
+                diagnostic_id: "p2.6-wipe-root-still-present",
+                reason: "account root still present after remove_dir_all",
+            })
+        } else {
+            Ok(())
+        }
+    });
+    let key = key_vault
+        .delete(&StoreKeyId::from_identity(target.identity()))
+        .map_err(LifecycleError::from);
+
+    let store_key_removed = match (tree, key) {
+        (Ok(()), Ok(removed)) => removed,
+        (Err(error), _) | (Ok(()), Err(error)) => return Err(error),
+    };
+    // Everything is gone; a marker that could not be written has nothing
+    // left to record.
+    drop(marked);
+    clear_wipe_pending(target)?;
+    Ok(WipeReport {
+        account_segment: target.account_segment().to_owned(),
+        account_root_removed: true,
+        store_key_removed,
+        wipe_target_kind: WIPE_TARGET_KIND_ACCOUNT_ROOT.to_owned(),
+    })
+}
+
+/// Finish a wipe an earlier sign-out left pending. `Ok(true)` when one was
+/// pending and is now complete, `Ok(false)` when none was pending, and an
+/// error (marker kept) while it still cannot complete.
+pub fn complete_pending_wipe<K: StoreKeyVault + ?Sized>(
+    target: &WipeTarget,
+    key_vault: &K,
+) -> Result<bool, LifecycleError> {
+    if !has_pending_wipe(target) {
+        return Ok(false);
+    }
+    wipe_account_store_durably(target, key_vault).map(|_| true)
+}
+
 /// Removes `path`, waiting briefly on Windows for SQLite handles to close.
 ///
 /// The SDK closes a dropped client's store connections on its runtime a moment
@@ -253,5 +399,128 @@ fn map_path_err(err: StorePathError) -> LifecycleError {
             reason: "managed store path must not be a symlink",
         },
         StorePathError::Io(e) => LifecycleError::Io(e),
+    }
+}
+
+#[cfg(test)]
+mod durable_tests {
+    use super::*;
+    use crate::app::store::{InMemoryStoreKeyVault, StoreKeyMaterial};
+
+    fn root(tag: &str) -> PathBuf {
+        let root = std::env::temp_dir().join(format!(
+            "synara-durable-wipe-{tag}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&root).unwrap();
+        root
+    }
+
+    fn account(user: &str) -> AccountIdentity {
+        AccountIdentity::new(user, "https://matrix.example.org").unwrap()
+    }
+
+    fn with_store(root: &Path, identity: &AccountIdentity, vault: &InMemoryStoreKeyVault) {
+        let paths = StorePaths::derive(root, identity).unwrap();
+        paths.ensure_dirs().unwrap();
+        fs::write(paths.state_dir().join("matrix-sdk-crypto.sqlite3"), b"x").unwrap();
+        fs::create_dir_all(paths.account_root().join("x509")).unwrap();
+        vault
+            .set(
+                &StoreKeyId::from_identity(identity),
+                &StoreKeyMaterial::from_bytes([3; 32]),
+            )
+            .unwrap();
+    }
+
+    #[test]
+    fn a_sign_out_wipe_removes_only_that_account_and_its_key() {
+        let root = root("exact");
+        let vault = InMemoryStoreKeyVault::new();
+        let alice = account("@alice:example.org");
+        let bob = account("@bob:example.org");
+        with_store(&root, &alice, &vault);
+        with_store(&root, &bob, &vault);
+        let root_level = root
+            .join(MATRIX_STORE_ROOT_SEGMENT)
+            .join("login-accounts.json");
+        fs::write(&root_level, b"{}").unwrap();
+        let app_level = root.join(".synara-nse-store-ready-v1");
+        fs::write(&app_level, b"ready-v1").unwrap();
+
+        let target = WipeTarget::resolve(&root, alice.clone()).unwrap();
+        let report = wipe_account_store_durably(&target, &vault).unwrap();
+        assert!(report.account_root_removed && report.store_key_removed);
+        assert!(!target.account_root().exists());
+        assert!(!has_pending_wipe(&target));
+        assert!(vault
+            .get(&StoreKeyId::from_identity(&alice))
+            .unwrap()
+            .is_none());
+        let bob_target = WipeTarget::resolve(&root, bob.clone()).unwrap();
+        assert!(bob_target.account_root().exists());
+        assert!(vault
+            .get(&StoreKeyId::from_identity(&bob))
+            .unwrap()
+            .is_some());
+        assert!(root_level.exists() && app_level.exists());
+        // Idempotent.
+        wipe_account_store_durably(&target, &vault).unwrap();
+        let _ = fs::remove_dir_all(root);
+    }
+
+    /// A tree that cannot be removed (a file still held open on Windows
+    /// past the release wait; here a read-only directory) leaves the marker
+    /// beside the account root. The key is gone, so what is left cannot be
+    /// decrypted, and the next attempt finishes the wipe.
+    #[cfg(unix)]
+    #[test]
+    fn a_wipe_that_cannot_finish_stays_pending_until_completed() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = root("pending");
+        let vault = InMemoryStoreKeyVault::new();
+        let alice = account("@alice:example.org");
+        with_store(&root, &alice, &vault);
+        let target = WipeTarget::resolve(&root, alice.clone()).unwrap();
+        let state = target.paths().state_dir().to_path_buf();
+        fs::set_permissions(&state, fs::Permissions::from_mode(0o500)).unwrap();
+
+        assert!(wipe_account_store_durably(&target, &vault).is_err());
+        assert!(has_pending_wipe(&target), "the marker survives the failure");
+        assert!(pending_wipe_marker_path(&target).starts_with(target.matrix_root()));
+        assert!(!pending_wipe_marker_path(&target).starts_with(target.account_root()));
+        assert!(vault
+            .get(&StoreKeyId::from_identity(&alice))
+            .unwrap()
+            .is_none());
+        assert!(
+            complete_pending_wipe(&target, &vault).is_err(),
+            "still blocked"
+        );
+        assert!(has_pending_wipe(&target));
+
+        fs::set_permissions(&state, fs::Permissions::from_mode(0o700)).unwrap();
+        assert!(complete_pending_wipe(&target, &vault).unwrap());
+        assert!(!target.account_root().exists());
+        assert!(!has_pending_wipe(&target));
+        assert!(
+            !complete_pending_wipe(&target, &vault).unwrap(),
+            "nothing pending"
+        );
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn marking_a_wipe_pending_never_creates_the_account_root() {
+        let root = root("mark");
+        let target = WipeTarget::resolve(&root, account("@alice:example.org")).unwrap();
+        mark_wipe_pending(&target).unwrap();
+        assert!(has_pending_wipe(&target));
+        assert!(!target.account_root().exists());
+        let _ = fs::remove_dir_all(root);
     }
 }

@@ -229,3 +229,76 @@ fn leftover_wipe_and_logout_are_local_only() {
     let logout = rt.block_on(shared.logout()).expect("logout");
     assert_eq!(logout.status, "logged_out");
 }
+
+/// The iOS sign-out sequence (`forget_session`, then
+/// `reset_local_account_store`) leaves nothing of the account on this
+/// device: no session material, no store tree, no store key. Another
+/// account's store and key, and files beside the account roots, stay.
+#[test]
+fn user_sign_out_wipes_exactly_that_accounts_store_and_key() {
+    let map = Arc::new(Mutex::new(HashMap::new()));
+    let shared = SharedCore::new_with_secret_store(Box::new(MemoryCallbackVault(Arc::clone(&map))));
+    let rt = test_runtime();
+    let root = temp_root("sign-out-wipe");
+    let root_path = root.to_string_lossy().into_owned();
+    let alice = synara_core::app::store::AccountIdentity::new(
+        "@alice:example.org",
+        "https://matrix.example.org",
+    )
+    .unwrap();
+    let bob = synara_core::app::store::AccountIdentity::new(
+        "@bob:example.org",
+        "https://matrix.example.org",
+    )
+    .unwrap();
+    for identity in [&alice, &bob] {
+        synara_core::app::store::StorePaths::derive(&root, identity)
+            .unwrap()
+            .ensure_dirs()
+            .unwrap();
+        let mut vault = map.lock().unwrap();
+        vault.insert(
+            synara_core::app::store::StoreKeyId::from_identity(identity)
+                .account()
+                .to_owned(),
+            vec![1; 32],
+        );
+        vault.insert(
+            synara_core::app::lifecycle::SessionMaterialId::from_identity(identity)
+                .account()
+                .to_owned(),
+            b"session".to_vec(),
+        );
+    }
+    let beside = root.join("matrix").join("login-accounts.json");
+    fs::write(&beside, b"{}").unwrap();
+
+    rt.block_on(shared.forget_session(
+        alice.user_id().to_owned(),
+        alice.homeserver_url().to_owned(),
+    ))
+    .expect("forget");
+    let wiped = rt
+        .block_on(shared.reset_local_account_store(
+            alice.user_id().to_owned(),
+            alice.homeserver_url().to_owned(),
+            root_path,
+        ))
+        .expect("wipe");
+    assert_eq!(wiped.status, "wiped");
+
+    let alice_paths = synara_core::app::store::StorePaths::derive(&root, &alice).unwrap();
+    let bob_paths = synara_core::app::store::StorePaths::derive(&root, &bob).unwrap();
+    assert!(!alice_paths.account_root().exists());
+    assert!(bob_paths.account_root().exists());
+    assert!(beside.exists());
+    let vault = map.lock().unwrap();
+    assert_eq!(
+        vault.len(),
+        2,
+        "only bob's key and session remain: {:?}",
+        vault.keys()
+    );
+    drop(vault);
+    let _ = fs::remove_dir_all(root);
+}
