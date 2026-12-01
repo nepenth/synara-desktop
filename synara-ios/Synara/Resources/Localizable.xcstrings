@@ -1137,6 +1137,9 @@
     "Codes did not match" : {
 
     },
+    "Codes matched on this device, but this session is not signed by your identity." : {
+
+    },
     "Collapsed" : {
 
     },
@@ -2324,6 +2327,9 @@
 
     },
     "Not syncing yet: this device is not verified. Verify it with another device or your recovery key in Settings › Security & recovery." : {
+
+    },
+    "Not verified" : {
 
     },
     "Note" : {
@@ -3570,6 +3576,12 @@
     "This session" : {
 
     },
+    "This session can't be verified. Your homeserver holds an outdated signature for it. Sign out and sign in again to create a new session." : {
+
+    },
+    "This session holds your account's keys but could not finish verifying itself. It will try again; check your connection." : {
+
+    },
     "This withdraws their pending invitation." : {
 
     },
@@ -3893,6 +3905,9 @@
 
     },
     "Your homeserver asks you to approve the reset on your account page. Approve it in your browser, then select Continue." : {
+
+    },
+    "Your homeserver holds an outdated signature for this session. Sign it out and sign in again there." : {
 
     },
     "Your identity was reset. Set up recovery now to get a new recovery key." : {

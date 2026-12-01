@@ -7,10 +7,12 @@ final class VerificationUITestService: CryptoStatusServicing {
     private var current: CryptoVerificationSnapshot?
     private var subscribers: [UUID: AsyncStream<CryptoVerificationSnapshot?>.Continuation] = [:]
     private let verified: Bool
+    private let verificationDetail: SynaraCryptoVerificationDetail
     private let identity = CryptoVerificationSnapshot.ID(sessionGeneration: 1, flowID: "ui-verification")
 
-    init(verified: Bool) {
+    init(verified: Bool, verificationDetail: SynaraCryptoVerificationDetail = .none) {
         self.verified = verified
+        self.verificationDetail = verificationDetail
         current = .init(id: identity, state: .requestReceived(.init(
             userID: "@alice:matrix.org", displayName: nil,
             deviceID: "DESKTOP", deviceDisplayName: "Synara on Mac", flowID: identity.flowID
@@ -69,7 +71,8 @@ final class VerificationUITestService: CryptoStatusServicing {
     func roomStatus(roomID: String) async -> RoomCryptoStatus { .unknown }
     func sessionStatus() async -> SessionCryptoStatus {
         .init(verification: verified ? .verified : .unverified, recovery: .incomplete, backup: .unavailable,
-              hasDevicesToVerifyAgainst: true, isLastDevice: false, unableToDecryptCount: 0)
+              hasDevicesToVerifyAgainst: true, isLastDevice: false, unableToDecryptCount: 0,
+              verificationDetail: verified ? .none : verificationDetail)
     }
     func retryDecryption(roomID: String) async -> CryptoActionResult { .unavailable("Fixture") }
     func recover(recoveryKey: String) async -> CryptoActionResult { .unavailable("Fixture") }

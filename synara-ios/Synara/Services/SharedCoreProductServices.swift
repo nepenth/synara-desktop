@@ -2863,7 +2863,11 @@ final class SharedCoreCryptoStatusService: CryptoStatusServicing {
             isLastDevice: devices.isEmpty ? nil : hasOtherDevices == false,
             unableToDecryptCount: mapped.unableToDecryptCount,
             crossSigning: SharedCoreSessionCrypto.crossSigning(crossSigning?.readiness),
-            recoverySetupAvailable: SharedCoreSessionCrypto.recoverySetupAvailable(secretStorage?.action)
+            recoverySetupAvailable: SharedCoreSessionCrypto.recoverySetupAvailable(secretStorage?.action),
+            verificationDetail: SharedCoreSessionCrypto.verificationDetail(
+                deviceSnapshot?.ownVerificationDetail,
+                verification: verification
+            )
         )
     }
 
@@ -3197,7 +3201,9 @@ final class SharedCoreCryptoStatusService: CryptoStatusServicing {
                 lastSeenTs: $0.lastSeenTs,
                 isCrossSignedByOwner: $0.isCrossSignedByOwner ?? false,
                 firstSeenTs: $0.firstSeenTs,
-                ed25519Fingerprint: $0.ed25519Fingerprint
+                ed25519Fingerprint: $0.ed25519Fingerprint,
+                staleSignature: $0.staleSignature,
+                ownVerification: snapshot.ownVerification
             )
         }
     }

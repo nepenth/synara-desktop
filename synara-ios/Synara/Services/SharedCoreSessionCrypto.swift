@@ -62,6 +62,22 @@ enum SharedCoreSessionCrypto {
         }
     }
 
+    /// Core's explanation for an unverified device. Verified has none.
+    static func verificationDetail(
+        _ detail: OwnVerificationDetailDto?,
+        verification: SynaraCryptoVerificationStatus
+    ) -> SynaraCryptoVerificationDetail {
+        guard verification != .verified else { return .none }
+        switch detail {
+        case .staleSignature:
+            return .staleSignature
+        case .repairFailed:
+            return .repairFailed
+        case .some(.none), nil:
+            return .none
+        }
+    }
+
     static func verification(_ crossSigningState: CrossSigningStateDto?) -> SynaraCryptoVerificationStatus {
         switch crossSigningState {
         case .ready:

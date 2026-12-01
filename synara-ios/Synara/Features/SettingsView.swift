@@ -1075,11 +1075,16 @@ private struct SessionDeviceRow: View {
                     .foregroundStyle(SynaraColor.secondaryText)
                     .textSelection(.enabled)
             }
-            Text(SharedCoreDevicesLive.trustDisplayName(device.trust))
+            Text(device.trustDisplayName)
                 .font(SynaraTypography.supporting)
                 .foregroundStyle(SynaraColor.secondaryText)
                 .accessibilityIdentifier("SettingsSessionTrust-\(device.id)")
-            if device.isCrossSignedByOwner {
+            if let trustDetail = device.trustDetail {
+                Text(trustDetail)
+                    .font(SynaraTypography.supporting)
+                    .foregroundStyle(SynaraColor.secondaryText)
+            }
+            if device.isCrossSignedByOwner && device.staleSignature == false {
                 Text("Signed by your identity")
                     .font(SynaraTypography.supporting)
                     .foregroundStyle(SynaraColor.secondaryText)
@@ -2015,6 +2020,10 @@ final class SessionCryptoStatusObserver: ObservableObject {
         SecuritySettingsVerificationPolicy.availabilityMessage(status)
     }
 
+    var verificationDetailMessage: String? {
+        SecuritySettingsVerificationPolicy.detailMessage(status)
+    }
+
     /// Mirror the shared store while the calling view is on screen. Every
     /// screen shares the store's one wakeup subscription and its reads.
     func start(store: SessionCryptoStore) async {
@@ -2211,8 +2220,13 @@ private struct SecuritySettingsView: View {
             } header: {
                 Text("Verification")
             } footer: {
-                if sessionCrypto.showsVerifyThisDevice {
-                    Text(sessionCrypto.verificationAvailabilityMessage)
+                VStack(alignment: .leading, spacing: SynaraSpacing.xSmall) {
+                    if let detail = sessionCrypto.verificationDetailMessage {
+                        Text(detail)
+                    }
+                    if sessionCrypto.showsVerifyThisDevice {
+                        Text(sessionCrypto.verificationAvailabilityMessage)
+                    }
                 }
             }
 
