@@ -1,0 +1,32 @@
+{
+  "version": "3.8.0",
+  "headline": "OAuth sign-in, strict encryption, and curated themes",
+  "items": [
+    {
+      "text": "Sign in with your browser on OAuth 2.0 and Matrix Authentication Service homeservers such as matrix.org, and manage your account online.",
+      "platforms": [
+        "desktop",
+        "ios"
+      ]
+    },
+    {
+      "text": "Turn on Exclude unverified devices in Security settings to stop sharing new room keys with unverified sessions.",
+      "platforms": [
+        "desktop",
+        "ios"
+      ]
+    },
+    {
+      "text": "Pick from curated color themes with subtle ambient atmosphere in Appearance settings.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "On macOS, the window now blends into a cleaner overlay titlebar.",
+      "platforms": [
+        "desktop"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+Synara 3.8.0 adds OAuth 2.0 / Matrix Authentication Service (MAS) sign-in for homeservers like matrix.org, plus an opt-in Exclude unverified devices toggle in Security settings.
+
+Please test: sign in to an OAuth / MAS homeserver (such as matrix.org) using the browser sign-in flow, open Account settings to verify the Manage account in browser link, and toggle Exclude unverified devices in Security settings to confirm your session stays active without restarting.

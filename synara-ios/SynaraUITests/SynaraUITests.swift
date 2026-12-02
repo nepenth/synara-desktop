@@ -68,7 +68,10 @@ final class SynaraUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Device verified"].exists)
         let stale = "This session can't be verified. Your homeserver holds an outdated signature for it."
             + " Sign out and sign in again to create a new session."
-        XCTAssertTrue(app.staticTexts[stale].waitForExistence(timeout: 5))
+        let staleText = app.staticTexts
+            .matching(NSPredicate(format: "label == %@", stale))
+            .firstMatch
+        XCTAssertTrue(staleText.waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "not confirmed yet")).firstMatch.exists)
     }
 
@@ -1497,20 +1500,33 @@ final class SynaraUITests: XCTestCase {
         tapSettingsElement(app.buttons["RichLinkSettingsLink"], app: app, timeout: 10)
         let screen = app.collectionViews["RichLinkSettingsScreen"]
         XCTAssertTrue(screen.waitForExistence(timeout: 5))
-        let inlineGifs = app.switches["RichLinkInlineGifToggle"]
         let gifSearch = app.switches["RichLinkGifSearchToggle"]
+        let inlineGifs = app.switches["RichLinkInlineGifToggle"]
+        let trustedPreviews = app.descendants(matching: .any)
+            .matching(
+                NSPredicate(
+                    format: "(elementType == %lu OR elementType == %lu) AND label == %@",
+                    XCUIElement.ElementType.button.rawValue,
+                    XCUIElement.ElementType.staticText.rawValue,
+                    "Trusted rooms"
+                )
+            )
+            .firstMatch
+        let trustedDetail = app.staticTexts
+            .matching(NSPredicate(format: "label CONTAINS %@", "Load previews automatically in direct messages"))
+            .firstMatch
         let xPosts = app.switches["RichLinkXPostsToggle"]
-        for toggle in [inlineGifs, gifSearch, xPosts] {
-            XCTAssertTrue(revealForDirectHit(toggle, in: screen, app: app))
-        }
-        let trustedPreviews = identifiedElement(in: app, "RichLinkLinkPreviews-trusted")
-        XCTAssertTrue(revealForDirectHit(trustedPreviews, in: screen, app: app))
-        XCTAssertEqual(inlineGifs.value as? String, "1")
-        XCTAssertEqual(xPosts.value as? String, "1")
+        XCTAssertTrue(revealForDirectHit(gifSearch, in: screen, app: app))
         // Test builds carry no Klipy key, so GIF search is off and cannot be turned on.
         XCTAssertEqual(gifSearch.value as? String, "0")
         XCTAssertFalse(gifSearch.isEnabled)
         XCTAssertTrue(app.staticTexts["GIF search is not set up for this build."].exists)
+        XCTAssertTrue(revealForDirectHit(inlineGifs, in: screen, app: app))
+        XCTAssertEqual(inlineGifs.value as? String, "1")
+        XCTAssertTrue(revealForDirectHit(trustedPreviews, in: screen, app: app))
+        XCTAssertTrue(trustedDetail.waitForExistence(timeout: 5))
+        XCTAssertTrue(revealForDirectHit(xPosts, in: screen, app: app))
+        XCTAssertEqual(xPosts.value as? String, "1")
     }
 
     func testSettingsShowsEncryptedRecoveryControlsWhenNeeded() {
