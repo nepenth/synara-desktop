@@ -7,6 +7,8 @@ export const MembersDrawer = style({
 
 export const MembersDrawerHeader = style({
   flexShrink: 0,
+  height: toRem(46),
+  minHeight: toRem(46),
   padding: `0 ${config.space.S200} 0 ${config.space.S300}`,
   borderBottomWidth: config.borderWidth.B300,
 });

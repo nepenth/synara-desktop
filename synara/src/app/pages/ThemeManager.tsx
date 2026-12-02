@@ -16,6 +16,12 @@ import { normalizeAccentColor } from '../utils/themeAccent';
 import { messageTextForeground } from '../utils/messageTextTone';
 import { applyInterfaceFonts, type InterfaceFontSettings } from '../utils/interfaceFonts';
 import {
+  curatedThemeTokensForKind,
+  resolveCuratedTheme,
+  type CuratedThemeId,
+  type CuratedThemeModeTokens,
+} from '../utils/themeCatalog';
+import {
   deriveExternalAccent,
   deriveExternalPaletteTheme,
   isExternalSurfacePalette,
@@ -27,6 +33,7 @@ import {
   deriveThemeSurfaceRamp,
   deriveThemeRichTextRoles,
   MUTED_TEXT_OPACITY,
+  normalizeThemeBaseColor,
   resolveThemeBaseColor,
   shouldApplyDerivedThemeRamp,
   type ThemeContentRoles,
@@ -45,8 +52,8 @@ const LEGACY_RICH_TEXT_SURFACES: Record<
   },
   'butter-theme': {
     kind: ThemeKind.Dark,
-    readingSurface: '#33322C',
-    readingSurfaceHover: '#403F38',
+    readingSurface: '#1D1B18',
+    readingSurfaceHover: '#272420',
   },
 };
 
@@ -77,6 +84,11 @@ const CONTENT_ROLE_VARIABLES: Record<keyof ThemeContentRoles, string> = {
   tertiary: '--synara-content-tertiary',
   separator: '--synara-content-separator',
   selectedSurface: '--synara-selected-surface',
+  wellBackground: '--synara-well-background',
+  wellBorder: '--synara-well-border',
+  cardBackground: '--synara-card-background',
+  cardElevated: '--synara-card-elevated',
+  cardBorder: '--synara-card-border',
   tableCanvas: '--synara-table-canvas',
   tableHeader: '--synara-table-header',
   tableOdd: '--synara-table-odd',
@@ -157,13 +169,37 @@ const clearContainerScale = (target: HTMLElement, tokens: ThemeSurfaceScale) => 
   clearColorVar(target, tokens.OnContainer);
 };
 
+const syncAtmosphereTokens = (
+  presetId: CuratedThemeId | undefined,
+  themeKind: ThemeKind,
+  ambientAtmosphere: boolean
+) => {
+  const theme = resolveCuratedTheme(presetId);
+  const tokens = curatedThemeTokensForKind(
+    theme.id,
+    themeKind === ThemeKind.Dark ? 'dark' : 'light'
+  );
+  document.documentElement.setAttribute('data-synara-theme', theme.id);
+  document.documentElement.setAttribute('data-synara-texture', theme.texture);
+  document.documentElement.setAttribute('data-synara-atmosphere', ambientAtmosphere ? 'on' : 'off');
+  document.body.style.setProperty('--synara-signal', tokens.signalHex);
+  document.body.style.setProperty('--synara-wash-top', tokens.washTop);
+  document.body.style.setProperty('--synara-auth-grad', tokens.authGrad);
+  return tokens;
+};
+
 const syncThemeBaseColor = (
   baseColor: string | undefined,
   themeKind: ThemeKind,
-  themeId?: string
+  themeId?: string,
+  curatedTokens?: CuratedThemeModeTokens
 ): string => {
   const target = document.body;
-  const ramp = deriveThemeSurfaceRamp(resolveThemeBaseColor(baseColor), themeKind);
+  const effectiveBase =
+    normalizeThemeBaseColor(baseColor) ??
+    curatedTokens?.baseHex ??
+    resolveThemeBaseColor(baseColor);
+  const ramp = deriveThemeSurfaceRamp(effectiveBase, themeKind);
   if (!shouldApplyDerivedThemeRamp(themeId)) {
     clearContentRoles(target);
     const legacySurface = themeId ? LEGACY_RICH_TEXT_SURFACES[themeId] : undefined;
@@ -183,7 +219,7 @@ const syncThemeBaseColor = (
     clearColorVar(target, color.Other.FocusRing);
     clearColorVar(target, color.Other.Shadow);
     clearColorVar(target, color.Other.Overlay);
-    return themeKind === ThemeKind.Dark ? '#1e1f22' : '#ffffff';
+    return themeKind === ThemeKind.Dark ? '#090b10' : '#ffffff';
   }
 
   syncContentRoles(target, ramp.content);
@@ -256,19 +292,18 @@ const syncMutedTextOpacity = (themeKind: ThemeKind) => {
 const syncAccentColor = (
   accentColor: string | undefined,
   themeKind: ThemeKind,
-  external?: ExternalPaletteAccent
+  external?: ExternalPaletteAccent,
+  curated?: CuratedThemeModeTokens
 ) => {
   const target = document.body;
-  const normalized = external?.main ?? normalizeAccentColor(accentColor);
-  // Only a palette accent is clamped and gets its own text colour; the
-  // accent setting keeps the theme's.
-  if (external) setColorVar(target, color.Primary.OnMain, external.onMain);
-  else clearColorVar(target, color.Primary.OnMain);
+  const userAccent = normalizeAccentColor(accentColor);
+  const dark = themeKind === ThemeKind.Dark;
   const primaryTokens = [
     color.Primary.Main,
     color.Primary.MainHover,
     color.Primary.MainActive,
     color.Primary.MainLine,
+    color.Primary.OnMain,
     color.Primary.Container,
     color.Primary.ContainerHover,
     color.Primary.ContainerActive,
@@ -276,39 +311,111 @@ const syncAccentColor = (
     color.Primary.OnContainer,
   ];
 
-  if (!normalized) {
-    primaryTokens.forEach((token) => clearColorVar(target, token));
-    document.documentElement.style.removeProperty('--tc-link');
+  // Precedence: external system palette accent > explicit user custom accent > curated theme preset > default colors.css.ts.
+  if (external) {
+    const normalized = external.main;
+    setColorVar(target, color.Primary.OnMain, external.onMain);
+    setColorVar(target, color.Primary.Main, normalized);
+    setColorVar(target, color.Primary.MainHover, `color-mix(in srgb, ${normalized} 88%, black)`);
+    setColorVar(target, color.Primary.MainActive, `color-mix(in srgb, ${normalized} 78%, black)`);
+    setColorVar(target, color.Primary.MainLine, `color-mix(in srgb, ${normalized} 68%, black)`);
+    setColorVar(
+      target,
+      color.Primary.Container,
+      `color-mix(in srgb, ${normalized} ${dark ? '26%' : '20%'}, ${dark ? 'black' : 'white'})`
+    );
+    setColorVar(
+      target,
+      color.Primary.ContainerHover,
+      `color-mix(in srgb, ${normalized} ${dark ? '32%' : '26%'}, ${dark ? 'black' : 'white'})`
+    );
+    setColorVar(
+      target,
+      color.Primary.ContainerActive,
+      `color-mix(in srgb, ${normalized} ${dark ? '38%' : '32%'}, ${dark ? 'black' : 'white'})`
+    );
+    setColorVar(
+      target,
+      color.Primary.ContainerLine,
+      `color-mix(in srgb, ${normalized} ${dark ? '46%' : '40%'}, ${dark ? 'black' : 'white'})`
+    );
+    setColorVar(target, color.Primary.OnContainer, dark ? '#f2f5fa' : '#0b1220');
+    document.documentElement.style.setProperty('--tc-link', external.link);
     return;
   }
 
-  const dark = themeKind === ThemeKind.Dark;
-  setColorVar(target, color.Primary.Main, normalized);
-  setColorVar(target, color.Primary.MainHover, `color-mix(in srgb, ${normalized} 88%, black)`);
-  setColorVar(target, color.Primary.MainActive, `color-mix(in srgb, ${normalized} 78%, black)`);
-  setColorVar(target, color.Primary.MainLine, `color-mix(in srgb, ${normalized} 68%, black)`);
-  setColorVar(
-    target,
-    color.Primary.Container,
-    `color-mix(in srgb, ${normalized} ${dark ? '28%' : '22%'}, ${dark ? 'black' : 'white'})`
-  );
-  setColorVar(
-    target,
-    color.Primary.ContainerHover,
-    `color-mix(in srgb, ${normalized} ${dark ? '34%' : '28%'}, ${dark ? 'black' : 'white'})`
-  );
-  setColorVar(
-    target,
-    color.Primary.ContainerActive,
-    `color-mix(in srgb, ${normalized} ${dark ? '40%' : '34%'}, ${dark ? 'black' : 'white'})`
-  );
-  setColorVar(
-    target,
-    color.Primary.ContainerLine,
-    `color-mix(in srgb, ${normalized} ${dark ? '48%' : '42%'}, ${dark ? 'black' : 'white'})`
-  );
-  setColorVar(target, color.Primary.OnContainer, dark ? '#f7fffb' : '#10251f');
-  document.documentElement.style.setProperty('--tc-link', external?.link ?? normalized);
+  if (userAccent) {
+    clearColorVar(target, color.Primary.OnMain);
+    setColorVar(target, color.Primary.Main, userAccent);
+    setColorVar(target, color.Primary.MainHover, `color-mix(in srgb, ${userAccent} 88%, black)`);
+    setColorVar(target, color.Primary.MainActive, `color-mix(in srgb, ${userAccent} 78%, black)`);
+    setColorVar(target, color.Primary.MainLine, `color-mix(in srgb, ${userAccent} 68%, black)`);
+    setColorVar(
+      target,
+      color.Primary.Container,
+      `color-mix(in srgb, ${userAccent} ${dark ? '26%' : '20%'}, ${dark ? 'black' : 'white'})`
+    );
+    setColorVar(
+      target,
+      color.Primary.ContainerHover,
+      `color-mix(in srgb, ${userAccent} ${dark ? '32%' : '26%'}, ${dark ? 'black' : 'white'})`
+    );
+    setColorVar(
+      target,
+      color.Primary.ContainerActive,
+      `color-mix(in srgb, ${userAccent} ${dark ? '38%' : '32%'}, ${dark ? 'black' : 'white'})`
+    );
+    setColorVar(
+      target,
+      color.Primary.ContainerLine,
+      `color-mix(in srgb, ${userAccent} ${dark ? '46%' : '40%'}, ${dark ? 'black' : 'white'})`
+    );
+    setColorVar(target, color.Primary.OnContainer, dark ? '#f2f5fa' : '#0b1220');
+    document.documentElement.style.setProperty('--tc-link', userAccent);
+    return;
+  }
+
+  if (curated) {
+    setColorVar(target, color.Primary.Main, curated.accentHex);
+    setColorVar(
+      target,
+      color.Primary.MainHover,
+      `color-mix(in srgb, ${curated.accentHex} 88%, black)`
+    );
+    setColorVar(
+      target,
+      color.Primary.MainActive,
+      `color-mix(in srgb, ${curated.accentHex} 78%, black)`
+    );
+    setColorVar(
+      target,
+      color.Primary.MainLine,
+      `color-mix(in srgb, ${curated.accentHex} 68%, black)`
+    );
+    setColorVar(target, color.Primary.OnMain, curated.onAccentHex);
+    setColorVar(target, color.Primary.Container, curated.selectedFill);
+    setColorVar(
+      target,
+      color.Primary.ContainerHover,
+      `color-mix(in srgb, ${curated.selectedFill} 88%, ${dark ? 'white' : 'black'})`
+    );
+    setColorVar(
+      target,
+      color.Primary.ContainerActive,
+      `color-mix(in srgb, ${curated.selectedFill} 80%, ${dark ? 'white' : 'black'})`
+    );
+    setColorVar(
+      target,
+      color.Primary.ContainerLine,
+      `color-mix(in srgb, ${curated.accentHex} 45%, ${curated.selectedFill})`
+    );
+    setColorVar(target, color.Primary.OnContainer, curated.selectedForeground);
+    document.documentElement.style.setProperty('--tc-link', curated.linkHex);
+    return;
+  }
+
+  primaryTokens.forEach((token) => clearColorVar(target, token));
+  document.documentElement.style.removeProperty('--tc-link');
 };
 
 export function UnAuthRouteThemeManager() {
@@ -324,6 +431,7 @@ export function UnAuthRouteThemeManager() {
     if (external) {
       const theme = externalPaletteBaseTheme(external);
       document.body.classList.add(...theme.classNames);
+      syncAtmosphereTokens(stored.themePreset, theme.kind, stored.ambientAtmosphere);
       const chrome = syncExternalPaletteRamp(external);
       syncDocumentThemeChrome(theme.kind, chrome);
       syncMutedTextOpacity(theme.kind);
@@ -337,17 +445,21 @@ export function UnAuthRouteThemeManager() {
     if (systemThemeKind === ThemeKind.Light) {
       document.body.classList.add(...LightTheme.classNames);
     }
+    const curatedTokens = syncAtmosphereTokens(
+      stored.themePreset,
+      systemThemeKind,
+      stored.ambientAtmosphere
+    );
     const storedBase = stored.themeBaseColor;
     const themeId = systemThemeKind === ThemeKind.Dark ? DarkTheme.id : LightTheme.id;
-    const chrome = syncThemeBaseColor(storedBase, systemThemeKind, themeId);
+    const chrome = syncThemeBaseColor(storedBase, systemThemeKind, themeId, curatedTokens);
     syncDocumentThemeChrome(systemThemeKind, chrome);
     syncMutedTextOpacity(systemThemeKind);
     if (accentOnly) {
-      syncAccentColor(undefined, systemThemeKind, accentOnly);
+      syncAccentColor(undefined, systemThemeKind, accentOnly, curatedTokens);
       followedPalette.current = true;
-    } else if (followedPalette.current) {
-      // The palette went away: drop its accent, as this screen had none before.
-      syncAccentColor(undefined, systemThemeKind);
+    } else {
+      syncAccentColor(stored.customAccentColor, systemThemeKind, undefined, curatedTokens);
       followedPalette.current = false;
     }
   }, [systemThemeKind, external, accentOnly]);
@@ -360,6 +472,8 @@ export function AuthRouteThemeManager({ children }: { children: ReactNode }) {
   const [monochromeMode] = useSetting(settingsAtom, 'monochromeMode');
   const [customAccentColor] = useSetting(settingsAtom, 'customAccentColor');
   const [themeBaseColor] = useSetting(settingsAtom, 'themeBaseColor');
+  const [themePreset] = useSetting(settingsAtom, 'themePreset');
+  const [ambientAtmosphere] = useSetting(settingsAtom, 'ambientAtmosphere');
   const [messageTextTone] = useSetting(settingsAtom, 'messageTextTone');
   const [followSystemPalette] = useSetting(settingsAtom, 'followSystemPalette');
   const [interfaceFont] = useSetting(settingsAtom, 'interfaceFont');
@@ -380,12 +494,23 @@ export function AuthRouteThemeManager({ children }: { children: ReactNode }) {
     document.body.classList.add(configClass, varsClass);
 
     document.body.classList.add(...activeTheme.classNames);
+    const curatedTokens = syncAtmosphereTokens(
+      themePreset,
+      activeTheme.kind,
+      ambientAtmosphere === true
+    );
+    const derived = shouldApplyDerivedThemeRamp(activeTheme.id);
     const chrome = external
       ? syncExternalPaletteRamp(external)
-      : syncThemeBaseColor(themeBaseColor, activeTheme.kind, activeTheme.id);
+      : syncThemeBaseColor(themeBaseColor, activeTheme.kind, activeTheme.id, curatedTokens);
     syncDocumentThemeChrome(activeTheme.kind, chrome);
     syncMutedTextOpacity(activeTheme.kind);
-    syncAccentColor(customAccentColor, activeTheme.kind, external?.accent ?? accentOnly);
+    syncAccentColor(
+      customAccentColor,
+      activeTheme.kind,
+      external?.accent ?? accentOnly,
+      !external && derived ? curatedTokens : undefined
+    );
     document.body.style.setProperty(
       '--synara-message-foreground',
       external
@@ -408,6 +533,8 @@ export function AuthRouteThemeManager({ children }: { children: ReactNode }) {
     monochromeMode,
     customAccentColor,
     themeBaseColor,
+    themePreset,
+    ambientAtmosphere,
     messageTextTone,
   ]);
 

@@ -1,22 +1,22 @@
 import { style } from '@vanilla-extract/css';
 import { color, config, DefaultReset, toRem } from 'folds';
-import { raisedShadow } from '../../styles/Depth.css';
+import { wellShadow } from '../../styles/Depth.css';
 
 export const Editor = style([
   DefaultReset,
   {
-    backgroundColor: color.Secondary.Container,
+    backgroundColor: `var(--synara-well-background, ${color.Secondary.Container})`,
     backgroundImage: 'none',
     color: color.Secondary.OnContainer,
-    border: `${config.borderWidth.B300} solid ${color.Secondary.ContainerLine}`,
-    boxShadow: raisedShadow,
-    borderRadius: config.radii.R400,
+    border: `${config.borderWidth.B300} solid var(--synara-well-border, ${color.Secondary.ContainerLine})`,
+    boxShadow: wellShadow,
+    borderRadius: toRem(10),
     overflow: 'hidden',
-    transition: 'border-color 140ms ease-out, box-shadow 140ms ease-out',
+    transition: 'border-color 110ms ease-out, box-shadow 110ms ease-out',
     selectors: {
       '&:focus-within': {
-        borderColor: color.Primary.MainLine,
-        boxShadow: `${raisedShadow}, 0 0 0 ${config.borderWidth.B300} color-mix(in srgb, ${color.Primary.Main} 26%, transparent)`,
+        borderColor: color.Primary.Main,
+        boxShadow: `${wellShadow}, 0 0 0 ${config.borderWidth.B300} color-mix(in srgb, ${color.Primary.Main} 24%, transparent)`,
       },
     },
     '@media': {
@@ -138,8 +138,8 @@ export const EditorFloatingOptions = style([
     alignItems: 'center',
     gap: toRem(2),
     padding: toRem(3),
-    // Tools share the composer's matte plane without a separate enclosure.
-    backgroundColor: color.Secondary.Container,
+    // Tools share the recessed composer well without a separate enclosure.
+    backgroundColor: `var(--synara-well-background, ${color.Secondary.Container})`,
     pointerEvents: 'auto',
   },
 ]);

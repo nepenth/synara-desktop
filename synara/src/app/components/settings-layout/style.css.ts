@@ -1,6 +1,7 @@
 import { globalStyle, keyframes, style } from '@vanilla-extract/css';
 import { recipe, RecipeVariants } from '@vanilla-extract/recipes';
 import { color, config, toRem } from 'folds';
+import { raisedShadow } from '../../styles/Depth.css';
 
 /** Readable column shared by every App, Room and Space settings page. */
 export const SETTINGS_CONTENT_MAX_WIDTH = 720;
@@ -161,13 +162,18 @@ export const SectionCard = recipe({
     display: 'flex',
     flexDirection: 'column',
     minWidth: 0,
-    // The page sits on Surface; cards use SurfaceVariant, which is the
-    // lighter of the two in both the light and dark themes.
-    backgroundColor: color.SurfaceVariant.Container,
+    backgroundColor: `var(--synara-card-background, ${color.SurfaceVariant.Container})`,
     color: color.SurfaceVariant.OnContainer,
-    border: `${config.borderWidth.B300} solid ${color.SurfaceVariant.ContainerLine}`,
-    borderRadius: config.radii.R400,
+    border: `${config.borderWidth.B300} solid var(--synara-card-border, ${color.SurfaceVariant.ContainerLine})`,
+    borderRadius: toRem(12),
+    boxShadow: raisedShadow,
     overflow: 'hidden',
+    '@media': {
+      '(prefers-contrast: more)': {
+        boxShadow: 'none',
+        borderColor: 'var(--synara-depth-contrast-strong-edge)',
+      },
+    },
   },
   variants: {
     tone: {

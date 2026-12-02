@@ -126,6 +126,32 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
   {
     page: P.AppearancePage,
     section: 'Theme',
+    title: 'Curated palettes',
+    description:
+      'OKLCH-calibrated Obsidian themes tuned for long reading and agent triage. Surfaces stay solid by default.',
+    synonyms: [
+      'moon haze',
+      'kyoto dusk',
+      'kelp forest',
+      'cedar smoke',
+      'low tide',
+      'harbor dawn',
+      'obsidian',
+      'presets',
+      'theme',
+    ],
+  },
+  {
+    page: P.AppearancePage,
+    section: 'Theme',
+    title: 'Ambient theme atmosphere',
+    description:
+      'Adds a subtle static horizon wash and micro-texture across the top header bar. Off by default; disabled in High Contrast mode.',
+    synonyms: ['gradient', 'texture', 'grain', 'horizon', 'wash', 'solid'],
+  },
+  {
+    page: P.AppearancePage,
+    section: 'Theme',
     title: 'Monochrome mode',
     description: 'Render the interface in greyscale, keeping only the accent color.',
     synonyms: ['greyscale', 'grayscale', 'black and white'],

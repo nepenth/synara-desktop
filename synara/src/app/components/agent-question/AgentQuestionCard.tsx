@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Box, Button, Icon, Icons, Input, Spinner, Text, config, toRem } from 'folds';
+import { Box, Icon, Icons, Input, Spinner, Text, config, toRem } from 'folds';
+import { SynaraButton } from '../ui';
 import { InlineMessage } from '../inline-message';
 import {
   settleAgentQuestion,
@@ -148,68 +149,60 @@ export function AgentQuestionCard({
               : choice.label;
             if (question.multiSelect) {
               return (
-                <Button
+                <SynaraButton
                   key={choice.index}
-                  type="button"
-                  size="300"
-                  radii="300"
-                  variant={selected ? 'Primary' : 'Secondary'}
-                  fill={selected ? 'Soft' : 'None'}
-                  outlined
+                  tone="secondary"
+                  size="md"
+                  selected={selected}
+                  className={choice.recommended && !selected ? css.RecommendedChoice : undefined}
                   disabled={disabled}
                   aria-pressed={selected}
                   aria-label={label}
                   before={selected ? <Icon size="100" src={Icons.Check} /> : undefined}
                   onClick={() => setSelection(toggleAgentQuestionChoice(selection, choice.index))}
                 >
-                  <Text size="B300">{choice.label}</Text>
+                  <span>{choice.label}</span>
                   {choice.recommended && (
-                    <Text size="T200" priority="300">
+                    <span className={css.RecommendedBadge}>
                       {t('modernization.question.recommended', 'Recommended')}
-                    </Text>
+                    </span>
                   )}
-                </Button>
+                </SynaraButton>
               );
             }
             const key = `choice-${choice.index}`;
             const variant = choice.recommended ? 'Primary' : 'Secondary';
             return (
-              <Button
+              <SynaraButton
                 key={choice.index}
-                type="button"
-                size="300"
-                radii="300"
-                variant={variant}
-                // Soft, like the other choices: a solid button reads as already picked.
-                fill="Soft"
+                tone="secondary"
+                size="md"
+                className={choice.recommended ? css.RecommendedChoice : undefined}
                 disabled={disabled}
                 aria-label={label}
                 before={spinner(key, variant)}
                 onClick={() => void submit({ kind: 'choice', index: choice.index })}
               >
-                <Text size="B300">{choice.label}</Text>
+                <span>{choice.label}</span>
                 {choice.recommended && (
-                  <Text size="T200" priority="300">
+                  <span className={css.RecommendedBadge}>
                     {t('modernization.question.recommended', 'Recommended')}
-                  </Text>
+                  </span>
                 )}
-              </Button>
+              </SynaraButton>
             );
           })}
           {question.multiSelect && (
-            <Button
-              type="button"
-              size="300"
-              radii="300"
-              variant="Primary"
-              fill="Solid"
+            <SynaraButton
+              tone="primary"
+              size="md"
               disabled={disabled || selection.length === 0}
               aria-label={t('modernization.question.send_selection', 'Send selected answers')}
               before={spinner('choices', 'Primary') ?? <Icon size="100" src={Icons.Send} />}
               onClick={() => void submit({ kind: 'choices', indices: selection })}
             >
-              <Text size="B300">{t('modernization.question.send', 'Send')}</Text>
-            </Button>
+              {t('modernization.question.send', 'Send')}
+            </SynaraButton>
           )}
         </Box>
       )}
@@ -236,36 +229,31 @@ export function AgentQuestionCard({
             maxLength={4000}
             style={{ flexGrow: 1 }}
           />
-          <Button
+          <SynaraButton
             type="submit"
-            size="300"
-            radii="300"
-            variant="Secondary"
-            fill="Soft"
+            tone="secondary"
+            size="md"
             disabled={disabled || !otherAnswer}
             aria-label={t('modernization.question.other_send_aria', 'Send your own answer')}
             before={spinner('other', 'Secondary') ?? <Icon size="100" src={Icons.Send} />}
           >
-            <Text size="B300">{t('modernization.question.send', 'Send')}</Text>
-          </Button>
+            {t('modernization.question.send', 'Send')}
+          </SynaraButton>
         </form>
       )}
 
       {interactive && question.allowSkip && (
         <Box gap="200" alignItems="Center">
           <span className={css.ActionSpacer} aria-hidden />
-          <Button
-            type="button"
-            size="300"
-            radii="300"
-            variant="Secondary"
-            fill="None"
+          <SynaraButton
+            tone="ghost"
+            size="md"
             disabled={disabled}
             before={spinner('skip', 'Secondary')}
             onClick={() => void submit({ kind: 'skip' })}
           >
-            <Text size="B300">{t('modernization.question.skip', 'Skip')}</Text>
-          </Button>
+            {t('modernization.question.skip', 'Skip')}
+          </SynaraButton>
         </Box>
       )}
 

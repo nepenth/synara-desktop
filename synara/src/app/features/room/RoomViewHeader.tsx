@@ -671,6 +671,11 @@ export function RoomViewHeader({
               </UseStateProvider>
             )}
           </Box>
+          <div
+            style={{ flexGrow: 1, alignSelf: 'stretch', minWidth: 0 }}
+            data-tauri-drag-region
+            data-synara-window-drag
+          />
         </Box>
 
         <Box shrink="No">

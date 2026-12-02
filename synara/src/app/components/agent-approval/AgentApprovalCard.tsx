@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Box, Button, Icon, IconSrc, Icons, Spinner, Text, color, config, toRem } from 'folds';
+import { Box, Icon, IconSrc, Icons, Spinner, Text, config, toRem } from 'folds';
+import { SynaraButton } from '../ui';
 import { InlineMessage } from '../inline-message';
 import {
   AGENT_APPROVAL_REACTION_APPROVE_ALWAYS,
@@ -65,21 +66,6 @@ const APPROVAL_ACTIONS: ApprovalAction[] = [
     variant: 'Primary',
   },
 ];
-
-const monospacedBlockStyle: React.CSSProperties = {
-  maxWidth: toRem(720),
-  maxHeight: toRem(220),
-  overflow: 'auto',
-  whiteSpace: 'pre-wrap',
-  wordBreak: 'break-word',
-  margin: 0,
-  padding: config.space.S300,
-  borderRadius: config.radii.R300,
-  backgroundColor: color.SurfaceVariant.Container,
-  fontFamily: 'var(--font-mono)',
-  fontSize: toRem(12),
-  lineHeight: 1.45,
-};
 
 export function AgentApprovalCard({
   prompt,
@@ -183,7 +169,7 @@ export function AgentApprovalCard({
           <Text size="L400" priority="300">
             Command
           </Text>
-          <pre style={monospacedBlockStyle}>
+          <pre className={css.CommandWell}>
             <code>{prompt.command}</code>
           </pre>
         </Box>
@@ -192,7 +178,7 @@ export function AgentApprovalCard({
       {!prompt.command && prompt.sourceContext && !isResolved && (
         <Box direction="Column" gap="200">
           <Text size="L400">Full approval request</Text>
-          <pre style={monospacedBlockStyle}>
+          <pre className={css.CommandWell}>
             <code>{prompt.sourceContext}</code>
           </pre>
         </Box>
@@ -206,24 +192,18 @@ export function AgentApprovalCard({
               asking again.
             </Text>
             <Box gap="200" wrap="Wrap" justifyContent="End">
-              <Button
-                type="button"
-                size="300"
-                radii="300"
-                variant="Secondary"
-                fill="Soft"
+              <SynaraButton
+                tone="ghost"
+                size="md"
                 disabled={Boolean(busyKey || sentKey)}
                 onClick={() => setConfirmApproveAlways(false)}
               >
-                <Text size="B300">Cancel</Text>
-              </Button>
-              <Button
+                Cancel
+              </SynaraButton>
+              <SynaraButton
                 ref={confirmRef}
-                type="button"
-                size="300"
-                radii="300"
-                variant="Primary"
-                fill="Solid"
+                tone="primary"
+                size="md"
                 disabled={disabled}
                 before={
                   busyKey === AGENT_APPROVAL_REACTION_APPROVE_ALWAYS ? (
@@ -238,8 +218,8 @@ export function AgentApprovalCard({
                   )
                 }
               >
-                <Text size="B300">Confirm approve always</Text>
-              </Button>
+                Confirm approve always
+              </SynaraButton>
             </Box>
           </Box>
         )}
@@ -255,14 +235,10 @@ export function AgentApprovalCard({
 
               return (
                 <React.Fragment key={action.key}>
-                  <Button
+                  <SynaraButton
                     ref={isAlways ? approveAlwaysRef : undefined}
-                    type="button"
-                    size="300"
-                    radii="300"
-                    variant={action.variant}
-                    fill={isOnce ? 'Solid' : isDeny ? 'None' : 'Soft'}
-                    outlined={isDeny}
+                    tone={isOnce ? 'primary' : isDeny ? 'critical' : 'secondary'}
+                    size="md"
                     disabled={disabled}
                     before={
                       busyKey === action.key ? (
@@ -277,8 +253,8 @@ export function AgentApprovalCard({
                     }
                     onClick={() => handleReact(action)}
                   >
-                    <Text size="B300">{action.label}</Text>
-                  </Button>
+                    {action.label}
+                  </SynaraButton>
                   {isDeny && <span className={css.ActionSpacer} aria-hidden />}
                 </React.Fragment>
               );

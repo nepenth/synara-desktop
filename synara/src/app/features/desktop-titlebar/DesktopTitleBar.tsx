@@ -1,22 +1,20 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { Box, Icon, IconButton, Icons } from 'folds';
-import classNames from 'classnames';
 
-import { ContainerColor } from '../../styles/ContainerColor.css';
 import * as depthCss from '../../styles/Depth.css';
 import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desktop';
-import { isLinuxOS } from '../../utils/user-agent';
+import { isLinuxOS, isMacOS } from '../../utils/user-agent';
 import * as css from './DesktopTitleBar.css';
 import { observeNativeMaximizedState } from './nativeMaximizedState';
 import { appShortcutAction } from '../desktop-keyboard/appShortcuts';
 import { announceBeforeQuit } from '../../utils/beforeQuit';
 import { useTilingMode } from '../../hooks/useTilingMode';
 
-/** A persistent drag strip and window controls for the borderless Linux shell.
- * macOS and Windows use their native titlebars. In tiling mode the window
- * manager frames the window, so there is no strip; switching the setting
- * shows or hides it at once.
+/**
+ * True on borderless Linux desktop when not running under a tiling window
+ * manager. Window controls dock into the unified 46px header row; switching
+ * Tiling mode shows or hides them live.
  */
 export function useDesktopTitleBarVisible(): boolean {
   const tiling = useTilingMode();
@@ -43,11 +41,57 @@ const RestoreIconSrc = () => (
   />
 );
 
-export function DesktopTitleBar() {
+/**
+ * Tracks native macOS fullscreen state so headers keep a 76px traffic-light
+ * safe zone only while overlay traffic lights are actually visible.
+ */
+function useMacOsOverlaySafeZone(): void {
+  const macDesktop = isSynaraDesktop() && isMacOS();
+  useEffect(() => {
+    const root = document.documentElement;
+    if (!macDesktop) {
+      root.removeAttribute('data-synara-macos-overlay');
+      return undefined;
+    }
+    let active = true;
+    const setOverlay = (fullscreen: boolean) => {
+      if (!active) return;
+      root.setAttribute('data-synara-macos-overlay', fullscreen ? 'false' : 'true');
+    };
+    setOverlay(false);
+    const win = getCurrentWindow();
+    const sync = () => {
+      void win
+        .isFullscreen()
+        .then(setOverlay)
+        .catch(() => setOverlay(false));
+    };
+    sync();
+    let unlisten: (() => void) | undefined;
+    void win
+      .onResized(sync)
+      .then((dispose) => {
+        if (!active) dispose();
+        else unlisten = dispose;
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+      unlisten?.();
+      root.removeAttribute('data-synara-macos-overlay');
+    };
+  }, [macDesktop]);
+}
+
+/**
+ * Compact Minimize / Maximize / Close cluster docked inside the unified 46px
+ * page header row on floating Linux desktop.
+ */
+export function WindowControlsCluster({ standalone }: { standalone?: boolean }) {
   const [maximized, setMaximized] = useState(false);
-  const linuxShell = isSynaraDesktop() && isLinuxOS();
   const visible = useDesktopTitleBarVisible();
   const observation = useRef<ReturnType<typeof observeNativeMaximizedState> | undefined>(undefined);
+
   useEffect(() => {
     if (!visible) return undefined;
     const current = observeNativeMaximizedState(getCurrentWindow(), setMaximized);
@@ -57,22 +101,7 @@ export function DesktopTitleBar() {
       observation.current = undefined;
     };
   }, [visible]);
-  // Linux has no app menu, and a panel without a tray host hides the tray's
-  // Quit item; Ctrl+Q is the standard way out. This component is mounted on
-  // every screen (sign-in too), so it owns this shortcut, also in tiling
-  // mode when the strip itself is not drawn.
-  useEffect(() => {
-    if (!linuxShell) return undefined;
-    const onKeyDown = (evt: KeyboardEvent) => {
-      if (appShortcutAction(evt, { macOS: false, linux: true }) !== 'quit') return;
-      evt.preventDefault();
-      // Pending drafts are written before the shell is asked to exit.
-      announceBeforeQuit();
-      void invokeDesktopWithAvailability('desktop_quit');
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [linuxShell]);
+
   const toggleMaximize = useCallback(() => {
     const current = observation.current;
     void invokeDesktopWithAvailability<boolean>('desktop_window_toggle_maximize').then(() => {
@@ -85,56 +114,89 @@ export function DesktopTitleBar() {
 
   return (
     <Box
-      className={classNames(ContainerColor({ variant: 'Background' }), css.TitleBar)}
-      aria-label="Window title bar"
-      data-tauri-drag-region
-      data-synara-window-drag
+      shrink="No"
       alignItems="Center"
       gap="100"
+      className={standalone ? undefined : css.ControlsCluster}
+      data-synara-window-controls
     >
-      <Box
-        grow="Yes"
-        alignItems="Center"
-        data-tauri-drag-region
-        data-synara-window-drag
-        className={css.DragRegion}
-      />
-      <Box shrink="No" alignItems="Center" gap="100" data-synara-window-controls>
-        <IconButton
-          size="300"
-          radii="300"
-          aria-label="Minimize"
-          title="Minimize"
-          className={depthCss.quietInteractiveSurface}
-          onClick={() => {
-            void invokeDesktopWithAvailability('desktop_window_minimize');
-          }}
-        >
-          <Icon size="100" src={Icons.Minus} />
-        </IconButton>
-        <IconButton
-          size="300"
-          radii="300"
-          aria-label={maximized ? 'Restore' : 'Maximize'}
-          title={maximized ? 'Restore' : 'Maximize'}
-          className={depthCss.quietInteractiveSurface}
-          onClick={toggleMaximize}
-        >
-          <Icon size="100" src={maximized ? RestoreIconSrc : MaximizeIconSrc} />
-        </IconButton>
-        <IconButton
-          size="300"
-          radii="300"
-          aria-label="Close"
-          title="Close"
-          className={depthCss.quietInteractiveSurface}
-          onClick={() => {
-            void invokeDesktopWithAvailability('desktop_window_close');
-          }}
-        >
-          <Icon size="100" src={Icons.Cross} />
-        </IconButton>
-      </Box>
+      <IconButton
+        size="300"
+        radii="300"
+        aria-label="Minimize"
+        title="Minimize"
+        className={depthCss.quietInteractiveSurface}
+        onClick={() => {
+          void invokeDesktopWithAvailability('desktop_window_minimize');
+        }}
+      >
+        <Icon size="100" src={Icons.Minus} />
+      </IconButton>
+      <IconButton
+        size="300"
+        radii="300"
+        aria-label={maximized ? 'Restore' : 'Maximize'}
+        title={maximized ? 'Restore' : 'Maximize'}
+        className={depthCss.quietInteractiveSurface}
+        onClick={toggleMaximize}
+      >
+        <Icon size="100" src={maximized ? RestoreIconSrc : MaximizeIconSrc} />
+      </IconButton>
+      <IconButton
+        size="300"
+        radii="300"
+        aria-label="Close"
+        title="Close"
+        className={depthCss.quietInteractiveSurface}
+        onClick={() => {
+          void invokeDesktopWithAvailability('desktop_window_close');
+        }}
+      >
+        <Icon size="100" src={Icons.Cross} />
+      </IconButton>
     </Box>
   );
+}
+
+/**
+ * Floating drag region + window controls for unauthenticated full-canvas routes
+ * (Auth / Login) that do not render a `PageHeader`.
+ */
+export function AuthWindowChrome() {
+  const visible = useDesktopTitleBarVisible();
+  if (!visible) return null;
+  return (
+    <div className={css.AuthStrip} aria-label="Window title bar">
+      <div className={css.AuthDragRegion} data-tauri-drag-region data-synara-window-drag />
+      <div className={css.AuthControlsWrap}>
+        <WindowControlsCluster standalone />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Root desktop window-chrome controller:
+ * - Owns the Linux `Ctrl+Q` quit shortcut on every screen (including tiling mode and sign-in).
+ * - Syncs macOS overlay traffic-light safe-zone state across windowed and fullscreen modes.
+ * Visual window controls live inline inside the unified 46px header (`WindowControlsCluster`).
+ */
+export function DesktopTitleBar() {
+  const linuxShell = isSynaraDesktop() && isLinuxOS();
+  useMacOsOverlaySafeZone();
+
+  useEffect(() => {
+    if (!linuxShell) return undefined;
+    const onKeyDown = (evt: KeyboardEvent) => {
+      if (appShortcutAction(evt, { macOS: false, linux: true }) !== 'quit') return;
+      evt.preventDefault();
+      // Pending drafts are written before the shell is asked to exit.
+      announceBeforeQuit();
+      void invokeDesktopWithAvailability('desktop_quit');
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [linuxShell]);
+
+  return null;
 }

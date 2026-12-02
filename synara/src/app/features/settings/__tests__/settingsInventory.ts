@@ -114,6 +114,8 @@ export const SETTINGS_INVENTORY: InventoryPage[] = [
             stores: 'settings.followSystemPalette',
             when: 'state',
           },
+          { title: 'Curated palettes', stores: 'settings.themePreset' },
+          { title: 'Ambient theme atmosphere', stores: 'settings.ambientAtmosphere' },
           { title: 'Monochrome mode', stores: 'settings.monochromeMode' },
           { title: 'Base color', stores: 'settings.themeBaseColor' },
           { title: 'Accent color', stores: 'settings.customAccentColor' },

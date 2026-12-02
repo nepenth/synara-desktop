@@ -63,6 +63,9 @@ Desktop-only shortcut and diagnostic fields are not shared settings:
   in app-group UserDefaults. Those stores are not synced; they will drift
   until a real shared settings transport exists. Do not treat the matching
   key name as a shared runtime.
+- `themePreset` (curated OKLCH palette id, default `moon-haze`) and
+  `ambientAtmosphere` (boolean, default `false`) are additive optional shared
+  schema fields. Clients that do not implement them safely ignore them.
 
 ## Acceptance Criteria
 

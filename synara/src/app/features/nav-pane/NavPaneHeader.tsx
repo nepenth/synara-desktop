@@ -135,7 +135,7 @@ export function NavPaneHeader({ title, mark, titleAfter, actions }: NavPaneHeade
               )}
             </span>
           </button>
-          <div className={css.HeaderDragSpace} data-tauri-drag-region />
+          <div className={css.HeaderDragSpace} data-tauri-drag-region data-synara-window-drag />
           {actions && (
             <Box shrink="No" gap="100">
               {actions}

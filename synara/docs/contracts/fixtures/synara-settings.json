@@ -38,6 +38,8 @@
     },
     "sharedWithOptionalFields": {
       "themeId": "aurora",
+      "themePreset": "kyoto-dusk",
+      "ambientAtmosphere": true,
       "useSystemTheme": false,
       "lightThemeId": "paper",
       "darkThemeId": "midnight",

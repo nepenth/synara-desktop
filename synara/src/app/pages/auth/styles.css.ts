@@ -1,6 +1,6 @@
 import { style } from '@vanilla-extract/css';
 import { color, config, toRem } from 'folds';
-import { floatingShadow, quietSurfaceFold } from '../../styles/Depth.css';
+import { floatingShadow } from '../../styles/Depth.css';
 
 const twoColumn = `(min-width: ${toRem(920)})`;
 
@@ -22,13 +22,13 @@ export const AuthLayout = style({
   alignItems: 'center',
 });
 
-/** One still, faint accent field behind the brand column. */
+/** One still, faint atmospheric field harmonized with the active curated theme. */
 export const AuthField = style({
   position: 'absolute',
   inset: 0,
   zIndex: -1,
   pointerEvents: 'none',
-  backgroundImage: `radial-gradient(ellipse 50% 45% at 28% 46%, ${accent(10)}, transparent 70%)`,
+  backgroundImage: `var(--synara-auth-grad, radial-gradient(ellipse 50% 45% at 28% 46%, ${accent(10)}, transparent 70%))`,
   '@media': {
     '(prefers-contrast: more)': { display: 'none' },
   },
@@ -123,11 +123,11 @@ export const AuthFeature = style({
   color: ink(78),
 });
 
-/** A plain glyph in the accent, with no tile behind it. */
+/** A plain glyph in the theme signal accent, with no tile behind it. */
 export const AuthFeatureIcon = style({
   display: 'inline-flex',
   flexShrink: 0,
-  color: color.Primary.Main,
+  color: `var(--synara-signal, ${color.Primary.Main})`,
 });
 
 export const AuthCard = style({
@@ -135,9 +135,9 @@ export const AuthCard = style({
   maxWidth: toRem(440),
   borderRadius: toRem(16),
   color: color.SurfaceVariant.OnContainer,
-  backgroundColor: color.SurfaceVariant.Container,
-  backgroundImage: quietSurfaceFold,
-  border: `${config.borderWidth.B300} solid ${color.SurfaceVariant.ContainerLine}`,
+  backgroundColor: `var(--synara-card-background, ${color.SurfaceVariant.Container})`,
+  backgroundImage: 'none',
+  border: `${config.borderWidth.B300} solid var(--synara-card-border, ${color.SurfaceVariant.ContainerLine})`,
   boxShadow: floatingShadow,
   '@media': {
     '(prefers-contrast: more)': {

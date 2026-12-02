@@ -1,46 +1,69 @@
 import { style } from '@vanilla-extract/css';
 import { color, config, toRem } from 'folds';
+
 /**
- * Synara's depth system is deliberately quiet: edge light establishes the
- * upper plane and soft occlusion separates it from the surface beneath. Text
- * never receives depth directly.
+ * Synara's Whisper depth system provides quick functional separation between
+ * recessed wells (inputs, code, commands), flat reading planes (prose, lists),
+ * elevated cards/overlays, and critical agent interrupts — without 3D gloss,
+ * chunky bevels, or backdrop-filter blurs (keeping WebKitGTK fast).
  */
 export const quietEdgeLight = 'var(--synara-depth-edge-top)';
 const quietEdgeLightStrong = 'var(--synara-depth-edge-top-strong)';
-const quietEdgeDark = 'var(--synara-depth-edge-bottom)';
 const quietShadowNear = 'var(--synara-depth-shadow-near)';
 const quietShadowFar = 'var(--synara-depth-shadow-far)';
+const quietWellInset = 'var(--synara-depth-well-inset)';
 const quietRestEdge = 'var(--synara-depth-rest-edge)';
 const quietAvatarShadow = 'var(--synara-depth-avatar-shadow)';
 
-/**
- * A tiny opaque tonal fold makes depth legible even on near-black WebKit/WebView
- * surfaces, where a conventional black drop shadow has no visible contrast.
- */
+/** Kept as a whisper-subtle tonal fold for floating menus/popouts only. */
 export const quietSurfaceFold = `linear-gradient(180deg, var(--synara-depth-surface-highlight), var(--synara-depth-surface-shade))`;
 
-/**
- * Resting collection content stays on the reading plane. This single inner
- * edge is intentionally below card-level contrast; elevation arrives only
- * when an item is selected, hovered, or focused.
- */
+/** Subtle inner edge for recessed surfaces (wells, search bars, command blocks). */
 export const restingInnerEdge = `inset 0 1px 0 ${quietRestEdge}`;
 
-export const raisedShadow = `inset 0 1px 0 ${quietEdgeLightStrong}, inset 0 -1px 0 ${quietEdgeDark}, 0 ${toRem(
-  1
-)} ${toRem(3)} color-mix(in srgb, ${quietShadowNear} 72%, transparent), 0 ${toRem(3)} ${toRem(
-  8
-)} color-mix(in srgb, ${quietShadowFar} 68%, transparent)`;
+/** Z-1: Recessed input/code/command well shadow. */
+export const wellShadow = `inset 0 ${toRem(1)} ${toRem(2)} ${quietWellInset}`;
 
-export const floatingShadow = `inset 0 1px 0 ${quietEdgeLightStrong}, inset 0 -1px 0 ${quietEdgeDark}, 0 ${toRem(
-  3
-)} ${toRem(7)} ${quietShadowNear}, 0 ${toRem(12)} ${toRem(30)} ${quietShadowFar}`;
+/** Z1: Quiet card/control contact shadow (no heavy double bevel). */
+export const raisedShadow = `0 ${toRem(1)} ${toRem(2)} color-mix(in srgb, ${quietShadowNear} 65%, transparent)`;
 
-export const criticalShadow = `inset 0 1px 0 ${quietEdgeLightStrong}, 0 ${toRem(3)} ${toRem(
-  8
-)} ${quietShadowNear}, 0 ${toRem(14)} ${toRem(36)} ${quietShadowFar}`;
+/** Z2: Floating popout/menu/action-rail shadow. */
+export const floatingShadow = `inset 0 1px 0 ${quietEdgeLightStrong}, 0 ${toRem(4)} ${toRem(
+  14
+)} ${quietShadowNear}, 0 ${toRem(1)} ${toRem(3)} ${quietShadowFar}`;
 
-/** The highest resting plane: a decision that is waiting on the user. */
+/** Z3: Pending critical approval interrupt shadow. */
+export const criticalShadow = `inset 0 1px 0 ${quietEdgeLight}, 0 ${toRem(4)} ${toRem(
+  14
+)} ${quietShadowNear}, 0 ${toRem(1)} ${toRem(3)} ${quietShadowFar}`;
+
+/** Z-1: Recessed container for inputs, search bars, code panels, and command blocks. */
+export const recessedWell = style({
+  backgroundColor: 'var(--synara-well-background)',
+  border: `${config.borderWidth.B300} solid var(--synara-well-border)`,
+  boxShadow: wellShadow,
+  '@media': {
+    '(prefers-contrast: more)': {
+      boxShadow: 'none',
+      borderColor: 'var(--synara-depth-contrast-strong-edge)',
+    },
+  },
+});
+
+/** Z1: Restrained elevated card surface for agent questions, settings groups, notes. */
+export const elevatedCard = style({
+  backgroundColor: 'var(--synara-card-background)',
+  border: `${config.borderWidth.B300} solid var(--synara-card-border)`,
+  boxShadow: raisedShadow,
+  '@media': {
+    '(prefers-contrast: more)': {
+      boxShadow: 'none',
+      borderColor: 'var(--synara-depth-contrast-strong-edge)',
+    },
+  },
+});
+
+/** Z3: The highest resting plane — a pending agent decision waiting on the user. */
 export const criticalSurface = style({
   boxShadow: criticalShadow,
   '@media': {
@@ -51,10 +74,11 @@ export const criticalSurface = style({
   },
 });
 
+/** Z2: Floating overlays (menus, popouts, hover action rail, What's New card). */
 export const floatingSurface = style({
-  backgroundColor: color.SurfaceVariant.Container,
-  backgroundImage: quietSurfaceFold,
-  border: `${config.borderWidth.B300} solid ${color.SurfaceVariant.ContainerLine}`,
+  backgroundColor: 'var(--synara-card-elevated, var(--synara-card-background))',
+  backgroundImage: 'none',
+  border: `${config.borderWidth.B300} solid var(--synara-card-border)`,
   boxShadow: floatingShadow,
   '@media': {
     '(prefers-contrast: more)': {
@@ -86,51 +110,41 @@ export const avatarMedia = style({
   },
 });
 
+/** Whisper tactile press: clean opacity/color response with no bouncy 3D drop. */
 export const tactileSurface = style({
-  transition: 'transform 140ms ease-out, box-shadow 140ms ease-out, border-color 140ms ease-out',
+  transition:
+    'background-color 110ms ease-out, border-color 110ms ease-out, opacity 110ms ease-out',
   selectors: {
     '&:active': {
-      transform: `translateY(${toRem(1)})`,
-      boxShadow: `inset 0 1px 0 ${quietEdgeLight}`,
+      opacity: 0.9,
     },
   },
   '@media': {
     '(prefers-reduced-motion: reduce)': {
       transition: 'none',
-      transform: 'none',
-      selectors: {
-        '&:active': {
-          transform: 'none',
-        },
-      },
-    },
-    '(prefers-contrast: more)': {
-      selectors: {
-        '&:active': {
-          boxShadow: 'none',
-        },
-      },
     },
   },
 });
 
 /**
- * Shared hover/selected treatment for compact controls that otherwise read as
- * flat tint changes. Resting controls stay on the reading plane.
+ * Whisper interactive surface for compact icon controls, menu items, and
+ * header actions: flat at rest, crisp surface tint on hover, subtle hairline
+ * ring when selected/pressed — zero 3D shadow pop.
  */
 export const quietInteractiveSurface = style({
-  transition: 'background-color 140ms ease-out, box-shadow 140ms ease-out',
+  transition: 'background-color 110ms ease-out, color 110ms ease-out, border-color 110ms ease-out',
   selectors: {
     '&:not(:disabled):not([aria-disabled=true]):hover, &:not(:disabled):not([aria-disabled=true]):focus-visible':
       {
-        boxShadow: raisedShadow,
+        backgroundColor: 'color-mix(in srgb, currentColor 7%, transparent)',
       },
     '&:not(:disabled):not([aria-disabled=true])[aria-pressed=true], &:not(:disabled):not([aria-disabled=true])[aria-selected=true], &:not(:disabled):not([aria-disabled=true])[data-selected=true], &:not(:disabled):not([aria-disabled=true])[aria-current=page]':
       {
-        boxShadow: raisedShadow,
+        backgroundColor: 'color-mix(in srgb, currentColor 11%, transparent)',
+        boxShadow: `inset 0 0 0 ${config.borderWidth.B300} color-mix(in srgb, currentColor 18%, transparent)`,
       },
     '&:not(:disabled):not([aria-disabled=true]):active': {
-      boxShadow: `inset 0 1px 0 ${quietEdgeLight}`,
+      backgroundColor: 'color-mix(in srgb, currentColor 13%, transparent)',
     },
     '&:disabled, &[aria-disabled=true]': {
       boxShadow: 'none',
@@ -158,29 +172,16 @@ export const quietInteractiveSurface = style({
   },
 });
 
-/**
- * Hover of a quiet action: faint tint plus a raised edge. Pressed/expanded
- * must not reuse this shadow — a hovered unpressed control would otherwise
- * look identical to a pressed control, and hovering a pressed control
- * would replace its inset indicator with a raised one.
- */
-const quietActionHoverShadow = `inset 0 1px 0 ${quietEdgeLight}, 0 1px 2px color-mix(in srgb, var(--synara-depth-shadow-near) 45%, transparent)`;
-const quietActionPressedShadow = `inset 0 1px 0 ${quietEdgeLight}, inset 0 0 0 ${config.borderWidth.B300} color-mix(in srgb, currentColor 22%, transparent)`;
+const quietActionHoverShadow = 'none';
+const quietActionPressedShadow = `inset 0 0 0 ${config.borderWidth.B300} color-mix(in srgb, currentColor 22%, transparent)`;
 
 /**
- * Composer-exact quiet action recipe: transparent at rest, a faint
- * `currentColor` tint plus edge light on hover, a stronger tint and inset
- * ring while `aria-pressed`/`aria-expanded`, and a primary-colored focus ring.
- * Pair with `fill="None"` on folds buttons so the resting control sits flat
- * on the reading plane. Text never receives depth.
- *
- * The 7% hover vs 12% pressed tints are below 3:1 against both theme
- * surfaces; selection therefore also uses the inset ring (and, on compact
- * icon toggles, a filled glyph). Hover of a pressed control keeps the inset
- * because the pressed shadow rule is declared after hover.
+ * Composer & toolbar quiet action recipe: transparent at rest, crisp flat
+ * `currentColor` tint on hover, stronger tint + hairline inset ring while
+ * `aria-pressed`/`aria-expanded`, and a primary-colored focus ring.
  */
 export const quietActionButton = style({
-  transition: 'background-color 140ms ease-out, color 140ms ease-out, box-shadow 140ms ease-out',
+  transition: 'background-color 110ms ease-out, color 110ms ease-out, box-shadow 110ms ease-out',
   selectors: {
     '&&': {
       backgroundColor: 'transparent',
@@ -196,8 +197,7 @@ export const quietActionButton = style({
         boxShadow: quietActionPressedShadow,
       },
     '&&:not(:disabled):not([aria-disabled=true]):active': {
-      backgroundColor: 'color-mix(in srgb, currentColor 12%, transparent)',
-      boxShadow: `inset 0 1px 0 ${quietEdgeLight}`,
+      backgroundColor: 'color-mix(in srgb, currentColor 14%, transparent)',
     },
     '&&:focus-visible': {
       outline: `2px solid ${color.Primary.Main}`,
