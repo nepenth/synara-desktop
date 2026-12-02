@@ -175,6 +175,7 @@ pub const REACT_MATRIX_COMMAND_CENSUS: &[&str] = &[
     "matrix_session_identity",
     "matrix_session_snapshot",
     "matrix_set_encrypted_state_events_setting",
+    "matrix_set_exclude_unverified_devices",
     "matrix_set_global_image_packs",
     "matrix_set_own_avatar",
     "matrix_set_own_display_name",

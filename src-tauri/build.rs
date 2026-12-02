@@ -224,6 +224,7 @@ const DESKTOP_COMMANDS: &[&str] = &[
     "matrix_send_state_event",
     "matrix_enable_room_encrypted_state",
     "matrix_set_encrypted_state_events_setting",
+    "matrix_set_exclude_unverified_devices",
     "matrix_get_room_directory_visibility",
     "matrix_set_room_directory_visibility",
     "matrix_room_join_rule_snapshot",

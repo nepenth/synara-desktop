@@ -677,6 +677,10 @@ pub struct SharedCore {
     /// Store root of the session restore or sign-in last installed. Retiring
     /// a rejected generation records how it ended in that account's store.
     session_store_root: Mutex<Option<std::path::PathBuf>>,
+    /// Opt-in MSC4153 strict E2EE sharing (`CollectStrategy::IdentityBasedStrategy`).
+    /// Default false (`AllDevices`) so unverified bots and small accounts keep
+    /// decrypting messages unless the user opts in.
+    exclude_unverified_devices: std::sync::atomic::AtomicBool,
 }
 
 /// A generation whose sync reported a rejected session.

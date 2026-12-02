@@ -60,9 +60,11 @@ test('Devices Security explains backup-only key recovery, not a forwarding Switc
   assert.match(devices, /Sessions don't hand room keys to each other/);
   assert.doesNotMatch(devices, /Share room keys with my verified devices/);
   assert.doesNotMatch(devices, /set_room_key_forwarding_enabled/);
-  assert.doesNotMatch(devices, /settingsAtom/);
-  // No Switch in this file: verification and forwarding are status, not toggles.
-  assert.doesNotMatch(devices, /\bSwitch\b/);
+  // The sole settings toggle on Security & recovery is the opt-in MSC4153
+  // exclude-unverified-devices switch (never room-key forwarding).
+  assert.match(devices, /useSetting\(\s*settingsAtom,\s*'excludeUnverifiedDevices'\s*\)/);
+  assert.match(devices, /title="Exclude unverified devices"/);
+  assert.equal((devices.match(/<Switch\b/g) ?? []).length, 1);
   const developerTools = readFileSync(
     join(process.cwd(), 'src/app/features/settings/advanced/Advanced.tsx'),
     'utf8'

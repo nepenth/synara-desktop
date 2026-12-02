@@ -208,6 +208,10 @@ pub struct ClientBuildConfig {
     /// Persist and query the desktop local message index. Default on.
     /// Off skips `EncryptedDirectory` and product queries (no CS `/search` fallback).
     indexed_message_search: bool,
+    /// Opt-in MSC4153 strict E2EE sharing (`CollectStrategy::IdentityBasedStrategy`).
+    /// Default off (`CollectStrategy::AllDevices`) so unverified bots and small
+    /// accounts continue receiving encrypted room keys.
+    exclude_unverified_devices: bool,
     /// SQLite pool and page-cache sizing. Default [`StoreFootprint::Standard`].
     store_footprint: StoreFootprint,
 }
@@ -233,6 +237,7 @@ impl ClientBuildConfig {
             cross_process_store_lock_holder: DEFAULT_STORE_LOCK_HOLDER.to_owned(),
             store_key,
             indexed_message_search: true,
+            exclude_unverified_devices: false,
             store_footprint: StoreFootprint::Standard,
         };
         cfg.validate()?;
@@ -276,6 +281,21 @@ impl ClientBuildConfig {
 
     pub fn indexed_message_search(&self) -> bool {
         self.indexed_message_search
+    }
+
+    /// Opt into MSC4153 identity-based room-key sharing
+    /// (`CollectStrategy::IdentityBasedStrategy`), excluding unverified devices
+    /// from receiving new Megolm room keys. Default off (`AllDevices`).
+    ///
+    /// `room_key_recipient_strategy` is ClientBuilder-only in matrix-sdk 0.19.1,
+    /// so toggling this setting on an active session reloads the SDK client.
+    pub fn with_exclude_unverified_devices(mut self, enabled: bool) -> Self {
+        self.exclude_unverified_devices = enabled;
+        self
+    }
+
+    pub fn exclude_unverified_devices(&self) -> bool {
+        self.exclude_unverified_devices
     }
 
     /// Size the SQLite pools and page caches for the hosting process.
@@ -386,6 +406,7 @@ impl ClientBuildConfig {
             handle_refresh_tokens: self.handle_refresh_tokens,
             store_key_present: self.store_key.is_some(),
             indexed_message_search: self.indexed_message_search,
+            exclude_unverified_devices: self.exclude_unverified_devices,
             store_layout: self.store_paths.layout(),
             approved_features: super::APPROVED_MATRIX_SDK_FEATURES
                 .iter()
@@ -438,6 +459,8 @@ pub struct ClientBuildPlan {
     pub handle_refresh_tokens: bool,
     pub store_key_present: bool,
     pub indexed_message_search: bool,
+    #[serde(default)]
+    pub exclude_unverified_devices: bool,
     pub store_layout: StoreLayout,
     pub approved_features: Vec<String>,
     pub matrix_sdk_version: String,

@@ -3,6 +3,8 @@
 //! This is the sole production construction site for `Client::builder` in
 //! `synara-core`. It never performs login, restore_session, or sync.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use matrix_sdk::config::{RequestConfig, StoreConfig};
 use matrix_sdk::cross_process_lock::CrossProcessLockConfig;
 use matrix_sdk::encryption::{BackupDownloadStrategy, EncryptionSettings};
@@ -15,16 +17,37 @@ use super::ClientBuilderError;
 use super::{ClientBuildConfig, HomeserverMode, TimeoutPolicy};
 use crate::transport::MatrixIpcErrorCategory;
 
-/// Which devices receive this client's room keys.
+/// Which devices receive this client's room keys by default.
 ///
-/// matrix-sdk 0.19.1 recommends `IdentityBased` (MSC4153), which only shares
-/// with devices their owner cross-signed. Synara's agent bots and many small
-/// accounts never set up cross-signing, so identity-based sharing would
-/// silently stop them reading new messages. Keep the SDK default that Element
-/// X also uses outside its opt-in "exclude insecure devices" mode. The
-/// timeline's authenticity shields and the identity-change banner surface the
-/// trust problems this strategy does not block.
-const ROOM_KEY_RECIPIENT_STRATEGY: CollectStrategy = CollectStrategy::AllDevices;
+/// matrix-sdk 0.19.1 recommends `IdentityBasedStrategy` (MSC4153), which only
+/// shares with devices their owner cross-signed. Synara's agent bots and many
+/// small accounts never set up cross-signing, so identity-based sharing would
+/// silently stop them reading new messages. Keep `AllDevices` as the default
+/// (matching Element X outside its opt-in "exclude insecure devices" mode), and
+/// allow users to opt into `IdentityBasedStrategy` per-device.
+const DEFAULT_ROOM_KEY_RECIPIENT_STRATEGY: CollectStrategy = CollectStrategy::AllDevices;
+
+static EXCLUDE_UNVERIFIED_DEVICES_SETTING: AtomicBool = AtomicBool::new(false);
+
+/// Default-off device setting: whether this client excludes unverified devices
+/// from Megolm room-key distribution (`CollectStrategy::IdentityBasedStrategy`).
+pub fn exclude_unverified_devices_setting_enabled() -> bool {
+    EXCLUDE_UNVERIFIED_DEVICES_SETTING.load(Ordering::Acquire)
+}
+
+pub fn set_exclude_unverified_devices_setting_enabled(enabled: bool) {
+    EXCLUDE_UNVERIFIED_DEVICES_SETTING.store(enabled, Ordering::Release);
+}
+
+/// Map the opt-in "Exclude unverified devices" setting onto the SDK's
+/// `CollectStrategy`.
+pub const fn room_key_recipient_strategy_for(exclude_unverified_devices: bool) -> CollectStrategy {
+    if exclude_unverified_devices {
+        CollectStrategy::IdentityBasedStrategy
+    } else {
+        DEFAULT_ROOM_KEY_RECIPIENT_STRATEGY
+    }
+}
 
 /// Build an **unauthenticated** Matrix Rust SDK client from a validated config.
 ///
@@ -179,7 +202,9 @@ async fn build_client(
         .request_config(request_config)
         .user_agent(&config.user_agent)
         .with_encryption_settings(encryption_settings)
-        .with_room_key_recipient_strategy(ROOM_KEY_RECIPIENT_STRATEGY)
+        .with_room_key_recipient_strategy(room_key_recipient_strategy_for(
+            config.exclude_unverified_devices(),
+        ))
         .cross_process_store_config(cross_process.clone())
         // Sign-in resolves the homeserver before login, and both shells key the
         // account identity (store path, vault entry) by that URL. A login
@@ -731,14 +756,64 @@ mod privacy_tests {
     }
 
     #[test]
-    fn room_keys_go_to_all_devices_explicitly() {
-        assert_eq!(ROOM_KEY_RECIPIENT_STRATEGY, CollectStrategy::AllDevices);
+    fn room_keys_default_to_all_devices_and_opt_into_identity_based() {
+        assert_eq!(
+            DEFAULT_ROOM_KEY_RECIPIENT_STRATEGY,
+            CollectStrategy::AllDevices
+        );
         assert_eq!(CollectStrategy::default(), CollectStrategy::AllDevices);
+        assert_eq!(
+            room_key_recipient_strategy_for(false),
+            CollectStrategy::AllDevices
+        );
+        assert_eq!(
+            room_key_recipient_strategy_for(true),
+            CollectStrategy::IdentityBasedStrategy
+        );
         let source = include_str!("open.rs");
         let production = source.split("#[cfg(test)]").next().unwrap_or("");
-        assert!(
-            production.contains(".with_room_key_recipient_strategy(ROOM_KEY_RECIPIENT_STRATEGY)")
+        assert!(production.contains(
+            ".with_room_key_recipient_strategy(room_key_recipient_strategy_for(\n            config.exclude_unverified_devices(),\n        ))"
+        ));
+    }
+
+    #[tokio::test]
+    async fn built_client_reflects_exclude_unverified_devices_config() {
+        let root = std::env::temp_dir().join(format!(
+            "synara-collect-strategy-test-{}",
+            std::process::id()
+        ));
+        let identity = crate::app::store::AccountIdentity::new(
+            "@alice:example.org",
+            "https://matrix.example.org",
+        )
+        .unwrap();
+        let default_cfg = ClientBuildConfig::product_default(&root, identity.clone(), None)
+            .expect("default config");
+        assert!(!default_cfg.exclude_unverified_devices());
+        assert!(!default_cfg.plan().exclude_unverified_devices);
+        assert_eq!(
+            room_key_recipient_strategy_for(default_cfg.exclude_unverified_devices()),
+            CollectStrategy::AllDevices
         );
+        let default_client = build_memory_only_client(&default_cfg)
+            .await
+            .expect("default client");
+        assert!(default_client.session().is_none());
+
+        let strict_cfg = ClientBuildConfig::product_default(&root, identity, None)
+            .expect("strict config")
+            .with_exclude_unverified_devices(true);
+        assert!(strict_cfg.exclude_unverified_devices());
+        assert!(strict_cfg.plan().exclude_unverified_devices);
+        assert_eq!(
+            room_key_recipient_strategy_for(strict_cfg.exclude_unverified_devices()),
+            CollectStrategy::IdentityBasedStrategy
+        );
+        let strict_client = build_memory_only_client(&strict_cfg)
+            .await
+            .expect("strict client");
+        assert!(strict_client.session().is_none());
     }
 
     #[test]

@@ -359,6 +359,9 @@ enum SettingsInventory {
                     stores: "device verification request"),
                 Row(title: "Retry availability check", identifier: "RetryVerificationAvailabilityButton",
                     stores: "reads the device list"),
+                Row(title: "Exclude unverified devices", identifier: "SecurityExcludeUnverifiedDevicesToggle",
+                    key: EncryptionPolicySettings.excludeUnverifiedDevicesKey,
+                    stores: "core: room-key sharing strategy (MSC4153)"),
             ]),
             Section(title: "Recovery", rows: [
                 Row(title: "Key recovery", identifier: "SecurityKeyRecoveryRow",

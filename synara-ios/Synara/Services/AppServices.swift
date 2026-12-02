@@ -755,6 +755,12 @@ enum VerifyDevicePromptCopy {
     static let later = String(localized: "Later")
 }
 
+/// Settings › Security › Verification "Exclude unverified devices" (MSC4153).
+/// Off by default so unverified bots and small accounts continue decrypting.
+enum EncryptionPolicySettings {
+    static let excludeUnverifiedDevicesKey = "synara.settings.excludeUnverifiedDevices"
+}
+
 protocol CryptoStatusServicing {
     func roomStatus(roomID: String) async -> RoomCryptoStatus
     /// Room status over a session status the caller already has (from
@@ -774,6 +780,8 @@ protocol CryptoStatusServicing {
     func startCrossSigningSetup() async -> CrossSigningSetupResult
     /// Answer the password stage of a setup that returned `.passwordRequired`.
     func authenticateCrossSigningSetup(password: String) async -> CrossSigningSetupResult
+    /// Opt into or out of MSC4153 strict E2EE room-key sharing (`IdentityBasedStrategy`).
+    func setExcludeUnverifiedDevices(_ enabled: Bool) async -> Bool
     /// Enrol secret storage and key backup with a recovery passphrase.
     func enableRecovery(passphrase: String) async -> RecoveryEnrollmentResult
     /// Whether to show "Verify this device" now; Core arms it once per sign-in.
@@ -856,6 +864,11 @@ struct RoomIdentityWarning: Equatable, Identifiable {
 }
 
 extension CryptoStatusServicing {
+    func setExcludeUnverifiedDevices(_ enabled: Bool) async -> Bool {
+        _ = enabled
+        return true
+    }
+
     func roomStatus(roomID: String, session: SessionCryptoStatus) async -> RoomCryptoStatus {
         _ = session
         return await roomStatus(roomID: roomID)

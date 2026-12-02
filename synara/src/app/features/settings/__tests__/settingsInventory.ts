@@ -383,6 +383,11 @@ export const SETTINGS_INVENTORY: InventoryPage[] = [
             stores: 'read-only explanation',
             when: 'nativeSession',
           },
+          {
+            title: 'Exclude unverified devices',
+            stores: 'settings.excludeUnverifiedDevices',
+            when: 'nativeSession',
+          },
         ],
       },
       {
