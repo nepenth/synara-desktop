@@ -75,7 +75,8 @@
       "developerTools": true,
       "experimentalWidgetsEnabled": true,
       "indexedMessageSearch": true,
-      "encryptedStateEvents": true
+      "encryptedStateEvents": true,
+      "excludeUnverifiedDevices": true
     },
     "desktopPlatform": {
       "desktopShortcutShow": "CmdOrCtrl+Shift+C",

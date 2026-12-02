@@ -570,6 +570,23 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
   },
   {
     page: P.SecurityPage,
+    section: 'Verification',
+    title: 'Exclude unverified devices',
+    description:
+      'Only send new encrypted room keys to devices verified by their owner. Bots and accounts without cross-signing will not be able to read new encrypted messages while this is on.',
+    synonyms: [
+      'unverified',
+      'strict encryption',
+      'e2ee',
+      'room keys',
+      'cross-signing',
+      'msc4153',
+      'insecure devices',
+    ],
+    when: 'nativeSession',
+  },
+  {
+    page: P.SecurityPage,
     section: 'Recovery',
     title: 'Recovery',
     description: 'Key backup and a recovery key let a new session read your history.',

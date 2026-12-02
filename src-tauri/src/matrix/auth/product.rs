@@ -281,6 +281,7 @@ pub struct ManagedMatrixSession {
     room_key_transfer: Arc<Mutex<RoomKeyTransferFlow>>,
     selected_room_key_import: Option<SelectedRoomKeyImport>,
     next_room_key_import_selection_id: u64,
+    exclude_unverified_devices: bool,
 }
 
 /// Desktop session state. The slot, transition gate, generation counter,

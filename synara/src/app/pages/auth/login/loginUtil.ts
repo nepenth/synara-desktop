@@ -450,6 +450,7 @@ export const loginPassword = async (
       user,
       password,
       indexedMessageSearch: getSettings().indexedMessageSearch,
+      excludeUnverifiedDevices: getSettings().excludeUnverifiedDevices,
       serverName: options.serverName,
     });
     if (!result.available || !result.value) {

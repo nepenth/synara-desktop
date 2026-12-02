@@ -39,6 +39,15 @@ test('encrypted state events setting defaults on and is shared', () => {
   assert.equal(store.getSharedSettings().encryptedStateEvents, false);
 });
 
+test('exclude unverified devices setting defaults off and is shared', () => {
+  const store = createLocalStorageSettingsStore(createMemoryStorage());
+  assert.equal(defaultSharedSettings.excludeUnverifiedDevices, false);
+  assert.equal(defaultSettings.excludeUnverifiedDevices, false);
+  assert.equal(store.getSharedSettings().excludeUnverifiedDevices, false);
+  store.setSettings({ ...defaultSettings, excludeUnverifiedDevices: true });
+  assert.equal(store.getSharedSettings().excludeUnverifiedDevices, true);
+});
+
 test('the room list collapse is a per-device platform setting, shown by default', () => {
   const storage = createMemoryStorage();
   const store = createLocalStorageSettingsStore(storage);

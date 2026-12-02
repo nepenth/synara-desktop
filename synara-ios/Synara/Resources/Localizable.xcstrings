@@ -1333,6 +1333,9 @@
     "Could not update display name." : {
 
     },
+    "Could not update encrypted room-key sharing right now. Please try again." : {
+
+    },
     "Could not update push rules. Check your connection and try again." : {
 
     },
@@ -1676,6 +1679,9 @@
 
     },
     "Exchanging keys" : {
+
+    },
+    "Exclude unverified devices" : {
 
     },
     "Expanded" : {
@@ -2405,6 +2411,9 @@
 
     },
     "Only reset your identity if you have lost your recovery key and are not signed in on any other device you can verify with." : {
+
+    },
+    "Only send new encrypted room keys to devices verified by their owner. Bots and accounts without cross-signing will not be able to read new encrypted messages while this is on." : {
 
     },
     "Open" : {

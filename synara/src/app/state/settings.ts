@@ -141,6 +141,11 @@ export interface SharedSettings {
   experimentalWidgetsEnabled: boolean;
   /** MSC4362 create/opt-in only. Already-flagged rooms still decrypt. Default on. */
   encryptedStateEvents: boolean;
+  /**
+   * Opt-in MSC4153 strict E2EE room-key sharing (`CollectStrategy::IdentityBasedStrategy`).
+   * Default off (`AllDevices`) so unverified bots and small accounts keep reading messages.
+   */
+  excludeUnverifiedDevices: boolean;
 }
 
 export type AgentWidgetEntry = {
@@ -269,6 +274,7 @@ export const defaultSharedSettings: SharedSettings = {
   developerTools: false,
   experimentalWidgetsEnabled: false,
   encryptedStateEvents: true,
+  excludeUnverifiedDevices: false,
 };
 
 const MAX_AGENT_WIDGET_ENTRIES = 32;

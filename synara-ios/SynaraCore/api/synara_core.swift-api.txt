@@ -356,6 +356,7 @@ open class SharedCore: SharedCoreProtocol, @unchecked Sendable
   open func composerGetReplyDraft(roomId: String) async throws -> ComposerReplyDraftDto
   open func composerResolveMentions(text: String, members: [MentionCandidate], ownUserId: String) -> [TypedMention]
   open func composerSetReplyDraft(roomId: String, eventId: String, startThread: Bool) async throws -> ComposerReplyDraftDto
+  open func configureExcludeUnverifiedDevices(enabled: Bool)
   open func crossSigningSetup() async throws -> CrossSigningSetupDto
   open func crossSigningSetupPassword(password: String) async throws -> CrossSigningSetupDto
   open func crossSigningStatus() async throws -> CrossSigningStatusDto
@@ -495,6 +496,7 @@ open class SharedCore: SharedCoreProtocol, @unchecked Sendable
   open func sendRoomAttachment(roomId: String, filename: String, mimeType: String, payload: Data, caption: String?, formattedCaption: String?, replyTo: String?, threadRoot: String?, transactionId: String?, mentionUserIds: [String]?, mentionRoom: Bool?) async throws -> SendRoomAttachmentDto
   open func sendText(roomId: String, body: String, msgType: String?, formattedBody: String?, mentionUserIds: [String]?, mentionRoom: Bool?, replyTo: String?, threadRoot: String?, txnId: String?) async throws -> SendTextDto
   open func sessionSnapshot() async throws -> SessionSnapshotDto
+  open func setExcludeUnverifiedDevices(enabled: Bool) async throws -> Bool
   open func setGlobalImagePacks(contentJson: String) async throws -> ImagePackWriteDto
   open func setNotificationMode(roomId: String, mode: String) async throws -> LeftoverAckDto
   open func setOwnAvatar(mxc: String) async throws -> OwnProfileWriteDto
@@ -1216,6 +1218,7 @@ public protocol SharedCoreProtocol: AnyObject, Sendable
   func composerGetReplyDraft(roomId: String) async throws -> ComposerReplyDraftDto
   func composerResolveMentions(text: String, members: [MentionCandidate], ownUserId: String) -> [TypedMention]
   func composerSetReplyDraft(roomId: String, eventId: String, startThread: Bool) async throws -> ComposerReplyDraftDto
+  func configureExcludeUnverifiedDevices(enabled: Bool)
   func crossSigningSetup() async throws -> CrossSigningSetupDto
   func crossSigningSetupPassword(password: String) async throws -> CrossSigningSetupDto
   func crossSigningStatus() async throws -> CrossSigningStatusDto
@@ -1355,6 +1358,7 @@ public protocol SharedCoreProtocol: AnyObject, Sendable
   func sendRoomAttachment(roomId: String, filename: String, mimeType: String, payload: Data, caption: String?, formattedCaption: String?, replyTo: String?, threadRoot: String?, transactionId: String?, mentionUserIds: [String]?, mentionRoom: Bool?) async throws -> SendRoomAttachmentDto
   func sendText(roomId: String, body: String, msgType: String?, formattedBody: String?, mentionUserIds: [String]?, mentionRoom: Bool?, replyTo: String?, threadRoot: String?, txnId: String?) async throws -> SendTextDto
   func sessionSnapshot() async throws -> SessionSnapshotDto
+  func setExcludeUnverifiedDevices(enabled: Bool) async throws -> Bool
   func setGlobalImagePacks(contentJson: String) async throws -> ImagePackWriteDto
   func setNotificationMode(roomId: String, mode: String) async throws -> LeftoverAckDto
   func setOwnAvatar(mxc: String) async throws -> OwnProfileWriteDto

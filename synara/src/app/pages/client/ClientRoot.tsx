@@ -318,6 +318,7 @@ export function ClientRoot({ children }: ClientRootProps) {
         if (isSynaraDesktop() && getSessionBootstrapResult().source === 'native') {
           const restored = await invokeDesktopWithAvailability('matrix_restore_session', {
             indexedMessageSearch: getSettings().indexedMessageSearch,
+            excludeUnverifiedDevices: getSettings().excludeUnverifiedDevices,
           });
           if (!restored.available || !restored.value) {
             throw new Error('Native Matrix session is unavailable.');

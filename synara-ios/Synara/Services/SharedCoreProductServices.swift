@@ -2854,6 +2854,15 @@ final class SharedCoreCryptoStatusService: CryptoStatusServicing {
         self.host = host
     }
 
+    func setExcludeUnverifiedDevices(_ enabled: Bool) async -> Bool {
+        do {
+            _ = try await host.core.setExcludeUnverifiedDevices(enabled: enabled)
+            return true
+        } catch {
+            return false
+        }
+    }
+
     func roomIdentityWarnings(roomID: String) async -> [RoomIdentityWarning] {
         guard let dto = try? await host.core.roomIdentityWarnings(roomId: roomID) else {
             return []

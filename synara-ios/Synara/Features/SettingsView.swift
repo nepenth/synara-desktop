@@ -2200,6 +2200,10 @@ private struct SecuritySettingsView: View {
     @State private var cryptoActionMessage: String?
     @State private var isRunningCryptoAction = false
     @State private var showsIdentityReset = false
+    @State private var excludeUnverifiedDevices = false
+    @State private var didLoadEncryptionPolicy = false
+    @State private var isUpdatingEncryptionPolicy = false
+    @State private var encryptionPolicyError: String?
 
     /// Shown while the account has no recovery, and kept while a setup is in
     /// progress or its key is on screen, even after status refreshes.
@@ -2243,6 +2247,43 @@ private struct SecuritySettingsView: View {
                         .accessibilityIdentifier("RetryVerificationAvailabilityButton")
                     }
                 }
+
+                Toggle("Exclude unverified devices", isOn: $excludeUnverifiedDevices)
+                    .disabled(isUpdatingEncryptionPolicy)
+                    .accessibilityIdentifier("SecurityExcludeUnverifiedDevicesToggle")
+                    .onChange(of: excludeUnverifiedDevices) { value in
+                        guard didLoadEncryptionPolicy else { return }
+                        let previous = environment.settings.bool(
+                            for: EncryptionPolicySettings.excludeUnverifiedDevicesKey
+                        )
+                        guard value != previous else { return }
+                        environment.settings.set(
+                            value,
+                            for: EncryptionPolicySettings.excludeUnverifiedDevicesKey
+                        )
+                        isUpdatingEncryptionPolicy = true
+                        encryptionPolicyError = nil
+                        Task {
+                            let ok = await environment.crypto.setExcludeUnverifiedDevices(value)
+                            await MainActor.run {
+                                if !ok {
+                                    environment.settings.set(
+                                        previous,
+                                        for: EncryptionPolicySettings.excludeUnverifiedDevicesKey
+                                    )
+                                    didLoadEncryptionPolicy = false
+                                    excludeUnverifiedDevices = previous
+                                    DispatchQueue.main.async {
+                                        didLoadEncryptionPolicy = true
+                                    }
+                                    encryptionPolicyError = String(
+                                        localized: "Could not update encrypted room-key sharing right now. Please try again."
+                                    )
+                                }
+                                isUpdatingEncryptionPolicy = false
+                            }
+                        }
+                    }
             } header: {
                 Text("Verification")
             } footer: {
@@ -2252,6 +2293,12 @@ private struct SecuritySettingsView: View {
                     }
                     if sessionCrypto.showsVerifyThisDevice {
                         Text(sessionCrypto.verificationAvailabilityMessage)
+                    }
+                    if let encryptionPolicyError {
+                        Text(encryptionPolicyError)
+                            .foregroundStyle(SynaraColor.criticalText)
+                    } else {
+                        Text("Only send new encrypted room keys to devices verified by their owner. Bots and accounts without cross-signing will not be able to read new encrypted messages while this is on.")
                     }
                 }
             }
@@ -2332,6 +2379,12 @@ private struct SecuritySettingsView: View {
         .synaraSettingsChrome()
         .accessibilityIdentifier(SettingsPage.security.screenIdentifier)
         .task {
+            excludeUnverifiedDevices = environment.settings.bool(
+                for: EncryptionPolicySettings.excludeUnverifiedDevicesKey
+            )
+            DispatchQueue.main.async {
+                didLoadEncryptionPolicy = true
+            }
             await sessionCrypto.start(store: environment.sessionCrypto)
         }
     }

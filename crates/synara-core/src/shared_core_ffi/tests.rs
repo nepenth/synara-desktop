@@ -3190,3 +3190,81 @@ fn agent_question_dto_maps_choices_state_and_own_reaction_answer() {
         AgentQuestionAnswer::Skip
     );
 }
+
+#[tokio::test]
+async fn set_exclude_unverified_devices_reloads_retained_client_strategy_in_place() {
+    let root = temp_root("ios-exclude-unverified-reload");
+    let identity =
+        AccountIdentity::new("@alice:example.org", "https://matrix.example.org").unwrap();
+    let entries = Arc::new(Mutex::new(HashMap::new()));
+    let material =
+        SessionMaterial::from_matrix_tokens(&identity, "DEVSTRICT", "syt_strict_access", None)
+            .expect("material");
+    {
+        let mut map = entries.lock().unwrap();
+        map.insert(
+            SessionMaterialId::from_identity(&identity)
+                .account()
+                .to_owned(),
+            material.as_bytes().to_vec(),
+        );
+        map.insert(
+            StoreKeyId::from_identity(&identity).account().to_owned(),
+            vec![9; 32],
+        );
+    }
+
+    let shared = SharedCore::new_with_secret_store(Box::new(MemoryCallbackVault(entries)));
+    // Before a session exists, toggling records the preference without reload.
+    assert!(!shared.set_exclude_unverified_devices(false).await.unwrap());
+
+    shared
+        .restore_persisted_session(
+            identity.user_id().into(),
+            identity.homeserver_url().into(),
+            root.to_string_lossy().into_owned(),
+        )
+        .await
+        .expect("restore");
+    let initial_generation = shared
+        .core
+        .session_snapshot()
+        .unwrap()
+        .expect("snapshot")
+        .session_generation;
+    assert!(
+        !shared
+            .with_installed_session(|active| active.unwrap().exclude_unverified_devices())
+            .await
+    );
+
+    // Toggling on seamlessly reloads the SDK client with IdentityBasedStrategy
+    // while keeping the same session generation.
+    assert!(shared.set_exclude_unverified_devices(true).await.unwrap());
+    assert!(
+        shared
+            .with_installed_session(|active| active.unwrap().exclude_unverified_devices())
+            .await
+    );
+    assert_eq!(
+        shared
+            .core
+            .session_snapshot()
+            .unwrap()
+            .expect("snapshot")
+            .session_generation,
+        initial_generation
+    );
+
+    // Re-applying the same value is an idempotent no-op.
+    assert!(!shared.set_exclude_unverified_devices(true).await.unwrap());
+
+    // Toggling back off reloads back to AllDevices.
+    assert!(shared.set_exclude_unverified_devices(false).await.unwrap());
+    assert!(
+        !shared
+            .with_installed_session(|active| active.unwrap().exclude_unverified_devices())
+            .await
+    );
+    let _ = fs::remove_dir_all(&root);
+}

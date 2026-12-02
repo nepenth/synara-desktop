@@ -133,6 +133,7 @@
     "developerTools": { "type": "boolean" },
     "experimentalWidgetsEnabled": { "type": "boolean" },
     "indexedMessageSearch": { "type": "boolean" },
-    "encryptedStateEvents": { "type": "boolean" }
+    "encryptedStateEvents": { "type": "boolean" },
+    "excludeUnverifiedDevices": { "type": "boolean" }
   }
 }

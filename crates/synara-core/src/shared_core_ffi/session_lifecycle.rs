@@ -451,19 +451,30 @@ pub(super) struct IosSession {
     pub(super) client: Client,
     pub(super) persistence: SessionPersistenceOwner,
     generation: u64,
+    exclude_unverified_devices: bool,
     /// Whether this session's owners are attached. Attach is its own export
     /// and runs without the slot lock, so the claim is shared with it.
     owners: Arc<Mutex<OwnerAttachSlot>>,
 }
 
 impl IosSession {
-    fn new(client: Client, persistence: SessionPersistenceOwner, generation: u64) -> Self {
+    fn new(
+        client: Client,
+        persistence: SessionPersistenceOwner,
+        generation: u64,
+        exclude_unverified_devices: bool,
+    ) -> Self {
         Self {
             client,
             persistence,
             generation,
+            exclude_unverified_devices,
             owners: Arc::new(Mutex::new(OwnerAttachSlot::Empty)),
         }
+    }
+
+    pub(super) fn exclude_unverified_devices(&self) -> bool {
+        self.exclude_unverified_devices
     }
 
     fn owners_attached(&self) -> bool {
@@ -1019,6 +1030,7 @@ impl SharedCore {
             media_retention_live: Arc::new(Mutex::new(None)),
             rejected_session: Mutex::new(None),
             session_store_root: Mutex::new(None),
+            exclude_unverified_devices: std::sync::atomic::AtomicBool::new(false),
         }
     }
 
@@ -1033,6 +1045,10 @@ impl SharedCore {
         Ok(
             ClientBuildConfig::product_default(root, identity.clone(), Some(store_key))?
                 .with_user_agent(self.user_agent.clone())?
+                .with_exclude_unverified_devices(
+                    self.exclude_unverified_devices
+                        .load(std::sync::atomic::Ordering::Acquire),
+                )
                 .with_store_footprint(StoreFootprint::LowMemory),
         )
     }
@@ -1179,6 +1195,7 @@ impl SharedCore {
         let config = self
             .client_config(&root, &identity, store_key)
             .map_err(|_| restore_failed(RESTORE_FAILED_CODE, RESTORE_FAILED_DESCRIPTION))?;
+        let exclude_unverified_devices = config.exclude_unverified_devices();
         let client = build_unauthenticated_client(&config)
             .await
             .map_err(|error| {
@@ -1223,7 +1240,12 @@ impl SharedCore {
         // The transition gate kept every other install and logout out, so
         // publishing cannot fail.
         install
-            .publish(IosSession::new(client, persistence, generation))
+            .publish(IosSession::new(
+                client,
+                persistence,
+                generation,
+                exclude_unverified_devices,
+            ))
             .await;
         self.remember_session_store_root(&root);
 
@@ -1604,7 +1626,13 @@ impl SharedCore {
             .await
             .map_err(|_| login_failed(LOGIN_FAILED_CODE, LOGIN_FAILED_DESCRIPTION))?;
         install
-            .publish(IosSession::new(client, persistence, generation))
+            .publish(IosSession::new(
+                client,
+                persistence,
+                generation,
+                self.exclude_unverified_devices
+                    .load(std::sync::atomic::Ordering::Acquire),
+            ))
             .await;
 
         Ok(SessionLoginDto {
@@ -2169,6 +2197,181 @@ impl SharedCore {
     /// store and the session are untouched.
     pub fn release_cached_memory(&self) {
         crate::app::media::clear_hot_media_cache();
+    }
+
+    /// Synchronously seed the opt-in MSC4153 strict E2EE room-key sharing
+    /// preference before session restore or login.
+    pub fn configure_exclude_unverified_devices(&self, enabled: bool) {
+        self.exclude_unverified_devices
+            .store(enabled, std::sync::atomic::Ordering::Release);
+    }
+
+    /// Opt into or out of MSC4153 strict E2EE room-key sharing
+    /// (`CollectStrategy::IdentityBasedStrategy`).
+    ///
+    /// When called before session restore/login, records the preference for the
+    /// next client build and returns `Ok(false)`. When called on an active
+    /// session whose client uses a different strategy, seamlessly reloads the
+    /// SDK client in place (preserving the Keychain session, SQLite store, and
+    /// session generation) and returns `Ok(true)`.
+    pub async fn set_exclude_unverified_devices(
+        &self,
+        enabled: bool,
+    ) -> Result<bool, SessionRestoreError> {
+        self.exclude_unverified_devices
+            .store(enabled, std::sync::atomic::Ordering::Release);
+        let _lifecycle = self.sync_lifecycle.lock().await;
+        let current_state = self
+            .with_installed_session(|active| {
+                active.map(|session| {
+                    (
+                        session.exclude_unverified_devices(),
+                        session.owners_attached(),
+                        session.generation,
+                    )
+                })
+            })
+            .await;
+        let Some((current_enabled, owners_attached, generation)) = current_state else {
+            return Ok(false);
+        };
+        if current_enabled == enabled {
+            return Ok(false);
+        }
+        let snapshot = match self.core.session_snapshot() {
+            Ok(Some(snapshot)) => snapshot,
+            _ => return Ok(false),
+        };
+        let store_root = self
+            .session_store_root
+            .lock()
+            .ok()
+            .and_then(|guard| guard.clone());
+        let Some(root) = store_root else {
+            return Ok(false);
+        };
+        let identity = AccountIdentity::new(&snapshot.user_id, &snapshot.homeserver_url)
+            .map_err(|_| restore_failed(IDENTITY_INVALID_CODE, IDENTITY_INVALID_DESCRIPTION))?;
+        let was_suspended = self.suspension.is_suspended();
+        let was_syncing = owners_attached
+            && !was_suspended
+            && self.core.attached_sync_owner().is_some_and(|owner| {
+                !matches!(
+                    owner.observe().readiness,
+                    crate::app::sync::SyncReadiness::Idle
+                )
+            });
+
+        // Stop live streams and sync, detach Core owners, and pause+drop the
+        // old SDK Client so SQLite connections and locks close before reopen.
+        let mut install = self.lifecycle.begin_install().await;
+        if install
+            .current()
+            .is_none_or(|active| active.exclude_unverified_devices() == enabled)
+        {
+            return Ok(false);
+        }
+        self.retire_session_slots();
+        let _ = self.core.stop_attached_sync().await;
+        let _ = self.core.close().await;
+        if let Some(old_session) = install.slot_mut().take() {
+            old_session.persistence.lease().revoke();
+            let _ = old_session.client.pause().await;
+            drop(old_session);
+        }
+
+        // Reload the SDK Client from the existing Keychain vault & store with
+        // the updated room_key_recipient_strategy.
+        let (material, store_key) = {
+            let secret_store = Arc::clone(&self.secret_store);
+            let root = root.clone();
+            let identity = identity.clone();
+            run_blocking(move || {
+                let vault = SecretStoreSessionVault {
+                    store: Arc::clone(&secret_store),
+                };
+                let material = vault
+                    .get(&SessionMaterialId::from_identity(&identity))
+                    .map_err(|_| {
+                        restore_failed(VAULT_UNAVAILABLE_CODE, VAULT_UNAVAILABLE_DESCRIPTION)
+                    })?
+                    .ok_or_else(|| {
+                        restore_failed(MATERIAL_MISSING_CODE, MATERIAL_MISSING_DESCRIPTION)
+                    })?;
+                let store_key = store_key_for(&secret_store, &root, &identity)?;
+                Ok((material, store_key))
+            })
+            .await
+            .unwrap_or_else(|| {
+                Err(restore_failed(
+                    RESTORE_FAILED_CODE,
+                    RESTORE_FAILED_DESCRIPTION,
+                ))
+            })?
+        };
+        let config = self
+            .client_config(&root, &identity, store_key)
+            .map_err(|_| restore_failed(RESTORE_FAILED_CODE, RESTORE_FAILED_DESCRIPTION))?;
+        let client = build_unauthenticated_client(&config)
+            .await
+            .map_err(|error| {
+                if store_build_needs_reset(&error) {
+                    store_reset_required()
+                } else {
+                    restore_failed(RESTORE_FAILED_CODE, RESTORE_FAILED_DESCRIPTION)
+                }
+            })?;
+        let persistence = SessionPersistenceOwner::new();
+        install_session_rotation_callbacks(
+            &client,
+            identity.clone(),
+            Arc::clone(&self.secret_store),
+            persistence.callback_lease(),
+        )
+        .map_err(|_| restore_failed(RESTORE_FAILED_CODE, RESTORE_FAILED_DESCRIPTION))?;
+        let outcome = restore_session_onto_client(&client, &identity, &material)
+            .await
+            .map_err(|_| restore_failed(RESTORE_FAILED_CODE, RESTORE_FAILED_DESCRIPTION))?;
+        let reopened_snapshot = SessionSnapshot {
+            session_generation: generation,
+            user_id: outcome.meta.user_id,
+            device_id: outcome.meta.device_id,
+            homeserver_url: outcome.meta.homeserver_url,
+            display_name: None,
+            avatar_url: None,
+            lifecycle: SessionLifecycle::Ready,
+            crypto_ready: false,
+        };
+        self.core
+            .open(reopened_snapshot)
+            .await
+            .map_err(|_| restore_failed(RESTORE_FAILED_CODE, RESTORE_FAILED_DESCRIPTION))?;
+        let client_for_sync = client.clone();
+        install
+            .publish(IosSession::new(
+                client,
+                persistence,
+                generation,
+                config.exclude_unverified_devices(),
+            ))
+            .await;
+        drop(install);
+
+        if owners_attached {
+            self.attach_session_owners()
+                .await
+                .map_err(|_| restore_failed(RESTORE_FAILED_CODE, RESTORE_FAILED_DESCRIPTION))?;
+            if was_suspended {
+                let _ = client_for_sync.pause().await;
+                self.suspension.suspend();
+            } else if was_syncing {
+                let _ = self.core.start_attached_sync().await;
+                self.spawn_room_list_live();
+                self.spawn_room_surface_owners(&client_for_sync);
+            }
+        }
+
+        Ok(true)
     }
 
     /// Replace the live sync connection after an OS network change.

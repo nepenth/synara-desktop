@@ -43,8 +43,12 @@ pub async fn matrix_login_password(
     user: String,
     password: String,
     indexed_message_search: Option<bool>,
+    exclude_unverified_devices: Option<bool>,
     server_name: Option<String>,
 ) -> Result<MatrixPasswordLoginOutcome, MatrixAuthCommandError> {
+    if let Some(exclude) = exclude_unverified_devices {
+        synara_core::app::client_builder::set_exclude_unverified_devices_setting_enabled(exclude);
+    }
     let password = zeroize::Zeroizing::new(password);
     let mut install = state.begin_install().await;
     settle_pending_logout_cleanup_for_install(&app, &install);
@@ -1110,7 +1114,11 @@ pub async fn matrix_restore_session(
     state: State<'_, MatrixAuthState>,
     core: State<'_, Arc<synara_core::Core>>,
     indexed_message_search: Option<bool>,
+    exclude_unverified_devices: Option<bool>,
 ) -> Result<MatrixLoginIdentity, MatrixAuthCommandError> {
+    if let Some(exclude) = exclude_unverified_devices {
+        synara_core::app::client_builder::set_exclude_unverified_devices_setting_enabled(exclude);
+    }
     // Waits for an in-flight logout, which then leaves no identity to restore.
     let mut install = state.begin_install().await;
     if let Some(active) = install.current() {
@@ -1206,6 +1214,133 @@ pub async fn matrix_restore_session(
     drop(install);
     state.forget_server_ended_account();
     Ok(identity)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MatrixExcludeUnverifiedDevicesResult {
+    pub enabled: bool,
+    pub reloaded: bool,
+}
+
+/// Update the opt-in MSC4153 strict E2EE sharing setting
+/// (`CollectStrategy::IdentityBasedStrategy`). If a native session is already
+/// installed with a different strategy, seamlessly reloads the SDK Client in
+/// place (preserving credentials, store, and session generation).
+#[tauri::command]
+pub async fn matrix_set_exclude_unverified_devices(
+    app: AppHandle,
+    state: State<'_, MatrixAuthState>,
+    core: State<'_, Arc<synara_core::Core>>,
+    enabled: bool,
+) -> Result<MatrixExcludeUnverifiedDevicesResult, MatrixAuthCommandError> {
+    synara_core::app::client_builder::set_exclude_unverified_devices_setting_enabled(enabled);
+    let mut install = state.begin_install().await;
+    let Some(active) = install.current() else {
+        return Ok(MatrixExcludeUnverifiedDevicesResult {
+            enabled,
+            reloaded: false,
+        });
+    };
+    if active.exclude_unverified_devices == enabled {
+        return Ok(MatrixExcludeUnverifiedDevicesResult {
+            enabled,
+            reloaded: false,
+        });
+    }
+
+    let app_data_root = app_data_root(&app)?;
+    let identity = active.identity.clone();
+    let account = account_identity(&identity)?;
+    let indexed_message_search = active._image_packs.indexed_message_search();
+    let session_generation = active.sync.session_generation();
+
+    // Stop owners, detach Core, and pause+drop the old Client so SQLite locks
+    // release cleanly without logging out or touching Keychain credentials.
+    active.join_rules.retire();
+    active.notification_observations.retire();
+    active.widgets.retire_and_close().await;
+    let _ = active.sync.stop().await;
+    let _ = crate::bridge::session_lifecycle::close_after_desktop_session_removal(
+        core.inner().as_ref(),
+    )
+    .await;
+    if let Some(old_session) = install.slot_mut().take() {
+        old_session.session_persistence.lease().revoke();
+        let _ = old_session.client.pause().await;
+        drop(old_session);
+    }
+
+    let (client, session_persistence) =
+        build_client(&app_data_root, account.clone(), indexed_message_search).await?;
+    let mut partial = SessionPreparationRollback::new(
+        &client,
+        &session_persistence,
+        identity.clone(),
+        SessionInstallOrigin::Restored,
+    );
+    let preparation = async {
+        let restored =
+            restore_session_from_vault(&client, &account, &KeyringSessionMaterialVault::new())
+                .await
+                .map_err(|_| {
+                    MatrixAuthCommandError::new(
+                        "Forbidden",
+                        "No restorable native Matrix session is available.",
+                        "d0.1-session-restore-failed",
+                    )
+                })?;
+        if restored.meta.device_id != identity.device_id {
+            return Err(MatrixAuthCommandError::new(
+                "Forbidden",
+                "The persisted native Matrix session identity is inconsistent.",
+                "d0.1-restored-device-mismatch",
+            ));
+        }
+        ensure_crypto_ready(&client).await?;
+        let owners = start_desktop_owners(
+            &client,
+            &app,
+            session_generation,
+            indexed_message_search,
+            &mut partial,
+        )
+        .await?;
+        let (managed, notification_decisions) = owners.into_session(
+            client,
+            session_persistence,
+            identity.clone(),
+            session_generation,
+            &app,
+        );
+        install.publish(managed).await;
+        Ok(notification_decisions)
+    }
+    .await;
+    let notification_decisions = finish_session_preparation(preparation, || {
+        partial.rollback(core.inner().as_ref(), &app_data_root)
+    })
+    .await?;
+    let wiring = wire_desktop_session(
+        core.inner().as_ref(),
+        install.current().expect("session installed above"),
+        notification_decisions,
+    )
+    .await;
+    finish_session_wiring(wiring, || {
+        rollback_session_install(
+            core.inner().as_ref(),
+            install.slot_mut(),
+            &app_data_root,
+            SessionInstallOrigin::Restored,
+        )
+    })
+    .await?;
+    drop(install);
+    Ok(MatrixExcludeUnverifiedDevicesResult {
+        enabled,
+        reloaded: true,
+    })
 }
 
 /// Called under the desktop auth gate. Core lifecycle only changes Core's
@@ -1619,6 +1754,8 @@ impl DesktopSessionOwners {
                 room_key_transfer,
                 selected_room_key_import: None,
                 next_room_key_import_selection_id: 0,
+                exclude_unverified_devices:
+                    synara_core::app::client_builder::exclude_unverified_devices_setting_enabled(),
             },
             self.notification_decisions,
         )

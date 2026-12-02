@@ -1641,6 +1641,12 @@
           "markdownDescription": "Enables the matrix_set_encrypted_state_events_setting command without any pre-configured scope."
         },
         {
+          "description": "Enables the matrix_set_exclude_unverified_devices command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-matrix-set-exclude-unverified-devices",
+          "markdownDescription": "Enables the matrix_set_exclude_unverified_devices command without any pre-configured scope."
+        },
+        {
           "description": "Enables the matrix_set_global_image_packs command without any pre-configured scope.",
           "type": "string",
           "const": "allow-matrix-set-global-image-packs",
@@ -3361,6 +3367,12 @@
           "type": "string",
           "const": "deny-matrix-set-encrypted-state-events-setting",
           "markdownDescription": "Denies the matrix_set_encrypted_state_events_setting command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the matrix_set_exclude_unverified_devices command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-matrix-set-exclude-unverified-devices",
+          "markdownDescription": "Denies the matrix_set_exclude_unverified_devices command without any pre-configured scope."
         },
         {
           "description": "Denies the matrix_set_global_image_packs command without any pre-configured scope.",
