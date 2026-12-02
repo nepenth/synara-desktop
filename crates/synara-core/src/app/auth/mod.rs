@@ -19,6 +19,7 @@ mod http_transport;
 mod input;
 mod login;
 mod login_flow;
+mod oauth;
 mod register;
 mod register_flow;
 mod reset_password;
@@ -44,7 +45,7 @@ pub use discovery::{
 };
 pub use error::AuthError;
 pub use homeserver_resolution::{
-    resolve_homeserver, resolve_homeserver_with_user_agent, ResolvedHomeserver,
+    resolve_homeserver, resolve_homeserver_with_user_agent, OAuthServerSummary, ResolvedHomeserver,
 };
 pub use http_transport::{
     parse_login_types_json, HttpLoginFlowTransport, HttpRegisterFlowTransport,
@@ -63,6 +64,14 @@ pub use login_flow::{
     discover_login_flows, login_flows_response, map_matrix_login_types, LoginFlow,
     LoginFlowDiscoveryResult, LoginFlowKind, LoginFlowTransport, MatrixLoginFlowDto,
     MatrixLoginFlowsResponse, MockLoginFlowTransport,
+};
+pub use oauth::{
+    abort_oauth_login, account_management_url_for_client, build_registration_data,
+    build_synara_client_metadata, finish_oauth_login, logout_sdk_client, start_oauth_login,
+    CompletedOAuthLogin, DesktopOAuthLoopback, OAuthAccountManagementAction, OAuthClientPlatform,
+    OAuthPendingLogin, OAuthRegistrationCache, OAUTH_LOGIN_TIMEOUT,
+    SYNARA_DESKTOP_OAUTH_CALLBACK_PATH, SYNARA_DESKTOP_OAUTH_REGISTERED_REDIRECT_URI,
+    SYNARA_IOS_OAUTH_REDIRECT_URI, SYNARA_OAUTH_CLIENT_NAME, SYNARA_OAUTH_CLIENT_URI,
 };
 pub use register::{
     register_ephemeral_user_id, register_submit, request_register_email_token, RegisterAuthStage,

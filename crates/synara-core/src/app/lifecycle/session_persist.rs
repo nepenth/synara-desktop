@@ -71,10 +71,19 @@ pub fn session_material_from_auth_session(
             let refresh = matrix.tokens.refresh_token.as_deref();
             SessionMaterial::from_matrix_tokens(identity, device_id, access, refresh)
         }
-        AuthSession::OAuth(_) => Err(LifecycleError::Vault {
-            diagnostic_id: "p3.5-oauth-session-unsupported",
-            category: MatrixIpcErrorCategory::UnsupportedCapability,
-        }),
+        AuthSession::OAuth(oauth) => {
+            let user_id = oauth.user.meta.user_id.as_str();
+            if user_id != identity.user_id() {
+                return Err(LifecycleError::InvalidTarget {
+                    diagnostic_id: "p3.5-session-user-mismatch",
+                });
+            }
+            let device_id = oauth.user.meta.device_id.as_str();
+            let client_id = oauth.client_id.as_str();
+            let access = oauth.user.tokens.access_token.as_str();
+            let refresh = oauth.user.tokens.refresh_token.as_deref();
+            SessionMaterial::from_oauth_tokens(identity, device_id, client_id, access, refresh)
+        }
         // Non-exhaustive AuthSession — future variants.
         _ => Err(LifecycleError::Vault {
             diagnostic_id: "p3.5-session-kind-unsupported",
@@ -133,6 +142,45 @@ mod tests {
         assert!(!dbg.contains(refresh));
 
         assert!(clear_session_material(&vault, &alice()).unwrap());
+    }
+
+    #[test]
+    fn from_oauth_auth_session_and_persist_round_trip() {
+        use crate::app::lifecycle::HostSessionSecrets;
+        use matrix_sdk::authentication::oauth::{ClientId, OAuthSession, UserSession};
+
+        let access = "oat_persist_hook_access_token";
+        let refresh = "ort_persist_hook_refresh_token";
+        let session = AuthSession::OAuth(Box::new(OAuthSession {
+            client_id: ClientId::new("client_id_abc".to_owned()),
+            user: UserSession {
+                meta: SessionMeta {
+                    user_id: UserId::parse("@alice:example.org").expect("test mxid"),
+                    device_id: "OAUTHDEV".into(),
+                },
+                tokens: SessionTokens {
+                    access_token: access.to_owned(),
+                    refresh_token: Some(refresh.to_owned()),
+                },
+            },
+        }));
+        let material = session_material_from_auth_session(&alice(), &session).unwrap();
+        let meta = material.public_meta().unwrap();
+        assert_eq!(meta.kind, "oauth");
+        assert!(meta.is_oauth());
+        assert_eq!(meta.user_id, "@alice:example.org");
+        assert_eq!(meta.device_id, "OAUTHDEV");
+        assert!(meta.has_refresh_token);
+
+        let vault = InMemorySessionMaterialVault::new();
+        persist_session_material(&vault, &alice(), &material).unwrap();
+        let loaded = load_session_material(&vault, &alice()).unwrap().unwrap();
+        let HostSessionSecrets::OAuth(secrets) = loaded.decode_any_host_secrets().unwrap() else {
+            panic!("expected oauth secrets");
+        };
+        assert_eq!(secrets.client_id, "client_id_abc");
+        assert_eq!(secrets.access_token, access);
+        assert_eq!(secrets.refresh_token.as_deref(), Some(refresh));
     }
 
     #[test]

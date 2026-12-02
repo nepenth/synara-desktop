@@ -20,7 +20,7 @@ pub use features::{
     FORBIDDEN_MATRIX_SDK_FEATURES, MATRIX_SDK_PIN_VERSION,
 };
 #[cfg(feature = "full-app")]
-pub use open::build_auth_probe_client;
+pub use open::{build_auth_probe_client, build_oauth_ephemeral_client};
 #[cfg(feature = "full-app")]
 pub(crate) use open::classify_sqlite_open_error;
 pub use open::{

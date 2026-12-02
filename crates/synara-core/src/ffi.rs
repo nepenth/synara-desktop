@@ -113,6 +113,14 @@ pub async fn login_flows(
     Ok(result.flows.into_iter().map(LoginFlowDto::from).collect())
 }
 
+/// OAuth 2.0 / MAS authorization server summary exposed through UniFFI.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct OAuthServerSummaryDto {
+    pub issuer: String,
+    pub account_management_uri: Option<String>,
+    pub supports_dynamic_registration: bool,
+}
+
 /// A homeserver resolved for sign-in, exposed through UniFFI.
 ///
 /// `homeserver_url` is the client-API base URL to sign in against, which can
@@ -124,6 +132,8 @@ pub struct ResolvedHomeserverDto {
     pub login_flows: Vec<LoginFlowDto>,
     /// Native simplified sliding sync (MSC4186), which Synara needs to sync.
     pub native_sliding_sync: bool,
+    /// Present when the homeserver advertises validated OAuth 2.0 / MAS metadata.
+    pub oauth: Option<OAuthServerSummaryDto>,
 }
 
 impl From<ResolvedHomeserver> for ResolvedHomeserverDto {
@@ -136,6 +146,11 @@ impl From<ResolvedHomeserver> for ResolvedHomeserverDto {
                 .map(LoginFlowDto::from)
                 .collect(),
             native_sliding_sync: resolved.native_sliding_sync,
+            oauth: resolved.oauth.map(|summary| OAuthServerSummaryDto {
+                issuer: summary.issuer,
+                account_management_uri: summary.account_management_uri,
+                supports_dynamic_registration: summary.supports_dynamic_registration,
+            }),
         }
     }
 }

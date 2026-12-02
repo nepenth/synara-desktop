@@ -253,8 +253,8 @@ mod ffi;
 #[cfg(feature = "full-uniffi")]
 pub use ffi::{
     login_flows, register_flows, resolve_homeserver, LoginFlowDto, LoginFlowsError,
-    RegisterFlowsDto, RegisterFlowsError, RegisterFlowsStatus, RegisterUiaFlowDto,
-    ResolvedHomeserverDto,
+    OAuthServerSummaryDto, RegisterFlowsDto, RegisterFlowsError, RegisterFlowsStatus,
+    RegisterUiaFlowDto, ResolvedHomeserverDto,
 };
 
 #[cfg(feature = "full-uniffi")]
@@ -290,7 +290,8 @@ pub use shared_core_ffi::{
     LeftoverAckStatusDto, LeftoverBytesDto, LeftoverCommandError, MDirectCommandError,
     MDirectMutationDto, MDirectSnapshotDto, MediaBytesDto, MediaConfigDto, MediaUploadDto,
     MediaUploadError, MessageSearchDto, MessageSearchError, MessageSearchGroupDto,
-    MessageSearchItemDto, MissingSecretDto, OwnDeviceVerificationDto, OwnProfileCommandError,
+    MessageSearchItemDto, MissingSecretDto, OAuthLoginStartDto, OwnDeviceVerificationDto,
+    OwnProfileCommandError,
     OwnProfileDto, OwnProfileUploadDto, OwnProfileWriteDto, OwnVerificationDetailDto,
     OwnerUpdateDto, OwnerUpdateError, PlainMediaError, PollRespondDto, PollRespondError,
     PresenceCommandError, PresenceSnapshotDto, PresenceSubscriptionDto, PresenceWriteDto,
