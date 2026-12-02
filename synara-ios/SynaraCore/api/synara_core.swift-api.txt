@@ -119,6 +119,8 @@ extension MessageSearchGroupDto: Sendable
 extension MessageSearchItemDto: Sendable
 extension MissingSecretDto: Sendable
 extension MutationStatusDto: Sendable
+extension OAuthLoginStartDto: Sendable
+extension OAuthServerSummaryDto: Sendable
 extension OwnDeviceVerificationDto: Sendable
 extension OwnProfileCommandError: Sendable
 extension OwnProfileDto: Sendable
@@ -338,6 +340,7 @@ open class SessionProjectionCore: SessionProjectionCoreProtocol, @unchecked Send
   open func sessionSnapshot() async throws -> SessionProjection?
   public convenience init()
 open class SharedCore: SharedCoreProtocol, @unchecked Sendable
+  open func accountManagementUrl(action: String?, deviceId: String?) async -> String?
   open func agentApprovalDecide(roomId: String, eventId: String, actionId: String) async throws -> AgentApprovalDecisionDto
   open func agentApprovalHistorySnapshot() async throws -> AgentApprovalHistorySnapshotDto
   open func agentApprovalsList(discoveryActive: Bool) async throws -> AgentApprovalInboxDto
@@ -417,6 +420,9 @@ open class SharedCore: SharedCoreProtocol, @unchecked Sendable
   open func mediaThumbnail(mxc: String, width: UInt64, height: UInt64) async throws -> LeftoverBytesDto
   open func mediaUpload(payload: Data, mimeType: String, filename: String) async throws -> LeftoverAckDto
   open func messageSearch(term: String, nextToken: String?, rooms: [String]?, senders: [String]?, order: String?) async throws -> MessageSearchDto
+  open func oauthLoginCancel() async
+  open func oauthLoginFinish(callbackUrl: String, storeRoot: String) async throws -> SessionLoginDto
+  open func oauthLoginStart(homeserverUrl: String, storeRoot: String) async throws -> OAuthLoginStartDto
   open func pollOwnerUpdates() async throws -> [OwnerUpdateDto]
   open func pollRespond(roomId: String, pollEventId: String, answerIds: [String]) async throws -> PollRespondDto
   open func pollRoomListUpdates() async throws -> [RoomListUpdateDto]
@@ -495,6 +501,7 @@ open class SharedCore: SharedCoreProtocol, @unchecked Sendable
   open func sendPoll(roomId: String, question: String, answers: [String], maxSelections: UInt32, threadRoot: String?, replyTo: String?) async throws -> SendPollDto
   open func sendRoomAttachment(roomId: String, filename: String, mimeType: String, payload: Data, caption: String?, formattedCaption: String?, replyTo: String?, threadRoot: String?, transactionId: String?, mentionUserIds: [String]?, mentionRoom: Bool?) async throws -> SendRoomAttachmentDto
   open func sendText(roomId: String, body: String, msgType: String?, formattedBody: String?, mentionUserIds: [String]?, mentionRoom: Bool?, replyTo: String?, threadRoot: String?, txnId: String?) async throws -> SendTextDto
+  open func sessionIsOauth() async -> Bool
   open func sessionSnapshot() async throws -> SessionSnapshotDto
   open func setExcludeUnverifiedDevices(enabled: Bool) async throws -> Bool
   open func setGlobalImagePacks(contentJson: String) async throws -> ImagePackWriteDto
@@ -1200,6 +1207,7 @@ public protocol SessionProjectionCoreProtocol: AnyObject, Sendable
   func close() async throws
   func sessionSnapshot() async throws -> SessionProjection?
 public protocol SharedCoreProtocol: AnyObject, Sendable
+  func accountManagementUrl(action: String?, deviceId: String?) async -> String?
   func agentApprovalDecide(roomId: String, eventId: String, actionId: String) async throws -> AgentApprovalDecisionDto
   func agentApprovalHistorySnapshot() async throws -> AgentApprovalHistorySnapshotDto
   func agentApprovalsList(discoveryActive: Bool) async throws -> AgentApprovalInboxDto
@@ -1279,6 +1287,9 @@ public protocol SharedCoreProtocol: AnyObject, Sendable
   func mediaThumbnail(mxc: String, width: UInt64, height: UInt64) async throws -> LeftoverBytesDto
   func mediaUpload(payload: Data, mimeType: String, filename: String) async throws -> LeftoverAckDto
   func messageSearch(term: String, nextToken: String?, rooms: [String]?, senders: [String]?, order: String?) async throws -> MessageSearchDto
+  func oauthLoginCancel() async
+  func oauthLoginFinish(callbackUrl: String, storeRoot: String) async throws -> SessionLoginDto
+  func oauthLoginStart(homeserverUrl: String, storeRoot: String) async throws -> OAuthLoginStartDto
   func pollOwnerUpdates() async throws -> [OwnerUpdateDto]
   func pollRespond(roomId: String, pollEventId: String, answerIds: [String]) async throws -> PollRespondDto
   func pollRoomListUpdates() async throws -> [RoomListUpdateDto]
@@ -1357,6 +1368,7 @@ public protocol SharedCoreProtocol: AnyObject, Sendable
   func sendPoll(roomId: String, question: String, answers: [String], maxSelections: UInt32, threadRoot: String?, replyTo: String?) async throws -> SendPollDto
   func sendRoomAttachment(roomId: String, filename: String, mimeType: String, payload: Data, caption: String?, formattedCaption: String?, replyTo: String?, threadRoot: String?, transactionId: String?, mentionUserIds: [String]?, mentionRoom: Bool?) async throws -> SendRoomAttachmentDto
   func sendText(roomId: String, body: String, msgType: String?, formattedBody: String?, mentionUserIds: [String]?, mentionRoom: Bool?, replyTo: String?, threadRoot: String?, txnId: String?) async throws -> SendTextDto
+  func sessionIsOauth() async -> Bool
   func sessionSnapshot() async throws -> SessionSnapshotDto
   func setExcludeUnverifiedDevices(enabled: Bool) async throws -> Bool
   func setGlobalImagePacks(contentJson: String) async throws -> ImagePackWriteDto
@@ -1775,6 +1787,15 @@ public struct MessageSearchItemDto: Equatable, Hashable
   public var body: String
   public var roomId: String
   public init(rank: Double, eventId: String, sender: String, originServerTs: UInt64, body: String, roomId: String)
+public struct OAuthLoginStartDto: Equatable, Hashable
+  public var authorizeUrl: String
+  public var callbackScheme: String
+  public init(authorizeUrl: String, callbackScheme: String)
+public struct OAuthServerSummaryDto: Equatable, Hashable
+  public var issuer: String
+  public var accountManagementUri: String?
+  public var supportsDynamicRegistration: Bool
+  public init(issuer: String, accountManagementUri: String?, supportsDynamicRegistration: Bool)
 public struct OwnProfileDto: Equatable, Hashable
   public var userId: String
   public var displayName: String?
@@ -1868,7 +1889,8 @@ public struct ResolvedHomeserverDto: Equatable, Hashable
   public var homeserverUrl: String
   public var loginFlows: [LoginFlowDto]
   public var nativeSlidingSync: Bool
-  public init(homeserverUrl: String, loginFlows: [LoginFlowDto], nativeSlidingSync: Bool)
+  public var oauth: OAuthServerSummaryDto?
+  public init(homeserverUrl: String, loginFlows: [LoginFlowDto], nativeSlidingSync: Bool, oauth: OAuthServerSummaryDto?)
 public struct RestoreBackupDto: Equatable, Hashable
   public var status: WriteAckDto
   public init(status: WriteAckDto)

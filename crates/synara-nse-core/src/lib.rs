@@ -172,8 +172,7 @@ impl NsePreviewRequest {
         }
 
         let cancellation = self.cancellation.clone();
-        let store: Arc<dyn synara_core::app::nse_preview::NseSecretReader> =
-            Arc::clone(&self.store);
+        let store: Arc<dyn synara_core::app::nse_preview::NseSecretReader> = self.store.clone();
         let result = resolve_with_cancellation(cancellation.clone(), async {
             let preview = synara_core::app::nse_preview::resolve_event_preview_shared(
                 store,

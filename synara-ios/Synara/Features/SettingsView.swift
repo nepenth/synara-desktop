@@ -359,6 +359,7 @@ private struct AccountSettingsView: View {
     @State private var emailPassword = ""
     @State private var needsEmailPassword = false
     @State private var emailMessage: String?
+    @State private var accountManagementURL: URL?
 
     var body: some View {
         Form {
@@ -382,6 +383,12 @@ private struct AccountSettingsView: View {
                     )
                 )
                 .accessibilityIdentifier("SettingsAccountHomeserver")
+                if let accountManagementURL {
+                    Link(destination: accountManagementURL) {
+                        Label("Manage account in browser", systemImage: "arrow.up.right.square")
+                    }
+                    .accessibilityIdentifier("SettingsAccountManageInBrowser")
+                }
             }
 
             Section {
@@ -524,7 +531,9 @@ private struct AccountSettingsView: View {
             let status = await environment.matrix.userStatus(userID: session.userID)
             let loadedEmails = await environment.matrix.threepidEmails()
             let profile = await environment.matrix.ownProfile()
+            let managementURL = await environment.auth.accountManagementURL(action: "profile", deviceID: nil)
             await MainActor.run {
+                accountManagementURL = managementURL
                 ownPresence = presence
                 statusEmojiDraft = status?.userStatus?.emoji ?? ""
                 statusTextDraft = status?.userStatus?.text ?? ""

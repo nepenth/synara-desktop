@@ -20,11 +20,11 @@ pub use features::{
     FORBIDDEN_MATRIX_SDK_FEATURES, MATRIX_SDK_PIN_VERSION,
 };
 #[cfg(feature = "full-app")]
-pub use open::{build_auth_probe_client, build_oauth_ephemeral_client};
-#[cfg(feature = "full-app")]
 pub(crate) use open::classify_sqlite_open_error;
 pub use open::{
     apply_event_cache_policy, build_discovery_client, build_memory_only_client,
     build_unauthenticated_client, exclude_unverified_devices_setting_enabled,
     room_key_recipient_strategy_for, set_exclude_unverified_devices_setting_enabled,
 };
+#[cfg(feature = "full-app")]
+pub use open::{build_auth_probe_client, build_oauth_ephemeral_client};

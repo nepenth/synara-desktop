@@ -388,8 +388,9 @@ fn install_nse_oauth_refresh_callbacks(
                     .map_err(|_| NseSessionCallbackError("nse-oauth-reload-read-failed"))?
                     .ok_or(NseSessionCallbackError("nse-oauth-reload-material-missing"))?;
                 let material = SessionMaterial::from_sealed_blob(blob);
-                session_tokens_from_material(&reload_identity, &material)
-                    .map_err(|_| NseSessionCallbackError("nse-oauth-reload-decode-failed"))
+                let tokens = session_tokens_from_material(&reload_identity, &material)
+                    .map_err(|_| NseSessionCallbackError("nse-oauth-reload-decode-failed"))?;
+                Ok(tokens)
             }),
             Box::new(move |client| {
                 // Never write credentials back after a sign-out wipe has begun.

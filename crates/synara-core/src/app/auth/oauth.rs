@@ -39,9 +39,7 @@ use url::Url;
 use super::error::AuthError;
 use super::http_transport::AUTH_HTTP_TIMEOUT_SECS;
 use super::input::normalize_homeserver_url;
-use crate::app::client_builder::{
-    build_oauth_ephemeral_client, ClientBuilderError, TimeoutPolicy,
-};
+use crate::app::client_builder::{build_oauth_ephemeral_client, ClientBuilderError, TimeoutPolicy};
 use crate::transport::MatrixIpcErrorCategory;
 
 /// Public client name advertised during OAuth 2.0 Dynamic Client Registration.
@@ -358,7 +356,11 @@ pub async fn finish_oauth_login(
 ) -> Result<CompletedOAuthLogin, AuthError> {
     let trimmed = callback_url_or_query.trim();
     if trimmed.is_empty() {
-        pending.ephemeral_client.oauth().abort_login(&pending.state).await;
+        pending
+            .ephemeral_client
+            .oauth()
+            .abort_login(&pending.state)
+            .await;
         return Err(AuthError::InvalidInput {
             diagnostic_id: "oauth-callback-empty",
             reason: "oauth callback url is empty",
@@ -371,8 +373,17 @@ pub async fn finish_oauth_login(
         UrlOrQuery::Query(trimmed.trim_start_matches('?').to_owned())
     };
 
-    if let Err(err) = pending.ephemeral_client.oauth().finish_login(url_or_query).await {
-        pending.ephemeral_client.oauth().abort_login(&pending.state).await;
+    if let Err(err) = pending
+        .ephemeral_client
+        .oauth()
+        .finish_login(url_or_query)
+        .await
+    {
+        pending
+            .ephemeral_client
+            .oauth()
+            .abort_login(&pending.state)
+            .await;
         return Err(map_finish_error(&err));
     }
 
@@ -476,11 +487,12 @@ impl DesktopOAuthLoopback {
     /// Bind an ephemeral port on `127.0.0.1:0` and construct
     /// `http://127.0.0.1:<port>/oauth/callback`.
     pub async fn bind() -> Result<Self, AuthError> {
-        let listener = TcpListener::bind("127.0.0.1:0")
-            .await
-            .map_err(|_| AuthError::Connectivity {
-                diagnostic_id: "oauth-loopback-bind-failed",
-            })?;
+        let listener =
+            TcpListener::bind("127.0.0.1:0")
+                .await
+                .map_err(|_| AuthError::Connectivity {
+                    diagnostic_id: "oauth-loopback-bind-failed",
+                })?;
         let port = listener
             .local_addr()
             .map_err(|_| AuthError::Connectivity {
@@ -541,7 +553,8 @@ impl DesktopOAuthLoopback {
                 };
             let request_text = String::from_utf8_lossy(&buf[..read_len]);
             let Some(request_line) = request_text.lines().next() else {
-                let _ = write_loopback_response(&mut stream, "400 Bad Request", "Bad request").await;
+                let _ =
+                    write_loopback_response(&mut stream, "400 Bad Request", "Bad request").await;
                 continue;
             };
             let mut parts = request_line.split_whitespace();
@@ -561,8 +574,8 @@ impl DesktopOAuthLoopback {
             let candidate_url = match self.redirect_uri.join(target) {
                 Ok(url) => url,
                 Err(_) => {
-                    let _ =
-                        write_loopback_response(&mut stream, "400 Bad Request", "Bad request").await;
+                    let _ = write_loopback_response(&mut stream, "400 Bad Request", "Bad request")
+                        .await;
                     continue;
                 }
             };
@@ -681,7 +694,10 @@ mod tests {
         let ios_json: serde_json::Value = serde_json::from_str(ios_raw.json().get()).unwrap();
         assert_eq!(ios_json["application_type"], "native");
         assert_eq!(ios_json["client_name"], "Synara");
-        assert_eq!(ios_json["client_uri"], "https://synara.whylandcreative.com/");
+        assert_eq!(
+            ios_json["client_uri"],
+            "https://synara.whylandcreative.com/"
+        );
         assert_eq!(ios_json["token_endpoint_auth_method"], "none");
         assert_eq!(
             ios_json["redirect_uris"],

@@ -54,6 +54,7 @@ targets:
           - CFBundleURLName: com.whylandcreative.synara
             CFBundleURLSchemes:
               - synara
+              - com.whylandcreative.synara
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true

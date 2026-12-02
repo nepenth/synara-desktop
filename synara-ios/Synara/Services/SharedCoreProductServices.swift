@@ -226,6 +226,58 @@ struct SharedCoreAuthService: AuthServicing {
             reason: .storeReset(confirmation)
         )
     }
+
+    func startOAuthLogin(homeserverURL: URL) async throws -> OAuthLoginStart {
+        do {
+            let dto = try await host.core.oauthLoginStart(
+                homeserverUrl: homeserverURL.absoluteString,
+                storeRoot: host.storeRoot.path
+            )
+            guard let authorizeURL = URL(string: dto.authorizeUrl) else {
+                throw LoginError.signInFailed
+            }
+            return OAuthLoginStart(
+                authorizeURL: authorizeURL,
+                callbackScheme: dto.callbackScheme
+            )
+        } catch let error as LoginError {
+            throw error
+        } catch {
+            throw SharedCoreLoginErrorMapping.loginError(for: error)
+        }
+    }
+
+    func finishOAuthLogin(callbackURL: URL, homeserverURL: URL) async throws -> AuthenticatedSession {
+        do {
+            let dto = try await host.core.oauthLoginFinish(
+                callbackUrl: callbackURL.absoluteString,
+                storeRoot: host.storeRoot.path
+            )
+            SignInNotice.record(replacedLeftoverStore: dto.replacedLeftoverStore)
+            return AuthenticatedSession(
+                userID: dto.userId,
+                deviceID: dto.deviceId,
+                homeserverURL: URL(string: dto.homeserverUrl) ?? homeserverURL,
+                accessToken: ""
+            )
+        } catch {
+            throw SharedCoreLoginErrorMapping.loginError(for: error)
+        }
+    }
+
+    func cancelOAuthLogin() async {
+        await host.core.oauthLoginCancel()
+    }
+
+    func accountManagementURL(action: String?, deviceID: String?) async -> URL? {
+        guard let raw = await host.core.accountManagementUrl(action: action, deviceId: deviceID),
+              let url = URL(string: raw),
+              url.scheme?.lowercased() == "https"
+        else {
+            return nil
+        }
+        return url
+    }
 }
 
 /// One-time notice about how the last sign-in went, shown by the signed-in

@@ -1944,10 +1944,8 @@ impl SharedCore {
                 LOGIN_STORE_ROOT_INVALID_DESCRIPTION,
             )
         })?;
-        let redirect_uri =
-            url::Url::parse(crate::app::auth::SYNARA_IOS_OAUTH_REDIRECT_URI).map_err(|_| {
-                login_failed(LOGIN_FAILED_CODE, LOGIN_FAILED_DESCRIPTION)
-            })?;
+        let redirect_uri = url::Url::parse(crate::app::auth::SYNARA_IOS_OAUTH_REDIRECT_URI)
+            .map_err(|_| login_failed(LOGIN_FAILED_CODE, LOGIN_FAILED_DESCRIPTION))?;
         let pending = crate::app::auth::start_oauth_login(
             &homeserver_url,
             redirect_uri,
@@ -2092,10 +2090,7 @@ impl SharedCore {
         }
         if client
             .oauth()
-            .restore_session(
-                completed.oauth_session.clone(),
-                RoomLoadSettings::default(),
-            )
+            .restore_session(completed.oauth_session.clone(), RoomLoadSettings::default())
             .await
             .is_err()
         {
@@ -2114,14 +2109,7 @@ impl SharedCore {
             store: Arc::clone(&self.secret_store),
         };
         let login = match self
-            .persist_open_and_retain(
-                client,
-                persistence,
-                &identity,
-                &vault,
-                install,
-                device_id,
-            )
+            .persist_open_and_retain(client, persistence, &identity, &vault, install, device_id)
             .await
         {
             Ok(login) => login,

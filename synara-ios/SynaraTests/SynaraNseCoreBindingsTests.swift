@@ -79,6 +79,8 @@ private final class RecordingNseVault: NseSecretVault, @unchecked Sendable {
         }
         return nil
     }
+
+    func saveRotatedSession(key _: String, value _: Data) throws {}
 }
 
 private final class BlockingNseVault: NseSecretVault, @unchecked Sendable {
@@ -98,4 +100,6 @@ private final class BlockingNseVault: NseSecretVault, @unchecked Sendable {
         _ = finishRead.wait(timeout: .now() + 2)
         return nil
     }
+
+    func saveRotatedSession(key _: String, value _: Data) throws {}
 }

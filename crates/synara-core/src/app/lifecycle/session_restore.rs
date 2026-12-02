@@ -146,7 +146,9 @@ pub fn session_tokens_from_material(
             Ok(matrix_session_from_host_secrets(identity, &secrets)?.tokens)
         }
         HostSessionSecrets::OAuth(secrets) => {
-            Ok(oauth_session_from_host_secrets(identity, &secrets)?.user.tokens)
+            Ok(oauth_session_from_host_secrets(identity, &secrets)?
+                .user
+                .tokens)
         }
     }
 }
