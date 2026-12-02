@@ -1109,7 +1109,10 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             let window_builder = window_builder
                 .title_bar_style(tauri::TitleBarStyle::Overlay)
-                .hidden_title(true);
+                .hidden_title(true)
+                // Vertically centers the 14pt AppKit traffic-light buttons at y=23pt
+                // inside the unified 46px header row (tao titlebar height = 14 + y).
+                .traffic_light_position(tauri::LogicalPosition::new(14.0, 25.0));
             #[cfg(target_os = "linux")]
             let window_builder = window_builder.decorations(false);
             let window = window_builder

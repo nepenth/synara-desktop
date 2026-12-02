@@ -7,7 +7,7 @@ export const ToggleWrap = style({
   flexShrink: 0,
   selectors: {
     'html[data-synara-macos-overlay="true"] &': {
-      marginLeft: toRem(64),
+      marginLeft: toRem(62),
     },
   },
 });

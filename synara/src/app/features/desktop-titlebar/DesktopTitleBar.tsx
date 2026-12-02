@@ -42,8 +42,8 @@ const RestoreIconSrc = () => (
 );
 
 /**
- * Tracks native macOS fullscreen state so headers keep a 76px traffic-light
- * safe zone only while overlay traffic lights are actually visible.
+ * Tracks native macOS fullscreen state so headers keep a traffic-light safe
+ * zone only while overlay traffic lights are actually visible.
  */
 function useMacOsOverlaySafeZone(): void {
   const macDesktop = isSynaraDesktop() && isMacOS();
@@ -81,6 +81,34 @@ function useMacOsOverlaySafeZone(): void {
       root.removeAttribute('data-synara-macos-overlay');
     };
   }, [macDesktop]);
+}
+
+/**
+ * True while the macOS overlay titlebar traffic lights are visible inside the
+ * sidebar top band (windowed macOS desktop; false in fullscreen or other OSes).
+ */
+export function useMacOsOverlayActive(): boolean {
+  const readActive = () =>
+    typeof document !== 'undefined' &&
+    document.documentElement.getAttribute('data-synara-macos-overlay') === 'true';
+
+  const [active, setActive] = useState<boolean>(
+    () => readActive() || (isSynaraDesktop() && isMacOS())
+  );
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') {
+      return undefined;
+    }
+    const root = document.documentElement;
+    const sync = () => setActive(readActive());
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { attributes: true, attributeFilter: ['data-synara-macos-overlay'] });
+    return () => observer.disconnect();
+  }, []);
+
+  return active;
 }
 
 /**

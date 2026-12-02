@@ -194,7 +194,11 @@ export function PageNav({
         as={label ? 'nav' : 'div'}
         id={ROOM_LIST_PANE_ID}
         aria-label={label}
-        className={classNames(css.PageNav({ size, resizable: true }), css.PageNavCollapsible)}
+        className={classNames(
+          ContainerColor({ variant: 'Surface' }),
+          css.PageNav({ size, resizable: true }),
+          css.PageNavCollapsible
+        )}
         shrink="No"
         style={{ width: collapsed ? 0 : navWidth }}
         data-compact={navWidth < 232 ? 'true' : undefined}
@@ -218,7 +222,10 @@ export function PageNav({
       as={label ? 'nav' : 'div'}
       aria-label={label}
       grow={isMobile ? 'Yes' : undefined}
-      className={css.PageNav({ size, resizable: !isMobile })}
+      className={classNames(
+        ContainerColor({ variant: 'Surface' }),
+        css.PageNav({ size, resizable: !isMobile })
+      )}
       shrink={isMobile ? 'Yes' : 'No'}
       style={isMobile ? undefined : { width: navWidth }}
       data-compact={!isMobile && navWidth < 232 ? 'true' : undefined}

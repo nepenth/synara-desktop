@@ -366,13 +366,13 @@ export const deriveThemeSurfaceRamp = (
       background: scaleFromOklchStops(
         hue,
         surfaceChroma,
-        { container: 0.145, hover: 0.185, active: 0.215, line: 0.255 },
+        { container: 0.155, hover: 0.19, active: 0.218, line: 0.258 },
         onContainer
       ),
       surface: scaleFromOklchStops(
         hue,
         surfaceChroma * 0.96,
-        { container: 0.176, hover: 0.214, active: 0.244, line: 0.278 },
+        { container: 0.185, hover: 0.218, active: 0.246, line: 0.28 },
         onContainer
       ),
       surfaceVariant: scaleFromOklchStops(

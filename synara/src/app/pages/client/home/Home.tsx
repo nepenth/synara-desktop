@@ -303,9 +303,9 @@ function HomeHeader() {
       // The switcher's own name for this list, not the homeserver's host name.
       title="Home"
       mark={<SynaraMark size={22} decorative />}
+      chromeAction={<HideRoomListButton />}
       actions={
         <>
-          <HideRoomListButton />
           <IconButton
             className={depthCss.quietInteractiveSurface}
             aria-label={t('modernization.nav.add_room', 'Add room')}
@@ -315,16 +315,19 @@ function HomeHeader() {
             size="300"
             radii="300"
             variant="Surface"
+            fill="None"
             onClick={toggle(setAddAnchor)}
           >
             <Icon src={Icons.Plus} size="200" />
           </IconButton>
           <IconButton
+            className={depthCss.quietInteractiveSurface}
             aria-label={t('modernization.nav.home_options', 'Home options')}
             aria-pressed={!!menuAnchor}
             size="300"
             radii="300"
             variant="Surface"
+            fill="None"
             onClick={toggle(setMenuAnchor)}
           >
             <Icon src={Icons.VerticalDots} size="200" />

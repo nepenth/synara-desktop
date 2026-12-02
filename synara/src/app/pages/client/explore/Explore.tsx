@@ -179,7 +179,7 @@ export function Explore() {
   return (
     <PageNav
       label="Explore"
-      header={<NavPaneHeader title="Explore rooms" actions={<HideRoomListButton />} />}
+      header={<NavPaneHeader title="Explore rooms" chromeAction={<HideRoomListButton />} />}
       footer={<NavBottomBarSlot />}
     >
       <PageNavContent>

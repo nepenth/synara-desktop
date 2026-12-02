@@ -362,15 +362,16 @@ function SpaceHeader() {
         />
       }
       titleAfter={joinRules?.join_rule !== 'public' && <Icon src={Icons.Lock} size="50" />}
+      chromeAction={<HideRoomListButton />}
       actions={
         <>
-          <HideRoomListButton />
           <IconButton
             aria-label={`${spaceName} options`}
             aria-pressed={!!menuAnchor}
             size="300"
             radii="300"
             variant="Surface"
+            fill="None"
             onClick={handleOpenMenu}
           >
             <Icon src={Icons.VerticalDots} size="200" />

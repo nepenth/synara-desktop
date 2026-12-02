@@ -218,12 +218,14 @@ test('desktop chrome source files consume the stacked stops', () => {
   const roomNav = readFileSync(join(srcRoot, 'app/features/room-nav/RoomNavItem.tsx'), 'utf8');
   const navPane = readFileSync(join(srcRoot, 'app/features/nav-pane/NavPane.css.ts'), 'utf8');
 
+  assert.match(page, /ContainerColor\(\{ variant: 'Surface' \}\)/);
   assert.match(page, /PageNavHeader[\s\S]*variant="Surface"/);
   assert.match(page, /Scroll[\s\S]*variant="Surface"/);
   assert.match(page, /ContainerColor\(\{ variant: 'SurfaceVariant' \}\)/);
   assert.match(editor, /color\.Secondary\.Container/);
   assert.match(roomNav, /variant="Surface"/);
-  // The bottom bar sits on the list column's surface stop.
+  // The bottom bar sits on the list column's surface stop and matches the 64px composer band.
+  assert.match(navPane, /Bar = style\(\[[\s\S]*?minHeight: toRem\(64\)/);
   assert.match(navPane, /Bar = style\(\[[\s\S]*?backgroundColor: color\.Surface\.Container/);
 });
 
