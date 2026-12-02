@@ -203,8 +203,8 @@ test('the selected row is anchored: Primary container fill, on-container name, s
   expect(await weight(fav)).toBe('400');
   // Dark Primary.Container #1F3A63, OnContainer #DCE7FB.
   await expect(item).toHaveCSS('background-color', 'rgb(24, 43, 74)');
-  expect(await color(fav)).toBe('rgb(220, 231, 251)');
-  await expect(fav.locator('[data-room-glyph]')).toHaveCSS('color', 'rgb(220, 231, 251)');
+  expect(await color(fav)).toBe('rgb(234, 243, 255)');
+  await expect(fav.locator('[data-room-glyph]')).toHaveCSS('color', 'rgb(234, 243, 255)');
   // No accent bar or unread marker on a read selected row.
   expect((await marker(fav)).content).toBe('none');
 
@@ -394,9 +394,9 @@ test('light theme keeps the same roles', async ({ page }) => {
   const fav = row(page, '!fav:example.test');
   await expect(fav.locator('[data-selected="true"]')).toHaveCSS(
     'background-color',
-    'rgb(196, 208, 233)'
+    'rgb(212, 226, 252)'
   );
-  expect(await color(fav)).toBe('rgb(13, 48, 118)');
+  expect(await color(fav)).toBe('rgb(16, 50, 122)');
   const m = await marker(row(page, '!unread:example.test'));
   expect(m.background).toBe(toRgb(await cssVar(page, '--synara-content-primary')));
   // The search field opens the global search: "Search" plus its shortcut.
