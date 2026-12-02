@@ -43,7 +43,7 @@ test('Home aggregate shows a dot for plain unread and a red count for mentions',
   await page.getByRole('button', { name: 'Mark DM read', exact: true }).click();
   await expect(mention).toHaveText('1');
   // Dark theme Critical.Main.
-  await expect(mention).toHaveCSS('background-color', 'rgb(230, 157, 157)');
+  await expect(mention).toHaveCSS('background-color', 'rgb(248, 113, 113)');
   // Top-right of the icon.
   const icon = await home.locator('button svg').first().boundingBox();
   const pill = await mention.boundingBox();
