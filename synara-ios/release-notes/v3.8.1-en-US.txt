@@ -1,0 +1,3 @@
+Synara 3.8.1 is a coordinated patch release aligned with desktop UI refinements for the macOS overlay titlebar, room list surface tone, and bottom navigation bar height.
+
+No iOS changes beyond 3.8.0. Please continue testing OAuth / MAS sign-in and the Exclude unverified devices toggle in Security settings.

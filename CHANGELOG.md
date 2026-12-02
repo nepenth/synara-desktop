@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## [3.8.1] - 2026-12-02
+
+- macOS overlay titlebar (desktop): vertically centered the native traffic lights (`x = 14, y = 25`) inside the `46px` unified header, kept the top `46px` sidebar band for the traffic lights, window drag region, and Hide-sidebar toggle, and placed the workspace switcher (`Home ▾` / space name) and ghost `+` / `⋮` buttons on a full-width row beneath it so titles never truncate.
+- Sidebar surface and dark theme ramp (desktop): applied `ContainerColor({ variant: 'Surface' })` to `PageNav` (and `PageNavHeader`) so the room list no longer falls through to the outer `Background` stop, and softened the dark OKLCH `surface` stop (`#101319`) for a cohesive tonal step next to the `#14161c` message canvas.
+- Bottom navigation bar (desktop): updated `NavBottomBar` to `minHeight: 64px` (`44px` buttons) to match the height of the single-line message composer band when the formatting toolbar is hidden.
+
 ## [3.8.0] - 2026-12-02
 
 - OAuth 2.0 / OIDC / MAS authentication (desktop and iOS): homeserver discovery now detects MSC2965 / MAS authorization metadata alongside legacy `/login` flows, enabling sign-in on MAS-only homeservers such as `matrix.org` and hybrid servers.
