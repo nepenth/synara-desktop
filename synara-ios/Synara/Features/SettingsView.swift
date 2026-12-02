@@ -2296,7 +2296,7 @@ private struct SecuritySettingsView: View {
                     }
                     if let encryptionPolicyError {
                         Text(encryptionPolicyError)
-                            .foregroundStyle(SynaraColor.danger)
+                            .foregroundStyle(SynaraColor.criticalText)
                     } else {
                         Text("Only send new encrypted room keys to devices verified by their owner. Bots and accounts without cross-signing will not be able to read new encrypted messages while this is on.")
                     }
