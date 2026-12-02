@@ -145,9 +145,10 @@ export const PageNavHeader = recipe({
     minHeight: toRem(46),
     padding: `0 ${config.space.S200} 0 ${config.space.S300}`,
     flexShrink: 0,
+    backgroundColor: color.Surface.Container,
     selectors: {
       'html[data-synara-macos-overlay="true"] &': {
-        paddingLeft: toRem(76),
+        paddingLeft: toRem(78),
       },
       'button&': {
         cursor: 'pointer',

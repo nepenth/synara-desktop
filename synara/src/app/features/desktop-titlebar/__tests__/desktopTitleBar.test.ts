@@ -177,6 +177,7 @@ test('native window chrome matches the in-app titlebar contract', () => {
   // macOS uses an overlay titlebar unified with the sidebar header; Linux drops server decorations.
   assert.match(lib, /title_bar_style\(tauri::TitleBarStyle::Overlay\)/);
   assert.match(lib, /\.hidden_title\(true\)/);
+  assert.match(lib, /\.traffic_light_position\(/);
   assert.match(lib, /#\[cfg\(target_os = "linux"\)\]/);
   assert.match(lib, /\.decorations\(false\)/);
   assert.match(lib, /desktop_window_drag::install/);

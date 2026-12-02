@@ -79,6 +79,27 @@ export const HeaderDragSpace = style({
   minWidth: 0,
 });
 
+/**
+ * Full-width workspace switcher & pane-actions row rendered directly beneath
+ * the 46px traffic-light top band on macOS windowed overlay mode so Home and
+ * space names never crowd or truncate against the traffic lights.
+ */
+export const SubHeaderRow = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: config.space.S100,
+  height: toRem(40),
+  minHeight: toRem(40),
+  padding: `${config.space.S100} ${config.space.S200} 0 ${config.space.S300}`,
+  flexShrink: 0,
+  backgroundColor: color.Surface.Container,
+});
+
+export const SubHeaderSpacer = style({
+  flexGrow: 1,
+  minWidth: 0,
+});
+
 /* ---------- Switcher menu ---------- */
 
 export const SwitcherMenu = style({
@@ -245,11 +266,15 @@ export const SwitcherFooter = style({
 export const Bar = style([
   DefaultReset,
   {
+    boxSizing: 'border-box',
     flexShrink: 0,
     display: 'flex',
     alignItems: 'stretch',
     gap: config.space.S100,
-    padding: `${config.space.S100} ${config.space.S200}`,
+    // Matches the 64px footer band on the right (52px single-line composer +
+    // 12px bottom strip) when the formatting toolbar is hidden.
+    minHeight: toRem(64),
+    padding: `${toRem(11)} ${config.space.S200} ${config.space.S200}`,
     borderTop: `${config.borderWidth.B300} solid ${color.Surface.ContainerLine}`,
     backgroundColor: color.Surface.Container,
   },
@@ -266,7 +291,7 @@ export const BarItem = style([
     alignItems: 'center',
     justifyContent: 'center',
     gap: toRem(2),
-    minHeight: toRem(40),
+    minHeight: toRem(44),
     padding: `${config.space.S100} 0`,
     border: 0,
     borderRadius: config.radii.R300,

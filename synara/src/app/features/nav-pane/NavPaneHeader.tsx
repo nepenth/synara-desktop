@@ -18,6 +18,7 @@ import { portalOpen, useAppShortcutHandler } from '../desktop-keyboard/appShortc
 import { appShortcutHint } from '../desktop-keyboard/appShortcuts';
 import { useToggleRoomList } from '../room-list-pane/useRoomListPane';
 import { ROOM_LIST_PANE_ID } from '../room-list-pane/roomListPane';
+import { useMacOsOverlayActive } from '../desktop-titlebar/DesktopTitleBar';
 import { isLinuxOS, isMacOS } from '../../utils/user-agent';
 import * as css from './NavPane.css';
 
@@ -28,6 +29,8 @@ type NavPaneHeaderProps = {
   mark?: ReactNode;
   /** After the title, e.g. a lock on a private space. */
   titleAfter?: ReactNode;
+  /** Window-chrome action (e.g. Hide sidebar): sits in the top traffic-light band on macOS overlay. */
+  chromeAction?: ReactNode;
   /** The pane's own buttons and their menus: "+" on Home, ⋮ on Home and spaces. */
   actions?: ReactNode;
 };
@@ -38,7 +41,14 @@ type NavPaneHeaderProps = {
  * another space has unread. The header drags the window where nothing is
  * clickable.
  */
-export function NavPaneHeader({ title, mark, titleAfter, actions }: NavPaneHeaderProps) {
+export function NavPaneHeader({
+  title,
+  mark,
+  titleAfter,
+  chromeAction,
+  actions,
+}: NavPaneHeaderProps) {
+  const macOsOverlay = useMacOsOverlayActive();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [anchor, setAnchor] = useState<RectCords>();
@@ -106,43 +116,72 @@ export function NavPaneHeader({ title, mark, titleAfter, actions }: NavPaneHeade
     }, [anchor, collapsed, toggleRoomList])
   );
 
+  const switcherTrigger = (
+    <button
+      ref={triggerRef}
+      type="button"
+      className={css.SwitcherTrigger}
+      aria-haspopup="dialog"
+      aria-expanded={!!anchor}
+      aria-label={`${title}, switch space${elsewhereText}`}
+      aria-keyshortcuts={shortcut?.ariaKeyShortcuts}
+      title={shortcut ? `Switch space (${shortcut.label})` : undefined}
+      data-testid="space-switcher-trigger"
+      onClick={toggle}
+    >
+      {mark && <span className={css.TriggerMark}>{mark}</span>}
+      <NavPaneTitle text={title} />
+      {titleAfter}
+      <span className={css.TriggerChevron}>
+        <Icon src={Icons.ChevronBottom} size="100" />
+        {elsewhere.unread && (
+          <span className={css.TriggerDot} data-testid="space-switcher-dot">
+            <UnreadBadge highlight={elsewhere.attention > 0} count={0} />
+          </span>
+        )}
+      </span>
+    </button>
+  );
+
   return (
     <>
-      <PageNavHeader data-tauri-drag-region>
-        {/* Tight gaps: at the default list width every pixel here is title. */}
-        <Box alignItems="Center" grow="Yes" gap="100" data-tauri-drag-region>
-          <button
-            ref={triggerRef}
-            type="button"
-            className={css.SwitcherTrigger}
-            aria-haspopup="dialog"
-            aria-expanded={!!anchor}
-            aria-label={`${title}, switch space${elsewhereText}`}
-            aria-keyshortcuts={shortcut?.ariaKeyShortcuts}
-            title={shortcut ? `Switch space (${shortcut.label})` : undefined}
-            data-testid="space-switcher-trigger"
-            onClick={toggle}
-          >
-            {mark && <span className={css.TriggerMark}>{mark}</span>}
-            <NavPaneTitle text={title} />
-            {titleAfter}
-            <span className={css.TriggerChevron}>
-              <Icon src={Icons.ChevronBottom} size="100" />
-              {elsewhere.unread && (
-                <span className={css.TriggerDot} data-testid="space-switcher-dot">
-                  <UnreadBadge highlight={elsewhere.attention > 0} count={0} />
-                </span>
+      {macOsOverlay ? (
+        <>
+          <PageNavHeader data-tauri-drag-region>
+            <Box alignItems="Center" grow="Yes" gap="100" data-tauri-drag-region>
+              <div className={css.HeaderDragSpace} data-tauri-drag-region data-synara-window-drag />
+              {chromeAction && (
+                <Box shrink="No" gap="100">
+                  {chromeAction}
+                </Box>
               )}
-            </span>
-          </button>
-          <div className={css.HeaderDragSpace} data-tauri-drag-region data-synara-window-drag />
-          {actions && (
-            <Box shrink="No" gap="100">
-              {actions}
             </Box>
-          )}
-        </Box>
-      </PageNavHeader>
+          </PageNavHeader>
+          <div className={css.SubHeaderRow}>
+            {switcherTrigger}
+            <div className={css.SubHeaderSpacer} />
+            {actions && (
+              <Box shrink="No" gap="100">
+                {actions}
+              </Box>
+            )}
+          </div>
+        </>
+      ) : (
+        <PageNavHeader data-tauri-drag-region>
+          {/* Tight gaps: at the default list width every pixel here is title. */}
+          <Box alignItems="Center" grow="Yes" gap="100" data-tauri-drag-region>
+            {switcherTrigger}
+            <div className={css.HeaderDragSpace} data-tauri-drag-region data-synara-window-drag />
+            {(chromeAction || actions) && (
+              <Box shrink="No" gap="100">
+                {chromeAction}
+                {actions}
+              </Box>
+            )}
+          </Box>
+        </PageNavHeader>
+      )}
       <PopOut
         anchor={anchor}
         position="Bottom"
