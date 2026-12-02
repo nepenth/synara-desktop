@@ -131,7 +131,7 @@ test('mentions and DMs get the red count; it survives hover and caps at 99+', as
   await expect(badge).toHaveText('2');
   const critical = await badge.evaluate((el) => getComputedStyle(el).backgroundColor);
   // Dark theme Critical.Main is #E69D9D.
-  expect(critical).toBe('rgb(230, 157, 157)');
+  expect(critical).toBe('rgb(248, 113, 113)');
 
   // Hovering reveals the kebab beside the badge; the badge stays mounted.
   await mention.hover();
@@ -202,9 +202,9 @@ test('the selected row is anchored: Primary container fill, on-container name, s
   // A read selected row keeps the read weight: bold means unread, not selected.
   expect(await weight(fav)).toBe('400');
   // Dark Primary.Container #1F3A63, OnContainer #DCE7FB.
-  await expect(item).toHaveCSS('background-color', 'rgb(31, 58, 99)');
-  expect(await color(fav)).toBe('rgb(220, 231, 251)');
-  await expect(fav.locator('[data-room-glyph]')).toHaveCSS('color', 'rgb(220, 231, 251)');
+  await expect(item).toHaveCSS('background-color', 'rgb(24, 43, 74)');
+  expect(await color(fav)).toBe('rgb(234, 243, 255)');
+  await expect(fav.locator('[data-room-glyph]')).toHaveCSS('color', 'rgb(234, 243, 255)');
   // No accent bar or unread marker on a read selected row.
   expect((await marker(fav)).content).toBe('none');
 
@@ -216,11 +216,11 @@ test('the selected row is anchored: Primary container fill, on-container name, s
   await expect(hoverTarget).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
   // Retrying assertions: the tint arrives a frame or two after the pointer.
   await expect(hoverTarget).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  await expect(hoverTarget).not.toHaveCSS('background-color', 'rgb(31, 58, 99)');
+  await expect(hoverTarget).not.toHaveCSS('background-color', 'rgb(24, 43, 74)');
 
   // Selected + hover keeps the selected fill.
   await item.hover();
-  await expect(item).toHaveCSS('background-color', 'rgb(31, 58, 99)');
+  await expect(item).toHaveCSS('background-color', 'rgb(24, 43, 74)');
 
   // Selecting another row moves the fill.
   await nameOf(hoverRow).click();
@@ -281,7 +281,7 @@ test('DM rows show the peer presence from Core: online, offline, or nothing when
   const dot = (id: string) => row(page, `${id}:example.test`).locator('[data-presence]');
   await expect(dot('!dm')).toHaveAttribute('data-presence', 'online');
   // Dark Success.Main #85E0BA.
-  await expect(dot('!dm')).toHaveCSS('background-color', 'rgb(133, 224, 186)');
+  await expect(dot('!dm')).toHaveCSS('background-color', 'rgb(52, 211, 153)');
   const box = (await dot('!dm').boundingBox())!;
   expect(Math.round(box.width)).toBe(8);
   expect(Math.round(box.height)).toBe(8);
@@ -388,15 +388,15 @@ test('light theme keeps the same roles', async ({ page }) => {
   await open(page, true);
   const badge = row(page, '!mention:example.test').locator('[data-badge-role="mention"]');
   // Light theme Critical.Main is #9D0F0F with white digits.
-  await expect(badge).toHaveCSS('background-color', 'rgb(157, 15, 15)');
+  await expect(badge).toHaveCSS('background-color', 'rgb(185, 28, 28)');
   await expect(badge).toHaveCSS('color', 'rgb(255, 255, 255)');
   // Light Primary.Container #C4D0E9 with OnContainer #0D3076.
   const fav = row(page, '!fav:example.test');
   await expect(fav.locator('[data-selected="true"]')).toHaveCSS(
     'background-color',
-    'rgb(196, 208, 233)'
+    'rgb(212, 226, 252)'
   );
-  expect(await color(fav)).toBe('rgb(13, 48, 118)');
+  expect(await color(fav)).toBe('rgb(16, 50, 122)');
   const m = await marker(row(page, '!unread:example.test'));
   expect(m.background).toBe(toRgb(await cssVar(page, '--synara-content-primary')));
   // The search field opens the global search: "Search" plus its shortcut.

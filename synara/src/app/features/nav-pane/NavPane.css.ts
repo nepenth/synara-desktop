@@ -280,6 +280,7 @@ export const BarItem = style([
       },
       '&:focus-visible': focusRing,
       '&[aria-current=page]': {
+        backgroundColor: `color-mix(in srgb, ${color.Primary.Main} 14%, transparent)`,
         color: color.Primary.Main,
       },
       '&[aria-expanded=true]': {

@@ -10,7 +10,8 @@ export const Pane = style({
 });
 
 export const Header = style({
-  height: toRem(48),
+  height: toRem(46),
+  minHeight: toRem(46),
   padding: `0 ${config.space.S200} 0 ${config.space.S400}`,
   borderBottom: `1px solid ${color.Background.ContainerLine}`,
 });

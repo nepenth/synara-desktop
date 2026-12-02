@@ -16,6 +16,7 @@ import * as css from './style.css';
 import { ScreenSize, useScreenSizeContext } from '../../hooks/useScreenSize';
 import { useRoomListHidden } from '../../features/room-list-pane/useRoomListPane';
 import { ROOM_LIST_PANE_ID } from '../../features/room-list-pane/roomListPane';
+import { WindowControlsCluster } from '../../features/desktop-titlebar/DesktopTitleBar';
 
 /** Set by a `PageRoot` whose pane can collapse: whether it is collapsed now. */
 const PageNavCollapsedContext = createContext<boolean | undefined>(undefined);
@@ -276,14 +277,18 @@ export const Page = as<'div'>(({ className, ...props }, ref) => (
 ));
 
 export const PageHeader = as<'div', css.PageHeaderVariants>(
-  ({ className, outlined, balance, ...props }, ref) => (
+  ({ className, outlined, balance, children, ...props }, ref) => (
     <Header
       as="header"
       size="600"
+      data-tauri-drag-region
       className={classNames(css.PageHeader({ balance, outlined }), className)}
       {...props}
       ref={ref}
-    />
+    >
+      {children}
+      <WindowControlsCluster />
+    </Header>
   )
 );
 

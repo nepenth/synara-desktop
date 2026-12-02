@@ -141,9 +141,14 @@ export const PageNavDivider = style([
 
 export const PageNavHeader = recipe({
   base: {
+    height: toRem(46),
+    minHeight: toRem(46),
     padding: `0 ${config.space.S200} 0 ${config.space.S300}`,
     flexShrink: 0,
     selectors: {
+      'html[data-synara-macos-overlay="true"] &': {
+        paddingLeft: toRem(76),
+      },
       'button&': {
         cursor: 'pointer',
       },
@@ -181,6 +186,8 @@ export const PageNavContent = style({
 
 export const PageHeader = recipe({
   base: {
+    height: toRem(46),
+    minHeight: toRem(46),
     paddingLeft: config.space.S400,
     paddingRight: config.space.S200,
   },

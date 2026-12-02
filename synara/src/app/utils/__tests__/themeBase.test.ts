@@ -161,7 +161,7 @@ test('semantic rich-text roles remain distinct and readable on every derived cha
 test('Silver and Butter rich-text roles are measured against their actual legacy canvases', () => {
   const legacyThemes = [
     { id: 'silver-theme', kind: 'light', canvas: '#DEDEDE', hover: '#D3D3D3' },
-    { id: 'butter-theme', kind: 'dark', canvas: '#33322C', hover: '#403F38' },
+    { id: 'butter-theme', kind: 'dark', canvas: '#1D1B18', hover: '#272420' },
   ] as const;
 
   for (const legacy of legacyThemes) {
@@ -180,7 +180,7 @@ test('Silver and Butter rich-text roles are measured against their actual legacy
 
   const manager = readFileSync(join(srcRoot, 'app/pages/ThemeManager.tsx'), 'utf8');
   assert.match(manager, /'silver-theme'[\s\S]*readingSurface: '#DEDEDE'/);
-  assert.match(manager, /'butter-theme'[\s\S]*readingSurface: '#33322C'/);
+  assert.match(manager, /'butter-theme'[\s\S]*readingSurface: '#1D1B18'/);
   assert.match(manager, /deriveThemeRichTextRoles\(/);
 });
 

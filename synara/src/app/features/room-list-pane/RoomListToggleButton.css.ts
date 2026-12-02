@@ -5,6 +5,11 @@ export const ToggleWrap = style({
   position: 'relative',
   display: 'inline-flex',
   flexShrink: 0,
+  selectors: {
+    'html[data-synara-macos-overlay="true"] &': {
+      marginLeft: toRem(64),
+    },
+  },
 });
 
 /** The hidden list's unread, pinned to the button's top-right corner. */

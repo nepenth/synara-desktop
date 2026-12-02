@@ -43,6 +43,11 @@
   ],
   "properties": {
     "themeId": { "type": "string" },
+    "themePreset": {
+      "type": "string",
+      "enum": ["moon-haze", "kyoto-dusk", "kelp-forest", "cedar-smoke", "low-tide", "harbor-dawn"]
+    },
+    "ambientAtmosphere": { "type": "boolean" },
     "useSystemTheme": { "type": "boolean" },
     "lightThemeId": { "type": "string" },
     "darkThemeId": { "type": "string" },

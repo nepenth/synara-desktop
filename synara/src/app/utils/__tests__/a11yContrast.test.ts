@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { DARK_THEME_ACCENT_COLOR, DEFAULT_ACCENT_COLOR } from '../themeAccent';
+import { CURATED_THEMES, curatedThemeTokensForKind } from '../themeCatalog';
 import {
+  DEFAULT_THEME_BASE_COLOR,
   deriveThemeSurfaceRamp,
   MUTED_TEXT_OPACITY,
   THEME_BASE_PRESETS,
@@ -91,12 +93,15 @@ test('secondary text (read rooms, timestamps, placeholder) is AA on every text s
   });
 });
 
-test('the default ramp keeps its secondary colour; only presets that needed it moved', () => {
-  // Default light read room name: 3.97 (primary at 0.75) -> 5.04; selected 3.81 -> 4.63.
-  const light = deriveThemeSurfaceRamp('#2b2d31', 'light');
-  assert.equal(light.content.secondary, '#606060');
-  const dark = deriveThemeSurfaceRamp('#2b2d31', 'dark');
-  assert.equal(dark.content.secondary, '#949495');
+test('the default OKLCH ramp keeps calm secondary text contrast on light and dark', () => {
+  const light = deriveThemeSurfaceRamp(DEFAULT_THEME_BASE_COLOR, 'light');
+  assert.ok(
+    contrast(hexRgb(light.content.secondary), hexRgb(light.surfaceVariant.Container)) >= 5.5
+  );
+  assert.ok(contrast(hexRgb(light.content.secondary), hexRgb(light.surface.Container)) >= 4.5);
+  const dark = deriveThemeSurfaceRamp(DEFAULT_THEME_BASE_COLOR, 'dark');
+  assert.ok(contrast(hexRgb(dark.content.secondary), hexRgb(dark.surfaceVariant.Container)) >= 5.5);
+  assert.ok(contrast(hexRgb(dark.content.secondary), hexRgb(dark.surface.Container)) >= 4.5);
 });
 
 test('priority="300" text keeps AA at the muted opacity on every surface', () => {
@@ -173,8 +178,8 @@ test('links, user colors and avatar initials are AA on every surface', () => {
 // Wave 3 room-list hierarchy: read names secondary, unread primary, muted
 // tertiary; the selected row is Primary.OnContainer on Primary.Container.
 const PRIMARY_CONTAINER: Record<ThemeRampKind, { fill: string; on: string }> = {
-  light: { fill: '#C4D0E9', on: '#0D3076' },
-  dark: { fill: '#1F3A63', on: '#DCE7FB' },
+  light: { fill: '#D4E2FC', on: '#10327A' },
+  dark: { fill: '#182B4A', on: '#EAF3FF' },
 };
 
 test('the colors.css.ts Primary container pair is the one checked here', () => {
@@ -224,4 +229,32 @@ test('the selected row is AA and visibly stronger than hover on every list surfa
       assert.ok(glyph >= 3, `${preset.id} ${kind}: tertiary on selected ${glyph.toFixed(2)}`);
     });
   });
+});
+
+test('all 6 curated OKLCH themes pass WCAG AA/AAA across accents, links, selected rows, and reading roles', () => {
+  for (const curated of CURATED_THEMES) {
+    for (const kind of KINDS) {
+      const tokens = curatedThemeTokensForKind(curated.id, kind);
+      const ramp = deriveThemeSurfaceRamp(tokens.baseHex, kind);
+      const chat = hexRgb(ramp.surfaceVariant.Container);
+      const nav = hexRgb(ramp.surface.Container);
+      const label = `${curated.id} ${kind}`;
+
+      assert.ok(contrast(hexRgb(tokens.accentHex), chat) >= 4.5, `${label}: accent on chat`);
+      assert.ok(
+        contrast(hexRgb(tokens.onAccentHex), hexRgb(tokens.accentHex)) >= 4.5,
+        `${label}: onAccent on accent`
+      );
+      assert.ok(contrast(hexRgb(tokens.linkHex), chat) >= 4.5, `${label}: link on chat`);
+      assert.ok(contrast(hexRgb(tokens.linkHex), nav) >= 4.5, `${label}: link on nav`);
+      assert.ok(
+        contrast(hexRgb(tokens.selectedForeground), hexRgb(tokens.selectedFill)) >= 7,
+        `${label}: selected row text`
+      );
+      assert.ok(contrast(hexRgb(ramp.content.heading), chat) >= 12, `${label}: heading`);
+      assert.ok(contrast(hexRgb(ramp.content.primary), chat) >= 8, `${label}: primary`);
+      assert.ok(contrast(hexRgb(ramp.content.secondary), nav) >= 4.5, `${label}: secondary on nav`);
+      assert.ok(contrast(hexRgb(ramp.content.tertiary), nav) >= 4.5, `${label}: tertiary on nav`);
+    }
+  }
 });

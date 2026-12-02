@@ -1,6 +1,7 @@
 import { atom } from 'jotai';
 import { normalizeAccentColor } from '../utils/themeAccent';
 import { normalizeThemeBaseColor } from '../utils/themeBase';
+import { normalizeCuratedThemeId, type CuratedThemeId } from '../utils/themeCatalog';
 import {
   DEFAULT_MESSAGE_TEXT_TONE,
   normalizeMessageTextTone,
@@ -51,6 +52,10 @@ export enum MessageLayout {
 
 export interface SharedSettings {
   themeId?: string;
+  /** Curated OKLCH theme palette (`moon-haze`, `kyoto-dusk`, etc.). Unset uses `moon-haze`. */
+  themePreset?: CuratedThemeId;
+  /** Opt-in static top-horizon gradient and micro-texture wash. Default off (pure solid). */
+  ambientAtmosphere: boolean;
   useSystemTheme: boolean;
   lightThemeId?: string;
   darkThemeId?: string;
@@ -223,6 +228,8 @@ export type SettingsStore = {
 
 export const defaultSharedSettings: SharedSettings = {
   themeId: undefined,
+  themePreset: undefined,
+  ambientAtmosphere: false,
   useSystemTheme: true,
   lightThemeId: undefined,
   darkThemeId: undefined,
@@ -433,6 +440,8 @@ const pickKnownSettings = <T extends object>(defaults: T, source: object | undef
 
 const sanitizeSharedSettings = (settings: SharedSettings): SharedSettings => ({
   ...settings,
+  themePreset: normalizeCuratedThemeId(settings.themePreset),
+  ambientAtmosphere: settings.ambientAtmosphere === true,
   customAccentColor: normalizeAccentColor(
     typeof settings.customAccentColor === 'string' ? settings.customAccentColor : undefined
   ),

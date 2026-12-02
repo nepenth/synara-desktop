@@ -30,9 +30,9 @@ export const List = style({
   gap: config.space.S400,
 });
 export const Card = style({
-  border: `1px solid ${color.Surface.ContainerLine}`,
-  borderRadius: config.radii.R400,
-  backgroundColor: color.Surface.Container,
+  border: `1px solid var(--synara-card-border, ${color.Surface.ContainerLine})`,
+  borderRadius: toRem(12),
+  backgroundColor: `var(--synara-card-background, ${color.Surface.Container})`,
   boxShadow: raisedShadow,
   overflow: 'hidden',
   '@media': {
@@ -45,8 +45,8 @@ export const CardHeader = style({
   alignItems: 'center',
   justifyContent: 'space-between',
   gap: config.space.S300,
-  padding: config.space.S400,
-  borderBottom: `1px solid ${color.Surface.ContainerLine}`,
+  padding: `${config.space.S300} ${config.space.S400}`,
+  borderBottom: `1px solid var(--synara-well-border, ${color.Surface.ContainerLine})`,
 });
 export const Empty = style({
   display: 'flex',
@@ -55,8 +55,9 @@ export const Empty = style({
   gap: config.space.S300,
   textAlign: 'center',
   padding: `${config.space.S700} ${config.space.S400}`,
-  border: `1px solid ${color.Surface.ContainerLine}`,
-  borderRadius: config.radii.R400,
+  border: `1px solid var(--synara-well-border, ${color.Surface.ContainerLine})`,
+  borderRadius: toRem(12),
+  backgroundColor: `var(--synara-well-background, ${color.Surface.Container})`,
 });
 export const Notice = style({
   padding: config.space.S300,

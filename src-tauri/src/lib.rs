@@ -1098,9 +1098,14 @@ pub fn run() {
                 // Narrow enough for a quarter-screen tile: the renderer has a
                 // single-pane layout below 750px.
                 .min_inner_size(min_width, min_height);
-            // Keep the native macOS titlebar: the OS owns window movement and
-            // traffic lights without requiring an asynchronous WebView drag.
-            // Linux uses the in-app strip and its explicit window controls.
+            // macOS uses an overlay titlebar so traffic lights sit natively inside
+            // the unified sidebar header without a separate OS titlebar strip.
+            // Linux drops server decorations and docks window controls inside the
+            // unified top header row (hidden completely in tiling mode).
+            #[cfg(target_os = "macos")]
+            let window_builder = window_builder
+                .title_bar_style(tauri::TitleBarStyle::Overlay)
+                .hidden_title(true);
             #[cfg(target_os = "linux")]
             let window_builder = window_builder.decorations(false);
             let window = window_builder

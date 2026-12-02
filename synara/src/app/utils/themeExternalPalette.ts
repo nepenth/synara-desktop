@@ -2,6 +2,7 @@ import chroma from 'chroma-js';
 import type { MessageTextTone } from './messageTextTone';
 import {
   deriveThemeRichTextRoles,
+  mixOklch,
   MUTED_TEXT_OPACITY,
   TEXT_CONTRAST_AA,
   type ThemeContentRoles,
@@ -165,8 +166,7 @@ const chatSurface = (background: string, kind: ThemeRampKind): string => {
   return color.hex();
 };
 
-const mix = (from: string, to: string, ratio: number): string =>
-  chroma.mix(from, to, ratio, 'rgb').hex();
+const mix = (from: string, to: string, ratio: number): string => mixOklch(from, to, ratio);
 
 const scale = (container: string, toward: string, onContainer: string): ThemeSurfaceScale => ({
   Container: container,
@@ -227,11 +227,14 @@ const atLeast =
   (candidate: string, surface: string): boolean =>
     chroma.contrast(candidate, surface) >= minimum;
 
-/** folds dims `priority="300"` text with an opacity; that blend must hold AA too. */
+/** folds dims `priority="300"` text with CSS opacity (sRGB alpha blend); that blend must hold AA too. */
 const dimmedAtLeast =
   (kind: ThemeRampKind, minimum: number) =>
   (candidate: string, surface: string): boolean =>
-    chroma.contrast(mix(candidate, surface, 1 - MUTED_TEXT_OPACITY[kind]), surface) >= minimum;
+    chroma.contrast(
+      chroma.mix(candidate, surface, 1 - MUTED_TEXT_OPACITY[kind], 'rgb').hex(),
+      surface
+    ) >= minimum;
 
 const deriveAccent = (
   accent: string,
@@ -308,6 +311,18 @@ export const deriveExternalPaletteTheme = (
   const tertiary = softestPassing(secondary, chat, surfaces, atLeast(TEXT_CONTRAST_AA));
   const separator = softestPassing(tertiary, chat, [chat], atLeast(3));
 
+  const wellBackground = dark
+    ? mix(stops.background.Container, stops.surface.Container, 0.25)
+    : mix(stops.surface.Container, stops.background.Container, 0.45);
+  const wellBorder = stops.surface.ContainerLine;
+  const cardBackground = dark
+    ? stops.secondaryContainer.Container
+    : mix(stops.surfaceVariant.Container, stops.surface.Container, 0.35);
+  const cardElevated = dark
+    ? stops.secondaryContainer.ContainerHover
+    : stops.surfaceVariant.Container;
+  const cardBorder = stops.secondaryContainer.ContainerLine;
+
   const content: ThemeContentRoles = {
     heading,
     primary,
@@ -315,6 +330,11 @@ export const deriveExternalPaletteTheme = (
     tertiary,
     separator,
     selectedSurface,
+    wellBackground,
+    wellBorder,
+    cardBackground,
+    cardElevated,
+    cardBorder,
     tableCanvas: stops.secondaryContainer.Container,
     tableHeader: stops.secondaryContainer.ContainerActive,
     tableOdd: stops.surfaceVariant.Container,

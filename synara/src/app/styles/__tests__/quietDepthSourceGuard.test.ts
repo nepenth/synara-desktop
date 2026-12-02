@@ -41,7 +41,7 @@ test('desktop hierarchy uses semantic depth while keeping text itself flat', () 
   assert.match(nav, /boxShadow: 'none'/);
   assert.match(nav, /synara-depth-contrast-strong-edge/);
   assert.doesNotMatch(nav, /translateY/);
-  assert.match(editor, /raisedShadow/);
+  assert.match(editor, /wellShadow/);
   assert.match(editor, /EditorFloatingOptions/);
   assert.doesNotMatch(editor, /floatingShadow|quietSurfaceFold|linear-gradient/);
   assert.match(editor, /backgroundImage: 'none'/);
@@ -216,12 +216,23 @@ test('quiet action 7%/12% tints fail 3:1 so pressed keeps an inset ring after ho
   );
   assert.ok(pressedShadow > hoverShadow);
   assert.ok(pressedRule > hoverRule);
-  assert.match(depth, /quietActionPressedShadow = `inset 0 1px 0/);
   assert.match(
     depth,
-    /inset 0 0 0 \$\{config\.borderWidth\.B300\} color-mix\(in srgb, currentColor/
+    /quietActionPressedShadow = `inset 0 0 0 \$\{config\.borderWidth\.B300\} color-mix\(in srgb, currentColor/
   );
   assert.match(depth, /&&:disabled, &&\[aria-disabled=true\]/);
+
+  // Whisper button primitive stays flat-crisp: zero 3D gradients or backdrop blur.
+  const synaraButton = source('src/app/components/ui/SynaraButton.css.ts');
+  assert.doesNotMatch(synaraButton, /linear-gradient|backdropFilter/);
+  assert.match(synaraButton, /boxShadow: 'none'/);
+  assert.match(synaraButton, /prefers-contrast: more/);
+
+  // Opt-in horizon atmosphere stays static and disabled under high contrast / reduced transparency.
+  const atmosphere = source('src/app/styles/Atmosphere.css.ts');
+  assert.doesNotMatch(atmosphere, /animation:|@keyframes|backdropFilter/);
+  assert.match(atmosphere, /prefers-contrast: more/);
+  assert.match(atmosphere, /prefers-reduced-transparency: reduce/);
 });
 
 test('quiet-depth restyle covers new settings, explore, notes, approvals, and support surfaces', () => {

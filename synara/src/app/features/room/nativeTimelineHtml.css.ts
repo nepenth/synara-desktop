@@ -7,6 +7,7 @@ import {
   floatingSurface,
   raisedShadow,
   tactileSurface,
+  wellShadow,
 } from '../../styles/Depth.css';
 
 const syntaxMeta = createVar();
@@ -885,12 +886,14 @@ globalStyle(`${FormattedBody} pre`, {
   overflowWrap: 'normal',
   wordBreak: 'normal',
   whiteSpace: 'normal',
-  borderRadius: config.radii.R400,
+  borderRadius: toRem(10),
   background: 'var(--synara-rich-text-code-block-background)',
   color: 'var(--synara-rich-text-inline-code-foreground)',
   border: `1px solid var(--synara-rich-text-code-block-border)`,
+  boxShadow: wellShadow,
   '@media': {
     '(prefers-contrast: more)': {
+      boxShadow: 'none',
       color: 'var(--synara-rich-text-contrast-foreground)',
       borderColor: 'var(--synara-rich-text-contrast-border)',
     },
@@ -1077,10 +1080,11 @@ export const UnfurlCard = style({
   maxWidth: toRem(420),
   minWidth: 0,
   marginTop: config.space.S200,
-  border: `1px solid ${color.Surface.ContainerLine}`,
-  borderRadius: config.radii.R400,
+  border: `1px solid var(--synara-card-border, ${color.Surface.ContainerLine})`,
+  borderRadius: toRem(10),
   overflow: 'hidden',
-  background: color.Surface.Container,
+  background: `var(--synara-card-background, ${color.Surface.Container})`,
+  boxShadow: raisedShadow,
 });
 
 export const UnfurlLink = style({
@@ -1149,9 +1153,10 @@ export const XPostCard = style({
   minWidth: 0,
   marginTop: config.space.S200,
   padding: config.space.S300,
-  border: `1px solid ${color.Surface.ContainerLine}`,
-  borderRadius: config.radii.R400,
-  background: color.Surface.Container,
+  border: `1px solid var(--synara-card-border, ${color.Surface.ContainerLine})`,
+  borderRadius: toRem(10),
+  background: `var(--synara-card-background, ${color.Surface.Container})`,
+  boxShadow: raisedShadow,
 });
 
 export const XPostAvatar = style({
