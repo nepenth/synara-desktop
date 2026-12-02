@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## [3.8.0] - 2026-12-02
+
+- OAuth 2.0 / OIDC / MAS authentication (desktop and iOS): homeserver discovery now detects MSC2965 / MAS authorization metadata alongside legacy `/login` flows, enabling sign-in on MAS-only homeservers such as `matrix.org` and hybrid servers.
+- OAuth sign-in flows (desktop and iOS): added RFC 7591 Dynamic Client Registration (`https://synara.whylandcreative.com`) with `0600` per-issuer registration caching, a bounded desktop loopback callback server (`http://127.0.0.1/oauth/callback`), iOS `ASWebAuthenticationSession` (`com.whylandcreative.synara:/oauth/callback`), backward-compatible encrypted session envelopes, token rotation, RFC 7009 logout revocation, account management portal links in Settings, and iOS NSE cross-process refresh locking with scoped rotated-session persistence.
+- Strict E2EE device sharing (desktop and iOS): added an opt-in **Exclude unverified devices** (`CollectStrategy::IdentityBasedStrategy` / MSC4153) toggle in Security / Devices settings with seamless in-place `Client` reload, keeping the default `AllDevices` behavior unchanged.
+- Curated themes and desktop chrome (desktop): added curated OKLCH theme palettes, ambient atmosphere wash, macOS `TitleBarStyle::Overlay` integration, and shared UI primitives (`SynaraButton`, `SynaraSegmentedControl`, `HorizonWash`).
+
 ## [3.7.0] - 2026-12-01
 
 - Log out (desktop and iOS): a confirmed log out wipes the account's store tree and store key and deletes its session material; an interrupted wipe is recorded in a `.wipe-pending` marker and finished before any later store open. Only explicit intent from the confirmation wipes; the rejection watcher, automatic clean-up, failed opens and refused sign-ins never do.
