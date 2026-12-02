@@ -76,3 +76,30 @@ test('each failing native resolution category reports a short, distinct message'
     message: "Couldn't load sign-in options from flows.test.",
   });
 });
+
+test('propagates OAuth 2.0 / MAS metadata even when legacy password login flows are empty', async () => {
+  const result = await resolveAuthServer(
+    'matrix.org',
+    deps({
+      resolveHomeserver: async () => ({
+        homeserverUrl: 'https://matrix-client.matrix.org',
+        specVersions: ['v1.15'],
+        loginFlows: { flows: [] },
+        nativeSlidingSync: true,
+        oauth: {
+          issuer: 'https://account.matrix.org/',
+          accountManagementUri: 'https://account.matrix.org/account/',
+          supportsDynamicRegistration: true,
+        },
+      }),
+    })
+  );
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.deepEqual(result.resolved.authFlows.loginFlows.flows, []);
+  assert.deepEqual(result.resolved.authFlows.oauth, {
+    issuer: 'https://account.matrix.org/',
+    accountManagementUri: 'https://account.matrix.org/account/',
+    supportsDynamicRegistration: true,
+  });
+});

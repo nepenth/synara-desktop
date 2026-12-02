@@ -35,6 +35,10 @@ impl NseSecretVault for Vault {
     fn get(&self, key: String) -> Result<Option<Vec<u8>>, NseSecretVaultError> {
         Ok(self.0.lock().unwrap().get(&key).cloned())
     }
+    fn save_rotated_session(&self, key: String, value: Vec<u8>) -> Result<(), NseSecretVaultError> {
+        self.0.lock().unwrap().insert(key, value);
+        Ok(())
+    }
 }
 
 struct Fixture {

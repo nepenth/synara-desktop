@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-matrix-account-management-url"
+description = "Enables the matrix_account_management_url command without any pre-configured scope."
+commands.allow = ["matrix_account_management_url"]
+
+[[permission]]
+identifier = "deny-matrix-account-management-url"
+description = "Denies the matrix_account_management_url command without any pre-configured scope."
+commands.deny = ["matrix_account_management_url"]

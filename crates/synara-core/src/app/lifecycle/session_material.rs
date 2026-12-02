@@ -31,6 +31,9 @@ pub const SESSION_ENVELOPE_VERSION: u8 = 1;
 /// Kind marker for native Matrix auth sessions (password matrix API).
 pub const SESSION_KIND_MATRIX: &str = "matrix";
 
+/// Kind marker for OAuth 2.0 / OIDC / MAS auth sessions (MSC3861).
+pub const SESSION_KIND_OAUTH: &str = "oauth";
+
 /// Non-secret keyring account id for session material for one account.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct SessionMaterialId {
@@ -105,6 +108,59 @@ impl SessionMaterial {
             user_id: identity.user_id().to_owned(),
             device_id: device.to_owned(),
             homeserver_url: identity.homeserver_url().to_owned(),
+            client_id: None,
+            access_token: access_token.to_owned(),
+            refresh_token: refresh_token.map(str::to_owned),
+        };
+        let blob = serde_json::to_vec(&envelope).map_err(|_| LifecycleError::Vault {
+            diagnostic_id: "p3.5-session-envelope-encode",
+            category: crate::transport::MatrixIpcErrorCategory::SdkInvariant,
+        })?;
+        Ok(Self { blob })
+    }
+
+    /// Construct sealed v1 OAuth 2.0 session material from host-side tokens.
+    ///
+    /// Tokens and `client_id` are sealed into the blob immediately; this type's
+    /// Debug never prints them. Callers must not log `access_token` or
+    /// `refresh_token`.
+    pub fn from_oauth_tokens(
+        identity: &AccountIdentity,
+        device_id: &str,
+        client_id: &str,
+        access_token: &str,
+        refresh_token: Option<&str>,
+    ) -> Result<Self, LifecycleError> {
+        let device = device_id.trim();
+        if device.is_empty() {
+            return Err(LifecycleError::InvalidTarget {
+                diagnostic_id: "p3.5-empty-device-id",
+            });
+        }
+        let client = client_id.trim();
+        if client.is_empty() {
+            return Err(LifecycleError::InvalidTarget {
+                diagnostic_id: "p3.5-empty-oauth-client-id",
+            });
+        }
+        if access_token.is_empty() {
+            return Err(LifecycleError::InvalidTarget {
+                diagnostic_id: "p3.5-empty-access-token",
+            });
+        }
+        if refresh_token.is_some_and(|t| t.is_empty()) {
+            return Err(LifecycleError::InvalidTarget {
+                diagnostic_id: "p3.5-empty-refresh-token",
+            });
+        }
+
+        let envelope = SessionEnvelopeV1 {
+            v: SESSION_ENVELOPE_VERSION,
+            kind: SESSION_KIND_OAUTH.to_owned(),
+            user_id: identity.user_id().to_owned(),
+            device_id: device.to_owned(),
+            homeserver_url: identity.homeserver_url().to_owned(),
+            client_id: Some(client.to_owned()),
             access_token: access_token.to_owned(),
             refresh_token: refresh_token.map(str::to_owned),
         };
@@ -145,25 +201,55 @@ impl SessionMaterial {
         })
     }
 
-    /// Host-only decode of sealed secrets. **Never** pass return value over IPC.
+    /// Host-only decode of sealed matrix secrets. **Never** pass return value over IPC.
     ///
-    /// Used for refresh rotation overwrite and (later) P3.6 restore assembly.
-    /// Does **not** call SDK `restore_session`.
+    /// Prefer [`Self::decode_any_host_secrets`] for paths that support both
+    /// legacy Matrix and OAuth 2.0 sessions.
     pub fn decode_host_secrets(&self) -> Result<HostMatrixSessionSecrets, LifecycleError> {
-        let mut env = decode_envelope_v1(&self.blob)?;
-        if env.kind != SESSION_KIND_MATRIX {
-            return Err(LifecycleError::Vault {
+        match self.decode_any_host_secrets()? {
+            HostSessionSecrets::Matrix(matrix) => Ok(matrix),
+            HostSessionSecrets::OAuth(_) => Err(LifecycleError::Vault {
                 diagnostic_id: "p3.5-session-kind-unsupported",
                 category: crate::transport::MatrixIpcErrorCategory::UnsupportedCapability,
-            });
+            }),
         }
-        Ok(HostMatrixSessionSecrets {
-            user_id: std::mem::take(&mut env.user_id),
-            device_id: std::mem::take(&mut env.device_id),
-            homeserver_url: std::mem::take(&mut env.homeserver_url),
-            access_token: std::mem::take(&mut env.access_token),
-            refresh_token: env.refresh_token.take(),
-        })
+    }
+
+    /// Host-only decode of sealed Matrix or OAuth 2.0 secrets. **Never** pass
+    /// return value over IPC.
+    pub fn decode_any_host_secrets(&self) -> Result<HostSessionSecrets, LifecycleError> {
+        let mut env = decode_envelope_v1(&self.blob)?;
+        match env.kind.as_str() {
+            SESSION_KIND_MATRIX => Ok(HostSessionSecrets::Matrix(HostMatrixSessionSecrets {
+                user_id: std::mem::take(&mut env.user_id),
+                device_id: std::mem::take(&mut env.device_id),
+                homeserver_url: std::mem::take(&mut env.homeserver_url),
+                access_token: std::mem::take(&mut env.access_token),
+                refresh_token: env.refresh_token.take(),
+            })),
+            SESSION_KIND_OAUTH => {
+                let client_id = env
+                    .client_id
+                    .take()
+                    .filter(|value| !value.trim().is_empty())
+                    .ok_or(LifecycleError::Vault {
+                        diagnostic_id: "p3.5-session-oauth-client-id-missing",
+                        category: crate::transport::MatrixIpcErrorCategory::SdkInvariant,
+                    })?;
+                Ok(HostSessionSecrets::OAuth(HostOAuthSessionSecrets {
+                    user_id: std::mem::take(&mut env.user_id),
+                    device_id: std::mem::take(&mut env.device_id),
+                    homeserver_url: std::mem::take(&mut env.homeserver_url),
+                    client_id,
+                    access_token: std::mem::take(&mut env.access_token),
+                    refresh_token: env.refresh_token.take(),
+                }))
+            }
+            _ => Err(LifecycleError::Vault {
+                diagnostic_id: "p3.5-session-kind-unsupported",
+                category: crate::transport::MatrixIpcErrorCategory::UnsupportedCapability,
+            }),
+        }
     }
 }
 
@@ -188,6 +274,63 @@ pub struct SessionMaterialMeta {
     pub device_id: String,
     pub homeserver_url: String,
     pub has_refresh_token: bool,
+}
+
+impl SessionMaterialMeta {
+    pub fn is_oauth(&self) -> bool {
+        self.kind == SESSION_KIND_OAUTH
+    }
+}
+
+/// Host-only decoded session secrets for either legacy Matrix or OAuth 2.0.
+#[derive(Debug)]
+pub enum HostSessionSecrets {
+    Matrix(HostMatrixSessionSecrets),
+    OAuth(HostOAuthSessionSecrets),
+}
+
+/// Host-only decoded OAuth 2.0 session secrets. Tokens must never reach IPC/logs.
+///
+/// Debug redacts token fields. Drop zeroizes token strings best-effort.
+pub struct HostOAuthSessionSecrets {
+    pub user_id: String,
+    pub device_id: String,
+    pub homeserver_url: String,
+    pub client_id: String,
+    pub access_token: String,
+    pub refresh_token: Option<String>,
+}
+
+impl HostOAuthSessionSecrets {
+    pub fn has_refresh_token(&self) -> bool {
+        self.refresh_token.as_ref().is_some_and(|t| !t.is_empty())
+    }
+}
+
+impl fmt::Debug for HostOAuthSessionSecrets {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("HostOAuthSessionSecrets")
+            .field("user_id", &self.user_id)
+            .field("device_id", &self.device_id)
+            .field("homeserver_url", &self.homeserver_url)
+            .field("client_id", &"[REDACTED]")
+            .field("access_token", &"[REDACTED]")
+            .field(
+                "refresh_token",
+                &self.refresh_token.as_ref().map(|_| "[REDACTED]"),
+            )
+            .finish()
+    }
+}
+
+impl Drop for HostOAuthSessionSecrets {
+    fn drop(&mut self) {
+        self.client_id.zeroize();
+        self.access_token.zeroize();
+        if let Some(ref mut rt) = self.refresh_token {
+            rt.zeroize();
+        }
+    }
 }
 
 /// Host-only decoded matrix session secrets. Tokens must never reach IPC/logs.
@@ -239,6 +382,8 @@ struct SessionEnvelopeV1 {
     user_id: String,
     device_id: String,
     homeserver_url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    client_id: Option<String>,
     access_token: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     refresh_token: Option<String>,
@@ -246,6 +391,9 @@ struct SessionEnvelopeV1 {
 
 impl Drop for SessionEnvelopeV1 {
     fn drop(&mut self) {
+        if let Some(ref mut cid) = self.client_id {
+            cid.zeroize();
+        }
         self.access_token.zeroize();
         if let Some(ref mut rt) = self.refresh_token {
             rt.zeroize();
@@ -508,6 +656,42 @@ mod unit_tests {
         ));
         let display = err.to_string();
         assert!(!display.contains("syt_"));
+    }
+
+    #[test]
+    fn oauth_envelope_round_trip_and_redaction() {
+        let client_id = "oauth_client_12345";
+        let access = "oat_access_token_secret_abc";
+        let refresh = "ort_refresh_token_secret_xyz";
+        let material = SessionMaterial::from_oauth_tokens(
+            &alice(),
+            "OAUTHDEV1",
+            client_id,
+            access,
+            Some(refresh),
+        )
+        .unwrap();
+        let meta = material.public_meta().unwrap();
+        assert_eq!(meta.kind, SESSION_KIND_OAUTH);
+        assert!(meta.is_oauth());
+        assert_eq!(meta.device_id, "OAUTHDEV1");
+        assert!(meta.has_refresh_token);
+
+        let decoded = material.decode_any_host_secrets().unwrap();
+        let HostSessionSecrets::OAuth(secrets) = decoded else {
+            panic!("expected oauth secrets");
+        };
+        assert_eq!(secrets.client_id, client_id);
+        assert_eq!(secrets.access_token, access);
+        assert_eq!(secrets.refresh_token.as_deref(), Some(refresh));
+        let dbg = format!("{secrets:?}");
+        assert!(!dbg.contains(client_id));
+        assert!(!dbg.contains(access));
+        assert!(!dbg.contains(refresh));
+        assert!(dbg.contains("REDACTED"));
+
+        // Matrix-only decode still rejects OAuth envelopes cleanly.
+        assert!(material.decode_host_secrets().is_err());
     }
 
     #[test]

@@ -20,6 +20,19 @@ struct HomeserverDiscoveryResult: Equatable {
     /// server name delegates through `.well-known/matrix/client`.
     let homeserverBaseURL: URL
     let supportsPasswordLogin: Bool
+    let supportsOAuthLogin: Bool
+
+    init(
+        requestedURL: URL,
+        homeserverBaseURL: URL,
+        supportsPasswordLogin: Bool,
+        supportsOAuthLogin: Bool = false
+    ) {
+        self.requestedURL = requestedURL
+        self.homeserverBaseURL = homeserverBaseURL
+        self.supportsPasswordLogin = supportsPasswordLogin
+        self.supportsOAuthLogin = supportsOAuthLogin
+    }
 }
 
 /// Server-compatibility copy shared by discovery, sign-in and the
@@ -157,7 +170,9 @@ struct CoreHomeserverDiscoveryService: HomeserverDiscovering {
         guard resolved.nativeSlidingSync else {
             throw HomeserverDiscoveryError.slidingSyncUnsupported
         }
-        guard resolved.loginFlows.contains(where: { $0.kind == "password" }) else {
+        let supportsOAuth = resolved.oauth != nil
+        let supportsPassword = resolved.loginFlows.contains(where: { $0.kind == "password" })
+        guard supportsOAuth || supportsPassword else {
             if resolved.loginFlows.contains(where: { $0.matrixType == "m.login.sso" }) {
                 throw HomeserverDiscoveryError.singleSignOnOnly
             }
@@ -167,7 +182,8 @@ struct CoreHomeserverDiscoveryService: HomeserverDiscovering {
         return HomeserverDiscoveryResult(
             requestedURL: requestedURL,
             homeserverBaseURL: homeserverURL,
-            supportsPasswordLogin: true
+            supportsPasswordLogin: supportsPassword,
+            supportsOAuthLogin: supportsOAuth
         )
     }
 }

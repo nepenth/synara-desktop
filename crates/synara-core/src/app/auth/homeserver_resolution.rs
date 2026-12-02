@@ -22,6 +22,18 @@ const RESOLVE_TIMEOUT: Duration = Duration::from_secs(30);
 /// Longest input accepted from a sign-in field.
 const MAX_INPUT_CHARS: usize = 2048;
 
+/// OAuth 2.0 / OIDC authorization server summary discovered via MSC3861
+/// (`/_matrix/client/v1/auth_metadata`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OAuthServerSummary {
+    /// Validated OAuth 2.0 issuer URL.
+    pub issuer: String,
+    /// Optional validated account-management portal URL.
+    pub account_management_uri: Option<String>,
+    /// Whether the server advertises RFC 7591 Dynamic Client Registration.
+    pub supports_dynamic_registration: bool,
+}
+
 /// A homeserver resolved for sign-in. URLs are product-visible locations.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedHomeserver {
@@ -33,6 +45,9 @@ pub struct ResolvedHomeserver {
     pub login_flows: Vec<LoginFlow>,
     /// The SDK would select native simplified sliding sync (MSC4186).
     pub native_sliding_sync: bool,
+    /// Present when the homeserver advertises validated OAuth 2.0 / MAS
+    /// authorization server metadata (MSC3861).
+    pub oauth: Option<OAuthServerSummary>,
 }
 
 /// Resolve a typed server name or homeserver URL with the SDK.
@@ -78,12 +93,29 @@ async fn resolve(input: &str, user_agent: &str) -> Result<ResolvedHomeserver, Au
         &versions_response.unstable_features,
     );
     let spec_versions = versions_response.versions;
-    let login_flows = login_flows(&client).await?;
+    let (oauth_result, login_flows_result) =
+        tokio::join!(probe_oauth_metadata(&client), login_flows(&client));
+    let oauth = oauth_result;
+    let login_flows = match login_flows_result {
+        Ok(flows) => flows,
+        Err(_) if oauth.is_some() => Vec::new(),
+        Err(err) => return Err(err),
+    };
     Ok(ResolvedHomeserver {
         homeserver_url,
         spec_versions,
         login_flows,
         native_sliding_sync,
+        oauth,
+    })
+}
+
+async fn probe_oauth_metadata(client: &Client) -> Option<OAuthServerSummary> {
+    let metadata = client.oauth().server_metadata().await.ok()?;
+    Some(OAuthServerSummary {
+        issuer: metadata.issuer.to_string(),
+        account_management_uri: metadata.account_management_uri.map(|url| url.to_string()),
+        supports_dynamic_registration: metadata.registration_endpoint.is_some(),
     })
 }
 
@@ -270,5 +302,55 @@ mod tests {
                 Err(AuthError::InvalidInput { .. })
             ));
         }
+    }
+
+    #[tokio::test]
+    async fn oauth_only_mas_server_resolves_even_when_legacy_login_is_disabled() {
+        let server = MatrixMockServer::new().await;
+        server.mock_well_known().error404().mount().await;
+        server
+            .mock_versions()
+            .with_simplified_sliding_sync()
+            .ok()
+            .mount()
+            .await;
+        Mock::given(method("GET"))
+            .and(wiremock::matchers::path_regex(
+                r"^/_matrix/client/(v1|unstable/org\.matrix\.msc2965)/auth_metadata$",
+            ))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "issuer": "https://auth.example.org/",
+                "authorization_endpoint": "https://auth.example.org/oauth2/authorize",
+                "token_endpoint": "https://auth.example.org/oauth2/token",
+                "registration_endpoint": "https://auth.example.org/oauth2/registration",
+                "revocation_endpoint": "https://auth.example.org/oauth2/revoke",
+                "account_management_uri": "https://auth.example.org/account/",
+                "response_types_supported": ["code"],
+                "response_modes_supported": ["query", "fragment"],
+                "grant_types_supported": ["authorization_code", "refresh_token"],
+                "code_challenge_methods_supported": ["S256"]
+            })))
+            .mount(server.server())
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/_matrix/client/v3/login"))
+            .respond_with(ResponseTemplate::new(404).set_body_json(serde_json::json!({
+                "errcode": "M_UNRECOGNIZED",
+                "error": "Legacy login is disabled"
+            })))
+            .mount(server.server())
+            .await;
+
+        let resolved = resolve_homeserver(&input_for(&server)).await.unwrap();
+        assert_eq!(resolved.homeserver_url, server.uri());
+        assert!(resolved.native_sliding_sync);
+        assert!(resolved.login_flows.is_empty());
+        let oauth = resolved.oauth.expect("oauth metadata discovered");
+        assert_eq!(oauth.issuer, "https://auth.example.org/");
+        assert_eq!(
+            oauth.account_management_uri.as_deref(),
+            Some("https://auth.example.org/account/")
+        );
+        assert!(oauth.supports_dynamic_registration);
     }
 }

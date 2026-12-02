@@ -295,6 +295,8 @@ pub struct MatrixAuthState {
     /// new session installs. A confirmed Log Out that arrives after that
     /// retirement (the locator is already gone) still wipes this account.
     server_ended_account: std::sync::Mutex<Option<AccountIdentity>>,
+    /// Cancel signal for an in-flight desktop OAuth 2.0 loopback sign-in.
+    oauth_cancel_tx: std::sync::Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
 }
 
 impl std::ops::Deref for MatrixAuthState {
@@ -361,6 +363,30 @@ impl MatrixAuthState {
         if let Ok(mut slot) = self.server_ended_account.lock() {
             *slot = None;
         }
+    }
+
+    pub(crate) fn replace_oauth_cancel_tx(&self, tx: tokio::sync::oneshot::Sender<()>) {
+        if let Ok(mut slot) = self.oauth_cancel_tx.lock() {
+            if let Some(previous) = slot.replace(tx) {
+                let _ = previous.send(());
+            }
+        }
+    }
+
+    pub(crate) fn clear_oauth_cancel_tx(&self) {
+        if let Ok(mut slot) = self.oauth_cancel_tx.lock() {
+            *slot = None;
+        }
+    }
+
+    pub(crate) fn cancel_oauth_login(&self) -> bool {
+        if let Ok(mut slot) = self.oauth_cancel_tx.lock() {
+            if let Some(tx) = slot.take() {
+                let _ = tx.send(());
+                return true;
+            }
+        }
+        false
     }
 
     /// The installed session's generation and account. The session lock is

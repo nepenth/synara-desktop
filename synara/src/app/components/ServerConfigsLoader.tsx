@@ -11,6 +11,7 @@ import { AsyncStatus, useAsyncCallbackValue } from '../hooks/useAsyncCallback';
 import { MediaConfig } from '../hooks/useMediaConfig';
 
 import { getNativeMediaConfig } from '../native/nativeCommands';
+import { getSessionAuthInfoNative } from '../pages/auth/login/oauthLogin';
 export type ServerConfigs = {
   capabilities?: Capabilities;
   mediaConfig?: MediaConfig;
@@ -24,14 +25,23 @@ export function ServerConfigsLoader({ children }: ServerConfigsLoaderProps) {
   const fallbackConfigs = useMemo(() => ({}), []);
 
   const [configsState] = useAsyncCallbackValue<ServerConfigs, unknown>(
-    // Native reports the media upload limit. Server capabilities and OIDC auth
-    // metadata have no native read, so their providers receive empty values.
     useCallback(async () => {
-      const [mediaConfig] = await Promise.allSettled([getNativeMediaConfig()]);
+      const [mediaConfig, authInfo] = await Promise.allSettled([
+        getNativeMediaConfig(),
+        getSessionAuthInfoNative(),
+      ]);
+      const authMetadata: ValidatedAuthMetadata | undefined =
+        authInfo.status === 'fulfilled' &&
+        authInfo.value.authKind === 'oauth' &&
+        authInfo.value.accountManagementUrl
+          ? {
+              account_management_uri: authInfo.value.accountManagementUrl,
+            }
+          : undefined;
       return {
         capabilities: {},
         mediaConfig: mediaConfig.status === 'fulfilled' ? mediaConfig.value : undefined,
-        authMetadata: undefined,
+        authMetadata,
       };
     }, [])
   );

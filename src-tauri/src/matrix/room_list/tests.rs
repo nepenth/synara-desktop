@@ -706,13 +706,13 @@ fn room_list_update_payload_is_generation_and_revision_only() {
 #[test]
 fn every_session_install_path_owns_the_room_list_live_owner() {
     let commands = include_str!("../auth/product_commands.rs");
-    // Login, register, restore and in-place reload all build their session
-    // record through the one shared `into_session`, which owns the room-list
-    // live owner.
+    // Login (password & OAuth), register, restore and in-place reload all build
+    // their session record through the one shared `into_session`, which owns
+    // the room-list live owner.
     let installs = commands.matches("install.publish(managed).await;").count();
     assert_eq!(
-        installs, 4,
-        "login, register, restore and reload install sessions"
+        installs, 5,
+        "password login, oauth login, register, restore and reload install sessions"
     );
     assert_eq!(commands.matches("owners.into_session(").count(), installs);
     assert_eq!(

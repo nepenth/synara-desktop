@@ -364,6 +364,31 @@ private final class NotificationKeychainNseSecretVault: NseSecretVault, @uncheck
         return item as? Data
     }
 
+    /// Persist a rotated OAuth 2.0 session envelope back to the shared Keychain
+    /// while the cross-process refresh lock is held. Refuses any non-session key
+    /// so store encryption keys remain strictly read-only from the extension.
+    func saveRotatedSession(key: String, value: Data) throws {
+        guard key.hasPrefix("matrix-session:") else { throw Self.unavailable }
+        guard let accessGroup else { throw Self.unavailable }
+        let query = baseQuery(key: key, accessGroup: accessGroup)
+        let updateAttributes: [String: Any] = [
+            kSecValueData as String: value,
+        ]
+        let updateStatus = SecItemUpdate(query as CFDictionary, updateAttributes as CFDictionary)
+        if updateStatus == errSecSuccess {
+            return
+        }
+        if updateStatus == errSecItemNotFound {
+            var addQuery = query
+            addQuery[kSecValueData as String] = value
+            addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            let addStatus = SecItemAdd(addQuery as CFDictionary, nil)
+            guard addStatus == errSecSuccess else { throw Self.unavailable }
+            return
+        }
+        throw Self.unavailable
+    }
+
     private func baseQuery(key: String, accessGroup: String) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,

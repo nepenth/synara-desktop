@@ -12,6 +12,7 @@
 
 use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 use tokio_util::sync::CancellationToken;
 
@@ -23,6 +24,7 @@ const VAULT_UNAVAILABLE_DESCRIPTION: &str = "The notification secret store is un
 #[uniffi::export(callback_interface)]
 pub trait NseSecretVault: Send + Sync {
     fn get(&self, key: String) -> Result<Option<Vec<u8>>, NseSecretVaultError>;
+    fn save_rotated_session(&self, key: String, value: Vec<u8>) -> Result<(), NseSecretVaultError>;
 }
 
 #[derive(Debug, uniffi::Error)]
@@ -73,7 +75,7 @@ struct SecretReaderAdapter {
 
 #[derive(uniffi::Object)]
 pub struct NsePreviewRequest {
-    store: SecretReaderAdapter,
+    store: Arc<SecretReaderAdapter>,
     user_id: String,
     homeserver_url: String,
     store_root: String,
@@ -96,6 +98,21 @@ impl synara_core::app::nse_preview::NseSecretReader for SecretReaderAdapter {
                 VAULT_UNAVAILABLE_DESCRIPTION,
             )
         })
+    }
+
+    fn save_rotated_session(
+        &self,
+        key: &str,
+        value: &[u8],
+    ) -> Result<(), synara_core::app::nse_preview::NsePreviewError> {
+        self.inner
+            .save_rotated_session(key.to_owned(), value.to_vec())
+            .map_err(|_| {
+                synara_core::app::nse_preview::NsePreviewError::failed(
+                    VAULT_UNAVAILABLE_CODE,
+                    VAULT_UNAVAILABLE_DESCRIPTION,
+                )
+            })
     }
 }
 
@@ -134,7 +151,7 @@ impl NsePreviewRequest {
     ) -> Self {
         install_nse_ffi_runtime();
         Self {
-            store: SecretReaderAdapter { inner: store },
+            store: Arc::new(SecretReaderAdapter { inner: store }),
             user_id,
             homeserver_url,
             store_root,
@@ -155,9 +172,10 @@ impl NsePreviewRequest {
         }
 
         let cancellation = self.cancellation.clone();
+        let store: Arc<dyn synara_core::app::nse_preview::NseSecretReader> = self.store.clone();
         let result = resolve_with_cancellation(cancellation.clone(), async {
-            let preview = synara_core::app::nse_preview::resolve_event_preview(
-                &self.store,
+            let preview = synara_core::app::nse_preview::resolve_event_preview_shared(
+                store,
                 &self.user_id,
                 &self.homeserver_url,
                 &self.store_root,

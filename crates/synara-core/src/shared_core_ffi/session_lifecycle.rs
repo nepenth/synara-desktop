@@ -100,6 +100,14 @@ pub(super) fn restore_failed(code: &'static str, description: &'static str) -> S
     }
 }
 
+/// Authorization URL and callback scheme for starting an iOS OAuth 2.0 sign-in
+/// via `ASWebAuthenticationSession`.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct OAuthLoginStartDto {
+    pub authorize_url: String,
+    pub callback_scheme: String,
+}
+
 /// Privacy-safe login outcome. Tokens and password never appear here.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct SessionLoginDto {
@@ -1031,6 +1039,7 @@ impl SharedCore {
             rejected_session: Mutex::new(None),
             session_store_root: Mutex::new(None),
             exclude_unverified_devices: std::sync::atomic::AtomicBool::new(false),
+            pending_oauth_login: tokio::sync::Mutex::new(None),
         }
     }
 
@@ -1213,6 +1222,15 @@ impl SharedCore {
             persistence.callback_lease(),
         )
         .map_err(|_| restore_failed(RESTORE_FAILED_CODE, RESTORE_FAILED_DESCRIPTION))?;
+        if material.public_meta().is_ok_and(|meta| meta.is_oauth()) {
+            client
+                .oauth()
+                .enable_cross_process_refresh_lock(
+                    config.cross_process_store_lock_holder().to_owned(),
+                )
+                .await
+                .map_err(|_| restore_failed(RESTORE_FAILED_CODE, RESTORE_FAILED_DESCRIPTION))?;
+        }
         let outcome = restore_session_onto_client_with_room_load_settings(
             &client,
             &identity,
@@ -1913,6 +1931,255 @@ impl SharedCore {
         .await
     }
 
+    /// Begin an OAuth 2.0 / MAS Authorization Code + PKCE sign-in for iOS
+    /// (`ASWebAuthenticationSession` with `com.whylandcreative.synara:/oauth/callback`).
+    pub async fn oauth_login_start(
+        &self,
+        homeserver_url: String,
+        store_root: String,
+    ) -> Result<OAuthLoginStartDto, SessionLoginError> {
+        let root = parse_store_root(&store_root).map_err(|_| {
+            login_failed(
+                LOGIN_STORE_ROOT_INVALID_CODE,
+                LOGIN_STORE_ROOT_INVALID_DESCRIPTION,
+            )
+        })?;
+        let redirect_uri = url::Url::parse(crate::app::auth::SYNARA_IOS_OAUTH_REDIRECT_URI)
+            .map_err(|_| login_failed(LOGIN_FAILED_CODE, LOGIN_FAILED_DESCRIPTION))?;
+        let pending = crate::app::auth::start_oauth_login(
+            &homeserver_url,
+            redirect_uri,
+            crate::app::auth::OAuthClientPlatform::IosCustomScheme,
+            &self.user_agent,
+            Some(root),
+            None,
+        )
+        .await
+        .map_err(|error| login_auth_error(&error))?;
+
+        let authorize_url = pending.authorize_url.to_string();
+        let callback_scheme = pending.redirect_uri.scheme().to_owned();
+
+        let previous = {
+            let mut slot = self.pending_oauth_login.lock().await;
+            slot.replace(pending)
+        };
+        if let Some(old) = previous {
+            crate::app::auth::abort_oauth_login(old).await;
+        }
+
+        Ok(OAuthLoginStartDto {
+            authorize_url,
+            callback_scheme,
+        })
+    }
+
+    /// Finish the pending iOS OAuth 2.0 sign-in with the callback URL returned
+    /// by `ASWebAuthenticationSession`, open the encrypted SQLite store, seal
+    /// the OAuth session into Keychain, and install the session.
+    pub async fn oauth_login_finish(
+        &self,
+        callback_url: String,
+        store_root: String,
+    ) -> Result<SessionLoginDto, SessionLoginError> {
+        let root = parse_store_root(&store_root).map_err(|_| {
+            login_failed(
+                LOGIN_STORE_ROOT_INVALID_CODE,
+                LOGIN_STORE_ROOT_INVALID_DESCRIPTION,
+            )
+        })?;
+        let pending = {
+            let mut slot = self.pending_oauth_login.lock().await;
+            slot.take()
+        }
+        .ok_or_else(|| login_failed(LOGIN_FAILED_CODE, LOGIN_FAILED_DESCRIPTION))?;
+
+        let completed = crate::app::auth::finish_oauth_login(pending, &callback_url)
+            .await
+            .map_err(|error| login_auth_error(&error))?;
+
+        let user_id = completed.oauth_session.user.meta.user_id.to_string();
+        let device_id = completed.oauth_session.user.meta.device_id.to_string();
+        let identity = match AccountIdentity::new(&user_id, &completed.homeserver_url) {
+            Ok(id) => id,
+            Err(_) => {
+                completed.cleanup_orphan_session().await;
+                return Err(login_failed(
+                    LOGIN_IDENTITY_INVALID_CODE,
+                    LOGIN_IDENTITY_INVALID_DESCRIPTION,
+                ));
+            }
+        };
+
+        let install = match begin_session_install(&self.lifecycle, &identity).await {
+            Ok(guard) => guard,
+            Err(_) => {
+                completed.cleanup_orphan_session().await;
+                return Err(login_failed(LOGIN_FAILED_CODE, LOGIN_FAILED_DESCRIPTION));
+            }
+        };
+
+        let sign_in_store = match self.inspect_sign_in_account_store(root, &identity).await {
+            Ok(state) => state,
+            Err(err) => {
+                completed.cleanup_orphan_session().await;
+                return Err(err);
+            }
+        };
+        match &sign_in_store {
+            SignInStore::Leftover | SignInStore::ReuseSoftLogout { .. } => {
+                // New OAuth authorization mints a fresh device ID; wipe any
+                // leftover store so the new device starts with clean crypto state.
+                if let Err(err) = self.wipe_leftover_account_store(root, &identity).await {
+                    completed.cleanup_orphan_session().await;
+                    return Err(err);
+                }
+            }
+            SignInStore::Fresh {
+                finished_pending_wipe: true,
+            } => {
+                if self.delete_session_material(&identity).await.is_err() {
+                    completed.cleanup_orphan_session().await;
+                    return Err(login_failed(LOGIN_FAILED_CODE, LOGIN_FAILED_DESCRIPTION));
+                }
+            }
+            SignInStore::Fresh { .. } => {}
+        }
+
+        let store_key = match self.prepare_login_store(root, &identity).await {
+            Ok(key) => key,
+            Err(err) => {
+                completed.cleanup_orphan_session().await;
+                return Err(err);
+            }
+        };
+        let config = match self.client_config(root, &identity, store_key) {
+            Ok(cfg) => cfg,
+            Err(_) => {
+                completed.cleanup_orphan_session().await;
+                return Err(login_failed(LOGIN_FAILED_CODE, LOGIN_FAILED_DESCRIPTION));
+            }
+        };
+        let client = match build_unauthenticated_client(&config).await {
+            Ok(client) => client,
+            Err(error) => {
+                completed.cleanup_orphan_session().await;
+                return Err(login_client_build_error(&error));
+            }
+        };
+        let persistence = SessionPersistenceOwner::new();
+        if install_session_rotation_callbacks(
+            &client,
+            identity.clone(),
+            Arc::clone(&self.secret_store),
+            persistence.callback_lease(),
+        )
+        .is_err()
+        {
+            completed.cleanup_orphan_session().await;
+            return Err(login_failed(LOGIN_FAILED_CODE, LOGIN_FAILED_DESCRIPTION));
+        }
+        if client
+            .oauth()
+            .enable_cross_process_refresh_lock(config.cross_process_store_lock_holder().to_owned())
+            .await
+            .is_err()
+        {
+            completed.cleanup_orphan_session().await;
+            return Err(login_failed(LOGIN_FAILED_CODE, LOGIN_FAILED_DESCRIPTION));
+        }
+        if client
+            .oauth()
+            .restore_session(completed.oauth_session.clone(), RoomLoadSettings::default())
+            .await
+            .is_err()
+        {
+            completed.cleanup_orphan_session().await;
+            return Err(login_failed(LOGIN_FAILED_CODE, LOGIN_FAILED_DESCRIPTION));
+        }
+        if let Err(err) = require_native_sliding_sync(&client)
+            .await
+            .map_err(login_sliding_sync_error)
+        {
+            completed.cleanup_orphan_session().await;
+            return Err(err);
+        }
+
+        let vault = SecretStoreSessionVault {
+            store: Arc::clone(&self.secret_store),
+        };
+        let login = match self
+            .persist_open_and_retain(client, persistence, &identity, &vault, install, device_id)
+            .await
+        {
+            Ok(login) => login,
+            Err(err) => {
+                completed.cleanup_orphan_session().await;
+                return Err(err);
+            }
+        };
+        completed.finish_handoff();
+
+        if let Ok(paths) = crate::app::store::StorePaths::derive(root, &identity) {
+            let _ = crate::app::lifecycle::clear_session_end_record(&paths);
+        }
+        self.remember_session_store_root(root);
+
+        Ok(SessionLoginDto {
+            replaced_leftover_store: sign_in_store.replaces_leftover_store(),
+            ..login
+        })
+    }
+
+    /// Cancel any in-flight iOS OAuth 2.0 sign-in attempt.
+    pub async fn oauth_login_cancel(&self) {
+        let pending = {
+            let mut slot = self.pending_oauth_login.lock().await;
+            slot.take()
+        };
+        if let Some(pending) = pending {
+            crate::app::auth::abort_oauth_login(pending).await;
+        }
+    }
+
+    /// Whether the active retained session authenticated via OAuth 2.0 / MAS.
+    pub async fn session_is_oauth(&self) -> bool {
+        let Ok(client) = self.retained_client().await else {
+            return false;
+        };
+        matches!(
+            client.session(),
+            Some(matrix_sdk::authentication::AuthSession::OAuth(_))
+        )
+    }
+
+    /// Resolve a validated HTTPS account-management portal URL for an active
+    /// OAuth 2.0 / MAS session (`action`: `"profile"`, `"devices"`,
+    /// `"device_view"`, `"device_delete"`, `"deactivate"`, or `None`).
+    pub async fn account_management_url(
+        &self,
+        action: Option<String>,
+        device_id: Option<String>,
+    ) -> Option<String> {
+        let client = self.retained_client().await.ok()?;
+        let parsed_action = match action.as_deref() {
+            None => None,
+            Some("profile") => Some(crate::app::auth::OAuthAccountManagementAction::Profile),
+            Some("devices") => Some(crate::app::auth::OAuthAccountManagementAction::DevicesList),
+            Some("device_view") => device_id
+                .filter(|id| !id.trim().is_empty())
+                .map(crate::app::auth::OAuthAccountManagementAction::DeviceView),
+            Some("device_delete") => device_id
+                .filter(|id| !id.trim().is_empty())
+                .map(crate::app::auth::OAuthAccountManagementAction::DeviceDelete),
+            Some("deactivate") => {
+                Some(crate::app::auth::OAuthAccountManagementAction::AccountDeactivate)
+            }
+            Some(_) => None,
+        };
+        crate::app::auth::account_management_url_for_client(&client, parsed_action).await
+    }
+
     /// Attach the desktop owner set on the retained Client. No Core.command.
     ///
     /// Builds owners with a queued timeline view-delta sink (P4-S14).
@@ -2329,6 +2596,15 @@ impl SharedCore {
             persistence.callback_lease(),
         )
         .map_err(|_| restore_failed(RESTORE_FAILED_CODE, RESTORE_FAILED_DESCRIPTION))?;
+        if material.public_meta().is_ok_and(|meta| meta.is_oauth()) {
+            client
+                .oauth()
+                .enable_cross_process_refresh_lock(
+                    config.cross_process_store_lock_holder().to_owned(),
+                )
+                .await
+                .map_err(|_| restore_failed(RESTORE_FAILED_CODE, RESTORE_FAILED_DESCRIPTION))?;
+        }
         let outcome = restore_session_onto_client(&client, &identity, &material)
             .await
             .map_err(|_| restore_failed(RESTORE_FAILED_CODE, RESTORE_FAILED_DESCRIPTION))?;
@@ -2557,10 +2833,10 @@ impl SharedCore {
         Ok(matches!(
             tokio::time::timeout(
                 std::time::Duration::from_secs(5),
-                client.matrix_auth().logout()
+                crate::app::auth::logout_sdk_client(&client)
             )
             .await,
-            Ok(Ok(_))
+            Ok(Ok(()))
         ))
     }
 

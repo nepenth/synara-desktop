@@ -100,7 +100,9 @@ struct HomeserverSelectionView: View {
                     environment.router.route(
                         to: .login(
                             homeserverURL: result.homeserverBaseURL.absoluteString,
-                            requestedAddress: result.requestedURL.absoluteString
+                            requestedAddress: result.requestedURL.absoluteString,
+                            supportsOAuth: result.supportsOAuthLogin,
+                            supportsPassword: result.supportsPasswordLogin
                         )
                     )
                 }

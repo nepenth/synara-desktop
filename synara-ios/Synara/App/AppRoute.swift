@@ -3,7 +3,12 @@ import Foundation
 enum AppRoute: Hashable {
     /// `homeserverURL` is the resolved client-API URL; `requestedAddress` is
     /// what the user typed, shown on the sign-in screen.
-    case login(homeserverURL: String, requestedAddress: String? = nil)
+    case login(
+        homeserverURL: String,
+        requestedAddress: String? = nil,
+        supportsOAuth: Bool = false,
+        supportsPassword: Bool = true
+    )
     case room(id: String, eventID: String? = nil, title: String? = nil)
     case thread(
         roomID: String,

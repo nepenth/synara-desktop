@@ -20,12 +20,20 @@ export type LoginFlowsDto = {
   flows: LoginFlowDto[];
 };
 
-/** Response of `matrix_resolve_homeserver` (SDK-backed well-known + /versions + /login). */
+/** OAuth 2.0 / MAS authorization server summary discovered via MSC3861. */
+export type OAuthServerSummaryDto = {
+  issuer: string;
+  accountManagementUri?: string | null;
+  supportsDynamicRegistration: boolean;
+};
+
+/** Response of `matrix_resolve_homeserver` (SDK-backed well-known + /versions + /login + OAuth). */
 export type ResolvedHomeserverDto = {
   homeserverUrl: string;
   specVersions: string[];
   loginFlows: LoginFlowsDto;
   nativeSlidingSync: boolean;
+  oauth?: OAuthServerSummaryDto | null;
 };
 
 export type NativeLoginFlowsCommandError = {

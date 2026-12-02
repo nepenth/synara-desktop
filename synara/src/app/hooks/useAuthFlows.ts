@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { LoginFlowsDto } from '../pages/auth/login/nativeLoginFlows';
+import type { LoginFlowsDto, OAuthServerSummaryDto } from '../pages/auth/login/nativeLoginFlows';
 import type { UIAAuthData } from '../utils/matrix-uia';
 
 export enum RegisterFlowStatus {
@@ -26,6 +26,7 @@ export type RegisterFlowsResponse =
 export type AuthFlows = {
   loginFlows: LoginFlowsDto;
   registerFlows: RegisterFlowsResponse;
+  oauth?: OAuthServerSummaryDto | null;
 };
 
 const AuthFlowsContext = createContext<AuthFlows | null>(null);

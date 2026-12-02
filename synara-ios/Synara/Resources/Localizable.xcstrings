@@ -971,6 +971,9 @@
     "Both devices accepted the comparison. Secure codes will appear when the key exchange completes." : {
 
     },
+    "Browser sign-in" : {
+
+    },
     "Build" : {
 
     },
@@ -1223,6 +1226,9 @@
 
     },
     "Continue" : {
+
+    },
+    "Continue in browser" : {
 
     },
     "Controls" : {
@@ -2044,6 +2050,9 @@
     "Makes spoiler text available for selection" : {
 
     },
+    "Manage account in browser" : {
+
+    },
     "Mark Active" : {
 
     },
@@ -2462,6 +2471,9 @@
 
     },
     "Opens the thread." : {
+
+    },
+    "Opens your homeserver's sign-in page securely, then returns to Synara." : {
 
     },
     "Other…" : {

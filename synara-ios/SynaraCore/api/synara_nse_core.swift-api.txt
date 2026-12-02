@@ -16,6 +16,7 @@ public protocol NsePreviewRequestProtocol: AnyObject, Sendable
   func resolve() async throws -> NsePreviewDto
 public protocol NseSecretVault: AnyObject, Sendable
   func get(key: String) throws -> Data?
+  func saveRotatedSession(key: String, value: Data) throws
 public struct NsePreviewDto: Equatable, Hashable
   public var eventType: String
   public var senderId: String?

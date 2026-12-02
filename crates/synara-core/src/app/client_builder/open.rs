@@ -99,6 +99,42 @@ pub async fn build_discovery_client(
         .map_err(map_build_error)
 }
 
+/// Build a memory-only, unauthenticated client for the OAuth 2.0 Authorization
+/// Code exchange (MSC3861) before the canonical `user_id` is known.
+///
+/// Auto cross-signing and auto backup download stay disabled so the ephemeral
+/// client never uploads keys or runs background backup requests before handoff
+/// to the persistent account store.
+#[cfg(feature = "full-app")]
+pub async fn build_oauth_ephemeral_client(
+    homeserver_url: &str,
+    user_agent: &str,
+    timeouts: TimeoutPolicy,
+) -> Result<Client, ClientBuilderError> {
+    timeouts.validate()?;
+    #[cfg(feature = "x509-identity")]
+    crate::app::x509::ensure_aws_lc_rustls_provider();
+    let encryption_settings = EncryptionSettings {
+        auto_enable_cross_signing: false,
+        auto_enable_backups: false,
+        backup_download_strategy: BackupDownloadStrategy::Manual,
+    };
+    Client::builder()
+        .homeserver_url(homeserver_url)
+        .request_config(
+            RequestConfig::new()
+                .timeout(timeouts.request_timeout)
+                .retry_limit(timeouts.retry_limit),
+        )
+        .user_agent(user_agent)
+        .with_encryption_settings(encryption_settings)
+        .store_config(StoreConfig::new(CrossProcessLockConfig::SingleProcess))
+        .respect_login_well_known(false)
+        .build()
+        .await
+        .map_err(map_build_error)
+}
+
 /// Build a memory-only, unauthenticated client for one pre-session auth
 /// probe (`get_login_types`, the empty `register` UIA probe) against a
 /// homeserver URL used as given: no well-known lookup and no `/versions`

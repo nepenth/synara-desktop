@@ -57,8 +57,8 @@ test('V-AUTH.2: desktop product has no TokenLogin surface or loginToken route', 
   assert.doesNotMatch(loginProd, /\.login_token\(/);
 });
 
-test('V-AUTH.2: password-only login message is the only non-password product fallback', () => {
+test('V-AUTH.2: unsupported-login fallback stays free of legacy token/SSO login', () => {
   const loginTsx = readFileSync(path.join(loginDir, 'Login.tsx'), 'utf8');
-  assert.match(loginTsx, /Password based login method not found/);
+  assert.match(loginTsx, /Neither OAuth nor password based login method was found/);
   assert.doesNotMatch(loginTsx, /token login|Token login|SSO/i);
 });

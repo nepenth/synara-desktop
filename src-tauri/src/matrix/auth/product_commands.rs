@@ -1,9 +1,13 @@
 use super::*;
 use crate::matrix::user_profile::NativeOwnProfileOwner;
 use synara_core::app::auth::{
-    require_native_sliding_sync, LOGIN_SLIDING_SYNC_UNSUPPORTED_DIAGNOSTIC_ID,
+    abort_oauth_login, account_management_url_for_client, finish_oauth_login, logout_sdk_client,
+    require_native_sliding_sync, start_oauth_login, DesktopOAuthLoopback,
+    OAuthAccountManagementAction, OAuthClientPlatform,
+    LOGIN_SLIDING_SYNC_UNSUPPORTED_DIAGNOSTIC_ID, OAUTH_LOGIN_TIMEOUT,
 };
 use synara_core::app::media_cache::NativeMediaRetentionOwner;
+use tauri_plugin_opener::OpenerExt;
 
 /// V-AUTH.3 desktop compatibility re-exports for the shared command response.
 pub use synara_core::app::auth::MatrixLoginFlowsResponse;
@@ -325,6 +329,367 @@ pub struct MatrixPasswordLoginOutcome {
     #[serde(flatten)]
     pub identity: MatrixLoginIdentity,
     pub replaced_leftover_store: bool,
+}
+
+/// Auth-kind summary for the currently active desktop session.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MatrixSessionAuthInfo {
+    /// `"oauth"`, `"matrix"`, or `"none"`.
+    pub auth_kind: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account_management_url: Option<String>,
+}
+
+/// OAuth 2.0 / OIDC / MAS Authorization Code + PKCE sign-in via an ephemeral
+/// RFC 8252 §7.3 loopback callback (`127.0.0.1:<port>/oauth/callback`) and the
+/// OS system browser. Authorization codes and tokens stay host-side in Rust.
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub async fn matrix_login_oauth(
+    app: AppHandle,
+    state: State<'_, MatrixAuthState>,
+    core: State<'_, Arc<synara_core::Core>>,
+    homeserver_url: String,
+    indexed_message_search: Option<bool>,
+    exclude_unverified_devices: Option<bool>,
+) -> Result<MatrixPasswordLoginOutcome, MatrixAuthCommandError> {
+    if let Some(exclude) = exclude_unverified_devices {
+        synara_core::app::client_builder::set_exclude_unverified_devices_setting_enabled(exclude);
+    }
+    if state.active_session_binding().await.is_some() {
+        return Err(MatrixAuthCommandError::new(
+            "InvalidRequest",
+            "A native Matrix session is already logged in.",
+            "d0.1-session-already-active",
+        ));
+    }
+
+    let homeserver_url = normalize_homeserver_url(&homeserver_url)
+        .map_err(map_auth_error)?
+        .into_string();
+    let app_data_root = app_data_root(&app)?;
+    let loopback = DesktopOAuthLoopback::bind().await.map_err(map_auth_error)?;
+    let redirect_uri = loopback.redirect_uri();
+
+    let pending = start_oauth_login(
+        &homeserver_url,
+        redirect_uri,
+        OAuthClientPlatform::DesktopLoopback,
+        &crate::matrix::client_builder::desktop_user_agent(),
+        Some(&app_data_root),
+        None,
+    )
+    .await
+    .map_err(map_auth_error)?;
+
+    let (cancel_tx, cancel_rx) = tokio::sync::oneshot::channel();
+    state.replace_oauth_cancel_tx(cancel_tx);
+
+    if app
+        .opener()
+        .open_url(pending.authorize_url.as_str(), None::<&str>)
+        .is_err()
+    {
+        state.clear_oauth_cancel_tx();
+        abort_oauth_login(pending).await;
+        return Err(MatrixAuthCommandError::new(
+            "Unknown",
+            "Could not open your web browser to complete sign-in.",
+            "oauth-browser-open-failed",
+        ));
+    }
+
+    let expected_state = pending.state.secret().clone();
+    let callback_result = loopback
+        .wait_for_callback(&expected_state, cancel_rx, OAUTH_LOGIN_TIMEOUT)
+        .await;
+    state.clear_oauth_cancel_tx();
+
+    let callback_url = match callback_result {
+        Ok(url) => url,
+        Err(err) => {
+            abort_oauth_login(pending).await;
+            return Err(map_auth_error(err));
+        }
+    };
+
+    let completed = finish_oauth_login(pending, callback_url.as_str())
+        .await
+        .map_err(map_auth_error)?;
+
+    let user_id = completed.oauth_session.user.meta.user_id.to_string();
+    let device_id = completed.oauth_session.user.meta.device_id.to_string();
+    let live_identity = match AccountIdentity::new(&user_id, &completed.homeserver_url) {
+        Ok(id) => id,
+        Err(_) => {
+            completed.cleanup_orphan_session().await;
+            return Err(MatrixAuthCommandError::invalid_input(
+                "oauth-invalid-user-identity",
+            ));
+        }
+    };
+
+    let mut install = state.begin_install().await;
+    settle_pending_logout_cleanup_for_install(&app, &install);
+    if install.current().is_some() {
+        completed.cleanup_orphan_session().await;
+        return Err(MatrixAuthCommandError::new(
+            "InvalidRequest",
+            "A native Matrix session is already logged in.",
+            "d0.1-session-already-active",
+        ));
+    }
+    state.clear_store_recovery().await;
+
+    let sign_in_store =
+        match inspect_sign_in_store(&app_data_root, &live_identity, &KeyringStoreKeyVault::new())
+            .await
+        {
+            Ok(sign_in_store) => sign_in_store,
+            Err(error) => {
+                completed.cleanup_orphan_session().await;
+                let error = map_auth_error(error);
+                if is_recoverable_store_login_diagnostic(&error.diagnostic_id) {
+                    state.arm_store_recovery(live_identity.clone()).await;
+                }
+                return Err(error);
+            }
+        };
+    match &sign_in_store {
+        SignInStore::Leftover | SignInStore::ReuseSoftLogout { .. } => {
+            let _ = synara_core::app::lifecycle::clear_session_material(
+                &KeyringSessionMaterialVault::new(),
+                &live_identity,
+            );
+            if let Err(error) =
+                wipe_leftover_store(&app_data_root, &live_identity, &KeyringStoreKeyVault::new())
+            {
+                completed.cleanup_orphan_session().await;
+                let error = map_auth_error(error);
+                if is_recoverable_store_login_diagnostic(&error.diagnostic_id) {
+                    state.arm_store_recovery(live_identity.clone()).await;
+                }
+                return Err(error);
+            }
+        }
+        SignInStore::Fresh {
+            finished_pending_wipe: true,
+        } => {
+            let _ = synara_core::app::lifecycle::clear_session_material(
+                &KeyringSessionMaterialVault::new(),
+                &live_identity,
+            );
+        }
+        SignInStore::Fresh { .. } => {}
+    }
+
+    let indexed_message_search = indexed_message_search.unwrap_or(true);
+    let (client, session_persistence) = match build_client(
+        &app_data_root,
+        live_identity.clone(),
+        indexed_message_search,
+    )
+    .await
+    {
+        Ok(pair) => pair,
+        Err(error) => {
+            completed.cleanup_orphan_session().await;
+            if is_recoverable_store_login_diagnostic(&error.diagnostic_id) {
+                state.arm_store_recovery(live_identity.clone()).await;
+            }
+            return Err(error);
+        }
+    };
+
+    if client
+        .oauth()
+        .restore_session(
+            completed.oauth_session.clone(),
+            matrix_sdk::store::RoomLoadSettings::default(),
+        )
+        .await
+        .is_err()
+    {
+        completed.cleanup_orphan_session().await;
+        return Err(MatrixAuthCommandError::unavailable(
+            "oauth-persistent-restore-failed",
+        ));
+    }
+
+    if let Err(err) = require_native_sliding_sync(&client)
+        .await
+        .map_err(map_auth_error)
+    {
+        completed.cleanup_orphan_session().await;
+        return Err(err);
+    }
+
+    let identity = MatrixLoginIdentity {
+        user_id: live_identity.user_id().to_owned(),
+        device_id,
+        homeserver_url: live_identity.homeserver_url().to_owned(),
+    };
+    let mut partial = SessionPreparationRollback::new(
+        &client,
+        &session_persistence,
+        identity.clone(),
+        SessionInstallOrigin::NewAuthentication,
+    );
+    let preparation = async {
+        ensure_crypto_ready(&client).await?;
+        let session_generation = state.next_generation();
+        let owners = start_desktop_owners(
+            &client,
+            &app,
+            session_generation,
+            indexed_message_search,
+            &mut partial,
+        )
+        .await?;
+        persist_with_client_lease(
+            session_persistence.lease(),
+            || ensure_logout_retry_locator(&app_data_root, &identity),
+            || {
+                persist_session_after_login(
+                    &client,
+                    &live_identity,
+                    &KeyringSessionMaterialVault::new(),
+                )
+                .map(|_| ())
+                .map_err(|_| MatrixAuthCommandError::unavailable("d0.1-session-persist-failed"))
+            },
+            || Ok(()),
+        )?;
+        crate::desktop_secret_store::clear_legacy_renderer_session_credentials();
+
+        let (managed, notification_decisions) = owners.into_session(
+            client,
+            session_persistence,
+            identity.clone(),
+            session_generation,
+            &app,
+        );
+        install.publish(managed).await;
+        Ok(notification_decisions)
+    }
+    .await;
+    let notification_decisions = finish_session_preparation(preparation, || {
+        partial.rollback(core.inner().as_ref(), &app_data_root)
+    })
+    .await;
+    let notification_decisions = match notification_decisions {
+        Ok(decisions) => decisions,
+        Err(err) => {
+            completed.finish_handoff();
+            return Err(err);
+        }
+    };
+    let wiring = wire_desktop_session(
+        core.inner().as_ref(),
+        install.current().expect("session installed above"),
+        notification_decisions,
+    )
+    .await;
+    if let Err(err) = finish_session_wiring(wiring, || {
+        rollback_session_install(
+            core.inner().as_ref(),
+            install.slot_mut(),
+            &app_data_root,
+            SessionInstallOrigin::NewAuthentication,
+        )
+    })
+    .await
+    {
+        completed.finish_handoff();
+        return Err(err);
+    }
+    completed.finish_handoff();
+    drop(install);
+    state.forget_server_ended_account();
+    if let Ok(paths) = StorePaths::derive(&app_data_root, &live_identity) {
+        let _ = synara_core::app::lifecycle::clear_session_end_record(&paths);
+    }
+
+    Ok(MatrixPasswordLoginOutcome {
+        identity,
+        replaced_leftover_store: sign_in_store.replaces_leftover_store(),
+    })
+}
+
+/// Cancel an in-flight desktop OAuth 2.0 loopback sign-in attempt.
+#[tauri::command]
+pub async fn matrix_oauth_login_cancel(
+    state: State<'_, MatrixAuthState>,
+) -> Result<bool, MatrixAuthCommandError> {
+    Ok(state.cancel_oauth_login())
+}
+
+/// Report whether the active desktop session uses OAuth 2.0 / MAS and return
+/// its validated HTTPS account-management URL if advertised.
+#[tauri::command]
+pub async fn matrix_session_auth_info(
+    state: State<'_, MatrixAuthState>,
+) -> Result<MatrixSessionAuthInfo, MatrixAuthCommandError> {
+    let client = {
+        let guard = state.session.lock().await;
+        guard.as_ref().map(|active| active.client.clone())
+    };
+    let Some(client) = client else {
+        return Ok(MatrixSessionAuthInfo {
+            auth_kind: "none",
+            account_management_url: None,
+        });
+    };
+    match client.session() {
+        Some(matrix_sdk::authentication::AuthSession::OAuth(_)) => {
+            let url = account_management_url_for_client(&client, None).await;
+            Ok(MatrixSessionAuthInfo {
+                auth_kind: "oauth",
+                account_management_url: url,
+            })
+        }
+        Some(matrix_sdk::authentication::AuthSession::Matrix(_)) => Ok(MatrixSessionAuthInfo {
+            auth_kind: "matrix",
+            account_management_url: None,
+        }),
+        _ => Ok(MatrixSessionAuthInfo {
+            auth_kind: "none",
+            account_management_url: None,
+        }),
+    }
+}
+
+/// Resolve a validated HTTPS MAS / MSC3861 account-management URL for the
+/// requested action (`profile`, `devices`, `device_view`, `device_delete`,
+/// `deactivate`, or none).
+#[tauri::command]
+pub async fn matrix_account_management_url(
+    state: State<'_, MatrixAuthState>,
+    action: Option<String>,
+    device_id: Option<String>,
+) -> Result<Option<String>, MatrixAuthCommandError> {
+    let client = {
+        let guard = state.session.lock().await;
+        guard.as_ref().map(|active| active.client.clone())
+    };
+    let Some(client) = client else {
+        return Ok(None);
+    };
+    let parsed_action = match action.as_deref() {
+        None => None,
+        Some("profile") => Some(OAuthAccountManagementAction::Profile),
+        Some("devices") => Some(OAuthAccountManagementAction::DevicesList),
+        Some("device_view") => device_id
+            .filter(|id| !id.trim().is_empty())
+            .map(OAuthAccountManagementAction::DeviceView),
+        Some("device_delete") => device_id
+            .filter(|id| !id.trim().is_empty())
+            .map(OAuthAccountManagementAction::DeviceDelete),
+        Some("deactivate") => Some(OAuthAccountManagementAction::AccountDeactivate),
+        Some(_) => None,
+    };
+    Ok(account_management_url_for_client(&client, parsed_action).await)
 }
 
 /// Opaque process-local confirmation returned only after a failed native
@@ -968,7 +1333,7 @@ pub async fn matrix_logout(
                             session::LOGOUT_BACKUP_STEADY_STATE_TIMEOUT,
                         )
                         .await;
-                        client.matrix_auth().logout().await
+                        logout_sdk_client(&client).await
                     }),
                     || async move {
                         join_rules.retire();
@@ -1421,7 +1786,7 @@ impl SessionPreparationRollback {
                 if self.client.session().is_some() {
                     let _ = bounded_remote_logout(
                         VOLUNTARY_REMOTE_LOGOUT_TIMEOUT,
-                        self.client.matrix_auth().logout(),
+                        logout_sdk_client(&self.client),
                     )
                     .await;
                 }
@@ -1521,11 +1886,9 @@ async fn rollback_session_install(
         origin,
         &persistence_lease,
         || async {
-            let _ = bounded_remote_logout(
-                VOLUNTARY_REMOTE_LOGOUT_TIMEOUT,
-                client.matrix_auth().logout(),
-            )
-            .await;
+            let _ =
+                bounded_remote_logout(VOLUNTARY_REMOTE_LOGOUT_TIMEOUT, logout_sdk_client(&client))
+                    .await;
         },
         || async move {
             join_rules.retire();
@@ -3085,8 +3448,9 @@ mod tests {
         let (production, _) = include_str!("product_commands.rs")
             .split_once("\n#[cfg(test)]\nmod tests {")
             .expect("auth command test module boundary");
-        let calls = production.matches("matrix_auth().logout()").count();
-        let bounded = production.matches("bounded_remote_logout(\n").count();
+        let calls = production.matches("matrix_auth().logout()").count()
+            + production.matches("logout_sdk_client(").count();
+        let bounded = production.matches("bounded_remote_logout(").count();
         // The voluntary path hands its closure to `finish_taken_session_logout`,
         // which applies `bounded_remote_logout` itself.
         assert_eq!(calls, bounded + 1, "every remote logout must be bounded");
@@ -3100,8 +3464,8 @@ mod tests {
             .find("wait_for_backup_steady_state(")
             .expect("voluntary logout waits for the key backup");
         let logout = voluntary
-            .find("client.matrix_auth().logout().await")
-            .expect("voluntary logout POSTs /logout");
+            .find("logout_sdk_client(&client).await")
+            .expect("voluntary logout revokes the remote session");
         assert!(backup < logout);
         assert!(voluntary.contains("LOGOUT_BACKUP_STEADY_STATE_TIMEOUT"));
         // Core's `finish_taken_session_logout` stops sync before the remote

@@ -50,6 +50,7 @@ export const resolveAuthServer = async (
           loginFlows: resolved.loginFlows,
           // Registration flows are probed natively by the Register page.
           registerFlows: { status: RegisterFlowStatus.InvalidRequest },
+          oauth: resolved.oauth ?? null,
         },
       },
     };

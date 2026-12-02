@@ -681,6 +681,8 @@ pub struct SharedCore {
     /// Default false (`AllDevices`) so unverified bots and small accounts keep
     /// decrypting messages unless the user opts in.
     exclude_unverified_devices: std::sync::atomic::AtomicBool,
+    /// In-flight iOS OAuth 2.0 Authorization Code login waiting for callback.
+    pending_oauth_login: tokio::sync::Mutex<Option<crate::app::auth::OAuthPendingLogin>>,
 }
 
 /// A generation whose sync reported a rejected session.
