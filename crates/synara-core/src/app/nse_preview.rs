@@ -42,7 +42,7 @@ pub trait NseSecretReader: Send + Sync {
     /// call this method.
     fn save_rotated_session(&self, _key: &str, _value: &[u8]) -> Result<(), NsePreviewError> {
         Err(NsePreviewError::failed(
-            "p4-s11-nse-secret-write-unsupported",
+            "p4-s3b-restore-failed",
             "The notification secret store is read-only.",
         ))
     }
@@ -385,28 +385,26 @@ fn install_nse_oauth_refresh_callbacks(
             Box::new(move |_| {
                 let blob = reload_vault
                     .get(&reload_account)
-                    .map_err(|_| NseSessionCallbackError("nse-oauth-reload-read-failed"))?
-                    .ok_or(NseSessionCallbackError("nse-oauth-reload-material-missing"))?;
+                    .map_err(|_| NseSessionCallbackError("oauth-reload-read-failed"))?
+                    .ok_or(NseSessionCallbackError("oauth-reload-material-missing"))?;
                 let material = SessionMaterial::from_sealed_blob(blob);
                 let tokens = session_tokens_from_material(&reload_identity, &material)
-                    .map_err(|_| NseSessionCallbackError("nse-oauth-reload-decode-failed"))?;
+                    .map_err(|_| NseSessionCallbackError("oauth-reload-decode-failed"))?;
                 Ok(tokens)
             }),
             Box::new(move |client| {
                 // Never write credentials back after a sign-out wipe has begun.
                 if !account_store_is_open_for_extension(&save_root, &save_identity) {
-                    return Err(Box::new(NseSessionCallbackError(
-                        "nse-oauth-save-store-closed",
-                    )));
+                    return Err(Box::new(NseSessionCallbackError("oauth-save-store-closed")));
                 }
                 let session = client
                     .session()
-                    .ok_or(NseSessionCallbackError("nse-oauth-save-no-session"))?;
+                    .ok_or(NseSessionCallbackError("oauth-save-no-session"))?;
                 let material = session_material_from_auth_session(&save_identity, &session)
-                    .map_err(|_| NseSessionCallbackError("nse-oauth-save-encode-failed"))?;
+                    .map_err(|_| NseSessionCallbackError("oauth-save-encode-failed"))?;
                 vault
                     .save_rotated_session(&save_account, material.as_bytes())
-                    .map_err(|_| NseSessionCallbackError("nse-oauth-save-write-failed"))?;
+                    .map_err(|_| NseSessionCallbackError("oauth-save-write-failed"))?;
                 Ok(())
             }),
         )

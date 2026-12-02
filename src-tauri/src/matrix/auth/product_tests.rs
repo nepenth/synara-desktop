@@ -2754,7 +2754,7 @@ fn product_client_persists_rotated_sdk_tokens_in_native_vault_and_logout_is_loca
     for required in [
         "set_session_callbacks",
         "load_session_material",
-        "matrix_session_from_host_secrets",
+        "session_tokens_from_material",
         "persist_session_after_login",
         "lease.save_credentials(",
     ] {

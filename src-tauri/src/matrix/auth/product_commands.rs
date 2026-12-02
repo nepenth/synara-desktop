@@ -3450,7 +3450,7 @@ mod tests {
             .expect("auth command test module boundary");
         let calls = production.matches("matrix_auth().logout()").count()
             + production.matches("logout_sdk_client(").count();
-        let bounded = production.matches("bounded_remote_logout(\n").count();
+        let bounded = production.matches("bounded_remote_logout(").count();
         // The voluntary path hands its closure to `finish_taken_session_logout`,
         // which applies `bounded_remote_logout` itself.
         assert_eq!(calls, bounded + 1, "every remote logout must be bounded");
