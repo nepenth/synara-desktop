@@ -1,0 +1,30 @@
+{
+  "version": "3.8.1",
+  "headline": "Cleaner macOS top bar and sidebar polish",
+  "items": [
+    {
+      "text": "On macOS, traffic lights sit centered in the top bar and workspace names like Home get their own full-width row without truncating.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "The room list now shares a calmer, unified surface tone with its header and bottom bar next to the message window.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "The bottom navigation bar matches the height of the single-line message composer.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "Coordinated release aligned with Synara Desktop 3.8.1, carrying forward OAuth sign-in and strict encryption controls.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}
