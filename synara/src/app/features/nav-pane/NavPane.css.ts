@@ -274,7 +274,7 @@ export const Bar = style([
     // Matches the 64px footer band on the right (52px single-line composer +
     // 12px bottom strip) when the formatting toolbar is hidden.
     minHeight: toRem(64),
-    padding: `${toRem(7)} ${config.space.S200} ${config.space.S300}`,
+    padding: `${toRem(11)} ${config.space.S200} ${config.space.S200}`,
     borderTop: `${config.borderWidth.B300} solid ${color.Surface.ContainerLine}`,
     backgroundColor: color.Surface.Container,
   },
