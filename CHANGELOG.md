@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## [3.9.1] - 2026-12-04
+
+- Bottom bar (desktop): the 44px items are centred in the 64px bar (`padding: 9px S200 10px`) instead of on the composer's text line (3px above, 16px beneath in 3.9.0).
+
 ## [3.9.0] - 2026-12-04
 
 - Account menu (desktop): the bottom-bar avatar opens a popover (`AccountMenu`, `role="dialog"`) with identity, MSC4426 status, presence (Online / Away / Appear offline) and Settings, and carries a presence dot; Settings > Account shares the same `ownPresence` store. With a session to verify the avatar still opens Settings there, and the popover is on right-click and Shift+F10.

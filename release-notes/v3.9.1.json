@@ -1,0 +1,18 @@
+{
+  "version": "3.9.1",
+  "headline": "Bottom bar buttons centered",
+  "items": [
+    {
+      "text": "The Home, Activity, Approvals and account buttons at the bottom left now sit centered in their bar instead of too close to its top edge.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "No changes on iPhone and iPad in this update.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

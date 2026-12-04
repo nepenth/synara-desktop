@@ -273,10 +273,11 @@ export const Bar = style([
     gap: config.space.S100,
     // Matches the 64px footer band on the right (52px single-line composer +
     // 12px bottom strip) when the formatting toolbar is hidden. The 44px items
-    // share the composer's centre line, 26px below the band's top edge: 1px
-    // border + 3px, then 16px beneath them.
+    // are centred in the band itself: 1px border + 9px above, 10px beneath.
+    // Lined up with the composer's text instead (3px above, 16px beneath) they
+    // read as pushed against the top edge.
     minHeight: toRem(64),
-    padding: `${toRem(3)} ${config.space.S200} ${toRem(16)}`,
+    padding: `${toRem(9)} ${config.space.S200} ${toRem(10)}`,
     borderTop: `${config.borderWidth.B300} solid ${color.Surface.ContainerLine}`,
     backgroundColor: color.Surface.Container,
   },
