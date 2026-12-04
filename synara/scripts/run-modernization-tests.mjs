@@ -122,6 +122,8 @@ const tests = [
   'src/app/features/matrix-dto/__tests__/matrixDto.test.ts',
   'src/app/features/matrix-presence/__tests__/nativePresence.test.ts',
   'src/app/features/matrix-presence/__tests__/nativeUserStatus.test.ts',
+  'src/app/features/matrix-presence/__tests__/ownPresence.test.ts',
+  'src/app/features/room/__tests__/roomHeaderTools.test.ts',
   'src/app/features/matrix-rtc/__tests__/nativeRtcTransports.test.ts',
   'src/app/pages/client/explore/__tests__/nativeRoomDirectoryOwner.test.ts',
   'src/app/pages/client/explore/__tests__/roomDirectorySourceGuard.test.ts',

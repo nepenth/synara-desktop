@@ -111,6 +111,13 @@ struct RootShellView: View {
             let signpostID = PerformanceTrace.begin("SignedInSessionStart")
             await SessionCoordinator.startSignedInSession(environment: environment, session: authenticatedSession)
             PerformanceTrace.end("SignedInSessionStart", id: signpostID)
+            // A new session is Online on the homeserver; put back Away or
+            // Appear offline if that was chosen (Settings > Account).
+            if let presence = OwnPresencePreference.stored(userID: authenticatedSession.userID) {
+                Task {
+                    _ = await environment.matrix.setOwnPresence(presence)
+                }
+            }
             // Messages sent before the app was last terminated, not yet
             // accepted by Core, are handed over under their original ids.
             Task {

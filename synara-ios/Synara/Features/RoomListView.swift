@@ -1043,8 +1043,7 @@ struct RoomListView: View {
         guard let presence = RoomListPeerPresence.peerID(for: room).flatMap({ peerPresence[$0] }) else {
             return room.accessibilitySummary
         }
-        let presenceLabel = presence == .online ? String(localized: "Online") : String(localized: "Offline")
-        return [room.accessibilitySummary, presenceLabel].joined(separator: ", ")
+        return [room.accessibilitySummary, presence.label].joined(separator: ", ")
     }
 
     private func isSelectedConversation(_ room: RoomSummary) -> Bool {

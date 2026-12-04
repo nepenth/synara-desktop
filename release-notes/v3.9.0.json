@@ -1,0 +1,31 @@
+{
+  "version": "3.9.0",
+  "headline": "Set your status, and a tidier room header",
+  "items": [
+    {
+      "text": "Click your profile picture to set a status, or to appear Away or offline. Settings is in the same menu.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "Keep the room tools you use in the header: open More options and star them. The rest tuck away as the window narrows.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "Away shows as its own amber dot on direct messages, and Synara remembers Away or Appear offline the next time you open it.",
+      "platforms": [
+        "desktop",
+        "ios"
+      ]
+    },
+    {
+      "text": "On macOS the window buttons sit centered in the top bar, and the bottom bar lines up with the message box.",
+      "platforms": [
+        "desktop"
+      ]
+    }
+  ]
+}

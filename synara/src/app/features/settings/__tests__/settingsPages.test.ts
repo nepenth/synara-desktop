@@ -15,6 +15,7 @@ import { parseSynaraRouteDestination } from '../../../routes/synaraRoutes';
 import {
   APP_SETTINGS_REOPEN_GUARD_MS,
   appSettingsJustClosed,
+  noteAppSettingsPress,
   noteAppSettingsClosed,
 } from '../../../state/appSettings';
 
@@ -72,6 +73,17 @@ test('a close from outside the dialog does not reopen Settings from the same pre
   noteAppSettingsClosed(1000);
   assert.equal(appSettingsJustClosed(1000 + 50), true);
   assert.equal(appSettingsJustClosed(1000 + APP_SETTINGS_REOPEN_GUARD_MS + 1), false);
+});
+
+test('a press that began after Settings closed is not held back', () => {
+  // The press that closes Settings: it began before the close.
+  noteAppSettingsPress(2000);
+  noteAppSettingsClosed(2001);
+  assert.equal(appSettingsJustClosed(2060), true);
+  // Escape closes Settings, then a quick click on the avatar.
+  noteAppSettingsClosed(3000);
+  noteAppSettingsPress(3040);
+  assert.equal(appSettingsJustClosed(3090), false);
 });
 
 test('the GIF search location names the rendered row', () => {

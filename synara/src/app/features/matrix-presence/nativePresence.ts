@@ -438,10 +438,11 @@ export const useNativeUserPresence = (userId: string | undefined): UserPresence 
 
 export const usePresenceLabel = (): Record<Presence, string> =>
   useMemo(
+    // The same words the account menu and Settings use for one's own presence.
     () => ({
-      online: 'Active',
-      unavailable: 'Busy',
-      offline: 'Away',
+      online: 'Online',
+      unavailable: 'Away',
+      offline: 'Offline',
     }),
     []
   );

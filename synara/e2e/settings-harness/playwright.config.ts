@@ -10,6 +10,7 @@ export default defineConfig({
     'settings-layout.spec.ts',
     'settings-screens.spec.ts',
     'settings-entry.spec.ts',
+    'room-header-tools.spec.ts',
     'device-verification-prompt.spec.ts',
     'viewport-matrix.spec.ts',
     'whats-new.spec.ts',

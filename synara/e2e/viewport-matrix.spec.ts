@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { accountAvatar, accountMenu } from './accountMenu';
 import {
   SHORT_VIEWPORT,
   VIEWPORT_HEIGHT,
@@ -176,8 +177,11 @@ test.describe('the smallest window, 380x480', () => {
     await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: 'Back' }).click();
-    // The avatar opens Settings: the page list first, with Log out at its foot.
-    await page.getByTestId('nav-bar-account').click();
+    // The avatar's menu fits, and opens Settings: the page list first, with
+    // Log out at its foot.
+    await accountAvatar(page).click();
+    await expectInsideViewport(accountMenu(page));
+    await accountMenu(page).getByRole('button', { name: 'Settings' }).click();
     await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
     await expectInsideViewport(page.getByRole('button', { name: 'Log out' }));
     await expectInsideViewport(page.getByRole('button', { name: 'Close' }).first());

@@ -418,18 +418,40 @@ impl NativePresenceOwner {
         status_msg: Option<String>,
     ) -> Result<NativePresenceWriteResult, &'static str> {
         self.ensure_live()?;
-        let _user_id = self
+        let user_id = self
             .shared
             .client
             .user_id()
-            .ok_or("v-presence-user-owner-missing")?;
+            .ok_or("v-presence-user-owner-missing")?
+            .to_string();
         let presence = parse_presence_write_state(state)?;
+        let written_state = match presence {
+            RumaPresenceState::Online => PresenceState::Online,
+            RumaPresenceState::Unavailable => PresenceState::Unavailable,
+            _ => PresenceState::Offline,
+        };
         let status_msg = parse_presence_write_status_msg(status_msg)?;
         self.shared
             .client
-            .set_presence(presence, status_msg, true)
+            .set_presence(presence, status_msg.clone(), true)
             .await
             .map_err(|_| "v-presence-set-sdk-failed")?;
+        // Snapshots reuse a server read for `PRESENCE_FETCH_TTL`. Store what
+        // was just written, so a snapshot or a subscriber of the own user
+        // never sees the state from before the write.
+        self.shared
+            .publish(
+                &user_id,
+                Ok(PresenceSnapshot {
+                    user_id: user_id.clone(),
+                    state: written_state,
+                    currently_active: written_state == PresenceState::Online,
+                    last_active_ts: Some(unix_now_ms()),
+                    status_msg,
+                }),
+                false,
+            )
+            .await;
         Ok(NativePresenceWriteResult {
             status: crate::dto::WriteAck::Ok,
         })
@@ -786,6 +808,68 @@ mod fetch_tests {
             NativePresenceSnapshotResult::Unknown { .. }
         ));
         assert_eq!(presence_requests(&server, "dave").await, 1);
+    }
+
+    #[tokio::test]
+    async fn a_presence_write_is_what_the_next_snapshot_says() {
+        let server = MatrixMockServer::new().await;
+        let client = server.client_builder().build().await;
+        let own = client.user_id().expect("logged in").to_string();
+        // The server read made before the write: online.
+        Mock::given(method("GET"))
+            .and(path_regex(r"/_matrix/client/v3/presence/.+/status$"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "presence": "online",
+                "currently_active": true
+            })))
+            .mount(server.server())
+            .await;
+        Mock::given(method("PUT"))
+            .and(path_regex(r"/_matrix/client/v3/presence/.+/status$"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
+            .mount(server.server())
+            .await;
+        let updates = Arc::new(std::sync::Mutex::new(Vec::<NativePresenceUpdate>::new()));
+        let sink = Arc::clone(&updates);
+        let owner = NativePresenceOwner::start(
+            &client,
+            Arc::new(move |update| sink.lock().unwrap().push(update)),
+            5,
+        )
+        .unwrap();
+
+        assert!(matches!(
+            owner.snapshot(&own).await.unwrap(),
+            NativePresenceSnapshotResult::Ready { ref snapshot, .. }
+                if snapshot.state == NativePresenceState::Online
+        ));
+        let subscription = owner.subscribe(&own).await.unwrap();
+
+        owner
+            .set("offline", Some("  gone fishing ".to_owned()))
+            .await
+            .unwrap();
+
+        // Within the fetch TTL the snapshot comes from the index, which now
+        // holds the write and not the read from before it.
+        let NativePresenceSnapshotResult::Ready { snapshot, .. } =
+            owner.snapshot(&own).await.unwrap()
+        else {
+            panic!("the written presence is known");
+        };
+        assert_eq!(snapshot.state, NativePresenceState::Offline);
+        assert!(!snapshot.currently_active);
+        assert_eq!(snapshot.status_msg.as_deref(), Some("gone fishing"));
+        // The own user's subscribers hear about it without waiting a minute.
+        let heard = updates.lock().unwrap().iter().any(|update| {
+            update.subscription_id == subscription.subscription_id
+                && matches!(
+                    update.outcome,
+                    NativePresenceUpdateOutcome::Ready { ref snapshot }
+                        if snapshot.state == NativePresenceState::Offline
+                )
+        });
+        assert!(heard, "the subscriber is told about the write");
     }
 
     #[tokio::test]

@@ -63,18 +63,29 @@ struct SynaraRoomGlyphView: View {
 }
 
 /// An 8 pt presence dot at the bottom-right of a direct message's letter
-/// circle: success green online, tertiary offline. A thin ring in the list
+/// circle: success green online, warning orange away, tertiary offline. A thin ring in the list
 /// plane's colour keeps it apart from the circle.
 struct SynaraPresenceDot: View {
     let presence: RoomListPeerPresence
 
     var body: some View {
         Circle()
-            .fill(presence == .online ? SynaraColor.success : SynaraColor.tertiaryText)
+            .fill(fill)
             .frame(width: SynaraMetrics.presenceDot, height: SynaraMetrics.presenceDot)
             .padding(1.5)
             .background(Circle().fill(SynaraColor.secondarySurface))
             .accessibilityHidden(true)
+    }
+
+    private var fill: Color {
+        switch presence {
+        case .online:
+            return SynaraColor.success
+        case .away:
+            return SynaraColor.warning
+        case .offline:
+            return SynaraColor.tertiaryText
+        }
     }
 }
 

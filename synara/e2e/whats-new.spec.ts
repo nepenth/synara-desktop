@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { openSettingsFromAvatar } from './accountMenu';
 import {
   SHORT_VIEWPORT,
   VIEWPORT_HEIGHT,
@@ -144,8 +145,7 @@ test('the card waits for the verification prompt and hides behind Settings', asy
   await prompt.getByRole('button', { name: 'Later', exact: true }).click();
   await expect(card(page)).toBeVisible();
 
-  await page.getByTestId('nav-bar-account').click();
-  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
+  await openSettingsFromAvatar(page);
   await expect(card(page)).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Settings' })).toHaveCount(0);

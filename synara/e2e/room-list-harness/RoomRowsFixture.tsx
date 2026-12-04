@@ -4,7 +4,7 @@
 // list's sections in order Favorites, Rooms, Direct messages) and for wave 3:
 // the reading hierarchy, the selected fill, the unread gutter marker, middle
 // truncation of names and the pane title, and DM presence dots fed through
-// the real presence subscription (Alice online, Bob and Dave offline, Carol
+// the real presence subscription (Alice online, Bob offline, Dave away, Carol
 // unknown).
 import React, { useCallback, useState } from 'react';
 import { Provider } from 'jotai';
@@ -98,10 +98,10 @@ const session = {
   homeserver_url: 'https://example.test',
 };
 // Core presence snapshots for the DM peers; anyone else is unknown.
-const presence: Record<string, 'online' | 'offline'> = {
+const presence: Record<string, 'online' | 'unavailable' | 'offline'> = {
   '@alice:example.test': 'online',
   '@bob:example.test': 'offline',
-  '@dave:example.test': 'offline',
+  '@dave:example.test': 'unavailable',
 };
 const invoke = async (command: string, args?: Record<string, unknown>) => {
   if (command === 'matrix_session_snapshot') return session;

@@ -362,6 +362,47 @@ if (query.has('updatePrompt')) {
     },
   });
 }
+// The account's own presence and status: live values the account menu and
+// Settings › Account read and write. `?noPresence`: nothing native to ask.
+const ownAccount: { presence: string; status?: { emoji: string; text: string } } = {
+  presence: 'online',
+};
+if (!query.has('noPresence')) {
+  Object.assign(fixtures, {
+    matrix_presence_snapshot: (args?: Record<string, unknown>) =>
+      args?.userId === identity.userId
+        ? {
+            status: 'ready',
+            sessionGeneration: 1,
+            userId: identity.userId,
+            snapshot: {
+              userId: identity.userId,
+              state: ownAccount.presence,
+              currentlyActive: true,
+            },
+          }
+        : { status: 'unknown', sessionGeneration: 1, userId: args?.userId },
+    matrix_presence_set: (args?: Record<string, unknown>) => {
+      ownAccount.presence = String(args?.state);
+      return { status: 'ok' };
+    },
+    matrix_user_status_snapshot: (args?: Record<string, unknown>) => ({
+      sessionGeneration: 1,
+      userId: args?.userId,
+      ...(args?.userId === identity.userId && ownAccount.status
+        ? { userStatus: ownAccount.status }
+        : {}),
+    }),
+    matrix_user_status_set: (args?: Record<string, unknown>) => {
+      ownAccount.status = { emoji: String(args?.emoji ?? ''), text: String(args?.text ?? '') };
+      return { status: 'ok' };
+    },
+    matrix_user_status_clear: () => {
+      ownAccount.status = undefined;
+      return { status: 'ok' };
+    },
+  });
+}
 const unknown = new Set<string>();
 let callbackId = 0;
 Object.assign(window, {

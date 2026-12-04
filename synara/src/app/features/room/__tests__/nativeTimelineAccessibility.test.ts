@@ -47,7 +47,7 @@ test('the timeline is a labelled region with a polite arrivals log (D58)', () =>
   // spaces in the title's switcher dialog. Create/join/explore are in the
   // list's "+" menu and search is the list's search field (and ⌘K).
   const bar = read('features/nav-pane/NavBottomBar.tsx');
-  assert.match(bar, /<nav className=\{css\.Bar\} aria-label="Main"/);
+  assert.match(bar, /<nav\s+className=\{css\.Bar\}\s+aria-label="Main"/);
   assert.doesNotMatch(bar, /DirectBarItem|ExploreBarItem|CreateBarItem|SearchBarItem/);
   const header = read('features/nav-pane/NavPaneHeader.tsx');
   assert.match(header, /aria-haspopup="dialog"/);

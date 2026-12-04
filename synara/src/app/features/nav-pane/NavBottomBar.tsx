@@ -32,7 +32,11 @@ import { UnreadBadge } from '../../components/unread-badge';
 import { UserAvatar } from '../../components/user-avatar';
 import { usePageNavWidth } from '../../components/page';
 import { verificationSettingsLocation } from '../settings/settingsPages';
-import { useAppSettingsOpen, useToggleAppSettings } from '../../state/appSettings';
+import {
+  appSettingsJustClosed,
+  useAppSettingsOpen,
+  useToggleAppSettings,
+} from '../../state/appSettings';
 import { useNativeNavigationScope } from '../../state/hooks/navigationUnread';
 import { useHomeSelected } from '../../hooks/router/useHomeSelected';
 import { useDirectSelected } from '../../hooks/router/useDirectSelected';
@@ -66,6 +70,12 @@ import {
   homeBarBadge,
 } from './navBarBadges';
 import { useNavPaneNavigation } from './useNavPaneNavigation';
+import {
+  OWN_PRESENCE_OPTIONS,
+  formatUserStatus,
+  useOwnPresence,
+} from '../matrix-presence/ownPresence';
+import { AccountMenu, OwnPresenceDot } from './AccountMenu';
 import * as depthCss from '../../styles/Depth.css';
 import * as css from './NavPane.css';
 
@@ -192,7 +202,10 @@ export const BarItem = forwardRef<HTMLButtonElement, BarItemProps>(
   }
 );
 
-const barIcon = (src: IconSrc, filled: boolean) => <Icon size="200" src={src} filled={filled} />;
+/** 24px on its own, 20px above a label. */
+const barIcon = (src: IconSrc, filled: boolean, showLabel: boolean) => (
+  <Icon size={showLabel ? '200' : '400'} src={src} filled={filled} />
+);
 
 type HomeMenuProps = { requestClose: () => void };
 const HomeMenu = forwardRef<HTMLDivElement, HomeMenuProps>(({ requestClose }, ref) => {
@@ -258,7 +271,7 @@ export function HomeBarItem({ showLabel }: { showLabel: boolean }) {
               ? ', unread messages'
               : ''
         }`}
-        icon={barIcon(Icons.Home, selected)}
+        icon={barIcon(Icons.Home, selected, showLabel)}
         badge={badge}
         selected={selected}
         showLabel={showLabel}
@@ -309,7 +322,7 @@ export function ActivityBarItem({ showLabel }: { showLabel: boolean }) {
     <BarItem
       label="Activity"
       name={`Activity${parts.length ? `, ${parts.join(', ')}` : ''}`}
-      icon={barIcon(Icons.Inbox, selected)}
+      icon={barIcon(Icons.Inbox, selected, showLabel)}
       badge={badge}
       selected={selected}
       showLabel={showLabel}
@@ -330,7 +343,7 @@ export function ApprovalsBarItem({ showLabel }: { showLabel: boolean }) {
       label="Approvals"
       name={label}
       tooltip={label}
-      icon={barIcon(Icons.Shield, selected)}
+      icon={barIcon(Icons.Shield, selected, showLabel)}
       badge={badge}
       badgeTitle={coverageDescription}
       selected={selected}
@@ -356,49 +369,105 @@ function AccountBarItemView({
   const useAuthentication = useMediaAuthentication();
   const userId = getSafeMyUserId();
   const profile = useUserProfile(userId);
+  const own = useOwnPresence(userId);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const settingsOpen = useAppSettingsOpen();
   const toggleSettings = useToggleAppSettings();
+  const [menuAnchor, setMenuAnchor] = useState<RectCords>();
   const { label, badge, verify } = accountBarState(canOffer, ownUnverified, otherUnverifiedCount);
 
   const displayName = profile.displayName ?? getMxIdLocalPart(userId) ?? userId;
   const avatarUrl = profile.avatarUrl
     ? resolveMatrixThumbnailUrl(profile.avatarUrl, 96, { useAuthentication })
     : undefined;
+  const avatar = (
+    <UserAvatar
+      userId={userId}
+      src={avatarUrl}
+      renderFallback={() => (
+        <Text as="span" size="T200">
+          {nameInitials(displayName)}
+        </Text>
+      )}
+    />
+  );
+  const presenceLabel = OWN_PRESENCE_OPTIONS.find(({ state }) => state === own.presence)?.label;
+  const statusLabel = formatUserStatus(own.status);
+  const returnFocus = () => triggerRef.current?.focus();
+  const openSettings = () =>
+    // An unverified session opens where it is fixed; otherwise the last page.
+    toggleSettings(verify ? verificationSettingsLocation(verify) : undefined, { returnFocus });
+
+  const toggleMenu = () => {
+    const rect = triggerRef.current?.getBoundingClientRect();
+    setMenuAnchor((current) => (current || !rect ? undefined : rect));
+  };
 
   return (
-    <BarItem
-      ref={triggerRef}
-      label="Settings"
-      name={label}
-      tooltip={displayName ? `Settings · ${displayName} · ${userId}` : undefined}
-      shortcut={placeShortcut('go-settings')}
-      icon={
-        <span className={css.BarAvatar}>
-          <UserAvatar
-            userId={userId}
-            src={avatarUrl}
-            renderFallback={() => (
-              <Text as="span" size="T200">
-                {nameInitials(displayName)}
-              </Text>
-            )}
-          />
-        </span>
-      }
-      badge={badge}
-      selected={false}
-      showLabel={showLabel}
-      testId="nav-bar-account"
-      aria-haspopup="dialog"
-      aria-expanded={settingsOpen}
-      onClick={() =>
-        // An unverified session opens where it is fixed; otherwise the last page.
-        toggleSettings(verify ? verificationSettingsLocation(verify) : undefined, {
-          returnFocus: () => triggerRef.current?.focus(),
-        })
-      }
-    />
+    <>
+      <BarItem
+        ref={triggerRef}
+        label="Account"
+        name={[label, verify ? undefined : presenceLabel].filter(Boolean).join(', ')}
+        tooltip={[displayName, userId, presenceLabel, statusLabel].filter(Boolean).join(' · ')}
+        icon={
+          <span className={css.BarAvatar}>
+            {avatar}
+            <OwnPresenceDot presence={own.presence} />
+          </span>
+        }
+        badge={badge}
+        selected={false}
+        showLabel={showLabel}
+        testId="nav-bar-account"
+        aria-haspopup="dialog"
+        aria-expanded={settingsOpen || !!menuAnchor}
+        aria-keyshortcuts="Shift+F10"
+        onClick={() => {
+          // Open Settings closes on this press; a session to verify opens
+          // Settings where that is fixed. Otherwise the account menu.
+          if (settingsOpen || verify) {
+            setMenuAnchor(undefined);
+            openSettings();
+            return;
+          }
+          // The press that just closed Settings from outside it lands here too.
+          if (appSettingsJustClosed()) return;
+          toggleMenu();
+        }}
+        // The menu stays reachable while the avatar leads to verification.
+        onContextMenu={(evt) => {
+          evt.preventDefault();
+          toggleMenu();
+        }}
+        onKeyDown={(evt) => {
+          if (evt.key === 'ContextMenu' || (evt.key === 'F10' && evt.shiftKey)) {
+            evt.preventDefault();
+            toggleMenu();
+          }
+        }}
+      />
+      {menuAnchor && (
+        <PopOut
+          anchor={menuAnchor}
+          position="Top"
+          align="Start"
+          offset={8}
+          content={
+            <FocusTrap focusTrapOptions={menuTrapOptions(() => setMenuAnchor(undefined))}>
+              <AccountMenu
+                userId={userId}
+                displayName={displayName}
+                avatar={avatar}
+                settingsShortcut={placeShortcut('go-settings')?.label}
+                onOpenSettings={() => toggleSettings(undefined, { returnFocus })}
+                requestClose={() => setMenuAnchor(undefined)}
+              />
+            </FocusTrap>
+          }
+        />
+      )}
+    </>
   );
 }
 
@@ -421,10 +490,13 @@ function DeviceVerificationProbe({
 }
 
 /**
- * The account avatar opens Settings, and closes it when pressed again. With
- * this session unverified, or other sessions to review, it carries a badge
- * and opens Settings where that is fixed (Security & recovery or Sessions).
- * It only reads the device list once cross-signing can offer verification.
+ * The account avatar opens the account menu: who is signed in, status,
+ * presence and Settings. Its dot is the user's own presence. With this
+ * session unverified, or other sessions to review, it carries a badge and
+ * opens Settings where that is fixed (Security & recovery or Sessions); the
+ * menu is then on right-click and Shift+F10. While Settings is open, a press
+ * closes it. It only reads the device list once cross-signing can offer
+ * verification.
  */
 export function AccountBarItem({ showLabel }: { showLabel: boolean }) {
   const crossSigning = useCrossSigning();
@@ -448,8 +520,8 @@ export function AccountBarItem({ showLabel }: { showLabel: boolean }) {
 
 /**
  * The list column's bottom bar (N2): Home, Activity, Approvals and the
- * account. Icons with tooltips; text labels once the column is wider than
- * 300px (and on Mobile, where it fills the window).
+ * account. 24px icons with tooltips; 20px icons above text labels once the
+ * column is wider than 300px (and on Mobile, where it fills the window).
  */
 export function NavBottomBar({ navWidth }: { navWidth?: number }) {
   const columnWidth = usePageNavWidth();
@@ -457,7 +529,12 @@ export function NavBottomBar({ navWidth }: { navWidth?: number }) {
   // rendered inside a PageNav (fixtures) reads it from there.
   const showLabel = barShowsLabels(navWidth ?? columnWidth);
   return (
-    <nav className={css.Bar} aria-label="Main" data-testid="nav-bottom-bar">
+    <nav
+      className={css.Bar}
+      aria-label="Main"
+      data-testid="nav-bottom-bar"
+      data-bar-labels={showLabel ? 'true' : undefined}
+    >
       <HomeBarItem showLabel={showLabel} />
       <ActivityBarItem showLabel={showLabel} />
       <ApprovalsBarItem showLabel={showLabel} />

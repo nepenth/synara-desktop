@@ -89,33 +89,40 @@ test('Approvals: count, coverage and the partial or unavailable warning', () => 
   assert.deepEqual(failed.badge, { kind: 'status', text: '!', tone: 'Warning' });
 });
 
-test('Settings avatar: the unverified warning sits on it and decides where it opens', () => {
+test('Account avatar: the unverified warning sits on it and decides where it opens', () => {
   // No cross-signing to offer: no warning, whatever the devices say.
-  assert.deepEqual(accountBarState(false, true, 3), { label: 'Settings', badge: { kind: 'none' } });
-  assert.deepEqual(accountBarState(true, false, 0), { label: 'Settings', badge: { kind: 'none' } });
+  assert.deepEqual(accountBarState(false, true, 3), { label: 'Account', badge: { kind: 'none' } });
+  assert.deepEqual(accountBarState(true, false, 0), { label: 'Account', badge: { kind: 'none' } });
   // This session unverified: Critical, and the avatar opens Security & recovery.
   assert.deepEqual(accountBarState(true, true, 2), {
-    label: 'Settings, this session is not verified',
+    label: 'Account, this session is not verified',
     badge: { kind: 'status', text: '!', tone: 'Critical' },
     verify: 'this-device',
   });
   // Other sessions unverified: a Warning count, and the avatar opens Sessions.
   assert.deepEqual(accountBarState(true, false, 1), {
-    label: 'Settings, 1 unverified session',
+    label: 'Account, 1 unverified session',
     badge: { kind: 'status', text: '1', tone: 'Warning' },
     verify: 'other-devices',
   });
-  assert.equal(accountBarState(true, false, 4).label, 'Settings, 4 unverified sessions');
+  assert.equal(accountBarState(true, false, 4).label, 'Account, 4 unverified sessions');
 });
 
-test('the avatar toggles Settings with no menu, and Log out lives in Settings', () => {
+test('the avatar opens the account menu, Settings is in it, and Log out lives in Settings', () => {
   const bar = readFileSync('src/app/features/nav-pane/NavBottomBar.tsx', 'utf8');
-  assert.doesNotMatch(bar, /AccountMenu/);
+  assert.match(bar, /<AccountMenu/);
   assert.doesNotMatch(bar, /LogoutDialog/);
   assert.match(bar, /useToggleAppSettings\(\)/);
-  assert.match(bar, /aria-expanded=\{settingsOpen\}/);
+  assert.match(bar, /aria-expanded=\{settingsOpen \|\| !!menuAnchor\}/);
+  // A session to verify still opens Settings where that is fixed, and a press
+  // while Settings is open closes it.
+  assert.match(bar, /if \(settingsOpen \|\| verify\) \{/);
   assert.match(bar, /verificationSettingsLocation\(verify\)/);
-  assert.match(bar, /returnFocus: \(\) => triggerRef\.current\?\.focus\(\)/);
+  assert.match(bar, /const returnFocus = \(\) => triggerRef\.current\?\.focus\(\)/);
+  assert.match(bar, /if \(appSettingsJustClosed\(\)\) return;/);
+  const menu = readFileSync('src/app/features/nav-pane/AccountMenu.tsx', 'utf8');
+  assert.doesNotMatch(menu, /LogoutDialog|Log out/);
+  assert.match(menu, /role="radio"/);
   const settings = readFileSync('src/app/features/settings/Settings.tsx', 'utf8');
   assert.match(settings, /<Text size="B400">Log out<\/Text>/);
   // The shortcut toggles the same way.
