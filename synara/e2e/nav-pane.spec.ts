@@ -101,6 +101,20 @@ test('the bar: four places, icons with tooltips, labels once the column is wide'
   expect(Math.round(barBox.y + barBox.height)).toBe(Math.round(paneBox.y + paneBox.height));
 });
 
+test('the bar items are centred in the 64px bar', async ({ page }) => {
+  await open(page);
+  const barBox = (await bar(page).boundingBox())!;
+  expect(Math.round(barBox.height)).toBe(64);
+  for (const id of ['home', 'activity', 'approvals', 'account']) {
+    const box = (await barItem(page, id).boundingBox())!;
+    expect(Math.round(box.height)).toBe(44);
+    // Equal space above and beneath (the top edge includes the 1px border).
+    const above = box.y - barBox.y;
+    const beneath = barBox.y + barBox.height - (box.y + box.height);
+    expect(Math.abs(above - beneath)).toBeLessThanOrEqual(1);
+  }
+});
+
 test('the bar navigates: Approvals keeps the Home list, Home returns', async ({ page }) => {
   await open(page);
   await barItem(page, 'approvals').click();
