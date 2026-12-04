@@ -86,13 +86,15 @@ Then:
 
 ## Entry points
 
-- **The account avatar** in the bottom bar is the Settings button: it opens
-  Settings and closes it when pressed again. The account menu it used to
-  open is gone; Log out is in the Settings nav footer. When this session is
-  unverified the avatar shows a warning badge and opens Security & recovery
-  at Verify this session; when other sessions need review it shows their
-  count and opens Sessions. Cmd/Ctrl+, and the Settings place key toggle the
-  same way.
+- **The account avatar** in the bottom bar opens the account popover
+  (`AccountMenu.tsx`): who is signed in, status, presence (Online, Away,
+  Appear offline) and Settings. Log out stays in the Settings nav footer.
+  While Settings is open, a press on the avatar closes it. When this session
+  is unverified the avatar shows a warning badge and opens Security &
+  recovery at Verify this session; when other sessions need review it shows
+  their count and opens Sessions. In both cases the popover is still on
+  right-click and Shift+F10. Cmd/Ctrl+, and the Settings place key toggle
+  Settings directly.
 - The bottom bar is mounted once for the signed-in client shell
   (`NavBottomBarHost` in `pages/Router.tsx`) and placed into each pane's list
   column by `NavBottomBarSlot`, so the avatar, its badge and its probes keep

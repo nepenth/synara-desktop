@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## [3.9.0] - 2026-12-04
+
+- Account menu (desktop): the bottom-bar avatar opens a popover (`AccountMenu`, `role="dialog"`) with identity, MSC4426 status, presence (Online / Away / Appear offline) and Settings, and carries a presence dot; Settings > Account shares the same `ownPresence` store. With a session to verify the avatar still opens Settings there, and the popover is on right-click and Shift+F10.
+- Presence (desktop and iOS): Away and Appear offline are remembered per account (`synara.ownPresence.<userId>` in localStorage / UserDefaults) and re-applied at session start; `NativePresenceOwner::set` publishes the written state to the presence index so the next snapshot does not return the cached pre-write read; DM rows show `unavailable` as Away in the warning colour; labels are Online / Away / Offline.
+- Room header tools (desktop): tools are pinned to the header with a star in More options (`pinnedRoomHeaderToolsAtom`, `synara.roomHeaderTools`); the rest collapse into More options by priority with a width/opacity transition, replacing the single compact breakpoint.
+- Bottom bar (desktop): items centred on the composer line (`padding: 3px S200 16px`), 24px icons, 28px avatar.
+- macOS traffic lights (desktop): `traffic_light_position` y is computed from the close button's measured origin and height (`desktop_traffic_lights.rs`) instead of the fixed `25`, which was about 4pt low in binaries linked against the macOS 15 SDK.
+- Settings reopen guard (desktop): `appSettingsJustClosed` only holds back the press that closed Settings from outside the dialog, not a click after Escape.
+
 ## [3.8.1] - 2026-12-02
 
 - macOS overlay titlebar (desktop): vertically centered the native traffic lights (`x = 14, y = 25`) inside the `46px` unified header, kept the top `46px` sidebar band for the traffic lights, window drag region, and Hide-sidebar toggle, and placed the workspace switcher (`Home ▾` / space name) and ghost `+` / `⋮` buttons on a full-width row beneath it so titles never truncate.
