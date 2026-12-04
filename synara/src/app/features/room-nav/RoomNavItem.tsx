@@ -362,11 +362,12 @@ function RoomNavItemImpl({
       ? nativeRoom.directUserId
       : undefined
   );
-  const presenceDot: 'online' | 'offline' | undefined = dmPresence
-    ? dmPresence.presence === Presence.Online
-      ? 'online'
+  const presenceDot: 'online' | 'unavailable' | 'offline' | undefined = dmPresence
+    ? dmPresence.presence === Presence.Online || dmPresence.presence === Presence.Unavailable
+      ? dmPresence.presence
       : 'offline'
     : undefined;
+  const presenceDotLabel = { online: 'Online', unavailable: 'Away', offline: 'Offline' };
 
   const roomName = useRoomName(room);
   const glyph = roomGlyphFor(nativeRoom, roomName);
@@ -482,7 +483,7 @@ function RoomNavItemImpl({
               {presenceDot && (
                 // The dot is aria-hidden; its meaning joins the link's name.
                 <span className={css.RoomPresenceLabel} data-presence-label="">
-                  {presenceDot === 'online' ? ', Online' : ', Offline'}
+                  {`, ${presenceDotLabel[presenceDot]}`}
                 </span>
               )}
             </Box>

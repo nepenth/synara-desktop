@@ -1,9 +1,11 @@
 import { expect, Page, test } from '@playwright/test';
+import { accountAvatar, accountMenu, openSettingsFromAvatar } from './accountMenu';
 
-// How Settings opens, from the production app shell (e2e/settings-harness):
-// the avatar in the bottom bar toggles it, it remembers the last page, links
-// open a page and row, and the composer leads to GIF search. Screenshots are
-// written only when SETTINGS_SHOTS_DIR is set.
+// The account avatar and how Settings opens, from the production app shell
+// (e2e/settings-harness): the avatar opens the account menu (status, presence,
+// Settings), Settings remembers the last page, links open a page and row, and
+// the composer leads to GIF search. Screenshots are written only when
+// SETTINGS_SHOTS_DIR is set.
 const SHOTS = process.env.SETTINGS_SHOTS_DIR;
 const HARNESS = '/e2e/settings-harness/index.html';
 const ROOM = '!review:example.test';
@@ -12,7 +14,8 @@ const shot = async (page: Page, name: string) => {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` });
 };
 
-const avatar = (page: Page) => page.getByTestId('nav-bar-account');
+const avatar = accountAvatar;
+const menu = accountMenu;
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Settings' });
 const pageTitle = (page: Page) => dialog(page).getByRole('heading', { level: 2 });
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Settings sections' });
@@ -29,47 +32,146 @@ const serveMedia = async (page: Page) => {
   await page.route('**/_matrix/**/thumbnail/**', (route) => route.fulfill(png));
 };
 
-test('the avatar opens Settings, and pressing it again closes it', async ({ page }) => {
+test('the avatar opens the account menu; Settings is in it, and a press on the avatar closes Settings', async ({
+  page,
+}) => {
   await page.goto(`${HARNESS}#/home/`);
-  await expect(avatar(page)).toHaveAccessibleName('Settings');
+  await expect(avatar(page)).toHaveAccessibleName('Account, Online');
+  await expect(avatar(page)).toHaveAttribute('aria-haspopup', 'dialog');
   await expect(avatar(page)).toHaveAttribute('aria-expanded', 'false');
   await avatar(page).click();
+  await expect(menu(page)).toBeVisible();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(avatar(page)).toHaveAttribute('aria-expanded', 'true');
+  // Who is signed in, then status, presence and Settings.
+  await expect(menu(page)).toContainText('Reviewer');
+  await expect(menu(page)).toContainText('@reviewer:example.test');
+  await expect(menu(page).getByRole('button', { name: 'Set a status' })).toBeVisible();
+  await expect(menu(page).getByRole('radio')).toHaveText(['Online', 'Away', 'Appear offline']);
+  await shot(page, 'account-menu');
+
+  // Escape closes the menu and focus returns to the avatar.
+  await page.keyboard.press('Escape');
+  await expect(menu(page)).toHaveCount(0);
+  await expect(avatar(page)).toHaveAttribute('aria-expanded', 'false');
+
+  // Settings, on General the first time.
+  await avatar(page).click();
+  await menu(page).getByRole('button', { name: 'Settings' }).click();
+  await expect(menu(page)).toHaveCount(0);
   await expect(dialog(page)).toBeVisible();
-  // No menu any more: Settings itself, on General the first time.
-  await expect(page.getByRole('menu')).toHaveCount(0);
   await expect(pageTitle(page)).toHaveText('General');
   await expect(avatar(page)).toHaveAttribute('aria-expanded', 'true');
   // Log out is still at the foot of the Settings nav.
   await expect(dialog(page).getByRole('button', { name: 'Log out' })).toBeVisible();
 
-  // The backdrop covers the avatar; a press where it is closes Settings and
-  // the same press must not open it again.
+  // In a window wide enough to leave the avatar under the backdrop, a press
+  // where it is closes Settings and must open neither Settings nor the menu.
+  await page.setViewportSize({ width: 1700, height: 860 });
   const box = (await avatar(page).boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(dialog(page)).toHaveCount(0);
   await page.waitForTimeout(600);
   await expect(dialog(page)).toHaveCount(0);
+  await expect(menu(page)).toHaveCount(0);
   await expect(avatar(page)).toHaveAttribute('aria-expanded', 'false');
   await expect(avatar(page)).toBeFocused();
 
-  // Escape closes too, and focus returns to the avatar.
-  await avatar(page).click();
-  await expect(dialog(page)).toBeVisible();
+  // Escape closes Settings too, and focus returns to the avatar.
+  await openSettingsFromAvatar(page);
   await page.keyboard.press('Escape');
   await expect(dialog(page)).toHaveCount(0);
   await expect(avatar(page)).toBeFocused();
 });
 
-test('Settings reopens on the last page viewed', async ({ page }) => {
+test('presence: the menu sets it, the avatar dot and Settings follow, and it survives a restart', async ({
+  page,
+}) => {
+  await page.goto(`${HARNESS}#/home/`);
+  const dot = avatar(page).locator('[data-presence]');
+  await expect(dot).toHaveAttribute('data-presence', 'online');
+  await avatar(page).click();
+  await expect(menu(page).getByRole('radio', { name: 'Online' })).toHaveAttribute(
+    'aria-checked',
+    'true'
+  );
+  await menu(page).getByRole('radio', { name: 'Away' }).click();
+  await expect(menu(page).getByRole('radio', { name: 'Away' })).toHaveAttribute(
+    'aria-checked',
+    'true'
+  );
+  await expect(dot).toHaveAttribute('data-presence', 'unavailable');
+  await expect(avatar(page)).toHaveAccessibleName('Account, Away');
+  await shot(page, 'account-menu-away');
+
+  // Settings › Account shows the same choice, and changing it there moves the dot.
+  await menu(page).getByRole('button', { name: 'Settings' }).click();
+  await nav(page).getByRole('button', { name: 'Account', exact: true }).click();
+  const presence = dialog(page).getByRole('region', { name: 'Profile' });
+  await expect(presence.getByRole('button', { name: 'Away' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  await presence.getByRole('button', { name: 'Appear offline' }).click();
+  await expect(presence.getByRole('button', { name: 'Appear offline' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  await page.keyboard.press('Escape');
+  await expect(dot).toHaveAttribute('data-presence', 'offline');
+
+  // A new start is Online on the homeserver; the choice is put back.
+  await page.reload();
+  await expect(avatar(page).locator('[data-presence]')).toHaveAttribute('data-presence', 'offline');
+  await expect(avatar(page)).toHaveAccessibleName('Account, Appear offline');
+});
+
+test('status: set, shown and cleared from the account menu', async ({ page }) => {
   await page.goto(`${HARNESS}#/home/`);
   await avatar(page).click();
+  await menu(page).getByRole('button', { name: 'Set a status' }).click();
+  await expect(menu(page).getByRole('textbox', { name: 'Status text' })).toBeFocused();
+  await menu(page).getByRole('textbox', { name: 'Status emoji' }).fill('🌴');
+  await menu(page).getByRole('textbox', { name: 'Status text' }).fill('On holiday');
+  await page.keyboard.press('Enter');
+  await expect(menu(page).getByRole('button', { name: '🌴 On holiday' })).toBeVisible();
+  await shot(page, 'account-menu-status');
+  await page.keyboard.press('Escape');
+
+  // Still there when the menu opens again, and in Settings › Account.
+  await avatar(page).click();
+  await expect(menu(page).getByRole('button', { name: '🌴 On holiday' })).toBeVisible();
+  await menu(page).getByRole('button', { name: 'Settings' }).click();
+  await nav(page).getByRole('button', { name: 'Account', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Status text' })).toHaveValue('On holiday');
+  await page.keyboard.press('Escape');
+
+  await avatar(page).click();
+  await menu(page).getByRole('button', { name: 'Clear status' }).click();
+  await expect(menu(page).getByRole('button', { name: 'Set a status' })).toBeVisible();
+});
+
+test('with no presence to ask, the menu keeps status and Settings and the avatar has no dot', async ({
+  page,
+}) => {
+  await page.goto(`${HARNESS}?noPresence#/home/`);
+  await expect(avatar(page)).toHaveAccessibleName('Account');
+  await expect(avatar(page).locator('[data-presence]')).toHaveCount(0);
+  await avatar(page).click();
+  await expect(menu(page).getByRole('radio')).toHaveCount(0);
+  await expect(menu(page).getByRole('button', { name: 'Settings' })).toBeVisible();
+});
+
+test('Settings reopens on the last page viewed', async ({ page }) => {
+  await page.goto(`${HARNESS}#/home/`);
+  await openSettingsFromAvatar(page);
   await expect(pageTitle(page)).toHaveText('General');
   await nav(page).getByRole('button', { name: 'Privacy', exact: true }).click();
   await expect(pageTitle(page)).toHaveText('Privacy');
   await page.keyboard.press('Escape');
   await expect(dialog(page)).toHaveCount(0);
   await page.waitForTimeout(500);
-  await avatar(page).click();
+  await openSettingsFromAvatar(page);
   await expect(pageTitle(page)).toHaveText('Privacy');
   // The route without a page also returns there.
   await page.keyboard.press('Escape');
@@ -90,11 +192,24 @@ test('a link opens Settings at a page and row', async ({ page }) => {
 
 test('an unverified session: the avatar warns and opens Security & recovery', async ({ page }) => {
   await page.goto(`${HARNESS}?unverified#/home/`);
-  await expect(avatar(page)).toHaveAccessibleName('Settings, this session is not verified');
+  await expect(avatar(page)).toHaveAccessibleName('Account, this session is not verified');
+  await expect(avatar(page)).toHaveAttribute('aria-haspopup', 'dialog');
   await avatar(page).click();
+  await expect(menu(page)).toHaveCount(0);
   await expect(pageTitle(page)).toHaveText('Security & recovery');
   await expect(page.locator('[data-setting-title="Verify this session"]').first()).toBeVisible();
   await shot(page, 'settings-avatar-unverified');
+
+  // The account menu stays reachable: right-click, or Shift+F10 on the avatar.
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toHaveCount(0);
+  await avatar(page).click({ button: 'right' });
+  await expect(menu(page).getByRole('radio', { name: 'Away' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu(page)).toHaveCount(0);
+  await avatar(page).focus();
+  await page.keyboard.press('Shift+F10');
+  await expect(menu(page)).toBeVisible();
 });
 
 test('a stale signature: Security says why, and Sessions label only cross-signed sessions Verified', async ({
@@ -169,7 +284,7 @@ test('the bar is mounted once: the same nodes survive Home, Activity and Approva
   const bar = page.getByTestId('nav-bottom-bar');
   const badge = avatar(page).locator('[data-badge-role], [aria-hidden="true"]').first();
   await expect(avatar(page).locator('img')).toHaveAttribute('data-image-loaded', 'true');
-  await expect(avatar(page)).toHaveAccessibleName('Settings, this session is not verified');
+  await expect(avatar(page)).toHaveAccessibleName('Account, this session is not verified');
   await expect(badge).toBeVisible();
   // Tag the bar, the avatar picture and the warning badge, and watch for the
   // initial or a missing badge in between.

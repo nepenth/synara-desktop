@@ -274,7 +274,7 @@ test('long room names truncate in the middle; the pane title ends in an ellipsis
   await expect(title.locator('[data-middle-truncated]')).toHaveCount(0);
 });
 
-test('DM rows show the peer presence from Core: online, offline, or nothing when unknown', async ({
+test('DM rows show the peer presence from Core: online, away, offline, or nothing when unknown', async ({
   page,
 }) => {
   await open(page);
@@ -290,7 +290,13 @@ test('DM rows show the peer presence from Core: online, offline, or nothing when
     'background-color',
     toRgb(await cssVar(page, '--synara-content-tertiary'))
   );
-  await expect(dot('!dm-muted')).toHaveAttribute('data-presence', 'offline');
+  // Away is its own state, in the Warning colour (dark Warning.Main).
+  await expect(dot('!dm-muted')).toHaveAttribute('data-presence', 'unavailable');
+  await expect(dot('!dm-muted')).not.toHaveCSS(
+    'background-color',
+    toRgb(await cssVar(page, '--synara-content-tertiary'))
+  );
+  await expect(nameOf(row(page, '!dm-muted:example.test'))).toHaveAccessibleName(/Dave\s*, Away/);
   // The dot is aria-hidden; its meaning is in the row's accessible name.
   await expect(dot('!dm')).toHaveAttribute('aria-hidden', 'true');
   await expect(nameOf(row(page, '!dm:example.test'))).toHaveAccessibleName(

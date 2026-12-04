@@ -22,14 +22,31 @@ let lastClosedAt = Number.NEGATIVE_INFINITY;
  * A press outside the dialog closes it on pointer-down; the click that
  * follows lands on whatever was under the backdrop. When that is the control
  * that toggles Settings, it must not open Settings again straight away.
+ *
+ * Only that press is held back: a close that came before the press began
+ * (Escape, the close button) leaves the next click alone.
  */
 export const APP_SETTINGS_REOPEN_GUARD_MS = 400;
 
-export const appSettingsJustClosed = (now = Date.now()): boolean =>
-  now - lastClosedAt < APP_SETTINGS_REOPEN_GUARD_MS;
+const clock = (): number => performance.now();
+
+let lastPressAt = Number.NEGATIVE_INFINITY;
+
+/** Records where a press began; `now` is for tests. */
+export const noteAppSettingsPress = (now = clock()): void => {
+  lastPressAt = now;
+};
+
+if (typeof window !== 'undefined') {
+  // Capture: before the dialog's own outside-press handler closes it.
+  window.addEventListener('pointerdown', () => noteAppSettingsPress(), true);
+}
+
+export const appSettingsJustClosed = (now = clock()): boolean =>
+  lastClosedAt >= lastPressAt && now - lastClosedAt < APP_SETTINGS_REOPEN_GUARD_MS;
 
 /** Records a close; `now` is for tests. */
-export const noteAppSettingsClosed = (now = Date.now()): void => {
+export const noteAppSettingsClosed = (now = clock()): void => {
   lastClosedAt = now;
 };
 

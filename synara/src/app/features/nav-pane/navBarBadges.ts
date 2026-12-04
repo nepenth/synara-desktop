@@ -93,7 +93,7 @@ export const approvalsBarState = ({
 export type AccountBarState = {
   label: string;
   badge: BarBadge;
-  /** Where the avatar opens Settings instead of the last page, when verification is needed. */
+  /** Where the avatar opens Settings instead of its menu, when verification is needed. */
   verify?: 'this-device' | 'other-devices';
 };
 
@@ -107,24 +107,24 @@ export const accountBarState = (
   ownUnverified: boolean,
   otherUnverifiedCount: number
 ): AccountBarState => {
-  if (!canOfferVerification) return { label: 'Settings', badge: NONE };
+  if (!canOfferVerification) return { label: 'Account', badge: NONE };
   if (ownUnverified) {
     return {
-      label: 'Settings, this session is not verified',
+      label: 'Account, this session is not verified',
       badge: { kind: 'status', text: '!', tone: 'Critical' },
       verify: 'this-device',
     };
   }
   if (otherUnverifiedCount > 0) {
     return {
-      label: `Settings, ${otherUnverifiedCount} unverified ${
+      label: `Account, ${otherUnverifiedCount} unverified ${
         otherUnverifiedCount === 1 ? 'session' : 'sessions'
       }`,
       badge: { kind: 'status', text: String(otherUnverifiedCount), tone: 'Warning' },
       verify: 'other-devices',
     };
   }
-  return { label: 'Settings', badge: NONE };
+  return { label: 'Account', badge: NONE };
 };
 
 /** Bar items show their text labels once the list column is wider than this. */

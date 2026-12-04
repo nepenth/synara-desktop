@@ -31,6 +31,8 @@ mod desktop_spellcheck;
 mod desktop_status;
 mod desktop_system_palette;
 mod desktop_system_palette_host;
+#[cfg(target_os = "macos")]
+mod desktop_traffic_lights;
 mod desktop_tray;
 mod desktop_unread_badge;
 mod desktop_updater_macos;
@@ -1110,9 +1112,9 @@ pub fn run() {
             let window_builder = window_builder
                 .title_bar_style(tauri::TitleBarStyle::Overlay)
                 .hidden_title(true)
-                // Vertically centers the 14pt AppKit traffic-light buttons at y=23pt
-                // inside the unified 46px header row (tao titlebar height = 14 + y).
-                .traffic_light_position(tauri::LogicalPosition::new(14.0, 25.0));
+                // Centred in the unified 46px header row; the inset depends on the
+                // button metrics this build gets from AppKit.
+                .traffic_light_position(desktop_traffic_lights::position());
             #[cfg(target_os = "linux")]
             let window_builder = window_builder.decorations(false);
             let window = window_builder
