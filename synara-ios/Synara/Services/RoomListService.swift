@@ -1264,7 +1264,20 @@ enum RoomListPeerCallStatus {
 /// row draws no dot rather than guessing.
 enum RoomListPeerPresence: Equatable {
     case online
+    case away
     case offline
+
+    /// What the row's accessibility label says after the name.
+    var label: String {
+        switch self {
+        case .online:
+            return String(localized: "Online")
+        case .away:
+            return String(localized: "Away")
+        case .offline:
+            return String(localized: "Offline")
+        }
+    }
 
     struct Key: Equatable {
         let peerIDs: [String]
@@ -1287,8 +1300,8 @@ enum RoomListPeerPresence: Equatable {
         return peerID
     }
 
-    /// `online` (or currently active) is online; `offline` and `unavailable`
-    /// (away) read as offline; anything else, or no snapshot, is unknown.
+    /// `online` (or currently active) is online, `unavailable` is away and
+    /// `offline` is offline; anything else, or no snapshot, is unknown.
     static func presence(from snapshot: SharedCorePresence?) -> RoomListPeerPresence? {
         guard let snapshot else {
             return nil
@@ -1296,7 +1309,9 @@ enum RoomListPeerPresence: Equatable {
         switch snapshot.state.lowercased() {
         case "online":
             return .online
-        case "offline", "unavailable":
+        case "unavailable":
+            return .away
+        case "offline":
             return .offline
         default:
             return snapshot.currentlyActive ? .online : nil

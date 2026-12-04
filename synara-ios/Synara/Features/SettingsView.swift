@@ -479,7 +479,7 @@ private struct AccountSettingsView: View {
                 Picker("Status", selection: $presenceDraft) {
                     Text("Online").tag("online")
                     Text("Away").tag("unavailable")
-                    Text("Offline").tag("offline")
+                    Text("Appear offline").tag("offline")
                 }
                 .disabled(isSettingPresence)
                 .accessibilityIdentifier("SettingsPresenceStatus")
@@ -598,6 +598,8 @@ private struct AccountSettingsView: View {
             await MainActor.run {
                 isSettingPresence = false
                 if ok {
+                    // Written again when the next session starts.
+                    OwnPresencePreference.remember(state, userID: session.userID)
                     ownPresence = SharedCorePresenceLive.presence(
                         userId: session.userID,
                         state: state,
