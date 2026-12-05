@@ -734,6 +734,8 @@ mod room_directory;
 pub use room_directory::*;
 mod room_folders;
 pub use room_folders::*;
+mod room_shared;
+pub use room_shared::*;
 mod rooms;
 pub use rooms::*;
 mod session_lifecycle;

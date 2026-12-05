@@ -58,8 +58,17 @@ test('an unmeasured header shows every pinned tool; a 600px one fits six', () =>
 
 test('a narrow header drops tools one at a time, least important first', () => {
   const shownAt = (width: number) => visibleRoomHeaderTools(ALL, ALL, width);
-  assert.deepEqual(shownAt(640), ALL);
-  assert.deepEqual(shownAt(600), ['call', 'search', 'threads', 'pins', 'notes', 'members']);
+  assert.deepEqual(shownAt(680), ALL);
+  assert.deepEqual(shownAt(640), [
+    'call',
+    'search',
+    'threads',
+    'pins',
+    'shared',
+    'notes',
+    'members',
+  ]);
+  assert.deepEqual(shownAt(600), ['call', 'search', 'threads', 'pins', 'shared', 'members']);
   assert.deepEqual(shownAt(560), ['call', 'search', 'threads', 'pins', 'members']);
   assert.deepEqual(shownAt(520), ['call', 'search', 'threads', 'members']);
   assert.deepEqual(shownAt(480), ['call', 'search', 'threads']);

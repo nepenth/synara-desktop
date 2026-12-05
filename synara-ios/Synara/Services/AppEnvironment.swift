@@ -85,6 +85,8 @@ struct AppEnvironment {
     var composerCommands: ComposerCommandServicing = MockComposerCommandService()
     /// User room folders (Rooms list sections), written through Core.
     var roomFolders: RoomFoldersServicing = MockRoomFoldersService()
+    /// Links and attachments posted in a room (Room Details → Links & Files).
+    var roomShared: RoomSharedServicing = MockRoomSharedService()
 
     @MainActor
     static func live() -> AppEnvironment {
@@ -202,7 +204,11 @@ struct AppEnvironment {
             draftSync: SharedCoreDraftSyncService(host: host),
             agentQuestions: SharedCoreAgentQuestionService(host: host),
             composerCommands: SharedCoreComposerCommandService(host: host),
-            roomFolders: SharedCoreRoomFoldersService(core: core)
+            roomFolders: SharedCoreRoomFoldersService(core: core),
+            roomShared: SharedCoreRoomSharedService(core: core) {
+                if case .signedIn = session.currentState { return true }
+                return false
+            }
         )
     }
 
@@ -242,7 +248,8 @@ struct AppEnvironment {
         outgoingSends: OutgoingSendCoordinator? = nil,
         agentQuestions: AgentQuestionAnswering = MockAgentQuestionService(),
         composerCommands: ComposerCommandServicing = MockComposerCommandService(),
-        roomFolders: RoomFoldersServicing = MockRoomFoldersService()
+        roomFolders: RoomFoldersServicing = MockRoomFoldersService(),
+        roomShared: RoomSharedServicing = MockRoomSharedService()
     ) -> AppEnvironment {
         let resolvedOutgoingSends = outgoingSends ?? OutgoingSendCoordinator(
             messageSender: messageSender,
@@ -292,7 +299,8 @@ struct AppEnvironment {
             outgoingSends: resolvedOutgoingSends,
             agentQuestions: agentQuestions,
             composerCommands: composerCommands,
-            roomFolders: roomFolders
+            roomFolders: roomFolders,
+            roomShared: roomShared
         )
     }
 

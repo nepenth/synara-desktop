@@ -182,8 +182,12 @@ fn message_search_dto_is_ids_and_snippet_only() {
                 body: "hello".into(),
                 room_id: "!r:example.org".into(),
                 msg_type: Some("m.text".into()),
+                sender_display_name: None,
+                links: Vec::new(),
+                attachment: None,
             }],
         }],
+        scanned_to_ts: None,
     };
     let json = serde_json::to_value(&result).expect("message search serializes");
     assert_eq!(json["nextToken"], "nb1");
@@ -299,4 +303,319 @@ fn desktop_listing_source_never_sends_search_events() {
     assert!(!listing.contains("search::search_events"));
     assert!(!listing.contains("/_matrix/client/v3/search"));
     assert!(!listing.contains("search_homeserver"));
+}
+
+#[test]
+fn link_extraction_reads_text_and_formatted_links() {
+    use super::shared::extract_links;
+
+    assert_eq!(
+        extract_links(
+            "see https://example.org/a_(b), then (http://Example.com/x?y=1&z=2). Also HTTPS://UP.example/!",
+            None
+        ),
+        vec![
+            "https://example.org/a_(b)",
+            "http://Example.com/x?y=1&z=2",
+            "HTTPS://UP.example/",
+        ]
+    );
+    // Markdown in the text, the same link in the HTML: listed once.
+    assert_eq!(
+        extract_links(
+            "[docs](https://docs.example/guide)",
+            Some("<a href=\"https://docs.example/guide\">docs</a>")
+        ),
+        vec!["https://docs.example/guide"]
+    );
+    // A label hides the address in the text: the HTML supplies it.
+    assert_eq!(
+        extract_links(
+            "the report",
+            Some("the <a href='https://files.example/r?a=1&amp;b=2'>report</a>")
+        ),
+        vec!["https://files.example/r?a=1&b=2"]
+    );
+    // Mentions, permalinks, other schemes and bare words are not web links.
+    assert!(extract_links(
+        "alice: xhttp://no.example mailto:a@b.example http:// https://matrix.to/#/!r:example.org",
+        Some("<a href=\"https://matrix.to/#/@alice:example.org\">alice</a> <a href=\"javascript:alert(1)\">x</a>")
+    )
+    .is_empty());
+    assert_eq!(
+        extract_links(
+            &(0..40)
+                .map(|n| format!("https://a.example/{n} "))
+                .collect::<String>(),
+            None
+        )
+        .len(),
+        super::MAX_LINKS_PER_MESSAGE
+    );
+    assert!(extract_links(&format!("https://a.example/{}", "x".repeat(3000)), None).is_empty());
+}
+
+fn link_message(event_id: &str, ts: u64, content: serde_json::Value) -> serde_json::Value {
+    serde_json::json!({
+        "type": "m.room.message",
+        "event_id": event_id,
+        "sender": "@a:example.org",
+        "origin_server_ts": ts,
+        "content": content,
+    })
+}
+
+#[test]
+fn shared_scan_keeps_the_range_edits_and_drops_reply_quotes() {
+    use super::shared::SharedScan;
+
+    let mut scan = SharedScan::new("!r:example.org", 100, 200);
+    // Newest first, as `/messages` backward returns them.
+    scan.consider_json(link_message(
+        "$future",
+        250,
+        serde_json::json!({ "msgtype": "m.text", "body": "https://late.example" }),
+    ));
+    scan.consider_json(link_message(
+        "$edit",
+        190,
+        serde_json::json!({
+            "msgtype": "m.text",
+            "body": "* https://new.example",
+            "m.new_content": { "msgtype": "m.text", "body": "https://new.example" },
+            "m.relates_to": { "rel_type": "m.replace", "event_id": "$original" }
+        }),
+    ));
+    scan.consider_json(link_message(
+        "$reply",
+        180,
+        serde_json::json!({
+            "msgtype": "m.text",
+            "body": "> <@b:example.org> https://quoted.example\n> more\n\nmine is https://reply.example.",
+            "formatted_body": "<mx-reply><blockquote><a href=\"https://quoted.example\">q</a></blockquote></mx-reply>mine is https://reply.example.",
+            "m.relates_to": { "m.in_reply_to": { "event_id": "$x" } }
+        }),
+    ));
+    scan.consider_json(link_message(
+        "$original",
+        170,
+        serde_json::json!({ "msgtype": "m.text", "body": "https://old.example" }),
+    ));
+    scan.consider_json(link_message(
+        "$plain",
+        160,
+        serde_json::json!({ "msgtype": "m.text", "body": "no links here" }),
+    ));
+    scan.consider_json(serde_json::json!({
+        "type": "m.room.encrypted",
+        "event_id": "$utd",
+        "sender": "@a:example.org",
+        "origin_server_ts": 150,
+        "content": { "ciphertext": "https://not-a-link.example" }
+    }));
+    assert!(!scan.reached_from);
+    scan.consider_json(link_message(
+        "$old",
+        50,
+        serde_json::json!({ "msgtype": "m.text", "body": "https://too-old.example" }),
+    ));
+    assert!(scan.reached_from);
+
+    let result = scan.into_listing(Some("t1".into())).result;
+    assert_eq!(result.scanned_to_ts, Some(50));
+    assert_eq!(result.groups.len(), 1);
+    let items = &result.groups[0].items;
+    let rows: Vec<(&str, Vec<&str>)> = items
+        .iter()
+        .map(|item| {
+            (
+                item.event_id.as_str(),
+                item.links.iter().map(String::as_str).collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        vec![
+            ("$original", vec!["https://new.example"]),
+            ("$reply", vec!["https://reply.example"]),
+        ]
+    );
+    assert_eq!(items[1].body, "mine is https://reply.example.");
+
+    let json = serde_json::to_value(&result).expect("serializes");
+    assert_eq!(json["scannedToTs"], 50);
+    assert_eq!(json["nextToken"], "t1");
+    assert_eq!(
+        json["groups"][0]["items"][0]["links"][0],
+        "https://new.example"
+    );
+}
+
+#[test]
+fn shared_listing_token_is_bounded_and_single_line() {
+    assert_eq!(parse_shared_listing_token(None).unwrap(), None);
+    assert_eq!(parse_shared_listing_token(Some("  ")).unwrap(), None);
+    assert_eq!(
+        parse_shared_listing_token(Some("t12-34_5"))
+            .unwrap()
+            .as_deref(),
+        Some("t12-34_5")
+    );
+    assert_eq!(
+        parse_shared_listing_token(Some("a b")).unwrap_err(),
+        "v-search.invalid-token"
+    );
+    assert_eq!(
+        parse_shared_listing_token(Some(&"x".repeat(2000))).unwrap_err(),
+        "v-search.invalid-token"
+    );
+}
+
+#[test]
+fn shared_listing_source_never_sends_search_events() {
+    let links = include_str!("shared.rs");
+    assert!(links.contains("MessagesOptions::backward"));
+    assert!(!links.contains("search::search_events"));
+    assert!(!links.contains("search_homeserver"));
+}
+
+#[test]
+fn shared_scan_lists_attachments_with_their_caption_and_preview() {
+    use super::shared::SharedScan;
+
+    let mut scan = SharedScan::new("!r:example.org", 0, u64::MAX);
+    scan.consider_json(link_message(
+        "$image",
+        50,
+        serde_json::json!({
+            "msgtype": "m.image",
+            "body": "whiteboard, see https://notes.example/w",
+            "filename": "board.jpg",
+            "url": "mxc://example.org/full",
+            "info": {
+                "mimetype": "image/jpeg",
+                "size": 204_800,
+                "thumbnail_url": "mxc://example.org/thumb",
+                "thumbnail_info": { "mimetype": "image/png" }
+            }
+        }),
+    ));
+    scan.consider_json(link_message(
+        "$encrypted-image",
+        45,
+        serde_json::json!({
+            "msgtype": "m.image",
+            "body": "https://looks-like-a-link.example.png",
+            "file": {
+                "url": "mxc://example.org/enc",
+                "key": { "kty": "oct", "key_ops": ["encrypt", "decrypt"], "alg": "A256CTR", "k": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "ext": true },
+                "iv": "AAAAAAAAAAAAAAAAAAAAAA",
+                "hashes": { "sha256": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" },
+                "v": "v2"
+            }
+        }),
+    ));
+    scan.consider_json(link_message(
+        "$video",
+        40,
+        serde_json::json!({
+            "msgtype": "m.video",
+            "body": "demo.mp4",
+            "url": "mxc://example.org/video",
+            "info": { "mimetype": "video/mp4", "duration": 61_000, "size": 9_000_000 }
+        }),
+    ));
+    scan.consider_json(link_message(
+        "$audio",
+        30,
+        serde_json::json!({
+            "msgtype": "m.audio",
+            "body": "voice.ogg",
+            "url": "mxc://example.org/audio",
+            "info": { "duration": 4_200 }
+        }),
+    ));
+    scan.consider_json(link_message(
+        "$file",
+        20,
+        serde_json::json!({
+            "msgtype": "m.file",
+            "body": "notes.pdf",
+            "url": "mxc://example.org/file",
+            "info": { "mimetype": "application/pdf", "size": 1_024 }
+        }),
+    ));
+    scan.consider_json(link_message(
+        "$broken",
+        10,
+        serde_json::json!({ "msgtype": "m.file", "body": "no source" }),
+    ));
+
+    let listing = scan.into_listing(None);
+    let items = &listing.result.groups[0].items;
+    let kinds: Vec<(&str, &str, &str)> = items
+        .iter()
+        .map(|item| {
+            let attachment = item.attachment.as_ref().expect("attachment");
+            (
+                item.event_id.as_str(),
+                attachment.kind.as_str(),
+                attachment.filename.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        kinds,
+        vec![
+            ("$image", "image", "board.jpg"),
+            (
+                "$encrypted-image",
+                "image",
+                "https://looks-like-a-link.example.png"
+            ),
+            ("$video", "video", "demo.mp4"),
+            ("$audio", "audio", "voice.ogg"),
+            ("$file", "file", "notes.pdf"),
+        ]
+    );
+    // A caption is the message; a bare file name is not, and is never a link.
+    assert_eq!(items[0].body, "whiteboard, see https://notes.example/w");
+    assert_eq!(items[0].links, vec!["https://notes.example/w"]);
+    assert_eq!(items[0].attachment.as_ref().unwrap().size, Some(204_800));
+    assert!(items[1].links.is_empty());
+    assert_eq!(items[1].body, "");
+    assert_eq!(
+        items[2].attachment.as_ref().unwrap().duration_ms,
+        Some(61_000)
+    );
+    assert_eq!(
+        items[3].attachment.as_ref().unwrap().duration_ms,
+        Some(4_200)
+    );
+    assert_eq!(
+        items[4].attachment.as_ref().unwrap().mime_type.as_deref(),
+        Some("application/pdf")
+    );
+
+    // Pictures: the image's thumbnail, the encrypted image itself; a video
+    // without a thumbnail, audio and files have none.
+    let previews: Vec<(&str, Option<&str>)> = listing
+        .previews
+        .iter()
+        .map(|preview| (preview.event_id.as_str(), preview.mime_type.as_deref()))
+        .collect();
+    assert_eq!(
+        previews,
+        vec![("$image", Some("image/png")), ("$encrypted-image", None)]
+    );
+    assert!(matches!(
+        &listing.previews[0].source,
+        matrix_sdk::ruma::events::room::MediaSource::Plain(uri) if uri.as_str() == "mxc://example.org/thumb"
+    ));
+
+    // No storage location crosses IPC: only names, sizes and types.
+    let json = serde_json::to_string(&listing.result).expect("serializes");
+    assert!(!json.contains("mxc://"));
+    assert!(json.contains("\"attachment\":{\"kind\":\"image\",\"filename\":\"board.jpg\""));
 }

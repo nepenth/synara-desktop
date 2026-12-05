@@ -538,6 +538,7 @@ export function RoomViewHeader({
   const notesOpen = activeSidePanel === 'notes' || notesOverlayOpen;
   const threadsOpen = activeSidePanel === 'threads' || threadsOverlayOpen;
   const widgetsOpen = activeSidePanel === 'widgets';
+  const sharedOpen = activeSidePanel === 'shared';
 
   const handleSearchClick = () => {
     if (onToggleSidePanel) {
@@ -644,6 +645,20 @@ export function RoomViewHeader({
       badge: pinnedCount > 0 ? { text: pinnedCount, variant: 'Secondary' } : undefined,
       onSelect: openPins,
     },
+    ...(onToggleSidePanel
+      ? [
+          {
+            id: 'shared' as const,
+            name: 'Links & Files',
+            label: 'Links & Files',
+            tooltip: 'Links & Files',
+            icon: Icons.Link,
+            pressed: sharedOpen,
+            headerPressed: sharedOpen,
+            onSelect: () => onToggleSidePanel('shared'),
+          },
+        ]
+      : []),
     {
       id: 'notes',
       name: 'Personal Notes',

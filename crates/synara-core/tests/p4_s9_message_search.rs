@@ -99,6 +99,70 @@ fn message_search_without_session_fails_closed_without_echo() {
 }
 
 #[test]
+fn room_shared_listing_surface_is_ids_text_and_opaque_handles() {
+    let udl = crate::ffi_surface::udl();
+    let shared_core = udl
+        .split("interface SharedCore {")
+        .nth(1)
+        .and_then(|rest| rest.split("};").next())
+        .expect("SharedCore");
+    assert!(shared_core.contains("room_shared_listing"));
+    let attachment = udl
+        .split("dictionary RoomSharedAttachmentDto {")
+        .nth(1)
+        .and_then(|rest| rest.split("};").next())
+        .expect("RoomSharedAttachmentDto");
+    assert!(attachment.contains("string? preview_handle;"));
+    assert!(attachment.contains("boolean preview_is_thumbnail;"));
+    // What a file is, never where it is stored or how to decrypt it.
+    for forbidden in ["mxc", "url", "source", "key", "hashes"] {
+        assert!(
+            !attachment.contains(forbidden),
+            "attachment DTO must not carry `{forbidden}`"
+        );
+    }
+    let item = udl
+        .split("dictionary RoomSharedItemDto {")
+        .nth(1)
+        .and_then(|rest| rest.split("};").next())
+        .expect("RoomSharedItemDto");
+    assert!(item.contains("sequence<string> links;"));
+    assert!(item.contains("RoomSharedAttachmentDto? attachment;"));
+}
+
+#[test]
+fn room_shared_listing_without_session_fails_closed_without_echo() {
+    let shared = SharedCore::new();
+    let rt = test_runtime();
+    let token = "s9SharedListingSecretToken";
+    let listing = rt
+        .block_on(shared.room_shared_listing(
+            "!r:example.org".to_owned(),
+            0,
+            Some(token.to_owned()),
+        ))
+        .expect_err("no attached message-search owner");
+    let text = format!("{listing:?}{listing}");
+    assert!(text.contains("p2-message-search-no-session"));
+    assert!(!text.contains(token));
+    assert!(!text.contains("!r:example.org"));
+    assert!(!text.contains("syt_"));
+}
+
+#[test]
+fn room_shared_listing_oversize_token_fails_closed_without_echo() {
+    let shared = SharedCore::new();
+    let token = "t".repeat(MAX_ENVELOPE_PAYLOAD_JSON_BYTES + 8);
+    let rt = test_runtime();
+    let listing = rt
+        .block_on(shared.room_shared_listing("!r:example.org".to_owned(), 0, Some(token.clone())))
+        .expect_err("oversize shared-listing payload must fail closed");
+    let text = format!("{listing:?}{listing}");
+    assert!(text.contains("p4-s9-message-search-failed"));
+    assert!(!text.contains(&token));
+}
+
+#[test]
 fn message_search_oversize_payload_fails_closed_without_truncate_or_echo() {
     let shared = SharedCore::new();
     let term = "t".repeat(MAX_ENVELOPE_PAYLOAD_JSON_BYTES + 8);

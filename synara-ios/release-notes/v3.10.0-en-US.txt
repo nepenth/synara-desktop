@@ -1,0 +1,3 @@
+Synara 3.10.0 adds Links & Files: every link and attachment posted in a room, in one list.
+
+Please test: open a room, tap the three-dot button, then Links & Files. Change the period (7 days to All time), switch between All, Links, Media and Files, and search for a site or a person. Tap a row and confirm it jumps to that message, including an old one. Tap a link and confirm it opens. In an encrypted room, check that links and pictures still appear. In an agent room, the character and line count under the message box should be gone.

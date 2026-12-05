@@ -1343,7 +1343,6 @@ enum SynaraTypography {
     static let monoBody = Font.system(.callout, design: .monospaced)
     /// The composer types at the message body size (IOST-15).
     static let composerPlaceholder = Font.body
-    static let composerMetric = Font.caption2
 }
 
 struct SynaraAvatar: View {

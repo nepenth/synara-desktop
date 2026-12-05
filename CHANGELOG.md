@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## [3.10.0] - 2026-12-05
+
+- Links & Files (desktop): a Links & Files tool in every room's header (More options, pinnable) opens a side panel listing the web links and attachments (images, videos, audio, files) posted in the room over the last 7 days, 30 days, 3 months, year, or all time, newest first, each with sender, time, the message or caption around it, and Jump to message; All / Links / Media / Files tabs and a filter (site, file name, text, person) narrow it. Core walks `/messages` backward in bounded batches (`list_room_shared`, `matrix_message_search` with `listingKind: "shared"` and `nextToken`), so encrypted rooms are read after local decryption; edits stand for the message they replace, and reply quotes and `matrix.to` links are left out. Image and video thumbnails are opaque media handles held by the timeline owner (`shared_media`), never an `mxc://` address.
+- Links & Files (iOS): Room Details gains Links & Files (`RoomSharedView`): the same list on the same periods (a menu in the navigation bar, 30 days by default), All / Links / Media / Files chips with counts, search by site, file name, text or person, and rows that jump to the message; a link opens in the browser, and long-press copies it. It reads Core through the new `SharedCore.room_shared_listing(room_id, from_ts, next_token)` (`RoomSharedListingDto`), which also carries the sender's display name from the local member store. A picture is drawn from the sender's thumbnail, or from the image itself only when it is 4 MB or smaller.
+- Composer (iOS): the character and line count under the message box in agent rooms (`composerPromptMetrics`) is removed.
+
 ## [3.9.1] - 2026-12-04
 
 - Bottom bar (desktop): the 44px items are centred in the 64px bar (`padding: 9px S200 10px`) instead of on the composer's text line (3px above, 16px beneath in 3.9.0).

@@ -140,6 +140,7 @@ pub async fn list_room_attachments(
         next_token: None,
         highlights: Vec::new(),
         groups: group_items(matches),
+        scanned_to_ts: None,
     })
 }
 

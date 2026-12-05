@@ -3268,3 +3268,110 @@ async fn set_exclude_unverified_devices_reloads_retained_client_strategy_in_plac
     );
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn room_shared_listing_dto_keeps_web_links_and_opaque_handles_only() {
+    use crate::app::search::{
+        MatrixMessageSearchGroup, MatrixMessageSearchItem, MatrixMessageSearchResult,
+        MatrixSharedAttachment,
+    };
+
+    let item = |event_id: &str, links: Vec<&str>, attachment: Option<MatrixSharedAttachment>| {
+        MatrixMessageSearchItem {
+            rank: 1.0,
+            event_id: event_id.to_owned(),
+            sender: "@mina:example.org".to_owned(),
+            origin_server_ts: 1_770_000_000_000,
+            body: "b".repeat(2_000),
+            room_id: "!r:example.org".to_owned(),
+            sender_display_name: Some("Mina".to_owned()),
+            msg_type: None,
+            links: links.into_iter().map(str::to_owned).collect(),
+            attachment,
+        }
+    };
+    let attachment =
+        |kind: &str, handle: Option<&str>, is_thumbnail: bool| MatrixSharedAttachment {
+            kind: kind.to_owned(),
+            filename: "whiteboard.jpg".to_owned(),
+            size: Some(2_048),
+            mime_type: Some("image/jpeg".to_owned()),
+            duration_ms: None,
+            preview_handle: handle.map(str::to_owned),
+            preview_is_thumbnail: is_thumbnail,
+        };
+    let result = MatrixMessageSearchResult {
+        next_token: Some("t_page_2".to_owned()),
+        highlights: Vec::new(),
+        groups: vec![
+            MatrixMessageSearchGroup {
+                room_id: "!r:example.org".to_owned(),
+                items: vec![
+                    item(
+                        "$links",
+                        vec![
+                            "https://example.org/a",
+                            "mxc://example.org/media",
+                            "javascript:alert(1)",
+                        ],
+                        None,
+                    ),
+                    item(
+                        "$photo",
+                        vec![],
+                        Some(attachment("image", Some("timeline-media-abc"), true)),
+                    ),
+                    item(
+                        "$leaky",
+                        vec![],
+                        Some(attachment("image", Some("mxc://example.org/media"), true)),
+                    ),
+                    item("$nothing", vec!["mxc://example.org/only"], None),
+                    item("$unknown", vec![], Some(attachment("sticker", None, false))),
+                    item("not-an-event", vec!["https://example.org/b"], None),
+                ],
+            },
+            MatrixMessageSearchGroup {
+                room_id: "!other:example.org".to_owned(),
+                items: vec![item("$elsewhere", vec!["https://example.org/c"], None)],
+            },
+        ],
+        scanned_to_ts: Some(1_769_000_000_000),
+    };
+
+    let dto = room_shared_listing_dto("!r:example.org", result);
+
+    let ids: Vec<&str> = dto
+        .items
+        .iter()
+        .map(|item| item.event_id.as_str())
+        .collect();
+    assert_eq!(ids, ["$links", "$photo", "$leaky"]);
+    assert_eq!(dto.items[0].links, ["https://example.org/a"]);
+    assert_eq!(dto.items[0].sender_display_name.as_deref(), Some("Mina"));
+    assert_eq!(
+        dto.items[0].body.chars().count(),
+        crate::app::search::MAX_MESSAGE_SEARCH_BODY_CHARS
+    );
+    let photo = dto.items[1].attachment.as_ref().expect("photo");
+    assert_eq!(photo.kind, RoomSharedAttachmentKindDto::Image);
+    assert_eq!(photo.preview_handle.as_deref(), Some("timeline-media-abc"));
+    assert!(photo.preview_is_thumbnail);
+    let leaky = dto.items[2].attachment.as_ref().expect("leaky");
+    assert_eq!(leaky.preview_handle, None, "only an opaque handle crosses");
+    assert!(!leaky.preview_is_thumbnail);
+    assert_eq!(dto.next_token.as_deref(), Some("t_page_2"));
+    assert_eq!(dto.scanned_to_ts, Some(1_769_000_000_000));
+    assert!(!format!("{dto:?}").contains("mxc://"));
+
+    let secret = MatrixMessageSearchResult {
+        next_token: Some("syt_secret".to_owned()),
+        highlights: Vec::new(),
+        groups: Vec::new(),
+        scanned_to_ts: None,
+    };
+    assert_eq!(
+        room_shared_listing_dto("!r:example.org", secret).next_token,
+        None
+    );
+}

@@ -184,7 +184,122 @@ const roomState = (eventType: string, content: unknown) => (args?: Record<string
   sessionGeneration: 1,
   content,
 });
+// The room's Links & Files panel: two batches of history, newest first. The
+// second is asked for with the first one's token and ends the walk.
+const DAY_MS = 86_400_000;
+const sharedListingCalls: Array<Record<string, unknown> | undefined> = [];
+const sharedItem = (
+  eventId: string,
+  sender: string,
+  daysAgo: number,
+  body: string,
+  links: string[],
+  attachment?: Record<string, unknown>
+) => ({
+  rank: 1,
+  eventId,
+  sender,
+  originServerTs: Date.now() - daysAgo * DAY_MS - 3_600_000,
+  body,
+  roomId: ROOM_ID,
+  msgType: attachment ? `m.${attachment.kind}` : 'm.text',
+  ...(links.length > 0 ? { links } : {}),
+  ...(attachment ? { attachment } : {}),
+});
+const sharedListing = (args?: Record<string, unknown>) => {
+  sharedListingCalls.push(args);
+  if (args?.listingKind !== 'shared') return { highlights: [], groups: [] };
+  if (!args.nextToken) {
+    return {
+      nextToken: 'older',
+      highlights: [],
+      scannedToTs: Date.now() - 4 * DAY_MS,
+      groups: [
+        {
+          roomId: ROOM_ID,
+          items: [
+            sharedItem(
+              '$link-ci',
+              '@ada:example.test',
+              0,
+              'The nightly build is green again: https://ci.example.test/synara/runs/4821?tab=summary',
+              ['https://ci.example.test/synara/runs/4821?tab=summary']
+            ),
+            sharedItem(
+              '$photo',
+              '@grace:example.test',
+              0,
+              'Whiteboard from the planning session',
+              [],
+              {
+                kind: 'image',
+                filename: 'whiteboard-2026-12-05.jpg',
+                size: 1_840_000,
+                mimeType: 'image/jpeg',
+                previewHandle: `timeline-media-${'ab'.repeat(32)}`,
+              }
+            ),
+            sharedItem(
+              '$link-bare',
+              '@grace:example.test',
+              1,
+              'https://www.figma.example/file/Qx91/Room-header',
+              ['https://www.figma.example/file/Qx91/Room-header']
+            ),
+            sharedItem('$pdf', '@linus:example.test', 2, '', [], {
+              kind: 'file',
+              filename: 'Q4-roadmap-final.pdf',
+              size: 482_000,
+              mimeType: 'application/pdf',
+            }),
+            sharedItem(
+              '$link-two',
+              '@ada:example.test',
+              3,
+              'Spec and the tracking issue for the links panel, in that order: https://docs.example.test/specs/room-links and https://github.com/example/synara/issues/1320',
+              [
+                'https://docs.example.test/specs/room-links',
+                'https://github.com/example/synara/issues/1320',
+              ]
+            ),
+          ],
+        },
+      ],
+    };
+  }
+  return {
+    highlights: [],
+    scannedToTs: Date.now() - 31 * DAY_MS,
+    groups: [
+      {
+        roomId: ROOM_ID,
+        items: [
+          sharedItem('$video', '@ada:example.test', 9, 'Screen recording of the scroll bug', [], {
+            kind: 'video',
+            filename: 'scroll-jank.mp4',
+            size: 8_600_000,
+            mimeType: 'video/mp4',
+            durationMs: 61_000,
+          }),
+          sharedItem(
+            '$link-old',
+            '@linus:example.test',
+            12,
+            'Good write-up on sliding sync: https://matrix.example.org/blog/2026/11/sliding-sync-in-practice/',
+            ['https://matrix.example.org/blog/2026/11/sliding-sync-in-practice/']
+          ),
+          sharedItem('$voice', '@grace:example.test', 14, '', [], {
+            kind: 'audio',
+            filename: 'Voice message.ogg',
+            durationMs: 14_000,
+          }),
+        ],
+      },
+    ],
+  };
+};
 const fixtures: Record<string, Fixture> = {
+  matrix_message_search: sharedListing,
   matrix_room_power_levels_snapshot: (args?: Record<string, unknown>) => ({
     ...roomState('m.room.power_levels', {
       users_default: 0,
@@ -434,6 +549,7 @@ Object.assign(window, {
   },
   __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: () => undefined },
   synaraUnknownCommands: unknown,
+  synaraSharedListingCalls: sharedListingCalls,
 });
 // `?signedOut`: no stored session, as on a fresh install (the sign-in screen).
 setSessionBootstrapResult(
