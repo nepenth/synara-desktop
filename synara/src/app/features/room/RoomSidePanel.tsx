@@ -5,11 +5,12 @@ import * as depthCss from '../../styles/Depth.css';
 import type { EventedRoomReading } from '../../utils/roomEvents';
 import { RoomNotesPanel } from './room-notes/RoomNotesPanel';
 import { RoomPinMenu } from './room-pin-menu';
+import { RoomSharedPanel } from './room-shared/RoomSharedPanel';
 import { MessageSearch } from '../message-search';
 import { RoomThreadListPanel } from './RoomThreadListPanel';
 import { RoomWidgetsPanel } from './RoomWidgetsPanel';
 
-export type RoomSidePanelType = 'notes' | 'pins' | 'search' | 'threads' | 'widgets';
+export type RoomSidePanelType = 'notes' | 'pins' | 'search' | 'threads' | 'shared' | 'widgets';
 
 type RoomSearchPanelProps = {
   room: EventedRoomReading;
@@ -63,6 +64,7 @@ type RoomSidePanelProps = {
 };
 
 const DEFAULT_PANEL_WIDTH: Record<RoomSidePanelType, number> = {
+  shared: 420,
   notes: 380,
   pins: 420,
   search: 560,
@@ -71,6 +73,7 @@ const DEFAULT_PANEL_WIDTH: Record<RoomSidePanelType, number> = {
 };
 
 const MIN_PANEL_WIDTH: Record<RoomSidePanelType, number> = {
+  shared: 320,
   notes: 300,
   pins: 340,
   search: 420,
@@ -145,6 +148,9 @@ export function RoomSidePanel({ room, activePanel, requestClose, overlay }: Room
           zIndex: 1,
         }}
       />
+      {activePanel === 'shared' && (
+        <RoomSharedPanel room={room} requestClose={requestClose} closeOnJump={overlay} />
+      )}
       {activePanel === 'notes' && (
         <RoomNotesPanel room={room} requestClose={requestClose} embedded />
       )}

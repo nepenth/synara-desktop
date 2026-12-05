@@ -1050,7 +1050,8 @@ private extension AppEnvironment {
             composerCommands: processEnvironment["SYNARA_UI_TEST_COMPOSER_COMMANDS"] == "1"
                 ? MockComposerCommandService.uiTestFixture()
                 : MockComposerCommandService(),
-            roomFolders: MockRoomFoldersService(store: folderStore ?? MockRoomFolderStore())
+            roomFolders: MockRoomFoldersService(store: folderStore ?? MockRoomFolderStore()),
+            roomShared: MockRoomSharedService.uiTestFixture()
         )
     }
 

@@ -11,9 +11,13 @@ mod ipc;
 mod listing;
 mod live;
 mod session;
+mod shared;
 
 pub use error::SearchError;
-pub use ipc::{MatrixMessageSearchGroup, MatrixMessageSearchItem, MatrixMessageSearchResult};
+pub use ipc::{
+    MatrixMessageSearchGroup, MatrixMessageSearchItem, MatrixMessageSearchResult,
+    MatrixSharedAttachment,
+};
 pub use listing::{
     list_room_attachments, parse_attachment_listing_kind, AttachmentListingKind,
     MAX_ATTACHMENT_LISTING_EVENTS, MAX_ATTACHMENT_LISTING_PAGES,
@@ -29,6 +33,11 @@ pub use live::{
     MAX_MESSAGE_SEARCH_TERM_CHARS, MESSAGE_SEARCH_LIMIT,
 };
 pub use session::{SearchSession, SearchState, MAX_RESULTS_PER_SEARCH};
+pub use shared::{
+    list_room_shared, parse_shared_listing_token, SharedListing, SharedPreview,
+    MAX_LINKS_PER_MESSAGE, MAX_LINK_CHARS, MAX_SHARED_LISTING_ITEMS, MAX_SHARED_LISTING_PAGES,
+    SHARED_LISTING_KIND,
+};
 
 #[cfg(test)]
 mod tests;

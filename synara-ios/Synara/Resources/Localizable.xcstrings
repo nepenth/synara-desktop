@@ -374,28 +374,6 @@
     "%lld" : {
 
     },
-    "%lld chars" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld char"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld chars"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%lld items changed" : {
       "localizations" : {
         "en" : {
@@ -411,28 +389,6 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld items changed"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld lines" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld line"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld lines"
                 }
               }
             }
@@ -653,7 +609,19 @@
     ", status %@" : {
 
     },
+    "1 year" : {
+
+    },
     "24-hour time" : {
+
+    },
+    "3 months" : {
+
+    },
+    "30 days" : {
+
+    },
+    "7 days" : {
 
     },
     "99+" : {
@@ -815,6 +783,9 @@
     "All spaces" : {
 
     },
+    "All time" : {
+
+    },
     "Allowed" : {
 
     },
@@ -921,6 +892,9 @@
 
     },
     "Attachment is too large." : {
+
+    },
+    "Audio" : {
 
     },
     "Authenticate" : {
@@ -1053,6 +1027,9 @@
 
     },
     "Check your password and try again." : {
+
+    },
+    "Checked back to %@." : {
 
     },
     "Checks" : {
@@ -1249,7 +1226,13 @@
     "Copy" : {
 
     },
+    "Copy %@ Link" : {
+
+    },
     "Copy All" : {
+
+    },
+    "Copy Link" : {
 
     },
     "Copy Recovery Key" : {
@@ -1717,6 +1700,9 @@
     "File" : {
 
     },
+    "Files" : {
+
+    },
     "Filter messages currently loaded in this room." : {
 
     },
@@ -1822,6 +1808,9 @@
     "Ignore" : {
 
     },
+    "Image" : {
+
+    },
     "In a call" : {
 
     },
@@ -1897,10 +1886,19 @@
     "Jump to Last Read" : {
 
     },
+    "Jump to Message" : {
+
+    },
     "Jump to last read message" : {
 
     },
     "Jump to latest" : {
+
+    },
+    "Jumps to the message" : {
+
+    },
+    "Keep looking" : {
 
     },
     "Keep mine" : {
@@ -1970,6 +1968,12 @@
 
     },
     "Links" : {
+
+    },
+    "Links & Files" : {
+
+    },
+    "Links and files could not be loaded. Try again." : {
 
     },
     "List" : {
@@ -2044,6 +2048,12 @@
     "Logout cancelled, restoring push registration" : {
 
     },
+    "Looking further back…" : {
+
+    },
+    "Looking further back… checked to %@." : {
+
+    },
     "Lost your recovery key and all your other devices?" : {
 
     },
@@ -2084,6 +2094,9 @@
 
     },
     "MatrixRTC" : {
+
+    },
+    "Media" : {
 
     },
     "Media & links" : {
@@ -2284,6 +2297,30 @@
     "No Rooms" : {
 
     },
+    "No files have been shared in this room." : {
+
+    },
+    "No files were shared in %@." : {
+
+    },
+    "No links have been shared in this room." : {
+
+    },
+    "No links or files have been shared in this room." : {
+
+    },
+    "No links or files were shared in %@." : {
+
+    },
+    "No links were shared in %@." : {
+
+    },
+    "No photos or videos have been shared in this room." : {
+
+    },
+    "No photos or videos were shared in %@." : {
+
+    },
     "No rooms" : {
 
     },
@@ -2366,6 +2403,9 @@
 
     },
     "Notes" : {
+
+    },
+    "Nothing here matches your search." : {
 
     },
     "Notification mode updated." : {
@@ -2453,6 +2493,9 @@
 
     },
     "Open thread" : {
+
+    },
+    "Opens the link" : {
 
     },
     "Opens the link in your browser" : {
@@ -2565,6 +2608,12 @@
 
     },
     "Post by %@ on X" : {
+
+    },
+    "Posted in the last" : {
+
+    },
+    "Posted in the last %@" : {
 
     },
     "Power level" : {
@@ -3155,10 +3204,16 @@
     "Share diagnostic report" : {
 
     },
+    "Shared" : {
+
+    },
     "Sheet" : {
 
     },
     "Shorten long links" : {
+
+    },
+    "Show" : {
 
     },
     "Show GIF search in the composer and for /gif. Your searches go to KLIPY, which can see your IP address. A GIF is sent as its KLIPY link." : {
@@ -3245,6 +3300,9 @@
     "Sign in to restore encryption backup." : {
 
     },
+    "Sign in to see what was shared in this room." : {
+
+    },
     "Sign in to submit this agent action." : {
 
     },
@@ -3258,6 +3316,9 @@
 
     },
     "Simulator: APNs unavailable" : {
+
+    },
+    "Site, file name, text or person" : {
 
     },
     "Skip" : {
@@ -3441,6 +3502,12 @@
     "That action is already in progress." : {
 
     },
+    "That is everything from %@." : {
+
+    },
+    "That is everything shared in this room." : {
+
+    },
     "That message couldn't be shown. Showing the latest messages instead." : {
 
     },
@@ -3514,6 +3581,9 @@
 
     },
     "Theme ramp preview" : {
+
+    },
+    "There is more history to check." : {
 
     },
     "They Do Not Match" : {
@@ -3837,6 +3907,9 @@
     "Version" : {
 
     },
+    "Video" : {
+
+    },
     "Video from the post" : {
 
     },
@@ -3976,6 +4049,9 @@
     "agent room" : {
 
     },
+    "all time" : {
+
+    },
     "approval required" : {
 
     },
@@ -3998,6 +4074,18 @@
 
     },
     "muted" : {
+
+    },
+    "the last 3 months" : {
+
+    },
+    "the last 30 days" : {
+
+    },
+    "the last 7 days" : {
+
+    },
+    "the last year" : {
 
     },
     "this session" : {

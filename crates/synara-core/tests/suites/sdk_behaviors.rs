@@ -45,3 +45,5 @@ mod p4_s38_timeline_follow_live;
 mod p4_s39_notification_push_rules;
 #[path = "../room_attachment_listing.rs"]
 mod room_attachment_listing;
+#[path = "../room_shared_listing.rs"]
+mod room_shared_listing;

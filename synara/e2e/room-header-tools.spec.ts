@@ -37,11 +37,11 @@ test('the header shows the pinned tools; the rest are in More options', async ({
   await shot(page, 'room-header-default');
 
   await more(page).click();
-  await expect(tools(page).locator('[data-room-menu-tool]')).toHaveCount(7);
+  await expect(tools(page).locator('[data-room-menu-tool]')).toHaveCount(8);
   for (const name of ['Call', 'Search', 'Threads', 'Members']) {
     await expect(star(page, name)).toHaveAttribute('aria-pressed', 'true');
   }
-  for (const name of ['Widgets', 'Pinned Messages', 'Personal Notes']) {
+  for (const name of ['Widgets', 'Pinned Messages', 'Links & Files', 'Personal Notes']) {
     await expect(star(page, name)).toHaveAttribute('aria-pressed', 'false');
   }
   await shot(page, 'room-header-more');
@@ -104,7 +104,7 @@ test('a narrow header drops pinned tools one at a time and never overflows', asy
   await page.addInitScript(() =>
     localStorage.setItem(
       'synara.roomHeaderTools',
-      JSON.stringify(['call', 'widgets', 'search', 'threads', 'pins', 'notes', 'members'])
+      JSON.stringify(['call', 'widgets', 'search', 'threads', 'pins', 'shared', 'notes', 'members'])
     )
   );
   await page.setViewportSize({ width: 1280, height: 800 });

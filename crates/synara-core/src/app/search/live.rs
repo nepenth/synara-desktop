@@ -145,6 +145,7 @@ pub fn empty_message_search_result() -> MatrixMessageSearchResult {
         next_token: None,
         highlights: Vec::new(),
         groups: Vec::new(),
+        scanned_to_ts: None,
     }
 }
 
@@ -206,6 +207,9 @@ pub(crate) fn map_hit_event(
         body,
         room_id,
         msg_type: msg_type_from_content(parsed.content.as_ref()),
+        sender_display_name: None,
+        links: Vec::new(),
+        attachment: None,
     })
 }
 
@@ -307,7 +311,7 @@ pub(crate) fn group_items(items: Vec<MatrixMessageSearchItem>) -> Vec<MatrixMess
     groups
 }
 
-fn cap_body(body: String) -> String {
+pub(crate) fn cap_body(body: String) -> String {
     let trimmed = body.trim();
     if trimmed.chars().count() <= MAX_MESSAGE_SEARCH_BODY_CHARS {
         return trimmed.to_owned();

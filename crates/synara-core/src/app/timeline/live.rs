@@ -161,6 +161,8 @@ const MAX_THREAD_UNREAD_COUNTS: usize = 32;
 const THREAD_UNREAD_COUNT_CONCURRENCY: usize = 4;
 /// Rooms whose pin-panel media handles stay resolvable.
 const MAX_PIN_MEDIA_ROOMS: usize = 4;
+const MAX_SHARED_MEDIA_ROOMS: usize = 2;
+const MAX_SHARED_MEDIA_HANDLES: usize = 2_000;
 /// Live room timelines kept after their last use. Rooms with an open view
 /// stream are never evicted, so this bounds only idle rooms.
 const MAX_LIVE_TIMELINES: usize = 16;
@@ -1088,6 +1090,9 @@ pub struct NativeTimelineOwner {
     /// Media handles of each room's latest pin-panel snapshot, for the few
     /// most recently read rooms. Each snapshot keeps only its current pins.
     pin_media: Mutex<RecencyMap<String, TimelineMediaRegistry>>,
+    /// Media handles of the pictures in each room's shared listing (links and
+    /// files panel), for the few most recently listed rooms.
+    shared_media: Mutex<RecencyMap<String, TimelineMediaRegistry>>,
 }
 
 impl NativeTimelineOwner {
@@ -1120,6 +1125,7 @@ impl NativeTimelineOwner {
             approval_history_pending: Mutex::new(None),
             approval_history_unconfirmed: Mutex::new(HashMap::new()),
             pin_media: Mutex::new(RecencyMap::new(MAX_PIN_MEDIA_ROOMS)),
+            shared_media: Mutex::new(RecencyMap::new(MAX_SHARED_MEDIA_ROOMS)),
         }
     }
 
@@ -1291,7 +1297,15 @@ impl NativeTimelineOwner {
         {
             return Some(source);
         }
-        self.pin_media_rooms()
+        if let Some(source) = self
+            .pin_media_rooms()
+            .iter()
+            .filter(|(_, media)| media.session_generation() == self.session_generation)
+            .find_map(|(_, media)| media.resolve(handle_id).cloned())
+        {
+            return Some(source);
+        }
+        self.shared_media_rooms()
             .iter()
             .filter(|(_, media)| media.session_generation() == self.session_generation)
             .find_map(|(_, media)| media.resolve(handle_id).cloned())
@@ -2515,6 +2529,74 @@ impl NativeTimelineOwner {
         let snapshot = snapshot_pinned_events(&room, &mut media).await?;
         self.pin_media_rooms().insert(room_id.to_string(), media);
         Ok(snapshot)
+    }
+
+    /// One batch of the room's shared listing (links and attachments). The
+    /// pictures its rows show come back as opaque handles; they resolve while
+    /// the room stays among the few most recently listed.
+    pub async fn list_room_shared(
+        &self,
+        room_id: &str,
+        from_ts: u64,
+        to_ts: u64,
+        next_token: Option<&str>,
+    ) -> Result<crate::app::search::MatrixMessageSearchResult, &'static str> {
+        let listing =
+            crate::app::search::list_room_shared(&self.client, room_id, from_ts, to_ts, next_token)
+                .await?;
+        let mut result = listing.result;
+        if listing.previews.is_empty() {
+            return Ok(result);
+        }
+        let handles: HashMap<String, String> = {
+            let mut rooms = self.shared_media_rooms();
+            let mut media = rooms
+                .remove(room_id)
+                .filter(|media| media.session_generation() == self.session_generation)
+                .unwrap_or_else(|| {
+                    TimelineMediaRegistry::new(self.session_generation, format!("shared:{room_id}"))
+                });
+            // A long walk through a busy room starts over rather than stop
+            // handing out handles at the registry's cap.
+            if media.len() + listing.previews.len() > MAX_SHARED_MEDIA_HANDLES {
+                media.clear();
+            }
+            let handles = listing
+                .previews
+                .into_iter()
+                .filter_map(|preview| {
+                    let handle = media.register(
+                        &preview.event_id,
+                        preview.source,
+                        preview.mime_type,
+                        None,
+                        None,
+                        None,
+                    )?;
+                    Some((preview.event_id, handle.handle_id))
+                })
+                .collect();
+            rooms.insert(room_id.to_owned(), media);
+            handles
+        };
+        for item in result
+            .groups
+            .iter_mut()
+            .flat_map(|group| group.items.iter_mut())
+        {
+            if let Some(attachment) = item.attachment.as_mut() {
+                attachment.preview_handle = handles.get(&item.event_id).cloned();
+            }
+        }
+        Ok(result)
+    }
+
+    fn shared_media_rooms(
+        &self,
+    ) -> std::sync::MutexGuard<'_, RecencyMap<String, TimelineMediaRegistry>> {
+        self.shared_media
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     fn pin_media_rooms(

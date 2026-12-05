@@ -87,6 +87,7 @@ fn map_search_response(
         next_token,
         highlights,
         groups: group_items(items),
+        scanned_to_ts: None,
     }
 }
 

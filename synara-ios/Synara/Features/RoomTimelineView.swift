@@ -816,7 +816,6 @@ struct RoomTimelineView: View {
                 roomID: roomID,
                 text: $draft,
                 placeholder: composerPlaceholder,
-                showsPromptMetrics: isAgentRoom,
                 replyTarget: replyTarget,
                 editTarget: editSession?.editTarget,
                 uploadState: uploadState,
@@ -7281,6 +7280,15 @@ private struct RoomDetailsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section("Shared") {
+                    NavigationLink {
+                        RoomSharedView(roomID: roomID, onOpenMessage: onOpenMessage)
+                    } label: {
+                        Label("Links & Files", systemImage: "link")
+                    }
+                    .accessibilityIdentifier("RoomSharedLink")
+                }
+
                 Section("Personal") {
                     NavigationLink {
                         RoomNotesView(
@@ -10440,7 +10448,6 @@ private struct ComposerView: View {
     let roomID: String
     @Binding var text: String
     let placeholder: String
-    var showsPromptMetrics = false
     let replyTarget: ComposerRelationTarget?
     let editTarget: ComposerRelationTarget?
     let uploadState: MediaUploadState
@@ -10605,10 +10612,6 @@ private struct ComposerView: View {
 
             composerControls
 
-            if showsPromptMetrics, shouldShowPromptMetrics {
-                composerPromptMetrics
-            }
-
             if case let .uploading(progress) = uploadState {
                 ProgressView(value: progress)
                     .accessibilityIdentifier("MediaUploadProgress")
@@ -10626,7 +10629,6 @@ private struct ComposerView: View {
         // field scrolls) only when the screen has no more to give.
         .layoutPriority(1)
         .animation(.easeInOut(duration: 0.18), value: isFormattingBarVisible)
-        .animation(.easeInOut(duration: 0.18), value: shouldShowPromptMetrics)
         .animation(.easeOut(duration: 0.12), value: mentionSuggestions.map(\.userID))
         .animation(.easeOut(duration: 0.12), value: visibleCommandSuggestions.map(\.name))
         // Members load for the @ suggestions, and whenever the text holds an
@@ -11017,32 +11019,6 @@ private struct ComposerView: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("ComposerAttachmentDraftList")
         }
-    }
-
-    private var shouldShowPromptMetrics: Bool {
-        currentText.isEmpty == false || isComposerFocused
-    }
-
-    private var composerLineCount: Int {
-        max(1, currentText.components(separatedBy: .newlines).count)
-    }
-
-    private var composerPromptMetricsText: String {
-        let characters = String(localized: "\(currentText.count) chars")
-        let lines = String(localized: "\(composerLineCount) lines")
-        return "\(characters) · \(lines)"
-    }
-
-    private var composerPromptMetrics: some View {
-        HStack(spacing: SynaraSpacing.small) {
-            Spacer()
-            Text(composerPromptMetricsText)
-                .font(SynaraTypography.composerMetric)
-                .foregroundStyle(SynaraColor.tertiaryText)
-                .monospacedDigit()
-                .accessibilityIdentifier("ComposerPromptMetrics")
-        }
-        .transition(.opacity.combined(with: .move(edge: .bottom)))
     }
 
     @ViewBuilder

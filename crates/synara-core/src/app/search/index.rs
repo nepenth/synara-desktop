@@ -59,6 +59,7 @@ pub(super) async fn search_index(
         ),
         highlights: highlights_from_term(term),
         groups: group_items(items),
+        scanned_to_ts: None,
     })
 }
 

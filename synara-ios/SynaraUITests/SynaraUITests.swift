@@ -816,6 +816,57 @@ final class SynaraUITests: XCTestCase {
         add(screenshot)
     }
 
+    /// Room Details → Links & Files lists what the room shared, narrows by
+    /// kind and period, and a row jumps back to its message.
+    func testRoomLinksAndFilesListsNarrowsAndJumpsToTheMessage() {
+        let app = launchRoomApp()
+
+        tap(app.buttons["RoomDetailsButton"], timeout: 5)
+        XCTAssertTrue(app.collectionViews["RoomDetailsScreen"].waitForExistence(timeout: 5))
+        let sharedLink = app.buttons["RoomSharedLink"]
+        XCTAssertTrue(revealRoomDetailsElement(sharedLink, app: app, timeout: 5, direction: .down))
+        tap(sharedLink)
+
+        let list = app.collectionViews["RoomSharedScreen"]
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        // The fixture arrives in batches of four; the list keeps asking by
+        // itself until the 30 days are covered.
+        func allChip(_ label: String) -> XCUIElement {
+            app.buttons.matching(
+                NSPredicate(format: "identifier == %@ AND label == %@", "RoomSharedKind-all", label)
+            ).firstMatch
+        }
+        XCTAssertTrue(allChip("All 7").waitForExistence(timeout: 10))
+        XCTAssertEqual(app.buttons["RoomSharedKind-links"].label, "Links 3")
+        XCTAssertTrue(app.staticTexts["permissions-spec.pdf"].exists)
+        XCTAssertTrue(app.staticTexts["docs.example.org/specs/permissions-v2"].exists)
+
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Room Links and Files"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+
+        list.swipeUp()
+        XCTAssertTrue(app.staticTexts["That is everything from the last 30 days."].waitForExistence(timeout: 5))
+        list.swipeDown()
+
+        tap(app.buttons["RoomSharedKind-files"], timeout: 5)
+        XCTAssertTrue(app.staticTexts["permissions-spec.pdf"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["whiteboard.jpg"].exists, "Files leaves photos out")
+        tap(app.buttons["RoomSharedKind-all"], timeout: 5)
+
+        tap(app.buttons["RoomSharedRangeMenu"], timeout: 5)
+        tap(app.buttons["All time"], timeout: 5)
+        XCTAssertTrue(allChip("All 10").waitForExistence(timeout: 10))
+        tap(app.buttons["RoomSharedRangeMenu"], timeout: 5)
+        tap(app.buttons["7 days"], timeout: 5)
+        XCTAssertTrue(allChip("All 5").waitForExistence(timeout: 10))
+
+        tap(app.buttons["RoomSharedJump-$text:!project:matrix.org"], timeout: 5)
+        XCTAssertTrue(app.collectionViews["RoomDetailsScreen"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(timelineViewport(in: app).waitForExistence(timeout: 5))
+    }
+
     func testRoomPersonalNotesExposesExistingItemEditor() {
         let app = launchRoomApp(roomNotes: true)
 

@@ -211,6 +211,10 @@ extension RoomProfileCommandError: Sendable
 extension RoomProfileWriteDto: Sendable
 extension RoomSectionInput: Sendable
 extension RoomSectionPlacement: Sendable
+extension RoomSharedAttachmentDto: Sendable
+extension RoomSharedAttachmentKindDto: Sendable
+extension RoomSharedItemDto: Sendable
+extension RoomSharedListingDto: Sendable
 extension RoomUnreadMembership: Sendable
 extension RoomUnreadPresentationDto: Sendable
 extension RtcTransportDto: Sendable
@@ -490,6 +494,7 @@ open class SharedCore: SharedCoreProtocol, @unchecked Sendable
   open func roomSetPowerLevel(roomId: String, userId: String, powerLevel: Int64) async throws -> RoomPowerLevelWriteDto
   open func roomSetPowerLevelTags(roomId: String, contentJson: String) async throws -> RoomPowerLevelWriteDto
   open func roomSetPowerLevels(roomId: String, contentJson: String) async throws -> RoomPowerLevelWriteDto
+  open func roomSharedListing(roomId: String, fromTs: UInt64, nextToken: String?) async throws -> RoomSharedListingDto
   open func roomUnban(roomId: String, userId: String) async throws -> RoomModerationWriteDto
   open func rtcTransportsRefresh() async throws -> RtcTransportsSnapshotDto
   open func rtcTransportsSnapshot() async throws -> RtcTransportsSnapshotDto
@@ -974,6 +979,11 @@ public enum RoomSectionPlacement: Equatable, Hashable
   case favorites
   case folder(folderId: String)
   case `default`
+public enum RoomSharedAttachmentKindDto: Equatable, Hashable
+  case image
+  case video
+  case audio
+  case file
 public enum RoomUnreadMembership: Equatable, Hashable
   case joined
   case invited
@@ -1357,6 +1367,7 @@ public protocol SharedCoreProtocol: AnyObject, Sendable
   func roomSetPowerLevel(roomId: String, userId: String, powerLevel: Int64) async throws -> RoomPowerLevelWriteDto
   func roomSetPowerLevelTags(roomId: String, contentJson: String) async throws -> RoomPowerLevelWriteDto
   func roomSetPowerLevels(roomId: String, contentJson: String) async throws -> RoomPowerLevelWriteDto
+  func roomSharedListing(roomId: String, fromTs: UInt64, nextToken: String?) async throws -> RoomSharedListingDto
   func roomUnban(roomId: String, userId: String) async throws -> RoomModerationWriteDto
   func rtcTransportsRefresh() async throws -> RtcTransportsSnapshotDto
   func rtcTransportsSnapshot() async throws -> RtcTransportsSnapshotDto
@@ -2170,6 +2181,29 @@ public struct RoomSectionInput: Equatable, Hashable
   public var isFavorite: Bool
   public var folderId: String?
   public init(isJoined: Bool, isDirect: Bool, isSpace: Bool, isFavorite: Bool, folderId: String?)
+public struct RoomSharedAttachmentDto: Equatable, Hashable
+  public var kind: RoomSharedAttachmentKindDto
+  public var filename: String
+  public var size: UInt64?
+  public var mimeType: String?
+  public var durationMs: UInt64?
+  public var previewHandle: String?
+  public var previewIsThumbnail: Bool
+  public init(kind: RoomSharedAttachmentKindDto, filename: String, size: UInt64?, mimeType: String?, durationMs: UInt64?, previewHandle: String?, previewIsThumbnail: Bool)
+public struct RoomSharedItemDto: Equatable, Hashable
+  public var eventId: String
+  public var sender: String
+  public var senderDisplayName: String?
+  public var originServerTs: UInt64
+  public var body: String
+  public var links: [String]
+  public var attachment: RoomSharedAttachmentDto?
+  public init(eventId: String, sender: String, senderDisplayName: String?, originServerTs: UInt64, body: String, links: [String], attachment: RoomSharedAttachmentDto?)
+public struct RoomSharedListingDto: Equatable, Hashable
+  public var items: [RoomSharedItemDto]
+  public var nextToken: String?
+  public var scannedToTs: UInt64?
+  public init(items: [RoomSharedItemDto], nextToken: String?, scannedToTs: UInt64?)
 public struct RoomUnreadPresentationDto: Equatable, Hashable
   public var unreadCount: UInt64
   public var hasHighlight: Bool

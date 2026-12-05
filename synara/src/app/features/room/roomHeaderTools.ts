@@ -13,6 +13,7 @@ export const ROOM_HEADER_TOOL_IDS = [
   'search',
   'threads',
   'pins',
+  'shared',
   'notes',
   'members',
 ] as const;
@@ -33,6 +34,7 @@ const KEEP_ORDER: readonly RoomHeaderToolId[] = [
   'threads',
   'members',
   'pins',
+  'shared',
   'notes',
   'widgets',
 ];
