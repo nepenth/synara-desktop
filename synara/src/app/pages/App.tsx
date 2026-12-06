@@ -14,10 +14,12 @@ import { ScreenSizeProvider, useScreenSize } from '../hooks/useScreenSize';
 import { useCompositionEndTracking } from '../hooks/useComposingCheck';
 import { useDesktopExternalLinkInterceptor } from '../utils/appLinks';
 import { useMotionPolicy } from '../hooks/useMotionPolicy';
+import { useTransientMotion } from '../hooks/useTransientMotion';
 import { reportDesktopRenderingStarted } from '../utils/desktopRendering';
 import { useNativeBeforeQuit } from '../utils/beforeQuit';
 import { useNativeDesktopNavigate } from '../utils/desktopNavigate';
 import { WhatsNewStartup } from '../features/whats-new/WhatsNewCard';
+import { ToastHost } from '../components/toast';
 import '../styles/FocusRing.css';
 import '../styles/motion.css';
 
@@ -35,6 +37,7 @@ function App() {
   useEffect(() => reportDesktopRenderingStarted(), []);
 
   const portalContainer = document.getElementById('portalContainer') ?? undefined;
+  useTransientMotion(portalContainer);
 
   return (
     <TooltipContainerProvider value={portalContainer}>
@@ -45,6 +48,7 @@ function App() {
                 setting shows or hides the strip at once. */}
             <JotaiProvider>
               <DesktopTitleBar />
+              <ToastHost />
               {/* Decides once per start whether to show "What's new"; before
                   sign-in, so a fresh install is recorded first. */}
               <WhatsNewStartup />

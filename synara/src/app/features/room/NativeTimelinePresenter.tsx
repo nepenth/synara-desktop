@@ -141,6 +141,7 @@ import { messageInlineGif } from '../../utils/gifLinks';
 import { xStatusId } from '../../utils/xEmbed';
 import { firstTimelinePreviewUrl, shouldSkipMessageUnfurl } from './nativeLinkUnfurl';
 import { copyRichTextToClipboard } from '../../utils/dom';
+import { showToast } from '../../components/toast';
 import { prepareNativeFormattedBody } from './nativeTimelineRichText';
 import {
   estimateNativeTimelineRowSize,
@@ -791,6 +792,7 @@ const NativeTimelineRowActions = ({
             body,
             formattedBody ? prepareNativeFormattedBody(formattedBody) : undefined
           );
+          showToast('Message copied');
           closeAfterOneShotAction();
         }}
       >

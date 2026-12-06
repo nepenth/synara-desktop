@@ -10,6 +10,7 @@ import { useRoomsUnread } from '../../state/hooks/unread';
 import { roomToUnreadAtom } from '../../state/room/roomToUnread';
 import { useMarkRoomsAsRead } from '../../hooks/useMarkRoomsAsRead';
 import { copyToClipboard } from '../../utils/dom';
+import { showToast } from '../../components/toast';
 import { getCanonicalAliasOrRoomId, isRoomAlias } from '../../utils/matrix';
 import { getMatrixToRoom } from '../../plugins/matrix-to';
 import { getViaServers } from '../../plugins/via-servers';
@@ -63,6 +64,7 @@ export const SpaceRowMenu = forwardRef<HTMLDivElement, SpaceRowMenuProps>(
       const roomIdOrAlias = getCanonicalAliasOrRoomId(room.roomId);
       const viaServers = isRoomAlias(roomIdOrAlias) ? undefined : await getViaServers(room);
       copyToClipboard(getMatrixToRoom(roomIdOrAlias, viaServers));
+      showToast('Link copied');
       requestClose();
     };
 

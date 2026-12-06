@@ -13,8 +13,29 @@ export const Track = style([
     borderRadius: toRem(9),
     width: 'fit-content',
     maxWidth: '100%',
+    position: 'relative',
   },
 ]);
+
+/**
+ * The selected look. It slides to the pressed segment (`slidingSelection`);
+ * until it has been measured the segment draws the same look itself.
+ */
+export const Thumb = style({
+  display: 'none',
+  borderRadius: toRem(6),
+  border: `${config.borderWidth.B300} solid var(--synara-card-border)`,
+  backgroundColor: 'var(--synara-card-elevated, var(--synara-card-background))',
+  selectors: {
+    [`${Track}[data-sliding=true] > &`]: { display: 'block' },
+  },
+  '@media': {
+    '(prefers-contrast: more)': {
+      borderColor: 'var(--synara-depth-contrast-strong-edge)',
+      outline: `1px solid var(--synara-depth-contrast-strong-edge)`,
+    },
+  },
+});
 
 export const Segment = style([
   DefaultReset,
@@ -34,6 +55,7 @@ export const Segment = style([
     lineHeight: 1,
     cursor: 'pointer',
     whiteSpace: 'nowrap',
+    position: 'relative',
     transition:
       'background-color 110ms ease-out, color 110ms ease-out, border-color 110ms ease-out',
     selectors: {
@@ -45,6 +67,11 @@ export const Segment = style([
         backgroundColor: 'var(--synara-card-elevated, var(--synara-card-background))',
         color: 'var(--synara-content-heading)',
         borderColor: 'var(--synara-card-border)',
+      },
+      // The thumb draws the fill and the edge once it is in place.
+      [`${Track}[data-sliding=true] > &[aria-pressed=true]`]: {
+        backgroundColor: 'transparent',
+        borderColor: 'transparent',
       },
       '&:focus-visible': {
         outline: `2px solid ${color.Primary.Main}`,
@@ -64,6 +91,10 @@ export const Segment = style([
           '&[aria-pressed=true]': {
             borderColor: 'var(--synara-depth-contrast-strong-edge)',
             outline: `1px solid var(--synara-depth-contrast-strong-edge)`,
+          },
+          [`${Track}[data-sliding=true] > &[aria-pressed=true]`]: {
+            borderColor: 'transparent',
+            outline: 'none',
           },
         },
       },
