@@ -25,6 +25,7 @@ import { copyToClipboard } from '../../../utils/dom';
 import { timeDayMonYear } from '../../../utils/time';
 import { nativeMediaDisplayUrl, nativeThumbnailContentUri } from '../../../matrix/media';
 import { Time } from '../../../components/message';
+import { SlidingChipRow } from '../../../components/ui';
 import { useRoomNavigate } from '../../../hooks/useRoomNavigate';
 import { useSetting } from '../../../state/hooks/settings';
 import { settingsAtom } from '../../../state/settings';
@@ -337,7 +338,7 @@ export function RoomSharedPanel({ room, requestClose, closeOnJump }: RoomSharedP
       </Header>
       <Line variant="Surface" size="300" />
       <Box className={css.Controls} direction="Column" gap="200" shrink="No">
-        <Box gap="100" wrap="Wrap" role="radiogroup" aria-label="Show">
+        <SlidingChipRow value={kind} label="Show">
           {ROOM_SHARED_KINDS.map((item) => {
             const selected = item.id === kind;
             return (
@@ -363,8 +364,8 @@ export function RoomSharedPanel({ room, requestClose, closeOnJump }: RoomSharedP
               </Chip>
             );
           })}
-        </Box>
-        <Box gap="100" wrap="Wrap" role="radiogroup" aria-label="Posted in the last">
+        </SlidingChipRow>
+        <SlidingChipRow value={range} label="Posted in the last">
           {ROOM_SHARED_RANGES.map((item) => {
             const selected = item.id === range;
             return (
@@ -382,7 +383,7 @@ export function RoomSharedPanel({ room, requestClose, closeOnJump }: RoomSharedP
               </Chip>
             );
           })}
-        </Box>
+        </SlidingChipRow>
         <Input
           size="300"
           radii="300"

@@ -4,6 +4,7 @@ import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle, SettingsQuietControl } from '../styles.css';
 import { SettingTile } from '../../../components/setting-tile';
 import { copyToClipboard } from '../../../utils/dom';
+import { showToast } from '../../../components/toast';
 import { getSafeMyUserId } from '../../../state/nativeIdentity';
 import { SettingsSection } from '../../../components/settings-layout';
 
@@ -26,7 +27,10 @@ export function MatrixId() {
               variant="Secondary"
               fill="None"
               radii="Pill"
-              onClick={() => copyToClipboard(userId)}
+              onClick={() => {
+                copyToClipboard(userId);
+                showToast('Matrix ID copied');
+              }}
             >
               <Text size="T200">Copy</Text>
             </Chip>

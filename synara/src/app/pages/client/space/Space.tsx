@@ -92,6 +92,7 @@ import { LeaveSpacePrompt } from '../../../components/leave-space-prompt';
 import { joinRoomWithNativeOwner } from '../../../components/nativeRoomJoinOwner';
 import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../../utils/desktop';
 import { copyToClipboard } from '../../../utils/dom';
+import { showToast } from '../../../components/toast';
 import { useClosedNavCategoriesAtom } from '../../../state/hooks/closedNavCategories';
 import { useStateEvent } from '../../../hooks/useStateEvent';
 import { Membership, StateEvent } from '../../../../types/matrix/room';
@@ -174,6 +175,7 @@ const SpaceMenu = forwardRef<HTMLDivElement, SpaceMenuProps>(({ room, requestClo
     const roomIdOrAlias = getCanonicalAliasOrRoomId(room.roomId);
     const viaServers = isRoomAlias(roomIdOrAlias) ? undefined : await getViaServers(room);
     copyToClipboard(getMatrixToRoom(roomIdOrAlias, viaServers));
+    showToast('Link copied');
     requestClose();
   };
 

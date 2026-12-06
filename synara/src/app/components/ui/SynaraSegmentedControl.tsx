@@ -1,6 +1,8 @@
 import React from 'react';
 import classNames from 'classnames';
 import * as css from './SynaraSegmentedControl.css';
+import { SelectionIndicator } from './slidingSelection.css';
+import { useSlidingSelection } from './slidingSelection';
 
 export type SegmentedOption<T extends string> = {
   value: T;
@@ -22,8 +24,16 @@ export function SynaraSegmentedControl<T extends string>({
   disabled?: boolean;
   className?: string;
 }) {
+  const { trackRef, active, indicatorProps } = useSlidingSelection<HTMLDivElement, T>(value);
   return (
-    <div className={classNames(css.Track, className)} role="group" aria-label={label}>
+    <div
+      ref={trackRef}
+      className={classNames(css.Track, className)}
+      role="group"
+      aria-label={label}
+      data-sliding={active}
+    >
+      <span className={classNames(SelectionIndicator, css.Thumb)} {...indicatorProps} />
       {options.map((option) => (
         <button
           key={option.value}

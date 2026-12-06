@@ -48,6 +48,7 @@ import { usePowerLevelsContext } from '../../hooks/usePowerLevels';
 import { markAsReadFromExplicitUserAction, markAsUnread } from '../../utils/notifications';
 import { roomToUnreadAtom } from '../../state/room/roomToUnread';
 import { copyToClipboard } from '../../utils/dom';
+import { showToast } from '../../components/toast';
 import { LeaveRoomPrompt } from '../../components/leave-room-prompt';
 import { useRoomName, useRoomTopic } from '../../hooks/useRoomMeta';
 import { ScreenSize, useScreenSizeContext } from '../../hooks/useScreenSize';
@@ -178,6 +179,7 @@ const RoomMenu = forwardRef<HTMLDivElement, RoomMenuProps>(
       const roomIdOrAlias = getCanonicalAliasOrRoomId(room.roomId);
       const viaServers = isRoomAlias(roomIdOrAlias) ? undefined : await getViaServers(room);
       copyToClipboard(getMatrixToRoom(roomIdOrAlias, viaServers));
+      showToast('Link copied');
       requestClose();
     };
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## [3.11.0] - 2026-12-06
+
+- Transient motion (desktop): a chosen segment or chip slides to the next one (`useSlidingSelection`, in `SynaraSegmentedControl` and the Links & Files chip rows via `SlidingChipRow`); every folds `PopOut` (menus, popovers) grows out of the control that opened it (`popOutMotion.ts`, a child-list observer on `#portalContainer` and the last press recorded by `interactionOrigin.ts`); a new toast (`showToast`, `ToastHost`) rises from where it was caused, used for Copy link, Copy Message and the Matrix ID copy. Each is one finite CSS transition or Web Animations call, off under reduced motion and in safe rendering mode (`transientMotionAllowed`, `transientTransition` in `utils/motion.ts`); nothing runs at rest.
+
 ## [3.10.0] - 2026-12-05
 
 - Links & Files (desktop): a Links & Files tool in every room's header (More options, pinnable) opens a side panel listing the web links and attachments (images, videos, audio, files) posted in the room over the last 7 days, 30 days, 3 months, year, or all time, newest first, each with sender, time, the message or caption around it, and Jump to message; All / Links / Media / Files tabs and a filter (site, file name, text, person) narrow it. Core walks `/messages` backward in bounded batches (`list_room_shared`, `matrix_message_search` with `listingKind: "shared"` and `nextToken`), so encrypted rooms are read after local decryption; edits stand for the message they replace, and reply quotes and `matrix.to` links are left out. Image and video thumbnails are opaque media handles held by the timeline owner (`shared_media`), never an `mxc://` address.

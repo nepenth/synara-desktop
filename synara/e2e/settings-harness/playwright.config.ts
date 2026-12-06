@@ -12,6 +12,7 @@ export default defineConfig({
     'settings-entry.spec.ts',
     'room-header-tools.spec.ts',
     'room-shared.spec.ts',
+    'transient-motion.spec.ts',
     'device-verification-prompt.spec.ts',
     'viewport-matrix.spec.ts',
     'whats-new.spec.ts',
