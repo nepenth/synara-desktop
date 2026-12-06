@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [3.11.0] - 2026-12-06
+
 - Transient motion (desktop): a chosen segment or chip slides to the next one (`useSlidingSelection`, in `SynaraSegmentedControl` and the Links & Files chip rows via `SlidingChipRow`); every folds `PopOut` (menus, popovers) grows out of the control that opened it (`popOutMotion.ts`, a child-list observer on `#portalContainer` and the last press recorded by `interactionOrigin.ts`); a new toast (`showToast`, `ToastHost`) rises from where it was caused, used for Copy link, Copy Message and the Matrix ID copy. Each is one finite CSS transition or Web Animations call, off under reduced motion and in safe rendering mode (`transientMotionAllowed`, `transientTransition` in `utils/motion.ts`); nothing runs at rest.
 
 ## [3.10.0] - 2026-12-05

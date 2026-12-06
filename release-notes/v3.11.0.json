@@ -1,0 +1,36 @@
+{
+  "version": "3.11.0",
+  "headline": "Smoother menus, sliding selections and copy confirmations",
+  "items": [
+    {
+      "text": "Menus and popovers now grow out of the button you pressed instead of appearing all at once.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "The highlight slides to your new choice in segmented controls and in the Links & Files filters.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "Copy link, Copy Message and copying your Matrix ID now show a short confirmation next to what you pressed.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "These effects are off when Reduce Motion is on, and on Linux when hardware acceleration is Off.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "No changes on iPhone and iPad in this update.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}
