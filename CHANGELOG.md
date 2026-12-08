@@ -2,7 +2,10 @@
 
 ## Unreleased
 
+## [3.11.1] - 2026-12-08
+
 - Rich text (desktop): styled Matrix v1.19 `<details>` / `<summary>` disclosures in formatted timeline messages (`nativeTimelineHtml.css.ts`) so collapsible agent tool-activity and commentary panes render cleanly collapsed by default and keep their open state across `m.replace` edits.
+- Security: bumped `serde_json` from `1.0.154` to `1.0.157` in `Cargo.lock` to resolve `RUSTSEC-2026-0649`, `RUSTSEC-2026-0650`, and `RUSTSEC-2026-0659`.
 
 ## [3.11.0] - 2026-12-06
 
