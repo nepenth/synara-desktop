@@ -119,6 +119,7 @@ import {
   nativeTimelineShieldPresentation,
   type NativeTimelineShieldPresentation,
 } from './nativeTimelineShield';
+import { NativeAudioPlayer } from './NativeAudioPlayer';
 import type { RoomEncryptionStatus } from '../matrix-dto/room';
 import { incomingCallLabel } from '../matrix-rtc/liveCallChrome';
 import { useNativeRoomListSnapshot, useNativeRoomSummary } from '../../state/room-list/roomList';
@@ -1700,6 +1701,10 @@ const NativeTimelineMedia = ({
   caption,
   formattedCaption,
   sticker,
+  roomId,
+  eventId,
+  senderId,
+  originServerTs,
   onOpenMarkdownPreview,
   onOpenMediaViewer,
 }: {
@@ -1709,6 +1714,10 @@ const NativeTimelineMedia = ({
   caption?: string;
   formattedCaption?: string;
   sticker?: boolean;
+  roomId?: string;
+  eventId?: string;
+  senderId?: string;
+  originServerTs?: number;
   onOpenMarkdownPreview?: (file: NativeTimelineFilePreviewTarget) => void;
   onOpenMediaViewer?: (target: NativeTimelineMediaViewerTarget) => void;
 }) => {
@@ -1861,16 +1870,18 @@ const NativeTimelineMedia = ({
       </Box>
     );
   }
-  if (messageType === 'audio') {
+  if (messageType === 'audio' && media) {
     return (
       <Box direction="Column" gap="100">
-        {/* Matrix media metadata does not provide a captions track. */}
-        {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-        <audio
+        <NativeAudioPlayer
           src={mediaSrc}
-          controls
+          media={media}
           preload={mediaAutoLoad ? undefined : 'none'}
-          {...(media?.durationMs ? { 'data-duration-ms': String(media.durationMs) } : {})}
+          filename={filename}
+          roomId={roomId}
+          eventId={eventId}
+          senderId={senderId}
+          originServerTs={originServerTs}
         />
         {captionView}
       </Box>
@@ -2806,6 +2817,10 @@ const NativeTimelineRowImpl = ({
                     filename={row.mediaFilename}
                     caption={row.mediaCaption}
                     formattedCaption={row.formattedBody}
+                    roomId={roomId}
+                    eventId={row.eventId}
+                    senderId={row.senderId}
+                    originServerTs={row.originServerTs}
                     onOpenMarkdownPreview={onOpenMarkdownPreview}
                     onOpenMediaViewer={onOpenMediaViewer}
                   />

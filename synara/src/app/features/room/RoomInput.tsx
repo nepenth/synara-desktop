@@ -158,6 +158,9 @@ import {
 } from '../../utils/polls';
 import { RoomComposer } from './RoomComposer';
 import * as css from './RoomComposer.css';
+import { VoiceControlsPopoverContent, VoiceRecorderBar } from './VoiceComposerControls';
+import * as voiceCss from './VoiceComposerControls.css';
+import { useRoomVoiceComposer } from './useRoomVoiceComposer';
 import {
   fileToNativeAttachmentBytes,
   nativeComposerAttachmentReady,
@@ -310,6 +313,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
     const direct = useIsDirectRoom();
     const emojiBtnRef = useRef<HTMLButtonElement>(null);
     const composerToolsBtnRef = useRef<HTMLButtonElement>(null);
+    const voiceControlsBtnRef = useRef<HTMLButtonElement>(null);
     const roomToParents = useAtomValue(roomToParentsAtom);
     const powerLevels = usePowerLevelsContext();
     const creators = useRoomCreators(room);
@@ -508,6 +512,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
     const [pollAnswers, setPollAnswers] = useState(['', '']);
     const [pollMaxSelections, setPollMaxSelections] = useState(DEFAULT_POLL_SELECTIONS);
     const [pollError, setPollError] = useState<string>();
+    const [voiceControlsAnchor, setVoiceControlsAnchor] = useState<RectCords>();
     const gifProviderAvailable = gifPickerEnabled(clientConfig.gifPicker);
     const gifPickerAvailable = gifSearchAvailable(clientConfig.gifPicker, gifSearchEnabled);
     const gifOnboardingVisible =
@@ -523,6 +528,19 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
     const openAppSettings = useOpenAppSettings();
 
     const sendTypingStatus = useTypingStatusUpdater(roomId);
+
+    const voiceReplyRelation = useMemo(
+      () => nativeComposerSendRelation(replyDraft, threadRootEventId),
+      [replyDraft, threadRootEventId]
+    );
+    const voiceComposer = useRoomVoiceComposer({
+      roomId,
+      isDirect: direct,
+      nativeReady: nativeComposerSend,
+      replyRelation: voiceReplyRelation,
+      clearReplyDraftAfterSend,
+      onError: setSendError,
+    });
 
     const sendSlashPoll = useCallback(
       async (poll: ParsedPoll) => {
@@ -1837,6 +1855,18 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
             selectFirstRef={autocompleteSelectFirst}
           />
         )}
+        {voiceComposer.recording && (
+          <VoiceRecorderBar
+            elapsedMs={voiceComposer.elapsedMs}
+            levels={voiceComposer.levels}
+            sending={voiceComposer.sendingVoice}
+            mentionTargetLabel={voiceComposer.mentionTargetLabel}
+            onCancel={voiceComposer.cancelRecording}
+            onSend={() => {
+              void voiceComposer.sendRecording();
+            }}
+          />
+        )}
         <RoomComposer
           editableName="RoomInput"
           editor={editor}
@@ -2282,6 +2312,85 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
               >
                 {null}
               </PopOut>
+              <PopOut
+                offset={16}
+                alignOffset={-44}
+                position="Top"
+                align="End"
+                anchor={voiceControlsAnchor}
+                content={
+                  <FocusTrap
+                    focusTrapOptions={{
+                      initialFocus: false,
+                      onDeactivate: () => setVoiceControlsAnchor(undefined),
+                      clickOutsideDeactivates: true,
+                      escapeDeactivates: stopPropagation,
+                      returnFocusOnDeactivate: false,
+                    }}
+                  >
+                    <VoiceControlsPopoverContent
+                      handsFreeEnabled={voiceComposer.handsFreeEnabled}
+                      onToggleHandsFree={voiceComposer.toggleHandsFree}
+                      sendingMode={voiceComposer.sendingMode}
+                      onSendVoiceMode={(mode) => {
+                        void voiceComposer.sendVoiceModeCommand(mode).then(() => {
+                          setVoiceControlsAnchor(undefined);
+                        });
+                      }}
+                      roomAgents={voiceComposer.roomAgents}
+                      selectedAgentId={voiceComposer.selectedAgentId}
+                      onSelectAgentId={voiceComposer.selectVoiceAgent}
+                      isDirect={direct}
+                    />
+                  </FocusTrap>
+                }
+              >
+                <IconButton
+                  ref={voiceControlsBtnRef}
+                  className={
+                    voiceComposer.handsFreeEnabled
+                      ? `${css.ComposerAction} ${voiceCss.VoiceActiveTrigger}`
+                      : css.ComposerAction
+                  }
+                  fill="None"
+                  onClick={(event) =>
+                    setVoiceControlsAnchor(
+                      voiceControlsAnchor ? undefined : event.currentTarget.getBoundingClientRect()
+                    )
+                  }
+                  variant="Surface"
+                  size="300"
+                  radii="300"
+                  aria-expanded={!!voiceControlsAnchor}
+                  aria-pressed={voiceComposer.handsFreeEnabled}
+                  aria-label={
+                    voiceComposer.handsFreeEnabled
+                      ? 'Voice controls (hands-free playback on)'
+                      : 'Voice controls'
+                  }
+                >
+                  <Icon src={Icons.Headphone} filled={voiceComposer.handsFreeEnabled} />
+                </IconButton>
+              </PopOut>
+              <IconButton
+                className={voiceComposer.recording ? css.ComposerSendReady : css.ComposerAction}
+                fill="None"
+                disabled={voiceComposer.sendingVoice}
+                onClick={() => {
+                  if (voiceComposer.recording) {
+                    void voiceComposer.sendRecording();
+                  } else {
+                    void voiceComposer.startRecording();
+                  }
+                }}
+                variant={voiceComposer.recording ? 'Primary' : 'Surface'}
+                size="300"
+                radii="300"
+                aria-pressed={voiceComposer.recording}
+                aria-label={voiceComposer.recording ? 'Send voice message' : 'Record voice message'}
+              >
+                <Icon src={Icons.Mic} filled={voiceComposer.recording} />
+              </IconButton>
               <IconButton
                 className={canSend ? css.ComposerSendReady : css.ComposerAction}
                 fill="None"

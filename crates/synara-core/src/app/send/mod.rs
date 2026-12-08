@@ -21,9 +21,10 @@ mod room_queue;
 mod text;
 
 pub use attachment::{
-    attachment_caption, attachment_config, attachment_reply, send_room_attachment,
-    validate_attachment_filename, validate_attachment_mime, SendRoomAttachmentRequest,
-    MAX_ATTACHMENT_UPLOAD_BYTES,
+    attachment_caption, attachment_config, attachment_reply, normalize_voice_waveform,
+    send_room_attachment, validate_attachment_filename, validate_attachment_mime, with_voice_info,
+    SendRoomAttachmentRequest, VoiceAttachmentInfo, MAX_ATTACHMENT_UPLOAD_BYTES,
+    MAX_VOICE_WAVEFORM_SAMPLES,
 };
 pub use attachment_queue::{
     AttachmentEnqueue, AttachmentKind, AttachmentSendQueue, OutboundAttachment,

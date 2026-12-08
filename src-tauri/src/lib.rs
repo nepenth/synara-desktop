@@ -18,6 +18,7 @@ mod desktop_file_transfer;
 mod desktop_integration;
 mod desktop_link_preview;
 mod desktop_logging;
+mod desktop_media_permissions;
 mod desktop_navigation;
 mod desktop_notification_sound;
 mod desktop_notifications;
@@ -1143,6 +1144,9 @@ pub fn run() {
                 .build()?;
 
             if let Err(error) = desktop_spellcheck::configure_webview_spellcheck(&window) {
+                eprintln!("[synara] {error}");
+            }
+            if let Err(error) = desktop_media_permissions::install(&window) {
                 eprintln!("[synara] {error}");
             }
             if let Err(error) = desktop_window_drag::install(&window) {

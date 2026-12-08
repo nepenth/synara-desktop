@@ -179,3 +179,47 @@ test('an attachment the native send queue still holds is accepted, not re-attach
   );
   assert.equal(owner, 'native');
 });
+
+test('voice attachments forward MSC3245 metadata and mentions over native IPC', async () => {
+  const calls: Array<{ command: string; args?: Record<string, unknown> | Uint8Array }> = [];
+  const bytes = new Uint8Array([79, 103, 103, 83]);
+  const owner = await sendAttachmentWithNativeOwner(
+    {
+      roomId: '!room:example.org',
+      transactionId: 'synara-voice-1',
+      file: {
+        filename: 'voice-message.ogg',
+        mimeType: 'audio/ogg',
+        bytes,
+      },
+      mentionUserIds: ['@agent:example.org'],
+      voice: {
+        durationMs: 4_200,
+        waveform: [0.1, 0.7, 0.4],
+      },
+    },
+    true,
+    nativeInvoke(calls)
+  );
+
+  assert.equal(owner, 'native');
+  assert.deepEqual(calls[2], {
+    command: 'matrix_send_attachment',
+    args: {
+      roomId: '!room:example.org',
+      filename: 'voice-message.ogg',
+      mimeType: 'audio/ogg',
+      stagedId: 'staged-2',
+      transactionId: 'synara-voice-1',
+      caption: undefined,
+      formattedCaption: undefined,
+      mentionUserIds: ['@agent:example.org'],
+      mentionRoom: undefined,
+      replyTo: undefined,
+      threadRoot: undefined,
+      isVoice: true,
+      voiceDurationMs: 4_200,
+      voiceWaveform: [0.1, 0.7, 0.4],
+    },
+  });
+});

@@ -319,6 +319,7 @@ impl SharedCore {
                 transaction_id,
                 mention_user_ids,
                 mention_room: mention_room.unwrap_or(false),
+                voice: None,
             })
             .await
             .map_err(|error| {

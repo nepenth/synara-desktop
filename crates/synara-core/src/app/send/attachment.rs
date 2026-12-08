@@ -1,10 +1,13 @@
 //! Live room attachment send. Bytes stay method arguments, never Core JSON.
 
-use matrix_sdk::attachment::AttachmentConfig;
+use std::time::Duration;
+
+use matrix_sdk::attachment::{AttachmentConfig, AttachmentInfo, BaseAudioInfo};
 use matrix_sdk::room::reply::{EnforceThread, Reply as AttachmentReply};
 use matrix_sdk::ruma::events::room::message::{
     AddMentions, ReplyWithinThread, TextMessageEventContent,
 };
+use matrix_sdk::ruma::UInt;
 use matrix_sdk::Client;
 use mime::Mime;
 
@@ -16,6 +19,16 @@ use super::MatrixSendRoomAttachmentResult;
 
 /// Same IPC cap as desktop composer attachments (`MAX_ATTACHMENT_IPC_BYTES`).
 pub const MAX_ATTACHMENT_UPLOAD_BYTES: usize = 32 * 1024 * 1024;
+/// Upper bound for MSC1767 waveform peak samples accepted from a shell.
+pub const MAX_VOICE_WAVEFORM_SAMPLES: usize = 256;
+
+/// Optional MSC3245 / MSC1767 voice-message metadata.
+#[derive(Debug, Clone, Default)]
+pub struct VoiceAttachmentInfo {
+    pub duration_ms: Option<u64>,
+    /// Normalized amplitudes in `0.0..=1.0`.
+    pub waveform: Option<Vec<f32>>,
+}
 
 /// Complete native attachment-send intent after crossing a shell ABI boundary.
 ///
@@ -34,6 +47,7 @@ pub struct SendRoomAttachmentRequest {
     pub transaction_id: Option<String>,
     pub mention_user_ids: Option<Vec<String>>,
     pub mention_room: bool,
+    pub voice: Option<VoiceAttachmentInfo>,
 }
 
 pub fn validate_attachment_filename(filename: &str) -> Result<&str, &'static str> {
@@ -78,6 +92,40 @@ pub fn attachment_config(
         Some(transaction_id) => config.txn_id(transaction_id),
         None => config,
     })
+}
+
+/// Normalize caller-supplied voice waveform samples into bounded `0.0..=1.0` values.
+pub fn normalize_voice_waveform(samples: Vec<f32>) -> Option<Vec<f32>> {
+    let normalized: Vec<f32> = samples
+        .into_iter()
+        .take(MAX_VOICE_WAVEFORM_SAMPLES)
+        .map(|value| {
+            if value.is_finite() {
+                value.clamp(0.0, 1.0)
+            } else {
+                0.0
+            }
+        })
+        .collect();
+    (!normalized.is_empty()).then_some(normalized)
+}
+
+/// Attach MSC3245 voice-message metadata (`org.matrix.msc3245.voice` +
+/// `org.matrix.msc1767.audio`) onto an `AttachmentConfig`.
+pub fn with_voice_info(
+    config: AttachmentConfig,
+    size_bytes: u64,
+    voice: Option<VoiceAttachmentInfo>,
+) -> AttachmentConfig {
+    let Some(voice) = voice else {
+        return config;
+    };
+    let info = BaseAudioInfo {
+        duration: voice.duration_ms.map(Duration::from_millis),
+        size: UInt::try_from(size_bytes).ok(),
+        waveform: voice.waveform.and_then(normalize_voice_waveform),
+    };
+    config.info(AttachmentInfo::Voice(info))
 }
 
 pub fn attachment_caption(
@@ -151,15 +199,20 @@ pub async fn send_room_attachment(
     let room = client
         .get_room(&parsed_room)
         .ok_or("v-send.1-attachment-room-not-found")?;
-    let config = attachment_config(
-        request.caption,
-        request.formatted_caption,
-        reply_to,
-        thread_root,
-        transaction_id,
-        request.mention_user_ids,
-        request.mention_room,
-    )?;
+    let size_bytes = request.payload.len() as u64;
+    let config = with_voice_info(
+        attachment_config(
+            request.caption,
+            request.formatted_caption,
+            reply_to,
+            thread_root,
+            transaction_id,
+            request.mention_user_ids,
+            request.mention_room,
+        )?,
+        size_bytes,
+        request.voice,
+    );
     let outcome = super::queued_send_outcome(
         super::send_attachment_via_room_queue(&room, filename, mime_type, request.payload, config)
             .await,
@@ -191,7 +244,8 @@ mod tests {
 
     use super::{
         super::MAX_OUTBOUND_TEXT_PAYLOAD_BYTES, attachment_caption, attachment_config,
-        attachment_reply,
+        attachment_reply, normalize_voice_waveform, with_voice_info, VoiceAttachmentInfo,
+        MAX_VOICE_WAVEFORM_SAMPLES,
     };
 
     #[test]
@@ -315,5 +369,39 @@ mod tests {
             false,
         )
         .is_err());
+    }
+
+    #[test]
+    fn normalize_voice_waveform_clamps_sanitizes_and_bounds() {
+        assert_eq!(normalize_voice_waveform(vec![]), None);
+        assert_eq!(
+            normalize_voice_waveform(vec![-0.5, 0.25, 1.5, f32::NAN, f32::INFINITY]),
+            Some(vec![0.0, 0.25, 1.0, 0.0, 0.0])
+        );
+        let oversized = vec![0.5; MAX_VOICE_WAVEFORM_SAMPLES + 32];
+        let capped = normalize_voice_waveform(oversized).expect("capped waveform");
+        assert_eq!(capped.len(), MAX_VOICE_WAVEFORM_SAMPLES);
+    }
+
+    #[test]
+    fn with_voice_info_attaches_msc3245_voice_metadata() {
+        let base = attachment_config(None, None, None, None, None, None, false)
+            .expect("base attachment config");
+        let configured = with_voice_info(
+            base,
+            4096,
+            Some(VoiceAttachmentInfo {
+                duration_ms: Some(3_500),
+                waveform: Some(vec![0.1, 0.8, 0.4]),
+            }),
+        );
+        match configured.info {
+            Some(matrix_sdk::attachment::AttachmentInfo::Voice(info)) => {
+                assert_eq!(info.duration, Some(std::time::Duration::from_millis(3_500)));
+                assert_eq!(info.size.map(u64::from), Some(4096));
+                assert_eq!(info.waveform, Some(vec![0.1, 0.8, 0.4]));
+            }
+            other => panic!("expected AttachmentInfo::Voice, got {other:?}"),
+        }
     }
 }
