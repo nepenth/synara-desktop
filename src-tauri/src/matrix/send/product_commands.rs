@@ -193,6 +193,9 @@ pub async fn matrix_send_attachment(
     transaction_id: Option<String>,
     mention_user_ids: Option<Vec<String>>,
     mention_room: Option<bool>,
+    is_voice: Option<bool>,
+    voice_duration_ms: Option<u64>,
+    voice_waveform: Option<Vec<f32>>,
 ) -> Result<MatrixSendAttachmentResult, MatrixAuthCommandError> {
     let room_id = parse_send_room_id(&room_id)?;
     let reply_to = parse_reply_event_id(reply_to)?;
@@ -252,7 +255,16 @@ pub async fn matrix_send_attachment(
         mention_user_ids,
         mention_room.unwrap_or(false),
     ) {
-        Ok(config) => config,
+        Ok(config) => {
+            let voice =
+                is_voice
+                    .unwrap_or(false)
+                    .then_some(synara_core::app::send::VoiceAttachmentInfo {
+                        duration_ms: voice_duration_ms,
+                        waveform: voice_waveform,
+                    });
+            synara_core::app::send::with_voice_info(config, size_bytes, voice)
+        }
         Err(diagnostic) => {
             return Err(map_attachment_error(diagnostic));
         }

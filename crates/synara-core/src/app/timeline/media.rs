@@ -126,6 +126,8 @@ impl TimelineMediaRegistry {
             width,
             height,
             duration_ms,
+            is_voice: None,
+            waveform: None,
         })
     }
 

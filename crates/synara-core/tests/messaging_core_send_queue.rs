@@ -434,6 +434,7 @@ fn attachment_request(room_id: &str, transaction_id: &str) -> SendRoomAttachment
         transaction_id: Some(transaction_id.to_owned()),
         mention_user_ids: None,
         mention_room: false,
+        voice: None,
     }
 }
 

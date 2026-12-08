@@ -1241,6 +1241,8 @@ fn timeline_view_row_dto_preserves_incoming_sticker_media() {
             width: Some(256),
             height: Some(128),
             duration_ms: None,
+            is_voice: None,
+            waveform: None,
         },
         forward_transport: TimelineForwardTransport::Media,
         reply: None,

@@ -120,6 +120,10 @@ pub struct TimelineMediaHandle {
     pub height: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub duration_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is_voice: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waveform: Option<Vec<u16>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -974,23 +978,44 @@ pub fn project_message_type_and_media(
                 )
             }),
         ),
-        MessageType::Audio(content) => (
-            Some("audio".to_owned()),
-            media_registry.and_then(|registry| {
-                registry.register(
-                    item_id,
-                    content.source.clone(),
-                    content.info.as_ref().and_then(|info| info.mimetype.clone()),
-                    None,
-                    None,
-                    content
-                        .info
-                        .as_ref()
-                        .and_then(|info| info.duration)
-                        .and_then(|duration| u64::try_from(duration.as_millis()).ok()),
-                )
-            }),
-        ),
+        MessageType::Audio(content) => {
+            let duration_ms = content
+                .info
+                .as_ref()
+                .and_then(|info| info.duration)
+                .or_else(|| content.audio.as_ref().map(|audio| audio.duration))
+                .and_then(|duration| u64::try_from(duration.as_millis()).ok());
+            let is_voice = content.voice.is_some().then_some(true);
+            let waveform = content.audio.as_ref().and_then(|audio| {
+                let samples: Vec<u16> = audio
+                    .waveform
+                    .iter()
+                    .take(256)
+                    .map(|amp| {
+                        u16::try_from(u64::from(amp.get()))
+                            .unwrap_or(1024)
+                            .min(1024)
+                    })
+                    .collect();
+                (!samples.is_empty()).then_some(samples)
+            });
+            (
+                Some("audio".to_owned()),
+                media_registry.and_then(|registry| {
+                    let mut handle = registry.register(
+                        item_id,
+                        content.source.clone(),
+                        content.info.as_ref().and_then(|info| info.mimetype.clone()),
+                        None,
+                        None,
+                        duration_ms,
+                    )?;
+                    handle.is_voice = is_voice;
+                    handle.waveform = waveform;
+                    Some(handle)
+                }),
+            )
+        }
         MessageType::Video(content) => (
             Some("video".to_owned()),
             media_registry.and_then(|registry| {
@@ -2518,5 +2543,61 @@ mod tests {
             .find("pub fn own_event_transaction_id")
             .expect("own transaction id helper");
         assert!(source[helper..].contains("event.transaction_id()"));
+    }
+
+    #[test]
+    fn project_message_type_and_media_projects_msc3245_voice_metadata() {
+        use matrix_sdk::ruma::{
+            events::room::message::{
+                AudioInfo, AudioMessageEventContent, UnstableAmplitude,
+                UnstableAudioDetailsContentBlock, UnstableVoiceContentBlock,
+            },
+            mxc_uri,
+        };
+        use std::time::Duration;
+
+        let mut registry = TimelineMediaRegistry::new(1, "voice-test");
+        let mut voice_content = AudioMessageEventContent::plain(
+            "voice-message.ogg".to_owned(),
+            mxc_uri!("mxc://example.org/voice1").to_owned(),
+        );
+        voice_content.voice = Some(UnstableVoiceContentBlock::new());
+        voice_content.audio = Some(UnstableAudioDetailsContentBlock::new(
+            Duration::from_millis(4_200),
+            vec![
+                UnstableAmplitude::new(12),
+                UnstableAmplitude::new(512),
+                UnstableAmplitude::new(1024),
+            ],
+        ));
+        let (kind, handle) = project_message_type_and_media(
+            "item-voice",
+            &MessageType::Audio(voice_content),
+            Some(&mut registry),
+        );
+        assert_eq!(kind.as_deref(), Some("audio"));
+        let handle = handle.expect("voice handle");
+        assert_eq!(handle.is_voice, Some(true));
+        assert_eq!(handle.duration_ms, Some(4_200));
+        assert_eq!(handle.waveform, Some(vec![12, 512, 1024]));
+
+        let mut plain_audio = AudioMessageEventContent::plain(
+            "briefing.mp3".to_owned(),
+            mxc_uri!("mxc://example.org/briefing1").to_owned(),
+        );
+        let mut info = AudioInfo::new();
+        info.duration = Some(Duration::from_millis(9_500));
+        info.mimetype = Some("audio/mpeg".to_owned());
+        plain_audio.info = Some(Box::new(info));
+        let (plain_kind, plain_handle) = project_message_type_and_media(
+            "item-briefing",
+            &MessageType::Audio(plain_audio),
+            Some(&mut registry),
+        );
+        assert_eq!(plain_kind.as_deref(), Some("audio"));
+        let plain_handle = plain_handle.expect("briefing handle");
+        assert_eq!(plain_handle.is_voice, None);
+        assert_eq!(plain_handle.waveform, None);
+        assert_eq!(plain_handle.duration_ms, Some(9_500));
     }
 }
