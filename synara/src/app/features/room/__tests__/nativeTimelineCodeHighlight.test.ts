@@ -364,3 +364,20 @@ test('native formatted renderer explicitly owns spoilers, image fallback, and pl
   );
   assert.match(formattedBody, /onError=\{\(\) => setFailed\(true\)\}/);
 });
+
+test('native formatted HTML keeps Matrix v1.19 details/summary collapsed by default', () => {
+  const toolPane = prepareNativeFormattedBody(
+    '<details open onclick="evil()"><summary><strong>🛠 Tool activity (2 updates) · ⏳ Working...</strong></summary><ol><li>📖 read_file: a.py</li><li>💻 terminal: pytest</li></ol></details>'
+  );
+  assert.equal(
+    toolPane,
+    '<details><summary><strong>🛠 Tool activity (2 updates) · ⏳ Working...</strong></summary><ol><li>📖 read_file: a.py</li><li>💻 terminal: pytest</li></ol></details>'
+  );
+  const commentaryPane = prepareNativeFormattedBody(
+    '<details><summary><strong>💬 Commentary (1 update)</strong></summary><ol><li>Checking status next.</li></ol></details>'
+  );
+  assert.equal(
+    commentaryPane,
+    '<details><summary><strong>💬 Commentary (1 update)</strong></summary><ol><li>Checking status next.</li></ol></details>'
+  );
+});

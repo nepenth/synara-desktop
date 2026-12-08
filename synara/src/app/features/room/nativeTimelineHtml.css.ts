@@ -861,6 +861,23 @@ globalStyle(`${FormattedBody} blockquote`, {
   fontStyle: 'italic',
   color: 'var(--synara-content-secondary)',
 });
+globalStyle(`${FormattedBody} details`, {
+  margin: `${config.space.S200} 0`,
+  padding: `${config.space.S200} ${config.space.S300}`,
+  border: `1px solid var(--synara-content-separator)`,
+  borderRadius: config.radii.R300,
+});
+globalStyle(`${FormattedBody} details > summary`, {
+  cursor: 'pointer',
+  userSelect: 'none',
+  fontWeight: 500,
+});
+globalStyle(`${FormattedBody} details[open] > summary`, {
+  marginBottom: config.space.S200,
+});
+globalStyle(`${FormattedBody} details > :last-child`, {
+  marginBottom: 0,
+});
 globalStyle(`${FormattedBody} strong, ${FormattedBody} b`, {
   fontWeight: 600,
   '@media': {
