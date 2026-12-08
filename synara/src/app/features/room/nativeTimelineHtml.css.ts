@@ -863,9 +863,12 @@ globalStyle(`${FormattedBody} blockquote`, {
 });
 globalStyle(`${FormattedBody} details`, {
   margin: `${config.space.S200} 0`,
-  padding: `${config.space.S200} ${config.space.S300}`,
-  border: `1px solid var(--synara-content-separator)`,
-  borderRadius: config.radii.R300,
+});
+globalStyle(`${FormattedBody} details:first-child`, {
+  marginTop: 0,
+});
+globalStyle(`${FormattedBody} details:last-child`, {
+  marginBottom: 0,
 });
 globalStyle(`${FormattedBody} details > summary`, {
   cursor: 'pointer',
