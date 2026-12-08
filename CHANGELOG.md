@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [3.11.2] - 2026-12-08
+
 - Rich text (desktop): removed the border and padding box around Matrix v1.19 `<details>` / `<summary>` disclosures in `nativeTimelineHtml.css.ts` so collapsible panes render flush and borderless.
 
 ## [3.11.1] - 2026-12-08
