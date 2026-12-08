@@ -35,6 +35,8 @@
 	<false/>
 	<key>NSCameraUsageDescription</key>
 	<string>Synara needs camera access to capture photos and videos for messages.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Synara needs microphone access to record voice messages.</string>
 	<key>SynaraCriticalAlertsEnabled</key>
 	<string>$(SYNARA_CRITICAL_ALERTS_ENABLED)</string>
 	<key>SynaraKeychainAccessGroup</key>

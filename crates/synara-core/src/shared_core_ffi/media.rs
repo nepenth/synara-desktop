@@ -104,6 +104,8 @@ pub(super) type ViewMediaFields = (
     Option<u32>,
     Option<u32>,
     Option<u64>,
+    Option<bool>,
+    Option<Vec<u16>>,
 );
 
 pub(super) fn view_media_fields(media: Option<TimelineMediaHandle>) -> ViewMediaFields {
@@ -114,8 +116,10 @@ pub(super) fn view_media_fields(media: Option<TimelineMediaHandle>) -> ViewMedia
             handle.width,
             handle.height,
             handle.duration_ms,
+            handle.is_voice,
+            handle.waveform,
         ),
-        None => (None, None, None, None, None),
+        None => (None, None, None, None, None, None, None),
     }
 }
 
@@ -281,6 +285,9 @@ impl SharedCore {
         transaction_id: Option<String>,
         mention_user_ids: Option<Vec<String>>,
         mention_room: Option<bool>,
+        is_voice: Option<bool>,
+        voice_duration_ms: Option<u64>,
+        voice_waveform: Option<Vec<f32>>,
     ) -> Result<SendRoomAttachmentDto, SendRoomAttachmentError> {
         send_room_attachment_reject_oversize(room_id.len())?;
         send_room_attachment_reject_oversize(filename.len())?;
@@ -319,7 +326,12 @@ impl SharedCore {
                 transaction_id,
                 mention_user_ids,
                 mention_room: mention_room.unwrap_or(false),
-                voice: None,
+                voice: is_voice
+                    .unwrap_or(false)
+                    .then_some(crate::app::send::VoiceAttachmentInfo {
+                        duration_ms: voice_duration_ms,
+                        waveform: voice_waveform,
+                    }),
             })
             .await
             .map_err(|error| {
@@ -494,4 +506,18 @@ impl SharedCore {
             LEFTOVER_UNAVAILABLE_DESCRIPTION,
         ))
     }
+}
+
+/// Losslessly remux an Ogg/Opus voice message into Apple CAF/Opus so
+/// AVFoundation (`AVAudioPlayer`) can play it natively on iOS.
+#[uniffi::export]
+pub fn remux_ogg_opus_to_caf(ogg: Vec<u8>) -> Option<Vec<u8>> {
+    crate::app::audio_container::ogg_opus_to_caf(&ogg).ok()
+}
+
+/// Losslessly remux an Apple CAF/Opus recording from `AVAudioRecorder` into a
+/// standard Matrix RFC 7845 Ogg/Opus voice message.
+#[uniffi::export]
+pub fn remux_caf_opus_to_ogg(caf: Vec<u8>) -> Option<Vec<u8>> {
+    crate::app::audio_container::caf_opus_to_ogg(&caf).ok()
 }

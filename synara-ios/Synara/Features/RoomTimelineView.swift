@@ -838,7 +838,10 @@ struct RoomTimelineView: View {
                 mentions: $composerMentions,
                 currentUserID: currentUserID,
                 onSendCommandMessage: sendCommandMessage,
-                onSendCommandPoll: sendCommandPoll
+                onSendCommandPoll: sendCommandPoll,
+                isDirectRoom: roomSummary?.kind == .directMessage,
+                onSendVoiceClip: sendVoiceClip,
+                onSendVoiceModeCommand: sendVoiceModeCommand
             )
             .padding(.bottom, canvasLayout == .stacked && !isComposerFocused ? SynaraSpacing.large : 0)
         }
@@ -1289,6 +1292,7 @@ struct RoomTimelineView: View {
                                         .padding(.vertical, SynaraSpacing.small)
                                 }
                                 TimelineRow(
+                                    roomID: roomID,
                                     item: item,
                                     currentUserID: userID,
                                     timeText: item.timestamp.timelineTime,
@@ -1675,6 +1679,7 @@ struct RoomTimelineView: View {
                 .padding(.vertical, SynaraSpacing.small)
         case let .event(eventRow):
             TimelineRow(
+                roomID: roomID,
                 item: eventRow.item,
                 currentUserID: currentUserID,
                 timeText: eventRow.timeText,
@@ -3197,8 +3202,78 @@ struct RoomTimelineView: View {
                 data: Data("Synara test camera image".utf8),
                 source: source
             )
+        case .voice:
+            draft = ComposerAttachmentDraft(
+                displayName: "voice-message.ogg",
+                mimeType: "audio/ogg",
+                data: Data("Synara test voice".utf8),
+                source: source
+            )
         }
         applyIncomingDrafts([draft])
+    }
+
+    private func sendVoiceClip(_ clip: RecordedVoiceClip, mentionUserIDs: [String]) {
+        guard isSendingMessage == false else { return }
+        sendError = nil
+        isSendingMessage = true
+        let replyID = replyTarget?.eventID
+        let threadRootID = replyTarget?.threadRootEventID
+        let request = MediaUploadRequest(
+            roomID: roomID,
+            source: .voice,
+            displayName: clip.filename,
+            data: clip.data,
+            mimeType: clip.mimeType,
+            replyToEventID: replyID,
+            threadRootEventID: threadRootID,
+            transactionID: "synara-voice-\(UUID().uuidString)",
+            mentionUserIDs: mentionUserIDs.isEmpty ? nil : mentionUserIDs,
+            isVoiceMessage: true,
+            voiceDurationMilliseconds: clip.durationMilliseconds,
+            voiceWaveform: clip.waveform
+        )
+        Task {
+            await MainActor.run {
+                uploadState = .uploading(progress: 0.35)
+            }
+            let result = await environment.mediaUploader.upload(request)
+            await MainActor.run {
+                switch result {
+                case let .uploaded(item):
+                    appendAcknowledgedUpload(item)
+                    uploadState = .idle
+                    completeComposerRelation()
+                case let .failed(message):
+                    uploadState = .failed(message)
+                    SynaraHaptics.trigger(.warning)
+                case .idle, .uploading:
+                    uploadState = result
+                }
+                isSendingMessage = false
+            }
+        }
+    }
+
+    private func sendVoiceModeCommand(_ mode: HermesVoiceMode, mentionUserIDs: [String]) async {
+        let request = MessageSendRequest(
+            roomID: roomID,
+            body: mode.commandText,
+            replyToEventID: nil,
+            editEventID: nil,
+            mentionUserIDs: mentionUserIDs.isEmpty ? nil : mentionUserIDs
+        )
+        do {
+            _ = try await environment.messageSender.send(request)
+            await MainActor.run {
+                sendError = nil
+            }
+        } catch {
+            await MainActor.run {
+                sendError = MessageSendError.failed.localizedDescription
+                SynaraHaptics.trigger(.warning)
+            }
+        }
     }
 
     private func draftPickedFile(_ url: URL) {
@@ -5390,6 +5465,7 @@ struct ThreadTimelineView: View {
         ownQuestionReply: String? = nil
     ) -> some View {
         TimelineRow(
+            roomID: roomID,
             item: item,
             currentUserID: currentUserID,
             timeText: item.timestamp.timelineTime,
@@ -6159,6 +6235,13 @@ struct ThreadTimelineView: View {
                 data: Data("Synara thread camera image".utf8),
                 source: source
             )
+        case .voice:
+            draft = ComposerAttachmentDraft(
+                displayName: "thread-voice.ogg",
+                mimeType: "audio/ogg",
+                data: Data("Synara thread voice".utf8),
+                source: source
+            )
         }
         applyThreadIncomingDrafts([draft])
     }
@@ -6443,7 +6526,7 @@ struct MatrixRichTextPresentationContext {
     }
 }
 
-private struct MatrixFormattedMessageView: View {
+struct MatrixFormattedMessageView: View {
     let fallbackBody: String
     let font: Font
     let presentationContext: MatrixRichTextPresentationContext
@@ -7941,6 +8024,7 @@ enum TimelineMentionPolicy {
 }
 
 private struct TimelineRow: View {
+    var roomID: String = ""
     let item: TimelineItem
     let currentUserID: String
     /// The message's clock time, formatted once by the row builder.
@@ -8632,6 +8716,17 @@ private struct TimelineRow: View {
             if resource.isEncrypted {
                 MediaAttachmentCard(resource: resource)
                     .accessibilityIdentifier("EncryptedMediaPlaceholder-\(resource.filename)")
+            } else if resource.isAudioMedia {
+                TimelineAudioPlayerView(
+                    resource: resource,
+                    roomID: roomID,
+                    eventID: item.serverEventID,
+                    senderID: item.senderID,
+                    currentUserID: currentUserID,
+                    messageTimestamp: item.timestamp,
+                    onOpenMedia: onOpenMedia
+                )
+                .accessibilityIdentifier("AudioPlayer-\(resource.filename)")
             } else {
                 Button {
                     onOpenMedia(resource)
@@ -10483,7 +10578,17 @@ private struct ComposerView: View {
     var onSendCommandMessage: ((SynaraCommandMessage, String) -> Void)?
     /// Sends a /poll with the composer's relation, as above.
     var onSendCommandPoll: ((SynaraCommandPoll, String) -> Void)?
+    var isDirectRoom = false
+    var onSendVoiceClip: ((RecordedVoiceClip, [String]) -> Void)? = nil
+    var onSendVoiceModeCommand: ((HermesVoiceMode, [String]) async -> Void)? = nil
     @Environment(\.appEnvironment) private var environment
+    @StateObject private var voiceRecorder = VoiceMessageRecorder()
+    @ObservedObject private var voiceCoordinator = RoomVoiceCoordinator.shared
+    @State private var isVoiceControlsPresented = false
+    @State private var configuredAgentUserIDs: [String] = []
+    @State private var voiceRoomMembers: [RoomMemberSummary] = []
+    @State private var sendingVoiceMode: HermesVoiceMode?
+    @State private var voiceError: String?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.synaraOpenUserProfile) private var openUserProfile
@@ -10552,6 +10657,13 @@ private struct ComposerView: View {
                     .font(SynaraTypography.supporting)
                     .foregroundStyle(SynaraColor.criticalText)
                     .accessibilityIdentifier("ComposerErrorText")
+            }
+
+            if let voiceError {
+                Text(voiceError)
+                    .font(SynaraTypography.supporting)
+                    .foregroundStyle(SynaraColor.criticalText)
+                    .accessibilityIdentifier("ComposerVoiceErrorText")
             }
 
             if let gifCommandError {
@@ -10657,6 +10769,47 @@ private struct ComposerView: View {
             updateOutgoingTyping()
             gifCommandError = nil
             commandError = nil
+            voiceError = nil
+        }
+        .task(id: roomID) {
+            if let prefs = try? await environment.matrix.agentNotificationPreferences() {
+                configuredAgentUserIDs = prefs.agentUserIDs
+            } else {
+                configuredAgentUserIDs = []
+            }
+            if isDirectRoom == false, configuredAgentUserIDs.isEmpty == false {
+                let members = await environment.roomManagement.roomDetails(roomID: roomID)?.members ?? []
+                voiceRoomMembers = members.filter { $0.membership == .join || $0.membership == .invite }
+            } else {
+                voiceRoomMembers = []
+            }
+        }
+        .onChange(of: roomID) { _ in
+            voiceRecorder.cancel()
+        }
+        .onDisappear {
+            voiceRecorder.cancel()
+        }
+        .sheet(isPresented: $isVoiceControlsPresented) {
+            VoiceControlsSheet(
+                roomID: roomID,
+                isDirect: isDirectRoom,
+                roomAgents: voiceRoomAgents,
+                sendingMode: sendingVoiceMode,
+                onSendVoiceMode: { mode in
+                    guard let onSendVoiceModeCommand, sendingVoiceMode == nil else { return }
+                    sendingVoiceMode = mode
+                    Task {
+                        await onSendVoiceModeCommand(mode, voiceMentionUserIDs)
+                        await MainActor.run {
+                            sendingVoiceMode = nil
+                            isVoiceControlsPresented = false
+                        }
+                    }
+                }
+            )
+            .presentationDetents([.medium])
+            .presentationDragIndicator(.visible)
         }
         .onChange(of: text) { value in
             reconcileExternalText(value)
@@ -10813,13 +10966,28 @@ private struct ComposerView: View {
 
     @ViewBuilder
     private var composerControls: some View {
-        if dynamicTypeSize.isAccessibilitySize {
+        if voiceRecorder.isRecording {
+            VoiceRecorderComposerBar(
+                elapsedMilliseconds: voiceRecorder.elapsedMilliseconds,
+                levels: voiceRecorder.liveLevels,
+                isSending: isSending,
+                mentionTargetLabel: voiceMentionTargetLabel,
+                onCancel: {
+                    voiceRecorder.cancel()
+                    voiceError = nil
+                },
+                onSend: finishAndSendVoiceRecording
+            )
+        } else if dynamicTypeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: SynaraSpacing.xSmall) {
                 composerInputSurface(showsFormattingToggle: false)
 
                 HStack(spacing: SynaraSpacing.small) {
                     attachmentButton
                     formattingButton
+                    if onSendVoiceModeCommand != nil {
+                        voiceControlsButton
+                    }
                     Spacer(minLength: SynaraSpacing.small)
                     sendButton
                 }
@@ -10829,6 +10997,80 @@ private struct ComposerView: View {
                 composerInputSurface(showsFormattingToggle: true, showsAttachment: true)
                 sendButton
             }
+        }
+    }
+
+    private var voiceRoomAgents: [RoomVoiceAgent] {
+        let ids = VoiceMessageLogic.roomAgentUserIDs(
+            roomMemberIDs: voiceRoomMembers.map(\.userID),
+            agentUserIDs: configuredAgentUserIDs,
+            currentUserID: currentUserID
+        )
+        let byID = Dictionary(uniqueKeysWithValues: voiceRoomMembers.map { ($0.userID, $0.title) })
+        return ids.map { userID in
+            RoomVoiceAgent(userID: userID, displayName: byID[userID] ?? userID)
+        }
+    }
+
+    private var voiceMentionUserIDs: [String] {
+        VoiceMessageLogic.resolveMentionUserIDs(
+            isDirect: isDirectRoom,
+            roomMemberIDs: voiceRoomMembers.map(\.userID),
+            agentUserIDs: configuredAgentUserIDs,
+            currentUserID: currentUserID,
+            selectedAgentID: voiceCoordinator.selectedAgentByRoom[roomID]
+        )
+    }
+
+    private var voiceMentionTargetLabel: String? {
+        guard let targetID = voiceMentionUserIDs.first else { return nil }
+        if let agent = voiceRoomAgents.first(where: { $0.userID == targetID }) {
+            return agent.displayName
+        }
+        return targetID
+    }
+
+    private var voiceControlsButton: some View {
+        let active = voiceCoordinator.isHandsFreeEnabled(in: roomID)
+        return Button {
+            isVoiceControlsPresented = true
+        } label: {
+            Image(systemName: active ? "headphones.circle.fill" : "headphones")
+                .font(.system(size: 15, weight: .semibold))
+                .frame(width: 28, height: 28)
+                .foregroundStyle(active ? SynaraColor.accent : SynaraColor.secondaryText)
+                .background(active ? SynaraColor.accent.opacity(0.12) : Color.clear)
+                .clipShape(Circle())
+                .frame(width: 38, height: 44)
+        }
+        .buttonStyle(SynaraTactileButtonStyle())
+        .contentShape(Rectangle())
+        .accessibilityLabel(active ? "Voice controls (hands-free playback on)" : "Voice controls")
+        .accessibilityAddTraits(active ? .isSelected : [])
+        .accessibilityIdentifier("ComposerVoiceControlsButton")
+    }
+
+    private func startVoiceRecording() {
+        guard isBusy == false else { return }
+        voiceError = nil
+        Task {
+            do {
+                try await voiceRecorder.start()
+            } catch {
+                voiceError = error.localizedDescription
+                SynaraHaptics.trigger(.warning)
+            }
+        }
+    }
+
+    private func finishAndSendVoiceRecording() {
+        do {
+            let clip = try voiceRecorder.stopAndFinalize()
+            voiceError = nil
+            onSendVoiceClip?(clip, voiceMentionUserIDs)
+        } catch {
+            voiceError = error.localizedDescription
+            SynaraHaptics.trigger(.warning)
         }
     }
 
@@ -10906,6 +11148,24 @@ private struct ComposerView: View {
                         ? .opacity
                         : .scale(scale: 0.8).combined(with: .opacity)
                 )
+            } else if editTarget == nil, onSendVoiceClip != nil {
+                Button(action: startVoiceRecording) {
+                    ZStack {
+                        Circle()
+                            .fill(SynaraColor.secondarySurface.opacity(0.7))
+                            .frame(width: 34, height: 34)
+                        Image(systemName: "mic.fill")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(SynaraColor.primaryText)
+                    }
+                    .frame(width: 44, height: 44)
+                }
+                .buttonStyle(SynaraTactileButtonStyle())
+                .contentShape(Rectangle())
+                .disabled(isBusy)
+                .accessibilityLabel("Record voice message")
+                .accessibilityIdentifier("ComposerVoiceRecordButton")
+                .transition(.opacity)
             }
         }
         .frame(width: 44, height: 44)
@@ -10920,6 +11180,10 @@ private struct ComposerView: View {
 
             composerField
                 .frame(minHeight: SynaraHitTarget.minimum)
+
+            if showsFormattingToggle, onSendVoiceModeCommand != nil {
+                voiceControlsButton
+            }
 
             if showsFormattingToggle {
                 formattingButton
