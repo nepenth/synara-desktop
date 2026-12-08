@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Rich text (desktop): removed the border and padding box around Matrix v1.19 `<details>` / `<summary>` disclosures in `nativeTimelineHtml.css.ts` so collapsible panes render flush and borderless.
+
 ## [3.11.1] - 2026-12-08
 
 - Rich text (desktop): styled Matrix v1.19 `<details>` / `<summary>` disclosures in formatted timeline messages (`nativeTimelineHtml.css.ts`) so collapsible agent tool-activity and commentary panes render cleanly collapsed by default and keep their open state across `m.replace` edits.
