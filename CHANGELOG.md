@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [3.12.0] - 2026-12-08
+
 - Voice messages & hands-free playback (desktop): added Matrix-native MSC3245 / MSC1767 voice recording in the room composer (Ogg/Opus with WebM/MP4 fallback, live level meter, waveform peak extraction, Linux WebKitGTK audio-only mic permission handling, and automatic `m.mentions` targeting for configured agents in group rooms), a room Voice Controls popover (per-room hands-free auto-play toggle and `/voice off | voice_only | all` quick commands), and a native timeline audio player with interactive waveform scrubbing, `1× / 1.25× / 1.5×` speed control, download button, and sequential hands-free playback.
 
 ## [3.11.2] - 2026-12-08

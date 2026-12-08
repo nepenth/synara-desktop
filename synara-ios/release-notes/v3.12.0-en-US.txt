@@ -1,0 +1,3 @@
+Synara 3.12.0 is a coordinated release adding Matrix-native voice message recording, waveform playback, and hands-free mode on desktop.
+
+No iOS changes beyond 3.10.0. Please continue testing Links & Files: open a room, tap the three-dot button, then Links & Files. Change the period, switch between All, Links, Media and Files, and tap a row to confirm it jumps to that message, including an old one and in an encrypted room.
