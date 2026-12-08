@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [3.11.1] - 2026-12-08
+
 - Rich text (desktop): styled Matrix v1.19 `<details>` / `<summary>` disclosures in formatted timeline messages (`nativeTimelineHtml.css.ts`) so collapsible agent tool-activity and commentary panes render cleanly collapsed by default and keep their open state across `m.replace` edits.
 
 ## [3.11.0] - 2026-12-06
