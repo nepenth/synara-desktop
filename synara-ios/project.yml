@@ -70,6 +70,7 @@ targets:
         UIBackgroundModes:
           - remote-notification
         NSCameraUsageDescription: Synara needs camera access to capture photos and videos for messages.
+        NSMicrophoneUsageDescription: Synara needs microphone access to record voice messages.
         SynaraPushGatewayURL: "$(SYNARA_PUSH_GATEWAY_URL)"
         SynaraCriticalAlertsEnabled: "$(SYNARA_CRITICAL_ALERTS_ENABLED)"
         SynaraNotificationFilteringEnabled: "$(SYNARA_NOTIFICATION_FILTERING_ENABLED)"

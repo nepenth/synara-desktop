@@ -504,7 +504,7 @@ open class SharedCore: SharedCoreProtocol, @unchecked Sendable
   open func secretStorageUnlock(recoverySecret: String) async throws -> SecretStorageStatusDto
   open func sendAgentApproval(roomId: String, actionId: String, actionTitle: String, decision: String, sourceEventId: String?, createdAt: UInt64) async throws -> AgentApprovalSendDto
   open func sendPoll(roomId: String, question: String, answers: [String], maxSelections: UInt32, threadRoot: String?, replyTo: String?) async throws -> SendPollDto
-  open func sendRoomAttachment(roomId: String, filename: String, mimeType: String, payload: Data, caption: String?, formattedCaption: String?, replyTo: String?, threadRoot: String?, transactionId: String?, mentionUserIds: [String]?, mentionRoom: Bool?) async throws -> SendRoomAttachmentDto
+  open func sendRoomAttachment(roomId: String, filename: String, mimeType: String, payload: Data, caption: String?, formattedCaption: String?, replyTo: String?, threadRoot: String?, transactionId: String?, mentionUserIds: [String]?, mentionRoom: Bool?, isVoice: Bool?, voiceDurationMs: UInt64?, voiceWaveform: [Float]?) async throws -> SendRoomAttachmentDto
   open func sendText(roomId: String, body: String, msgType: String?, formattedBody: String?, mentionUserIds: [String]?, mentionRoom: Bool?, replyTo: String?, threadRoot: String?, txnId: String?) async throws -> SendTextDto
   open func sessionIsOauth() async -> Bool
   open func sessionSnapshot() async throws -> SessionSnapshotDto
@@ -1199,6 +1199,8 @@ public func markdownToHtml(body: String) -> String?
 public func orderRoomIds(rooms: [RoomOrderInput], order: RoomListOrder) -> [String]
 public func planMemberActions(context: MemberActionContext) -> MemberActionPlan
 public func registerFlows(homeserverUrl: String, appVersion: String) async throws -> RegisterFlowsDto
+public func remuxCafOpusToOgg(caf: Data) -> Data?
+public func remuxOggOpusToCaf(ogg: Data) -> Data?
 public func resolveHomeserver(serverNameOrUrl: String, appVersion: String) async throws -> ResolvedHomeserverDto
 public func roomSectionPlacement(input: RoomSectionInput) -> RoomSectionPlacement
 public func roomUnreadPresentation(membership: RoomUnreadMembership, numUnreadMessages: UInt64, numUnreadNotifications: UInt64, numUnreadMentions: UInt64, isMarkedUnread: Bool) -> RoomUnreadPresentationDto
@@ -1377,7 +1379,7 @@ public protocol SharedCoreProtocol: AnyObject, Sendable
   func secretStorageUnlock(recoverySecret: String) async throws -> SecretStorageStatusDto
   func sendAgentApproval(roomId: String, actionId: String, actionTitle: String, decision: String, sourceEventId: String?, createdAt: UInt64) async throws -> AgentApprovalSendDto
   func sendPoll(roomId: String, question: String, answers: [String], maxSelections: UInt32, threadRoot: String?, replyTo: String?) async throws -> SendPollDto
-  func sendRoomAttachment(roomId: String, filename: String, mimeType: String, payload: Data, caption: String?, formattedCaption: String?, replyTo: String?, threadRoot: String?, transactionId: String?, mentionUserIds: [String]?, mentionRoom: Bool?) async throws -> SendRoomAttachmentDto
+  func sendRoomAttachment(roomId: String, filename: String, mimeType: String, payload: Data, caption: String?, formattedCaption: String?, replyTo: String?, threadRoot: String?, transactionId: String?, mentionUserIds: [String]?, mentionRoom: Bool?, isVoice: Bool?, voiceDurationMs: UInt64?, voiceWaveform: [Float]?) async throws -> SendRoomAttachmentDto
   func sendText(roomId: String, body: String, msgType: String?, formattedBody: String?, mentionUserIds: [String]?, mentionRoom: Bool?, replyTo: String?, threadRoot: String?, txnId: String?) async throws -> SendTextDto
   func sessionIsOauth() async -> Bool
   func sessionSnapshot() async throws -> SessionSnapshotDto
@@ -2556,12 +2558,14 @@ public struct TimelineViewRowDto: Equatable, Hashable
   public var mediaWidth: UInt32?
   public var mediaHeight: UInt32?
   public var mediaDurationMs: UInt64?
+  public var mediaIsVoice: Bool?
+  public var mediaWaveform: [UInt16]?
   public var encryptionShield: TimelineViewEncryptionShieldDto?
   public var transactionId: String?
   public var localEchoState: String?
   public var sendFailure: String?
   public var sendFailureRetryable: Bool?
-  public init(kind: TimelineRowKindDto, itemId: String, eventId: String, sender: String, senderName: String, senderAvatarUrl: String?, body: String, originServerTs: UInt64, edited: Bool, replyToEventId: String?, replyPreview: TimelineViewReplyPreviewDto?, threadRootEventId: String?, threadSummary: TimelineViewThreadSummaryDto?, poll: TimelineViewPollDto?, capabilities: TimelineViewRowCapabilitiesDto?, decryptionState: String?, messageType: String?, forwardTransport: String?, formattedBody: String?, agentCardJson: String?, isAgentApproval: Bool, agentApprovalDecision: String?, agentApprovalDecidedAt: UInt64?, agentQuestion: TimelineViewAgentQuestionDto?, mediaFilename: String?, mediaCaption: String?, reactions: [TimelineViewReactionDto], mediaHandleId: String?, mediaMimeType: String?, mediaWidth: UInt32?, mediaHeight: UInt32?, mediaDurationMs: UInt64?, encryptionShield: TimelineViewEncryptionShieldDto?, transactionId: String?, localEchoState: String?, sendFailure: String?, sendFailureRetryable: Bool?)
+  public init(kind: TimelineRowKindDto, itemId: String, eventId: String, sender: String, senderName: String, senderAvatarUrl: String?, body: String, originServerTs: UInt64, edited: Bool, replyToEventId: String?, replyPreview: TimelineViewReplyPreviewDto?, threadRootEventId: String?, threadSummary: TimelineViewThreadSummaryDto?, poll: TimelineViewPollDto?, capabilities: TimelineViewRowCapabilitiesDto?, decryptionState: String?, messageType: String?, forwardTransport: String?, formattedBody: String?, agentCardJson: String?, isAgentApproval: Bool, agentApprovalDecision: String?, agentApprovalDecidedAt: UInt64?, agentQuestion: TimelineViewAgentQuestionDto?, mediaFilename: String?, mediaCaption: String?, reactions: [TimelineViewReactionDto], mediaHandleId: String?, mediaMimeType: String?, mediaWidth: UInt32?, mediaHeight: UInt32?, mediaDurationMs: UInt64?, mediaIsVoice: Bool?, mediaWaveform: [UInt16]?, encryptionShield: TimelineViewEncryptionShieldDto?, transactionId: String?, localEchoState: String?, sendFailure: String?, sendFailureRetryable: Bool?)
 public struct TimelineViewThreadSummaryDto: Equatable, Hashable
   public var rootEventId: String
   public var replyCount: UInt32

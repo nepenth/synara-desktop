@@ -3952,7 +3952,10 @@ final class SharedCoreMediaUploadService: MediaUploading {
                 threadRoot: request.threadRootEventID,
                 transactionId: request.transactionID,
                 mentionUserIds: request.mentionUserIDs,
-                mentionRoom: request.mentionRoom
+                mentionRoom: request.mentionRoom,
+                isVoice: request.isVoiceMessage ? true : nil,
+                voiceDurationMs: request.voiceDurationMilliseconds,
+                voiceWaveform: request.voiceWaveform
             )
             let senderID = await coreSessionUserID() ?? ""
             // A queued result is still in the SDK send queue with no event id
