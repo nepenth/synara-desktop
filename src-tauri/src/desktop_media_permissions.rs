@@ -27,39 +27,52 @@ async fn request_macos_microphone_permission() -> String {
     use objc2_foundation::NSString;
     use std::sync::Mutex;
 
-    let Some(cls) = AnyClass::get(c"AVCaptureDevice") else {
-        return "denied".to_owned();
-    };
-    // AVMediaTypeAudio == @"soun"
-    let media_type = NSString::from_str("soun");
-    // AVAuthorizationStatus: 0 = NotDetermined, 1 = Restricted, 2 = Denied, 3 = Authorized
-    let status: isize = unsafe { msg_send![cls, authorizationStatusForMediaType: &*media_type] };
-    if status == 3 {
-        return "granted".to_owned();
-    }
-    if status == 1 || status == 2 {
-        return "denied".to_owned();
+    enum InitialStatus {
+        Ready(&'static str),
+        Pending(tokio::sync::oneshot::Receiver<bool>),
     }
 
-    let (tx, rx) = tokio::sync::oneshot::channel();
-    {
-        let tx = Mutex::new(Some(tx));
-        let completion = RcBlock::new(move |granted: Bool| {
-            if let Some(tx) = tx.lock().unwrap_or_else(|p| p.into_inner()).take() {
-                let _ = tx.send(granted.as_bool());
+    // Keep all non-Send Objective-C objects (`AnyClass`, `Retained<NSString>`,
+    // `RcBlock`) strictly inside this synchronous block so the returned future
+    // remains `Send` across `.await`.
+    let initial = {
+        let Some(cls) = AnyClass::get(c"AVCaptureDevice") else {
+            return "denied".to_owned();
+        };
+        // AVMediaTypeAudio == @"soun"
+        let media_type = NSString::from_str("soun");
+        // AVAuthorizationStatus: 0 = NotDetermined, 1 = Restricted, 2 = Denied, 3 = Authorized
+        let status: isize =
+            unsafe { msg_send![cls, authorizationStatusForMediaType: &*media_type] };
+        if status == 3 {
+            InitialStatus::Ready("granted")
+        } else if status == 1 || status == 2 {
+            InitialStatus::Ready("denied")
+        } else {
+            let (tx, rx) = tokio::sync::oneshot::channel();
+            let tx = Mutex::new(Some(tx));
+            let completion = RcBlock::new(move |granted: Bool| {
+                if let Some(tx) = tx.lock().unwrap_or_else(|p| p.into_inner()).take() {
+                    let _ = tx.send(granted.as_bool());
+                }
+            });
+            unsafe {
+                let _: () = msg_send![
+                    cls,
+                    requestAccessForMediaType: &*media_type,
+                    completionHandler: &*completion
+                ];
             }
-        });
-        unsafe {
-            let _: () = msg_send![
-                cls,
-                requestAccessForMediaType: &*media_type,
-                completionHandler: &*completion
-            ];
+            InitialStatus::Pending(rx)
         }
-    }
-    match rx.await {
-        Ok(true) => "granted".to_owned(),
-        _ => "denied".to_owned(),
+    };
+
+    match initial {
+        InitialStatus::Ready(value) => value.to_owned(),
+        InitialStatus::Pending(rx) => match rx.await {
+            Ok(true) => "granted".to_owned(),
+            _ => "denied".to_owned(),
+        },
     }
 }
 
