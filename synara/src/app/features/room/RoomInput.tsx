@@ -759,12 +759,16 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
           if (override.restore.nodes.length > 0) {
             Transforms.insertFragment(editor, override.restore.nodes);
           }
+          setDraftHasText(!isEmptyEditor(editor));
           return;
         }
       }
       // The failed composer's cleanup stores the same draft as it closes;
       // it is already in the editor.
-      if (restoredKeyRef.current === draftKey) return;
+      if (restoredKeyRef.current === draftKey) {
+        setDraftHasText(!isEmptyEditor(editor));
+        return;
+      }
       restoredKeyRef.current = undefined;
       const storedDraft = loadRoomDraft(window.localStorage, getSafeMyUserId(), draftKey);
       const draft = msgDraft.length > 0 ? msgDraft : storedDraft;
@@ -773,6 +777,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
       if (draft && !composerContentIsEmpty(draft)) {
         Transforms.insertFragment(editor, draft);
       }
+      setDraftHasText(!isEmptyEditor(editor));
     }, [roomId, draftKey, editor, msgDraft]);
 
     // Draft writes (localStorage and the synced mirror) are coalesced while

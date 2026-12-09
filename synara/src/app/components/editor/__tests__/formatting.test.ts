@@ -503,7 +503,8 @@ test('active state: true only when every selected line has the format', () => {
 // ---------------------------------------------------------------------------
 // Empty composer
 
-test('empty: blank structure is an empty composer; a chip is not', () => {
+test('empty: blank structure and unmounted editor are empty; a chip is not', () => {
+  assert.equal(isEmptyEditor(withComposer(withHistory(createEditor()))), true);
   assert.equal(isEmptyEditor(editorWith([ul('')])), true);
   assert.equal(isEmptyEditor(editorWith([quote('', '')])), true);
   assert.equal(isEmptyEditor(editorWith([code('')])), true);
