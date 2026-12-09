@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [3.12.3] - 2026-12-09
+
 - Voice composer (desktop): fixed `isEmptyEditor` returning `false` on a freshly mounted Slate editor (`children: []`) and synced `draftHasText` on room switch/draft restore in `RoomInput`, so empty rooms show the Microphone record button immediately instead of the Send button.
 
 ## [3.12.2] - 2026-12-09
