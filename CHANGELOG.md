@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Voice messages (macOS, desktop, iOS): added the `com.apple.security.device.audio-input` Hardened Runtime entitlement to macOS signing plists, added a host `desktop_request_microphone_permission` command (prompting `AVCaptureDevice` on macOS so Synara registers in System Settings → Privacy & Security → Microphone), wired Tauri's main-window `on_permission_request` for audio-only microphone access, and aligned Voice Controls room mode buttons with Hermes's `/voice off`, `/voice on`, and `/voice tts` commands.
+- Voice messages (macOS, desktop, iOS): added the `com.apple.security.device.audio-input` Hardened Runtime entitlement to macOS signing plists, added a host `desktop_request_microphone_permission` command (prompting `AVCaptureDevice` on macOS so Synara registers in System Settings → Privacy & Security → Microphone), wired Tauri's main-window `on_permission_request` for audio-only microphone access, aligned Voice Controls room mode buttons with Hermes's `/voice off`, `/voice on`, `/voice tts`, and `/voice status` commands in a 2×2 grid, and decluttered the desktop and iOS composer bars (moving Emoji on desktop and Voice controls on both platforms into the `+` menu while surfacing the headphones indicator only when hands-free is active, and sharing the right-side primary slot between voice recording when empty and Send when typing or attaching).
 
 ## [3.12.1] - 2026-12-08
 

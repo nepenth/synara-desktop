@@ -371,7 +371,10 @@ struct VoiceControlsSheet: View {
                 }
 
                 Section {
-                    HStack(spacing: SynaraSpacing.small) {
+                    LazyVGrid(
+                        columns: [GridItem(.flexible()), GridItem(.flexible())],
+                        spacing: SynaraSpacing.small
+                    ) {
                         ForEach(HermesVoiceMode.allCases) { mode in
                             Button {
                                 onSendVoiceMode(mode)
@@ -379,14 +382,14 @@ struct VoiceControlsSheet: View {
                                 Text(sendingMode == mode ? "…" : mode.displayTitle)
                                     .font(SynaraTypography.supporting.weight(.medium))
                                     .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 8)
+                                    .padding(.vertical, 10)
                                     .background(SynaraColor.secondarySurface)
                                     .foregroundStyle(SynaraColor.primaryText)
                                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                             }
                             .buttonStyle(.plain)
                             .disabled(sendingMode != nil)
-                            .accessibilityLabel("Set room voice replies to \(mode.displayTitle)")
+                            .accessibilityLabel(mode.accessibilityActionLabel)
                         }
                     }
                     .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))

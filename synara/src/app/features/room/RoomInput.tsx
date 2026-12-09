@@ -311,7 +311,6 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
     );
     const { t } = useTranslation();
     const direct = useIsDirectRoom();
-    const emojiBtnRef = useRef<HTMLButtonElement>(null);
     const composerToolsBtnRef = useRef<HTMLButtonElement>(null);
     const voiceControlsBtnRef = useRef<HTMLButtonElement>(null);
     const roomToParents = useAtomValue(roomToParentsAtom);
@@ -512,7 +511,10 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
     const [pollAnswers, setPollAnswers] = useState(['', '']);
     const [pollMaxSelections, setPollMaxSelections] = useState(DEFAULT_POLL_SELECTIONS);
     const [pollError, setPollError] = useState<string>();
-    const [voiceControlsAnchor, setVoiceControlsAnchor] = useState<RectCords>();
+    const [voiceControlsAnchor, setVoiceControlsAnchor] = useState<{
+      rect: RectCords;
+      align: 'Start' | 'End';
+    }>();
     const gifProviderAvailable = gifPickerEnabled(clientConfig.gifPicker);
     const gifPickerAvailable = gifSearchAvailable(clientConfig.gifPicker, gifSearchEnabled);
     const gifOnboardingVisible =
@@ -1974,6 +1976,18 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
                       >
                         <Text size="T300">Attach file</Text>
                       </MenuItem>
+                      <MenuItem
+                        className={depthCss.quietInteractiveSurface}
+                        size="300"
+                        radii="300"
+                        after={<Icon src={Icons.Smile} size="100" />}
+                        onClick={() => {
+                          setComposerToolsAnchor(undefined);
+                          setEmojiBoardOpen(true);
+                        }}
+                      >
+                        <Text size="T300">Emoji</Text>
+                      </MenuItem>
                       {(gifPickerAvailable || gifPromptAvailable) && (
                         <MenuItem
                           className={depthCss.quietInteractiveSurface}
@@ -2001,6 +2015,31 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
                         }}
                       >
                         <Text size="T300">Poll</Text>
+                      </MenuItem>
+                      <MenuItem
+                        className={depthCss.quietInteractiveSurface}
+                        size="300"
+                        radii="300"
+                        after={
+                          <Icon
+                            src={Icons.Headphone}
+                            size="100"
+                            filled={voiceComposer.handsFreeEnabled}
+                          />
+                        }
+                        onClick={() => {
+                          const anchor = composerToolsBtnRef.current?.getBoundingClientRect();
+                          setComposerToolsAnchor(undefined);
+                          if (anchor) {
+                            setVoiceControlsAnchor({ rect: anchor, align: 'Start' });
+                          }
+                        }}
+                      >
+                        <Text size="T300">
+                          {voiceComposer.handsFreeEnabled
+                            ? 'Voice controls (On)'
+                            : 'Voice controls'}
+                        </Text>
                       </MenuItem>
                     </Box>
                   </Menu>
@@ -2046,14 +2085,13 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
                 <Icon src={toolbar ? Icons.AlphabetUnderline : Icons.Alphabet} />
               </IconButton>
               <PopOut
-                offset={16}
-                alignOffset={-44}
+                offset={12}
                 position="Top"
-                align="End"
+                align="Start"
                 anchor={
                   !emojiBoardOpen
                     ? undefined
-                    : (emojiBtnRef.current?.getBoundingClientRect() ?? undefined)
+                    : (composerToolsBtnRef.current?.getBoundingClientRect() ?? undefined)
                 }
                 content={
                   <EmojiBoard
@@ -2070,19 +2108,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
                   />
                 }
               >
-                <IconButton
-                  className={css.ComposerAction}
-                  fill="None"
-                  ref={emojiBtnRef}
-                  aria-pressed={emojiBoardOpen}
-                  aria-label={t('composer.emoji_picker_aria_label', 'Emoji picker')}
-                  onClick={() => setEmojiBoardOpen((open) => !open)}
-                  variant="Surface"
-                  size="300"
-                  radii="300"
-                >
-                  <Icon src={Icons.Smile} filled={emojiBoardOpen} />
-                </IconButton>
+                {null}
               </PopOut>
               {(gifPickerAvailable || gifPromptAvailable) && (
                 <PopOut
@@ -2313,11 +2339,10 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
                 {null}
               </PopOut>
               <PopOut
-                offset={16}
-                alignOffset={-44}
+                offset={12}
                 position="Top"
-                align="End"
-                anchor={voiceControlsAnchor}
+                align={voiceControlsAnchor?.align ?? 'Start'}
+                anchor={voiceControlsAnchor?.rect}
                 content={
                   <FocusTrap
                     focusTrapOptions={{
@@ -2345,65 +2370,69 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
                   </FocusTrap>
                 }
               >
+                {voiceComposer.handsFreeEnabled ? (
+                  <IconButton
+                    ref={voiceControlsBtnRef}
+                    className={`${css.ComposerAction} ${voiceCss.VoiceActiveTrigger}`}
+                    fill="None"
+                    onClick={(event) =>
+                      setVoiceControlsAnchor(
+                        voiceControlsAnchor
+                          ? undefined
+                          : { rect: event.currentTarget.getBoundingClientRect(), align: 'End' }
+                      )
+                    }
+                    variant="Surface"
+                    size="300"
+                    radii="300"
+                    aria-expanded={!!voiceControlsAnchor}
+                    aria-pressed
+                    aria-label="Voice controls (hands-free playback on)"
+                  >
+                    <Icon src={Icons.Headphone} filled />
+                  </IconButton>
+                ) : null}
+              </PopOut>
+              {canSend || voiceComposer.recording ? (
                 <IconButton
-                  ref={voiceControlsBtnRef}
-                  className={
-                    voiceComposer.handsFreeEnabled
-                      ? `${css.ComposerAction} ${voiceCss.VoiceActiveTrigger}`
-                      : css.ComposerAction
-                  }
+                  className={css.ComposerSendReady}
                   fill="None"
-                  onClick={(event) =>
-                    setVoiceControlsAnchor(
-                      voiceControlsAnchor ? undefined : event.currentTarget.getBoundingClientRect()
-                    )
+                  disabled={voiceComposer.sendingVoice}
+                  onClick={() => {
+                    if (voiceComposer.recording) {
+                      void voiceComposer.sendRecording();
+                    } else {
+                      submit();
+                    }
+                  }}
+                  variant="Primary"
+                  size="300"
+                  radii="300"
+                  data-composer-send-ready="true"
+                  aria-label={
+                    voiceComposer.recording
+                      ? 'Send voice message'
+                      : t('composer.send_aria_label', 'Send message')
                   }
+                >
+                  <Icon src={Icons.Send} />
+                </IconButton>
+              ) : (
+                <IconButton
+                  className={css.ComposerAction}
+                  fill="None"
+                  disabled={voiceComposer.sendingVoice}
+                  onClick={() => {
+                    void voiceComposer.startRecording();
+                  }}
                   variant="Surface"
                   size="300"
                   radii="300"
-                  aria-expanded={!!voiceControlsAnchor}
-                  aria-pressed={voiceComposer.handsFreeEnabled}
-                  aria-label={
-                    voiceComposer.handsFreeEnabled
-                      ? 'Voice controls (hands-free playback on)'
-                      : 'Voice controls'
-                  }
+                  aria-label="Record voice message"
                 >
-                  <Icon src={Icons.Headphone} filled={voiceComposer.handsFreeEnabled} />
+                  <Icon src={Icons.Mic} />
                 </IconButton>
-              </PopOut>
-              <IconButton
-                className={voiceComposer.recording ? css.ComposerSendReady : css.ComposerAction}
-                fill="None"
-                disabled={voiceComposer.sendingVoice}
-                onClick={() => {
-                  if (voiceComposer.recording) {
-                    void voiceComposer.sendRecording();
-                  } else {
-                    void voiceComposer.startRecording();
-                  }
-                }}
-                variant={voiceComposer.recording ? 'Primary' : 'Surface'}
-                size="300"
-                radii="300"
-                aria-pressed={voiceComposer.recording}
-                aria-label={voiceComposer.recording ? 'Send voice message' : 'Record voice message'}
-              >
-                <Icon src={Icons.Mic} filled={voiceComposer.recording} />
-              </IconButton>
-              <IconButton
-                className={canSend ? css.ComposerSendReady : css.ComposerAction}
-                fill="None"
-                onClick={() => submit()}
-                variant={canSend ? 'Primary' : 'Secondary'}
-                size="300"
-                radii="300"
-                aria-disabled={!canSend}
-                data-composer-send-ready={canSend ? 'true' : 'false'}
-                aria-label={t('composer.send_aria_label', 'Send message')}
-              >
-                <Icon src={Icons.Send} />
-              </IconButton>
+              )}
             </>
           }
           onChange={handleEditorChange}

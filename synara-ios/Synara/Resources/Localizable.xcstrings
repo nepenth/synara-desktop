@@ -1026,6 +1026,9 @@
     "Check room history" : {
 
     },
+    "Check room voice reply status" : {
+
+    },
     "Check your password and try again." : {
 
     },
@@ -3935,6 +3938,12 @@
 
     },
     "Voice message is too short." : {
+
+    },
+    "Voice controls" : {
+
+    },
+    "Voice controls (On)" : {
 
     },
     "Voice only" : {

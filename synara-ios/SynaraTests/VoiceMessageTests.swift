@@ -87,6 +87,7 @@ final class VoiceMessageTests: XCTestCase {
         XCTAssertEqual(HermesVoiceMode.off.commandText, "/voice off")
         XCTAssertEqual(HermesVoiceMode.voiceOnly.commandText, "/voice on")
         XCTAssertEqual(HermesVoiceMode.all.commandText, "/voice tts")
+        XCTAssertEqual(HermesVoiceMode.status.commandText, "/voice status")
     }
 
     func testHandsFreeAutoPlayGuardNeverReplaysHistorySelfOrNonVoiceAudio() {
