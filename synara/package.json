@@ -25,7 +25,8 @@
     "test:browser:desktop-polish": "playwright test --config e2e/room-list-harness/playwright.config.ts && playwright test --config e2e/approvals-harness/playwright.config.ts && npm run test:browser:runtime-maturity && npm run test:browser:settings && npm run test:browser:login",
     "test:browser:settings": "playwright test --config e2e/settings-harness/playwright.config.ts",
     "test:browser:login": "playwright test --config e2e/login-harness/playwright.config.ts",
-    "test:browser:runtime-maturity": "playwright test --config e2e/runtime-maturity-harness/playwright.config.ts"
+    "test:browser:runtime-maturity": "playwright test --config e2e/runtime-maturity-harness/playwright.config.ts",
+    "generate:screenshots": "playwright test --config e2e/screenshots-harness/playwright.config.ts --project=webkit"
   },
   "lint-staged": {
     "*.{ts,tsx,js,jsx}": "eslint",

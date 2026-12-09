@@ -51,25 +51,27 @@ Windows Credential Manager. Details are in
 
 ## Interface
 
-These screenshots show sample rooms on a disposable account. They were captured
-in September 2026, so some details, such as direct-message avatars, have
-changed since.
+Desktop screenshots below are rendered from the production app shell with
+deterministic sample fixtures in `synara/e2e/screenshots-harness/` (regenerate
+with `npm --prefix synara run generate:screenshots`).
 
 ### macOS
 
-![Synara macOS room list with sample rooms and unread counts](docs/readme/macos-room-list.png)
+![Synara macOS Design Studio timeline with room folders, direct-message avatars, reactions, a thread pill, a file attachment, and the composer](docs/readme/macos-timeline.png)
 
-![Synara macOS Design Studio timeline with sample messages, a file attachment, and the composer](docs/readme/macos-timeline.png)
+![Synara macOS Agent Ops timeline showing an interactive dangerous-command approval card with Deny, Approve always, and Approve once actions](docs/readme/macos-approvals.png)
 
-![Synara macOS Design Studio member list showing Ada and Ben](docs/readme/macos-details.png)
+![Synara macOS Settings Appearance dialog showing curated OKLCH Obsidian palettes](docs/readme/macos-settings.png)
 
-### iOS
+### Linux
 
-![Synara iPhone room list with sample rooms and unread counts](docs/readme/iphone-room-list.png)
+![Synara Linux Design Studio timeline in borderless floating mode with unified header window controls](docs/readme/linux-timeline.png)
 
-![Synara iPhone Mobile Studio timeline with sample messages, a file attachment, and the composer](docs/readme/iphone-timeline.png)
+![Synara Linux Agent Ops timeline showing an interactive dangerous-command approval card](docs/readme/linux-approvals.png)
 
-![Synara iPad room list and Tablet Studio timeline side by side](docs/readme/ipad-split.png)
+![Synara Linux Settings Appearance dialog in borderless floating mode](docs/readme/linux-settings.png)
+
+![Synara Linux Design Studio timeline in tiling window-manager mode with window buttons hidden](docs/readme/linux-tiling.png)
 
 ## Product Channels
 
