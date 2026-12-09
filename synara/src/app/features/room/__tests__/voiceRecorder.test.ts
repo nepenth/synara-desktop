@@ -128,8 +128,8 @@ test('resolveVoiceMentionUserIds skips DMs and auto-mentions the active room age
 
 test('hermesVoiceModeCommand maps room voice modes to slash commands', () => {
   assert.equal(hermesVoiceModeCommand('off'), '/voice off');
-  assert.equal(hermesVoiceModeCommand('voice_only'), '/voice voice_only');
-  assert.equal(hermesVoiceModeCommand('all'), '/voice all');
+  assert.equal(hermesVoiceModeCommand('voice_only'), '/voice on');
+  assert.equal(hermesVoiceModeCommand('all'), '/voice tts');
 });
 
 test('shouldAutoPlayVoiceMessage only allows live non-self unplayed voice notes after enablement', () => {

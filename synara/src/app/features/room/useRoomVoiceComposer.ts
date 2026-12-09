@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAtom } from 'jotai';
 import { readRoomMembersWithNativeOwner } from '../../hooks/nativeRoomMembersOwner';
 import { getMxIdLocalPart } from '../../utils/matrix';
-import { isSynaraDesktop } from '../../utils/desktop';
+import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desktop';
 import { getSafeMyUserId } from '../../state/nativeIdentity';
 import { MsgType } from '../../utils/messageContent';
 import {
@@ -271,6 +271,17 @@ export function useRoomVoiceComposer({
     }
     onError(undefined);
     try {
+      if (isSynaraDesktop()) {
+        const perm = await invokeDesktopWithAvailability<string>(
+          'desktop_request_microphone_permission'
+        );
+        if (perm.available && perm.value === 'denied') {
+          onError(
+            'Microphone access is denied. Allow Synara in System Settings → Privacy & Security → Microphone.'
+          );
+          return;
+        }
+      }
       const active = await startVoiceRecording({
         onLevel: (level, ms) => {
           setElapsedMs(ms);

@@ -15,9 +15,9 @@ enum HermesVoiceMode: String, CaseIterable, Identifiable {
         case .off:
             return "/voice off"
         case .voiceOnly:
-            return "/voice voice_only"
+            return "/voice on"
         case .all:
-            return "/voice all"
+            return "/voice tts"
         }
     }
 

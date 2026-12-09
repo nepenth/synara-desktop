@@ -1,16 +1,80 @@
 //! Scoped microphone permission handling for the main desktop webview.
 //!
-//! On Linux (WebKitGTK), `navigator.mediaDevices.getUserMedia({ audio: true })`
-//! requires media streams enabled on the WebView settings and an explicit
-//! `permission-request` signal decision. Only audio-only `UserMediaPermissionRequest`
-//! grants are permitted on the main app window; camera, geolocation, notifications,
-//! and any other permission requests are denied.
+//! - On macOS, Hardened Runtime apps require `com.apple.security.device.audio-input`
+//!   in entitlements and an `AVCaptureDevice` authorization check/prompt on the
+//!   host app so macOS TCC presents the system microphone dialog and registers
+//!   Synara in System Settings → Privacy & Security → Microphone.
+//! - On Linux (WebKitGTK), `navigator.mediaDevices.getUserMedia({ audio: true })`
+//!   requires media streams enabled on the WebView settings and an explicit
+//!   audio-only `UserMediaPermissionRequest` grant.
 
 /// Decide whether a user-media permission request should be granted for voice
 /// message recording. Only audio-only requests are allowed.
 #[cfg(any(target_os = "linux", test))]
 fn allow_voice_recording_request(for_audio: bool, for_video: bool) -> bool {
     for_audio && !for_video
+}
+
+#[cfg(target_os = "macos")]
+#[link(name = "AVFoundation", kind = "framework")]
+extern "C" {}
+
+#[cfg(target_os = "macos")]
+async fn request_macos_microphone_permission() -> String {
+    use block2::RcBlock;
+    use objc2::msg_send;
+    use objc2::runtime::{AnyClass, Bool};
+    use objc2_foundation::NSString;
+    use std::sync::Mutex;
+
+    let Some(cls) = AnyClass::get(c"AVCaptureDevice") else {
+        return "denied".to_owned();
+    };
+    // AVMediaTypeAudio == @"soun"
+    let media_type = NSString::from_str("soun");
+    // AVAuthorizationStatus: 0 = NotDetermined, 1 = Restricted, 2 = Denied, 3 = Authorized
+    let status: isize = unsafe { msg_send![cls, authorizationStatusForMediaType: &*media_type] };
+    if status == 3 {
+        return "granted".to_owned();
+    }
+    if status == 1 || status == 2 {
+        return "denied".to_owned();
+    }
+
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    {
+        let tx = Mutex::new(Some(tx));
+        let completion = RcBlock::new(move |granted: Bool| {
+            if let Some(tx) = tx.lock().unwrap_or_else(|p| p.into_inner()).take() {
+                let _ = tx.send(granted.as_bool());
+            }
+        });
+        unsafe {
+            let _: () = msg_send![
+                cls,
+                requestAccessForMediaType: &*media_type,
+                completionHandler: &*completion
+            ];
+        }
+    }
+    match rx.await {
+        Ok(true) => "granted".to_owned(),
+        _ => "denied".to_owned(),
+    }
+}
+
+/// Request host-level microphone authorization before the webview calls
+/// `navigator.mediaDevices.getUserMedia({ audio: true })`.
+#[tauri::command]
+pub async fn desktop_request_microphone_permission() -> Result<String, String> {
+    #[cfg(target_os = "macos")]
+    {
+        Ok(request_macos_microphone_permission().await)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        Ok("granted".to_owned())
+    }
 }
 
 #[cfg(target_os = "linux")]

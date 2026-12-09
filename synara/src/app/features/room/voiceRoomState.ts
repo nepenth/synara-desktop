@@ -34,9 +34,9 @@ export function hermesVoiceModeCommand(mode: HermesVoiceMode): string {
     case 'off':
       return '/voice off';
     case 'voice_only':
-      return '/voice voice_only';
+      return '/voice on';
     case 'all':
-      return '/voice all';
+      return '/voice tts';
     default: {
       const exhaustive: never = mode;
       return exhaustive;

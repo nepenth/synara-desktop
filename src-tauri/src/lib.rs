@@ -52,7 +52,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use synara_core::platform::Platform;
 use tauri::{
-    webview::{NewWindowResponse, PageLoadEvent, WebviewWindowBuilder},
+    webview::{
+        NewWindowResponse, PageLoadEvent, PermissionKind, PermissionResponse, WebviewWindowBuilder,
+    },
     DragDropEvent, Emitter, LogicalSize, Manager, Size, WebviewUrl, WindowEvent,
 };
 use tauri_plugin_opener::OpenerExt;
@@ -718,6 +720,7 @@ pub fn run() {
             desktop_logging::desktop_read_diagnostics,
             desktop_logging::desktop_clear_diagnostics,
             desktop_spellcheck::desktop_enable_spellcheck,
+            desktop_media_permissions::desktop_request_microphone_permission,
             desktop_agent_actions::desktop_agent_action,
             desktop_updater_macos::desktop_updater_install,
             desktop_updater_macos::desktop_updater_relaunch,
@@ -1131,6 +1134,10 @@ pub fn run() {
                             channels.close_webview(window.label());
                         }
                     }
+                })
+                .on_permission_request(|_webview, kind| match kind {
+                    PermissionKind::Microphone => PermissionResponse::Allow,
+                    _ => PermissionResponse::Deny,
                 })
                 .on_new_window(move |url, _features| {
                     if desktop::is_safe_external_url(url.as_str()) {

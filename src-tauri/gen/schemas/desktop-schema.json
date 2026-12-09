@@ -507,6 +507,12 @@
           "markdownDescription": "Enables the desktop_rendering_started command without any pre-configured scope."
         },
         {
+          "description": "Enables the desktop_request_microphone_permission command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-desktop-request-microphone-permission",
+          "markdownDescription": "Enables the desktop_request_microphone_permission command without any pre-configured scope."
+        },
+        {
           "description": "Enables the desktop_request_notification_permission command without any pre-configured scope.",
           "type": "string",
           "const": "allow-desktop-request-notification-permission",
@@ -2257,6 +2263,12 @@
           "type": "string",
           "const": "deny-desktop-rendering-started",
           "markdownDescription": "Denies the desktop_rendering_started command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the desktop_request_microphone_permission command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-desktop-request-microphone-permission",
+          "markdownDescription": "Denies the desktop_request_microphone_permission command without any pre-configured scope."
         },
         {
           "description": "Denies the desktop_request_notification_permission command without any pre-configured scope.",
