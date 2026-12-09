@@ -257,11 +257,13 @@ export const getPrevWorldRange = (editor: Editor): BaseRange | undefined => {
 };
 
 /**
- * True when the composer holds nothing to send. A lone empty list, quote or
- * code block counts as empty, so it is not kept as the room's draft (where it
- * showed a stray bullet beside the placeholder on every visit).
+ * True when the composer holds nothing to send. A freshly created editor before
+ * Slate mounts (`children: []`) and a lone empty list, quote or code block all
+ * count as empty, so empty rooms show the idle composer state (and blank
+ * structures are not kept as a room draft).
  */
 export const isEmptyEditor = (editor: Editor): boolean => {
+  if (editor.children.length === 0) return true;
   const firstChildren = editor.children[0];
   if (firstChildren && Element.isElement(firstChildren)) {
     return editor.children.length === 1 && isBlankContent(editor.children);
