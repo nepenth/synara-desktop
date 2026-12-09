@@ -1,0 +1,3 @@
+Synara 3.12.1 adds Matrix-native voice message recording, inline waveform playback, and per-room hands-free voice mode on iOS.
+
+Please test: tap the microphone button in a room composer to record and send a voice note, tap play and scrub the waveform on an incoming Ogg/Opus voice message (including 1x/1.25x/1.5x speed), and tap the headphones button to toggle hands-free playback or send a /voice mode command.
