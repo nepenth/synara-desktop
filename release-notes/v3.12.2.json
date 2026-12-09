@@ -1,0 +1,33 @@
+{
+  "version": "3.12.2",
+  "headline": "Voice controls, macOS mic access, and cleaner composer",
+  "items": [
+    {
+      "text": "Fixed macOS microphone permission prompts so Synara registers in Privacy & Security and records voice notes reliably.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "Updated room Voice Controls to a 2x2 grid matching /voice off, /voice on, /voice tts, and /voice status.",
+      "platforms": [
+        "desktop",
+        "ios"
+      ]
+    },
+    {
+      "text": "Decluttered the composer bar by moving Voice controls (and Emoji on desktop) into the + menu and sharing Mic and Send.",
+      "platforms": [
+        "desktop",
+        "ios"
+      ]
+    },
+    {
+      "text": "Improved agent notification filtering for collapsed single-line activity headings, heartbeats, and combined summaries.",
+      "platforms": [
+        "desktop",
+        "ios"
+      ]
+    }
+  ]
+}
