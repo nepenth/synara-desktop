@@ -1304,6 +1304,9 @@
     "Could not pin this message." : {
 
     },
+    "Could not play audio" : {
+
+    },
     "Could not reach the homeserver. Try again." : {
 
     },
@@ -2199,6 +2202,12 @@
 
     },
     "Messages will appear here." : {
+
+    },
+    "Microphone access is off. Enable Microphone for Synara in Settings to send voice messages." : {
+
+    },
+    "Microphone recording is unavailable on this device." : {
 
     },
     "Mode" : {
@@ -3920,6 +3929,15 @@
 
     },
     "Visibility" : {
+
+    },
+    "Voice message could not be recorded. Try again." : {
+
+    },
+    "Voice message is too short." : {
+
+    },
+    "Voice only" : {
 
     },
     "Vote submitted." : {
