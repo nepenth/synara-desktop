@@ -32,7 +32,10 @@ enum SharedCoreMediaSend {
         threadRoot: String?,
         transactionId: String?,
         mentionUserIds: [String]?,
-        mentionRoom: Bool?
+        mentionRoom: Bool?,
+        isVoice: Bool? = nil,
+        voiceDurationMs: UInt64? = nil,
+        voiceWaveform: [Float]? = nil
     ) async throws -> SendRoomAttachmentDto {
         try await core.sendRoomAttachment(
             roomId: roomId,
@@ -45,7 +48,10 @@ enum SharedCoreMediaSend {
             threadRoot: threadRoot,
             transactionId: transactionId,
             mentionUserIds: mentionUserIds,
-            mentionRoom: mentionRoom
+            mentionRoom: mentionRoom,
+            isVoice: isVoice,
+            voiceDurationMs: voiceDurationMs,
+            voiceWaveform: voiceWaveform
         )
     }
 }

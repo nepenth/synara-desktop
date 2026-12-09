@@ -31,8 +31,13 @@ struct RoutePlaceholderView: View {
 
     var body: some View {
         switch route {
-        case .login(let homeserverURL, let requestedAddress):
-            LoginView(homeserverURLString: homeserverURL, requestedAddress: requestedAddress)
+        case .login(let homeserverURL, let requestedAddress, let supportsOAuth, let supportsPassword):
+            LoginView(
+                homeserverURLString: homeserverURL,
+                requestedAddress: requestedAddress,
+                supportsOAuth: supportsOAuth,
+                supportsPassword: supportsPassword
+            )
         case .room(let id, let eventID, let title):
             RoomTimelineView(
                 roomID: id,
@@ -143,18 +148,18 @@ private struct AccountMenuSheet: View {
             }
             // Same confirmation as Settings, last-device warning included.
             .signOutConfirmation(logoutConfirmation, confirmIdentifier: "AccountMenuConfirmLogoutButton") {
-                logout()
+                logout($0)
             }
         }
     }
 
-    private func logout() {
+    private func logout(_ confirmation: ConfirmedSignOut) {
         isLoggingOut = true
         logoutError = nil
 
         Task {
             do {
-                try await environment.wipe.logoutAndWipe()
+                try await environment.wipe.logoutAndWipe(confirmation)
                 await MainActor.run {
                     isLoggingOut = false
                     environment.logger.info("Local logout completed from account menu", category: .auth)

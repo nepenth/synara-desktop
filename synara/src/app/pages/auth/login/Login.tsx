@@ -7,6 +7,7 @@ import { useAuthFlows } from '../../../hooks/useAuthFlows';
 import { useAuthServer } from '../../../hooks/useAuthServer';
 import { useParsedLoginFlows } from '../../../hooks/useParsedLoginFlows';
 import { PasswordLoginForm } from './PasswordLoginForm';
+import { OAuthLoginSection } from './OAuthLoginSection';
 import { getRegisterPath } from '../../pathUtils';
 import { LoginPathSearchParams } from '../../paths';
 
@@ -22,7 +23,7 @@ const useLoginSearchParams = (searchParams: URLSearchParams): LoginPathSearchPar
 export function Login() {
   const server = useAuthServer();
   const pickedServer = usePickedAuthServer(server);
-  const { loginFlows } = useAuthFlows();
+  const { loginFlows, oauth } = useAuthFlows();
   const [searchParams] = useSearchParams();
   const loginSearchParams = useLoginSearchParams(searchParams);
   const parsedFlows = useParsedLoginFlows(loginFlows.flows);
@@ -37,6 +38,12 @@ export function Login() {
           Sign in to your account on {pickedServer}.
         </Text>
       </div>
+      {oauth && (
+        <>
+          <OAuthLoginSection oauth={oauth} />
+          <span data-spacing-node />
+        </>
+      )}
       {parsedFlows.password && (
         <>
           <PasswordLoginForm
@@ -46,17 +53,19 @@ export function Login() {
           <span data-spacing-node />
         </>
       )}
-      {!parsedFlows.password && (
+      {!oauth && !parsedFlows.password && (
         <>
           <Text style={{ color: color.Critical.Main }}>
-            {`This client does not support login on "${server}" homeserver. Password based login method not found.`}
+            {`This client does not support login on "${server}" homeserver. Neither OAuth nor password based login method was found.`}
           </Text>
           <span data-spacing-node />
         </>
       )}
-      <Text align="Center">
-        New to {pickedServer}? <Link to={getRegisterPath(server)}>Create an account</Link>
-      </Text>
+      {(!oauth || parsedFlows.password) && (
+        <Text align="Center">
+          New to {pickedServer}? <Link to={getRegisterPath(server)}>Create an account</Link>
+        </Text>
+      )}
     </Box>
   );
 }

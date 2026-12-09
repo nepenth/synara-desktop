@@ -9,6 +9,7 @@
 pub mod account_data;
 pub mod agent_approvals;
 pub mod agent_questions;
+pub mod audio_container;
 #[cfg(feature = "full-app")]
 pub mod auth;
 #[cfg(feature = "full-app")]

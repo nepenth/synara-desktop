@@ -1,20 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { AutoDiscoveryAction } from '../../../cs-api';
+import { NativeLoginFlowsError } from '../login/nativeLoginFlows';
 import { resolveAuthServer, type AuthServerResolutionDeps } from '../authServerResolution';
 
 const deps = (overrides: Partial<AuthServerResolutionDeps> = {}): AuthServerResolutionDeps => ({
-  request: (async () => new Response()) as typeof fetch,
-  discover: async (_request, server) => [
-    undefined,
-    { 'm.homeserver': { base_url: `https://${server}` } },
-  ],
-  versions: async () => ({ versions: ['v1.12'] }),
-  loginFlows: async () => ({ flows: [{ kind: 'password', matrixType: 'm.login.password' }] }),
+  resolveHomeserver: async (server) => ({
+    homeserverUrl: `https://${server}`,
+    specVersions: ['v1.12'],
+    loginFlows: { flows: [{ kind: 'password', matrixType: 'm.login.password' }] },
+    nativeSlidingSync: true,
+  }),
   ...overrides,
 });
 
-test('resolves discovery, versions and login flows in one step', async () => {
+test('resolves discovery, versions and login flows in one native Core step', async () => {
   const result = await resolveAuthServer('matrix.example.test', deps());
   assert.equal(result.ok, true);
   if (!result.ok) return;
@@ -27,65 +26,80 @@ test('resolves discovery, versions and login flows in one step', async () => {
   assert.equal(result.resolved.authFlows.loginFlows.flows[0].kind, 'password');
 });
 
-test('each failing stage reports a short, distinct message', async () => {
-  const failPrompt = await resolveAuthServer(
-    'example.test',
-    deps({
-      discover: async () => [
-        { host: 'https://example.test', action: AutoDiscoveryAction.FAIL_PROMPT },
-        undefined,
-      ],
-    })
-  );
-  assert.deepEqual(failPrompt, {
-    ok: false,
-    message: "https://example.test advertises a homeserver that can't be used.",
-  });
-
-  const failError = await resolveAuthServer(
+test('each failing native resolution category reports a short, distinct message', async () => {
+  const invalid = await resolveAuthServer(
     'bad host',
     deps({
-      discover: async () => [
-        { host: 'bad host', action: AutoDiscoveryAction.FAIL_ERROR },
-        undefined,
-      ],
+      resolveHomeserver: async () => {
+        throw new NativeLoginFlowsError('InvalidRequest', 'invalid');
+      },
     })
   );
-  assert.deepEqual(failError, {
+  assert.deepEqual(invalid, {
     ok: false,
     message: 'bad host has an invalid homeserver address.',
   });
 
-  const thrown = await resolveAuthServer(
-    'x.test',
-    deps({
-      discover: async () => {
-        throw new Error('boom');
-      },
-    })
-  );
-  assert.deepEqual(thrown, { ok: false, message: "Couldn't find a homeserver at x.test." });
-
   const down = await resolveAuthServer(
     'down.test',
     deps({
-      versions: async () => {
-        throw new Error('offline');
+      resolveHomeserver: async () => {
+        throw new NativeLoginFlowsError('InvalidServer', 'offline');
       },
     })
   );
   assert.deepEqual(down, { ok: false, message: "down.test isn't responding right now." });
 
-  const noFlows = await resolveAuthServer(
+  const rateLimited = await resolveAuthServer(
+    'busy.test',
+    deps({
+      resolveHomeserver: async () => {
+        throw new NativeLoginFlowsError('RateLimited', '429');
+      },
+    })
+  );
+  assert.deepEqual(rateLimited, {
+    ok: false,
+    message: 'busy.test is rate-limiting requests right now.',
+  });
+
+  const unknown = await resolveAuthServer(
     'flows.test',
     deps({
-      loginFlows: async () => {
+      resolveHomeserver: async () => {
         throw new Error('ipc');
       },
     })
   );
-  assert.deepEqual(noFlows, {
+  assert.deepEqual(unknown, {
     ok: false,
     message: "Couldn't load sign-in options from flows.test.",
+  });
+});
+
+test('propagates OAuth 2.0 / MAS metadata even when legacy password login flows are empty', async () => {
+  const result = await resolveAuthServer(
+    'matrix.org',
+    deps({
+      resolveHomeserver: async () => ({
+        homeserverUrl: 'https://matrix-client.matrix.org',
+        specVersions: ['v1.15'],
+        loginFlows: { flows: [] },
+        nativeSlidingSync: true,
+        oauth: {
+          issuer: 'https://account.matrix.org/',
+          accountManagementUri: 'https://account.matrix.org/account/',
+          supportsDynamicRegistration: true,
+        },
+      }),
+    })
+  );
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.deepEqual(result.resolved.authFlows.loginFlows.flows, []);
+  assert.deepEqual(result.resolved.authFlows.oauth, {
+    issuer: 'https://account.matrix.org/',
+    accountManagementUri: 'https://account.matrix.org/account/',
+    supportsDynamicRegistration: true,
   });
 });

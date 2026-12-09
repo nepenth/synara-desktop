@@ -18,6 +18,7 @@ mod desktop_file_transfer;
 mod desktop_integration;
 mod desktop_link_preview;
 mod desktop_logging;
+mod desktop_media_permissions;
 mod desktop_navigation;
 mod desktop_notification_sound;
 mod desktop_notifications;
@@ -31,6 +32,8 @@ mod desktop_spellcheck;
 mod desktop_status;
 mod desktop_system_palette;
 mod desktop_system_palette_host;
+#[cfg(target_os = "macos")]
+mod desktop_traffic_lights;
 mod desktop_tray;
 mod desktop_unread_badge;
 mod desktop_updater_macos;
@@ -49,7 +52,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use synara_core::platform::Platform;
 use tauri::{
-    webview::{NewWindowResponse, PageLoadEvent, WebviewWindowBuilder},
+    webview::{
+        NewWindowResponse, PageLoadEvent, PermissionKind, PermissionResponse, WebviewWindowBuilder,
+    },
     DragDropEvent, Emitter, LogicalSize, Manager, Size, WebviewUrl, WindowEvent,
 };
 use tauri_plugin_opener::OpenerExt;
@@ -715,13 +720,19 @@ pub fn run() {
             desktop_logging::desktop_read_diagnostics,
             desktop_logging::desktop_clear_diagnostics,
             desktop_spellcheck::desktop_enable_spellcheck,
+            desktop_media_permissions::desktop_request_microphone_permission,
             desktop_agent_actions::desktop_agent_action,
             desktop_updater_macos::desktop_updater_install,
             desktop_updater_macos::desktop_updater_relaunch,
             matrix::auth::product::matrix_login_password,
+            matrix::auth::product::matrix_login_oauth,
+            matrix::auth::product::matrix_oauth_login_cancel,
+            matrix::auth::product::matrix_session_auth_info,
+            matrix::auth::product::matrix_account_management_url,
             matrix::auth::product::matrix_store_recovery_prepare,
             matrix::auth::product::matrix_store_recovery_confirm,
             matrix::auth::product::matrix_login_flows,
+            matrix::auth::product::matrix_resolve_homeserver,
             matrix::auth::product::matrix_password_reset_request_email_token,
             matrix::auth::product::matrix_password_reset_complete,
             matrix::auth::product::matrix_register_flows,
@@ -949,6 +960,7 @@ pub fn run() {
             matrix::auth::product::matrix_send_state_event,
             matrix::auth::product::matrix_enable_room_encrypted_state,
             matrix::auth::product::matrix_set_encrypted_state_events_setting,
+            matrix::auth::product::matrix_set_exclude_unverified_devices,
             matrix::auth::product::matrix_get_room_directory_visibility,
             matrix::auth::product::matrix_set_room_directory_visibility,
             matrix::auth::product::matrix_room_join_rule_snapshot,
@@ -1096,9 +1108,17 @@ pub fn run() {
                 // Narrow enough for a quarter-screen tile: the renderer has a
                 // single-pane layout below 750px.
                 .min_inner_size(min_width, min_height);
-            // Keep the native macOS titlebar: the OS owns window movement and
-            // traffic lights without requiring an asynchronous WebView drag.
-            // Linux uses the in-app strip and its explicit window controls.
+            // macOS uses an overlay titlebar so traffic lights sit natively inside
+            // the unified sidebar header without a separate OS titlebar strip.
+            // Linux drops server decorations and docks window controls inside the
+            // unified top header row (hidden completely in tiling mode).
+            #[cfg(target_os = "macos")]
+            let window_builder = window_builder
+                .title_bar_style(tauri::TitleBarStyle::Overlay)
+                .hidden_title(true)
+                // Centred in the unified 46px header row; the inset depends on the
+                // button metrics this build gets from AppKit.
+                .traffic_light_position(desktop_traffic_lights::position());
             #[cfg(target_os = "linux")]
             let window_builder = window_builder.decorations(false);
             let window = window_builder
@@ -1115,6 +1135,10 @@ pub fn run() {
                         }
                     }
                 })
+                .on_permission_request(|_webview, kind| match kind {
+                    PermissionKind::Microphone => PermissionResponse::Allow,
+                    _ => PermissionResponse::Deny,
+                })
                 .on_new_window(move |url, _features| {
                     if desktop::is_safe_external_url(url.as_str()) {
                         if let Err(error) = app_handle.opener().open_url(url.as_str(), None::<&str>)
@@ -1127,6 +1151,9 @@ pub fn run() {
                 .build()?;
 
             if let Err(error) = desktop_spellcheck::configure_webview_spellcheck(&window) {
+                eprintln!("[synara] {error}");
+            }
+            if let Err(error) = desktop_media_permissions::install(&window) {
                 eprintln!("[synara] {error}");
             }
             if let Err(error) = desktop_window_drag::install(&window) {

@@ -1,0 +1,30 @@
+{
+  "version": "3.12.0",
+  "headline": "Voice messages, waveform playback and hands-free mode",
+  "items": [
+    {
+      "text": "Record and send Matrix voice messages straight from the composer with a live level meter and waveform.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "Voice notes and audio files now play inline with waveform scrubbing, 1x to 1.5x speed control and download.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "Turn on hands-free playback in a room to auto-play new voice replies in order, or toggle bot voice modes.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "No changes on iPhone and iPad in this update.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

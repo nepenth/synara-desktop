@@ -355,6 +355,8 @@ pub struct TimelineViewRowDto {
     pub media_width: Option<u32>,
     pub media_height: Option<u32>,
     pub media_duration_ms: Option<u64>,
+    pub media_is_voice: Option<bool>,
+    pub media_waveform: Option<Vec<u16>>,
     /// SDK authenticity shield for an event in an encrypted room. Absent when
     /// the event is trusted or no shield applies.
     pub encryption_shield: Option<TimelineViewEncryptionShieldDto>,
@@ -825,8 +827,15 @@ pub(super) fn view_row_capabilities_dto(
 pub(super) fn timeline_view_row_dto(row: TimelineViewRow) -> TimelineViewRowDto {
     match row {
         TimelineViewRow::Message(message) => {
-            let (media_handle_id, media_mime_type, media_width, media_height, media_duration_ms) =
-                view_media_fields(message.media);
+            let (
+                media_handle_id,
+                media_mime_type,
+                media_width,
+                media_height,
+                media_duration_ms,
+                media_is_voice,
+                media_waveform,
+            ) = view_media_fields(message.media);
             let reply_preview = message.reply.map(view_reply_preview_dto);
             let reply_to_event_id = reply_preview
                 .as_ref()
@@ -872,6 +881,8 @@ pub(super) fn timeline_view_row_dto(row: TimelineViewRow) -> TimelineViewRowDto 
                 media_width,
                 media_height,
                 media_duration_ms,
+                media_is_voice,
+                media_waveform,
                 encryption_shield: message
                     .event
                     .encryption_shield
@@ -891,8 +902,15 @@ pub(super) fn timeline_view_row_dto(row: TimelineViewRow) -> TimelineViewRowDto 
             thread,
             reactions,
         } => {
-            let (media_handle_id, media_mime_type, media_width, media_height, media_duration_ms) =
-                view_media_fields(Some(media));
+            let (
+                media_handle_id,
+                media_mime_type,
+                media_width,
+                media_height,
+                media_duration_ms,
+                media_is_voice,
+                media_waveform,
+            ) = view_media_fields(Some(media));
             let capabilities = Some(view_row_capabilities_dto(event.capabilities));
             let reply_preview = reply.map(view_reply_preview_dto);
             let reply_to_event_id = reply_preview
@@ -931,6 +949,8 @@ pub(super) fn timeline_view_row_dto(row: TimelineViewRow) -> TimelineViewRowDto 
                 media_width,
                 media_height,
                 media_duration_ms,
+                media_is_voice,
+                media_waveform,
                 encryption_shield: event.encryption_shield.map(view_encryption_shield_dto),
                 transaction_id: event.transaction_id,
                 local_echo_state: view_local_echo_state(event.local_echo_state),
@@ -978,6 +998,8 @@ pub(super) fn timeline_view_row_dto(row: TimelineViewRow) -> TimelineViewRowDto 
                 media_width: None,
                 media_height: None,
                 media_duration_ms: None,
+                media_is_voice: None,
+                media_waveform: None,
                 encryption_shield: poll.event.encryption_shield.map(view_encryption_shield_dto),
                 transaction_id: poll.event.transaction_id,
                 local_echo_state: view_local_echo_state(poll.event.local_echo_state),
@@ -1018,6 +1040,8 @@ pub(super) fn timeline_view_row_dto(row: TimelineViewRow) -> TimelineViewRowDto 
             media_width: None,
             media_height: None,
             media_duration_ms: None,
+            media_is_voice: None,
+            media_waveform: None,
             encryption_shield: None,
             transaction_id: membership.event.transaction_id,
             local_echo_state: view_local_echo_state(membership.event.local_echo_state),
@@ -1057,6 +1081,8 @@ pub(super) fn timeline_view_row_dto(row: TimelineViewRow) -> TimelineViewRowDto 
             media_width: None,
             media_height: None,
             media_duration_ms: None,
+            media_is_voice: None,
+            media_waveform: None,
             encryption_shield: None,
             transaction_id: state.event.transaction_id,
             local_echo_state: view_local_echo_state(state.event.local_echo_state),
@@ -1096,6 +1122,8 @@ pub(super) fn timeline_view_row_dto(row: TimelineViewRow) -> TimelineViewRowDto 
             media_width: None,
             media_height: None,
             media_duration_ms: None,
+            media_is_voice: None,
+            media_waveform: None,
             encryption_shield: None,
             transaction_id: call.event.transaction_id,
             local_echo_state: view_local_echo_state(call.event.local_echo_state),
@@ -1135,6 +1163,8 @@ pub(super) fn timeline_view_row_dto(row: TimelineViewRow) -> TimelineViewRowDto 
             media_width: None,
             media_height: None,
             media_duration_ms: None,
+            media_is_voice: None,
+            media_waveform: None,
             encryption_shield: None,
             transaction_id: redacted.event.transaction_id,
             local_echo_state: view_local_echo_state(redacted.event.local_echo_state),
@@ -1174,6 +1204,8 @@ pub(super) fn timeline_view_row_dto(row: TimelineViewRow) -> TimelineViewRowDto 
             media_width: None,
             media_height: None,
             media_duration_ms: None,
+            media_is_voice: None,
+            media_waveform: None,
             encryption_shield: None,
             transaction_id: encrypted.event.transaction_id,
             local_echo_state: view_local_echo_state(encrypted.event.local_echo_state),
@@ -1254,6 +1286,8 @@ pub(super) fn timeline_view_row_dto(row: TimelineViewRow) -> TimelineViewRowDto 
                 media_width: None,
                 media_height: None,
                 media_duration_ms: None,
+                media_is_voice: None,
+                media_waveform: None,
                 encryption_shield: None,
                 transaction_id,
                 local_echo_state,
@@ -1297,6 +1331,8 @@ pub(super) fn timeline_view_row_dto(row: TimelineViewRow) -> TimelineViewRowDto 
             media_width: None,
             media_height: None,
             media_duration_ms: None,
+            media_is_voice: None,
+            media_waveform: None,
             encryption_shield: None,
             transaction_id: None,
             local_echo_state: None,
@@ -1352,6 +1388,8 @@ pub(super) fn virtual_row_dto(kind: TimelineRowKindDto, item_id: String) -> Time
         media_width: None,
         media_height: None,
         media_duration_ms: None,
+        media_is_voice: None,
+        media_waveform: None,
         encryption_shield: None,
         transaction_id: None,
         local_echo_state: None,

@@ -10,8 +10,8 @@ import { MOTION_ALLOWED_QUERY } from '../../utils/motion';
  * width, with the same gutters.
  */
 const GUTTER = config.space.S300;
-// Below the pane header (folds Header size 600) and a gutter.
-const TOP = `calc(${toRem(56)} + ${GUTTER})`;
+// Below the unified 46px pane header and a gutter.
+const TOP = `calc(${toRem(46)} + ${GUTTER})`;
 // Room for the composer (or the bottom bar) and its padding at the bottom.
 const BOTTOM_RESERVE = toRem(120);
 

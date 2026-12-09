@@ -1,0 +1,3 @@
+Synara 3.9.0 remembers your presence choice and shows Away as its own state.
+
+Please test: in Settings > Account set Presence to Away or Appear offline, close and reopen the app, and confirm the choice is still set. A direct-message contact who is away should show an orange dot in the room list, and member lists should read Away instead of Unavailable.

@@ -87,17 +87,41 @@ enum LoginError: LocalizedError, Equatable {
     }
 }
 
+struct OAuthLoginStart: Equatable {
+    let authorizeURL: URL
+    let callbackScheme: String
+}
+
 protocol AuthServicing {
     func login(_ request: LoginRequest) async throws -> AuthenticatedSession
     /// Delete this account's local store and its key after the user
     /// confirmed a `.localDataUnreadable` reset. Other accounts stay.
-    func resetLocalData(for request: LoginRequest) async throws
+    func resetLocalData(for request: LoginRequest, confirmation: ConfirmedStoreReset) async throws
+    func startOAuthLogin(homeserverURL: URL) async throws -> OAuthLoginStart
+    func finishOAuthLogin(callbackURL: URL, homeserverURL: URL) async throws -> AuthenticatedSession
+    func cancelOAuthLogin() async
+    func accountManagementURL(action: String?, deviceID: String?) async -> URL?
 }
 
 extension AuthServicing {
-    func resetLocalData(for request: LoginRequest) async throws {
+    func resetLocalData(for request: LoginRequest, confirmation: ConfirmedStoreReset) async throws {
         _ = request
+        _ = confirmation
         throw LoginError.unsupported
+    }
+
+    func startOAuthLogin(homeserverURL _: URL) async throws -> OAuthLoginStart {
+        throw LoginError.unsupported
+    }
+
+    func finishOAuthLogin(callbackURL _: URL, homeserverURL _: URL) async throws -> AuthenticatedSession {
+        throw LoginError.unsupported
+    }
+
+    func cancelOAuthLogin() async {}
+
+    func accountManagementURL(action _: String?, deviceID _: String?) async -> URL? {
+        nil
     }
 }
 

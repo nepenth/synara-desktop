@@ -661,10 +661,35 @@ final class TimelinePolishTests: XCTestCase {
         XCTAssertNil(RoomListPeerPresence.presence(from: nil))
         XCTAssertEqual(RoomListPeerPresence.presence(from: snapshot("online")), .online)
         XCTAssertEqual(RoomListPeerPresence.presence(from: snapshot("offline")), .offline)
-        XCTAssertEqual(RoomListPeerPresence.presence(from: snapshot("unavailable")), .offline)
+        XCTAssertEqual(RoomListPeerPresence.presence(from: snapshot("unavailable")), .away)
         XCTAssertNil(RoomListPeerPresence.presence(from: snapshot("")))
         XCTAssertNil(RoomListPeerPresence.presence(from: snapshot("unknown")))
         XCTAssertEqual(RoomListPeerPresence.presence(from: snapshot("unknown", active: true)), .online)
+        // The words match the desktop: Matrix's `unavailable` is "Away".
+        XCTAssertEqual(RoomListPeerPresence.away.label, "Away")
+        XCTAssertEqual(snapshot("unavailable").displayName, "Away")
+        XCTAssertEqual(snapshot("offline").displayName, "Offline")
+        XCTAssertEqual(snapshot("online").displayName, "Online")
+    }
+
+    func testOwnPresenceChoiceIsKeptAcrossLaunchesExceptOnline() throws {
+        let suite = "OwnPresencePreferenceTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let user = "@a:example.org"
+        XCTAssertNil(OwnPresencePreference.stored(userID: user, defaults: defaults))
+        OwnPresencePreference.remember("unavailable", userID: user, defaults: defaults)
+        XCTAssertEqual(OwnPresencePreference.stored(userID: user, defaults: defaults), "unavailable")
+        // Per account.
+        XCTAssertNil(OwnPresencePreference.stored(userID: "@b:example.org", defaults: defaults))
+        OwnPresencePreference.remember("offline", userID: user, defaults: defaults)
+        XCTAssertEqual(OwnPresencePreference.stored(userID: user, defaults: defaults), "offline")
+        // Online is what a new session already is: nothing to write again.
+        OwnPresencePreference.remember("online", userID: user, defaults: defaults)
+        XCTAssertNil(OwnPresencePreference.stored(userID: user, defaults: defaults))
+        // A value this app never wrote is ignored.
+        defaults.set("busy", forKey: OwnPresencePreference.key(userID: user))
+        XCTAssertNil(OwnPresencePreference.stored(userID: user, defaults: defaults))
     }
 
     func testUnreadGutterMarkerShowsForUnreadAudibleRowsOnly() {

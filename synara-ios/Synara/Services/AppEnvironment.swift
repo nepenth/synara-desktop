@@ -85,6 +85,8 @@ struct AppEnvironment {
     var composerCommands: ComposerCommandServicing = MockComposerCommandService()
     /// User room folders (Rooms list sections), written through Core.
     var roomFolders: RoomFoldersServicing = MockRoomFoldersService()
+    /// Links and attachments posted in a room (Room Details → Links & Files).
+    var roomShared: RoomSharedServicing = MockRoomSharedService()
 
     @MainActor
     static func live() -> AppEnvironment {
@@ -103,11 +105,17 @@ struct AppEnvironment {
             environment: ProcessInfo.processInfo.environment,
             secureStore: secureStore,
         )
+        let settings = UserDefaultsSettingsStore(
+            defaults: SynaraSharedConstants.appGroupDefaults() ?? .standard
+        )
         // The bundle's short version names the app in every request
         // (`Synara-iOS/<version>`), which the homeserver's device list shows.
         let core = SharedCore.newForApp(
             store: KeychainIosSecretVault(),
             appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        )
+        core.configureExcludeUnverifiedDevices(
+            enabled: settings.bool(for: EncryptionPolicySettings.excludeUnverifiedDevicesKey)
         )
         if let restoreFailure = session.restoreFailureLogDescription {
             logger.error("Session restore failed: \(restoreFailure)", category: .auth)
@@ -156,9 +164,7 @@ struct AppEnvironment {
             matrix: matrix,
             push: push,
             logger: logger,
-            settings: UserDefaultsSettingsStore(
-                defaults: SynaraSharedConstants.appGroupDefaults() ?? .standard
-            ),
+            settings: settings,
             router: router,
             homeserverDiscovery: makeLiveHomeserverDiscovery(),
             auth: SharedCoreAuthService(host: host),
@@ -198,7 +204,11 @@ struct AppEnvironment {
             draftSync: SharedCoreDraftSyncService(host: host),
             agentQuestions: SharedCoreAgentQuestionService(host: host),
             composerCommands: SharedCoreComposerCommandService(host: host),
-            roomFolders: SharedCoreRoomFoldersService(core: core)
+            roomFolders: SharedCoreRoomFoldersService(core: core),
+            roomShared: SharedCoreRoomSharedService(core: core) {
+                if case .signedIn = session.currentState { return true }
+                return false
+            }
         )
     }
 
@@ -238,7 +248,8 @@ struct AppEnvironment {
         outgoingSends: OutgoingSendCoordinator? = nil,
         agentQuestions: AgentQuestionAnswering = MockAgentQuestionService(),
         composerCommands: ComposerCommandServicing = MockComposerCommandService(),
-        roomFolders: RoomFoldersServicing = MockRoomFoldersService()
+        roomFolders: RoomFoldersServicing = MockRoomFoldersService(),
+        roomShared: RoomSharedServicing = MockRoomSharedService()
     ) -> AppEnvironment {
         let resolvedOutgoingSends = outgoingSends ?? OutgoingSendCoordinator(
             messageSender: messageSender,
@@ -288,7 +299,8 @@ struct AppEnvironment {
             outgoingSends: resolvedOutgoingSends,
             agentQuestions: agentQuestions,
             composerCommands: composerCommands,
-            roomFolders: roomFolders
+            roomFolders: roomFolders,
+            roomShared: roomShared
         )
     }
 

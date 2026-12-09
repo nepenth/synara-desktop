@@ -126,6 +126,32 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
   {
     page: P.AppearancePage,
     section: 'Theme',
+    title: 'Curated palettes',
+    description:
+      'OKLCH-calibrated Obsidian themes tuned for long reading and agent triage. Surfaces stay solid by default.',
+    synonyms: [
+      'moon haze',
+      'kyoto dusk',
+      'kelp forest',
+      'cedar smoke',
+      'low tide',
+      'harbor dawn',
+      'obsidian',
+      'presets',
+      'theme',
+    ],
+  },
+  {
+    page: P.AppearancePage,
+    section: 'Theme',
+    title: 'Ambient theme atmosphere',
+    description:
+      'Adds a subtle static horizon wash and micro-texture across the top header bar. Off by default; disabled in High Contrast mode.',
+    synonyms: ['gradient', 'texture', 'grain', 'horizon', 'wash', 'solid'],
+  },
+  {
+    page: P.AppearancePage,
+    section: 'Theme',
     title: 'Monochrome mode',
     description: 'Render the interface in greyscale, keeping only the accent color.',
     synonyms: ['greyscale', 'grayscale', 'black and white'],
@@ -451,7 +477,7 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
     section: 'Links',
     title: 'Link previews',
     description:
-      'When a message has a link, Synara fetches the page from this device to show a preview. The site can see your IP address.',
+      'Load previews automatically in direct messages and invite-only rooms, or everywhere. In other rooms, choose Show preview on a link. The site can see your IP address.',
     synonyms: ['link', 'url', 'preview', 'unfurl', 'embed', 'open graph'],
   },
   {
@@ -566,6 +592,23 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
     description:
       "New sessions read older encrypted messages from your key backup. Sessions don't hand room keys to each other, because a forwarded key can't prove who sent the message. Keep key backup on and verify new logins.",
     synonyms: ['key backup', 'backup', 'history', 'recovery'],
+    when: 'nativeSession',
+  },
+  {
+    page: P.SecurityPage,
+    section: 'Verification',
+    title: 'Exclude unverified devices',
+    description:
+      'Only send new encrypted room keys to devices verified by their owner. Bots and accounts without cross-signing will not be able to read new encrypted messages while this is on.',
+    synonyms: [
+      'unverified',
+      'strict encryption',
+      'e2ee',
+      'room keys',
+      'cross-signing',
+      'msc4153',
+      'insecure devices',
+    ],
     when: 'nativeSession',
   },
   {

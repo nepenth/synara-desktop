@@ -1,13 +1,17 @@
-import React from 'react';
-import { Box, Button, Text, Spinner } from 'folds';
+import React, { useState } from 'react';
+import { Box, Button, Switch, Text, Spinner } from 'folds';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../styles.css';
 import { SettingTile } from '../../../components/setting-tile';
 import { InfoCard } from '../../../components/info-card';
 import { useDeviceList, useSplitCurrentDevice } from '../../../hooks/useDeviceList';
+import { useSetting } from '../../../state/hooks/settings';
+import { settingsAtom } from '../../../state/settings';
+import { pushExcludeUnverifiedDevicesSetting } from '../excludeUnverifiedDevices';
 import { LocalBackup } from './LocalBackup';
 import { DeviceLogoutBtn, DeviceTile, DeviceTilePlaceholder } from './DeviceTile';
 import { OtherDevices } from './OtherDevices';
+import { NATIVE_DEVICE_TRUST_COPY, nativeDeviceIsNotVerified } from './nativeDevices';
 import {
   canStartCurrentDeviceVerification,
   resolveDeviceVerificationStatus,
@@ -63,6 +67,49 @@ const useDeviceSnapshotState = () => {
   };
 };
 
+function ExcludeUnverifiedDevicesTile() {
+  const [excludeUnverifiedDevices, setExcludeUnverifiedDevices] = useSetting(
+    settingsAtom,
+    'excludeUnverifiedDevices'
+  );
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string>();
+
+  const handleToggle = (next: boolean) => {
+    if (saving) return;
+    const previous = excludeUnverifiedDevices;
+    setError(undefined);
+    setExcludeUnverifiedDevices(next);
+    setSaving(true);
+    void pushExcludeUnverifiedDevicesSetting(next)
+      .catch(() => {
+        setExcludeUnverifiedDevices(previous);
+        setError('Could not update encrypted room-key sharing right now. Please try again.');
+      })
+      .finally(() => {
+        setSaving(false);
+      });
+  };
+
+  return (
+    <SettingTile
+      title="Exclude unverified devices"
+      description={
+        error ??
+        'Only send new encrypted room keys to devices verified by their owner. Bots and accounts without cross-signing will not be able to read new encrypted messages while this is on.'
+      }
+      after={
+        <Switch
+          variant="Primary"
+          value={excludeUnverifiedDevices}
+          onChange={handleToggle}
+          disabled={saving}
+        />
+      }
+    />
+  );
+}
+
 /** Security & recovery: verification of this session, key backup, recovery, identity. */
 export function SecurityRecovery({ requestClose }: DevicesProps) {
   const nativeSession = isNativeMatrixSession();
@@ -76,8 +123,8 @@ export function SecurityRecovery({ requestClose }: DevicesProps) {
     snapshotFailed,
   } = useDeviceSnapshotState();
   const crossSigningActive = crossSigning.active;
-  const unverifiedDeviceCount =
-    otherDevices?.filter((device) => device.trust === 'unverified').length ?? 0;
+  const unverifiedDeviceCount = otherDevices?.filter(nativeDeviceIsNotVerified).length ?? 0;
+  const ownDetail = deviceSnapshot?.ownVerificationDetail;
   const offerCurrentVerification =
     deviceSnapshot !== undefined &&
     canOfferNativeDeviceVerification(crossSigning.nativeStatus) &&
@@ -143,7 +190,20 @@ export function SecurityRecovery({ requestClose }: DevicesProps) {
               }
             />
           )}
-          {offerCurrentVerification && (
+          {ownDetail === 'stale_signature' && (
+            // Verifying again cannot help; only a new session does.
+            <InfoCard
+              variant="Warning"
+              title={NATIVE_DEVICE_TRUST_COPY.ownStaleSignatureTitle}
+              description={NATIVE_DEVICE_TRUST_COPY.ownStaleSignature}
+            />
+          )}
+          {ownDetail === 'repair_failed' && (
+            <Text size="T200" priority="300">
+              {NATIVE_DEVICE_TRUST_COPY.ownRepairFailed}
+            </Text>
+          )}
+          {offerCurrentVerification && ownDetail !== 'stale_signature' && (
             <VerifyCurrentDeviceTile
               hasDevicesToVerifyAgainst={deviceSnapshot.hasDevicesToVerifyAgainst}
               canStart={canStartCurrentVerification}
@@ -164,6 +224,7 @@ export function SecurityRecovery({ requestClose }: DevicesProps) {
               title="Message history for new sessions"
               description="New sessions read older encrypted messages from your key backup. Sessions don't hand room keys to each other, because a forwarded key can't prove who sent the message. Keep key backup on and verify new logins."
             />
+            <ExcludeUnverifiedDevicesTile />
           </SequenceCard>
         )}
       </SettingsSection>
@@ -221,8 +282,14 @@ export function SecurityRecovery({ requestClose }: DevicesProps) {
 
 /** Sessions: this session, the account's other sessions, and key export/import. */
 export function Devices({ requestClose }: DevicesProps) {
-  const { currentDevice, otherDevices, refreshDeviceList, verificationStatus, snapshotPending } =
-    useDeviceSnapshotState();
+  const {
+    deviceSnapshot,
+    currentDevice,
+    otherDevices,
+    refreshDeviceList,
+    verificationStatus,
+    snapshotPending,
+  } = useDeviceSnapshotState();
 
   return (
     <SettingsPage
@@ -240,6 +307,7 @@ export function Devices({ requestClose }: DevicesProps) {
           >
             <DeviceTile
               device={currentDevice}
+              ownVerification={deviceSnapshot?.ownVerification}
               refreshDeviceList={refreshDeviceList}
               options={<DeviceLogoutBtn />}
             ></DeviceTile>

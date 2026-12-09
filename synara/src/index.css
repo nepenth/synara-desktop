@@ -65,54 +65,70 @@
     Consolas, 'DejaVu Sans Mono', 'Liberation Mono', 'Noto Sans Mono', monospace;
 
   /* Opaque reading roles. ThemeManager derives these against the active chat surface. */
-  --synara-content-heading: #111318;
-  --synara-content-primary: #24272c;
-  --synara-content-secondary: #50545b;
-  --synara-content-tertiary: #666b73;
-  --synara-content-separator: #777c84;
+  --synara-content-heading: #0b1220;
+  --synara-content-primary: #1f2937;
+  --synara-content-secondary: #526075;
+  --synara-content-tertiary: #68778d;
+  --synara-content-separator: #7c899c;
   --synara-message-foreground: #000000;
-  --synara-selected-surface: #e4e7eb;
-  --synara-table-canvas: #f2f3f5;
-  --synara-table-header: #e2e5e9;
+  --synara-selected-surface: #e4eaf5;
+  --synara-well-background: #edf1f7;
+  --synara-well-border: #d1d9e6;
+  --synara-card-background: #f8fafd;
+  --synara-card-elevated: #ffffff;
+  --synara-card-border: #c8d2e1;
+  --synara-signal: #0284c7;
+  --synara-wash-top: linear-gradient(
+    165deg,
+    rgba(148, 163, 184, 0.18) 0%,
+    rgba(37, 99, 235, 0.08) 48%,
+    transparent 100%
+  );
+  --synara-auth-grad:
+    radial-gradient(ellipse 60% 55% at 24% 38%, rgba(148, 163, 184, 0.22), transparent 68%),
+    radial-gradient(ellipse 48% 50% at 78% 72%, rgba(37, 99, 235, 0.08), transparent 70%);
+  --synara-table-canvas: #f1f4f9;
+  --synara-table-header: #e2e8f1;
   --synara-table-odd: #ffffff;
-  --synara-table-even: #f5f6f8;
-  --synara-table-hover: #eceef1;
+  --synara-table-even: #f5f7fb;
+  --synara-table-hover: #ebf0f7;
   --synara-rich-text-reading-surface: #ffffff;
-  --synara-rich-text-reading-surface-hover: #f8f9fa;
-  --synara-rich-text-inline-code-background: #d9dde3;
-  --synara-rich-text-inline-code-border: #adb3bc;
-  --synara-rich-text-inline-code-foreground: #111318;
-  --synara-rich-text-code-block-background: #eceef1;
-  --synara-rich-text-code-block-border: #c2c7ce;
-  --synara-rich-text-spoiler-background: #dde1e6;
-  --synara-rich-text-spoiler-hover: #d1d6dc;
-  --synara-rich-text-spoiler-border: #adb3bc;
-  --synara-rich-text-table-canvas: #f2f3f5;
-  --synara-rich-text-table-header: #dfe3e8;
+  --synara-rich-text-reading-surface-hover: #f5f7fb;
+  --synara-rich-text-inline-code-background: #dce2ec;
+  --synara-rich-text-inline-code-border: #aeb8c7;
+  --synara-rich-text-inline-code-foreground: #0b1220;
+  --synara-rich-text-code-block-background: #eef1f6;
+  --synara-rich-text-code-block-border: #c5cedc;
+  --synara-rich-text-spoiler-background: #dfe5ee;
+  --synara-rich-text-spoiler-hover: #d1d9e6;
+  --synara-rich-text-spoiler-border: #aeb8c7;
+  --synara-rich-text-table-canvas: #f1f4f9;
+  --synara-rich-text-table-header: #dfe6f0;
   --synara-rich-text-table-odd: #ffffff;
-  --synara-rich-text-table-even: #f0f2f4;
-  --synara-rich-text-table-hover: #e7eaee;
-  --synara-rich-text-contrast-border: #707781;
-  --synara-rich-text-contrast-foreground: #111318;
+  --synara-rich-text-table-even: #f1f4f9;
+  --synara-rich-text-table-hover: #e7edf5;
+  --synara-rich-text-contrast-border: #6b7688;
+  --synara-rich-text-contrast-foreground: #0b1220;
 
-  /* Quiet depth is theme-aware so pale surfaces keep a visible lower edge. */
-  --synara-depth-edge-top: rgba(255, 255, 255, 0.76);
-  --synara-depth-edge-top-strong: rgba(255, 255, 255, 0.82);
-  --synara-depth-edge-bottom: rgba(17, 19, 24, 0.16);
-  --synara-depth-shadow-near: rgba(17, 19, 24, 0.15);
-  --synara-depth-shadow-far: rgba(17, 19, 24, 0.08);
-  --synara-depth-surface-highlight: rgba(255, 255, 255, 0.34);
-  --synara-depth-surface-shade: rgba(17, 19, 24, 0.025);
-  --synara-depth-avatar-boundary: rgba(17, 19, 24, 0.24);
-  --synara-depth-rest-edge: rgba(17, 19, 24, 0.08);
-  --synara-depth-avatar-shadow: rgba(17, 19, 24, 0.08);
-  --synara-depth-contrast-edge: #555b64;
-  --synara-depth-contrast-strong-edge: #111318;
+  /* Whisper dimensionality: restrained functional separation, flat text, zero gimmicks. */
+  --synara-depth-edge-top: rgba(255, 255, 255, 0.85);
+  --synara-depth-edge-top-strong: rgba(255, 255, 255, 0.92);
+  --synara-depth-edge-bottom: rgba(15, 23, 42, 0.08);
+  --synara-depth-shadow-near: rgba(15, 23, 42, 0.09);
+  --synara-depth-shadow-far: rgba(15, 23, 42, 0.06);
+  --synara-depth-well-inset: rgba(15, 23, 42, 0.08);
+  --synara-depth-surface-highlight: rgba(255, 255, 255, 0.28);
+  --synara-depth-surface-shade: rgba(15, 23, 42, 0.015);
+  --synara-depth-avatar-boundary: rgba(15, 23, 42, 0.18);
+  --synara-depth-rest-edge: rgba(15, 23, 42, 0.06);
+  --synara-depth-avatar-shadow: rgba(15, 23, 42, 0.07);
+  --synara-depth-contrast-edge: #526075;
+  --synara-depth-contrast-strong-edge: #0b1220;
 }
 
 .dark-theme,
 .butter-theme {
-  --tc-link: hsl(213deg 100% 80%);
+  --tc-link: hsl(213deg 100% 76%);
 
   /* Same iOS hues and saturation, lifted only as far as AA needs for
      names and dark initials on every dark surface. */
@@ -125,47 +141,63 @@
   --mx-uc-7: hsl(140, 34%, 60%);
   --mx-uc-8: hsl(195, 34%, 64%);
 
-  --synara-content-heading: #eef0f3;
-  --synara-content-primary: #c6c9ce;
-  --synara-content-secondary: #a5a9b0;
-  --synara-content-tertiary: #8e939b;
-  --synara-content-separator: #666b73;
-  --synara-message-foreground: #ffffff;
-  --synara-selected-surface: #292c31;
-  --synara-table-canvas: #25272b;
-  --synara-table-header: #303339;
-  --synara-table-odd: #202226;
-  --synara-table-even: #26292e;
-  --synara-table-hover: #2d3036;
-  --synara-rich-text-reading-surface: #1e1f22;
-  --synara-rich-text-reading-surface-hover: #25272b;
-  --synara-rich-text-inline-code-background: #3b3e44;
-  --synara-rich-text-inline-code-border: #555a63;
-  --synara-rich-text-inline-code-foreground: #f3f4f6;
-  --synara-rich-text-code-block-background: #292b30;
-  --synara-rich-text-code-block-border: #464a52;
-  --synara-rich-text-spoiler-background: #373a40;
-  --synara-rich-text-spoiler-hover: #42464d;
-  --synara-rich-text-spoiler-border: #555a63;
-  --synara-rich-text-table-canvas: #24262a;
-  --synara-rich-text-table-header: #34373d;
-  --synara-rich-text-table-odd: #1e1f22;
-  --synara-rich-text-table-even: #282a2f;
-  --synara-rich-text-table-hover: #303339;
-  --synara-rich-text-contrast-border: #787e89;
-  --synara-rich-text-contrast-foreground: #f3f4f6;
+  --synara-content-heading: #f2f5fa;
+  --synara-content-primary: #cfd6e3;
+  --synara-content-secondary: #8c96a9;
+  --synara-content-tertiary: #6f7a8e;
+  --synara-content-separator: #556074;
+  --synara-message-foreground: #f2f5fa;
+  --synara-selected-surface: #182235;
+  --synara-well-background: #0a0d13;
+  --synara-well-border: #212736;
+  --synara-card-background: #161b26;
+  --synara-card-elevated: #1c2230;
+  --synara-card-border: #2a3245;
+  --synara-signal: #67e8f9;
+  --synara-wash-top: linear-gradient(
+    165deg,
+    rgba(196, 208, 224, 0.13) 0%,
+    rgba(59, 130, 246, 0.09) 44%,
+    transparent 100%
+  );
+  --synara-auth-grad:
+    radial-gradient(ellipse 60% 55% at 24% 38%, rgba(196, 208, 224, 0.14), transparent 68%),
+    radial-gradient(ellipse 48% 50% at 78% 72%, rgba(59, 130, 246, 0.12), transparent 70%);
+  --synara-table-canvas: #161b26;
+  --synara-table-header: #1d2433;
+  --synara-table-odd: #12161f;
+  --synara-table-even: #161b26;
+  --synara-table-hover: #1c2230;
+  --synara-rich-text-reading-surface: #12161f;
+  --synara-rich-text-reading-surface-hover: #181d29;
+  --synara-rich-text-inline-code-background: #232a3a;
+  --synara-rich-text-inline-code-border: #384359;
+  --synara-rich-text-inline-code-foreground: #f2f5fa;
+  --synara-rich-text-code-block-background: #0c0f16;
+  --synara-rich-text-code-block-border: #273044;
+  --synara-rich-text-spoiler-background: #222938;
+  --synara-rich-text-spoiler-hover: #2c3548;
+  --synara-rich-text-spoiler-border: #3a465d;
+  --synara-rich-text-table-canvas: #151a25;
+  --synara-rich-text-table-header: #1f2636;
+  --synara-rich-text-table-odd: #12161f;
+  --synara-rich-text-table-even: #171d29;
+  --synara-rich-text-table-hover: #1e2535;
+  --synara-rich-text-contrast-border: #7a869c;
+  --synara-rich-text-contrast-foreground: #f2f5fa;
 
-  /* Dark surfaces need edge light as well as occlusion; black shadow alone disappears. */
-  --synara-depth-edge-top: rgba(255, 255, 255, 0.15);
-  --synara-depth-edge-top-strong: rgba(255, 255, 255, 0.18);
-  --synara-depth-edge-bottom: rgba(0, 0, 0, 0.58);
-  --synara-depth-shadow-near: rgba(0, 0, 0, 0.58);
-  --synara-depth-shadow-far: rgba(0, 0, 0, 0.34);
-  --synara-depth-surface-highlight: rgba(255, 255, 255, 0.055);
-  --synara-depth-surface-shade: rgba(0, 0, 0, 0.08);
-  --synara-depth-avatar-boundary: rgba(255, 255, 255, 0.22);
-  --synara-depth-rest-edge: rgba(255, 255, 255, 0.045);
-  --synara-depth-avatar-shadow: rgba(0, 0, 0, 0.2);
+  /* Whisper dimensionality on obsidian darks: crisp hairlines + quiet ambient occlusion. */
+  --synara-depth-edge-top: rgba(255, 255, 255, 0.075);
+  --synara-depth-edge-top-strong: rgba(255, 255, 255, 0.11);
+  --synara-depth-edge-bottom: rgba(0, 0, 0, 0.42);
+  --synara-depth-shadow-near: rgba(0, 0, 0, 0.34);
+  --synara-depth-shadow-far: rgba(0, 0, 0, 0.22);
+  --synara-depth-well-inset: rgba(0, 0, 0, 0.36);
+  --synara-depth-surface-highlight: rgba(255, 255, 255, 0.03);
+  --synara-depth-surface-shade: rgba(0, 0, 0, 0.04);
+  --synara-depth-avatar-boundary: rgba(255, 255, 255, 0.16);
+  --synara-depth-rest-edge: rgba(255, 255, 255, 0.04);
+  --synara-depth-avatar-shadow: rgba(0, 0, 0, 0.18);
   --synara-depth-contrast-edge: #aeb4bd;
   --synara-depth-contrast-strong-edge: #eef0f3;
 }

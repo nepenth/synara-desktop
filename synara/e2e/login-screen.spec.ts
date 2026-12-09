@@ -73,10 +73,17 @@ test('an unreachable homeserver shows an inline error without dropping the form'
 
 test('the sign-in screen has no decorative motion', async ({ page }) => {
   await open(page);
-  const running = await page.evaluate(
-    () => document.getAnimations().filter((animation) => animation.playState === 'running').length
-  );
-  expect(running).toBe(0);
+  // Wait for any one-shot state-change CSS transition (e.g. submit button
+  // enabling once the server resolves) to finish; decorative/infinite motion
+  // never settles to 0.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document.getAnimations().filter((animation) => animation.playState === 'running').length
+      )
+    )
+    .toBe(0);
 });
 
 test('the mark sits centered over the wordmark', async ({ page }) => {

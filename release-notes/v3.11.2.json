@@ -1,0 +1,18 @@
+{
+  "version": "3.11.2",
+  "headline": "Borderless collapsible message disclosures on desktop",
+  "items": [
+    {
+      "text": "Collapsible message sections now render flush and borderless without a stark outline box on dark themes.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "No changes on iPhone and iPad in this update.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

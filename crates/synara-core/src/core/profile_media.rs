@@ -480,10 +480,22 @@ pub(super) async fn message_search(
             let to_ts = payload
                 .to_ts
                 .ok_or_else(|| message_search_owner_error("v-search.invalid-range"))?;
-            owner
-                .list_room_attachments(&room_id, kind, from_ts, to_ts)
-                .await
-                .map_err(message_search_owner_error)?
+            if kind == crate::app::search::SHARED_LISTING_KIND {
+                // The timeline owner holds the media handles the rows show.
+                let timelines = state.timeline_owner()?.ok_or_else(|| {
+                    MatrixIpcError::new(MatrixIpcErrorCategory::Forbidden)
+                        .with_diagnostic("p2-message-search-no-session")
+                })?;
+                timelines
+                    .list_room_shared(&room_id, from_ts, to_ts, payload.next_token.as_deref())
+                    .await
+                    .map_err(message_search_owner_error)?
+            } else {
+                owner
+                    .list_room_attachments(&room_id, kind, from_ts, to_ts)
+                    .await
+                    .map_err(message_search_owner_error)?
+            }
         } else {
             owner
                 .search_messages(

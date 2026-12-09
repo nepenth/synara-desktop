@@ -148,7 +148,9 @@ Validated:
 Execute on a logged-in macOS session with the branch tip build:
 
 - [x] Launch app, login, confirm session persists across restart (Keychain).
-- [ ] Logout clears session; re-login succeeds without crypto store mismatch.
+- [ ] Logout clears the session and, since 2026-12-01, wipes that account's
+      local store and store key (also offline); re-login is a new device, not
+      the old device ID (`D-LOGOUT-WIPE`, smoke check MAC-DESK-002).
 - [ ] Global shortcuts: register, trigger navigation, permission-denied messaging.
 - [ ] Notification: show + click navigates to sanitized internal route.
 - [ ] Tray: Show Synara, Later, Notifications, Quit (macOS subset per parity matrix).

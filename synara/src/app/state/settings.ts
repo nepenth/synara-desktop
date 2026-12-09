@@ -1,6 +1,7 @@
 import { atom } from 'jotai';
 import { normalizeAccentColor } from '../utils/themeAccent';
 import { normalizeThemeBaseColor } from '../utils/themeBase';
+import { normalizeCuratedThemeId, type CuratedThemeId } from '../utils/themeCatalog';
 import {
   DEFAULT_MESSAGE_TEXT_TONE,
   normalizeMessageTextTone,
@@ -26,8 +27,20 @@ const PLATFORM_SETTINGS_STORAGE_KEY = 'platformSettings';
 /**
  * 2: GIF search and X posts on by default (2.5).
  * 3: on-device link previews on by default (2.8).
+ * 4: link previews default to trusted rooms (DMs and invite-only rooms).
  */
-const PREVIEW_DEFAULTS_VERSION = 3;
+const PREVIEW_DEFAULTS_VERSION = 4;
+
+export type LinkPreviewsMode = 'trusted' | 'always' | 'never';
+export const DEFAULT_LINK_PREVIEWS_MODE: LinkPreviewsMode = 'trusted';
+export const LINK_PREVIEWS_MODES: readonly LinkPreviewsMode[] = ['trusted', 'always', 'never'];
+
+export const normalizeLinkPreviewsMode = (value: unknown): LinkPreviewsMode => {
+  if (value === 'always' || value === 'trusted' || value === 'never') return value;
+  if (value === false) return 'never';
+  if (value === true) return 'trusted';
+  return DEFAULT_LINK_PREVIEWS_MODE;
+};
 export type DateFormat =
   'D MMM YYYY' | 'DD/MM/YYYY' | 'MM/DD/YYYY' | 'YYYY/MM/DD' | 'YYYY-MM-DD' | '';
 export type MessageSpacing = '0' | '100' | '200' | '300' | '400' | '500';
@@ -39,6 +52,10 @@ export enum MessageLayout {
 
 export interface SharedSettings {
   themeId?: string;
+  /** Curated OKLCH theme palette (`moon-haze`, `kyoto-dusk`, etc.). Unset uses `moon-haze`. */
+  themePreset?: CuratedThemeId;
+  /** Opt-in static top-horizon gradient and micro-texture wash. Default off (pure solid). */
+  ambientAtmosphere: boolean;
   useSystemTheme: boolean;
   lightThemeId?: string;
   darkThemeId?: string;
@@ -93,9 +110,10 @@ export interface SharedSettings {
   xEmbeds: boolean;
   /**
    * Show a title and image card for a message's first link; this device
-   * fetches the page itself, so the site sees its IP address.
+   * fetches the page itself, so the site sees its IP address. Defaults to
+   * `'trusted'` (automatic in DMs and invite-only rooms; click-to-load elsewhere).
    */
-  linkPreviews: boolean;
+  linkPreviews: LinkPreviewsMode;
   /**
    * Sync unsent composer drafts with this account's other Synara devices, end-to-end
    * encrypted in room account data. Per device.
@@ -128,6 +146,11 @@ export interface SharedSettings {
   experimentalWidgetsEnabled: boolean;
   /** MSC4362 create/opt-in only. Already-flagged rooms still decrypt. Default on. */
   encryptedStateEvents: boolean;
+  /**
+   * Opt-in MSC4153 strict E2EE room-key sharing (`CollectStrategy::IdentityBasedStrategy`).
+   * Default off (`AllDevices`) so unverified bots and small accounts keep reading messages.
+   */
+  excludeUnverifiedDevices: boolean;
 }
 
 export type AgentWidgetEntry = {
@@ -205,6 +228,8 @@ export type SettingsStore = {
 
 export const defaultSharedSettings: SharedSettings = {
   themeId: undefined,
+  themePreset: undefined,
+  ambientAtmosphere: false,
   useSystemTheme: true,
   lightThemeId: undefined,
   darkThemeId: undefined,
@@ -239,7 +264,7 @@ export const defaultSharedSettings: SharedSettings = {
   gifOnboardingDismissed: false,
   inlineGifLinks: true,
   xEmbeds: true,
-  linkPreviews: true,
+  linkPreviews: DEFAULT_LINK_PREVIEWS_MODE,
   syncDrafts: true,
   shortenLinks: true,
   previewDefaultsVersion: PREVIEW_DEFAULTS_VERSION,
@@ -256,6 +281,7 @@ export const defaultSharedSettings: SharedSettings = {
   developerTools: false,
   experimentalWidgetsEnabled: false,
   encryptedStateEvents: true,
+  excludeUnverifiedDevices: false,
 };
 
 const MAX_AGENT_WIDGET_ENTRIES = 32;
@@ -331,7 +357,10 @@ const migratePreviewDefaults = (
   return {
     ...settings,
     ...(storedVersion < 2 ? { gifSearchEnabled: true, inlineGifLinks: true, xEmbeds: true } : {}),
-    linkPreviews: true,
+    linkPreviews:
+      storedVersion < 3
+        ? DEFAULT_LINK_PREVIEWS_MODE
+        : normalizeLinkPreviewsMode(stored.linkPreviews),
     previewDefaultsVersion: PREVIEW_DEFAULTS_VERSION,
   };
 };
@@ -411,6 +440,8 @@ const pickKnownSettings = <T extends object>(defaults: T, source: object | undef
 
 const sanitizeSharedSettings = (settings: SharedSettings): SharedSettings => ({
   ...settings,
+  themePreset: normalizeCuratedThemeId(settings.themePreset),
+  ambientAtmosphere: settings.ambientAtmosphere === true,
   customAccentColor: normalizeAccentColor(
     typeof settings.customAccentColor === 'string' ? settings.customAccentColor : undefined
   ),
@@ -429,6 +460,7 @@ const sanitizeSharedSettings = (settings: SharedSettings): SharedSettings => ({
       : DEFAULT_THREAD_DISPLAY,
   threadDisplayChosen: settings.threadDisplayChosen === true,
   threadPaneWidth: clampThreadPaneWidth(settings.threadPaneWidth),
+  linkPreviews: normalizeLinkPreviewsMode(settings.linkPreviews),
 });
 
 export const mergeSettingsSnapshot = (snapshot: SettingsSnapshot): Settings => ({

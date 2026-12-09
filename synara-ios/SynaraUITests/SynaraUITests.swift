@@ -59,6 +59,22 @@ final class SynaraUITests: XCTestCase {
         assertVerificationStaysClosed(in: app)
     }
 
+    func testCompletedComparisonExplainsAStaleSignature() {
+        let app = launchVerificationApp(verified: false, staleSignature: true)
+        XCTAssertTrue(app.buttons["AcceptDeviceVerificationButton"].waitForExistence(timeout: 10))
+        app.buttons["AcceptDeviceVerificationButton"].tap()
+        app.buttons["ConfirmDeviceVerificationButton"].tap()
+        XCTAssertTrue(app.staticTexts["Verification complete"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Device verified"].exists)
+        let stale = "This session can't be verified. Your homeserver holds an outdated signature for it."
+            + " Sign out and sign in again to create a new session."
+        let staleText = app.staticTexts
+            .matching(NSPredicate(format: "label == %@", stale))
+            .firstMatch
+        XCTAssertTrue(staleText.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "not confirmed yet")).firstMatch.exists)
+    }
+
     func testCompletedComparisonDoesNotClaimOwnDeviceTrust() {
         let app = launchVerificationApp(verified: false)
         XCTAssertTrue(app.buttons["AcceptDeviceVerificationButton"].waitForExistence(timeout: 10))
@@ -102,11 +118,16 @@ final class SynaraUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Codes did not match"].waitForExistence(timeout: 5))
     }
 
-    private func launchVerificationApp(verified: Bool = true, contentSizeCategory: String? = nil) -> XCUIApplication {
+    private func launchVerificationApp(
+        verified: Bool = true,
+        staleSignature: Bool = false,
+        contentSizeCategory: String? = nil
+    ) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["SYNARA_UI_TESTS"] = "1"
         app.launchEnvironment["SYNARA_UI_TEST_SIGNED_IN"] = "1"
-        app.launchEnvironment["SYNARA_UI_TEST_VERIFICATION"] = verified ? "verified" : "unverified"
+        app.launchEnvironment["SYNARA_UI_TEST_VERIFICATION"] = staleSignature
+            ? "stale_signature" : verified ? "verified" : "unverified"
         launch(app, contentSizeCategory: contentSizeCategory)
         return app
     }
@@ -795,6 +816,57 @@ final class SynaraUITests: XCTestCase {
         add(screenshot)
     }
 
+    /// Room Details → Links & Files lists what the room shared, narrows by
+    /// kind and period, and a row jumps back to its message.
+    func testRoomLinksAndFilesListsNarrowsAndJumpsToTheMessage() {
+        let app = launchRoomApp()
+
+        tap(app.buttons["RoomDetailsButton"], timeout: 5)
+        XCTAssertTrue(app.collectionViews["RoomDetailsScreen"].waitForExistence(timeout: 5))
+        let sharedLink = app.buttons["RoomSharedLink"]
+        XCTAssertTrue(revealRoomDetailsElement(sharedLink, app: app, timeout: 5, direction: .down))
+        tap(sharedLink)
+
+        let list = app.collectionViews["RoomSharedScreen"]
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        // The fixture arrives in batches of four; the list keeps asking by
+        // itself until the 30 days are covered.
+        func allChip(_ label: String) -> XCUIElement {
+            app.buttons.matching(
+                NSPredicate(format: "identifier == %@ AND label == %@", "RoomSharedKind-all", label)
+            ).firstMatch
+        }
+        XCTAssertTrue(allChip("All 7").waitForExistence(timeout: 10))
+        XCTAssertEqual(app.buttons["RoomSharedKind-links"].label, "Links 3")
+        XCTAssertTrue(app.staticTexts["permissions-spec.pdf"].exists)
+        XCTAssertTrue(app.staticTexts["docs.example.org/specs/permissions-v2"].exists)
+
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Room Links and Files"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+
+        list.swipeUp()
+        XCTAssertTrue(app.staticTexts["That is everything from the last 30 days."].waitForExistence(timeout: 5))
+        list.swipeDown()
+
+        tap(app.buttons["RoomSharedKind-files"], timeout: 5)
+        XCTAssertTrue(app.staticTexts["permissions-spec.pdf"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["whiteboard.jpg"].exists, "Files leaves photos out")
+        tap(app.buttons["RoomSharedKind-all"], timeout: 5)
+
+        tap(app.buttons["RoomSharedRangeMenu"], timeout: 5)
+        tap(app.buttons["All time"], timeout: 5)
+        XCTAssertTrue(allChip("All 10").waitForExistence(timeout: 10))
+        tap(app.buttons["RoomSharedRangeMenu"], timeout: 5)
+        tap(app.buttons["7 days"], timeout: 5)
+        XCTAssertTrue(allChip("All 5").waitForExistence(timeout: 10))
+
+        tap(app.buttons["RoomSharedJump-$text:!project:matrix.org"], timeout: 5)
+        XCTAssertTrue(app.collectionViews["RoomDetailsScreen"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(timelineViewport(in: app).waitForExistence(timeout: 5))
+    }
+
     func testRoomPersonalNotesExposesExistingItemEditor() {
         let app = launchRoomApp(roomNotes: true)
 
@@ -1479,20 +1551,33 @@ final class SynaraUITests: XCTestCase {
         tapSettingsElement(app.buttons["RichLinkSettingsLink"], app: app, timeout: 10)
         let screen = app.collectionViews["RichLinkSettingsScreen"]
         XCTAssertTrue(screen.waitForExistence(timeout: 5))
-        let inlineGifs = app.switches["RichLinkInlineGifToggle"]
         let gifSearch = app.switches["RichLinkGifSearchToggle"]
+        let inlineGifs = app.switches["RichLinkInlineGifToggle"]
+        let trustedPreviews = app.descendants(matching: .any)
+            .matching(
+                NSPredicate(
+                    format: "(elementType == %lu OR elementType == %lu) AND label == %@",
+                    XCUIElement.ElementType.button.rawValue,
+                    XCUIElement.ElementType.staticText.rawValue,
+                    "Trusted rooms"
+                )
+            )
+            .firstMatch
+        let trustedDetail = app.staticTexts
+            .matching(NSPredicate(format: "label CONTAINS %@", "Load previews automatically in direct messages"))
+            .firstMatch
         let xPosts = app.switches["RichLinkXPostsToggle"]
-        let linkPreviews = app.switches["RichLinkLinkPreviewsToggle"]
-        for toggle in [inlineGifs, gifSearch, xPosts, linkPreviews] {
-            XCTAssertTrue(revealForDirectHit(toggle, in: screen, app: app))
-        }
-        XCTAssertEqual(inlineGifs.value as? String, "1")
-        XCTAssertEqual(xPosts.value as? String, "1")
-        XCTAssertEqual(linkPreviews.value as? String, "1")
+        XCTAssertTrue(revealForDirectHit(gifSearch, in: screen, app: app))
         // Test builds carry no Klipy key, so GIF search is off and cannot be turned on.
         XCTAssertEqual(gifSearch.value as? String, "0")
         XCTAssertFalse(gifSearch.isEnabled)
         XCTAssertTrue(app.staticTexts["GIF search is not set up for this build."].exists)
+        XCTAssertTrue(revealForDirectHit(inlineGifs, in: screen, app: app))
+        XCTAssertEqual(inlineGifs.value as? String, "1")
+        XCTAssertTrue(revealForDirectHit(trustedPreviews, in: screen, app: app))
+        XCTAssertTrue(trustedDetail.waitForExistence(timeout: 5))
+        XCTAssertTrue(revealForDirectHit(xPosts, in: screen, app: app))
+        XCTAssertEqual(xPosts.value as? String, "1")
     }
 
     func testSettingsShowsEncryptedRecoveryControlsWhenNeeded() {

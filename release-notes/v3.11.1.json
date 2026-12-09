@@ -1,0 +1,24 @@
+{
+  "version": "3.11.1",
+  "headline": "Collapsible message disclosures on desktop",
+  "items": [
+    {
+      "text": "Collapsible message sections now render in a clean bordered card and stay collapsed until you click to open them.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "Live-edited collapsible sections, such as streaming agent tool activity, stay open while you are reading them.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "No changes on iPhone and iPad in this update.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

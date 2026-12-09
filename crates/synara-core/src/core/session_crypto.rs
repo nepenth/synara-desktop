@@ -478,6 +478,38 @@ pub struct MatrixLoginFlowsRequest {
     pub homeserver_url: String,
 }
 
+/// Exact React/Tauri envelope payload for `matrix_resolve_homeserver`.
+///
+/// The renderer sends a server name or homeserver URL; Core resolves
+/// `.well-known/matrix/client`, `/versions`, and `/login` via `matrix-sdk`.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MatrixResolveHomeserverRequest {
+    pub server_name_or_url: String,
+}
+
+/// OAuth 2.0 / MAS authorization server summary returned by `matrix_resolve_homeserver`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MatrixOAuthServerSummaryDto {
+    pub issuer: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account_management_uri: Option<String>,
+    pub supports_dynamic_registration: bool,
+}
+
+/// Resolved homeserver metadata returned by `matrix_resolve_homeserver`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MatrixResolveHomeserverResponse {
+    pub homeserver_url: String,
+    pub spec_versions: Vec<String>,
+    pub login_flows: MatrixLoginFlowsResponse,
+    pub native_sliding_sync: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub oauth: Option<MatrixOAuthServerSummaryDto>,
+}
+
 /// Exact React/Tauri envelope payload for `matrix_device_rename`.
 ///
 /// The renderer sends camel-case `deviceId` and `displayName`; unknown keys
@@ -1378,6 +1410,30 @@ pub(super) async fn login_flows(
         .map_err(auth_transport_error)?;
     let response: MatrixLoginFlowsResponse = login_flows_response(result.flows);
     Ok(response)
+}
+
+/// Typed `matrix_resolve_homeserver`.
+pub(super) async fn resolve_homeserver(
+    state: &Arc<CoreState>,
+    payload: MatrixResolveHomeserverRequest,
+) -> Result<MatrixResolveHomeserverResponse, MatrixIpcError> {
+    let resolved = resolve_homeserver_with_user_agent(
+        &payload.server_name_or_url,
+        &state.platform().http_user_agent(),
+    )
+    .await
+    .map_err(auth_transport_error)?;
+    Ok(MatrixResolveHomeserverResponse {
+        homeserver_url: resolved.homeserver_url,
+        spec_versions: resolved.spec_versions,
+        login_flows: login_flows_response(resolved.login_flows),
+        native_sliding_sync: resolved.native_sliding_sync,
+        oauth: resolved.oauth.map(|summary| MatrixOAuthServerSummaryDto {
+            issuer: summary.issuer,
+            account_management_uri: summary.account_management_uri,
+            supports_dynamic_registration: summary.supports_dynamic_registration,
+        }),
+    })
 }
 
 #[cfg(test)]

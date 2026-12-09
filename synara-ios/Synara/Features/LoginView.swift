@@ -1,4 +1,6 @@
+import AuthenticationServices
 import SwiftUI
+import UIKit
 
 /// Keyboard flow of the sign-in form: Return moves from the username to the
 /// password, and Return in the password signs in.
@@ -45,10 +47,13 @@ struct LoginView: View {
     /// What the user typed on the server screen; shown instead of a delegated
     /// client-API URL, and names the server for a bare username.
     var requestedAddress: String? = nil
+    var supportsOAuth: Bool = false
+    var supportsPassword: Bool = true
     @Environment(\.appEnvironment) private var environment
     @State private var username: String = ""
     @State private var password: String = ""
     @State private var state: LoginViewState = .idle
+    @State private var oauthPresentationAnchor = OAuthWebAuthPresentationContext()
     /// Set when sign-in found this account's local data unreadable; the
     /// failure section then offers a confirmed reset.
     @State private var storeResetRequest: LoginRequest?
@@ -82,45 +87,77 @@ struct LoginView: View {
             }
             .listRowBackground(Color.clear)
 
-            Section {
-                Text(requestedAddress ?? homeserverURLString)
-                    .font(SynaraTypography.supporting)
-                    .foregroundStyle(SynaraColor.secondaryText)
-                    .accessibilityIdentifier("LoginHomeserverText")
+            if supportsOAuth {
+                Section {
+                    Text(requestedAddress ?? homeserverURLString)
+                        .font(SynaraTypography.supporting)
+                        .foregroundStyle(SynaraColor.secondaryText)
+                        .accessibilityIdentifier("LoginHomeserverText")
 
-                TextField("Username", text: $username)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .textContentType(.username)
-                    .focused($focusedField, equals: .username)
-                    .submitLabel(LoginFormField.username.submitLabel)
-                    .onSubmit { submit(from: .username) }
-                    .accessibilityIdentifier("LoginUsernameField")
-
-                SecureField("Password", text: $password)
-                    .textContentType(.password)
-                    .focused($focusedField, equals: .password)
-                    .submitLabel(LoginFormField.password.submitLabel)
-                    .onSubmit { submit(from: .password) }
-                    .accessibilityIdentifier("LoginPasswordField")
-
-                Button {
-                    login()
-                } label: {
-                    if state.isLoading {
-                        ProgressView()
-                            .frame(maxWidth: .infinity)
-                    } else {
-                        Text("Sign in")
-                            .frame(maxWidth: .infinity)
+                    Button {
+                        signInWithOAuth()
+                    } label: {
+                        if state.isLoading {
+                            ProgressView()
+                                .frame(maxWidth: .infinity)
+                        } else {
+                            Text("Continue in browser")
+                                .frame(maxWidth: .infinity)
+                        }
                     }
+                    .disabled(state.isLoading)
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("LoginOAuthButton")
+                } header: {
+                    Text("Browser sign-in")
+                } footer: {
+                    Text("Opens your homeserver's sign-in page securely, then returns to Synara.")
                 }
-                .disabled(state.isLoading)
-                .buttonStyle(.borderedProminent)
-                .id(LoginFormField.submitRowID)
-                .accessibilityIdentifier("LoginSubmitButton")
-            } header: {
-                Text("Matrix account")
+            }
+
+            if supportsPassword {
+                Section {
+                    if !supportsOAuth {
+                        Text(requestedAddress ?? homeserverURLString)
+                            .font(SynaraTypography.supporting)
+                            .foregroundStyle(SynaraColor.secondaryText)
+                            .accessibilityIdentifier("LoginHomeserverText")
+                    }
+
+                    TextField("Username", text: $username)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .textContentType(.username)
+                        .focused($focusedField, equals: .username)
+                        .submitLabel(LoginFormField.username.submitLabel)
+                        .onSubmit { submit(from: .username) }
+                        .accessibilityIdentifier("LoginUsernameField")
+
+                    SecureField("Password", text: $password)
+                        .textContentType(.password)
+                        .focused($focusedField, equals: .password)
+                        .submitLabel(LoginFormField.password.submitLabel)
+                        .onSubmit { submit(from: .password) }
+                        .accessibilityIdentifier("LoginPasswordField")
+
+                    Button {
+                        login()
+                    } label: {
+                        if state.isLoading {
+                            ProgressView()
+                                .frame(maxWidth: .infinity)
+                        } else {
+                            Text("Sign in")
+                                .frame(maxWidth: .infinity)
+                        }
+                    }
+                    .disabled(state.isLoading)
+                    .buttonStyle(.borderedProminent)
+                    .id(LoginFormField.submitRowID)
+                    .accessibilityIdentifier("LoginSubmitButton")
+                } header: {
+                    Text("Matrix account")
+                }
             }
 
             if case .failed(let message) = state {
@@ -146,19 +183,19 @@ struct LoginView: View {
             titleVisibility: .visible
         ) {
             Button("Reset and sign in", role: .destructive) {
-                resetLocalDataAndLogin()
+                resetLocalDataAndLogin(ConfirmedStoreReset())
             }
         } message: {
             Text("Synara deletes this account's saved data on this iPhone, then signs in again. Rooms come back from your homeserver; use your recovery key afterwards to read older encrypted messages.")
         }
     }
 
-    private func resetLocalDataAndLogin() {
+    private func resetLocalDataAndLogin(_ confirmation: ConfirmedStoreReset) {
         guard let request = storeResetRequest else { return }
         state = .loading
         Task {
             do {
-                try await environment.auth.resetLocalData(for: request)
+                try await environment.auth.resetLocalData(for: request, confirmation: confirmation)
             } catch {
                 await MainActor.run {
                     state = .failed(String(localized: "Synara could not reset local data. Try again."))
@@ -233,6 +270,103 @@ struct LoginView: View {
             }
         }
     }
+
+    private func signInWithOAuth() {
+        state = .loading
+        storeResetRequest = nil
+
+        guard let homeserverURL = URL(string: homeserverURLString) else {
+            state = .failed(HomeserverDiscoveryError.invalidURL.localizedDescription)
+            return
+        }
+
+        Task {
+            do {
+                let start = try await environment.auth.startOAuthLogin(homeserverURL: homeserverURL)
+                let callbackURL = try await oauthPresentationAnchor.authenticate(
+                    url: start.authorizeURL,
+                    callbackScheme: start.callbackScheme
+                )
+                let session = try await environment.auth.finishOAuthLogin(
+                    callbackURL: callbackURL,
+                    homeserverURL: homeserverURL
+                )
+                await MainActor.run {
+                    do {
+                        try environment.session.completeLogin(session)
+                        state = .authenticated
+                        environment.router.resetNavigationPathsForAccountChange()
+                        environment.router.replayPendingDeepLinkIfNeeded(sessionIsSignedIn: true)
+                        environment.logger.info("OAuth login succeeded", category: .auth)
+                    } catch {
+                        state = .failed(LoginError.sessionPersistenceFailed.localizedDescription)
+                        environment.logger.error("OAuth login failed: session persistence failed", category: .auth)
+                    }
+                }
+            } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
+                await environment.auth.cancelOAuthLogin()
+                await MainActor.run {
+                    state = .idle
+                }
+            } catch let error as LoginError {
+                await environment.auth.cancelOAuthLogin()
+                await MainActor.run {
+                    state = .failed(error.localizedDescription)
+                    environment.logger.error("OAuth login failed: \(error.localizedDescription)", category: .auth)
+                }
+            } catch {
+                await environment.auth.cancelOAuthLogin()
+                await MainActor.run {
+                    state = .failed(LoginError.signInFailed.localizedDescription)
+                    environment.logger.error("OAuth login failed", category: .auth)
+                }
+            }
+        }
+    }
+}
+
+@MainActor
+private final class OAuthWebAuthPresentationContext: NSObject, ASWebAuthenticationPresentationContextProviding {
+    private var activeSession: ASWebAuthenticationSession?
+
+    func presentationAnchor(for _: ASWebAuthenticationSession) -> ASPresentationAnchor {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        if let keyWindow = scenes.flatMap(\.windows).first(where: \.isKeyWindow) {
+            return keyWindow
+        }
+        if let firstWindow = scenes.flatMap(\.windows).first {
+            return firstWindow
+        }
+        return ASPresentationAnchor()
+    }
+
+    func authenticate(url: URL, callbackScheme: String) async throws -> URL {
+        try await withCheckedThrowingContinuation { continuation in
+            let session = ASWebAuthenticationSession(
+                url: url,
+                callbackURLScheme: callbackScheme
+            ) { [weak self] callbackURL, error in
+                Task { @MainActor in
+                    self?.activeSession = nil
+                    if let callbackURL {
+                        continuation.resume(returning: callbackURL)
+                    } else if let error {
+                        continuation.resume(throwing: error)
+                    } else {
+                        continuation.resume(throwing: LoginError.signInFailed)
+                    }
+                }
+            }
+            session.presentationContextProvider = self
+            session.prefersEphemeralWebBrowserSession = false
+            self.activeSession = session
+            guard session.start() else {
+                self.activeSession = nil
+                continuation.resume(throwing: LoginError.signInFailed)
+                return
+            }
+        }
+    }
 }
 
 private enum LoginViewState {
@@ -256,4 +390,16 @@ struct LoginView_Previews: PreviewProvider {
         }
         .environment(\.appEnvironment, AppEnvironment.mock())
     }
+}
+
+/// Proof that the user confirmed "Reset local data for this account?". The
+/// reset deletes the account's store and key, so `AuthServicing.resetLocalData`
+/// takes one; only that confirmation button creates it.
+struct ConfirmedStoreReset: Equatable {
+    fileprivate init() {}
+
+    #if DEBUG
+    /// Tests only: stands in for a confirmed dialog.
+    static let forTesting = ConfirmedStoreReset()
+    #endif
 }

@@ -215,6 +215,8 @@ final class TimelineReactionSendersTests: XCTestCase {
             mediaWidth: nil,
             mediaHeight: nil,
             mediaDurationMs: nil,
+            mediaIsVoice: nil,
+            mediaWaveform: nil,
             encryptionShield: nil,
             transactionId: nil,
             localEchoState: nil,

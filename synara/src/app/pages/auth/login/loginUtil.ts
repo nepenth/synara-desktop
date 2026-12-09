@@ -13,7 +13,7 @@ import {
   clientAllowedServer,
   clientDefaultServer,
 } from '../../../hooks/useClientConfig';
-import { autoDiscovery, specVersions } from '../../../cs-api';
+import { resolveHomeserverNative } from './nativeLoginFlows';
 import {
   deleteAfterLoginRedirectPath,
   getAfterLoginRedirectPath,
@@ -30,35 +30,29 @@ import { recordClientDiagnostic } from '../../../utils/clientDiagnostics';
 import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../../utils/desktop';
 import { recordDesktopDiagnostic } from '../../../utils/desktopDiagnostics';
 import { getSettings } from '../../../state/settings';
+import { recordSignInOutcome } from '../../../state/signInNotice';
 
 export enum GetBaseUrlError {
   NotAllow = 'NotAllow',
   NotFound = 'NotFound',
 }
+export type ResolveHomeserverUrl = (serverNameOrUrl: string) => Promise<string>;
+
+const defaultResolveHomeserverUrl: ResolveHomeserverUrl = async (serverNameOrUrl) =>
+  (await resolveHomeserverNative(serverNameOrUrl)).homeserverUrl;
+
 export const factoryGetBaseUrl = (
   clientConfig: ClientConfig,
   server: string,
-  request: typeof fetch = fetch
+  resolveUrl: ResolveHomeserverUrl = defaultResolveHomeserverUrl
 ) => {
   const getBaseUrl = async (): Promise<string> => {
     if (!clientAllowedServer(clientConfig, server)) {
       throw new Error(GetBaseUrlError.NotAllow);
     }
 
-    const discovery = await autoDiscovery(request, server).catch(() => undefined);
-
-    let mxIdBaseUrl: string | undefined;
-    const [, discoveryInfo] = discovery ?? [];
-
-    if (discoveryInfo) {
-      mxIdBaseUrl = discoveryInfo['m.homeserver'].base_url;
-    }
-
+    const mxIdBaseUrl = await resolveUrl(server).catch(() => undefined);
     if (!mxIdBaseUrl) {
-      throw new Error(GetBaseUrlError.NotFound);
-    }
-    const versions = await specVersions(request, mxIdBaseUrl).catch(() => undefined);
-    if (!versions) {
       throw new Error(GetBaseUrlError.NotFound);
     }
     return mxIdBaseUrl;
@@ -69,10 +63,22 @@ export const factoryGetBaseUrl = (
 /** Discovery for a typed Matrix ID's server gives up after this long. */
 export const MXID_DISCOVERY_TIMEOUT_MS = 8000;
 
-const fetchWithTimeout =
-  (request: typeof fetch, timeoutMs: number): typeof fetch =>
-  (input, init) =>
-    request(input, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+const resolveWithTimeout =
+  (resolveUrl: ResolveHomeserverUrl, timeoutMs: number): ResolveHomeserverUrl =>
+  (server) =>
+    new Promise<string>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(GetBaseUrlError.NotFound)), timeoutMs);
+      resolveUrl(server).then(
+        (value) => {
+          clearTimeout(timer);
+          resolve(value);
+        },
+        (error) => {
+          clearTimeout(timer);
+          reject(error);
+        }
+      );
+    });
 
 /**
  * Where a password login with a typed Matrix ID is sent.
@@ -92,13 +98,13 @@ export const mxIdLoginBaseUrl = (
   mxIdServer: string,
   chosenServer: string,
   chosenBaseUrl: string,
-  request: typeof fetch = fetch
+  resolveUrl: ResolveHomeserverUrl = defaultResolveHomeserverUrl
 ): string | (() => Promise<string>) => {
   if (mxIdServer.toLowerCase() === chosenServer.toLowerCase()) return chosenBaseUrl;
   const discover = factoryGetBaseUrl(
     clientConfig,
     mxIdServer,
-    fetchWithTimeout(request, MXID_DISCOVERY_TIMEOUT_MS)
+    resolveWithTimeout(resolveUrl, MXID_DISCOVERY_TIMEOUT_MS)
   );
   return async () => {
     try {
@@ -240,6 +246,8 @@ const SAFE_NATIVE_LOGIN_DIAGNOSTIC_IDS = new Set([
   'p3.2-login-store-migration-required',
   'p3.2-login-store-open-failed',
   'p3.2-login-store-reset-required',
+  // A leftover store, or a sign-out's pending wipe, could not be removed yet.
+  'p3.2-login-store-wipe-incomplete',
   'p3.2-login-olm-unavailable',
   'p3.2-login-uiaa-required',
   'p3.2-login-unknown',
@@ -280,6 +288,25 @@ const RECOVERABLE_NATIVE_STORE_DIAGNOSTIC_IDS = new Set([
 
 export const canOfferNativeStoreRecovery = (diagnosticId: string | undefined): boolean =>
   diagnosticId !== undefined && RECOVERABLE_NATIVE_STORE_DIAGNOSTIC_IDS.has(diagnosticId);
+
+/**
+ * Plain copy for native sign-in outcomes that are transient conditions of the
+ * local store. None of them offers a destructive action: nothing was deleted,
+ * and a later retry can succeed.
+ */
+const TRANSIENT_NATIVE_STORE_MESSAGES: Record<string, string> = {
+  'p3.2-login-store-locked':
+    "Synara's local data for this account is in use. Close other Synara windows and try again.",
+  'p3.2-login-store-open-failed':
+    "Synara could not open this account's local data. Nothing was deleted. Try again in a moment.",
+  'p3.2-login-store-wipe-incomplete':
+    'Synara is still removing local data from an earlier log out. Close other Synara windows and try again.',
+};
+
+export const transientNativeStoreLoginMessage = (
+  diagnosticId: string | undefined
+): string | undefined =>
+  diagnosticId === undefined ? undefined : TRANSIENT_NATIVE_STORE_MESSAGES[diagnosticId];
 
 /** The visible acknowledgement required before the one-use native confirmation is requested. */
 export const STORE_RECOVERY_CONFIRMATION_TEXT = 'ARCHIVE';
@@ -423,14 +450,21 @@ export const loginPassword = async (
       user,
       password,
       indexedMessageSearch: getSettings().indexedMessageSearch,
+      excludeUnverifiedDevices: getSettings().excludeUnverifiedDevices,
       serverName: options.serverName,
     });
     if (!result.available || !result.value) {
       throw new PasswordLoginError(LoginError.Unknown, 'Native password login is unavailable.');
     }
+    const outcome = result.value as NativeLoginIdentity & { replacedLeftoverStore?: boolean };
+    recordSignInOutcome(outcome.replacedLeftoverStore === true);
     return {
       native: true,
-      identity: result.value as NativeLoginIdentity,
+      identity: {
+        userId: outcome.userId,
+        deviceId: outcome.deviceId,
+        homeserverUrl: outcome.homeserverUrl,
+      },
     };
   } catch (error) {
     if (error instanceof PasswordLoginError) throw error;

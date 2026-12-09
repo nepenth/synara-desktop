@@ -17,6 +17,9 @@ struct RootShellView: View {
     @State private var signOutError: String?
     @StateObject private var verifyDevicePrompt = VerifyDevicePromptPresentation()
     @StateObject private var bannerSignOutConfirmation = SignOutConfirmationModel()
+    /// The confirmed sign-out a "Try Again" after a failure repeats.
+    @State private var confirmedSignOut: ConfirmedSignOut?
+    @State private var signInNotice: String?
     @State private var tabBarScrollTailHeight: CGFloat = 0
     @ObservedObject private var themePaint = SynaraThemePaint.shared
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -108,6 +111,13 @@ struct RootShellView: View {
             let signpostID = PerformanceTrace.begin("SignedInSessionStart")
             await SessionCoordinator.startSignedInSession(environment: environment, session: authenticatedSession)
             PerformanceTrace.end("SignedInSessionStart", id: signpostID)
+            // A new session is Online on the homeserver; put back Away or
+            // Appear offline if that was chosen (Settings > Account).
+            if let presence = OwnPresencePreference.stored(userID: authenticatedSession.userID) {
+                Task {
+                    _ = await environment.matrix.setOwnPresence(presence)
+                }
+            }
             // Messages sent before the app was last terminated, not yet
             // accepted by Core, are handed over under their original ids.
             Task {
@@ -158,17 +168,27 @@ struct RootShellView: View {
         } message: {
             Text(cryptoVerificationActionError ?? String(localized: "Try the verification step again."))
         }
+        // Once, after a sign-in that replaced an earlier session's local data.
+        .synaraTransientNotice($signInNotice, systemImage: "info.circle", seconds: 8)
+        .onAppear {
+            if let message = SignInNotice.take() {
+                signInNotice = message
+            }
+        }
         // On the shell, not the banner: the banner may hide while it is open.
         .signOutConfirmation(
             bannerSignOutConfirmation,
             confirmIdentifier: "ConnectionStatusConfirmSignOutButton"
         ) {
-            signOut()
+            signOut($0)
         }
         .alert("Could not log out", isPresented: signOutErrorBinding) {
-            Button("Try Again") {
-                signOutError = nil
-                signOut()
+            // Retries the sign-out the user already confirmed.
+            if let confirmedSignOut {
+                Button("Try Again") {
+                    signOutError = nil
+                    signOut(confirmedSignOut)
+                }
             }
             Button("OK", role: .cancel) {
                 signOutError = nil
@@ -228,11 +248,12 @@ struct RootShellView: View {
         )
     }
 
-    private func signOut() {
+    private func signOut(_ confirmation: ConfirmedSignOut) {
         signOutError = nil
+        confirmedSignOut = confirmation
         Task {
             do {
-                try await environment.wipe.logoutAndWipe()
+                try await environment.wipe.logoutAndWipe(confirmation)
             } catch {
                 await MainActor.run {
                     signOutError = LocalWipeError.displayMessage(for: error)
@@ -732,9 +753,7 @@ private struct CryptoVerificationSheet: View {
         case .confirmed:
             return String(localized: "This device accepted the codes. Wait for the other session to finish.")
         case .finished:
-            return sessionCrypto.status.verification == .verified
-                ? String(localized: "The codes matched on both devices. This device is verified for encrypted conversations.")
-                : String(localized: "The codes matched on both devices. This device’s verified status is not confirmed yet. Check Security settings if it does not update.")
+            return SecuritySettingsVerificationPolicy.finishedDetail(sessionCrypto.status)
         case .cancelled:
             return String(localized: "The verification flow was cancelled.")
         case .failed:

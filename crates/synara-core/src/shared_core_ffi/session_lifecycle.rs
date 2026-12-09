@@ -100,12 +100,24 @@ pub(super) fn restore_failed(code: &'static str, description: &'static str) -> S
     }
 }
 
+/// Authorization URL and callback scheme for starting an iOS OAuth 2.0 sign-in
+/// via `ASWebAuthenticationSession`.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct OAuthLoginStartDto {
+    pub authorize_url: String,
+    pub callback_scheme: String,
+}
+
 /// Privacy-safe login outcome. Tokens and password never appear here.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct SessionLoginDto {
     pub user_id: String,
     pub device_id: String,
     pub homeserver_url: String,
+    /// This sign-in removed local data an earlier session left on the
+    /// device (not a confirmed log out's pending wipe, not a fresh device,
+    /// not a soft-logout reuse). The app tells the user once.
+    pub replaced_leftover_store: bool,
 }
 
 /// Static fail-closed login error. Fields are source constants only.
@@ -201,8 +213,11 @@ pub(super) fn login_auth_error(error: &AuthError) -> SessionLoginError {
             )
         }
         AuthError::SdkInvariant { diagnostic_id }
-            if *diagnostic_id == "p3.2-login-store-locked" =>
+            if *diagnostic_id == "p3.2-login-store-locked"
+                || *diagnostic_id == LOGIN_STORE_WIPE_INCOMPLETE_DIAGNOSTIC_ID =>
         {
+            // A leftover store that cannot be removed yet is still open
+            // somewhere (the notification extension); a retry finishes it.
             login_failed(LOGIN_STORE_LOCKED_CODE, LOGIN_STORE_LOCKED_DESCRIPTION)
         }
         AuthError::InvalidInput { .. }
@@ -444,19 +459,30 @@ pub(super) struct IosSession {
     pub(super) client: Client,
     pub(super) persistence: SessionPersistenceOwner,
     generation: u64,
+    exclude_unverified_devices: bool,
     /// Whether this session's owners are attached. Attach is its own export
     /// and runs without the slot lock, so the claim is shared with it.
     owners: Arc<Mutex<OwnerAttachSlot>>,
 }
 
 impl IosSession {
-    fn new(client: Client, persistence: SessionPersistenceOwner, generation: u64) -> Self {
+    fn new(
+        client: Client,
+        persistence: SessionPersistenceOwner,
+        generation: u64,
+        exclude_unverified_devices: bool,
+    ) -> Self {
         Self {
             client,
             persistence,
             generation,
+            exclude_unverified_devices,
             owners: Arc::new(Mutex::new(OwnerAttachSlot::Empty)),
         }
+    }
+
+    pub(super) fn exclude_unverified_devices(&self) -> bool {
+        self.exclude_unverified_devices
     }
 
     fn owners_attached(&self) -> bool {
@@ -1011,6 +1037,9 @@ impl SharedCore {
             own_profile_live: Arc::new(Mutex::new(None)),
             media_retention_live: Arc::new(Mutex::new(None)),
             rejected_session: Mutex::new(None),
+            session_store_root: Mutex::new(None),
+            exclude_unverified_devices: std::sync::atomic::AtomicBool::new(false),
+            pending_oauth_login: tokio::sync::Mutex::new(None),
         }
     }
 
@@ -1025,8 +1054,62 @@ impl SharedCore {
         Ok(
             ClientBuildConfig::product_default(root, identity.clone(), Some(store_key))?
                 .with_user_agent(self.user_agent.clone())?
+                .with_exclude_unverified_devices(
+                    self.exclude_unverified_devices
+                        .load(std::sync::atomic::Ordering::Acquire),
+                )
                 .with_store_footprint(StoreFootprint::LowMemory),
         )
+    }
+
+    /// Sign-in's leftover-store decision ([`inspect_sign_in_store`]), off
+    /// the async threads: it may finish a pending wipe (a store tree and a
+    /// Keychain key).
+    async fn inspect_sign_in_account_store(
+        &self,
+        root: &Path,
+        identity: &AccountIdentity,
+    ) -> Result<SignInStore, SessionLoginError> {
+        let vault = SecretStoreKeyVault {
+            store: Arc::clone(&self.secret_store),
+        };
+        let root = root.to_path_buf();
+        let identity = identity.clone();
+        run_blocking(move || {
+            let handle = tokio::runtime::Handle::try_current().ok()?;
+            Some(handle.block_on(inspect_sign_in_store(&root, &identity, &vault)))
+        })
+        .await
+        .flatten()
+        .unwrap_or(Err(AuthError::SdkInvariant {
+            diagnostic_id: LOGIN_STORE_WIPE_INCOMPLETE_DIAGNOSTIC_ID,
+        }))
+        .map_err(|error| login_auth_error(&error))
+    }
+
+    /// Remove a leftover store, its key and its session material once the
+    /// homeserver accepted the sign-in ([`wipe_leftover_store`]).
+    async fn wipe_leftover_account_store(
+        &self,
+        root: &Path,
+        identity: &AccountIdentity,
+    ) -> Result<(), SessionLoginError> {
+        // The material names the leftover's device: restoring it onto the
+        // new store would re-create that device ID.
+        self.delete_session_material(identity)
+            .await
+            .map_err(|()| login_failed(LOGIN_FAILED_CODE, LOGIN_FAILED_DESCRIPTION))?;
+        let vault = SecretStoreKeyVault {
+            store: Arc::clone(&self.secret_store),
+        };
+        let root = root.to_path_buf();
+        let identity = identity.clone();
+        run_blocking(move || wipe_leftover_store(&root, &identity, &vault))
+            .await
+            .unwrap_or(Err(AuthError::SdkInvariant {
+                diagnostic_id: LOGIN_STORE_WIPE_INCOMPLETE_DIAGNOSTIC_ID,
+            }))
+            .map_err(|error| login_auth_error(&error))
     }
 
     /// Sign-in's store key and layout migration, off the async threads
@@ -1071,6 +1154,31 @@ impl SharedCore {
                 let vault = SecretStoreSessionVault {
                     store: Arc::clone(&secret_store),
                 };
+                // The user signed out of this account and its wipe has not
+                // finished: nothing of it may come back. Forget what is left
+                // and finish the wipe instead of restoring.
+                if let Ok(target) =
+                    crate::app::lifecycle::WipeTarget::resolve(&root, identity.clone())
+                {
+                    let pending = crate::app::lifecycle::has_pending_wipe(&target)
+                        // An unreadable marker: fail this restore, destroy nothing.
+                        .map_err(|_| {
+                            restore_failed(RESTORE_FAILED_CODE, RESTORE_FAILED_DESCRIPTION)
+                        })?;
+                    if pending {
+                        let _ = vault.clear(&SessionMaterialId::from_identity(&identity));
+                        let _ = crate::app::lifecycle::complete_pending_wipe(
+                            &target,
+                            &SecretStoreKeyVault {
+                                store: Arc::clone(&secret_store),
+                            },
+                        );
+                        return Err(restore_failed(
+                            MATERIAL_MISSING_CODE,
+                            MATERIAL_MISSING_DESCRIPTION,
+                        ));
+                    }
+                }
                 let material = vault
                     .get(&SessionMaterialId::from_identity(&identity))
                     .map_err(|_| {
@@ -1096,6 +1204,7 @@ impl SharedCore {
         let config = self
             .client_config(&root, &identity, store_key)
             .map_err(|_| restore_failed(RESTORE_FAILED_CODE, RESTORE_FAILED_DESCRIPTION))?;
+        let exclude_unverified_devices = config.exclude_unverified_devices();
         let client = build_unauthenticated_client(&config)
             .await
             .map_err(|error| {
@@ -1113,6 +1222,15 @@ impl SharedCore {
             persistence.callback_lease(),
         )
         .map_err(|_| restore_failed(RESTORE_FAILED_CODE, RESTORE_FAILED_DESCRIPTION))?;
+        if material.public_meta().is_ok_and(|meta| meta.is_oauth()) {
+            client
+                .oauth()
+                .enable_cross_process_refresh_lock(
+                    config.cross_process_store_lock_holder().to_owned(),
+                )
+                .await
+                .map_err(|_| restore_failed(RESTORE_FAILED_CODE, RESTORE_FAILED_DESCRIPTION))?;
+        }
         let outcome = restore_session_onto_client_with_room_load_settings(
             &client,
             &identity,
@@ -1140,8 +1258,14 @@ impl SharedCore {
         // The transition gate kept every other install and logout out, so
         // publishing cannot fail.
         install
-            .publish(IosSession::new(client, persistence, generation))
+            .publish(IosSession::new(
+                client,
+                persistence,
+                generation,
+                exclude_unverified_devices,
+            ))
             .await;
+        self.remember_session_store_root(&root);
 
         Ok(SessionRestoreDto {
             user_id: outcome.meta.user_id,
@@ -1239,23 +1363,58 @@ impl SharedCore {
         let vault = SecretStoreSessionVault {
             store: Arc::clone(&self.secret_store),
         };
+        // Before anything opens or creates the store: finish a pending
+        // sign-out wipe, keep a soft-logged-out store, and replace any other
+        // leftover so the homeserver assigns a new device.
+        let sign_in_store = self.inspect_sign_in_account_store(root, identity).await?;
+        match &sign_in_store {
+            SignInStore::ReuseSoftLogout { .. } => {
+                // The homeserver still holds the soft-logged-out device: drop
+                // the new one and sign in again reusing it.
+                if let Some(detached) = detached.take() {
+                    detached.revoke();
+                }
+            }
+            SignInStore::Leftover => {
+                // Only credentials the homeserver accepted may cost the
+                // leftover store: sign in on a memory-only client first.
+                if detached.is_none() {
+                    let signed_in = DetachedSignIn::sign_in(
+                        self.detached_config(identity.homeserver_url())?,
+                        login_user,
+                        password,
+                        &Self::ios_login_options(None),
+                        root,
+                    )
+                    .await
+                    .map_err(login_sliding_sync_error)?;
+                    if signed_in.identity() != identity {
+                        // The store looked up for this username belongs to
+                        // another account; look it up afresh next time.
+                        forget_login_account(root, identity.homeserver_url(), login_user);
+                        signed_in.revoke();
+                        return Err(login_failed(LOGIN_FAILED_CODE, LOGIN_FAILED_DESCRIPTION));
+                    }
+                    *detached = Some(signed_in);
+                }
+                self.wipe_leftover_account_store(root, identity).await?;
+            }
+            SignInStore::Fresh {
+                finished_pending_wipe: true,
+            } => {
+                // Session material left by the interrupted sign-out names the
+                // removed device.
+                self.delete_session_material(identity)
+                    .await
+                    .map_err(|()| login_failed(LOGIN_FAILED_CODE, LOGIN_FAILED_DESCRIPTION))?;
+            }
+            SignInStore::Fresh { .. } => {}
+        }
+        let existing_device_id = sign_in_store.login_device_id();
         let store_key = self.prepare_login_store(root, identity).await?;
         let config = self
             .client_config(root, identity, store_key)
             .map_err(|_| login_failed(LOGIN_FAILED_CODE, LOGIN_FAILED_DESCRIPTION))?;
-        let existing_device_id = existing_sqlite_crypto_device_id(
-            config.state_store_path(),
-            config.store_passphrase_hex().as_deref(),
-        )
-        .await
-        .map_err(|error| login_auth_error(&error))?;
-        if existing_device_id.is_some() {
-            // The server named an account with a device from an earlier
-            // sign-in: drop the new device and sign in again reusing it.
-            if let Some(detached) = detached.take() {
-                detached.revoke();
-            }
-        }
         let client = build_unauthenticated_client(&config)
             .await
             .map_err(|error| login_client_build_error(&error))?;
@@ -1288,6 +1447,12 @@ impl SharedCore {
             }
         }
         .map_err(|error| login_auth_error(&error))?;
+        if matches!(sign_in_store, SignInStore::ReuseSoftLogout { .. }) {
+            // The soft-logged-out device is now this attempt's session: an
+            // error below drops (and logs out) the client, so the record must
+            // not offer the deleted device ID to the next sign-in.
+            crate::app::auth::consume_soft_logout_record(root, identity);
+        }
         let live_identity = AccountIdentity::new(&outcome.user_id, &outcome.homeserver_url)
             .map_err(|_| login_failed(LOGIN_FAILED_CODE, LOGIN_FAILED_DESCRIPTION))?;
         if live_identity != *identity {
@@ -1310,9 +1475,17 @@ impl SharedCore {
                 outcome.device_id,
             )
             .await?;
+        // This session supersedes how the last one ended.
+        if let Ok(paths) = crate::app::store::StorePaths::derive(root, identity) {
+            let _ = crate::app::lifecycle::clear_session_end_record(&paths);
+        }
+        self.remember_session_store_root(root);
         // "Verify this device" is offered once, after a password sign-in.
         let _ = self.core.arm_device_verification_prompt(sign_in);
-        Ok(login)
+        Ok(SessionLoginDto {
+            replaced_leftover_store: sign_in_store.replaces_leftover_store(),
+            ..login
+        })
     }
 
     fn ios_login_options(device_id: Option<String>) -> LoginOptions {
@@ -1414,8 +1587,11 @@ impl SharedCore {
         restore_session_onto_client(&client, &identity, &material)
             .await
             .map_err(|_| login_failed(LOGIN_FAILED_CODE, LOGIN_FAILED_DESCRIPTION))?;
-        self.persist_open_and_retain(client, persistence, &identity, &vault, install, device_id)
-            .await
+        let login = self
+            .persist_open_and_retain(client, persistence, &identity, &vault, install, device_id)
+            .await?;
+        self.remember_session_store_root(root);
+        Ok(login)
     }
 
     pub(super) async fn persist_open_and_retain(
@@ -1468,13 +1644,20 @@ impl SharedCore {
             .await
             .map_err(|_| login_failed(LOGIN_FAILED_CODE, LOGIN_FAILED_DESCRIPTION))?;
         install
-            .publish(IosSession::new(client, persistence, generation))
+            .publish(IosSession::new(
+                client,
+                persistence,
+                generation,
+                self.exclude_unverified_devices
+                    .load(std::sync::atomic::Ordering::Acquire),
+            ))
             .await;
 
         Ok(SessionLoginDto {
             user_id: identity.user_id().to_owned(),
             device_id,
             homeserver_url: identity.homeserver_url().to_owned(),
+            replaced_leftover_store: false,
         })
     }
 
@@ -1573,7 +1756,15 @@ impl SharedCore {
 
     /// Remember the current generation when its sync reported a rejected
     /// refresh. A later generation simply never matches the latch.
-    pub(crate) fn note_authentication_rejection(&self, failure_diagnostic_id: Option<&str>) {
+    ///
+    /// `soft_logout` is what the sync owner says about the rejection
+    /// ([`SyncServiceOwner::rejection_is_soft_logout`]); only `true` lets
+    /// retirement keep the store for a later sign-in with the same device.
+    pub(crate) fn note_authentication_rejection(
+        &self,
+        failure_diagnostic_id: Option<&str>,
+        soft_logout: bool,
+    ) {
         if failure_diagnostic_id != Some(SYNC_AUTHENTICATION_FAILURE_DIAGNOSTIC_ID) {
             return;
         }
@@ -1584,7 +1775,33 @@ impl SharedCore {
             return;
         };
         if let Ok(mut latch) = self.rejected_session.lock() {
-            *latch = Some((snapshot.session_generation, identity));
+            *latch = Some(RejectedSession {
+                generation: snapshot.session_generation,
+                identity,
+                soft_logout_device_id: soft_logout.then_some(snapshot.device_id),
+                store_root: self
+                    .session_store_root
+                    .lock()
+                    .ok()
+                    .and_then(|root| root.clone()),
+            });
+        }
+    }
+
+    fn remember_session_store_root(&self, root: &Path) {
+        if let Ok(mut current) = self.session_store_root.lock() {
+            *current = Some(root.to_path_buf());
+        }
+    }
+
+    /// Latch what the attached sync owner reports now, if anything.
+    pub(crate) fn note_attached_rejection(&self) {
+        if let Some(owner) = self.core.attached_sync_owner() {
+            let observed = owner.observe();
+            self.note_authentication_rejection(
+                observed.failure_diagnostic_id,
+                owner.rejection_is_soft_logout(),
+            );
         }
     }
 
@@ -1712,6 +1929,255 @@ impl SharedCore {
             server_name.as_deref(),
         )
         .await
+    }
+
+    /// Begin an OAuth 2.0 / MAS Authorization Code + PKCE sign-in for iOS
+    /// (`ASWebAuthenticationSession` with `com.whylandcreative.synara:/oauth/callback`).
+    pub async fn oauth_login_start(
+        &self,
+        homeserver_url: String,
+        store_root: String,
+    ) -> Result<OAuthLoginStartDto, SessionLoginError> {
+        let root = parse_store_root(&store_root).map_err(|_| {
+            login_failed(
+                LOGIN_STORE_ROOT_INVALID_CODE,
+                LOGIN_STORE_ROOT_INVALID_DESCRIPTION,
+            )
+        })?;
+        let redirect_uri = url::Url::parse(crate::app::auth::SYNARA_IOS_OAUTH_REDIRECT_URI)
+            .map_err(|_| login_failed(LOGIN_FAILED_CODE, LOGIN_FAILED_DESCRIPTION))?;
+        let pending = crate::app::auth::start_oauth_login(
+            &homeserver_url,
+            redirect_uri,
+            crate::app::auth::OAuthClientPlatform::IosCustomScheme,
+            &self.user_agent,
+            Some(root),
+            None,
+        )
+        .await
+        .map_err(|error| login_auth_error(&error))?;
+
+        let authorize_url = pending.authorize_url.to_string();
+        let callback_scheme = pending.redirect_uri.scheme().to_owned();
+
+        let previous = {
+            let mut slot = self.pending_oauth_login.lock().await;
+            slot.replace(pending)
+        };
+        if let Some(old) = previous {
+            crate::app::auth::abort_oauth_login(old).await;
+        }
+
+        Ok(OAuthLoginStartDto {
+            authorize_url,
+            callback_scheme,
+        })
+    }
+
+    /// Finish the pending iOS OAuth 2.0 sign-in with the callback URL returned
+    /// by `ASWebAuthenticationSession`, open the encrypted SQLite store, seal
+    /// the OAuth session into Keychain, and install the session.
+    pub async fn oauth_login_finish(
+        &self,
+        callback_url: String,
+        store_root: String,
+    ) -> Result<SessionLoginDto, SessionLoginError> {
+        let root = parse_store_root(&store_root).map_err(|_| {
+            login_failed(
+                LOGIN_STORE_ROOT_INVALID_CODE,
+                LOGIN_STORE_ROOT_INVALID_DESCRIPTION,
+            )
+        })?;
+        let pending = {
+            let mut slot = self.pending_oauth_login.lock().await;
+            slot.take()
+        }
+        .ok_or_else(|| login_failed(LOGIN_FAILED_CODE, LOGIN_FAILED_DESCRIPTION))?;
+
+        let completed = crate::app::auth::finish_oauth_login(pending, &callback_url)
+            .await
+            .map_err(|error| login_auth_error(&error))?;
+
+        let user_id = completed.oauth_session.user.meta.user_id.to_string();
+        let device_id = completed.oauth_session.user.meta.device_id.to_string();
+        let identity = match AccountIdentity::new(&user_id, &completed.homeserver_url) {
+            Ok(id) => id,
+            Err(_) => {
+                completed.cleanup_orphan_session().await;
+                return Err(login_failed(
+                    LOGIN_IDENTITY_INVALID_CODE,
+                    LOGIN_IDENTITY_INVALID_DESCRIPTION,
+                ));
+            }
+        };
+
+        let install = match begin_session_install(&self.lifecycle, &identity).await {
+            Ok(guard) => guard,
+            Err(_) => {
+                completed.cleanup_orphan_session().await;
+                return Err(login_failed(LOGIN_FAILED_CODE, LOGIN_FAILED_DESCRIPTION));
+            }
+        };
+
+        let sign_in_store = match self.inspect_sign_in_account_store(root, &identity).await {
+            Ok(state) => state,
+            Err(err) => {
+                completed.cleanup_orphan_session().await;
+                return Err(err);
+            }
+        };
+        match &sign_in_store {
+            SignInStore::Leftover | SignInStore::ReuseSoftLogout { .. } => {
+                // New OAuth authorization mints a fresh device ID; wipe any
+                // leftover store so the new device starts with clean crypto state.
+                if let Err(err) = self.wipe_leftover_account_store(root, &identity).await {
+                    completed.cleanup_orphan_session().await;
+                    return Err(err);
+                }
+            }
+            SignInStore::Fresh {
+                finished_pending_wipe: true,
+            } => {
+                if self.delete_session_material(&identity).await.is_err() {
+                    completed.cleanup_orphan_session().await;
+                    return Err(login_failed(LOGIN_FAILED_CODE, LOGIN_FAILED_DESCRIPTION));
+                }
+            }
+            SignInStore::Fresh { .. } => {}
+        }
+
+        let store_key = match self.prepare_login_store(root, &identity).await {
+            Ok(key) => key,
+            Err(err) => {
+                completed.cleanup_orphan_session().await;
+                return Err(err);
+            }
+        };
+        let config = match self.client_config(root, &identity, store_key) {
+            Ok(cfg) => cfg,
+            Err(_) => {
+                completed.cleanup_orphan_session().await;
+                return Err(login_failed(LOGIN_FAILED_CODE, LOGIN_FAILED_DESCRIPTION));
+            }
+        };
+        let client = match build_unauthenticated_client(&config).await {
+            Ok(client) => client,
+            Err(error) => {
+                completed.cleanup_orphan_session().await;
+                return Err(login_client_build_error(&error));
+            }
+        };
+        let persistence = SessionPersistenceOwner::new();
+        if install_session_rotation_callbacks(
+            &client,
+            identity.clone(),
+            Arc::clone(&self.secret_store),
+            persistence.callback_lease(),
+        )
+        .is_err()
+        {
+            completed.cleanup_orphan_session().await;
+            return Err(login_failed(LOGIN_FAILED_CODE, LOGIN_FAILED_DESCRIPTION));
+        }
+        if client
+            .oauth()
+            .enable_cross_process_refresh_lock(config.cross_process_store_lock_holder().to_owned())
+            .await
+            .is_err()
+        {
+            completed.cleanup_orphan_session().await;
+            return Err(login_failed(LOGIN_FAILED_CODE, LOGIN_FAILED_DESCRIPTION));
+        }
+        if client
+            .oauth()
+            .restore_session(completed.oauth_session.clone(), RoomLoadSettings::default())
+            .await
+            .is_err()
+        {
+            completed.cleanup_orphan_session().await;
+            return Err(login_failed(LOGIN_FAILED_CODE, LOGIN_FAILED_DESCRIPTION));
+        }
+        if let Err(err) = require_native_sliding_sync(&client)
+            .await
+            .map_err(login_sliding_sync_error)
+        {
+            completed.cleanup_orphan_session().await;
+            return Err(err);
+        }
+
+        let vault = SecretStoreSessionVault {
+            store: Arc::clone(&self.secret_store),
+        };
+        let login = match self
+            .persist_open_and_retain(client, persistence, &identity, &vault, install, device_id)
+            .await
+        {
+            Ok(login) => login,
+            Err(err) => {
+                completed.cleanup_orphan_session().await;
+                return Err(err);
+            }
+        };
+        completed.finish_handoff();
+
+        if let Ok(paths) = crate::app::store::StorePaths::derive(root, &identity) {
+            let _ = crate::app::lifecycle::clear_session_end_record(&paths);
+        }
+        self.remember_session_store_root(root);
+
+        Ok(SessionLoginDto {
+            replaced_leftover_store: sign_in_store.replaces_leftover_store(),
+            ..login
+        })
+    }
+
+    /// Cancel any in-flight iOS OAuth 2.0 sign-in attempt.
+    pub async fn oauth_login_cancel(&self) {
+        let pending = {
+            let mut slot = self.pending_oauth_login.lock().await;
+            slot.take()
+        };
+        if let Some(pending) = pending {
+            crate::app::auth::abort_oauth_login(pending).await;
+        }
+    }
+
+    /// Whether the active retained session authenticated via OAuth 2.0 / MAS.
+    pub async fn session_is_oauth(&self) -> bool {
+        let Ok(client) = self.retained_client().await else {
+            return false;
+        };
+        matches!(
+            client.session(),
+            Some(matrix_sdk::authentication::AuthSession::OAuth(_))
+        )
+    }
+
+    /// Resolve a validated HTTPS account-management portal URL for an active
+    /// OAuth 2.0 / MAS session (`action`: `"profile"`, `"devices"`,
+    /// `"device_view"`, `"device_delete"`, `"deactivate"`, or `None`).
+    pub async fn account_management_url(
+        &self,
+        action: Option<String>,
+        device_id: Option<String>,
+    ) -> Option<String> {
+        let client = self.retained_client().await.ok()?;
+        let parsed_action = match action.as_deref() {
+            None => None,
+            Some("profile") => Some(crate::app::auth::OAuthAccountManagementAction::Profile),
+            Some("devices") => Some(crate::app::auth::OAuthAccountManagementAction::DevicesList),
+            Some("device_view") => device_id
+                .filter(|id| !id.trim().is_empty())
+                .map(crate::app::auth::OAuthAccountManagementAction::DeviceView),
+            Some("device_delete") => device_id
+                .filter(|id| !id.trim().is_empty())
+                .map(crate::app::auth::OAuthAccountManagementAction::DeviceDelete),
+            Some("deactivate") => {
+                Some(crate::app::auth::OAuthAccountManagementAction::AccountDeactivate)
+            }
+            Some(_) => None,
+        };
+        crate::app::auth::account_management_url_for_client(&client, parsed_action).await
     }
 
     /// Attach the desktop owner set on the retained Client. No Core.command.
@@ -2000,6 +2466,190 @@ impl SharedCore {
         crate::app::media::clear_hot_media_cache();
     }
 
+    /// Synchronously seed the opt-in MSC4153 strict E2EE room-key sharing
+    /// preference before session restore or login.
+    pub fn configure_exclude_unverified_devices(&self, enabled: bool) {
+        self.exclude_unverified_devices
+            .store(enabled, std::sync::atomic::Ordering::Release);
+    }
+
+    /// Opt into or out of MSC4153 strict E2EE room-key sharing
+    /// (`CollectStrategy::IdentityBasedStrategy`).
+    ///
+    /// When called before session restore/login, records the preference for the
+    /// next client build and returns `Ok(false)`. When called on an active
+    /// session whose client uses a different strategy, seamlessly reloads the
+    /// SDK client in place (preserving the Keychain session, SQLite store, and
+    /// session generation) and returns `Ok(true)`.
+    pub async fn set_exclude_unverified_devices(
+        &self,
+        enabled: bool,
+    ) -> Result<bool, SessionRestoreError> {
+        self.exclude_unverified_devices
+            .store(enabled, std::sync::atomic::Ordering::Release);
+        let _lifecycle = self.sync_lifecycle.lock().await;
+        let current_state = self
+            .with_installed_session(|active| {
+                active.map(|session| {
+                    (
+                        session.exclude_unverified_devices(),
+                        session.owners_attached(),
+                        session.generation,
+                    )
+                })
+            })
+            .await;
+        let Some((current_enabled, owners_attached, generation)) = current_state else {
+            return Ok(false);
+        };
+        if current_enabled == enabled {
+            return Ok(false);
+        }
+        let snapshot = match self.core.session_snapshot() {
+            Ok(Some(snapshot)) => snapshot,
+            _ => return Ok(false),
+        };
+        let store_root = self
+            .session_store_root
+            .lock()
+            .ok()
+            .and_then(|guard| guard.clone());
+        let Some(root) = store_root else {
+            return Ok(false);
+        };
+        let identity = AccountIdentity::new(&snapshot.user_id, &snapshot.homeserver_url)
+            .map_err(|_| restore_failed(IDENTITY_INVALID_CODE, IDENTITY_INVALID_DESCRIPTION))?;
+        let was_suspended = self.suspension.is_suspended();
+        let was_syncing = owners_attached
+            && !was_suspended
+            && self.core.attached_sync_owner().is_some_and(|owner| {
+                !matches!(
+                    owner.observe().readiness,
+                    crate::app::sync::SyncReadiness::Idle
+                )
+            });
+
+        // Stop live streams and sync, detach Core owners, and pause+drop the
+        // old SDK Client so SQLite connections and locks close before reopen.
+        let mut install = self.lifecycle.begin_install().await;
+        if install
+            .current()
+            .is_none_or(|active| active.exclude_unverified_devices() == enabled)
+        {
+            return Ok(false);
+        }
+        self.retire_session_slots();
+        let _ = self.core.stop_attached_sync().await;
+        let _ = self.core.close().await;
+        if let Some(old_session) = install.slot_mut().take() {
+            old_session.persistence.lease().revoke();
+            let _ = old_session.client.pause().await;
+            drop(old_session);
+        }
+
+        // Reload the SDK Client from the existing Keychain vault & store with
+        // the updated room_key_recipient_strategy.
+        let (material, store_key) = {
+            let secret_store = Arc::clone(&self.secret_store);
+            let root = root.clone();
+            let identity = identity.clone();
+            run_blocking(move || {
+                let vault = SecretStoreSessionVault {
+                    store: Arc::clone(&secret_store),
+                };
+                let material = vault
+                    .get(&SessionMaterialId::from_identity(&identity))
+                    .map_err(|_| {
+                        restore_failed(VAULT_UNAVAILABLE_CODE, VAULT_UNAVAILABLE_DESCRIPTION)
+                    })?
+                    .ok_or_else(|| {
+                        restore_failed(MATERIAL_MISSING_CODE, MATERIAL_MISSING_DESCRIPTION)
+                    })?;
+                let store_key = store_key_for(&secret_store, &root, &identity)?;
+                Ok((material, store_key))
+            })
+            .await
+            .unwrap_or_else(|| {
+                Err(restore_failed(
+                    RESTORE_FAILED_CODE,
+                    RESTORE_FAILED_DESCRIPTION,
+                ))
+            })?
+        };
+        let config = self
+            .client_config(&root, &identity, store_key)
+            .map_err(|_| restore_failed(RESTORE_FAILED_CODE, RESTORE_FAILED_DESCRIPTION))?;
+        let client = build_unauthenticated_client(&config)
+            .await
+            .map_err(|error| {
+                if store_build_needs_reset(&error) {
+                    store_reset_required()
+                } else {
+                    restore_failed(RESTORE_FAILED_CODE, RESTORE_FAILED_DESCRIPTION)
+                }
+            })?;
+        let persistence = SessionPersistenceOwner::new();
+        install_session_rotation_callbacks(
+            &client,
+            identity.clone(),
+            Arc::clone(&self.secret_store),
+            persistence.callback_lease(),
+        )
+        .map_err(|_| restore_failed(RESTORE_FAILED_CODE, RESTORE_FAILED_DESCRIPTION))?;
+        if material.public_meta().is_ok_and(|meta| meta.is_oauth()) {
+            client
+                .oauth()
+                .enable_cross_process_refresh_lock(
+                    config.cross_process_store_lock_holder().to_owned(),
+                )
+                .await
+                .map_err(|_| restore_failed(RESTORE_FAILED_CODE, RESTORE_FAILED_DESCRIPTION))?;
+        }
+        let outcome = restore_session_onto_client(&client, &identity, &material)
+            .await
+            .map_err(|_| restore_failed(RESTORE_FAILED_CODE, RESTORE_FAILED_DESCRIPTION))?;
+        let reopened_snapshot = SessionSnapshot {
+            session_generation: generation,
+            user_id: outcome.meta.user_id,
+            device_id: outcome.meta.device_id,
+            homeserver_url: outcome.meta.homeserver_url,
+            display_name: None,
+            avatar_url: None,
+            lifecycle: SessionLifecycle::Ready,
+            crypto_ready: false,
+        };
+        self.core
+            .open(reopened_snapshot)
+            .await
+            .map_err(|_| restore_failed(RESTORE_FAILED_CODE, RESTORE_FAILED_DESCRIPTION))?;
+        let client_for_sync = client.clone();
+        install
+            .publish(IosSession::new(
+                client,
+                persistence,
+                generation,
+                config.exclude_unverified_devices(),
+            ))
+            .await;
+        drop(install);
+
+        if owners_attached {
+            self.attach_session_owners()
+                .await
+                .map_err(|_| restore_failed(RESTORE_FAILED_CODE, RESTORE_FAILED_DESCRIPTION))?;
+            if was_suspended {
+                let _ = client_for_sync.pause().await;
+                self.suspension.suspend();
+            } else if was_syncing {
+                let _ = self.core.start_attached_sync().await;
+                self.spawn_room_list_live();
+                self.spawn_room_surface_owners(&client_for_sync);
+            }
+        }
+
+        Ok(true)
+    }
+
     /// Replace the live sync connection after an OS network change.
     ///
     /// iOS calls this when the network path comes back on another interface
@@ -2085,11 +2735,20 @@ impl SharedCore {
             .map(|identity| identity.user_id().to_owned())
     }
 
-    /// Delete one account's local store and its store key, after the user
-    /// confirmed the reset that a `store-reset-required` sign-in or restore
-    /// asked for. Other accounts' stores, the session vault entry and the
-    /// homeserver account are untouched. Refused while any session is
-    /// retained, so a live store is never removed underneath its client.
+    /// Delete one account's local store and its store key: the second half
+    /// of the user's sign-out (after [`Self::forget_session`]), or after the
+    /// user confirmed the reset that a `store-reset-required` sign-in or
+    /// restore asked for. The account's session material is deleted first:
+    /// it names the wiped store's device, and restoring it onto an empty
+    /// store would re-create that device ID. Other accounts' stores,
+    /// root-level files and the homeserver account are untouched. Refused
+    /// while any session is retained, so a live store is never removed
+    /// underneath its client.
+    ///
+    /// The wipe is durable: if a file is still held open (the notification
+    /// extension) or the Keychain refuses the delete, a "wipe pending"
+    /// marker makes the next restore, sign-in or extension run finish it
+    /// before anything opens the store.
     pub async fn reset_local_account_store(
         &self,
         user_id: String,
@@ -2111,13 +2770,16 @@ impl SharedCore {
         if self.has_retained_client().await {
             return Err(failed());
         }
+        let material = SessionMaterialId::from_identity(&identity);
         let target =
             crate::app::lifecycle::WipeTarget::resolve(root, identity).map_err(|_| failed())?;
+        let secret_store = Arc::clone(&self.secret_store);
         let vault = SecretStoreKeyVault {
             store: Arc::clone(&self.secret_store),
         };
         run_blocking(move || {
-            crate::app::lifecycle::wipe_account_store(&target, Some(&vault)).is_ok()
+            secret_store.delete(material.account()).is_ok()
+                && crate::app::lifecycle::wipe_account_store_durably(&target, &vault).is_ok()
         })
         .await
         .filter(|wiped| *wiped)
@@ -2171,15 +2833,22 @@ impl SharedCore {
         Ok(matches!(
             tokio::time::timeout(
                 std::time::Duration::from_secs(5),
-                client.matrix_auth().logout()
+                crate::app::auth::logout_sdk_client(&client)
             )
             .await,
-            Ok(Ok(_))
+            Ok(Ok(()))
         ))
     }
 
-    /// Remove account authentication even when its SDK store cannot restore.
-    /// The encrypted history/key are retained for a later password login.
+    /// The user's sign-out, local half: remove the account's authentication
+    /// even when its SDK store cannot restore.
+    ///
+    /// Revokes the persistence lease, stops sync, deletes the session
+    /// material from the vault (before Core closes, so the notification
+    /// extension, which checks the material first, cannot open the store
+    /// again), closes Core and drops the client. The Swift host then wipes
+    /// the store and its key with [`Self::reset_local_account_store`]; a
+    /// store left behind is wiped by the next sign-in.
     pub async fn forget_session(
         &self,
         user_id: String,
@@ -2203,10 +2872,14 @@ impl SharedCore {
                 ));
             }
         }
-        self.logout().await?;
-        self.delete_session_material(&identity)
-            .await
-            .map_err(|()| leftover_failed(LEFTOVER_FAILED_CODE, LEFTOVER_FAILED_DESCRIPTION))?;
+        let store = Arc::clone(&self.secret_store);
+        let material = SessionMaterialId::from_identity(&identity);
+        self.local_logout(session_policy::CredentialCleanup::InLogout, move || {
+            // A Keychain delete; deleting an absent entry succeeds.
+            block_in_place_if_worker(|| store.delete(material.account()))
+                .map_err(|_| leftover_failed(LEFTOVER_FAILED_CODE, LEFTOVER_FAILED_DESCRIPTION))
+        })
+        .await?;
         Ok(LeftoverAckDto {
             status: LeftoverAckStatusDto::Forgotten,
         })
@@ -2217,8 +2890,11 @@ impl SharedCore {
     /// Generation-fenced: it acts only while that generation is installed and
     /// its sync owner still reports the authentication rejection. It stops
     /// sync, revokes the persistence lease, closes Core and forgets the vault
-    /// session material, keeping the store key and encrypted history. It never
-    /// contacts the homeserver. Calling it again after retirement is a no-op.
+    /// session material. It never contacts the homeserver and never wipes:
+    /// the user did not ask to leave. The store stays for the next password
+    /// sign-in, which reuses it only when this records a soft logout and
+    /// otherwise wipes it for a new device. Calling it again after retirement
+    /// is a no-op.
     pub async fn retire_rejected_session(
         &self,
         session_generation: u64,
@@ -2228,24 +2904,22 @@ impl SharedCore {
             status: LeftoverAckStatusDto::Retired,
         };
         // Latch a rejection the live owner reports now, before any teardown.
-        if let Some(owner) = self.core.attached_sync_owner() {
-            self.note_authentication_rejection(owner.observe().failure_diagnostic_id);
-        }
+        self.note_attached_rejection();
         let latched = self
             .rejected_session
             .lock()
             .map_err(|_| failed())?
             .clone()
-            .filter(|(generation, _)| *generation == session_generation);
+            .filter(|latched| latched.generation == session_generation);
         let snapshot = self.core.session_snapshot().map_err(|_| failed())?;
-        let identity = match (&snapshot, latched) {
+        let latched = match (&snapshot, latched) {
             // A different live generation, or one that never reported the
             // rejection, is refused and left alone.
             (Some(snapshot), _) if snapshot.session_generation != session_generation => {
                 return Err(failed());
             }
             (Some(_), None) => return Err(failed()),
-            (_, Some((_, identity))) => identity,
+            (_, Some(latched)) => latched,
             // No live session and nothing latched for it: already retired.
             (None, None) => return Ok(retired()),
         };
@@ -2254,23 +2928,56 @@ impl SharedCore {
             self.logout().await?;
         }
         // Forgetting is idempotent, so a repeat call after a partial failure
-        // finishes the job. The store key and encrypted history stay.
-        self.delete_session_material(&identity)
+        // finishes the job.
+        self.delete_session_material(&latched.identity)
             .await
             .map_err(|()| failed())?;
+        // How the session ended decides the next sign-in. Best effort: a
+        // missing soft-logout record only costs a new device.
+        if let Some(paths) = latched
+            .store_root
+            .as_deref()
+            .and_then(|root| crate::app::store::StorePaths::derive(root, &latched.identity).ok())
+        {
+            let _ = match latched.soft_logout_device_id.as_deref() {
+                Some(device_id) => crate::app::lifecycle::record_soft_logout(&paths, device_id),
+                None => crate::app::lifecycle::clear_session_end_record(&paths),
+            };
+        }
         Ok(retired())
     }
 
     pub async fn logout(&self) -> Result<LeftoverAckDto, LeftoverCommandError> {
+        self.local_logout(session_policy::CredentialCleanup::HostOwned, || Ok(()))
+            .await?;
+        Ok(LeftoverAckDto {
+            status: LeftoverAckStatusDto::LoggedOut,
+        })
+    }
+}
+
+impl SharedCore {
+    /// Local teardown shared by [`Self::logout`] and [`Self::forget_session`].
+    /// `cleanup` (vault material) runs after sync stopped and before Core
+    /// closes, only for [`session_policy::CredentialCleanup::InLogout`].
+    async fn local_logout(
+        &self,
+        credential_cleanup: session_policy::CredentialCleanup,
+        cleanup: impl FnOnce() -> Result<(), LeftoverCommandError>,
+    ) -> Result<(), LeftoverCommandError> {
         // Serialize teardown with foreground resume and release every store
         // before dropping ownership. This operation performs no remote logout.
         let _lifecycle = self.sync_lifecycle.lock().await;
         let failed = || leftover_failed(LEFTOVER_FAILED_CODE, LEFTOVER_FAILED_DESCRIPTION);
         // iOS policy: revoke the persistence fence first (a refresh landing
         // while sync stops must not write credentials back), stop sync and
-        // pause the client, close Core, then retire the session and the shell
-        // slots. The Swift host owns forgetting credentials; the first failure
-        // stops teardown and leaves the session installed for a retry.
+        // pause the client, delete credentials when asked, close Core, then
+        // retire the session and the shell slots. The first failure stops
+        // teardown and leaves the session installed for a retry.
+        let policy = session_policy::LogoutPolicy {
+            credential_cleanup,
+            ..session_policy::LogoutPolicy::IOS
+        };
         self.lifecycle
             .logout_in_place(
                 |active| {
@@ -2283,7 +2990,7 @@ impl SharedCore {
                 |installed| async move {
                     let attached = installed.as_ref().is_some_and(|(_, _, attached)| *attached);
                     session_policy::run_local_logout(
-                        session_policy::LogoutPolicy::IOS,
+                        policy,
                         || {
                             if let Some((_, lease, _)) = &installed {
                                 lease.revoke();
@@ -2298,7 +3005,7 @@ impl SharedCore {
                             }
                             Ok(())
                         },
-                        || Ok(()),
+                        cleanup,
                         // The lifecycle owner retires the session after Core closed.
                         || {},
                         || async { self.core.close().await.map(|_| ()).map_err(|_| failed()) },
@@ -2308,11 +3015,12 @@ impl SharedCore {
                 |_retired| self.retire_session_slots(),
             )
             .await?;
-        Ok(LeftoverAckDto {
-            status: LeftoverAckStatusDto::LoggedOut,
-        })
+        Ok(())
     }
+}
 
+#[uniffi::export(async_runtime = "tokio")]
+impl SharedCore {
     pub async fn recover(
         &self,
         recovery_key: String,
@@ -2353,7 +3061,11 @@ impl SharedCore {
         if let Some(owner) = self.core.attached_sync_owner() {
             let observed = owner.observe();
             // Record the rejected generation before any teardown can drop the owner.
-            self.note_authentication_rejection(observed.failure_diagnostic_id);
+            self.note_authentication_rejection(
+                observed.failure_diagnostic_id,
+                observed.failure_diagnostic_id == Some(SYNC_AUTHENTICATION_FAILURE_DIAGNOSTIC_ID)
+                    && owner.rejection_is_soft_logout(),
+            );
             return sync_status_from_owner_snapshot(
                 observed,
                 self.core.attached_timeline_owner().is_some(),

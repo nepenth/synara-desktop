@@ -11,6 +11,12 @@ export type NativeSendAttachmentFile = {
   bytes: Uint8Array;
 };
 
+export type NativeSendVoiceInfo = {
+  durationMs?: number;
+  /** Normalized amplitudes in `0.0..=1.0`. */
+  waveform?: number[];
+};
+
 export type NativeSendAttachmentInput = {
   roomId: string;
   file: NativeSendAttachmentFile;
@@ -22,6 +28,8 @@ export type NativeSendAttachmentInput = {
   replyTo?: string;
   /** Thread root event id; forces EnforceThread::Threaded on the native owner. */
   threadRoot?: string;
+  /** When set, sends as an MSC3245 / MSC1767 voice message. */
+  voice?: NativeSendVoiceInfo;
 };
 
 export type NativeSendAttachmentResult = {
@@ -80,7 +88,7 @@ export async function sendAttachmentWithNativeOwner(
   }
 
   const stagedId = await stageAttachmentBytes(input.file.bytes, invoke);
-  const send = await invoke('matrix_send_attachment', {
+  const sendArgs: Record<string, unknown> = {
     roomId: input.roomId,
     filename: input.file.filename,
     mimeType: input.file.mimeType,
@@ -92,7 +100,13 @@ export async function sendAttachmentWithNativeOwner(
     mentionRoom: input.mentionRoom,
     replyTo: input.replyTo,
     threadRoot: input.threadRoot,
-  });
+  };
+  if (input.voice) {
+    sendArgs.isVoice = true;
+    sendArgs.voiceDurationMs = input.voice.durationMs;
+    sendArgs.voiceWaveform = input.voice.waveform;
+  }
+  const send = await invoke('matrix_send_attachment', sendArgs);
   if (!send.available) {
     throw new Error('Native Matrix attachment send is unavailable.');
   }

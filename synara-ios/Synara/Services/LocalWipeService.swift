@@ -1,7 +1,9 @@
 import Foundation
 
 protocol LocalWiping {
-    func logoutAndWipe() async throws
+    /// Signs out and deletes this account's local data and keys. Only a
+    /// confirmed Log Out dialog can supply `confirmation`.
+    func logoutAndWipe(_ confirmation: ConfirmedSignOut) async throws
 }
 
 enum LocalWipeError: LocalizedError, Equatable {
@@ -99,7 +101,7 @@ struct AppLocalWipeService: LocalWiping {
     var outgoingSends: OutgoingSendCoordinator? = nil
     var sessionReadiness: SignedInSessionReadinessServicing = ImmediateSignedInSessionReadiness()
 
-    func logoutAndWipe() async throws {
+    func logoutAndWipe(_ confirmation: ConfirmedSignOut) async throws {
         let activeSession = await MainActor.run { () -> AuthenticatedSession? in
             if case .signedIn(let signedInSession) = session.currentState {
                 return signedInSession
@@ -128,7 +130,9 @@ struct AppLocalWipeService: LocalWiping {
         push.completeRegistrationTeardown()
 
         await matrix.stop()
-        await matrix.resetLocalState(for: activeSession)
+        // Wipes this account's store and its key (D-LOGOUT-WIPE) once Core
+        // dropped the client, whether or not the server answered `/logout`.
+        await matrix.deleteAccountLocalData(for: activeSession, confirmation: confirmation)
         // Core owners are gone; the startup gate must forget this identity or a
         // same-device re-login is considered already prepared and never restarts
         // the Matrix client.
@@ -148,7 +152,8 @@ final class MockLocalWipeService: LocalWiping {
     private(set) var wipeCallCount = 0
     var error: Error?
 
-    func logoutAndWipe() async throws {
+    func logoutAndWipe(_ confirmation: ConfirmedSignOut) async throws {
+        _ = confirmation
         wipeCallCount += 1
         if let error {
             throw error

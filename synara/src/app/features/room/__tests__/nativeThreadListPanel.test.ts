@@ -31,7 +31,8 @@ test('thread list panel paginates without claiming completeness', () => {
 });
 
 test('room header and side panel expose a threads surface', () => {
-  assert.match(header, /aria-label="Threads"/);
+  assert.match(header, /id: 'threads',\s*name: 'Threads',\s*label: 'Threads'/);
+  assert.match(header, /aria-label=\{tool\.label\}/);
   assert.match(header, /Icons\.Thread/);
   assert.match(header, /onToggleSidePanel\('threads'\)/);
   assert.match(sidePanel, /'notes' \| 'pins' \| 'search' \| 'threads'/);

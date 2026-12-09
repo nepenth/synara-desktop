@@ -12,7 +12,7 @@ use matrix_sdk::Client;
 
 use super::{SessionFault, SessionLocator, SessionPersistenceLease};
 use crate::app::lifecycle::{
-    load_session_material, matrix_session_from_host_secrets, persist_session_after_login,
+    load_session_material, persist_session_after_login, session_tokens_from_material,
     LifecycleError, SessionMaterialVault,
 };
 use crate::app::store::AccountIdentity;
@@ -123,12 +123,14 @@ where
                         .ok_or(SessionRotationCallbackError(
                             diagnostics.reload_material_missing,
                         ))?;
-                    let secrets = material.decode_host_secrets().map_err(|_| {
-                        SessionRotationCallbackError(diagnostics.reload_decode_failed)
-                    })?;
-                    let session = matrix_session_from_host_secrets(&reload_identity, &secrets)
-                        .map_err(|_| SessionRotationCallbackError(diagnostics.reload_invalid))?;
-                    Ok(session.tokens)
+                    let tokens = session_tokens_from_material(&reload_identity, &material)
+                        .map_err(|err| match err {
+                            LifecycleError::InvalidTarget { .. } => {
+                                SessionRotationCallbackError(diagnostics.reload_invalid)
+                            }
+                            _ => SessionRotationCallbackError(diagnostics.reload_decode_failed),
+                        })?;
+                    Ok(tokens)
                 })
             }),
             Box::new(move |client| {

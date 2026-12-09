@@ -66,7 +66,7 @@ test('the bar: four places, icons with tooltips, labels once the column is wide'
   await expect(barItem(page, 'home')).toHaveAttribute('aria-current', 'page');
   await expect(barItem(page, 'home')).toHaveAccessibleName('Home');
   await expect(barItem(page, 'activity')).toHaveAccessibleName('Activity');
-  // The avatar opens Settings itself (a dialog), not a menu.
+  // The avatar opens the account menu.
   await expect(barItem(page, 'account')).toHaveAttribute('aria-haspopup', 'dialog');
   // One pending approval from Core: a red count, and the name says so.
   await expect(barItem(page, 'approvals')).toHaveAccessibleName(/^Approvals · 1 pending/);
@@ -93,12 +93,26 @@ test('the bar: four places, icons with tooltips, labels once the column is wide'
   await expect(bar(page)).toContainText('Home');
   await expect(bar(page)).toContainText('Activity');
   await expect(bar(page)).toContainText('Approvals');
-  await expect(bar(page)).toContainText('Settings');
+  await expect(bar(page)).toContainText('Account');
 
   // The bar sits at the bottom of the list column, below the scrolling list.
   const paneBox = (await pane(page).boundingBox())!;
   const barBox = (await bar(page).boundingBox())!;
   expect(Math.round(barBox.y + barBox.height)).toBe(Math.round(paneBox.y + paneBox.height));
+});
+
+test('the bar items are centred in the 64px bar', async ({ page }) => {
+  await open(page);
+  const barBox = (await bar(page).boundingBox())!;
+  expect(Math.round(barBox.height)).toBe(64);
+  for (const id of ['home', 'activity', 'approvals', 'account']) {
+    const box = (await barItem(page, id).boundingBox())!;
+    expect(Math.round(box.height)).toBe(44);
+    // Equal space above and beneath (the top edge includes the 1px border).
+    const above = box.y - barBox.y;
+    const beneath = barBox.y + barBox.height - (box.y + box.height);
+    expect(Math.abs(above - beneath)).toBeLessThanOrEqual(1);
+  }
 });
 
 test('the bar navigates: Approvals keeps the Home list, Home returns', async ({ page }) => {
@@ -129,22 +143,27 @@ test('Home: badge, right-click and Shift+F10 open "Mark as read"', async ({ page
   await expect(page.locator('body')).toHaveAttribute('data-read-rooms', /!room-00:example\.test/);
 });
 
-test('the Settings avatar toggles Settings, with no menu', async ({ page }) => {
+test('the account avatar opens its menu, and Settings from it', async ({ page }) => {
   await open(page);
   // No cross-signing to offer in the fixture: no warning, and the plain name.
   const avatar = barItem(page, 'account');
-  await expect(avatar).toHaveAccessibleName('Settings');
-  await expect(avatar).toHaveAttribute(
-    'aria-keyshortcuts',
-    (await isMac(page)) ? 'Control+4' : 'Alt+4'
-  );
+  await expect(avatar).toHaveAccessibleName('Account');
+  await expect(avatar).toHaveAttribute('aria-keyshortcuts', 'Shift+F10');
   await expect(avatar).toHaveAttribute('aria-expanded', 'false');
-  // This fixture has no Settings dialog mounted, so the press only toggles
-  // the open state; e2e/settings-entry.spec.ts covers the dialog itself.
   await avatar.click();
+  const menu = page.getByRole('dialog', { name: 'Account' });
+  await expect(menu).toBeVisible();
   await expect(avatar).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('menu')).toHaveCount(0);
+  // Settings carries the Settings shortcut; Log out stays inside Settings.
+  await expect(menu.getByRole('button', { name: 'Settings' })).toContainText(
+    (await isMac(page)) ? '⌃4' : 'Alt+4'
+  );
   await expect(page.getByRole('button', { name: 'Log out', exact: true })).toHaveCount(0);
+  // This fixture has no Settings dialog mounted, so choosing Settings only
+  // toggles the open state; e2e/settings-entry.spec.ts covers the dialog.
+  await menu.getByRole('button', { name: 'Settings' }).click();
+  await expect(menu).toHaveCount(0);
+  await expect(avatar).toHaveAttribute('aria-expanded', 'true');
   await avatar.click();
   await expect(avatar).toHaveAttribute('aria-expanded', 'false');
 });

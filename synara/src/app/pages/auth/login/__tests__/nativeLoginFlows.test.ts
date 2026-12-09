@@ -6,6 +6,7 @@ import {
   discoverLoginFlows,
   getPasswordFlow,
   NativeLoginFlowsError,
+  resolveHomeserverNative,
   type NativeLoginFlowsInvoke,
 } from '../nativeLoginFlows';
 
@@ -73,9 +74,31 @@ test('V-AUTH.3: login flows have no live matrix-js-sdk client', () => {
 
   const libRs = readFileSync(path.join(repoRoot, 'src-tauri/src/lib.rs'), 'utf8');
   assert.match(libRs, /matrix_login_flows/);
+  assert.match(libRs, /matrix_resolve_homeserver/);
 
   assert.equal(
     existsSync(path.join(packageRoot, 'src/app/pages/auth/login/nativeLoginFlows.ts')),
     true
   );
+});
+
+test('resolveHomeserverNative invokes matrix_resolve_homeserver with serverNameOrUrl', async () => {
+  const calls: Array<{ command: string; args?: Record<string, unknown> }> = [];
+  const invoke: NativeLoginFlowsInvoke = async (command, args) => {
+    calls.push({ command, args });
+    return {
+      available: true,
+      value: {
+        homeserverUrl: 'https://matrix.example.org',
+        specVersions: ['v1.11', 'v1.12'],
+        loginFlows: { flows: [{ kind: 'password', matrixType: 'm.login.password' }] },
+        nativeSlidingSync: true,
+      },
+    };
+  };
+  const result = await resolveHomeserverNative('example.org', invoke);
+  assert.equal(calls[0]?.command, 'matrix_resolve_homeserver');
+  assert.equal(calls[0]?.args?.serverNameOrUrl, 'example.org');
+  assert.equal(result.homeserverUrl, 'https://matrix.example.org');
+  assert.deepEqual(result.specVersions, ['v1.11', 'v1.12']);
 });

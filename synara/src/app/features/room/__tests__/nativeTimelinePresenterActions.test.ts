@@ -490,17 +490,17 @@ test('native timeline message rows sit on chat chrome and highlight on hover', (
 
 test('message surface stays readable against OnContainer in light and dark', () => {
   const lightChat = '#FFFFFF';
-  const lightPanel = '#F2F3F5';
-  const lightHover = '#E8EAED';
-  const lightOn = '#060607';
-  const darkChat = '#313338';
-  const darkPanel = '#383A40';
-  const darkHover = '#404249';
-  const darkOn = '#F2F3F5';
+  const lightPanel = '#F1F4F9';
+  const lightHover = '#F5F7FB';
+  const lightOn = '#0B1220';
+  const darkChat = '#12161F';
+  const darkPanel = '#161B26';
+  const darkHover = '#1A202D';
+  const darkOn = '#F2F5FA';
   const colors = readFileSync('src/colors.css.ts', 'utf8');
 
-  assert.match(colors, /ContainerHover: '#F2F3F5'/);
-  assert.match(colors, /ContainerHover: '#383A40'/);
+  assert.match(colors, /ContainerHover: '#F5F7FB'/);
+  assert.match(colors, /ContainerHover: '#1A202D'/);
   assert.ok(relativeLuminance(lightPanel) < relativeLuminance(lightChat));
   assert.ok(relativeLuminance(darkPanel) > relativeLuminance(darkChat));
   assert.ok(contrastRatio(lightOn, lightPanel) >= 7);

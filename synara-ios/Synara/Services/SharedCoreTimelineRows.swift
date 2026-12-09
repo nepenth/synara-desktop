@@ -83,7 +83,10 @@ enum SharedCoreTimelineRows {
             mediaHandleId: row.mediaHandleId,
             mediaMimeType: row.mediaMimeType,
             mediaFilename: row.mediaFilename,
-            mediaCaption: row.mediaCaption
+            mediaCaption: row.mediaCaption,
+            mediaDurationMs: row.mediaDurationMs,
+            mediaIsVoice: row.mediaIsVoice,
+            mediaWaveform: row.mediaWaveform
         ) else {
             return nil
         }
@@ -165,7 +168,10 @@ enum SharedCoreTimelineRows {
         mediaHandleId: String? = nil,
         mediaMimeType: String? = nil,
         mediaFilename: String? = nil,
-        mediaCaption: String? = nil
+        mediaCaption: String? = nil,
+        mediaDurationMs: UInt64? = nil,
+        mediaIsVoice: Bool? = nil,
+        mediaWaveform: [UInt16]? = nil
     ) -> TimelineItem.Kind? {
         if let agentCard = SynaraAgentCardPayloadParser.parse(payloadJSON: agentCardJSON) {
             return .agentCard(agentCard)
@@ -177,7 +183,10 @@ enum SharedCoreTimelineRows {
             mediaMimeType: mediaMimeType,
             mediaFilename: mediaFilename,
             mediaCaption: mediaCaption,
-            formattedCaption: formattedBody
+            formattedCaption: formattedBody,
+            mediaDurationMs: mediaDurationMs,
+            mediaIsVoice: mediaIsVoice,
+            mediaWaveform: mediaWaveform
         ) {
             return .mediaPlaceholder(media)
         }
@@ -317,7 +326,10 @@ enum SharedCoreTimelineRows {
         mediaMimeType: String?,
         mediaFilename: String?,
         mediaCaption: String?,
-        formattedCaption: String?
+        formattedCaption: String?,
+        mediaDurationMs: UInt64? = nil,
+        mediaIsVoice: Bool? = nil,
+        mediaWaveform: [UInt16]? = nil
     ) -> MediaResource? {
         guard let handle = mediaHandleId?.trimmingCharacters(in: .whitespacesAndNewlines),
               handle.isEmpty == false,
@@ -334,7 +346,10 @@ enum SharedCoreTimelineRows {
             authenticatedURL: url,
             requiresAuthentication: true,
             isEncrypted: false,
-            mimeType: mediaMimeType
+            mimeType: mediaMimeType,
+            durationMilliseconds: mediaDurationMs,
+            isVoiceMessage: mediaIsVoice ?? false,
+            waveform: mediaWaveform
         )
     }
 }

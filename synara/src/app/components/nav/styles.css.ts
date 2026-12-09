@@ -1,6 +1,7 @@
 import { ComplexStyleRule, createVar, style } from '@vanilla-extract/css';
 import { RecipeVariants, recipe } from '@vanilla-extract/recipes';
 import { ContainerColor, DefaultReset, Disabled, RadiiVariant, color, config, toRem } from 'folds';
+import { wellShadow } from '../../styles/Depth.css';
 
 export const NavCategory = style([
   DefaultReset,
@@ -340,8 +341,8 @@ export const NavSmallIcon = style({
 });
 
 /**
- * The pane's one search entry: a 32px field-shaped button under the header
- * that opens message search for this pane (Slack's search bar).
+ * The pane's one search entry: a 32px recessed well under the header
+ * that opens message search / quick jump.
  */
 export const NavSearchField = style([
   DefaultReset,
@@ -351,21 +352,23 @@ export const NavSearchField = style([
     gap: config.space.S200,
     width: '100%',
     height: toRem(32),
-    padding: `0 ${config.space.S300}`,
-    border: `${config.borderWidth.B300} solid ${color.Surface.ContainerLine}`,
-    borderRadius: config.radii.R400,
-    backgroundColor: color.Background.Container,
+    padding: `0 ${config.space.S200} 0 ${config.space.S300}`,
+    border: `${config.borderWidth.B300} solid var(--synara-well-border, ${color.Surface.ContainerLine})`,
+    borderRadius: toRem(7),
+    backgroundColor: `var(--synara-well-background, ${color.Background.Container})`,
+    boxShadow: wellShadow,
     color: 'var(--synara-content-tertiary)',
     fontSize: toRem(13),
     lineHeight: toRem(18),
     fontWeight: config.fontWeight.W500,
     cursor: 'pointer',
     textAlign: 'left',
-    transition: 'background-color 140ms ease-out, border-color 140ms ease-out',
+    transition:
+      'background-color 110ms ease-out, border-color 110ms ease-out, color 110ms ease-out',
     selectors: {
       '&:hover, &:focus-visible': {
         backgroundColor: color.Background.ContainerHover,
-        borderColor: color.Surface.ContainerLine,
+        borderColor: 'var(--synara-card-border, var(--synara-well-border))',
         color: 'var(--synara-content-secondary)',
       },
       '&:focus-visible': {
@@ -381,6 +384,10 @@ export const NavSearchField = style([
       '(prefers-reduced-motion: reduce)': {
         transition: 'none',
       },
+      '(prefers-contrast: more)': {
+        boxShadow: 'none',
+        borderColor: 'var(--synara-depth-contrast-strong-edge)',
+      },
     },
   },
 ]);
@@ -390,12 +397,16 @@ export const NavSearchFieldRow = style({
   flexShrink: 0,
 });
 
-/** The ⌘K hint at the field's end, tertiary like the placeholder. */
+/** The ⌘K hint at the field's end: quiet hairline keycap. */
 export const NavSearchFieldShortcut = style({
   flexShrink: 0,
-  fontFamily: 'inherit',
+  fontFamily: 'var(--font-mono)',
   fontSize: toRem(11),
   lineHeight: toRem(16),
+  padding: `0 ${toRem(5)}`,
+  borderRadius: toRem(4),
+  backgroundColor: 'color-mix(in srgb, currentColor 7%, transparent)',
+  border: `${config.borderWidth.B300} solid var(--synara-well-border, ${color.Surface.ContainerLine})`,
   color: 'var(--synara-content-tertiary)',
 });
 

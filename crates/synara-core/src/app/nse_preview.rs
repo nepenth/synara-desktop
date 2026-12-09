@@ -5,6 +5,7 @@
 //! before its async future completes (including error and timeout paths).
 
 use std::path::{Component, Path};
+use std::sync::Arc;
 use std::time::Duration;
 
 use matrix_sdk::ruma::{
@@ -21,7 +22,8 @@ use crate::app::client_builder::{
     ClientProduct, StoreFootprint, TimeoutPolicy,
 };
 use crate::app::lifecycle::{
-    restore_session_onto_client_with_room_load_settings, SessionMaterial, SessionMaterialId,
+    restore_session_onto_client_with_room_load_settings, session_material_from_auth_session,
+    session_tokens_from_material, SessionMaterial, SessionMaterialId,
 };
 use crate::app::store::{AccountIdentity, StoreKeyId, StoreKeyMaterial, STORE_KEY_LEN};
 
@@ -32,7 +34,30 @@ const STORE_LOCK_HOLDER: &str = "synara-nse-parent";
 
 pub trait NseSecretReader: Send + Sync {
     fn get(&self, key: &str) -> Result<Option<Vec<u8>>, NsePreviewError>;
+
+    /// Persist a rotated OAuth 2.0 session envelope back to the shared Keychain
+    /// under `matrix-session:*` while holding the cross-process refresh lock.
+    ///
+    /// Legacy password sessions keep `handle_refresh_tokens = false` and never
+    /// call this method.
+    fn save_rotated_session(&self, _key: &str, _value: &[u8]) -> Result<(), NsePreviewError> {
+        Err(NsePreviewError::failed(
+            "p4-s3b-restore-failed",
+            "The notification secret store is read-only.",
+        ))
+    }
 }
+
+#[derive(Debug)]
+struct NseSessionCallbackError(&'static str);
+
+impl std::fmt::Display for NseSessionCallbackError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(self.0)
+    }
+}
+
+impl std::error::Error for NseSessionCallbackError {}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NseEventPreview {
@@ -94,6 +119,40 @@ pub async fn resolve_event_preview(
     tokio::time::timeout(RESOLUTION_TIMEOUT, async {
         resolve_event_preview_unbounded(
             secrets,
+            None,
+            user_id,
+            homeserver_url,
+            store_root,
+            room_id,
+            event_id,
+            app_version,
+        )
+        .await
+    })
+    .await
+    .map_err(|_| {
+        failed(
+            "p4-s11-nse-resolution-timeout",
+            "The notification resolution timed out.",
+        )
+    })?
+}
+
+/// Resolve a notification preview with an `Arc`-backed secret store so OAuth
+/// 2.0 sessions can coordinate cross-process refresh token rotation safely.
+pub async fn resolve_event_preview_shared(
+    secrets: Arc<dyn NseSecretReader>,
+    user_id: &str,
+    homeserver_url: &str,
+    store_root: &str,
+    room_id: &str,
+    event_id: &str,
+    app_version: &str,
+) -> Result<NseEventPreview, NsePreviewError> {
+    tokio::time::timeout(RESOLUTION_TIMEOUT, async {
+        resolve_event_preview_unbounded(
+            secrets.as_ref(),
+            Some(Arc::clone(&secrets)),
             user_id,
             homeserver_url,
             store_root,
@@ -113,13 +172,18 @@ pub async fn resolve_event_preview(
 }
 
 /// The extension's client: short timeouts, its own store-lock holder, no
-/// search index, no refresh, the smallest SQLite pools and caches, and
+/// search index, the smallest SQLite pools and caches, and
 /// `Synara-iOS-NSE/<app version>` as its User-Agent.
+///
+/// Legacy password sessions keep `handle_refresh_tokens = false`; OAuth 2.0
+/// sessions enable refresh under `enable_cross_process_refresh_lock` when the
+/// shared vault supports persisting rotated session envelopes.
 fn extension_client_config(
     root: &Path,
     identity: &AccountIdentity,
     store_key: StoreKeyMaterial,
     app_version: &str,
+    handle_refresh_tokens: bool,
 ) -> Result<ClientBuildConfig, ClientBuilderError> {
     let mut config = ClientBuildConfig::product_default(root, identity.clone(), Some(store_key))?
         .with_timeouts(TimeoutPolicy {
@@ -133,16 +197,14 @@ fn extension_client_config(
         ))?
         .with_indexed_message_search(false)
         .with_store_footprint(StoreFootprint::Extension);
-    // The extension's vault is read-only, so a refresh here would consume the
-    // app's refresh token without saving its replacement. iOS password
-    // sign-in therefore requests no refresh token; an expired token from an
-    // older session surfaces as `p4-s11-nse-session-rejected`.
-    config.handle_refresh_tokens = false;
+    config.handle_refresh_tokens = handle_refresh_tokens;
     Ok(config)
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn resolve_event_preview_unbounded(
     secrets: &dyn NseSecretReader,
+    shared_secrets: Option<Arc<dyn NseSecretReader>>,
     user_id: &str,
     homeserver_url: &str,
     store_root: &str,
@@ -198,20 +260,58 @@ async fn resolve_event_preview_unbounded(
     store_key_bytes.fill(0);
     let store_key = StoreKeyMaterial::from_bytes(key_array);
 
-    let config =
-        extension_client_config(root, &identity, store_key, app_version).map_err(|_| {
-            failed(
-                "p4-s3b-restore-failed",
-                "The notification store is unavailable.",
-            )
-        })?;
+    let is_oauth_refresh_enabled =
+        session.public_meta().is_ok_and(|meta| meta.is_oauth()) && shared_secrets.is_some();
+    let config = extension_client_config(
+        root,
+        &identity,
+        store_key,
+        app_version,
+        is_oauth_refresh_enabled,
+    )
+    .map_err(|_| {
+        failed(
+            "p4-s3b-restore-failed",
+            "The notification store is unavailable.",
+        )
+    })?;
 
+    // The extension only reads an existing store. Opening one builds its
+    // directory tree, so after a sign-out wipe (or while one is pending) it
+    // would re-create the store the user removed. Check right before the
+    // build creates the store's folders, after the secrets were read, so a
+    // sign-out that landed during the read is seen and a cancelled request
+    // still reports the cancellation. A sign-out landing
+    // in the remaining window can still leave a re-created folder: its key
+    // is deleted by then, so the next sign-in sees "store exists, key gone",
+    // which is a leftover it wipes, and restore has no session material.
+    if !account_store_is_open_for_extension(root, &identity) {
+        return Err(failed(
+            "p4-s3b-material-missing",
+            "The notification session is unavailable.",
+        ));
+    }
     let client = build_unauthenticated_client(&config).await.map_err(|_| {
         failed(
             "p4-s3b-restore-failed",
             "The notification store is unavailable.",
         )
     })?;
+    if is_oauth_refresh_enabled {
+        if let Some(vault) = shared_secrets {
+            install_nse_oauth_refresh_callbacks(&client, root, &identity, &session_id, vault)?;
+            client
+                .oauth()
+                .enable_cross_process_refresh_lock(STORE_LOCK_HOLDER.to_owned())
+                .await
+                .map_err(|_| {
+                    failed(
+                        "p4-s3b-restore-failed",
+                        "The notification session lock could not be enabled.",
+                    )
+                })?;
+        }
+    }
     restore_session_onto_client_with_room_load_settings(
         &client,
         &identity,
@@ -263,6 +363,66 @@ async fn resolve_event_preview_unbounded(
     drop(notification_client);
     drop(client);
     Ok(preview)
+}
+
+fn install_nse_oauth_refresh_callbacks(
+    client: &matrix_sdk::Client,
+    root: &Path,
+    identity: &AccountIdentity,
+    session_id: &SessionMaterialId,
+    vault: Arc<dyn NseSecretReader>,
+) -> Result<(), NsePreviewError> {
+    let reload_vault = Arc::clone(&vault);
+    let reload_account = session_id.account().to_owned();
+    let reload_identity = identity.clone();
+
+    let save_root = root.to_path_buf();
+    let save_account = session_id.account().to_owned();
+    let save_identity = identity.clone();
+
+    client
+        .set_session_callbacks(
+            Box::new(move |_| {
+                let blob = reload_vault
+                    .get(&reload_account)
+                    .map_err(|_| NseSessionCallbackError("oauth-reload-read-failed"))?
+                    .ok_or(NseSessionCallbackError("oauth-reload-material-missing"))?;
+                let material = SessionMaterial::from_sealed_blob(blob);
+                let tokens = session_tokens_from_material(&reload_identity, &material)
+                    .map_err(|_| NseSessionCallbackError("oauth-reload-decode-failed"))?;
+                Ok(tokens)
+            }),
+            Box::new(move |client| {
+                // Never write credentials back after a sign-out wipe has begun.
+                if !account_store_is_open_for_extension(&save_root, &save_identity) {
+                    return Err(Box::new(NseSessionCallbackError("oauth-save-store-closed")));
+                }
+                let session = client
+                    .session()
+                    .ok_or(NseSessionCallbackError("oauth-save-no-session"))?;
+                let material = session_material_from_auth_session(&save_identity, &session)
+                    .map_err(|_| NseSessionCallbackError("oauth-save-encode-failed"))?;
+                vault
+                    .save_rotated_session(&save_account, material.as_bytes())
+                    .map_err(|_| NseSessionCallbackError("oauth-save-write-failed"))?;
+                Ok(())
+            }),
+        )
+        .map_err(|_| {
+            failed(
+                "p4-s3b-restore-failed",
+                "The notification session callbacks could not be installed.",
+            )
+        })
+}
+
+/// The account's store exists and no sign-out wipe of it is pending.
+fn account_store_is_open_for_extension(root: &Path, identity: &AccountIdentity) -> bool {
+    let Ok(target) = crate::app::lifecycle::WipeTarget::resolve(root, identity.clone()) else {
+        return false;
+    };
+    matches!(crate::app::lifecycle::has_pending_wipe(&target), Ok(false))
+        && std::fs::symlink_metadata(target.account_root()).is_ok_and(|meta| meta.is_dir())
 }
 
 fn valid_store_root(value: &str) -> Result<&Path, NsePreviewError> {
@@ -519,27 +679,125 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn missing_session_reads_only_the_derived_session_key_and_fails_closed() {
-        let reader = RecordingReader::default();
-        let error = resolve_event_preview(
-            &reader,
+    fn extension_store_root(tag: &str) -> std::path::PathBuf {
+        std::env::temp_dir().join(format!(
+            "synara-nse-{tag}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ))
+    }
+
+    fn alice() -> AccountIdentity {
+        AccountIdentity::new("@alice:example.org", "https://matrix.example.org").unwrap()
+    }
+
+    async fn resolve_in(root: &Path, reader: &RecordingReader) -> NsePreviewError {
+        resolve_event_preview(
+            reader,
             "@alice:example.org",
             "https://matrix.example.org",
-            "/tmp/synara-nse-test-store",
+            root.to_str().unwrap(),
             "!room:example.org",
             "$event:example.org",
             "2.2.6",
         )
         .await
-        .expect_err("missing session must fail closed");
+        .expect_err("must fail closed")
+    }
+
+    #[tokio::test]
+    async fn missing_session_reads_only_the_derived_session_key_and_fails_closed() {
+        let root = extension_store_root("missing-session");
+        crate::app::store::StorePaths::derive(&root, &alice())
+            .unwrap()
+            .ensure_dirs()
+            .unwrap();
+        let reader = RecordingReader::default();
+        let error = resolve_in(&root, &reader).await;
 
         assert_eq!(error.code(), "p4-s3b-material-missing");
-        let keys = reader.keys.lock().expect("keys");
+        let keys = reader.keys.lock().expect("keys").clone();
         assert_eq!(keys.len(), 1);
         assert!(keys[0].starts_with("matrix-session:"));
         assert!(!error.to_string().contains("@alice"));
         assert!(!error.to_string().contains("matrix.example.org"));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// After a sign-out wipe, or while one is pending, the extension must
+    /// not open (and so re-create) the account's store, even with secrets
+    /// it read before the wipe.
+    #[tokio::test]
+    async fn a_wiped_or_pending_wipe_store_is_never_opened_or_recreated() {
+        struct PreWipeReader {
+            session_key: String,
+            session_blob: Vec<u8>,
+            store_key: String,
+            store_key_bytes: Vec<u8>,
+        }
+
+        impl NseSecretReader for PreWipeReader {
+            fn get(&self, key: &str) -> Result<Option<Vec<u8>>, NsePreviewError> {
+                if key == self.session_key {
+                    Ok(Some(self.session_blob.clone()))
+                } else if key == self.store_key {
+                    Ok(Some(self.store_key_bytes.clone()))
+                } else {
+                    Ok(None)
+                }
+            }
+        }
+
+        let root = extension_store_root("wiped");
+        let identity = alice();
+        let session =
+            SessionMaterial::from_matrix_tokens(&identity, "DEV1", "syt_token", None).unwrap();
+        let reader = PreWipeReader {
+            session_key: SessionMaterialId::from_identity(&identity)
+                .account()
+                .to_owned(),
+            session_blob: session.as_bytes().to_vec(),
+            store_key: StoreKeyId::from_identity(&identity).account().to_owned(),
+            store_key_bytes: vec![7_u8; STORE_KEY_LEN],
+        };
+        let paths = crate::app::store::StorePaths::derive(&root, &identity).unwrap();
+        let wiped_error = resolve_event_preview(
+            &reader,
+            "@alice:example.org",
+            "https://matrix.example.org",
+            root.to_str().unwrap(),
+            "!room:example.org",
+            "$event:example.org",
+            "2.2.6",
+        )
+        .await
+        .expect_err("must fail closed after wipe");
+        assert_eq!(wiped_error.code(), "p4-s3b-material-missing");
+        assert!(!paths.account_root().exists(), "no store was created");
+
+        paths.ensure_dirs().unwrap();
+        let target = crate::app::lifecycle::WipeTarget::resolve(&root, identity).unwrap();
+        crate::app::lifecycle::mark_wipe_pending(&target).unwrap();
+        let pending_error = resolve_event_preview(
+            &reader,
+            "@alice:example.org",
+            "https://matrix.example.org",
+            root.to_str().unwrap(),
+            "!room:example.org",
+            "$event:example.org",
+            "2.2.6",
+        )
+        .await
+        .expect_err("must fail closed while wipe is pending");
+        assert_eq!(pending_error.code(), "p4-s3b-material-missing");
+        assert!(
+            !paths.state_dir().join("matrix-sdk-state.sqlite3").exists(),
+            "store database was not opened"
+        );
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]
@@ -551,6 +809,7 @@ mod tests {
             &identity,
             StoreKeyMaterial::from_bytes([7; STORE_KEY_LEN]),
             "2.2.6",
+            false,
         )
         .expect("extension config");
         assert_eq!(config.store_footprint(), StoreFootprint::Extension);
@@ -561,6 +820,20 @@ mod tests {
         assert!(!config.handle_refresh_tokens);
         assert!(!config.indexed_message_search());
         assert_eq!(config.cross_process_store_lock_holder(), STORE_LOCK_HOLDER);
+
+        let oauth_config = extension_client_config(
+            Path::new("/tmp/synara-nse-config-test"),
+            &identity,
+            StoreKeyMaterial::from_bytes([7; STORE_KEY_LEN]),
+            "2.2.6",
+            true,
+        )
+        .expect("oauth extension config");
+        assert!(oauth_config.handle_refresh_tokens);
+        assert_eq!(
+            oauth_config.cross_process_store_lock_holder(),
+            STORE_LOCK_HOLDER
+        );
     }
 
     #[tokio::test]

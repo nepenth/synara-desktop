@@ -7,8 +7,10 @@ import UserNotifications
 
 /// Log Out confirmation copy, including the last-device warning.
 enum SignOutCopy {
+    /// Logging out wipes this account's store and its key from this device
+    /// (D-LOGOUT-WIPE), so the copy must not promise that anything stays.
     static let standardMessage =
-        String(localized: "This clears local sign-in data and cached rooms. Synara also attempts to revoke this session and remove its push registration; remote cleanup requires a connection.")
+        String(localized: "Logging out deletes this account's message keys and other local data from this device. Your encrypted messages come back after you log in again only if key backup or recovery is set up. Synara also tries to end this session on the server and remove its push registration, which needs a connection.")
     static let lastDeviceWarning =
         String(localized: "This is your last signed-in device. Save your recovery key before logging out, or you will lose access to your encrypted messages.")
 
@@ -58,16 +60,31 @@ final class SignOutConfirmationModel: ObservableObject {
         request(known: store.status, refresh: { await store.refresh() })
     }
 
-    func confirm(_ signOut: () -> Void) {
+    func confirm(_ signOut: (ConfirmedSignOut) -> Void) {
         isPresented = false
-        signOut()
+        signOut(ConfirmedSignOut())
     }
+}
+
+/// Proof that the user confirmed Log Out in the confirmation dialog.
+///
+/// Logging out deletes this account's message keys and local data from the
+/// device (D-LOGOUT-WIPE), so `LocalWiping.logoutAndWipe` takes one. In the
+/// app only `SignOutConfirmationModel.confirm` creates it: no error screen,
+/// banner or retry can sign out (and wipe) without the dialog.
+struct ConfirmedSignOut: Equatable {
+    fileprivate init() {}
+
+    #if DEBUG
+    /// Tests only: stands in for a confirmed dialog.
+    static let forTesting = ConfirmedSignOut()
+    #endif
 }
 
 private struct SignOutConfirmationDialog: ViewModifier {
     @ObservedObject var model: SignOutConfirmationModel
     let confirmIdentifier: String
-    let onConfirm: () -> Void
+    let onConfirm: (ConfirmedSignOut) -> Void
 
     func body(content: Content) -> some View {
         content.confirmationDialog(
@@ -91,7 +108,7 @@ extension View {
     func signOutConfirmation(
         _ model: SignOutConfirmationModel,
         confirmIdentifier: String,
-        onConfirm: @escaping () -> Void
+        onConfirm: @escaping (ConfirmedSignOut) -> Void
     ) -> some View {
         modifier(SignOutConfirmationDialog(model: model, confirmIdentifier: confirmIdentifier, onConfirm: onConfirm))
     }
@@ -254,7 +271,7 @@ struct SettingsView: View {
                 .accessibilityIdentifier("LogoutButton")
                 .accessibilityHint("Requires confirmation and clears local session data from this device")
                 .signOutConfirmation(logoutConfirmation, confirmIdentifier: "ConfirmLogoutButton") {
-                    logout()
+                    logout($0)
                 }
             }
 
@@ -267,7 +284,7 @@ struct SettingsView: View {
             }
     }
 
-    private func logout() {
+    private func logout(_ confirmation: ConfirmedSignOut) {
         state = .loading
         logoutAttempt += 1
         let attempt = logoutAttempt
@@ -278,7 +295,7 @@ struct SettingsView: View {
             work = inFlightLogout
         } else {
             let wipe = environment.wipe
-            work = Task { try await wipe.logoutAndWipe() }
+            work = Task { try await wipe.logoutAndWipe(confirmation) }
             inFlightLogout = work
             // Forget the task once it settles, even after a timeout, so a later
             // tap starts a fresh attempt instead of rereading a stale failure.
@@ -342,6 +359,7 @@ private struct AccountSettingsView: View {
     @State private var emailPassword = ""
     @State private var needsEmailPassword = false
     @State private var emailMessage: String?
+    @State private var accountManagementURL: URL?
 
     var body: some View {
         Form {
@@ -365,6 +383,12 @@ private struct AccountSettingsView: View {
                     )
                 )
                 .accessibilityIdentifier("SettingsAccountHomeserver")
+                if let accountManagementURL {
+                    Link(destination: accountManagementURL) {
+                        Label("Manage account in browser", systemImage: "arrow.up.right.square")
+                    }
+                    .accessibilityIdentifier("SettingsAccountManageInBrowser")
+                }
             }
 
             Section {
@@ -455,7 +479,7 @@ private struct AccountSettingsView: View {
                 Picker("Status", selection: $presenceDraft) {
                     Text("Online").tag("online")
                     Text("Away").tag("unavailable")
-                    Text("Offline").tag("offline")
+                    Text("Appear offline").tag("offline")
                 }
                 .disabled(isSettingPresence)
                 .accessibilityIdentifier("SettingsPresenceStatus")
@@ -507,7 +531,9 @@ private struct AccountSettingsView: View {
             let status = await environment.matrix.userStatus(userID: session.userID)
             let loadedEmails = await environment.matrix.threepidEmails()
             let profile = await environment.matrix.ownProfile()
+            let managementURL = await environment.auth.accountManagementURL(action: "profile", deviceID: nil)
             await MainActor.run {
+                accountManagementURL = managementURL
                 ownPresence = presence
                 statusEmojiDraft = status?.userStatus?.emoji ?? ""
                 statusTextDraft = status?.userStatus?.text ?? ""
@@ -572,6 +598,8 @@ private struct AccountSettingsView: View {
             await MainActor.run {
                 isSettingPresence = false
                 if ok {
+                    // Written again when the next session starts.
+                    OwnPresencePreference.remember(state, userID: session.userID)
                     ownPresence = SharedCorePresenceLive.presence(
                         userId: session.userID,
                         state: state,
@@ -1075,11 +1103,16 @@ private struct SessionDeviceRow: View {
                     .foregroundStyle(SynaraColor.secondaryText)
                     .textSelection(.enabled)
             }
-            Text(SharedCoreDevicesLive.trustDisplayName(device.trust))
+            Text(device.trustDisplayName)
                 .font(SynaraTypography.supporting)
                 .foregroundStyle(SynaraColor.secondaryText)
                 .accessibilityIdentifier("SettingsSessionTrust-\(device.id)")
-            if device.isCrossSignedByOwner {
+            if let trustDetail = device.trustDetail {
+                Text(trustDetail)
+                    .font(SynaraTypography.supporting)
+                    .foregroundStyle(SynaraColor.secondaryText)
+            }
+            if device.isCrossSignedByOwner && device.staleSignature == false {
                 Text("Signed by your identity")
                     .font(SynaraTypography.supporting)
                     .foregroundStyle(SynaraColor.secondaryText)
@@ -1650,7 +1683,7 @@ private struct RichLinkSettingsView: View {
     @State private var inlineGifLinks = true
     @State private var gifSearch = true
     @State private var xEmbeds = true
-    @State private var linkPreviews = true
+    @State private var linkPreviewMode = LinkPreviewMode.defaultMode
     @State private var shortenLinks = true
     @State private var didLoad = false
     /// Builds without a Klipy key (local, dev and CI test builds) cannot search.
@@ -1691,16 +1724,25 @@ private struct RichLinkSettingsView: View {
             }
 
             Section {
-                Toggle("Link previews", isOn: $linkPreviews)
-                    .accessibilityIdentifier("RichLinkLinkPreviewsToggle")
-                    .onChange(of: linkPreviews) { value in
-                        guard didLoad else { return }
-                        environment.settings.set(value, for: RichLinkSettings.linkPreviewsKey)
+                Picker("Link previews", selection: $linkPreviewMode) {
+                    ForEach(LinkPreviewMode.allCases) { mode in
+                        Text(mode.title)
+                            .tag(mode)
+                            .accessibilityIdentifier("RichLinkLinkPreviews-\(mode.rawValue)")
                     }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+                .accessibilityIdentifier("RichLinkLinkPreviewsPicker")
+                .onChange(of: linkPreviewMode) { value in
+                    guard didLoad else { return }
+                    environment.settings.setString(value.rawValue, for: RichLinkSettings.linkPreviewsModeKey)
+                    environment.settings.set(value != .never, for: RichLinkSettings.linkPreviewsKey)
+                }
             } header: {
                 Text("Links")
             } footer: {
-                Text("Synara fetches the page from this device to show its title and image; the site can see your IP address.")
+                Text(linkPreviewMode.detail)
             }
 
             Section {
@@ -1732,7 +1774,7 @@ private struct RichLinkSettingsView: View {
             inlineGifLinks = environment.settings.bool(for: RichLinkSettings.inlineGifLinksKey)
             gifSearch = environment.settings.bool(for: RichLinkSettings.gifSearchKey)
             xEmbeds = environment.settings.bool(for: RichLinkSettings.xEmbedsKey)
-            linkPreviews = environment.settings.bool(for: RichLinkSettings.linkPreviewsKey)
+            linkPreviewMode = LinkPreviewMode.resolve(from: environment.settings)
             shortenLinks = environment.settings.bool(for: SynaraShortLinks.settingKey)
             DispatchQueue.main.async {
                 didLoad = true
@@ -2015,6 +2057,10 @@ final class SessionCryptoStatusObserver: ObservableObject {
         SecuritySettingsVerificationPolicy.availabilityMessage(status)
     }
 
+    var verificationDetailMessage: String? {
+        SecuritySettingsVerificationPolicy.detailMessage(status)
+    }
+
     /// Mirror the shared store while the calling view is on screen. Every
     /// screen shares the store's one wakeup subscription and its reads.
     func start(store: SessionCryptoStore) async {
@@ -2165,6 +2211,10 @@ private struct SecuritySettingsView: View {
     @State private var cryptoActionMessage: String?
     @State private var isRunningCryptoAction = false
     @State private var showsIdentityReset = false
+    @State private var excludeUnverifiedDevices = false
+    @State private var didLoadEncryptionPolicy = false
+    @State private var isUpdatingEncryptionPolicy = false
+    @State private var encryptionPolicyError: String?
 
     /// Shown while the account has no recovery, and kept while a setup is in
     /// progress or its key is on screen, even after status refreshes.
@@ -2208,11 +2258,59 @@ private struct SecuritySettingsView: View {
                         .accessibilityIdentifier("RetryVerificationAvailabilityButton")
                     }
                 }
+
+                Toggle("Exclude unverified devices", isOn: $excludeUnverifiedDevices)
+                    .disabled(isUpdatingEncryptionPolicy)
+                    .accessibilityIdentifier("SecurityExcludeUnverifiedDevicesToggle")
+                    .onChange(of: excludeUnverifiedDevices) { value in
+                        guard didLoadEncryptionPolicy else { return }
+                        let previous = environment.settings.bool(
+                            for: EncryptionPolicySettings.excludeUnverifiedDevicesKey
+                        )
+                        guard value != previous else { return }
+                        environment.settings.set(
+                            value,
+                            for: EncryptionPolicySettings.excludeUnverifiedDevicesKey
+                        )
+                        isUpdatingEncryptionPolicy = true
+                        encryptionPolicyError = nil
+                        Task {
+                            let ok = await environment.crypto.setExcludeUnverifiedDevices(value)
+                            await MainActor.run {
+                                if !ok {
+                                    environment.settings.set(
+                                        previous,
+                                        for: EncryptionPolicySettings.excludeUnverifiedDevicesKey
+                                    )
+                                    didLoadEncryptionPolicy = false
+                                    excludeUnverifiedDevices = previous
+                                    DispatchQueue.main.async {
+                                        didLoadEncryptionPolicy = true
+                                    }
+                                    encryptionPolicyError = String(
+                                        localized: "Could not update encrypted room-key sharing right now. Please try again."
+                                    )
+                                }
+                                isUpdatingEncryptionPolicy = false
+                            }
+                        }
+                    }
             } header: {
                 Text("Verification")
             } footer: {
-                if sessionCrypto.showsVerifyThisDevice {
-                    Text(sessionCrypto.verificationAvailabilityMessage)
+                VStack(alignment: .leading, spacing: SynaraSpacing.xSmall) {
+                    if let detail = sessionCrypto.verificationDetailMessage {
+                        Text(detail)
+                    }
+                    if sessionCrypto.showsVerifyThisDevice {
+                        Text(sessionCrypto.verificationAvailabilityMessage)
+                    }
+                    if let encryptionPolicyError {
+                        Text(encryptionPolicyError)
+                            .foregroundStyle(SynaraColor.criticalText)
+                    } else {
+                        Text("Only send new encrypted room keys to devices verified by their owner. Bots and accounts without cross-signing will not be able to read new encrypted messages while this is on.")
+                    }
                 }
             }
 
@@ -2292,6 +2390,12 @@ private struct SecuritySettingsView: View {
         .synaraSettingsChrome()
         .accessibilityIdentifier(SettingsPage.security.screenIdentifier)
         .task {
+            excludeUnverifiedDevices = environment.settings.bool(
+                for: EncryptionPolicySettings.excludeUnverifiedDevicesKey
+            )
+            DispatchQueue.main.async {
+                didLoadEncryptionPolicy = true
+            }
             await sessionCrypto.start(store: environment.sessionCrypto)
         }
     }

@@ -91,7 +91,7 @@ export function Inbox() {
   return (
     <PageNav
       label="Activity"
-      header={<NavPaneHeader title="Activity" actions={<HideRoomListButton />} />}
+      header={<NavPaneHeader title="Activity" chromeAction={<HideRoomListButton />} />}
       footer={<NavBottomBarSlot />}
     >
       <PageNavContent>

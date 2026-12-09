@@ -74,11 +74,12 @@ final class SettingsInventoryTests: XCTestCase {
                 + " | Troubleshooting [NotificationDiagnosticsLink]",
             "messages: Drafts [SyncDraftsToggle]",
             "mediaLinks: GIFs [RichLinkGifSearchToggle, RichLinkInlineGifToggle]"
-                + " | Links [RichLinkLinkPreviewsToggle, RichLinkXPostsToggle, RichLinkShortenLinksToggle]",
+                + " | Links [RichLinkLinkPreviewsPicker, RichLinkXPostsToggle, RichLinkShortenLinksToggle]",
             "privacy: Activity [AppearanceHideActivityToggle]"
                 + " | Blocked users [SettingsBlockedUser-, SettingsIgnoreUserField, SettingsBlockUserButton]",
             "security: Verification [SecurityDeviceVerificationRow, SecurityCrossSigningRow,"
-                + " RequestDeviceVerificationButton, RetryVerificationAvailabilityButton]"
+                + " RequestDeviceVerificationButton, RetryVerificationAvailabilityButton,"
+                + " SecurityExcludeUnverifiedDevicesToggle]"
                 + " | Recovery [SecurityKeyRecoveryRow, SecurityKeyBackupRow, SecurityDecryptionIssuesRow,"
                 + " RecoveryKeyField, RecoverKeysButton, SetUpRecoveryButton]"
                 + " | Danger zone [ResetIdentityButton]",
@@ -121,10 +122,11 @@ final class SettingsInventoryTests: XCTestCase {
             "SyncDraftsToggle": "synara.settings.syncDrafts",
             "RichLinkGifSearchToggle": "synara.settings.gifSearch",
             "RichLinkInlineGifToggle": "synara.settings.inlineGifLinks",
-            "RichLinkLinkPreviewsToggle": "synara.settings.linkPreviews",
+            "RichLinkLinkPreviewsPicker": "synara.settings.linkPreviewsMode",
             "RichLinkXPostsToggle": "synara.settings.xEmbeds",
             "RichLinkShortenLinksToggle": "synara.settings.shortenLinks",
             "AppearanceHideActivityToggle": "synara.settings.hideActivity",
+            "SecurityExcludeUnverifiedDevicesToggle": "synara.settings.excludeUnverifiedDevices",
         ])
     }
 
@@ -181,10 +183,11 @@ final class SettingsInventoryTests: XCTestCase {
             DraftSyncSettings.syncDraftsKey: "DraftSyncSettings.syncDraftsKey",
             RichLinkSettings.gifSearchKey: "RichLinkSettings.gifSearchKey",
             RichLinkSettings.inlineGifLinksKey: "RichLinkSettings.inlineGifLinksKey",
-            RichLinkSettings.linkPreviewsKey: "RichLinkSettings.linkPreviewsKey",
+            RichLinkSettings.linkPreviewsModeKey: "RichLinkSettings.linkPreviewsModeKey",
             RichLinkSettings.xEmbedsKey: "RichLinkSettings.xEmbedsKey",
             SynaraShortLinks.settingKey: "SynaraShortLinks.settingKey",
             SynaraSharedConstants.hideActivityKey: "SynaraSharedConstants.hideActivityKey",
+            EncryptionPolicySettings.excludeUnverifiedDevicesKey: "EncryptionPolicySettings.excludeUnverifiedDevicesKey",
         ]
         for page in SettingsInventory.pages {
             let keys = Set(page.sections.flatMap(\.rows).compactMap(\.key))
@@ -206,6 +209,7 @@ final class SettingsInventoryTests: XCTestCase {
         .messages: "MessagesSettingsView",
         .mediaLinks: "RichLinkSettingsView",
         .privacy: "PrivacySettingsView",
+        .security: "SecuritySettingsView",
     ]
 
     /// The source of one page's view struct, up to the next top-level type.

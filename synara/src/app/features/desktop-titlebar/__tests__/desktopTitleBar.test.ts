@@ -151,6 +151,7 @@ test('tiling mode hides the strip but Ctrl+Q keeps working', () => {
 test('linux titlebar owns drag and the three window controls', () => {
   const titlebar = source('src/app/features/desktop-titlebar/DesktopTitleBar.tsx');
   const css = source('src/app/features/desktop-titlebar/DesktopTitleBar.css.ts');
+  const page = source('src/app/components/page/Page.tsx');
 
   assert.match(titlebar, /desktop_window_minimize/);
   assert.match(titlebar, /desktop_window_toggle_maximize/);
@@ -163,7 +164,8 @@ test('linux titlebar owns drag and the three window controls', () => {
   assert.match(titlebar, /data-synara-window-controls/);
   assert.doesNotMatch(titlebar, /onDoubleClick/);
   assert.doesNotMatch(titlebar, /startDragging/);
-  assert.match(css, /height: toRem\(40\)/);
+  assert.match(css, /ControlsCluster/);
+  assert.match(page, /<WindowControlsCluster \/>/);
 });
 
 test('native window chrome matches the in-app titlebar contract', () => {
@@ -172,9 +174,10 @@ test('native window chrome matches the in-app titlebar contract', () => {
     permissions: string[];
   };
 
-  // macOS keeps native chrome; Linux drops server decorations.
-  assert.doesNotMatch(lib, /title_bar_style\(tauri::TitleBarStyle::Overlay\)/);
-  assert.doesNotMatch(lib, /\.hidden_title\(true\)/);
+  // macOS uses an overlay titlebar unified with the sidebar header; Linux drops server decorations.
+  assert.match(lib, /title_bar_style\(tauri::TitleBarStyle::Overlay\)/);
+  assert.match(lib, /\.hidden_title\(true\)/);
+  assert.match(lib, /\.traffic_light_position\(/);
   assert.match(lib, /#\[cfg\(target_os = "linux"\)\]/);
   assert.match(lib, /\.decorations\(false\)/);
   assert.match(lib, /desktop_window_drag::install/);

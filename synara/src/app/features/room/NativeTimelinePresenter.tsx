@@ -119,6 +119,7 @@ import {
   nativeTimelineShieldPresentation,
   type NativeTimelineShieldPresentation,
 } from './nativeTimelineShield';
+import { NativeAudioPlayer } from './NativeAudioPlayer';
 import type { RoomEncryptionStatus } from '../matrix-dto/room';
 import { incomingCallLabel } from '../matrix-rtc/liveCallChrome';
 import { useNativeRoomListSnapshot, useNativeRoomSummary } from '../../state/room-list/roomList';
@@ -141,6 +142,7 @@ import { messageInlineGif } from '../../utils/gifLinks';
 import { xStatusId } from '../../utils/xEmbed';
 import { firstTimelinePreviewUrl, shouldSkipMessageUnfurl } from './nativeLinkUnfurl';
 import { copyRichTextToClipboard } from '../../utils/dom';
+import { showToast } from '../../components/toast';
 import { prepareNativeFormattedBody } from './nativeTimelineRichText';
 import {
   estimateNativeTimelineRowSize,
@@ -551,6 +553,8 @@ type NativeTimelineRowProps = {
   sessionGeneration: number;
   pinnedEventIds?: string[];
   sourceEncryptionStatus?: RoomEncryptionStatus;
+  roomIsDirect?: boolean;
+  roomJoinRule?: string | null;
   onActionError: (message: string) => void;
   onFocusEvent: (eventId: string) => void;
   onViewReactions: (request: {
@@ -789,6 +793,7 @@ const NativeTimelineRowActions = ({
             body,
             formattedBody ? prepareNativeFormattedBody(formattedBody) : undefined
           );
+          showToast('Message copied');
           closeAfterOneShotAction();
         }}
       >
@@ -1696,6 +1701,10 @@ const NativeTimelineMedia = ({
   caption,
   formattedCaption,
   sticker,
+  roomId,
+  eventId,
+  senderId,
+  originServerTs,
   onOpenMarkdownPreview,
   onOpenMediaViewer,
 }: {
@@ -1705,6 +1714,10 @@ const NativeTimelineMedia = ({
   caption?: string;
   formattedCaption?: string;
   sticker?: boolean;
+  roomId?: string;
+  eventId?: string;
+  senderId?: string;
+  originServerTs?: number;
   onOpenMarkdownPreview?: (file: NativeTimelineFilePreviewTarget) => void;
   onOpenMediaViewer?: (target: NativeTimelineMediaViewerTarget) => void;
 }) => {
@@ -1857,16 +1870,18 @@ const NativeTimelineMedia = ({
       </Box>
     );
   }
-  if (messageType === 'audio') {
+  if (messageType === 'audio' && media) {
     return (
       <Box direction="Column" gap="100">
-        {/* Matrix media metadata does not provide a captions track. */}
-        {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-        <audio
+        <NativeAudioPlayer
           src={mediaSrc}
-          controls
+          media={media}
           preload={mediaAutoLoad ? undefined : 'none'}
-          {...(media?.durationMs ? { 'data-duration-ms': String(media.durationMs) } : {})}
+          filename={filename}
+          roomId={roomId}
+          eventId={eventId}
+          senderId={senderId}
+          originServerTs={originServerTs}
         />
         {captionView}
       </Box>
@@ -2385,6 +2400,8 @@ const NativeTimelineRowImpl = ({
   sessionGeneration,
   pinnedEventIds,
   sourceEncryptionStatus,
+  roomIsDirect,
+  roomJoinRule,
   onActionError,
   onFocusEvent,
   onViewReactions,
@@ -2782,6 +2799,8 @@ const NativeTimelineRowImpl = ({
                     formattedBody={row.formattedBody}
                     messageType={row.messageType}
                     hasMedia={Boolean(row.media)}
+                    isDirect={roomIsDirect}
+                    joinRule={roomJoinRule}
                     skip={Boolean(
                       approvalPrompt || agentQuestion || agentPayload || inlineGif || xPostUrl
                     )}
@@ -2798,6 +2817,10 @@ const NativeTimelineRowImpl = ({
                     filename={row.mediaFilename}
                     caption={row.mediaCaption}
                     formattedCaption={row.formattedBody}
+                    roomId={roomId}
+                    eventId={row.eventId}
+                    senderId={row.senderId}
+                    originServerTs={row.originServerTs}
                     onOpenMarkdownPreview={onOpenMarkdownPreview}
                     onOpenMediaViewer={onOpenMediaViewer}
                   />
@@ -3312,7 +3335,8 @@ export function NativeTimelinePresenter({
     [roomId]
   );
   // This room only: the whole room list changes on any room's activity.
-  const sourceEncryptionStatus = useNativeRoomSummary(roomId)?.encryptionStatus;
+  const roomSummary = useNativeRoomSummary(roomId);
+  const sourceEncryptionStatus = roomSummary?.encryptionStatus;
   const scrollRef = useRef<HTMLDivElement>(null);
   const paginationInFlightRef = useRef<'backwards' | 'forwards' | undefined>(undefined);
   const [paginationInFlight, setPaginationInFlight] = useState<'backwards' | 'forwards'>();
@@ -4908,6 +4932,8 @@ export function NativeTimelinePresenter({
                         roomId={roomId}
                         pinnedEventIds={snapshot.pinnedEventIds}
                         sourceEncryptionStatus={sourceEncryptionStatus}
+                        roomIsDirect={roomSummary?.isDirect}
+                        roomJoinRule={roomSummary?.joinRule}
                         onActionError={showActionError}
                         onFocusEvent={rowOnFocusEvent}
                         onViewReactions={viewReactions}

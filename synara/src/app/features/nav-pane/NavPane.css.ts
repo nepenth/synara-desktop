@@ -79,6 +79,27 @@ export const HeaderDragSpace = style({
   minWidth: 0,
 });
 
+/**
+ * Full-width workspace switcher & pane-actions row rendered directly beneath
+ * the 46px traffic-light top band on macOS windowed overlay mode so Home and
+ * space names never crowd or truncate against the traffic lights.
+ */
+export const SubHeaderRow = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: config.space.S100,
+  height: toRem(40),
+  minHeight: toRem(40),
+  padding: `${config.space.S100} ${config.space.S200} 0 ${config.space.S300}`,
+  flexShrink: 0,
+  backgroundColor: color.Surface.Container,
+});
+
+export const SubHeaderSpacer = style({
+  flexGrow: 1,
+  minWidth: 0,
+});
+
 /* ---------- Switcher menu ---------- */
 
 export const SwitcherMenu = style({
@@ -245,11 +266,18 @@ export const SwitcherFooter = style({
 export const Bar = style([
   DefaultReset,
   {
+    boxSizing: 'border-box',
     flexShrink: 0,
     display: 'flex',
     alignItems: 'stretch',
     gap: config.space.S100,
-    padding: `${config.space.S100} ${config.space.S200}`,
+    // Matches the 64px footer band on the right (52px single-line composer +
+    // 12px bottom strip) when the formatting toolbar is hidden. The 44px items
+    // are centred in the band itself: 1px border + 9px above, 10px beneath.
+    // Lined up with the composer's text instead (3px above, 16px beneath) they
+    // read as pushed against the top edge.
+    minHeight: toRem(64),
+    padding: `${toRem(9)} ${config.space.S200} ${toRem(10)}`,
     borderTop: `${config.borderWidth.B300} solid ${color.Surface.ContainerLine}`,
     backgroundColor: color.Surface.Container,
   },
@@ -266,8 +294,10 @@ export const BarItem = style([
     alignItems: 'center',
     justifyContent: 'center',
     gap: toRem(2),
-    minHeight: toRem(40),
-    padding: `${config.space.S100} 0`,
+    // A fixed height: an icon with its label (24 + 2 + 14) fits inside it, so
+    // the bar is 64px with and without labels.
+    height: toRem(44),
+    padding: 0,
     border: 0,
     borderRadius: config.radii.R300,
     background: 'transparent',
@@ -280,6 +310,7 @@ export const BarItem = style([
       },
       '&:focus-visible': focusRing,
       '&[aria-current=page]': {
+        backgroundColor: `color-mix(in srgb, ${color.Primary.Main} 14%, transparent)`,
         color: color.Primary.Main,
       },
       '&[aria-expanded=true]': {
@@ -325,9 +356,104 @@ export const BarLabel = style({
   },
 });
 
+/** The account avatar: 28px on its own, 24px above a label. */
 export const BarAvatar = style({
-  width: toRem(24),
-  height: toRem(24),
+  position: 'relative',
+  display: 'inline-flex',
+  // Wider than the 24px icon slot it is centred in.
+  flexShrink: 0,
+  width: toRem(28),
+  height: toRem(28),
+  selectors: {
+    '[data-bar-labels="true"] &': {
+      width: toRem(24),
+      height: toRem(24),
+    },
+  },
+});
+
+/**
+ * The user's own presence, on the avatar's bottom-right corner. The same dot
+ * as a direct message's, plus Away; "Appear offline" is a hollow ring.
+ */
+export const PresenceDot = style({
+  position: 'absolute',
+  right: toRem(-3),
+  bottom: toRem(-3),
+  boxSizing: 'border-box',
+  width: toRem(10),
+  height: toRem(10),
+  borderRadius: config.radii.Pill,
+  boxShadow: `0 0 0 ${toRem(2)} ${color.Surface.Container}`,
+  pointerEvents: 'none',
+  selectors: {
+    '&[data-presence=online]': {
+      backgroundColor: color.Success.Main,
+    },
+    '&[data-presence=unavailable]': {
+      backgroundColor: color.Warning.Main,
+    },
+    '&[data-presence=offline]': {
+      backgroundColor: color.Surface.Container,
+      border: `${toRem(2)} solid var(--synara-content-tertiary)`,
+    },
+  },
+});
+
+/* ---------- Account menu ---------- */
+
+export const AccountMenu = style({
+  width: `min(${toRem(288)}, calc(100vw - ${toRem(16)}))`,
+  maxHeight: `calc(100vh - ${toRem(16)})`,
+  overflowY: 'auto',
+});
+
+export const AccountMenuHeader = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: config.space.S300,
+  padding: `${config.space.S200} ${config.space.S200} ${config.space.S100}`,
+  minWidth: 0,
+});
+
+export const AccountMenuAvatar = style({
+  position: 'relative',
+  display: 'inline-flex',
+  flexShrink: 0,
+  width: toRem(36),
+  height: toRem(36),
+});
+
+export const AccountMenuIdentity = style({
+  display: 'flex',
+  flexDirection: 'column',
+  minWidth: 0,
+});
+
+export const AccountMenuSecondary = style({
+  color: 'var(--synara-content-secondary)',
+});
+
+/** The dot in a presence row; same colours as `PresenceDot`, no ring. */
+export const AccountMenuPresenceMark = style([
+  PresenceDot,
+  {
+    position: 'static',
+    flexShrink: 0,
+    boxShadow: 'none',
+    selectors: {
+      '&[data-presence=offline]': {
+        backgroundColor: 'transparent',
+      },
+    },
+  },
+]);
+
+export const AccountMenuStatusForm = style({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: config.space.S200,
+  padding: `${config.space.S100} ${config.space.S100} ${config.space.S200}`,
 });
 
 /* ---------- Manage spaces ---------- */

@@ -37,6 +37,9 @@ import {
   CryptoStoreContinuityError,
 } from '../../../client/cryptoStoreContinuity';
 import { SplashScreen } from '../../components/splash-screen';
+import { LogoutDialog } from '../../components/LogoutDialog';
+import { InlineMessage } from '../../components/inline-message';
+import { takeSignInNotice } from '../../state/signInNotice';
 import { SynaraMark } from '../auth/SynaraMark';
 import { ServerConfigsLoader } from '../../components/ServerConfigsLoader';
 import { CapabilitiesProvider } from '../../hooks/useCapabilities';
@@ -84,12 +87,13 @@ function ClientRootLoading({ status }: { status: string }) {
 
 function ClientRootOptions({
   loadedSession,
-  logout,
+  requestLogout,
   logoutError,
   loggingOut,
 }: {
   loadedSession?: ClientMatrix;
-  logout: () => Promise<void>;
+  /** Opens LogoutDialog; logging out deletes local data, so it always asks. */
+  requestLogout: () => void;
   logoutError?: string;
   loggingOut: boolean;
 }) {
@@ -142,7 +146,10 @@ function ClientRootOptions({
                   </MenuItem>
                 )}
                 <MenuItem
-                  onClick={() => void logout()}
+                  onClick={() => {
+                    setMenuAnchor(undefined);
+                    requestLogout();
+                  }}
                   disabled={loggingOut}
                   size="300"
                   radii="300"
@@ -167,13 +174,45 @@ function ClientRootOptions({
   );
 }
 
-const useLogoutListener = (session: ClientMatrix | undefined, logout: () => Promise<void>) => {
+/** How long the one-time sign-in notice stays before it leaves on its own. */
+export const SIGN_IN_NOTICE_MS = 12_000;
+
+/**
+ * Once, after a sign-in that replaced an earlier session's local data: an
+ * info status line (not an error) that leaves on its own.
+ */
+function SignInNotice() {
+  const [notice, setNotice] = useState<string>();
+  useEffect(() => {
+    // Taken in an effect: a repeated mount (StrictMode) finds nothing left
+    // and keeps what the first run set.
+    const pending = takeSignInNotice();
+    if (pending) setNotice(pending);
+  }, []);
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = window.setTimeout(() => setNotice(undefined), SIGN_IN_NOTICE_MS);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+  if (!notice) return null;
+  return <InlineMessage tone="info">{notice}</InlineMessage>;
+}
+
+/**
+ * Native reported the session logged out (the homeserver ended it, or another
+ * window logged out). Finish the renderer clean-up without wiping: no user
+ * asked to delete local data here.
+ */
+const useLogoutListener = (
+  session: ClientMatrix | undefined,
+  finishLoggedOut: () => Promise<void>
+) => {
   useEffect(
     () =>
       session?.subscribe('loggedOut', () => {
-        void logout();
+        void finishLoggedOut();
       }),
-    [session, logout]
+    [session, finishLoggedOut]
   );
 };
 
@@ -279,6 +318,7 @@ export function ClientRoot({ children }: ClientRootProps) {
         if (isSynaraDesktop() && getSessionBootstrapResult().source === 'native') {
           const restored = await invokeDesktopWithAvailability('matrix_restore_session', {
             indexedMessageSearch: getSettings().indexedMessageSearch,
+            excludeUnverifiedDevices: getSettings().excludeUnverifiedDevices,
           });
           if (!restored.available || !restored.value) {
             throw new Error('Native Matrix session is unavailable.');
@@ -293,7 +333,13 @@ export function ClientRoot({ children }: ClientRootProps) {
   const [logoutError, setLogoutError] = useState<string>();
   const [loggingOut, setLoggingOut] = useState(false);
   const [sessionSaveFailed, setSessionSaveFailed] = useState(false);
-  const logout = useCallback(async () => {
+  // Every Log Out button opens the confirmation; only LogoutDialog's confirm
+  // deletes local data.
+  const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
+  const requestLogout = useCallback(() => setLogoutDialogOpen(true), []);
+  // Clean-up after native already reported the session logged out. It never
+  // asks native to delete local data.
+  const finishLoggedOut = useCallback(async () => {
     if (loggingOut) return;
     setLoggingOut(true);
     setLogoutError(undefined);
@@ -356,7 +402,7 @@ export function ClientRoot({ children }: ClientRootProps) {
     };
   }, [loadedSession]);
 
-  useLogoutListener(loadedSession, logout);
+  useLogoutListener(loadedSession, finishLoggedOut);
   useSyncResumeRetry(loadedSession);
 
   // One ClientRoot owns the facade's readiness poll. Other consumers only
@@ -478,6 +524,7 @@ export function ClientRoot({ children }: ClientRootProps) {
     // fetches neither /.well-known nor /versions itself (D83).
     <>
       {loadedSession && <SyncStatus session={loadedSession} />}
+      {splashView === 'client' && <SignInNotice />}
       {sessionSaveFailed && (
         <Text role="alert">
           Your refreshed session could not be saved. Check free disk space and unlock your system
@@ -487,11 +534,12 @@ export function ClientRoot({ children }: ClientRootProps) {
       {loading && (
         <ClientRootOptions
           loadedSession={loadedSession}
-          logout={logout}
+          requestLogout={requestLogout}
           logoutError={logoutError}
           loggingOut={loggingOut}
         />
       )}
+      {logoutDialogOpen && <LogoutDialog onClose={() => setLogoutDialogOpen(false)} />}
       {splashView === 'error' && (
         <SplashScreen>
           <Box direction="Column" grow="Yes" alignItems="Center" justifyContent="Center" gap="400">
@@ -517,13 +565,14 @@ export function ClientRoot({ children }: ClientRootProps) {
                 {continuityError ? (
                   <>
                     <Text size="T300" priority="400">
-                      Synara stopped before changing any encryption keys. Your local crypto store is
-                      still intact.
+                      Synara stopped before changing any encryption keys. Nothing has been deleted
+                      yet.
                     </Text>
                     <Text size="T300" priority="400">
                       Before logging out, confirm that another verified client can decrypt your
-                      history or that you have tested your recovery key/key backup. Logging out ends
-                      this session; local encryption data stays on this device.
+                      history or that you have tested your recovery key/key backup. Logging out
+                      deletes this account&apos;s message keys and other local data from this
+                      device.
                     </Text>
                     {canRetryCryptoStoreContinuityFailure(continuityError) && (
                       <Button variant="Primary" onClick={retryLoadMatrix}>
@@ -532,7 +581,7 @@ export function ClientRoot({ children }: ClientRootProps) {
                         </Text>
                       </Button>
                     )}
-                    <Button variant="Critical" onClick={() => void logout()} disabled={loggingOut}>
+                    <Button variant="Critical" onClick={requestLogout} disabled={loggingOut}>
                       <Text as="span" size="B400">
                         Log Out and Delete Local Encryption Data
                       </Text>
@@ -589,7 +638,7 @@ export function ClientRoot({ children }: ClientRootProps) {
                     </Text>
                   </Button>
                 )}
-                <Button variant="Critical" onClick={() => void logout()} disabled={loggingOut}>
+                <Button variant="Critical" onClick={requestLogout} disabled={loggingOut}>
                   <Text as="span" size="B400">
                     Log Out
                   </Text>

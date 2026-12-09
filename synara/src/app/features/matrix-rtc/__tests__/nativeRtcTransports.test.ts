@@ -185,7 +185,9 @@ test('call chrome never writes call membership or set_call', () => {
     assert.doesNotMatch(source, /call\.member/, name);
     assert.doesNotMatch(source, /org\.matrix\.msc3401\.call\.member/, name);
   }
-  assert.match(header, /aria-label="Call"/);
+  // Call is one of the header tools: a button when pinned, a row in More options.
+  assert.match(header, /id: 'call',\s*name: 'Call',\s*label: 'Call'/);
+  assert.match(header, /aria-label=\{tool\.label\}/);
   assert.match(header, /Start call/);
   assert.match(header, /disabled/);
   assert.match(header, /rtcCallAvailabilityCopy/);

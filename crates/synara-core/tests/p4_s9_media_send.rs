@@ -147,6 +147,9 @@ fn media_send_without_session_fails_closed_without_echo() {
             None,
             None,
             None,
+            None,
+            None,
+            None,
         ))
         .expect_err("no attached room-attachment owner");
     let leftover = rt
@@ -208,6 +211,9 @@ fn media_send_oversize_mime_and_filename_fail_closed_without_echo() {
             None,
             None,
             None,
+            None,
+            None,
+            None,
         ))
         .expect_err("oversize send mime must fail closed");
     let send_name = rt
@@ -216,6 +222,9 @@ fn media_send_oversize_mime_and_filename_fail_closed_without_echo() {
             oversize_name.clone(),
             "application/octet-stream".to_owned(),
             payload,
+            None,
+            None,
+            None,
             None,
             None,
             None,
@@ -286,12 +295,18 @@ fn media_send_without_started_sync_returns_owner_diagnostic_without_echo() {
         None,
         None,
         None,
+        None,
+        None,
+        None,
     ));
     let invalid_room_send = rt.block_on(shared.send_room_attachment(
         invalid_room.to_owned(),
         filename.to_owned(),
         mime.to_owned(),
         marker.as_bytes().to_vec(),
+        None,
+        None,
+        None,
         None,
         None,
         None,

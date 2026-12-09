@@ -7,6 +7,7 @@ import {
   floatingSurface,
   raisedShadow,
   tactileSurface,
+  wellShadow,
 } from '../../styles/Depth.css';
 
 const syntaxMeta = createVar();
@@ -860,6 +861,26 @@ globalStyle(`${FormattedBody} blockquote`, {
   fontStyle: 'italic',
   color: 'var(--synara-content-secondary)',
 });
+globalStyle(`${FormattedBody} details`, {
+  margin: `${config.space.S200} 0`,
+});
+globalStyle(`${FormattedBody} details:first-child`, {
+  marginTop: 0,
+});
+globalStyle(`${FormattedBody} details:last-child`, {
+  marginBottom: 0,
+});
+globalStyle(`${FormattedBody} details > summary`, {
+  cursor: 'pointer',
+  userSelect: 'none',
+  fontWeight: 500,
+});
+globalStyle(`${FormattedBody} details[open] > summary`, {
+  marginBottom: config.space.S200,
+});
+globalStyle(`${FormattedBody} details > :last-child`, {
+  marginBottom: 0,
+});
 globalStyle(`${FormattedBody} strong, ${FormattedBody} b`, {
   fontWeight: 600,
   '@media': {
@@ -885,12 +906,14 @@ globalStyle(`${FormattedBody} pre`, {
   overflowWrap: 'normal',
   wordBreak: 'normal',
   whiteSpace: 'normal',
-  borderRadius: config.radii.R400,
+  borderRadius: toRem(10),
   background: 'var(--synara-rich-text-code-block-background)',
   color: 'var(--synara-rich-text-inline-code-foreground)',
   border: `1px solid var(--synara-rich-text-code-block-border)`,
+  boxShadow: wellShadow,
   '@media': {
     '(prefers-contrast: more)': {
+      boxShadow: 'none',
       color: 'var(--synara-rich-text-contrast-foreground)',
       borderColor: 'var(--synara-rich-text-contrast-border)',
     },
@@ -1077,10 +1100,11 @@ export const UnfurlCard = style({
   maxWidth: toRem(420),
   minWidth: 0,
   marginTop: config.space.S200,
-  border: `1px solid ${color.Surface.ContainerLine}`,
-  borderRadius: config.radii.R400,
+  border: `1px solid var(--synara-card-border, ${color.Surface.ContainerLine})`,
+  borderRadius: toRem(10),
   overflow: 'hidden',
-  background: color.Surface.Container,
+  background: `var(--synara-card-background, ${color.Surface.Container})`,
+  boxShadow: raisedShadow,
 });
 
 export const UnfurlLink = style({
@@ -1107,6 +1131,30 @@ export const UnfurlThumb = style({
   background: color.Surface.ContainerHover,
 });
 
+export const UnfurlRevealButton = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: config.space.S100,
+  marginTop: config.space.S200,
+  padding: `${config.space.S100} ${config.space.S200}`,
+  border: `1px solid ${color.Surface.ContainerLine}`,
+  borderRadius: config.radii.R300,
+  background: color.Surface.Container,
+  color: color.Surface.OnContainer,
+  font: 'inherit',
+  fontSize: config.fontSize.T200,
+  cursor: 'pointer',
+  selectors: {
+    '&:hover': {
+      background: color.Surface.ContainerHover,
+    },
+    '&:focus-visible': {
+      outline: `2px solid ${color.Primary.Main}`,
+      outlineOffset: '2px',
+    },
+  },
+});
+
 /** A GIF link played in place of its text (see `NativeInlineGif`). */
 export const InlineGif = style({
   display: 'block',
@@ -1125,9 +1173,10 @@ export const XPostCard = style({
   minWidth: 0,
   marginTop: config.space.S200,
   padding: config.space.S300,
-  border: `1px solid ${color.Surface.ContainerLine}`,
-  borderRadius: config.radii.R400,
-  background: color.Surface.Container,
+  border: `1px solid var(--synara-card-border, ${color.Surface.ContainerLine})`,
+  borderRadius: toRem(10),
+  background: `var(--synara-card-background, ${color.Surface.Container})`,
+  boxShadow: raisedShadow,
 });
 
 export const XPostAvatar = style({

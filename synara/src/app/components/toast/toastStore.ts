@@ -1,0 +1,69 @@
+import { OriginRect, recentInteractionOrigin } from '../../utils/interactionOrigin';
+
+/*
+ * One short confirmation at a time ("Link copied"). A toast says that an
+ * action the user just took worked; it is not for errors or for anything the
+ * user has to answer. It rises from the place the action happened, which
+ * `showToast` picks up from the last press or key unless told otherwise.
+ */
+
+export type Toast = {
+  id: number;
+  message: string;
+  /** Where it was caused, in viewport pixels; undefined when nothing was pressed. */
+  origin: OriginRect | undefined;
+};
+
+/** How long a toast stays before it fades. */
+export const TOAST_VISIBLE_MS = 2200;
+
+export const MAX_TOAST_MESSAGE_CHARS = 80;
+
+type Listener = () => void;
+
+let current: Toast | undefined;
+let nextId = 1;
+const listeners = new Set<Listener>();
+
+const publish = (toast: Toast | undefined) => {
+  current = toast;
+  listeners.forEach((listener) => listener());
+};
+
+export const subscribeToast = (listener: Listener): (() => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
+
+export const currentToast = (): Toast | undefined => current;
+
+/**
+ * Shows `message`, replacing a toast that is still up. `origin` overrides
+ * the place of the last action; `null` means it has no place and it comes up
+ * at the bottom of the window.
+ */
+export const showToast = (
+  message: string,
+  options: { origin?: OriginRect | null; now?: number } = {}
+): number => {
+  const text = [...message.trim()].slice(0, MAX_TOAST_MESSAGE_CHARS).join('');
+  if (!text) return 0;
+  const now = options.now ?? (typeof performance === 'undefined' ? 0 : performance.now());
+  const origin = options.origin === undefined ? recentInteractionOrigin(now) : options.origin;
+  const id = nextId;
+  nextId += 1;
+  publish({ id, message: text, origin: origin ?? undefined });
+  return id;
+};
+
+/** Removes the toast with `id`; a newer toast is left alone. */
+export const dismissToast = (id: number): void => {
+  if (current?.id === id) publish(undefined);
+};
+
+export const resetToasts = (): void => {
+  nextId = 1;
+  publish(undefined);
+};

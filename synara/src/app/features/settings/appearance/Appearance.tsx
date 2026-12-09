@@ -53,7 +53,23 @@ import {
   SettingsQuietControl,
   SettingsThemeSwatch,
   SettingsThemeSwatchOutline,
+  ThemeSpecimenActive,
+  ThemeSpecimenBadge,
+  ThemeSpecimenBody,
+  ThemeSpecimenCard,
+  ThemeSpecimenDesc,
+  ThemeSpecimenGrid,
+  ThemeSpecimenHeader,
+  ThemeSpecimenStop,
+  ThemeSpecimenStops,
+  ThemeSpecimenSwatch,
 } from '../styles.css';
+import { SynaraSegmentedControl } from '../../../components/ui';
+import {
+  CURATED_THEMES,
+  resolveCuratedTheme,
+  type CuratedThemeId,
+} from '../../../utils/themeCatalog';
 import { isNativeMatrixSession } from '../../verification/nativeVerification';
 import { normalizeAccentColor, themeDefaultAccentColor } from '../../../utils/themeAccent';
 import { MESSAGE_TEXT_TONES, type MessageTextTone } from '../../../utils/messageTextTone';
@@ -411,7 +427,7 @@ const APPEARANCE_MODES: Array<{ mode: AppearanceMode; label: string }> = [
   { mode: 'dark', label: 'Dark' },
 ];
 
-/** One quiet segmented group, the same pattern as Thread display. */
+/** Recessed track segmented control with a crisp flat elevated active thumb. */
 function SegmentedChoice<T extends string>({
   label,
   value,
@@ -426,31 +442,13 @@ function SegmentedChoice<T extends string>({
   disabled?: boolean;
 }) {
   return (
-    <Box gap="100" role="group" aria-label={label}>
-      {options.map((option) => (
-        <Button
-          key={option.value}
-          className={SettingsQuietControl}
-          size="300"
-          radii="300"
-          variant="Secondary"
-          fill={value === option.value ? 'Soft' : 'None'}
-          aria-pressed={value === option.value}
-          disabled={disabled}
-          before={
-            <Icon
-              size="100"
-              src={Icons.Check}
-              aria-hidden
-              style={{ visibility: value === option.value ? 'visible' : 'hidden' }}
-            />
-          }
-          onClick={() => onChange(option.value)}
-        >
-          <Text size="B300">{option.label}</Text>
-        </Button>
-      ))}
-    </Box>
+    <SynaraSegmentedControl
+      label={label}
+      value={value}
+      options={options}
+      onChange={onChange}
+      disabled={disabled}
+    />
   );
 }
 
@@ -581,9 +579,19 @@ function Appearance() {
   const [monochromeMode, setMonochromeMode] = useSetting(settingsAtom, 'monochromeMode');
   const [customAccentColor, setCustomAccentColor] = useSetting(settingsAtom, 'customAccentColor');
   const [themeBaseColor, setThemeBaseColor] = useSetting(settingsAtom, 'themeBaseColor');
+  const [themePreset, setThemePreset] = useSetting(settingsAtom, 'themePreset');
+  const [ambientAtmosphere, setAmbientAtmosphere] = useSetting(settingsAtom, 'ambientAtmosphere');
+  const activePreset = resolveCuratedTheme(themePreset);
   const accentColor =
     normalizeAccentColor(customAccentColor) ?? themeDefaultAccentColor(activeTheme.kind);
   const baseColor = normalizeThemeBaseColor(themeBaseColor) ?? DEFAULT_THEME_BASE_COLOR;
+
+  const selectCuratedPreset = (id: CuratedThemeId) => {
+    setThemePreset(id);
+    // Picking a curated theme adopts its full art-directed base & accent.
+    if (themeBaseColor) setThemeBaseColor(undefined);
+    if (customAccentColor) setCustomAccentColor(undefined);
+  };
 
   const chosenTheme = themes.find((theme) => theme.id === themeId) ?? LightTheme;
   const mode: AppearanceMode = systemTheme
@@ -638,6 +646,65 @@ function Appearance() {
         )}
       </SequenceCard>
       <FollowSystemPaletteSetting />
+
+      <SequenceCard className={SequenceCardStyle} variant="SurfaceVariant" direction="Column">
+        <SettingTile
+          title="Curated palettes"
+          description="OKLCH-calibrated Obsidian themes tuned for long reading and agent triage. Surfaces stay solid by default."
+        >
+          <Box style={{ paddingTop: config.space.S200 }}>
+            <div className={ThemeSpecimenGrid} role="group" aria-label="Curated themes">
+              {CURATED_THEMES.map((preset) => {
+                const selected = activePreset.id === preset.id && !themeBaseColor;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    className={ThemeSpecimenCard}
+                    aria-pressed={selected}
+                    onClick={() => selectCuratedPreset(preset.id)}
+                  >
+                    <div
+                      className={ThemeSpecimenSwatch}
+                      style={{ backgroundImage: preset.specimenGradient }}
+                    >
+                      <span className={ThemeSpecimenBadge}>{preset.effectLabel}</span>
+                      <div className={ThemeSpecimenStops} aria-hidden="true">
+                        {preset.specimenStops.map((stop) => (
+                          <span
+                            key={stop}
+                            className={ThemeSpecimenStop}
+                            style={{ backgroundColor: stop }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                    <div className={ThemeSpecimenBody}>
+                      <div className={ThemeSpecimenHeader}>
+                        <Text size="T300" style={{ fontWeight: 600 }}>
+                          {preset.name}
+                        </Text>
+                        {selected && <span className={ThemeSpecimenActive}>Active</span>}
+                      </div>
+                      <span className={ThemeSpecimenDesc}>{preset.description}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </Box>
+        </SettingTile>
+      </SequenceCard>
+
+      <SequenceCard className={SequenceCardStyle} variant="SurfaceVariant" direction="Column">
+        <SettingTile
+          title="Ambient theme atmosphere"
+          description="Adds a subtle static horizon wash and micro-texture across the top header bar. Off by default; disabled in High Contrast mode."
+          after={
+            <Switch variant="Primary" value={ambientAtmosphere} onChange={setAmbientAtmosphere} />
+          }
+        />
+      </SequenceCard>
 
       <SequenceCard className={SequenceCardStyle} variant="SurfaceVariant" direction="Column">
         <SettingTile
@@ -719,30 +786,15 @@ function ThreadDisplaySetting() {
       title="Thread display"
       description="Open threads inline beneath their first message, in a side panel beside the room, or in place of the room."
       after={
-        <Box gap="100" role="group" aria-label="Thread display">
-          {THREAD_DISPLAY_MODES.map((mode) => (
-            <Button
-              key={mode}
-              className={SettingsQuietControl}
-              size="300"
-              radii="300"
-              variant="Secondary"
-              fill={threadDisplay === mode ? 'Soft' : 'None'}
-              aria-pressed={threadDisplay === mode}
-              before={
-                <Icon
-                  size="100"
-                  src={Icons.Check}
-                  aria-hidden
-                  style={{ visibility: threadDisplay === mode ? 'visible' : 'hidden' }}
-                />
-              }
-              onClick={() => chooseThreadDisplay(mode)}
-            >
-              <Text size="B300">{THREAD_DISPLAY_LABELS[mode]}</Text>
-            </Button>
-          ))}
-        </Box>
+        <SynaraSegmentedControl
+          label="Thread display"
+          value={threadDisplay}
+          options={THREAD_DISPLAY_MODES.map((mode) => ({
+            value: mode,
+            label: THREAD_DISPLAY_LABELS[mode],
+          }))}
+          onChange={chooseThreadDisplay}
+        />
       }
     />
   );

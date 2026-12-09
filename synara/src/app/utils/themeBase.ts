@@ -1,15 +1,15 @@
 import chroma from 'chroma-js';
 
-export const DEFAULT_THEME_BASE_COLOR = '#2b2d31';
+export const DEFAULT_THEME_BASE_COLOR = '#12161f';
 export const THEME_BASE_COLOR_SETTING_KEY = 'themeBaseColor';
 
 export const THEME_BASE_PRESETS = [
-  { id: 'graphite', hex: '#2b2d31', label: 'Graphite' },
-  { id: 'blurple', hex: '#5865f2', label: 'Blurple' },
-  { id: 'teal', hex: '#0d9488', label: 'Teal' },
-  { id: 'slate', hex: '#64748b', label: 'Slate' },
-  { id: 'amber', hex: '#b45309', label: 'Amber' },
-  { id: 'rose', hex: '#be123c', label: 'Rose' },
+  { id: 'obsidian', hex: '#12161f', label: 'Obsidian' },
+  { id: 'cobalt', hex: '#1c3366', label: 'Cobalt' },
+  { id: 'teal', hex: '#0d6b64', label: 'Teal' },
+  { id: 'slate', hex: '#475569', label: 'Slate' },
+  { id: 'stone', hex: '#3d352e', label: 'Stone' },
+  { id: 'rose', hex: '#882b4c', label: 'Rose' },
 ] as const;
 
 const HEX_COLOR_REGEX = /^#[0-9a-f]{6}$/i;
@@ -79,6 +79,13 @@ export type ThemeContentRoles = {
   tertiary: string;
   separator: string;
   selectedSurface: string;
+  /** Recessed well (search bar, inputs, command blocks, composer well). */
+  wellBackground: string;
+  wellBorder: string;
+  /** Elevated card (agent cards, settings cards, modals). */
+  cardBackground: string;
+  cardElevated: string;
+  cardBorder: string;
   tableCanvas: string;
   tableHeader: string;
   tableOdd: string;
@@ -108,31 +115,44 @@ export const shouldApplyDerivedThemeRamp = (themeId: string | undefined): boolea
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value));
 
-const hslHex = (hue: number, saturation: number, lightness: number): string =>
-  chroma.hsl(Number.isNaN(hue) ? 220 : hue, clamp(saturation, 0, 1), clamp(lightness, 0, 1)).hex();
+/** Safe OKLCH -> hex helper; handles achromatic NaN hue cleanly. */
+const oklchHex = (lightness: number, chromaValue: number, hue: number): string => {
+  const safeL = clamp(lightness, 0, 1);
+  const safeC = clamp(chromaValue, 0, 0.4);
+  const safeH = Number.isNaN(hue) ? 255 : hue;
+  return chroma.oklch(safeL, safeC, safeH).hex();
+};
 
-const scaleFromStops = (
+/** Safe OKLCH interpolation that falls back to Lab when either stop is achromatic. */
+export const mixOklch = (from: string, to: string, ratio: number): string => {
+  const [, fromC] = chroma(from).oklch();
+  const [, toC] = chroma(to).oklch();
+  const mode = fromC < 0.002 || toC < 0.002 ? 'oklab' : 'oklch';
+  return chroma.mix(from, to, clamp(ratio, 0, 1), mode).hex();
+};
+
+const scaleFromOklchStops = (
   hue: number,
-  saturation: number,
+  chromaValue: number,
   stops: { container: number; hover: number; active: number; line: number },
   onContainer: string
 ): ThemeSurfaceScale => ({
-  Container: hslHex(hue, saturation, stops.container),
-  ContainerHover: hslHex(hue, saturation, stops.hover),
-  ContainerActive: hslHex(hue, saturation, stops.active),
-  ContainerLine: hslHex(hue, saturation, stops.line),
+  Container: oklchHex(stops.container, chromaValue, hue),
+  ContainerHover: oklchHex(stops.hover, chromaValue * 0.96, hue),
+  ContainerActive: oklchHex(stops.active, chromaValue * 0.94, hue),
+  ContainerLine: oklchHex(stops.line, chromaValue * 0.9, hue),
   OnContainer: onContainer,
 });
 
-const tintScale = (
+const tintScaleOklch = (
   scale: ThemeSurfaceScale,
   baseHex: string,
   mixRatio: number
 ): ThemeSurfaceScale => ({
-  Container: chroma.mix(scale.Container, baseHex, mixRatio, 'rgb').hex(),
-  ContainerHover: chroma.mix(scale.ContainerHover, baseHex, mixRatio, 'rgb').hex(),
-  ContainerActive: chroma.mix(scale.ContainerActive, baseHex, mixRatio, 'rgb').hex(),
-  ContainerLine: chroma.mix(scale.ContainerLine, baseHex, mixRatio, 'rgb').hex(),
+  Container: mixOklch(scale.Container, baseHex, mixRatio),
+  ContainerHover: mixOklch(scale.ContainerHover, baseHex, mixRatio),
+  ContainerActive: mixOklch(scale.ContainerActive, baseHex, mixRatio),
+  ContainerLine: mixOklch(scale.ContainerLine, baseHex, mixRatio),
   OnContainer: scale.OnContainer,
 });
 
@@ -147,7 +167,7 @@ const softenToContrast = (
 ): string => {
   let resolved = foreground;
   for (let step = 1; step <= 95; step += 1) {
-    const candidate = chroma.mix(foreground, background, step / 100, 'rgb').hex();
+    const candidate = mixOklch(foreground, background, step / 100);
     if (chroma.contrast(candidate, background) < minimumContrast) break;
     if (floors.some(([surface, floor]) => chroma.contrast(candidate, surface) < floor)) break;
     resolved = candidate;
@@ -170,7 +190,7 @@ export const MUTED_TEXT_OPACITY: Record<ThemeRampKind, number> = {
 
 const surfaceAtContrast = (surface: string, toward: string, targetContrast: number): string => {
   for (let step = 1; step <= 100; step += 1) {
-    const candidate = chroma.mix(surface, toward, step / 100, 'rgb').hex();
+    const candidate = mixOklch(surface, toward, step / 100);
     if (chroma.contrast(candidate, surface) >= targetContrast) return candidate;
   }
   return toward;
@@ -181,14 +201,14 @@ const neutralSurfaceAtContrast = (
   kind: ThemeRampKind,
   targetContrast: number
 ): string => {
-  const [rawHue, rawSaturation, rawLightness] = chroma(surface).hsl();
-  const hue = Number.isNaN(rawHue) ? 220 : rawHue;
-  const saturation = Math.min(Number.isNaN(rawSaturation) ? 0 : rawSaturation, 0.025);
-  const lightness = Number.isNaN(rawLightness) ? (kind === 'dark' ? 0.1 : 0.95) : rawLightness;
+  const [rawL, rawC, rawH] = chroma(surface).oklch();
+  const hue = Number.isNaN(rawH) ? 255 : rawH;
+  const chromaVal = Math.min(Number.isNaN(rawC) ? 0 : rawC, 0.012);
+  const lightness = Number.isNaN(rawL) ? (kind === 'dark' ? 0.2 : 0.98) : rawL;
   const direction = kind === 'dark' ? 1 : -1;
   for (let step = 0; step <= 100; step += 1) {
-    const candidateLightness = lightness + direction * ((step / 100) * 0.75);
-    const candidate = hslHex(hue, saturation, candidateLightness);
+    const candidateLightness = lightness + direction * ((step / 100) * 0.72);
+    const candidate = oklchHex(candidateLightness, chromaVal, hue);
     if (chroma.contrast(candidate, surface) >= targetContrast) return candidate;
   }
   return kind === 'dark' ? '#ffffff' : '#000000';
@@ -201,12 +221,14 @@ export const deriveThemeRichTextRoles = (
 ): ThemeRichTextRoles => {
   const toward = kind === 'dark' ? '#ffffff' : '#000000';
   const inlineCodeBackground = surfaceAtContrast(readingSurface, toward, 1.5);
-  // Syntax palettes are verified against a calm neutral well. Retain a small
-  // amount of the selected theme hue without letting saturated presets move
-  // token contrast below its accessibility floor.
-  const codeBlockBackground = chroma
-    .mix(readingSurface, kind === 'dark' ? '#2b2d31' : '#f2f3f5', 0.85, 'rgb')
-    .hex();
+  // Recessed well for code blocks: subtly darker than the reading canvas in
+  // dark mode, subtly cooler/recessed in light mode, keeping syntax tokens crisp.
+  const codeBlockTarget = kind === 'dark' ? '#090b10' : '#eef1f6';
+  const codeBlockBackground = mixOklch(
+    readingSurface,
+    codeBlockTarget,
+    kind === 'dark' ? 0.55 : 0.78
+  );
   const spoilerBackground = surfaceAtContrast(readingSurface, toward, 1.42);
   const contrastForeground = softenToContrast(toward, inlineCodeBackground, 7);
 
@@ -216,7 +238,10 @@ export const deriveThemeRichTextRoles = (
     inlineCodeBackground,
     inlineCodeBorder: surfaceAtContrast(readingSurface, toward, 2),
     inlineCodeForeground: contrastForeground,
-    codeBlockBackground,
+    codeBlockBackground:
+      codeBlockBackground.toLowerCase() === readingSurface.toLowerCase()
+        ? surfaceAtContrast(readingSurface, toward, 1.15)
+        : codeBlockBackground,
     codeBlockBorder: neutralSurfaceAtContrast(readingSurface, kind, 1.7),
     spoilerBackground,
     spoilerHover: surfaceAtContrast(readingSurface, toward, 1.62),
@@ -234,6 +259,7 @@ export const deriveThemeRichTextRoles = (
 const contentRoles = (
   kind: ThemeRampKind,
   background: string,
+  shell: ThemeSurfaceScale,
   surface: ThemeSurfaceScale,
   surfaceVariant: ThemeSurfaceScale,
   secondaryContainer: ThemeSurfaceScale
@@ -241,9 +267,7 @@ const contentRoles = (
   const neutral = kind === 'dark' ? '#ffffff' : '#000000';
   const heading = softenToContrast(neutral, background, 12);
   const primary = softenToContrast(neutral, background, 8);
-  const selectedSurface = chroma
-    .mix(surface.Container, primary, kind === 'dark' ? 0.1 : 0.06, 'rgb')
-    .hex();
+  const selectedSurface = mixOklch(surface.Container, primary, kind === 'dark' ? 0.11 : 0.07);
   // Secondary text also labels read rooms and timestamps outside the chat
   // column, so it keeps AA on the room list, its selected row and the composer.
   const secondary = softenToContrast(neutral, background, 5.5, [
@@ -259,6 +283,19 @@ const contentRoles = (
     [surface.ContainerHover, TEXT_CONTRAST_AA],
   ]);
 
+  const wellBackground =
+    kind === 'dark'
+      ? mixOklch(shell.Container, surface.Container, 0.25)
+      : mixOklch(surface.Container, shell.Container, 0.45);
+  const wellBorder = surface.ContainerLine;
+  const cardBackground =
+    kind === 'dark'
+      ? secondaryContainer.Container
+      : mixOklch(surfaceVariant.Container, surface.Container, 0.35);
+  const cardElevated =
+    kind === 'dark' ? secondaryContainer.ContainerHover : surfaceVariant.Container;
+  const cardBorder = secondaryContainer.ContainerLine;
+
   return {
     heading,
     primary,
@@ -266,6 +303,11 @@ const contentRoles = (
     tertiary,
     separator: softenToContrast(neutral, background, 3),
     selectedSurface,
+    wellBackground,
+    wellBorder,
+    cardBackground,
+    cardElevated,
+    cardBorder,
     tableCanvas: secondaryContainer.Container,
     tableHeader: secondaryContainer.ContainerActive,
     tableOdd: surfaceVariant.Container,
@@ -281,6 +323,7 @@ const withContentRoles = (
   const content = contentRoles(
     kind,
     ramp.surfaceVariant.Container,
+    ramp.background,
     ramp.surface,
     ramp.surfaceVariant,
     ramp.secondaryContainer
@@ -300,100 +343,105 @@ const withContentRoles = (
   };
 };
 
-/** Stacked Discord-like greys: rail < room list < chat < composer. Hue tints; mix keeps white/black distinct. */
+/**
+ * Perceptually uniform OKLCH obsidian-machined ramp:
+ * shell/rail < room list < reading canvas < elevated card / composer.
+ * Preserves crisp dynamic range across every hue without RGB muddiness.
+ */
 export const deriveThemeSurfaceRamp = (
   baseColor: string,
   kind: ThemeRampKind
 ): ThemeSurfaceRamp => {
   const hex = resolveThemeBaseColor(baseColor);
-  const [rawHue, rawSaturation] = chroma(hex).hsl();
-  const hue = Number.isNaN(rawHue) ? 220 : rawHue;
-  const sourceSaturation = Number.isNaN(rawSaturation) ? 0 : rawSaturation;
+  const [, rawChroma, rawHue] = chroma(hex).oklch();
+  const hue = Number.isNaN(rawHue) ? 255 : rawHue;
+  const sourceChroma = Number.isNaN(rawChroma) ? 0 : rawChroma;
 
   if (kind === 'dark') {
-    const saturation = clamp(sourceSaturation * 0.45, 0.045, 0.145);
-    const onContainer = hslHex(hue, saturation * 0.22, 0.95);
-    const mixRatio = clamp(0.1 + sourceSaturation * 0.12, 0.1, 0.22);
+    // Subtle calibrated chroma keeps obsidian darks crisp and non-muddy across hues.
+    const surfaceChroma = clamp(sourceChroma * 0.22, 0.011, 0.028);
+    const onContainer = oklchHex(0.95, surfaceChroma * 0.25, hue);
+    const mixRatio = clamp(0.06 + sourceChroma * 0.25, 0.06, 0.14);
     const stacked = {
-      background: scaleFromStops(
+      background: scaleFromOklchStops(
         hue,
-        saturation,
-        { container: 0.075, hover: 0.11, active: 0.135, line: 0.16 },
+        surfaceChroma,
+        { container: 0.155, hover: 0.19, active: 0.218, line: 0.258 },
         onContainer
       ),
-      surface: scaleFromStops(
+      surface: scaleFromOklchStops(
         hue,
-        saturation * 0.92,
-        { container: 0.1, hover: 0.13, active: 0.155, line: 0.18 },
+        surfaceChroma * 0.96,
+        { container: 0.185, hover: 0.218, active: 0.246, line: 0.28 },
         onContainer
       ),
-      surfaceVariant: scaleFromStops(
+      surfaceVariant: scaleFromOklchStops(
         hue,
-        saturation * 0.88,
-        { container: 0.104, hover: 0.132, active: 0.158, line: 0.185 },
+        surfaceChroma * 0.94,
+        { container: 0.202, hover: 0.236, active: 0.264, line: 0.296 },
         onContainer
       ),
-      secondaryContainer: scaleFromStops(
+      secondaryContainer: scaleFromOklchStops(
         hue,
-        saturation * 0.8,
-        { container: 0.135, hover: 0.165, active: 0.195, line: 0.225 },
+        surfaceChroma * 0.9,
+        { container: 0.226, hover: 0.262, active: 0.292, line: 0.326 },
         onContainer
       ),
     };
     return withContentRoles(
       {
-        background: tintScale(stacked.background, hex, mixRatio),
-        surface: tintScale(stacked.surface, hex, mixRatio),
-        surfaceVariant: tintScale(stacked.surfaceVariant, hex, mixRatio),
-        secondaryContainer: tintScale(stacked.secondaryContainer, hex, mixRatio),
-        chrome: chroma.mix(hslHex(hue, saturation, 0.07), hex, mixRatio, 'rgb').hex(),
-        overlay: 'rgba(0, 0, 0, 0.72)',
-        shadow: 'rgba(0, 0, 0, 0.55)',
-        focusRing: 'rgba(255, 255, 255, 0.45)',
+        background: tintScaleOklch(stacked.background, hex, mixRatio),
+        surface: tintScaleOklch(stacked.surface, hex, mixRatio),
+        surfaceVariant: tintScaleOklch(stacked.surfaceVariant, hex, mixRatio),
+        secondaryContainer: tintScaleOklch(stacked.secondaryContainer, hex, mixRatio),
+        chrome: mixOklch(oklchHex(0.14, surfaceChroma, hue), hex, mixRatio),
+        overlay: 'rgba(5, 7, 12, 0.74)',
+        shadow: 'rgba(0, 0, 0, 0.50)',
+        focusRing: 'rgba(255, 255, 255, 0.48)',
       },
       kind
     );
   }
 
-  const saturation = clamp(sourceSaturation * 0.28, 0.02, 0.09);
-  const onContainer = hslHex(hue, Math.min(saturation * 1.4, 0.12), 0.09);
-  const mixRatio = clamp(0.06 + sourceSaturation * 0.1, 0.06, 0.16);
+  const surfaceChroma = clamp(sourceChroma * 0.14, 0.005, 0.016);
+  const onContainer = oklchHex(0.19, surfaceChroma * 1.1, hue);
+  const mixRatio = clamp(0.03 + sourceChroma * 0.14, 0.03, 0.08);
   const stacked = {
-    background: scaleFromStops(
+    background: scaleFromOklchStops(
       hue,
-      saturation,
-      { container: 0.895, hover: 0.87, active: 0.845, line: 0.82 },
+      surfaceChroma * 1.1,
+      { container: 0.932, hover: 0.905, active: 0.878, line: 0.848 },
       onContainer
     ),
-    surface: scaleFromStops(
+    surface: scaleFromOklchStops(
       hue,
-      saturation * 0.75,
-      { container: 0.952, hover: 0.93, active: 0.91, line: 0.88 },
+      surfaceChroma * 0.85,
+      { container: 0.964, hover: 0.94, active: 0.916, line: 0.886 },
       onContainer
     ),
-    surfaceVariant: scaleFromStops(
+    surfaceVariant: scaleFromOklchStops(
       hue,
-      saturation * 0.45,
-      { container: 1, hover: 0.975, active: 0.955, line: 0.92 },
+      surfaceChroma * 0.4,
+      { container: 0.998, hover: 0.974, active: 0.952, line: 0.915 },
       onContainer
     ),
-    secondaryContainer: scaleFromStops(
+    secondaryContainer: scaleFromOklchStops(
       hue,
-      saturation * 0.7,
-      { container: 0.91, hover: 0.885, active: 0.86, line: 0.83 },
+      surfaceChroma * 0.75,
+      { container: 0.948, hover: 0.922, active: 0.896, line: 0.865 },
       onContainer
     ),
   };
   return withContentRoles(
     {
-      background: tintScale(stacked.background, hex, mixRatio),
-      surface: tintScale(stacked.surface, hex, mixRatio),
-      surfaceVariant: tintScale(stacked.surfaceVariant, hex, mixRatio),
-      secondaryContainer: tintScale(stacked.secondaryContainer, hex, mixRatio),
-      chrome: chroma.mix(hslHex(hue, saturation * 0.45, 1), hex, mixRatio * 0.4, 'rgb').hex(),
-      overlay: 'rgba(15, 17, 21, 0.45)',
-      shadow: 'rgba(15, 17, 21, 0.16)',
-      // 0.55 keeps the folds focus ring at 3:1 on every light surface (0.45 was ~2.8).
+      background: tintScaleOklch(stacked.background, hex, mixRatio),
+      surface: tintScaleOklch(stacked.surface, hex, mixRatio),
+      surfaceVariant: tintScaleOklch(stacked.surfaceVariant, hex, mixRatio),
+      secondaryContainer: tintScaleOklch(stacked.secondaryContainer, hex, mixRatio),
+      chrome: mixOklch(oklchHex(0.996, surfaceChroma * 0.4, hue), hex, mixRatio * 0.35),
+      overlay: 'rgba(11, 18, 32, 0.44)',
+      shadow: 'rgba(15, 23, 42, 0.14)',
+      // 0.55 keeps the folds focus ring at >= 3:1 on every light surface.
       focusRing: 'rgba(15, 17, 21, 0.55)',
     },
     kind

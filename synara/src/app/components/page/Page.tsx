@@ -16,6 +16,7 @@ import * as css from './style.css';
 import { ScreenSize, useScreenSizeContext } from '../../hooks/useScreenSize';
 import { useRoomListHidden } from '../../features/room-list-pane/useRoomListPane';
 import { ROOM_LIST_PANE_ID } from '../../features/room-list-pane/roomListPane';
+import { WindowControlsCluster } from '../../features/desktop-titlebar/DesktopTitleBar';
 
 /** Set by a `PageRoot` whose pane can collapse: whether it is collapsed now. */
 const PageNavCollapsedContext = createContext<boolean | undefined>(undefined);
@@ -193,7 +194,11 @@ export function PageNav({
         as={label ? 'nav' : 'div'}
         id={ROOM_LIST_PANE_ID}
         aria-label={label}
-        className={classNames(css.PageNav({ size, resizable: true }), css.PageNavCollapsible)}
+        className={classNames(
+          ContainerColor({ variant: 'Surface' }),
+          css.PageNav({ size, resizable: true }),
+          css.PageNavCollapsible
+        )}
         shrink="No"
         style={{ width: collapsed ? 0 : navWidth }}
         data-compact={navWidth < 232 ? 'true' : undefined}
@@ -217,7 +222,10 @@ export function PageNav({
       as={label ? 'nav' : 'div'}
       aria-label={label}
       grow={isMobile ? 'Yes' : undefined}
-      className={css.PageNav({ size, resizable: !isMobile })}
+      className={classNames(
+        ContainerColor({ variant: 'Surface' }),
+        css.PageNav({ size, resizable: !isMobile })
+      )}
       shrink={isMobile ? 'Yes' : 'No'}
       style={isMobile ? undefined : { width: navWidth }}
       data-compact={!isMobile && navWidth < 232 ? 'true' : undefined}
@@ -276,14 +284,18 @@ export const Page = as<'div'>(({ className, ...props }, ref) => (
 ));
 
 export const PageHeader = as<'div', css.PageHeaderVariants>(
-  ({ className, outlined, balance, ...props }, ref) => (
+  ({ className, outlined, balance, children, ...props }, ref) => (
     <Header
       as="header"
       size="600"
+      data-tauri-drag-region
       className={classNames(css.PageHeader({ balance, outlined }), className)}
       {...props}
       ref={ref}
-    />
+    >
+      {children}
+      <WindowControlsCluster />
+    </Header>
   )
 );
 

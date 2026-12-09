@@ -56,6 +56,7 @@ const MAX_CONCURRENT_FETCHES: usize = 6;
 /// their own site, not in the shared queue, so many slow links from one
 /// sender cannot hold up previews of other sites.
 const MAX_CONCURRENT_FETCHES_PER_SITE: usize = 2;
+const MAX_SITE_TURNS: usize = 256;
 const MAX_SLOW_SITES: usize = 256;
 /// Bytes of the previous chunk scanned again for a `</head` or `<body` that
 /// straddles two chunks.
@@ -136,7 +137,7 @@ fn is_public_ipv6(ip: Ipv6Addr) -> bool {
     if s[..4] == [0; 4] && s[4] == 0xffff && s[5] == 0 {
         return is_public_ipv4(embedded_ipv4(ip, 6));
     }
-    // NAT64 64:ff9b::/96 reaches the embedded IPv4 address.
+    // Well-known NAT64 64:ff9b::/96 reaches the embedded IPv4 address.
     if s[..6] == [0x64, 0xff9b, 0, 0, 0, 0] {
         return is_public_ipv4(embedded_ipv4(ip, 6));
     }
@@ -144,14 +145,24 @@ fn is_public_ipv6(ip: Ipv6Addr) -> bool {
     if s[0] == 0x2002 {
         return is_public_ipv4(embedded_ipv4(ip, 1));
     }
-    !((s[0] & 0xfe00) == 0xfc00 // unique local fc00::/7 (fd00:ec2::254 metadata)
-        || (s[0] & 0xffc0) == 0xfe80 // link-local fe80::/10
-        || (s[0] & 0xffc0) == 0xfec0 // site-local fec0::/10
-        || (s[0] & 0xff00) == 0xff00 // multicast
-        || (s[0] == 0x2001 && s[1] == 0x0db8) // documentation
-        || (s[0] == 0x2001 && s[1] == 0) // Teredo
-        || s[..4] == [0x100, 0, 0, 0] // discard 100::/64
-        || s[..2] == [0x64, 0xff9b]) // local-use NAT64 64:ff9b:1::/48
+    // Allowlist IANA Global Unicast (2000::/3) only, refusing unallocated
+    // space, ULA (fc00::/7), link-local (fe80::/10), site-local (fec0::/10),
+    // multicast (ff00::/8), discard (100::/64), local NAT64 (64:ff9b:1::/48),
+    // and any future non-global allocations by default.
+    if (s[0] & 0xe000) != 0x2000 {
+        return false;
+    }
+    // Exclude RFC 6890 / RFC 9637 special-purpose prefixes inside 2000::/3:
+    // - 2001::/23 (IETF protocol assignments: Teredo 2001::/32, benchmarking
+    //   2001:2::/48, ORCHID/ORCHIDv2 2001:10::/28 and 2001:20::/28, etc.)
+    // - 2001:db8::/32 and 3fff::/20 (documentation)
+    if s[0] == 0x2001 && ((s[1] & 0xfe00) == 0 || s[1] == 0x0db8) {
+        return false;
+    }
+    if s[0] == 0x3fff && (s[1] & 0xf000) == 0 {
+        return false;
+    }
+    true
 }
 
 type AddressPolicy = fn(IpAddr) -> bool;
@@ -329,6 +340,28 @@ fn head_end_from(body: &[u8], from: usize) -> Option<usize> {
 }
 
 type InFlight = Arc<tokio::sync::OnceCell<Option<LinkPreview>>>;
+
+/// Removes an idle per-site semaphore even when the fetch future is dropped
+/// mid-flight (cancelled).
+struct SiteTurnCleanup<'a> {
+    map: &'a Mutex<HashMap<String, Arc<tokio::sync::Semaphore>>>,
+    site: &'a str,
+    turns: &'a Arc<tokio::sync::Semaphore>,
+}
+
+impl Drop for SiteTurnCleanup<'_> {
+    fn drop(&mut self) {
+        if let Ok(mut all) = self.map.lock() {
+            if all
+                .get(self.site)
+                .is_some_and(|current| Arc::ptr_eq(current, self.turns))
+                && Arc::strong_count(self.turns) <= 2
+            {
+                all.remove(self.site);
+            }
+        }
+    }
+}
 
 pub struct LinkPreviewer {
     client: reqwest::Client,
@@ -567,14 +600,12 @@ impl LinkPreviewer {
             return None;
         }
         let turns = self.site_turns(&site);
-        let preview = self.fetch_in_turn(url, &site, &turns).await;
-        if let Ok(mut all) = self.site_turns.lock() {
-            // The map's own reference and this one: nobody is waiting.
-            if Arc::strong_count(&turns) <= 2 {
-                all.remove(&site);
-            }
-        }
-        preview
+        let _cleanup = SiteTurnCleanup {
+            map: &self.site_turns,
+            site: &site,
+            turns: &turns,
+        };
+        self.fetch_in_turn(url, &site, &turns).await
     }
 
     async fn fetch_in_turn(
@@ -603,7 +634,12 @@ impl LinkPreviewer {
     fn site_turns(&self, site: &str) -> Arc<tokio::sync::Semaphore> {
         let fresh = || Arc::new(tokio::sync::Semaphore::new(MAX_CONCURRENT_FETCHES_PER_SITE));
         match self.site_turns.lock() {
-            Ok(mut all) => all.entry(site.to_owned()).or_insert_with(fresh).clone(),
+            Ok(mut all) => {
+                if all.len() >= MAX_SITE_TURNS {
+                    all.retain(|_, sem| Arc::strong_count(sem) > 1);
+                }
+                all.entry(site.to_owned()).or_insert_with(fresh).clone()
+            }
             Err(_) => fresh(),
         }
     }

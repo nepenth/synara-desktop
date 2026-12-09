@@ -78,8 +78,6 @@ final class LocalizationCatalogTests: XCTestCase {
             "%lld members": "%lld member",
             "%lld rooms": "%lld room",
             "%lld items changed": "%lld item changed",
-            "%lld chars": "%lld char",
-            "%lld lines": "%lld line",
             "Choose up to %lld answers": "Choose up to %lld answer",
             "You can attach up to %lld attachments.": "You can attach up to %lld attachment.",
         ]

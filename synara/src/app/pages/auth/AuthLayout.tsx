@@ -32,6 +32,7 @@ import {
   useAuthServerResolution,
 } from './authServerResolution';
 import { SynaraMark } from './SynaraMark';
+import { AuthWindowChrome } from '../../features/desktop-titlebar/DesktopTitleBar';
 
 const currentAuthPath = (pathname: string): string => {
   if (matchPath(LOGIN_PATH, pathname)) {
@@ -173,6 +174,7 @@ export function AuthLayout() {
 
   return (
     <Scroll variant="Background" visibility="Hover" size="300" hideTrack>
+      <AuthWindowChrome />
       <div className={css.AuthLayout}>
         <div className={css.AuthField} aria-hidden />
         <main className={css.AuthStage}>

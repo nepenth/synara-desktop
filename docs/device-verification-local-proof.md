@@ -5,6 +5,12 @@ key publication failure and completed the affected macOS Synara-to-Element flow.
 See [the investigation and validation record](reviews/2026-09-10-device-verification.md)
 for the root cause, repair, live proof, and current platform limits.
 
+Since 2026-12-01 that route no longer exists: signing out wipes the account's
+store, a sign-in after it gets a new device ID, and the key-republication
+repair was removed (see the dated update at the end of the record). Run
+verification proofs on a freshly signed-in device; a device from before a
+sign-out cannot come back.
+
 The production goal is **current-device verification**, not merely local trust
 between two device rows. The actor starts on an unverified Synara session while
 at least one already cross-signed session is online. Settings reads

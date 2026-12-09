@@ -20,6 +20,22 @@ export type LoginFlowsDto = {
   flows: LoginFlowDto[];
 };
 
+/** OAuth 2.0 / MAS authorization server summary discovered via MSC3861. */
+export type OAuthServerSummaryDto = {
+  issuer: string;
+  accountManagementUri?: string | null;
+  supportsDynamicRegistration: boolean;
+};
+
+/** Response of `matrix_resolve_homeserver` (SDK-backed well-known + /versions + /login + OAuth). */
+export type ResolvedHomeserverDto = {
+  homeserverUrl: string;
+  specVersions: string[];
+  loginFlows: LoginFlowsDto;
+  nativeSlidingSync: boolean;
+  oauth?: OAuthServerSummaryDto | null;
+};
+
 export type NativeLoginFlowsCommandError = {
   code?: string;
   message?: string;
@@ -83,6 +99,16 @@ export const discoverLoginFlows = (
   homeserverUrl: string,
   invoke: NativeLoginFlowsInvoke = defaultInvoke
 ): Promise<LoginFlowsDto> => invokeNative('matrix_login_flows', { homeserverUrl }, invoke);
+
+/**
+ * Resolve a server name or homeserver URL through Rust Core (`.well-known`,
+ * `/versions`, and `/login`) so the renderer never makes direct homeserver HTTP requests.
+ */
+export const resolveHomeserverNative = (
+  serverNameOrUrl: string,
+  invoke: NativeLoginFlowsInvoke = defaultInvoke
+): Promise<ResolvedHomeserverDto> =>
+  invokeNative('matrix_resolve_homeserver', { serverNameOrUrl }, invoke);
 
 /** Select the password login flow from a discovery result (if advertised). */
 export const getPasswordFlow = (loginFlows: LoginFlowDto[]): LoginFlowDto | undefined =>

@@ -25,6 +25,9 @@ struct RoomListView: View {
     @State private var roomPendingLeave: RoomSummary?
     @State private var isResettingSession = false
     @State private var sessionRecoveryError: String?
+    /// Logging out from the failed-load screen deletes this account's keys
+    /// and local data, so it goes through the same confirmation as Settings.
+    @StateObject private var signOutConfirmation = SignOutConfirmationModel()
     /// One order for every section (desktop stores one `synara.roomListSort`).
     @State private var sortOrder: RoomListSortOrder = RoomListSortOrder.storedShared()
     /// Direct-message peers whose MSC4426 status says they are in a call.
@@ -88,12 +91,20 @@ struct RoomListView: View {
                     SynaraErrorState(title: String(localized: "Could Not Load Rooms"), message: message) {
                         loadRooms(startUpdatesAfterLoad: true)
                     }
+                    // Retry above is the primary action: a load error is often
+                    // transient. Signing out wipes, so it asks first.
                     Button("Sign in again") {
-                        signInAgain()
+                        signOutConfirmation.request(using: environment.sessionCrypto)
                     }
                     .buttonStyle(.bordered)
                     .disabled(isResettingSession)
                     .accessibilityIdentifier("RoomListSignInAgainButton")
+                    .signOutConfirmation(
+                        signOutConfirmation,
+                        confirmIdentifier: "RoomListConfirmSignOutButton"
+                    ) {
+                        signInAgain($0)
+                    }
 
                     if let sessionRecoveryError {
                         Text(sessionRecoveryError)
@@ -776,7 +787,7 @@ struct RoomListView: View {
         }
     }
 
-    private func signInAgain() {
+    private func signInAgain(_ confirmation: ConfirmedSignOut) {
         guard isResettingSession == false else {
             return
         }
@@ -785,7 +796,7 @@ struct RoomListView: View {
         sessionRecoveryError = nil
         Task {
             do {
-                try await environment.wipe.logoutAndWipe()
+                try await environment.wipe.logoutAndWipe(confirmation)
             } catch {
                 await MainActor.run {
                     isResettingSession = false
@@ -1032,8 +1043,7 @@ struct RoomListView: View {
         guard let presence = RoomListPeerPresence.peerID(for: room).flatMap({ peerPresence[$0] }) else {
             return room.accessibilitySummary
         }
-        let presenceLabel = presence == .online ? String(localized: "Online") : String(localized: "Offline")
-        return [room.accessibilitySummary, presenceLabel].joined(separator: ", ")
+        return [room.accessibilitySummary, presence.label].joined(separator: ", ")
     }
 
     private func isSelectedConversation(_ room: RoomSummary) -> Bool {

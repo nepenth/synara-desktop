@@ -93,7 +93,7 @@ export const RoomPersonGlyphSlot = style({
 
 /**
  * DM presence: an 8px dot on the glyph's bottom-right, Success when online,
- * tertiary otherwise, absent while unknown. A 2px ring in the row's own fill
+ * Warning when away, tertiary when offline, absent while unknown. A 2px ring in the row's own fill
  * (rest, hover or selected) keeps it apart from the avatar.
  */
 export const RoomPresenceDot = style({
@@ -109,6 +109,9 @@ export const RoomPresenceDot = style({
     '&[data-presence=online]': {
       backgroundColor: color.Success.Main,
     },
+    '&[data-presence=unavailable]': {
+      backgroundColor: color.Warning.Main,
+    },
     '&[data-presence=offline]': {
       backgroundColor: 'var(--synara-content-tertiary)',
     },
@@ -121,7 +124,7 @@ export const RoomPresenceDot = style({
   },
 });
 
-/** Screen-reader text for the presence dot ("Online" / "Offline"). */
+/** Screen-reader text for the presence dot ("Online" / "Away" / "Offline"). */
 export const RoomPresenceLabel = style({
   position: 'absolute',
   width: 1,

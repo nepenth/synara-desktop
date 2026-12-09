@@ -184,7 +184,122 @@ const roomState = (eventType: string, content: unknown) => (args?: Record<string
   sessionGeneration: 1,
   content,
 });
+// The room's Links & Files panel: two batches of history, newest first. The
+// second is asked for with the first one's token and ends the walk.
+const DAY_MS = 86_400_000;
+const sharedListingCalls: Array<Record<string, unknown> | undefined> = [];
+const sharedItem = (
+  eventId: string,
+  sender: string,
+  daysAgo: number,
+  body: string,
+  links: string[],
+  attachment?: Record<string, unknown>
+) => ({
+  rank: 1,
+  eventId,
+  sender,
+  originServerTs: Date.now() - daysAgo * DAY_MS - 3_600_000,
+  body,
+  roomId: ROOM_ID,
+  msgType: attachment ? `m.${attachment.kind}` : 'm.text',
+  ...(links.length > 0 ? { links } : {}),
+  ...(attachment ? { attachment } : {}),
+});
+const sharedListing = (args?: Record<string, unknown>) => {
+  sharedListingCalls.push(args);
+  if (args?.listingKind !== 'shared') return { highlights: [], groups: [] };
+  if (!args.nextToken) {
+    return {
+      nextToken: 'older',
+      highlights: [],
+      scannedToTs: Date.now() - 4 * DAY_MS,
+      groups: [
+        {
+          roomId: ROOM_ID,
+          items: [
+            sharedItem(
+              '$link-ci',
+              '@ada:example.test',
+              0,
+              'The nightly build is green again: https://ci.example.test/synara/runs/4821?tab=summary',
+              ['https://ci.example.test/synara/runs/4821?tab=summary']
+            ),
+            sharedItem(
+              '$photo',
+              '@grace:example.test',
+              0,
+              'Whiteboard from the planning session',
+              [],
+              {
+                kind: 'image',
+                filename: 'whiteboard-2026-12-05.jpg',
+                size: 1_840_000,
+                mimeType: 'image/jpeg',
+                previewHandle: `timeline-media-${'ab'.repeat(32)}`,
+              }
+            ),
+            sharedItem(
+              '$link-bare',
+              '@grace:example.test',
+              1,
+              'https://www.figma.example/file/Qx91/Room-header',
+              ['https://www.figma.example/file/Qx91/Room-header']
+            ),
+            sharedItem('$pdf', '@linus:example.test', 2, '', [], {
+              kind: 'file',
+              filename: 'Q4-roadmap-final.pdf',
+              size: 482_000,
+              mimeType: 'application/pdf',
+            }),
+            sharedItem(
+              '$link-two',
+              '@ada:example.test',
+              3,
+              'Spec and the tracking issue for the links panel, in that order: https://docs.example.test/specs/room-links and https://github.com/example/synara/issues/1320',
+              [
+                'https://docs.example.test/specs/room-links',
+                'https://github.com/example/synara/issues/1320',
+              ]
+            ),
+          ],
+        },
+      ],
+    };
+  }
+  return {
+    highlights: [],
+    scannedToTs: Date.now() - 31 * DAY_MS,
+    groups: [
+      {
+        roomId: ROOM_ID,
+        items: [
+          sharedItem('$video', '@ada:example.test', 9, 'Screen recording of the scroll bug', [], {
+            kind: 'video',
+            filename: 'scroll-jank.mp4',
+            size: 8_600_000,
+            mimeType: 'video/mp4',
+            durationMs: 61_000,
+          }),
+          sharedItem(
+            '$link-old',
+            '@linus:example.test',
+            12,
+            'Good write-up on sliding sync: https://matrix.example.org/blog/2026/11/sliding-sync-in-practice/',
+            ['https://matrix.example.org/blog/2026/11/sliding-sync-in-practice/']
+          ),
+          sharedItem('$voice', '@grace:example.test', 14, '', [], {
+            kind: 'audio',
+            filename: 'Voice message.ogg',
+            durationMs: 14_000,
+          }),
+        ],
+      },
+    ],
+  };
+};
 const fixtures: Record<string, Fixture> = {
+  matrix_message_search: sharedListing,
   matrix_room_power_levels_snapshot: (args?: Record<string, unknown>) => ({
     ...roomState('m.room.power_levels', {
       users_default: 0,
@@ -252,7 +367,10 @@ const fixtures: Record<string, Fixture> = {
   },
   // `?unverified`: cross-signing is set up and this session is not verified, so
   // the Settings avatar carries the warning and opens Security & recovery.
-  ...(query.has('unverified')
+  // `?staleSignature` adds the stuck state: the homeserver holds an outdated
+  // signature for this session and for one other, and a third session only
+  // matched codes with this one.
+  ...(query.has('unverified') || query.has('staleSignature')
     ? {
         matrix_cross_signing_status: {
           sessionGeneration: 1,
@@ -264,20 +382,61 @@ const fixtures: Record<string, Fixture> = {
           ownIdentityVerification: 'unverified',
           bootstrap: 'not_needed',
         },
-        matrix_device_snapshot: {
-          sessionGeneration: 1,
-          ownVerification: 'unverified',
-          hasDevicesToVerifyAgainst: true,
-          devices: [
-            {
-              deviceId: 'REVIEW',
-              displayName: 'Synara desktop',
-              trust: 'unverified',
-              isCurrent: true,
+        matrix_device_snapshot: query.has('staleSignature')
+          ? {
+              sessionGeneration: 1,
+              ownVerification: 'unverified',
+              hasDevicesToVerifyAgainst: true,
+              ownVerificationDetail: 'stale_signature',
+              devices: [
+                {
+                  deviceId: 'REVIEW',
+                  displayName: 'Synara desktop',
+                  trust: 'verified_locally_only',
+                  isCurrent: true,
+                  staleSignature: true,
+                },
+                {
+                  deviceId: 'PHONE',
+                  displayName: 'Synara iOS',
+                  trust: 'verified',
+                  isCurrent: false,
+                  isCrossSignedByOwner: true,
+                },
+                {
+                  deviceId: 'LAPTOP',
+                  displayName: 'Element web',
+                  trust: 'verified_locally_only',
+                  isCurrent: false,
+                },
+                {
+                  deviceId: 'TABLET',
+                  displayName: 'Synara iPad',
+                  trust: 'unverified',
+                  isCurrent: false,
+                  staleSignature: true,
+                },
+              ],
+            }
+          : {
+              sessionGeneration: 1,
+              ownVerification: 'unverified',
+              hasDevicesToVerifyAgainst: true,
+              devices: [
+                {
+                  deviceId: 'REVIEW',
+                  displayName: 'Synara desktop',
+                  trust: 'unverified',
+                  isCurrent: true,
+                },
+                {
+                  deviceId: 'PHONE',
+                  displayName: 'Synara iOS',
+                  trust: 'verified',
+                  isCurrent: false,
+                },
+              ],
             },
-            { deviceId: 'PHONE', displayName: 'Synara iOS', trust: 'verified', isCurrent: false },
-          ],
-        },
       }
     : {}),
   // "Verify This Device" after sign-in (`?verifyPrompt`) and Reset Identity.
@@ -318,6 +477,47 @@ if (query.has('updatePrompt')) {
     },
   });
 }
+// The account's own presence and status: live values the account menu and
+// Settings › Account read and write. `?noPresence`: nothing native to ask.
+const ownAccount: { presence: string; status?: { emoji: string; text: string } } = {
+  presence: 'online',
+};
+if (!query.has('noPresence')) {
+  Object.assign(fixtures, {
+    matrix_presence_snapshot: (args?: Record<string, unknown>) =>
+      args?.userId === identity.userId
+        ? {
+            status: 'ready',
+            sessionGeneration: 1,
+            userId: identity.userId,
+            snapshot: {
+              userId: identity.userId,
+              state: ownAccount.presence,
+              currentlyActive: true,
+            },
+          }
+        : { status: 'unknown', sessionGeneration: 1, userId: args?.userId },
+    matrix_presence_set: (args?: Record<string, unknown>) => {
+      ownAccount.presence = String(args?.state);
+      return { status: 'ok' };
+    },
+    matrix_user_status_snapshot: (args?: Record<string, unknown>) => ({
+      sessionGeneration: 1,
+      userId: args?.userId,
+      ...(args?.userId === identity.userId && ownAccount.status
+        ? { userStatus: ownAccount.status }
+        : {}),
+    }),
+    matrix_user_status_set: (args?: Record<string, unknown>) => {
+      ownAccount.status = { emoji: String(args?.emoji ?? ''), text: String(args?.text ?? '') };
+      return { status: 'ok' };
+    },
+    matrix_user_status_clear: () => {
+      ownAccount.status = undefined;
+      return { status: 'ok' };
+    },
+  });
+}
 const unknown = new Set<string>();
 let callbackId = 0;
 Object.assign(window, {
@@ -349,6 +549,7 @@ Object.assign(window, {
   },
   __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: () => undefined },
   synaraUnknownCommands: unknown,
+  synaraSharedListingCalls: sharedListingCalls,
 });
 // `?signedOut`: no stored session, as on a fresh install (the sign-in screen).
 setSessionBootstrapResult(

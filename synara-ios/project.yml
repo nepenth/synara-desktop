@@ -10,8 +10,8 @@ settings:
     SWIFT_VERSION: "5.0"
     IPHONEOS_DEPLOYMENT_TARGET: "16.0"
     CODE_SIGN_STYLE: Automatic
-    MARKETING_VERSION: "3.6.0"
-    CURRENT_PROJECT_VERSION: "3.6.0"
+    MARKETING_VERSION: "3.12.1"
+    CURRENT_PROJECT_VERSION: "3.12.1"
     SYNARA_CRITICAL_ALERTS_ENABLED: "NO"
     SYNARA_NOTIFICATION_FILTERING_ENABLED: "NO"
     # User-facing copy lives in String Catalogs: Synara/Resources/Localizable.xcstrings
@@ -54,6 +54,7 @@ targets:
           - CFBundleURLName: com.whylandcreative.synara
             CFBundleURLSchemes:
               - synara
+              - com.whylandcreative.synara
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
@@ -69,6 +70,7 @@ targets:
         UIBackgroundModes:
           - remote-notification
         NSCameraUsageDescription: Synara needs camera access to capture photos and videos for messages.
+        NSMicrophoneUsageDescription: Synara needs microphone access to record voice messages.
         SynaraPushGatewayURL: "$(SYNARA_PUSH_GATEWAY_URL)"
         SynaraCriticalAlertsEnabled: "$(SYNARA_CRITICAL_ALERTS_ENABLED)"
         SynaraNotificationFilteringEnabled: "$(SYNARA_NOTIFICATION_FILTERING_ENABLED)"

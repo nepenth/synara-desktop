@@ -77,6 +77,13 @@ fn private_and_special_addresses_are_refused() {
         "2002:7f00:1::",
         "2002:c0a8:101::1",
         "2001::1",
+        "2001:2::1",
+        "2001:20::1",
+        "3fff::1",
+        "100::1",
+        "64:ff9b:1::808:808",
+        "4000::1",
+        "5f00::1",
     ] {
         assert!(!is_public_ip(ip(blocked)), "{blocked} should be refused");
     }
@@ -940,4 +947,42 @@ fn a_taken_image_leaves_the_store() {
     assert!(previewer.image(&kept).is_some(), "other images stay");
     assert!(previewer.take_image("../etc").is_none());
     assert_eq!(previewer.images.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn cancelled_fetch_cleans_up_site_turns() {
+    let previewer = Arc::new(test_previewer());
+    let site = "cancelled.example";
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/slow"))
+        .respond_with(html(PAGE).set_delay(Duration::from_secs(10)))
+        .mount(&server)
+        .await;
+    let url = format!("{}/slow", server.uri());
+    let fetch = tokio::spawn({
+        let previewer = previewer.clone();
+        async move { previewer.fetch_bounded(&url).await }
+    });
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(previewer.site_turns.lock().unwrap().len(), 1);
+    fetch.abort();
+    let _ = fetch.await;
+    assert!(
+        previewer.site_turns.lock().unwrap().is_empty(),
+        "aborted fetch must remove its idle site_turns entry ({site})"
+    );
+}
+
+#[test]
+fn site_turns_evicts_idle_entries_when_capped() {
+    let previewer = test_previewer();
+    for index in 0..=MAX_SITE_TURNS + 10 {
+        let _ = previewer.site_turns(&format!("site-{index}.example"));
+    }
+    let remaining = previewer.site_turns.lock().unwrap().len();
+    assert!(
+        remaining <= MAX_SITE_TURNS,
+        "site_turns should stay bounded at {MAX_SITE_TURNS}, got {remaining}"
+    );
 }

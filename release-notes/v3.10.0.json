@@ -1,0 +1,31 @@
+{
+  "version": "3.10.0",
+  "headline": "Find every link and file shared in a room",
+  "items": [
+    {
+      "text": "Links & Files lists the links and attachments posted in a room. Open it from More options in the room header, and star it to keep it there.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "Links & Files lists the links and attachments posted in a room. Open it from Room Details, the three-dot button in the room header.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "text": "Pick 7 days, 30 days, 3 months, 1 year or all time, narrow to links, media or files, and jump straight to the message.",
+      "platforms": [
+        "desktop",
+        "ios"
+      ]
+    },
+    {
+      "text": "The character and line count under the message box in agent rooms is gone.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

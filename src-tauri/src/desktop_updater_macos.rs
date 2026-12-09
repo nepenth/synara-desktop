@@ -342,12 +342,59 @@ exec "$3" "$2""#;
                     path.display()
                 )));
             }
+            if entry.header().entry_type().is_symlink() {
+                let link_target = entry.link_name()?.ok_or_else(|| {
+                    invalid(format!(
+                        "symlink in the update is missing a target: {}",
+                        path.display()
+                    ))
+                })?;
+                ensure_symlink_target_within_bundle(&relative, &link_target)?;
+            }
             let target = dest.join(&relative);
             ensure_no_symlink_ancestor(dest, &relative)?;
             if let Some(parent) = target.parent() {
                 std::fs::create_dir_all(parent)?;
             }
             entry.unpack(&target)?;
+        }
+        Ok(())
+    }
+
+    /// A symlink inside the bundle may only point to another path within the
+    /// bundle (relative targets whose lexical resolution never escapes `dest`).
+    fn ensure_symlink_target_within_bundle(relative: &Path, link_target: &Path) -> io::Result<()> {
+        let mut depth: usize = relative
+            .parent()
+            .map(|parent| {
+                parent
+                    .components()
+                    .filter(|component| matches!(component, Component::Normal(_)))
+                    .count()
+            })
+            .unwrap_or(0);
+        for component in link_target.components() {
+            match component {
+                Component::Normal(_) => depth += 1,
+                Component::CurDir => {}
+                Component::ParentDir => {
+                    if depth == 0 {
+                        return Err(invalid(format!(
+                            "update symlink escapes the bundle: {} -> {}",
+                            relative.display(),
+                            link_target.display()
+                        )));
+                    }
+                    depth -= 1;
+                }
+                Component::RootDir | Component::Prefix(_) => {
+                    return Err(invalid(format!(
+                        "update symlink uses an absolute target: {} -> {}",
+                        relative.display(),
+                        link_target.display()
+                    )));
+                }
+            }
         }
         Ok(())
     }
@@ -658,6 +705,50 @@ exec "$3" "$2""#;
             let error = extract_bundle(&archive, dest.path()).unwrap_err();
             assert_eq!(error.kind(), io::ErrorKind::InvalidData);
             assert!(top_level_names(dest.path()).unwrap().is_empty());
+        }
+
+        fn tar_gz_symlink(path: &str, link_target: &str) -> Vec<u8> {
+            let encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+            let mut builder = tar::Builder::new(encoder);
+            let mut header = tar::Header::new_gnu();
+            header.set_size(0);
+            header.set_mode(0o777);
+            header.set_entry_type(tar::EntryType::Symlink);
+            let name = &mut header.as_old_mut().name;
+            name[..path.len()].copy_from_slice(path.as_bytes());
+            let link = &mut header.as_old_mut().linkname;
+            link[..link_target.len()].copy_from_slice(link_target.as_bytes());
+            header.set_cksum();
+            builder.append(&header, io::empty()).unwrap();
+            builder.into_inner().unwrap().finish().unwrap()
+        }
+
+        #[test]
+        fn extraction_refuses_symlinks_pointing_outside_the_bundle() {
+            for (entry_path, target) in [
+                ("Synara.app/Contents/escape", "../../etc/passwd"),
+                ("Synara.app/Contents/abs", "/etc/passwd"),
+            ] {
+                let dest = tempfile::tempdir().unwrap();
+                let archive = tar_gz_symlink(entry_path, target);
+                let error = extract_bundle(&archive, dest.path()).unwrap_err();
+                assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{target}");
+                assert!(top_level_names(dest.path()).unwrap().is_empty());
+            }
+        }
+
+        #[test]
+        fn extraction_allows_internal_relative_symlinks() {
+            let dest = tempfile::tempdir().unwrap();
+            let archive = tar_gz_symlink(
+                "Synara.app/Contents/Frameworks/Foo.framework/Versions/Current",
+                "A",
+            );
+            extract_bundle(&archive, dest.path()).unwrap();
+            let link = dest
+                .path()
+                .join("Contents/Frameworks/Foo.framework/Versions/Current");
+            assert_eq!(std::fs::read_link(&link).unwrap(), Path::new("A"));
         }
 
         #[test]

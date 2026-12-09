@@ -14,6 +14,7 @@ import {
   isLastSignedInDevice,
   LAST_DEVICE_LOGOUT_TITLE,
   LAST_DEVICE_LOGOUT_WARNING,
+  LOGOUT_LOCAL_DATA_DESCRIPTION,
 } from './logoutLastDevice';
 
 import { getNativeRooms, nativeSession } from '../native/nativeSession';
@@ -30,7 +31,8 @@ export function LogoutDialog({ onClose }: LogoutDialogProps) {
   const lastSignedInDevice = isLastSignedInDevice(deviceSnapshot) === true;
 
   const [logoutState, logout] = useAsyncCallback<LogoutAttemptOutcome, Error, []>(
-    useCallback(() => attemptLogout(nativeSession()), [])
+    // The user confirmed this dialog: the only path that deletes local data.
+    useCallback(() => attemptLogout(nativeSession(), { wipeLocalData: true }), [])
   );
 
   const ongoingLogout = logoutState.status === AsyncStatus.Loading;
@@ -43,7 +45,7 @@ export function LogoutDialog({ onClose }: LogoutDialogProps) {
   return (
     <ConfirmDialog
       title="Log out of Synara?"
-      description="This device stops receiving messages until you log in again."
+      description={LOGOUT_LOCAL_DATA_DESCRIPTION}
       confirmLabel={logoutNeedsRetry ? 'Retry log out' : 'Log out'}
       busyLabel="Logging out…"
       tone="critical"
@@ -56,13 +58,21 @@ export function LogoutDialog({ onClose }: LogoutDialogProps) {
     >
       {hasEncryptedRoom &&
         (crossSigningActive ? (
-          deviceSnapshot?.ownVerification === 'unverified' && (
+          deviceSnapshot?.ownVerification === 'unverified' &&
+          (deviceSnapshot.ownVerificationDetail === 'stale_signature' ? (
+            // Verifying cannot fix a stale signature; a new session can.
+            <InfoCard
+              variant="Warning"
+              title="This device was never verified"
+              description="Messages it decrypted may not be in your key backup, so you may not be able to read them again. It can't be verified as it is; logging in again creates a new session that can."
+            />
+          ) : (
             <InfoCard
               variant="Warning"
               title="Verify this device before logging out"
-              description="An unverified device cannot restore your encrypted messages later."
+              description="Messages this unverified device decrypted may not be in your key backup. After logging out you may not be able to read them again."
             />
-          )
+          ))
         ) : (
           <InfoCard
             variant="Warning"

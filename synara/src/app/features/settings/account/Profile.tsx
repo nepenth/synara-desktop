@@ -48,18 +48,13 @@ import {
   uploadMediaNative,
 } from './nativeProfile';
 import { isSynaraDesktop } from '../../../utils/desktop';
+import { Presence } from '../../matrix-presence/nativePresence';
+import { UserStatusWriteError } from '../../matrix-presence/nativeUserStatus';
 import {
-  Presence,
-  setOwnPresenceNative,
-  snapshotOwnPresenceNative,
-} from '../../matrix-presence/nativePresence';
-import {
-  clearOwnUserStatusNative,
-  setOwnUserStatusNative,
-  snapshotUserStatusNative,
-  UserStatusWriteError,
-  type NativeUserStatus,
-} from '../../matrix-presence/nativeUserStatus';
+  OWN_PRESENCE_OPTIONS,
+  ownPresenceStore,
+  useOwnPresence,
+} from '../../matrix-presence/ownPresence';
 import { profileWriteErrorMessage } from './nativeProfileOwner';
 import { getSafeMyUserId } from '../../../state/nativeIdentity';
 
@@ -385,47 +380,14 @@ function ProfileDisplayName({ profile, userId }: ProfileProps) {
   );
 }
 
-const PRESENCE_OPTIONS: { state: Presence; label: string }[] = [
-  { state: Presence.Online, label: 'Online' },
-  { state: Presence.Unavailable, label: 'Away' },
-  { state: Presence.Offline, label: 'Offline' },
-];
-
 function ProfilePresence({ userId }: { userId: string }) {
-  const [current, setCurrent] = useState<Presence | undefined>();
-  const [unavailable, setUnavailable] = useState(false);
-
-  const refresh = useCallback(async () => {
-    const snapshot = await snapshotOwnPresenceNative(userId);
-    setCurrent(snapshot?.presence);
-    setUnavailable(false);
-  }, [userId]);
-
-  useEffect(() => {
-    refresh().catch(() => {
-      setCurrent(undefined);
-      setUnavailable(true);
-    });
-  }, [refresh]);
+  // Shared with the account menu and the avatar's dot.
+  const own = useOwnPresence(userId);
+  const current = own.presence;
+  const unavailable = own.presenceUnavailable;
 
   const [changeState, changePresence] = useAsyncCallback(
-    useCallback(
-      async (state: Presence) => {
-        await setOwnPresenceNative(state);
-        setCurrent(state);
-        try {
-          const snapshot = await snapshotOwnPresenceNative(userId);
-          // Unknown snapshot must not clear the optimistic SET selection.
-          if (snapshot?.presence) {
-            setCurrent(snapshot.presence);
-          }
-          setUnavailable(false);
-        } catch {
-          /* SET committed; keep local state if snapshot refresh fails. */
-        }
-      },
-      [userId]
-    )
+    useCallback((state: Presence) => ownPresenceStore.setPresence(userId, state), [userId])
   );
   const busy = changeState.status === AsyncStatus.Loading;
   const failed = unavailable || changeState.status === AsyncStatus.Error;
@@ -440,7 +402,7 @@ function ProfilePresence({ userId }: { userId: string }) {
     >
       <Box direction="Column" gap="100">
         <Box gap="100" alignItems="Center">
-          {PRESENCE_OPTIONS.map(({ state, label }) => (
+          {OWN_PRESENCE_OPTIONS.map(({ state, label }) => (
             <Button
               key={state}
               className={SettingsQuietControl}
@@ -461,7 +423,7 @@ function ProfilePresence({ userId }: { userId: string }) {
               disabled={busy || unavailable}
               onClick={() => {
                 if (state === current || busy || unavailable) return;
-                changePresence(state);
+                changePresence(state).catch(() => undefined);
               }}
             >
               <Text size="T300">{label}</Text>
@@ -480,47 +442,35 @@ function ProfilePresence({ userId }: { userId: string }) {
 }
 
 function ProfileStatus({ userId }: { userId: string }) {
+  // Shared with the account menu, which edits the same status.
+  const own = useOwnPresence(userId);
   const [emoji, setEmoji] = useState('');
   const [text, setText] = useState('');
-  const [unavailable, setUnavailable] = useState(false);
   const [failure, setFailure] = useState<string | undefined>();
 
-  const refresh = useCallback(async () => {
-    const snapshot = await snapshotUserStatusNative(userId);
-    const status: NativeUserStatus | undefined = snapshot?.userStatus;
-    setEmoji(status?.emoji ?? '');
-    setText(status?.text ?? '');
-    setUnavailable(false);
-    setFailure(undefined);
-  }, [userId]);
-
+  const savedEmoji = own.status?.emoji ?? '';
+  const savedText = own.status?.text ?? '';
   useEffect(() => {
-    refresh().catch(() => {
-      setUnavailable(true);
-    });
-  }, [refresh]);
+    setEmoji(savedEmoji);
+    setText(savedText);
+  }, [savedEmoji, savedText]);
 
   const [changeState, saveStatus] = useAsyncCallback(
     useCallback(
       async (nextEmoji: string, nextText: string) => {
-        await setOwnUserStatusNative(nextEmoji, nextText);
+        await ownPresenceStore.setStatus(userId, nextEmoji, nextText);
         setFailure(undefined);
-        try {
-          await refresh();
-        } catch {
-          /* SET committed; keep local fields if snapshot refresh fails. */
-        }
       },
-      [refresh]
+      [userId]
     )
   );
   const [clearState, clearStatus] = useAsyncCallback(
     useCallback(async () => {
-      await clearOwnUserStatusNative();
+      await ownPresenceStore.clearStatus(userId);
       setEmoji('');
       setText('');
       setFailure(undefined);
-    }, [])
+    }, [userId])
   );
 
   useEffect(() => {
@@ -553,7 +503,7 @@ function ProfileStatus({ userId }: { userId: string }) {
             radii="300"
             placeholder="Emoji"
             value={emoji}
-            disabled={busy || unavailable}
+            disabled={busy}
             onChange={(evt) => setEmoji(evt.target.value)}
             style={{ maxWidth: 72 }}
             aria-label="Status emoji"
@@ -563,7 +513,7 @@ function ProfileStatus({ userId }: { userId: string }) {
             radii="300"
             placeholder="What are you doing?"
             value={text}
-            disabled={busy || unavailable}
+            disabled={busy}
             onChange={(evt) => setText(evt.target.value)}
             style={{ flex: 1 }}
             aria-label="Status text"
@@ -575,7 +525,7 @@ function ProfileStatus({ userId }: { userId: string }) {
             fill="Soft"
             outlined
             radii="300"
-            disabled={busy || unavailable}
+            disabled={busy}
             onClick={() => {
               saveStatus(emoji, text).catch(() => undefined);
             }}
@@ -589,7 +539,7 @@ function ProfileStatus({ userId }: { userId: string }) {
             fill="None"
             outlined
             radii="300"
-            disabled={busy || unavailable || (emoji === '' && text === '')}
+            disabled={busy || (emoji === '' && text === '')}
             onClick={() => {
               clearStatus().catch(() => undefined);
             }}
@@ -598,9 +548,9 @@ function ProfileStatus({ userId }: { userId: string }) {
           </Button>
           {busy && <Spinner size="300" />}
         </Box>
-        {(unavailable || failure) && (
+        {failure && (
           <Text size="T300" style={{ color: 'var(--folds-color-Critical-Main)' }}>
-            {failure ?? 'Synara could not load your status. Try again.'}
+            {failure}
           </Text>
         )}
       </Box>

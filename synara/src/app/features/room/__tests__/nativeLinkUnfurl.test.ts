@@ -7,7 +7,10 @@ import {
   fetchDeviceLinkPreview,
   firstTimelinePreviewUrl,
   isPreviewCandidateUrl,
+  isTrustedLinkPreviewRoom,
   linkPreviewImagePath,
+  linkPreviewsEnabled,
+  linkPreviewsLoadAutomatically,
   linkPreviewSource,
   parseLinkPreview,
   shouldSkipMessageUnfurl,
@@ -219,4 +222,26 @@ test('the card names the host first, so a page cannot pose as another site', () 
   assert.equal(linkPreviewSource('https://example.org/x', 'Example.org'), 'example.org');
   assert.equal(linkPreviewSource('https://example.org/x', '  '), 'example.org');
   assert.equal(linkPreviewSource('https://example.org/x'), 'example.org');
+});
+
+test('trusted-room mode auto-loads only in DMs and invite-only rooms', () => {
+  assert.equal(isTrustedLinkPreviewRoom({ isDirect: true, joinRule: 'public' }), true);
+  assert.equal(isTrustedLinkPreviewRoom({ isDirect: false, joinRule: 'invite' }), true);
+  assert.equal(isTrustedLinkPreviewRoom({ isDirect: false, joinRule: 'private' }), true);
+  assert.equal(isTrustedLinkPreviewRoom({ isDirect: false, joinRule: 'public' }), false);
+  assert.equal(isTrustedLinkPreviewRoom({ isDirect: false, joinRule: 'knock' }), false);
+  assert.equal(isTrustedLinkPreviewRoom({ isDirect: false, joinRule: 'restricted' }), false);
+  assert.equal(isTrustedLinkPreviewRoom({ isDirect: false, joinRule: null }), false);
+  assert.equal(isTrustedLinkPreviewRoom({}), false);
+
+  assert.equal(linkPreviewsEnabled('trusted'), true);
+  assert.equal(linkPreviewsEnabled('always'), true);
+  assert.equal(linkPreviewsEnabled('never'), false);
+
+  assert.equal(linkPreviewsLoadAutomatically('trusted', { isDirect: true }), true);
+  assert.equal(linkPreviewsLoadAutomatically('trusted', { joinRule: 'invite' }), true);
+  assert.equal(linkPreviewsLoadAutomatically('trusted', { joinRule: 'public' }), false);
+  assert.equal(linkPreviewsLoadAutomatically('trusted', {}), false);
+  assert.equal(linkPreviewsLoadAutomatically('always', { joinRule: 'public' }), true);
+  assert.equal(linkPreviewsLoadAutomatically('never', { isDirect: true }), false);
 });

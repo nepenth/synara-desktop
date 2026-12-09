@@ -958,7 +958,11 @@ private extension AppEnvironment {
         )
         let readMarkers = MockRoomReadMarkerService(eventID: processEnvironment["SYNARA_UI_TEST_READ_MARKER_EVENT_ID"])
         let crypto: CryptoStatusServicing = processEnvironment["SYNARA_UI_TEST_VERIFICATION"] != nil
-            ? VerificationUITestService(verified: processEnvironment["SYNARA_UI_TEST_VERIFICATION"] == "verified")
+            ? VerificationUITestService(
+                verified: processEnvironment["SYNARA_UI_TEST_VERIFICATION"] == "verified",
+                verificationDetail: processEnvironment["SYNARA_UI_TEST_VERIFICATION"] == "stale_signature"
+                    ? .staleSignature : .none
+            )
             : processEnvironment["SYNARA_UI_TEST_CRYPTO_VERIFICATION_ONLY"] == "1"
             ? MockCryptoStatusService(
                 roomCryptoStatus: RoomCryptoStatus(encryption: .encrypted, verification: .unverified,
@@ -1046,7 +1050,8 @@ private extension AppEnvironment {
             composerCommands: processEnvironment["SYNARA_UI_TEST_COMPOSER_COMMANDS"] == "1"
                 ? MockComposerCommandService.uiTestFixture()
                 : MockComposerCommandService(),
-            roomFolders: MockRoomFoldersService(store: folderStore ?? MockRoomFolderStore())
+            roomFolders: MockRoomFoldersService(store: folderStore ?? MockRoomFolderStore()),
+            roomShared: MockRoomSharedService.uiTestFixture()
         )
     }
 

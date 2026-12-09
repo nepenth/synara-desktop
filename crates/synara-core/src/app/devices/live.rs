@@ -23,6 +23,10 @@ use matrix_sdk::{
 use serde::Serialize;
 use tokio::task::JoinHandle;
 
+use crate::app::cross_signing::{
+    current_self_signing_key_id, device_has_stale_signature, owner_signer_key_ids,
+    OwnDeviceSignatureRepair,
+};
 use crate::app::room_keys::{
     project_room_key_status, NativeRoomKeyTransferStatus, RoomKeyTransferFlow,
 };
@@ -31,8 +35,8 @@ use super::{
     bounded_optional_hs_text, format_ed25519_fingerprint, project_native_device_trust,
     sort_native_device_summaries, NativeDeviceDeleteAuthentication, NativeDeviceDeleteChallenge,
     NativeDeviceDeleteResult, NativeDeviceSnapshot, NativeDeviceSummary, NativeDeviceTrust,
-    NativeDeviceTrustSignals, NativeOwnDeviceVerification, MAX_DEVICE_DISPLAY_NAME_CHARS,
-    MAX_DEVICE_LAST_SEEN_IP_CHARS,
+    NativeDeviceTrustSignals, NativeOwnDeviceVerification, NativeOwnVerificationDetail,
+    MAX_DEVICE_DISPLAY_NAME_CHARS, MAX_DEVICE_LAST_SEEN_IP_CHARS,
 };
 
 /// Shell-supplied sink for device/security status wakeups. Payloads carry only
@@ -75,6 +79,10 @@ pub struct NativeDeviceOwner {
     identity_reset: Arc<crate::app::cross_signing::IdentityResetFlow>,
     own_keys_query: OwnKeysQueryGate,
     server_backup: crate::app::backup::ServerBackupCache,
+    /// The last outcome of the own-device signature repair that actually ran
+    /// (skipped and ineligible attempts leave it alone), for the snapshot's
+    /// `own_verification_detail`.
+    own_device_repair: Arc<Mutex<Option<OwnDeviceSignatureRepair>>>,
 }
 
 /// One item from the four SDK sources the owner merges.
@@ -223,6 +231,8 @@ impl NativeDeviceOwner {
             Arc::clone(&pending_cross_signing),
             Arc::clone(&identity_reset),
         );
+        let own_device_repair = Arc::new(Mutex::new(None::<OwnDeviceSignatureRepair>));
+        let last_repair = Arc::clone(&own_device_repair);
         let task = tokio::spawn(async move {
             // A device that holds the private cross-signing keys but was never
             // signed stays unverified for good (see `own_device`). Try once at
@@ -238,7 +248,6 @@ impl NativeDeviceOwner {
             let new_repair = |client: Client, delay: Duration| {
                 let (lock, pending_setup, reset) = repair_gate.clone();
                 Box::pin(async move {
-                    use crate::app::cross_signing::OwnDeviceSignatureRepair;
                     tokio::time::sleep(delay).await;
                     let Ok(_identity) = lock.try_lock() else {
                         return OwnDeviceSignatureRepair::NotEligible;
@@ -273,6 +282,13 @@ impl NativeDeviceOwner {
                     } => {
                         repair = None;
                         attempts.record(outcome);
+                        if outcome != OwnDeviceSignatureRepair::NotEligible {
+                            if let Ok(mut last) = last_repair.lock() {
+                                *last = Some(outcome);
+                            }
+                        }
+                        // A stale signature is settled too: `attempts` stops
+                        // here, so the device is not signed in a loop.
                         if outcome.changed() {
                             emit(NativeDeviceUpdateSignal { session_generation });
                         }
@@ -301,7 +317,12 @@ impl NativeDeviceOwner {
             identity_reset,
             own_keys_query: OwnKeysQueryGate::default(),
             server_backup: crate::app::backup::ServerBackupCache::default(),
+            own_device_repair,
         })
+    }
+
+    pub(crate) fn last_own_device_repair(&self) -> Option<OwnDeviceSignatureRepair> {
+        self.own_device_repair.lock().ok().and_then(|last| *last)
     }
 
     /// Shared with shells that request the own identity themselves, so the
@@ -326,6 +347,7 @@ impl NativeDeviceOwner {
             &self.client,
             self.session_generation,
             Some(&self.own_keys_query),
+            self.last_own_device_repair(),
         )
         .await
     }
@@ -896,15 +918,18 @@ pub async fn snapshot(
     client: &Client,
     session_generation: u64,
 ) -> Result<NativeDeviceSnapshot, &'static str> {
-    snapshot_with_gate(client, session_generation, None).await
+    snapshot_with_gate(client, session_generation, None, None).await
 }
 
 /// With a gate, the authority `/keys/query` runs only when the gate admits it
 /// (once per generation); other reads project the SDK predicate locally.
+/// `last_repair` is the own-device signature repair's last outcome, when an
+/// owner ran one; it feeds `own_verification_detail`.
 async fn snapshot_with_gate(
     client: &Client,
     session_generation: u64,
     authority_gate: Option<&OwnKeysQueryGate>,
+    last_repair: Option<OwnDeviceSignatureRepair>,
 ) -> Result<NativeDeviceSnapshot, &'static str> {
     let encryption = client.encryption();
     // This performs the SDK's initial own-key query before we sample the
@@ -990,8 +1015,21 @@ async fn snapshot_with_gate(
     // that case or the user loses the only path to target verification.
     let crypto_store_loaded = crypto_devices.is_ok();
     let crypto_devices = crypto_devices.ok();
-
     let current_device_id = current_device_id.to_owned();
+    let stale = crypto_devices
+        .as_ref()
+        .map(|devices| StaleSignatures::project(devices, user_id, &current_device_id))
+        .unwrap_or_default();
+    let own_verification_detail = own_verification_detail(
+        own_verification,
+        stale.own,
+        last_repair,
+        encryption
+            .cross_signing_status()
+            .await
+            .is_some_and(|status| status.is_complete()),
+    );
+
     let mut devices = server_devices
         .devices
         .into_iter()
@@ -1038,8 +1076,14 @@ async fn snapshot_with_gate(
                         None,
                     ),
                 };
+            let is_current = device.device_id == current_device_id;
             NativeDeviceSummary {
-                is_current: device.device_id == current_device_id,
+                stale_signature: if is_current {
+                    stale.own
+                } else {
+                    stale.others.contains(&device.device_id)
+                },
+                is_current,
                 device_id: device.device_id.to_string(),
                 display_name,
                 last_seen_ip: bounded_optional_hs_text(
@@ -1061,8 +1105,86 @@ async fn snapshot_with_gate(
         session_generation,
         own_verification,
         has_devices_to_verify_against,
+        own_verification_detail,
         devices,
     })
+}
+
+/// Which of the user's devices carry a stale signature (see
+/// `cross_signing::device_has_stale_signature`), from the local crypto store.
+#[derive(Debug, Default)]
+struct StaleSignatures {
+    own: bool,
+    others: BTreeSet<OwnedDeviceId>,
+}
+
+impl StaleSignatures {
+    fn project(
+        devices: &UserDevices,
+        user_id: &matrix_sdk::ruma::UserId,
+        current_device_id: &matrix_sdk::ruma::DeviceId,
+    ) -> Self {
+        let rows = devices
+            .devices()
+            .map(|device| {
+                (
+                    device.device_id().to_owned(),
+                    device.is_cross_signed_by_owner(),
+                    device.is_dehydrated(),
+                    owner_signer_key_ids(&device, user_id),
+                )
+            })
+            .collect::<Vec<_>>();
+        let cross_signed = rows
+            .iter()
+            .filter(|(_, cross_signed, _, _)| *cross_signed)
+            .map(|(_, _, _, signers)| signers);
+        let own = rows
+            .iter()
+            .find(|(device_id, _, _, _)| device_id == current_device_id);
+        // Only an exactly known current key ID makes a claim.
+        let key_id = current_self_signing_key_id(cross_signed);
+        let own_stale = own.is_some_and(|(_, cross_signed, _, signers)| {
+            device_has_stale_signature(signers, *cross_signed, key_id.as_ref())
+        });
+        let others = rows
+            .iter()
+            .filter(|(device_id, cross_signed, dehydrated, signers)| {
+                device_id != current_device_id
+                    && !dehydrated
+                    && device_has_stale_signature(signers, *cross_signed, key_id.as_ref())
+            })
+            .map(|(device_id, _, _, _)| device_id.clone())
+            .collect();
+        Self {
+            own: own_stale,
+            others,
+        }
+    }
+}
+
+fn own_verification_detail(
+    own_verification: NativeOwnDeviceVerification,
+    own_stale: bool,
+    last_repair: Option<OwnDeviceSignatureRepair>,
+    holds_private_identity: bool,
+) -> NativeOwnVerificationDetail {
+    if own_verification == NativeOwnDeviceVerification::Verified {
+        NativeOwnVerificationDetail::None
+    } else if own_stale {
+        NativeOwnVerificationDetail::StaleSignature
+    } else if holds_private_identity
+        && matches!(
+            last_repair,
+            Some(OwnDeviceSignatureRepair::Failed(_) | OwnDeviceSignatureRepair::StaleSignature)
+        )
+    {
+        // A stale outcome the snapshot can no longer confirm (the key ID is
+        // ambiguous now) says only that this session could not sign itself.
+        NativeOwnVerificationDetail::RepairFailed
+    } else {
+        NativeOwnVerificationDetail::None
+    }
 }
 
 pub fn supported_delete_authentication(
@@ -1331,6 +1453,40 @@ mod tests {
         // The ungated function keeps the authoritative behaviour.
         super::snapshot(&client, 3).await.unwrap();
         assert!(keys_queries().await > after_first);
+    }
+
+    #[test]
+    fn own_verification_detail_explains_only_what_the_core_knows() {
+        use super::own_verification_detail as detail;
+        use crate::app::cross_signing::OwnDeviceSignatureRepair as Repair;
+        use crate::app::devices::{
+            NativeOwnDeviceVerification as Own, NativeOwnVerificationDetail,
+        };
+        let failed = Some(Repair::Failed(
+            "v-crypto.2-own-device-repair-keys-query-failed",
+        ));
+        assert_eq!(
+            detail(Own::Verified, true, failed, true),
+            NativeOwnVerificationDetail::None,
+            "verified has nothing to explain"
+        );
+        assert_eq!(
+            detail(Own::Unverified, true, None, false),
+            NativeOwnVerificationDetail::StaleSignature
+        );
+        assert_eq!(
+            detail(Own::Unverified, false, failed, true),
+            NativeOwnVerificationDetail::RepairFailed
+        );
+        assert_eq!(
+            detail(Own::Unverified, false, failed, false),
+            NativeOwnVerificationDetail::None,
+            "a failure without the private identity is not this session's to fix"
+        );
+        assert_eq!(
+            detail(Own::Unknown, false, Some(Repair::NotEligible), true),
+            NativeOwnVerificationDetail::None
+        );
     }
 
     #[test]

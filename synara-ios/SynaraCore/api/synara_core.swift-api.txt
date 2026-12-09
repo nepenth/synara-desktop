@@ -119,11 +119,14 @@ extension MessageSearchGroupDto: Sendable
 extension MessageSearchItemDto: Sendable
 extension MissingSecretDto: Sendable
 extension MutationStatusDto: Sendable
+extension OAuthLoginStartDto: Sendable
+extension OAuthServerSummaryDto: Sendable
 extension OwnDeviceVerificationDto: Sendable
 extension OwnProfileCommandError: Sendable
 extension OwnProfileDto: Sendable
 extension OwnProfileUploadDto: Sendable
 extension OwnProfileWriteDto: Sendable
+extension OwnVerificationDetailDto: Sendable
 extension OwnerUpdateDto: Sendable
 extension OwnerUpdateError: Sendable
 extension PlainMediaError: Sendable
@@ -208,6 +211,10 @@ extension RoomProfileCommandError: Sendable
 extension RoomProfileWriteDto: Sendable
 extension RoomSectionInput: Sendable
 extension RoomSectionPlacement: Sendable
+extension RoomSharedAttachmentDto: Sendable
+extension RoomSharedAttachmentKindDto: Sendable
+extension RoomSharedItemDto: Sendable
+extension RoomSharedListingDto: Sendable
 extension RoomUnreadMembership: Sendable
 extension RoomUnreadPresentationDto: Sendable
 extension RtcTransportDto: Sendable
@@ -337,6 +344,7 @@ open class SessionProjectionCore: SessionProjectionCoreProtocol, @unchecked Send
   open func sessionSnapshot() async throws -> SessionProjection?
   public convenience init()
 open class SharedCore: SharedCoreProtocol, @unchecked Sendable
+  open func accountManagementUrl(action: String?, deviceId: String?) async -> String?
   open func agentApprovalDecide(roomId: String, eventId: String, actionId: String) async throws -> AgentApprovalDecisionDto
   open func agentApprovalHistorySnapshot() async throws -> AgentApprovalHistorySnapshotDto
   open func agentApprovalsList(discoveryActive: Bool) async throws -> AgentApprovalInboxDto
@@ -355,6 +363,7 @@ open class SharedCore: SharedCoreProtocol, @unchecked Sendable
   open func composerGetReplyDraft(roomId: String) async throws -> ComposerReplyDraftDto
   open func composerResolveMentions(text: String, members: [MentionCandidate], ownUserId: String) -> [TypedMention]
   open func composerSetReplyDraft(roomId: String, eventId: String, startThread: Bool) async throws -> ComposerReplyDraftDto
+  open func configureExcludeUnverifiedDevices(enabled: Bool)
   open func crossSigningSetup() async throws -> CrossSigningSetupDto
   open func crossSigningSetupPassword(password: String) async throws -> CrossSigningSetupDto
   open func crossSigningStatus() async throws -> CrossSigningStatusDto
@@ -415,6 +424,9 @@ open class SharedCore: SharedCoreProtocol, @unchecked Sendable
   open func mediaThumbnail(mxc: String, width: UInt64, height: UInt64) async throws -> LeftoverBytesDto
   open func mediaUpload(payload: Data, mimeType: String, filename: String) async throws -> LeftoverAckDto
   open func messageSearch(term: String, nextToken: String?, rooms: [String]?, senders: [String]?, order: String?) async throws -> MessageSearchDto
+  open func oauthLoginCancel() async
+  open func oauthLoginFinish(callbackUrl: String, storeRoot: String) async throws -> SessionLoginDto
+  open func oauthLoginStart(homeserverUrl: String, storeRoot: String) async throws -> OAuthLoginStartDto
   open func pollOwnerUpdates() async throws -> [OwnerUpdateDto]
   open func pollRespond(roomId: String, pollEventId: String, answerIds: [String]) async throws -> PollRespondDto
   open func pollRoomListUpdates() async throws -> [RoomListUpdateDto]
@@ -482,6 +494,7 @@ open class SharedCore: SharedCoreProtocol, @unchecked Sendable
   open func roomSetPowerLevel(roomId: String, userId: String, powerLevel: Int64) async throws -> RoomPowerLevelWriteDto
   open func roomSetPowerLevelTags(roomId: String, contentJson: String) async throws -> RoomPowerLevelWriteDto
   open func roomSetPowerLevels(roomId: String, contentJson: String) async throws -> RoomPowerLevelWriteDto
+  open func roomSharedListing(roomId: String, fromTs: UInt64, nextToken: String?) async throws -> RoomSharedListingDto
   open func roomUnban(roomId: String, userId: String) async throws -> RoomModerationWriteDto
   open func rtcTransportsRefresh() async throws -> RtcTransportsSnapshotDto
   open func rtcTransportsSnapshot() async throws -> RtcTransportsSnapshotDto
@@ -491,9 +504,11 @@ open class SharedCore: SharedCoreProtocol, @unchecked Sendable
   open func secretStorageUnlock(recoverySecret: String) async throws -> SecretStorageStatusDto
   open func sendAgentApproval(roomId: String, actionId: String, actionTitle: String, decision: String, sourceEventId: String?, createdAt: UInt64) async throws -> AgentApprovalSendDto
   open func sendPoll(roomId: String, question: String, answers: [String], maxSelections: UInt32, threadRoot: String?, replyTo: String?) async throws -> SendPollDto
-  open func sendRoomAttachment(roomId: String, filename: String, mimeType: String, payload: Data, caption: String?, formattedCaption: String?, replyTo: String?, threadRoot: String?, transactionId: String?, mentionUserIds: [String]?, mentionRoom: Bool?) async throws -> SendRoomAttachmentDto
+  open func sendRoomAttachment(roomId: String, filename: String, mimeType: String, payload: Data, caption: String?, formattedCaption: String?, replyTo: String?, threadRoot: String?, transactionId: String?, mentionUserIds: [String]?, mentionRoom: Bool?, isVoice: Bool?, voiceDurationMs: UInt64?, voiceWaveform: [Float]?) async throws -> SendRoomAttachmentDto
   open func sendText(roomId: String, body: String, msgType: String?, formattedBody: String?, mentionUserIds: [String]?, mentionRoom: Bool?, replyTo: String?, threadRoot: String?, txnId: String?) async throws -> SendTextDto
+  open func sessionIsOauth() async -> Bool
   open func sessionSnapshot() async throws -> SessionSnapshotDto
+  open func setExcludeUnverifiedDevices(enabled: Bool) async throws -> Bool
   open func setGlobalImagePacks(contentJson: String) async throws -> ImagePackWriteDto
   open func setNotificationMode(roomId: String, mode: String) async throws -> LeftoverAckDto
   open func setOwnAvatar(mxc: String) async throws -> OwnProfileWriteDto
@@ -868,6 +883,10 @@ public enum OwnDeviceVerificationDto: Equatable, Hashable
 public enum OwnProfileCommandError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError
   case Failed(code: String, description: String)
   public var errorDescription: String?
+public enum OwnVerificationDetailDto: Equatable, Hashable
+  case none
+  case staleSignature
+  case repairFailed
 public enum OwnerUpdateError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError
   case Failed(code: String, description: String)
   public var errorDescription: String?
@@ -960,6 +979,11 @@ public enum RoomSectionPlacement: Equatable, Hashable
   case favorites
   case folder(folderId: String)
   case `default`
+public enum RoomSharedAttachmentKindDto: Equatable, Hashable
+  case image
+  case video
+  case audio
+  case file
 public enum RoomUnreadMembership: Equatable, Hashable
   case joined
   case invited
@@ -1175,6 +1199,8 @@ public func markdownToHtml(body: String) -> String?
 public func orderRoomIds(rooms: [RoomOrderInput], order: RoomListOrder) -> [String]
 public func planMemberActions(context: MemberActionContext) -> MemberActionPlan
 public func registerFlows(homeserverUrl: String, appVersion: String) async throws -> RegisterFlowsDto
+public func remuxCafOpusToOgg(caf: Data) -> Data?
+public func remuxOggOpusToCaf(ogg: Data) -> Data?
 public func resolveHomeserver(serverNameOrUrl: String, appVersion: String) async throws -> ResolvedHomeserverDto
 public func roomSectionPlacement(input: RoomSectionInput) -> RoomSectionPlacement
 public func roomUnreadPresentation(membership: RoomUnreadMembership, numUnreadMessages: UInt64, numUnreadNotifications: UInt64, numUnreadMentions: UInt64, isMarkedUnread: Bool) -> RoomUnreadPresentationDto
@@ -1193,6 +1219,7 @@ public protocol SessionProjectionCoreProtocol: AnyObject, Sendable
   func close() async throws
   func sessionSnapshot() async throws -> SessionProjection?
 public protocol SharedCoreProtocol: AnyObject, Sendable
+  func accountManagementUrl(action: String?, deviceId: String?) async -> String?
   func agentApprovalDecide(roomId: String, eventId: String, actionId: String) async throws -> AgentApprovalDecisionDto
   func agentApprovalHistorySnapshot() async throws -> AgentApprovalHistorySnapshotDto
   func agentApprovalsList(discoveryActive: Bool) async throws -> AgentApprovalInboxDto
@@ -1211,6 +1238,7 @@ public protocol SharedCoreProtocol: AnyObject, Sendable
   func composerGetReplyDraft(roomId: String) async throws -> ComposerReplyDraftDto
   func composerResolveMentions(text: String, members: [MentionCandidate], ownUserId: String) -> [TypedMention]
   func composerSetReplyDraft(roomId: String, eventId: String, startThread: Bool) async throws -> ComposerReplyDraftDto
+  func configureExcludeUnverifiedDevices(enabled: Bool)
   func crossSigningSetup() async throws -> CrossSigningSetupDto
   func crossSigningSetupPassword(password: String) async throws -> CrossSigningSetupDto
   func crossSigningStatus() async throws -> CrossSigningStatusDto
@@ -1271,6 +1299,9 @@ public protocol SharedCoreProtocol: AnyObject, Sendable
   func mediaThumbnail(mxc: String, width: UInt64, height: UInt64) async throws -> LeftoverBytesDto
   func mediaUpload(payload: Data, mimeType: String, filename: String) async throws -> LeftoverAckDto
   func messageSearch(term: String, nextToken: String?, rooms: [String]?, senders: [String]?, order: String?) async throws -> MessageSearchDto
+  func oauthLoginCancel() async
+  func oauthLoginFinish(callbackUrl: String, storeRoot: String) async throws -> SessionLoginDto
+  func oauthLoginStart(homeserverUrl: String, storeRoot: String) async throws -> OAuthLoginStartDto
   func pollOwnerUpdates() async throws -> [OwnerUpdateDto]
   func pollRespond(roomId: String, pollEventId: String, answerIds: [String]) async throws -> PollRespondDto
   func pollRoomListUpdates() async throws -> [RoomListUpdateDto]
@@ -1338,6 +1369,7 @@ public protocol SharedCoreProtocol: AnyObject, Sendable
   func roomSetPowerLevel(roomId: String, userId: String, powerLevel: Int64) async throws -> RoomPowerLevelWriteDto
   func roomSetPowerLevelTags(roomId: String, contentJson: String) async throws -> RoomPowerLevelWriteDto
   func roomSetPowerLevels(roomId: String, contentJson: String) async throws -> RoomPowerLevelWriteDto
+  func roomSharedListing(roomId: String, fromTs: UInt64, nextToken: String?) async throws -> RoomSharedListingDto
   func roomUnban(roomId: String, userId: String) async throws -> RoomModerationWriteDto
   func rtcTransportsRefresh() async throws -> RtcTransportsSnapshotDto
   func rtcTransportsSnapshot() async throws -> RtcTransportsSnapshotDto
@@ -1347,9 +1379,11 @@ public protocol SharedCoreProtocol: AnyObject, Sendable
   func secretStorageUnlock(recoverySecret: String) async throws -> SecretStorageStatusDto
   func sendAgentApproval(roomId: String, actionId: String, actionTitle: String, decision: String, sourceEventId: String?, createdAt: UInt64) async throws -> AgentApprovalSendDto
   func sendPoll(roomId: String, question: String, answers: [String], maxSelections: UInt32, threadRoot: String?, replyTo: String?) async throws -> SendPollDto
-  func sendRoomAttachment(roomId: String, filename: String, mimeType: String, payload: Data, caption: String?, formattedCaption: String?, replyTo: String?, threadRoot: String?, transactionId: String?, mentionUserIds: [String]?, mentionRoom: Bool?) async throws -> SendRoomAttachmentDto
+  func sendRoomAttachment(roomId: String, filename: String, mimeType: String, payload: Data, caption: String?, formattedCaption: String?, replyTo: String?, threadRoot: String?, transactionId: String?, mentionUserIds: [String]?, mentionRoom: Bool?, isVoice: Bool?, voiceDurationMs: UInt64?, voiceWaveform: [Float]?) async throws -> SendRoomAttachmentDto
   func sendText(roomId: String, body: String, msgType: String?, formattedBody: String?, mentionUserIds: [String]?, mentionRoom: Bool?, replyTo: String?, threadRoot: String?, txnId: String?) async throws -> SendTextDto
+  func sessionIsOauth() async -> Bool
   func sessionSnapshot() async throws -> SessionSnapshotDto
+  func setExcludeUnverifiedDevices(enabled: Bool) async throws -> Bool
   func setGlobalImagePacks(contentJson: String) async throws -> ImagePackWriteDto
   func setNotificationMode(roomId: String, mode: String) async throws -> LeftoverAckDto
   func setOwnAvatar(mxc: String) async throws -> OwnProfileWriteDto
@@ -1573,8 +1607,9 @@ public struct DeviceSnapshotDto: Equatable, Hashable
   public var sessionGeneration: UInt64
   public var ownVerification: OwnDeviceVerificationDto
   public var hasDevicesToVerifyAgainst: Bool?
+  public var ownVerificationDetail: OwnVerificationDetailDto
   public var devices: [DeviceSummaryDto]
-  public init(sessionGeneration: UInt64, ownVerification: OwnDeviceVerificationDto, hasDevicesToVerifyAgainst: Bool?, devices: [DeviceSummaryDto])
+  public init(sessionGeneration: UInt64, ownVerification: OwnDeviceVerificationDto, hasDevicesToVerifyAgainst: Bool?, ownVerificationDetail: OwnVerificationDetailDto, devices: [DeviceSummaryDto])
 public struct DeviceSummaryDto: Equatable, Hashable
   public var deviceId: String
   public var displayName: String?
@@ -1585,7 +1620,8 @@ public struct DeviceSummaryDto: Equatable, Hashable
   public var isCrossSignedByOwner: Bool?
   public var firstSeenTs: UInt64?
   public var ed25519Fingerprint: String?
-  public init(deviceId: String, displayName: String?, lastSeenIp: String?, lastSeenTs: UInt64?, trust: DeviceTrustDto, isCurrent: Bool, isCrossSignedByOwner: Bool?, firstSeenTs: UInt64?, ed25519Fingerprint: String?)
+  public var staleSignature: Bool
+  public init(deviceId: String, displayName: String?, lastSeenIp: String?, lastSeenTs: UInt64?, trust: DeviceTrustDto, isCurrent: Bool, isCrossSignedByOwner: Bool?, firstSeenTs: UInt64?, ed25519Fingerprint: String?, staleSignature: Bool)
 public struct DeviceVerificationPromptDto: Equatable, Hashable
   public var sessionGeneration: UInt64
   public var show: Bool
@@ -1764,6 +1800,15 @@ public struct MessageSearchItemDto: Equatable, Hashable
   public var body: String
   public var roomId: String
   public init(rank: Double, eventId: String, sender: String, originServerTs: UInt64, body: String, roomId: String)
+public struct OAuthLoginStartDto: Equatable, Hashable
+  public var authorizeUrl: String
+  public var callbackScheme: String
+  public init(authorizeUrl: String, callbackScheme: String)
+public struct OAuthServerSummaryDto: Equatable, Hashable
+  public var issuer: String
+  public var accountManagementUri: String?
+  public var supportsDynamicRegistration: Bool
+  public init(issuer: String, accountManagementUri: String?, supportsDynamicRegistration: Bool)
 public struct OwnProfileDto: Equatable, Hashable
   public var userId: String
   public var displayName: String?
@@ -1857,7 +1902,8 @@ public struct ResolvedHomeserverDto: Equatable, Hashable
   public var homeserverUrl: String
   public var loginFlows: [LoginFlowDto]
   public var nativeSlidingSync: Bool
-  public init(homeserverUrl: String, loginFlows: [LoginFlowDto], nativeSlidingSync: Bool)
+  public var oauth: OAuthServerSummaryDto?
+  public init(homeserverUrl: String, loginFlows: [LoginFlowDto], nativeSlidingSync: Bool, oauth: OAuthServerSummaryDto?)
 public struct RestoreBackupDto: Equatable, Hashable
   public var status: WriteAckDto
   public init(status: WriteAckDto)
@@ -2137,6 +2183,29 @@ public struct RoomSectionInput: Equatable, Hashable
   public var isFavorite: Bool
   public var folderId: String?
   public init(isJoined: Bool, isDirect: Bool, isSpace: Bool, isFavorite: Bool, folderId: String?)
+public struct RoomSharedAttachmentDto: Equatable, Hashable
+  public var kind: RoomSharedAttachmentKindDto
+  public var filename: String
+  public var size: UInt64?
+  public var mimeType: String?
+  public var durationMs: UInt64?
+  public var previewHandle: String?
+  public var previewIsThumbnail: Bool
+  public init(kind: RoomSharedAttachmentKindDto, filename: String, size: UInt64?, mimeType: String?, durationMs: UInt64?, previewHandle: String?, previewIsThumbnail: Bool)
+public struct RoomSharedItemDto: Equatable, Hashable
+  public var eventId: String
+  public var sender: String
+  public var senderDisplayName: String?
+  public var originServerTs: UInt64
+  public var body: String
+  public var links: [String]
+  public var attachment: RoomSharedAttachmentDto?
+  public init(eventId: String, sender: String, senderDisplayName: String?, originServerTs: UInt64, body: String, links: [String], attachment: RoomSharedAttachmentDto?)
+public struct RoomSharedListingDto: Equatable, Hashable
+  public var items: [RoomSharedItemDto]
+  public var nextToken: String?
+  public var scannedToTs: UInt64?
+  public init(items: [RoomSharedItemDto], nextToken: String?, scannedToTs: UInt64?)
 public struct RoomUnreadPresentationDto: Equatable, Hashable
   public var unreadCount: UInt64
   public var hasHighlight: Bool
@@ -2188,7 +2257,8 @@ public struct SessionLoginDto: Equatable, Hashable
   public var userId: String
   public var deviceId: String
   public var homeserverUrl: String
-  public init(userId: String, deviceId: String, homeserverUrl: String)
+  public var replacedLeftoverStore: Bool
+  public init(userId: String, deviceId: String, homeserverUrl: String, replacedLeftoverStore: Bool)
 public struct SessionProjection: Equatable, Hashable
   public var generation: UInt64
   public var userId: String
@@ -2488,12 +2558,14 @@ public struct TimelineViewRowDto: Equatable, Hashable
   public var mediaWidth: UInt32?
   public var mediaHeight: UInt32?
   public var mediaDurationMs: UInt64?
+  public var mediaIsVoice: Bool?
+  public var mediaWaveform: [UInt16]?
   public var encryptionShield: TimelineViewEncryptionShieldDto?
   public var transactionId: String?
   public var localEchoState: String?
   public var sendFailure: String?
   public var sendFailureRetryable: Bool?
-  public init(kind: TimelineRowKindDto, itemId: String, eventId: String, sender: String, senderName: String, senderAvatarUrl: String?, body: String, originServerTs: UInt64, edited: Bool, replyToEventId: String?, replyPreview: TimelineViewReplyPreviewDto?, threadRootEventId: String?, threadSummary: TimelineViewThreadSummaryDto?, poll: TimelineViewPollDto?, capabilities: TimelineViewRowCapabilitiesDto?, decryptionState: String?, messageType: String?, forwardTransport: String?, formattedBody: String?, agentCardJson: String?, isAgentApproval: Bool, agentApprovalDecision: String?, agentApprovalDecidedAt: UInt64?, agentQuestion: TimelineViewAgentQuestionDto?, mediaFilename: String?, mediaCaption: String?, reactions: [TimelineViewReactionDto], mediaHandleId: String?, mediaMimeType: String?, mediaWidth: UInt32?, mediaHeight: UInt32?, mediaDurationMs: UInt64?, encryptionShield: TimelineViewEncryptionShieldDto?, transactionId: String?, localEchoState: String?, sendFailure: String?, sendFailureRetryable: Bool?)
+  public init(kind: TimelineRowKindDto, itemId: String, eventId: String, sender: String, senderName: String, senderAvatarUrl: String?, body: String, originServerTs: UInt64, edited: Bool, replyToEventId: String?, replyPreview: TimelineViewReplyPreviewDto?, threadRootEventId: String?, threadSummary: TimelineViewThreadSummaryDto?, poll: TimelineViewPollDto?, capabilities: TimelineViewRowCapabilitiesDto?, decryptionState: String?, messageType: String?, forwardTransport: String?, formattedBody: String?, agentCardJson: String?, isAgentApproval: Bool, agentApprovalDecision: String?, agentApprovalDecidedAt: UInt64?, agentQuestion: TimelineViewAgentQuestionDto?, mediaFilename: String?, mediaCaption: String?, reactions: [TimelineViewReactionDto], mediaHandleId: String?, mediaMimeType: String?, mediaWidth: UInt32?, mediaHeight: UInt32?, mediaDurationMs: UInt64?, mediaIsVoice: Bool?, mediaWaveform: [UInt16]?, encryptionShield: TimelineViewEncryptionShieldDto?, transactionId: String?, localEchoState: String?, sendFailure: String?, sendFailureRetryable: Bool?)
 public struct TimelineViewThreadSummaryDto: Equatable, Hashable
   public var rootEventId: String
   public var replyCount: UInt32

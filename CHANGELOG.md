@@ -2,6 +2,72 @@
 
 ## Unreleased
 
+- Agent notifications (desktop & iOS): updated `classify_agent_message` in `synara-core` so single-line collapsed `<details>` activity/commentary headings, heartbeat footers (` · ...`), and combined interleaved summaries (`🛠 Activity (X tools · Y notes)`) are recognized and suppressed according to your Agent Notifications preferences.
+- Voice messages (macOS, desktop, iOS): added the `com.apple.security.device.audio-input` Hardened Runtime entitlement to macOS signing plists, added a host `desktop_request_microphone_permission` command (prompting `AVCaptureDevice` on macOS so Synara registers in System Settings → Privacy & Security → Microphone), wired Tauri's main-window `on_permission_request` for audio-only microphone access, aligned Voice Controls room mode buttons with Hermes's `/voice off`, `/voice on`, `/voice tts`, and `/voice status` commands in a 2×2 grid, and decluttered the desktop and iOS composer bars (moving Emoji on desktop and Voice controls on both platforms into the `+` menu while surfacing the headphones indicator only when hands-free is active, and sharing the right-side primary slot between voice recording when empty and Send when typing or attaching).
+
+## [3.12.1] - 2026-12-08
+
+- Voice messages & hands-free playback (iOS): brought full feature parity to iPhone and iPad — UniFFI voice attachment/timeline bindings, pure-Rust lossless Ogg/Opus ↔ CAF/Opus container remuxing (`app::audio_container`) for native AVFoundation playback and recording, composer voice recorder bar with live level meter and automatic group-room agent `m.mentions`, room Voice Controls sheet (per-room hands-free auto-play toggle and `/voice off | voice_only | all` quick commands), and inline timeline audio player with interactive waveform scrubbing, `1× / 1.25× / 1.5×` speed control, and sequential hands-free playback.
+
+## [3.12.0] - 2026-12-08
+
+- Voice messages & hands-free playback (desktop): added Matrix-native MSC3245 / MSC1767 voice recording in the room composer (Ogg/Opus with WebM/MP4 fallback, live level meter, waveform peak extraction, Linux WebKitGTK audio-only mic permission handling, and automatic `m.mentions` targeting for configured agents in group rooms), a room Voice Controls popover (per-room hands-free auto-play toggle and `/voice off | voice_only | all` quick commands), and a native timeline audio player with interactive waveform scrubbing, `1× / 1.25× / 1.5×` speed control, download button, and sequential hands-free playback.
+
+## [3.11.2] - 2026-12-08
+
+- Rich text (desktop): removed the border and padding box around Matrix v1.19 `<details>` / `<summary>` disclosures in `nativeTimelineHtml.css.ts` so collapsible panes render flush and borderless.
+
+## [3.11.1] - 2026-12-08
+
+- Rich text (desktop): styled Matrix v1.19 `<details>` / `<summary>` disclosures in formatted timeline messages (`nativeTimelineHtml.css.ts`) so collapsible agent tool-activity and commentary panes render cleanly collapsed by default and keep their open state across `m.replace` edits.
+- Security: bumped `serde_json` from `1.0.154` to `1.0.157` in `Cargo.lock` to resolve `RUSTSEC-2026-0649`, `RUSTSEC-2026-0650`, and `RUSTSEC-2026-0659`.
+
+## [3.11.0] - 2026-12-06
+
+- Transient motion (desktop): a chosen segment or chip slides to the next one (`useSlidingSelection`, in `SynaraSegmentedControl` and the Links & Files chip rows via `SlidingChipRow`); every folds `PopOut` (menus, popovers) grows out of the control that opened it (`popOutMotion.ts`, a child-list observer on `#portalContainer` and the last press recorded by `interactionOrigin.ts`); a new toast (`showToast`, `ToastHost`) rises from where it was caused, used for Copy link, Copy Message and the Matrix ID copy. Each is one finite CSS transition or Web Animations call, off under reduced motion and in safe rendering mode (`transientMotionAllowed`, `transientTransition` in `utils/motion.ts`); nothing runs at rest.
+
+## [3.10.0] - 2026-12-05
+
+- Links & Files (desktop): a Links & Files tool in every room's header (More options, pinnable) opens a side panel listing the web links and attachments (images, videos, audio, files) posted in the room over the last 7 days, 30 days, 3 months, year, or all time, newest first, each with sender, time, the message or caption around it, and Jump to message; All / Links / Media / Files tabs and a filter (site, file name, text, person) narrow it. Core walks `/messages` backward in bounded batches (`list_room_shared`, `matrix_message_search` with `listingKind: "shared"` and `nextToken`), so encrypted rooms are read after local decryption; edits stand for the message they replace, and reply quotes and `matrix.to` links are left out. Image and video thumbnails are opaque media handles held by the timeline owner (`shared_media`), never an `mxc://` address.
+- Links & Files (iOS): Room Details gains Links & Files (`RoomSharedView`): the same list on the same periods (a menu in the navigation bar, 30 days by default), All / Links / Media / Files chips with counts, search by site, file name, text or person, and rows that jump to the message; a link opens in the browser, and long-press copies it. It reads Core through the new `SharedCore.room_shared_listing(room_id, from_ts, next_token)` (`RoomSharedListingDto`), which also carries the sender's display name from the local member store. A picture is drawn from the sender's thumbnail, or from the image itself only when it is 4 MB or smaller.
+- Composer (iOS): the character and line count under the message box in agent rooms (`composerPromptMetrics`) is removed.
+
+## [3.9.1] - 2026-12-04
+
+- Bottom bar (desktop): the 44px items are centred in the 64px bar (`padding: 9px S200 10px`) instead of on the composer's text line (3px above, 16px beneath in 3.9.0).
+
+## [3.9.0] - 2026-12-04
+
+- Account menu (desktop): the bottom-bar avatar opens a popover (`AccountMenu`, `role="dialog"`) with identity, MSC4426 status, presence (Online / Away / Appear offline) and Settings, and carries a presence dot; Settings > Account shares the same `ownPresence` store. With a session to verify the avatar still opens Settings there, and the popover is on right-click and Shift+F10.
+- Presence (desktop and iOS): Away and Appear offline are remembered per account (`synara.ownPresence.<userId>` in localStorage / UserDefaults) and re-applied at session start; `NativePresenceOwner::set` publishes the written state to the presence index so the next snapshot does not return the cached pre-write read; DM rows show `unavailable` as Away in the warning colour; labels are Online / Away / Offline.
+- Room header tools (desktop): tools are pinned to the header with a star in More options (`pinnedRoomHeaderToolsAtom`, `synara.roomHeaderTools`); the rest collapse into More options by priority with a width/opacity transition, replacing the single compact breakpoint.
+- Bottom bar (desktop): items centred on the composer line (`padding: 3px S200 16px`), 24px icons, 28px avatar.
+- macOS traffic lights (desktop): `traffic_light_position` y is computed from the close button's measured origin and height (`desktop_traffic_lights.rs`) instead of the fixed `25`, which was about 4pt low in binaries linked against the macOS 15 SDK.
+- Settings reopen guard (desktop): `appSettingsJustClosed` only holds back the press that closed Settings from outside the dialog, not a click after Escape.
+
+## [3.8.1] - 2026-12-02
+
+- macOS overlay titlebar (desktop): vertically centered the native traffic lights (`x = 14, y = 25`) inside the `46px` unified header, kept the top `46px` sidebar band for the traffic lights, window drag region, and Hide-sidebar toggle, and placed the workspace switcher (`Home ▾` / space name) and ghost `+` / `⋮` buttons on a full-width row beneath it so titles never truncate.
+- Sidebar surface and dark theme ramp (desktop): applied `ContainerColor({ variant: 'Surface' })` to `PageNav` (and `PageNavHeader`) so the room list no longer falls through to the outer `Background` stop, and softened the dark OKLCH `surface` stop (`#101319`) for a cohesive tonal step next to the `#14161c` message canvas.
+- Bottom navigation bar (desktop): updated `NavBottomBar` to `minHeight: 64px` (`44px` buttons) to match the height of the single-line message composer band when the formatting toolbar is hidden.
+
+## [3.8.0] - 2026-12-02
+
+- OAuth 2.0 / OIDC / MAS authentication (desktop and iOS): homeserver discovery now detects MSC2965 / MAS authorization metadata alongside legacy `/login` flows, enabling sign-in on MAS-only homeservers such as `matrix.org` and hybrid servers.
+- OAuth sign-in flows (desktop and iOS): added RFC 7591 Dynamic Client Registration (`https://synara.whylandcreative.com`) with `0600` per-issuer registration caching, a bounded desktop loopback callback server (`http://127.0.0.1/oauth/callback`), iOS `ASWebAuthenticationSession` (`com.whylandcreative.synara:/oauth/callback`), backward-compatible encrypted session envelopes, token rotation, RFC 7009 logout revocation, account management portal links in Settings, and iOS NSE cross-process refresh locking with scoped rotated-session persistence.
+- Strict E2EE device sharing (desktop and iOS): added an opt-in **Exclude unverified devices** (`CollectStrategy::IdentityBasedStrategy` / MSC4153) toggle in Security / Devices settings with seamless in-place `Client` reload, keeping the default `AllDevices` behavior unchanged.
+- Curated themes and desktop chrome (desktop): added curated OKLCH theme palettes, ambient atmosphere wash, macOS `TitleBarStyle::Overlay` integration, and shared UI primitives (`SynaraButton`, `SynaraSegmentedControl`, `HorizonWash`).
+
+## [3.7.0] - 2026-12-01
+
+- Log out (desktop and iOS): a confirmed log out wipes the account's store tree and store key and deletes its session material; an interrupted wipe is recorded in a `.wipe-pending` marker and finished before any later store open. Only explicit intent from the confirmation wipes; the rejection watcher, automatic clean-up, failed opens and refused sign-ins never do.
+- Sign in (desktop and iOS): `/login` no longer sends the previous device ID. A leftover store is reused only when `session-end.json` records a soft logout for the same device; otherwise it is replaced after the homeserver accepts the credentials, and the sign-in result reports `replacedLeftoverStore` for a one-time notice. Unreadable or busy stores fail the sign-in with `store-locked` or `store-open-failed`.
+- Removed: the own-device key republish (`verification/publication.rs`) and the device ID peek as the default sign-in path.
+- Verification status (desktop and iOS): only cross-signed sessions read "Verified"; `verified_locally_only` reads "Not verified" with a detail line and offers Verify; the current session's row follows the own-verification state; desktop shows "Signed by your identity".
+- Stale signature (desktop and iOS): the device snapshot reports `own_verification_detail` (`stale_signature`, `repair_failed`) and a per-device `stale_signature`, claimed only when the current self-signing key ID is known; the own-device signature repair settles after detecting it.
+- Notification extension: refuses to open or create a store whose account root is missing or has a pending wipe.
+- Docs: D-LOGOUT-WIPE and the destructive lifecycle notes record the new behaviour and its reason.
+
 ## [3.6.0] - 2026-11-30
 
 - Device verification (desktop and iOS): a device that holds the complete private cross-signing identity and a verified own identity but was never signed by the self-signing key now signs itself, as the SDK's recovery path does. It fixes a device stuck on "Unverified" with "Cross-signing: Ready" after a completed emoji comparison, which also blocked draft sync. The repair is skipped during a cross-signing setup or identity reset.

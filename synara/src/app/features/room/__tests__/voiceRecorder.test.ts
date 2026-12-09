@@ -1,0 +1,224 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import {
+  extractWaveformPeaks,
+  formatVoiceDurationMs,
+  getRoomAgentUserIds,
+  normalizeWaveformForDisplay,
+  resolveVoiceMentionUserIds,
+  selectVoiceRecorderFormat,
+} from '../voiceRecorder';
+import { hermesVoiceModeCommand, shouldAutoPlayVoiceMessage } from '../voiceRoomState';
+
+test('selectVoiceRecorderFormat prefers Ogg Opus, then WebM Opus, then MP4', () => {
+  const ogg = selectVoiceRecorderFormat((mime) => mime === 'audio/ogg;codecs=opus');
+  assert.deepEqual(ogg, {
+    recorderMimeType: 'audio/ogg;codecs=opus',
+    matrixMimeType: 'audio/ogg',
+    filename: 'voice-message.ogg',
+  });
+
+  const webm = selectVoiceRecorderFormat((mime) => mime === 'audio/webm;codecs=opus');
+  assert.deepEqual(webm, {
+    recorderMimeType: 'audio/webm;codecs=opus',
+    matrixMimeType: 'audio/webm',
+    filename: 'voice-message.webm',
+  });
+
+  const mp4 = selectVoiceRecorderFormat((mime) => mime === 'audio/mp4');
+  assert.deepEqual(mp4, {
+    recorderMimeType: 'audio/mp4',
+    matrixMimeType: 'audio/mp4',
+    filename: 'voice-message.m4a',
+  });
+
+  const fallback = selectVoiceRecorderFormat(() => false);
+  assert.deepEqual(fallback, {
+    matrixMimeType: 'audio/ogg',
+    filename: 'voice-message.ogg',
+  });
+});
+
+test('extractWaveformPeaks normalizes PCM samples and skips non-finite values', () => {
+  assert.deepEqual(extractWaveformPeaks([]), []);
+  const silence = extractWaveformPeaks([0, 0, 0, 0], 4);
+  assert.deepEqual(silence, [0, 0, 0, 0]);
+
+  const peaks = extractWaveformPeaks([0.1, -0.5, Number.NaN, 0.25, -1.0, 0.0], 3);
+  assert.equal(peaks.length, 3);
+  assert.ok(peaks.every((v) => v >= 0 && v <= 1));
+  assert.equal(peaks[2], 1);
+});
+
+test('normalizeWaveformForDisplay scales MSC1767 0..1024 integers and normalized floats', () => {
+  assert.deepEqual(normalizeWaveformForDisplay(undefined, 8), []);
+  assert.deepEqual(normalizeWaveformForDisplay([], 8), []);
+
+  const fromMsc = normalizeWaveformForDisplay([0, 512, 1024, 256], 4);
+  assert.deepEqual(fromMsc, [0, 0.5, 1, 0.25]);
+
+  const fromNormalized = normalizeWaveformForDisplay([0.2, 0.8, 0.4, 1.0], 2);
+  assert.deepEqual(fromNormalized, [0.8, 1]);
+});
+
+test('formatVoiceDurationMs formats M:SS cleanly', () => {
+  assert.equal(formatVoiceDurationMs(undefined), '0:00');
+  assert.equal(formatVoiceDurationMs(-100), '0:00');
+  assert.equal(formatVoiceDurationMs(0), '0:00');
+  assert.equal(formatVoiceDurationMs(4_200), '0:04');
+  assert.equal(formatVoiceDurationMs(65_000), '1:05');
+  assert.equal(formatVoiceDurationMs(12 * 60_000 + 35_000), '12:35');
+});
+
+test('resolveVoiceMentionUserIds skips DMs and auto-mentions the active room agent in groups', () => {
+  const roomMemberIds = ['@alice:example.org', '@agent-a:example.org', '@agent-b:example.org'];
+  const agentUserIds = ['@agent-a:example.org', '@agent-b:example.org', '@other:example.org'];
+
+  assert.deepEqual(
+    getRoomAgentUserIds({ roomMemberIds, agentUserIds, currentUserId: '@alice:example.org' }),
+    ['@agent-a:example.org', '@agent-b:example.org']
+  );
+
+  // Direct messages need no explicit mention.
+  assert.deepEqual(
+    resolveVoiceMentionUserIds({
+      isDirect: true,
+      roomMemberIds,
+      agentUserIds,
+      currentUserId: '@alice:example.org',
+    }),
+    []
+  );
+
+  // Group rooms default to the first joined configured agent.
+  assert.deepEqual(
+    resolveVoiceMentionUserIds({
+      isDirect: false,
+      roomMemberIds,
+      agentUserIds,
+      currentUserId: '@alice:example.org',
+    }),
+    ['@agent-a:example.org']
+  );
+
+  // Group rooms honor an explicit selected agent override when joined.
+  assert.deepEqual(
+    resolveVoiceMentionUserIds({
+      isDirect: false,
+      roomMemberIds,
+      agentUserIds,
+      currentUserId: '@alice:example.org',
+      selectedAgentId: '@agent-b:example.org',
+    }),
+    ['@agent-b:example.org']
+  );
+
+  // Group rooms with no configured agents send no forced mentions.
+  assert.deepEqual(
+    resolveVoiceMentionUserIds({
+      isDirect: false,
+      roomMemberIds: ['@alice:example.org', '@bob:example.org'],
+      agentUserIds,
+      currentUserId: '@alice:example.org',
+    }),
+    []
+  );
+});
+
+test('hermesVoiceModeCommand maps room voice modes to slash commands', () => {
+  assert.equal(hermesVoiceModeCommand('off'), '/voice off');
+  assert.equal(hermesVoiceModeCommand('voice_only'), '/voice on');
+  assert.equal(hermesVoiceModeCommand('all'), '/voice tts');
+  assert.equal(hermesVoiceModeCommand('status'), '/voice status');
+});
+
+test('shouldAutoPlayVoiceMessage only allows live non-self unplayed voice notes after enablement', () => {
+  const enabledAtMs = 1_700_000_000_000;
+  const handsFree = { enabled: true, enabledAtMs };
+  const playedEventIds = new Set<string>(['$already-played:example.org']);
+
+  // Live non-self voice note after toggle-on -> auto-play.
+  assert.equal(
+    shouldAutoPlayVoiceMessage({
+      handsFree,
+      isVoice: true,
+      eventId: '$live-voice:example.org',
+      senderId: '@agent:example.org',
+      currentUserId: '@alice:example.org',
+      originServerTs: enabledAtMs + 500,
+      playedEventIds,
+    }),
+    true
+  );
+
+  // Historical voice note before toggle-on -> never auto-play.
+  assert.equal(
+    shouldAutoPlayVoiceMessage({
+      handsFree,
+      isVoice: true,
+      eventId: '$old-voice:example.org',
+      senderId: '@agent:example.org',
+      currentUserId: '@alice:example.org',
+      originServerTs: enabledAtMs - 1,
+      playedEventIds,
+    }),
+    false
+  );
+
+  // Own voice message -> never auto-play.
+  assert.equal(
+    shouldAutoPlayVoiceMessage({
+      handsFree,
+      isVoice: true,
+      eventId: '$own-voice:example.org',
+      senderId: '@alice:example.org',
+      currentUserId: '@alice:example.org',
+      originServerTs: enabledAtMs + 500,
+      playedEventIds,
+    }),
+    false
+  );
+
+  // Non-voice audio briefing -> never auto-play.
+  assert.equal(
+    shouldAutoPlayVoiceMessage({
+      handsFree,
+      isVoice: false,
+      eventId: '$briefing:example.org',
+      senderId: '@agent:example.org',
+      currentUserId: '@alice:example.org',
+      originServerTs: enabledAtMs + 500,
+      playedEventIds,
+    }),
+    false
+  );
+
+  // Already played -> never auto-play again on remount.
+  assert.equal(
+    shouldAutoPlayVoiceMessage({
+      handsFree,
+      isVoice: true,
+      eventId: '$already-played:example.org',
+      senderId: '@agent:example.org',
+      currentUserId: '@alice:example.org',
+      originServerTs: enabledAtMs + 500,
+      playedEventIds,
+    }),
+    false
+  );
+
+  // Hands-free disabled -> never auto-play.
+  assert.equal(
+    shouldAutoPlayVoiceMessage({
+      handsFree: { enabled: false, enabledAtMs },
+      isVoice: true,
+      eventId: '$live-voice:example.org',
+      senderId: '@agent:example.org',
+      currentUserId: '@alice:example.org',
+      originServerTs: enabledAtMs + 500,
+      playedEventIds,
+    }),
+    false
+  );
+});

@@ -1,5 +1,6 @@
 import React, { RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Button, Chip, Icon, Icons, Input, Scroll, Spinner, Text, config } from 'folds';
+import { SynaraButton, SynaraSegmentedControl } from '../../components/ui';
 import { quietInteractiveSurface } from '../../styles/Depth.css';
 import { Page, PageHeader } from '../../components/page';
 import { AgentApprovalCard } from '../../components/agent-approval/AgentApprovalCard';
@@ -109,39 +110,21 @@ export function ApprovalsView({
         </Text>
       </Box>
       <div className={css.Toolbar}>
-        <Box gap="100" role="group" aria-label="Approval request filter">
-          {(
-            [
-              [
-                'pending',
-                `Pending · ${pendingCount}${(incomplete || error) && pendingCount > 0 ? '+' : ''}`,
-              ],
-              ['recent', `Recent · ${recentCount}`],
-            ] as Array<[Filter, string]>
-          ).map(([value, label]) => (
-            <Button
-              key={value}
-              type="button"
-              className={quietInteractiveSurface}
-              size="300"
-              radii="300"
-              variant="Secondary"
-              fill={filter === value ? 'Soft' : 'None'}
-              aria-pressed={filter === value}
-              before={
-                <Icon
-                  size="100"
-                  src={Icons.Check}
-                  aria-hidden
-                  style={{ visibility: filter === value ? 'visible' : 'hidden' }}
-                />
-              }
-              onClick={() => setFilter(value)}
-            >
-              <Text size="B300">{label}</Text>
-            </Button>
-          ))}
-        </Box>
+        <SynaraSegmentedControl
+          label="Approval request filter"
+          value={filter}
+          options={[
+            {
+              value: 'pending',
+              label: `Pending · ${pendingCount}${(incomplete || error) && pendingCount > 0 ? '+' : ''}`,
+            },
+            {
+              value: 'recent',
+              label: `Recent · ${recentCount}`,
+            },
+          ]}
+          onChange={setFilter}
+        />
         <Input
           type="search"
           className={css.Search}
@@ -155,18 +138,15 @@ export function ApprovalsView({
           onChange={(event) => setSearch(event.currentTarget.value)}
           before={<Icon src={Icons.Search} size="50" />}
         />
-        <Button
-          className={quietInteractiveSurface}
-          size="300"
-          radii="300"
-          variant="Secondary"
-          fill="None"
+        <SynaraButton
+          tone="secondary"
+          size="md"
           onClick={refresh}
           aria-label="Refresh approval requests"
           before={<Icon src={Icons.Reload} size="100" />}
         >
-          <Text size="B300">Refresh</Text>
-        </Button>
+          Refresh
+        </SynaraButton>
       </div>
       {announcement && (
         <div role="status" aria-live="polite">

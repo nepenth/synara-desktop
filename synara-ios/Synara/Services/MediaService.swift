@@ -14,6 +14,9 @@ struct MediaResource: Identifiable, Equatable {
     let isEncrypted: Bool
     let mimeType: String?
     let byteSize: UInt64?
+    let durationMilliseconds: UInt64?
+    let isVoiceMessage: Bool
+    let waveform: [UInt16]?
 
     init(
         id: String,
@@ -24,7 +27,10 @@ struct MediaResource: Identifiable, Equatable {
         requiresAuthentication: Bool,
         isEncrypted: Bool = false,
         mimeType: String? = nil,
-        byteSize: UInt64? = nil
+        byteSize: UInt64? = nil,
+        durationMilliseconds: UInt64? = nil,
+        isVoiceMessage: Bool = false,
+        waveform: [UInt16]? = nil
     ) {
         self.id = id
         self.filename = filename
@@ -35,6 +41,9 @@ struct MediaResource: Identifiable, Equatable {
         self.isEncrypted = isEncrypted
         self.mimeType = mimeType
         self.byteSize = byteSize
+        self.durationMilliseconds = durationMilliseconds
+        self.isVoiceMessage = isVoiceMessage
+        self.waveform = waveform
     }
 
     var safeDescription: String {
@@ -58,6 +67,10 @@ struct MediaResource: Identifiable, Equatable {
 
     var isImageMedia: Bool {
         resolvedMimeType?.hasPrefix("image/") == true
+    }
+
+    var isAudioMedia: Bool {
+        isVoiceMessage || resolvedMimeType?.lowercased().hasPrefix("audio/") == true
     }
 
     /// GIFs and WebPs that may animate; the timeline plays them from the
@@ -90,6 +103,7 @@ enum MediaUploadSource: Equatable {
     case photoLibrary
     case camera
     case file
+    case voice
 }
 
 struct MediaUploadRequest: Equatable {
@@ -105,6 +119,9 @@ struct MediaUploadRequest: Equatable {
     let transactionID: String?
     let mentionUserIDs: [String]?
     let mentionRoom: Bool?
+    let isVoiceMessage: Bool
+    let voiceDurationMilliseconds: UInt64?
+    let voiceWaveform: [Float]?
 
     init(
         roomID: String,
@@ -118,7 +135,10 @@ struct MediaUploadRequest: Equatable {
         threadRootEventID: String? = nil,
         transactionID: String? = nil,
         mentionUserIDs: [String]? = nil,
-        mentionRoom: Bool? = nil
+        mentionRoom: Bool? = nil,
+        isVoiceMessage: Bool = false,
+        voiceDurationMilliseconds: UInt64? = nil,
+        voiceWaveform: [Float]? = nil
     ) {
         self.roomID = roomID
         self.source = source
@@ -132,6 +152,9 @@ struct MediaUploadRequest: Equatable {
         self.transactionID = transactionID
         self.mentionUserIDs = mentionUserIDs
         self.mentionRoom = mentionRoom
+        self.isVoiceMessage = isVoiceMessage
+        self.voiceDurationMilliseconds = voiceDurationMilliseconds
+        self.voiceWaveform = voiceWaveform
     }
 }
 

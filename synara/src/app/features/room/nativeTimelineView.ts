@@ -394,6 +394,8 @@ export type NativeTimelineMediaHandle = {
   width?: number;
   height?: number;
   durationMs?: number;
+  isVoice?: boolean;
+  waveform?: number[];
 };
 
 type NativeTimelineStickerRow = {

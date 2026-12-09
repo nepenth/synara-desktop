@@ -1,29 +1,49 @@
 import { style } from '@vanilla-extract/css';
-import { color, config } from 'folds';
-import { criticalSurface } from '../../styles/Depth.css';
+import { color, config, toRem } from 'folds';
+import { criticalSurface, recessedWell } from '../../styles/Depth.css';
 
 /**
- * A pending approval sits on the critical plane with a softened red edge; the
- * edge carries the risk on its own, so the card needs no "Critical" chip.
+ * A pending approval sits on the critical plane with a softened red hairline;
+ * recessed command well + flat-crisp buttons keep high-stakes decisions calm
+ * and immediately scannable.
  */
 export const ApprovalCard = style([
   criticalSurface,
   {
-    border: `${config.borderWidth.B300} solid color-mix(in srgb, ${color.Critical.Main} 45%, ${color.Surface.ContainerLine})`,
-    borderRadius: config.radii.R400,
-    backgroundColor: color.Surface.Container,
+    border: `${config.borderWidth.B300} solid color-mix(in srgb, ${color.Critical.Main} 42%, var(--synara-card-border, ${color.Surface.ContainerLine}))`,
+    borderRadius: toRem(12),
+    backgroundColor: `var(--synara-card-background, ${color.Surface.Container})`,
     overflow: 'hidden',
   },
 ]);
 
 export const InboxApprovalCard = style({
-  borderRadius: config.radii.R400,
-  backgroundColor: color.Surface.Container,
+  borderRadius: toRem(12),
+  backgroundColor: `var(--synara-card-background, ${color.Surface.Container})`,
   overflow: 'hidden',
 });
 
+export const CommandWell = style([
+  recessedWell,
+  {
+    maxWidth: toRem(720),
+    maxHeight: toRem(220),
+    overflow: 'auto',
+    whiteSpace: 'pre-wrap',
+    wordBreak: 'break-word',
+    margin: 0,
+    padding: config.space.S300,
+    borderRadius: toRem(8),
+    fontFamily: 'var(--font-mono)',
+    fontSize: toRem(12),
+    lineHeight: 1.48,
+    color: 'var(--synara-content-heading)',
+  },
+]);
+
 export const PromptTitle = style({
   fontWeight: config.fontWeight.W600,
+  color: 'var(--synara-content-heading)',
 });
 
 /** Keeps Deny apart from the two approvals on the right. */
@@ -34,7 +54,7 @@ export const ActionSpacer = style({
 /** "Approve always" confirmation: a caution, not a failure, so Warning tone. */
 export const ConfirmAlways = style({
   border: `${config.borderWidth.B300} solid ${color.Warning.ContainerLine}`,
-  borderRadius: config.radii.R300,
+  borderRadius: toRem(8),
   padding: config.space.S300,
   backgroundColor: color.Warning.Container,
   color: color.Warning.OnContainer,

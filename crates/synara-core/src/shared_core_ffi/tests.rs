@@ -77,10 +77,217 @@ async fn session_logout_forgets_credentials_when_restore_is_unavailable() {
         .await
         .unwrap();
     assert_eq!(result.status, "forgotten");
+    {
+        let vault = entries.lock().unwrap();
+        assert!(!vault.contains_key(&credential_key));
+        assert!(vault.contains_key("other-account"));
+    }
+
+    // The Swift host's second step: wipe exactly this account's store tree
+    // and key. Other accounts and root-level files stay.
+    let root = temp_root("logout-wipe");
+    let alice_paths = StorePaths::derive(&root, &identity).unwrap();
+    alice_paths.ensure_dirs().unwrap();
+    fs::write(
+        alice_paths.state_dir().join("matrix-sdk-crypto.sqlite3"),
+        b"x",
+    )
+    .unwrap();
+    let bob = AccountIdentity::new("@bob:example.org", "https://matrix.example.org").unwrap();
+    let bob_paths = StorePaths::derive(&root, &bob).unwrap();
+    bob_paths.ensure_dirs().unwrap();
+    let root_level = root.join("matrix").join("login-accounts.json");
+    fs::write(&root_level, b"{}").unwrap();
+    let ready_marker = root.join(".synara-nse-store-ready-v1");
+    fs::write(&ready_marker, b"ready-v1").unwrap();
+    let wiped = shared
+        .reset_local_account_store(
+            identity.user_id().into(),
+            identity.homeserver_url().into(),
+            root.to_string_lossy().into_owned(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(wiped.status, LeftoverAckStatusDto::Wiped);
+    assert!(!alice_paths.account_root().exists());
     let vault = entries.lock().unwrap();
-    assert!(!vault.contains_key(&credential_key));
-    assert_eq!(vault.get(&history_key), Some(&vec![7; 32]));
+    assert!(
+        !vault.contains_key(&history_key),
+        "the store key is deleted"
+    );
     assert!(vault.contains_key("other-account"));
+    assert!(bob_paths.account_root().exists());
+    assert!(root_level.exists() && ready_marker.exists());
+    let target = crate::app::lifecycle::WipeTarget::resolve(&root, identity.clone()).unwrap();
+    assert!(!crate::app::lifecycle::has_pending_wipe(&target).unwrap());
+    drop(vault);
+    let _ = fs::remove_dir_all(root);
+}
+
+/// iOS sign-out deletes the session material after sync stopped and before
+/// Core closes, so the notification extension (which checks the material
+/// before it opens a store) sees it gone first.
+#[test]
+fn ios_sign_out_deletes_credentials_before_core_closes() {
+    let source = include_str!("session_lifecycle.rs");
+    let forget = source
+        .split("pub async fn forget_session(")
+        .nth(1)
+        .and_then(|rest| rest.split("pub async fn retire_rejected_session(").next())
+        .expect("forget body");
+    assert!(forget.contains("session_policy::CredentialCleanup::InLogout"));
+    assert!(forget.contains("store.delete(material.account())"));
+    assert_eq!(
+        session_policy_order(),
+        ["revoke", "stop", "cleanup", "close", "retire"]
+    );
+}
+
+fn session_policy_order() -> Vec<&'static str> {
+    use crate::app::lifecycle::session::{run_local_logout, CredentialCleanup, LogoutPolicy};
+    let steps = std::sync::Mutex::new(Vec::new());
+    let push = |step| steps.lock().unwrap().push(step);
+    let policy = LogoutPolicy {
+        credential_cleanup: CredentialCleanup::InLogout,
+        ..LogoutPolicy::IOS
+    };
+    test_runtime()
+        .block_on(run_local_logout(
+            policy,
+            || push("revoke"),
+            || async {
+                push("stop");
+                Ok::<(), ()>(())
+            },
+            || {
+                push("cleanup");
+                Ok(())
+            },
+            || push("retire"),
+            || async {
+                push("close");
+                Ok(())
+            },
+        ))
+        .unwrap();
+    steps.into_inner().unwrap()
+}
+
+/// A pending sign-out wipe (here the store tree could not be removed at
+/// sign-out) is finished by the next restore, which then restores nothing.
+#[tokio::test]
+async fn ios_restore_finishes_a_pending_wipe_instead_of_restoring() {
+    let identity = alice();
+    let entries = Arc::new(Mutex::new(HashMap::new()));
+    let shared = SharedCore::new_with_secret_store(Box::new(MemoryCallbackVault(entries.clone())));
+    let root = temp_root("restore-pending-wipe");
+    let paths = StorePaths::derive(&root, &identity).unwrap();
+    paths.ensure_dirs().unwrap();
+    let material =
+        SessionMaterial::from_matrix_tokens(&identity, "OLDDEVICE", "syt_stale", None).unwrap();
+    persist_session_material(
+        &SecretStoreSessionVault {
+            store: Arc::clone(&shared.secret_store),
+        },
+        &identity,
+        &material,
+    )
+    .unwrap();
+    entries.lock().unwrap().insert(
+        StoreKeyId::from_identity(&identity).account().to_owned(),
+        vec![7; 32],
+    );
+    let target = crate::app::lifecycle::WipeTarget::resolve(&root, identity.clone()).unwrap();
+    crate::app::lifecycle::mark_wipe_pending(&target).unwrap();
+
+    let error = shared
+        .restore_persisted_session(
+            identity.user_id().into(),
+            identity.homeserver_url().into(),
+            root.to_string_lossy().into_owned(),
+        )
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(error, SessionRestoreError::Failed { code, .. } if code == MATERIAL_MISSING_CODE)
+    );
+    assert!(!paths.account_root().exists());
+    assert!(!crate::app::lifecycle::has_pending_wipe(&target).unwrap());
+    assert!(vault_session_entries_are_empty(&entries, &identity));
+    assert!(store_key_entry(&entries, &identity).is_none());
+    let _ = fs::remove_dir_all(root);
+}
+
+/// A marker that cannot be read is "could not determine": the restore fails
+/// and the session material, the store and its key all stay.
+#[tokio::test]
+async fn ios_restore_with_an_unreadable_marker_fails_without_wiping() {
+    let identity = alice();
+    let entries = Arc::new(Mutex::new(HashMap::new()));
+    let shared = SharedCore::new_with_secret_store(Box::new(MemoryCallbackVault(entries.clone())));
+    let root = temp_root("restore-unreadable-marker");
+    let paths = StorePaths::derive(&root, &identity).unwrap();
+    paths.ensure_dirs().unwrap();
+    let material =
+        SessionMaterial::from_matrix_tokens(&identity, "DEVICE", "syt_kept", None).unwrap();
+    persist_session_material(
+        &SecretStoreSessionVault {
+            store: Arc::clone(&shared.secret_store),
+        },
+        &identity,
+        &material,
+    )
+    .unwrap();
+    entries.lock().unwrap().insert(
+        StoreKeyId::from_identity(&identity).account().to_owned(),
+        vec![7; 32],
+    );
+    let target = crate::app::lifecycle::WipeTarget::resolve(&root, identity.clone()).unwrap();
+    fs::create_dir_all(crate::app::lifecycle::pending_wipe_marker_path(&target)).unwrap();
+
+    let error = shared
+        .restore_persisted_session(
+            identity.user_id().into(),
+            identity.homeserver_url().into(),
+            root.to_string_lossy().into_owned(),
+        )
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(error, SessionRestoreError::Failed { code, .. } if code == RESTORE_FAILED_CODE)
+    );
+    assert!(paths.account_root().exists());
+    assert!(!vault_session_entries_are_empty(&entries, &identity));
+    assert!(store_key_entry(&entries, &identity).is_some());
+    let _ = fs::remove_dir_all(root);
+}
+
+/// Finishing the wipe of a confirmed log out at sign-in is not news to the
+/// user: no "earlier session removed" notice.
+#[tokio::test]
+async fn ios_sign_in_that_finishes_a_pending_wipe_reports_no_replaced_leftover() {
+    let server = mock_login_server("NEWDEVICE").await;
+    let entries = Arc::new(Mutex::new(HashMap::new()));
+    let root = retired_session_store(&entries, &server, "pending-wipe-sign-in", false).await;
+    let identity = AccountIdentity::new("@alice:example.org", &server.uri()).unwrap();
+    let target = crate::app::lifecycle::WipeTarget::resolve(&root, identity.clone()).unwrap();
+    crate::app::lifecycle::mark_wipe_pending(&target).unwrap();
+    let shared = SharedCore::new_with_secret_store(Box::new(MemoryCallbackVault(entries.clone())));
+    let dto = shared
+        .login_with_password_inner(
+            "@alice:example.org",
+            &server.uri(),
+            &root.to_string_lossy(),
+            "fixture-password",
+            None,
+        )
+        .await
+        .expect("sign in");
+    assert_eq!(dto.device_id, "NEWDEVICE");
+    assert!(!dto.replaced_leftover_store);
+    assert!(!crate::app::lifecycle::has_pending_wipe(&target).unwrap());
+    drop(shared);
+    let _ = fs::remove_dir_all(root);
 }
 
 #[tokio::test]
@@ -1034,6 +1241,8 @@ fn timeline_view_row_dto_preserves_incoming_sticker_media() {
             width: Some(256),
             height: Some(128),
             duration_ms: None,
+            is_voice: None,
+            waveform: None,
         },
         forward_transport: TimelineForwardTransport::Media,
         reply: None,
@@ -1315,9 +1524,11 @@ fn failed_rotation_save_is_retried_with_backoff_and_stops_after_logout() {
     let _ = fs::remove_dir_all(&root);
 }
 
+/// A server-ended session is retired locally and never wiped: the user did
+/// not ask to leave. Only a soft logout is recorded for the next sign-in.
 #[test]
 fn rejected_session_retirement_forgets_credentials_locally_in_either_order() {
-    for stop_first in [false, true] {
+    for (stop_first, soft_logout) in [(false, false), (true, false), (false, true), (true, true)] {
         let identity = alice();
         let map = std::sync::Arc::new(Mutex::new(HashMap::new()));
         let shared = SharedCore::new_with_secret_store(Box::new(MemoryCallbackVault(
@@ -1355,9 +1566,10 @@ fn rejected_session_retirement_forgets_credentials_locally_in_either_order() {
         assert_eq!(session_keys(&map), 1);
 
         // The sync status poll observed the rejected refresh for this generation.
-        shared.note_authentication_rejection(Some(
-            crate::app::sync::SYNC_AUTHENTICATION_FAILURE_DIAGNOSTIC_ID,
-        ));
+        shared.note_authentication_rejection(
+            Some(crate::app::sync::SYNC_AUTHENTICATION_FAILURE_DIAGNOSTIC_ID),
+            soft_logout,
+        );
         if stop_first {
             // The shell already tore the session down locally; the latch, not
             // the live sync owner, still identifies what to forget.
@@ -1378,7 +1590,14 @@ fn rejected_session_retirement_forgets_credentials_locally_in_either_order() {
                 .expect("vault")
                 .keys()
                 .any(|key| key.starts_with("store-key:")),
-            "the store key and encrypted history stay"
+            "a server-ended session keeps the store key until the next sign-in"
+        );
+        let paths = StorePaths::derive(&root, &identity).unwrap();
+        assert!(paths.account_root().exists(), "retirement never wipes");
+        assert_eq!(
+            crate::app::lifecycle::soft_logout_device_id(&paths).as_deref(),
+            soft_logout.then_some("DEVICEABC"),
+            "only a soft logout lets the next sign-in reuse the device"
         );
         let again = rt
             .block_on(shared.retire_rejected_session(generation))
@@ -1389,6 +1608,306 @@ fn rejected_session_retirement_forgets_credentials_locally_in_either_order() {
         drop(rt);
         let _ = fs::remove_dir_all(&root);
     }
+}
+
+/// Plant alice's session on `server`, then retire it as the homeserver
+/// ended it (`soft_logout` says how). Returns the store root.
+async fn retired_session_store(
+    entries: &Arc<Mutex<HashMap<String, Vec<u8>>>>,
+    server: &matrix_sdk::test_utils::mocks::MatrixMockServer,
+    tag: &str,
+    soft_logout: bool,
+) -> std::path::PathBuf {
+    let shared = SharedCore::new_with_secret_store(Box::new(MemoryCallbackVault(entries.clone())));
+    let root = temp_root(tag);
+    shared
+        .persist_planted_session_for_test(
+            "@alice:example.org".into(),
+            server.uri(),
+            root.to_string_lossy().into_owned(),
+            "OLDDEVICE".into(),
+            "syt_ended".into(),
+            None,
+        )
+        .await
+        .expect("planted session");
+    let generation = shared
+        .core
+        .session_snapshot()
+        .unwrap()
+        .unwrap()
+        .session_generation;
+    shared.note_authentication_rejection(
+        Some(crate::app::sync::SYNC_AUTHENTICATION_FAILURE_DIAGNOSTIC_ID),
+        soft_logout,
+    );
+    shared
+        .retire_rejected_session(generation)
+        .await
+        .expect("retired");
+    root
+}
+
+async fn mock_login_server(device: &str) -> matrix_sdk::test_utils::mocks::MatrixMockServer {
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, ResponseTemplate};
+    let server = matrix_sdk::test_utils::mocks::MatrixMockServer::new().await;
+    server
+        .mock_versions()
+        .with_simplified_sliding_sync()
+        .ok()
+        .mount()
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/_matrix/client/v3/login"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "user_id": "@alice:example.org",
+            "access_token": "syt_signed_in_again",
+            "device_id": device,
+        })))
+        .mount(server.server())
+        .await;
+    server
+}
+
+/// After a hard server-ended session the store is kept until the next
+/// sign-in, which wipes it once the homeserver accepted the password and
+/// sends no `device_id`, so the homeserver assigns a new device.
+#[tokio::test]
+async fn ios_sign_in_after_a_hard_server_logout_wipes_the_store_and_gets_a_new_device() {
+    let server = mock_login_server("NEWDEVICE").await;
+    let entries = Arc::new(Mutex::new(HashMap::new()));
+    let root = retired_session_store(&entries, &server, "hard-logout-sign-in", false).await;
+    let identity = AccountIdentity::new("@alice:example.org", &server.uri()).unwrap();
+    let paths = StorePaths::derive(&root, &identity).unwrap();
+    assert!(paths.account_root().exists(), "kept until sign-in");
+    let old_key = store_key_entry(&entries, &identity).expect("old key kept");
+
+    let shared = SharedCore::new_with_secret_store(Box::new(MemoryCallbackVault(entries.clone())));
+    let dto = shared
+        .login_with_password_inner(
+            "@alice:example.org",
+            &server.uri(),
+            &root.to_string_lossy(),
+            "fixture-password",
+            None,
+        )
+        .await
+        .expect("sign in");
+    assert_eq!(dto.device_id, "NEWDEVICE");
+    assert!(
+        dto.replaced_leftover_store,
+        "the leftover was replaced: tell the user"
+    );
+    let bodies = login_bodies(&server).await;
+    assert_eq!(bodies.len(), 1, "one sign-in, on a memory-only client");
+    assert!(bodies[0].get("device_id").is_none());
+    assert_ne!(
+        store_key_entry(&entries, &identity).as_deref(),
+        Some(old_key.as_slice()),
+        "the leftover's key was replaced"
+    );
+    assert_eq!(crate::app::lifecycle::soft_logout_device_id(&paths), None);
+    assert_eq!(
+        vault_session_secrets(&entries, &identity).access_token,
+        "syt_signed_in_again"
+    );
+    drop(shared);
+    let _ = fs::remove_dir_all(root);
+}
+
+/// Refuses to save session material, as a locked Keychain would.
+struct SessionSaveFailingVault(Arc<Mutex<HashMap<String, Vec<u8>>>>);
+
+impl IosSecretVault for SessionSaveFailingVault {
+    fn get(&self, key: String) -> Result<Option<Vec<u8>>, IosSecretVaultError> {
+        Ok(self.0.lock().expect("vault").get(&key).cloned())
+    }
+
+    fn put(&self, key: String, value: Vec<u8>) -> Result<(), IosSecretVaultError> {
+        if key.starts_with("matrix-session:") {
+            return Err(IosSecretVaultError::Unavailable {
+                code: "test-locked".into(),
+                description: "locked".into(),
+            });
+        }
+        self.0.lock().expect("vault").insert(key, value);
+        Ok(())
+    }
+
+    fn delete(&self, key: String) -> Result<(), IosSecretVaultError> {
+        self.0.lock().expect("vault").remove(&key);
+        Ok(())
+    }
+}
+
+/// Once the reuse `/login` succeeded the soft-logged-out device belongs to
+/// this attempt; if the install then fails, the record must be gone so the
+/// next sign-in never offers that (possibly logged-out) device ID again.
+#[tokio::test]
+async fn ios_soft_logout_record_is_used_up_even_when_the_install_fails() {
+    let server = mock_login_server("OLDDEVICE").await;
+    let entries = Arc::new(Mutex::new(HashMap::new()));
+    let root = retired_session_store(&entries, &server, "soft-logout-failed-install", true).await;
+    let identity = AccountIdentity::new("@alice:example.org", &server.uri()).unwrap();
+    let paths = StorePaths::derive(&root, &identity).unwrap();
+    assert_eq!(
+        crate::app::lifecycle::soft_logout_device_id(&paths).as_deref(),
+        Some("OLDDEVICE")
+    );
+
+    let shared =
+        SharedCore::new_with_secret_store(Box::new(SessionSaveFailingVault(entries.clone())));
+    shared
+        .login_with_password_inner(
+            "@alice:example.org",
+            &server.uri(),
+            &root.to_string_lossy(),
+            "fixture-password",
+            None,
+        )
+        .await
+        .expect_err("the session cannot be saved");
+    assert_eq!(login_bodies(&server).await[0]["device_id"], "OLDDEVICE");
+    assert_eq!(crate::app::lifecycle::soft_logout_device_id(&paths), None);
+    drop(shared);
+    let _ = fs::remove_dir_all(root);
+}
+
+/// A soft logout (the homeserver kept the device) keeps the store, and the
+/// next sign-in asks for the same device ID.
+#[tokio::test]
+async fn ios_sign_in_after_a_soft_logout_reuses_the_store_and_device() {
+    let server = mock_login_server("OLDDEVICE").await;
+    let entries = Arc::new(Mutex::new(HashMap::new()));
+    let root = retired_session_store(&entries, &server, "soft-logout-sign-in", true).await;
+    let identity = AccountIdentity::new("@alice:example.org", &server.uri()).unwrap();
+    let old_key = store_key_entry(&entries, &identity).expect("old key kept");
+
+    let shared = SharedCore::new_with_secret_store(Box::new(MemoryCallbackVault(entries.clone())));
+    let dto = shared
+        .login_with_password_inner(
+            "@alice:example.org",
+            &server.uri(),
+            &root.to_string_lossy(),
+            "fixture-password",
+            None,
+        )
+        .await
+        .expect("sign in");
+    assert_eq!(dto.device_id, "OLDDEVICE");
+    assert!(
+        !dto.replaced_leftover_store,
+        "a soft-logout reuse replaces nothing"
+    );
+    let bodies = login_bodies(&server).await;
+    assert_eq!(bodies.len(), 1);
+    assert_eq!(bodies[0]["device_id"], "OLDDEVICE");
+    assert_eq!(
+        store_key_entry(&entries, &identity),
+        Some(old_key),
+        "the store and its key are reused"
+    );
+    let paths = StorePaths::derive(&root, &identity).unwrap();
+    assert_eq!(
+        crate::app::lifecycle::soft_logout_device_id(&paths),
+        None,
+        "a successful sign-in clears the record"
+    );
+    drop(shared);
+    let _ = fs::remove_dir_all(root);
+}
+
+/// Behind a proxy the soft-logged-out account is named only by the server:
+/// the memory-only sign-in's new device is revoked in the background and the
+/// sign-in repeats with the kept device.
+#[tokio::test]
+async fn ios_proxy_sign_in_after_a_soft_logout_revokes_the_throwaway_and_reuses_the_device() {
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, ResponseTemplate};
+    let server = mock_login_server("OLDDEVICE").await;
+    Mock::given(method("POST"))
+        .and(path("/_matrix/client/v3/logout"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({})))
+        .mount(server.server())
+        .await;
+    let entries = Arc::new(Mutex::new(HashMap::new()));
+    let root = retired_session_store(&entries, &server, "soft-logout-proxy", true).await;
+    let shared = SharedCore::new_with_secret_store(Box::new(MemoryCallbackVault(entries.clone())));
+    let dto = shared
+        .login_with_password_inner(
+            "alice",
+            &server.uri(),
+            &root.to_string_lossy(),
+            "fixture-password",
+            Some("proxy.example.org"),
+        )
+        .await
+        .expect("sign in");
+    assert_eq!(dto.device_id, "OLDDEVICE");
+    assert!(!dto.replaced_leftover_store);
+    let bodies = login_bodies(&server).await;
+    assert_eq!(bodies.len(), 2, "throwaway, then the kept device");
+    assert!(bodies[0].get("device_id").is_none());
+    assert_eq!(bodies[1]["device_id"], "OLDDEVICE");
+    assert_eq!(
+        wait_for_requests(&server, "/_matrix/client/v3/logout", 1)
+            .await
+            .len(),
+        1,
+        "the throwaway session is revoked"
+    );
+    drop(shared);
+    let _ = fs::remove_dir_all(root);
+}
+
+/// A refused password never costs the leftover store.
+#[tokio::test]
+async fn ios_refused_sign_in_keeps_a_leftover_store() {
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, ResponseTemplate};
+    let server = matrix_sdk::test_utils::mocks::MatrixMockServer::new().await;
+    server
+        .mock_versions()
+        .with_simplified_sliding_sync()
+        .ok()
+        .mount()
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/_matrix/client/v3/login"))
+        .respond_with(ResponseTemplate::new(403).set_body_json(serde_json::json!({
+            "errcode": "M_FORBIDDEN",
+            "error": "Invalid password",
+        })))
+        .mount(server.server())
+        .await;
+    let entries = Arc::new(Mutex::new(HashMap::new()));
+    let root = retired_session_store(&entries, &server, "refused-sign-in", false).await;
+    let identity = AccountIdentity::new("@alice:example.org", &server.uri()).unwrap();
+    let shared = SharedCore::new_with_secret_store(Box::new(MemoryCallbackVault(entries.clone())));
+    let error = shared
+        .login_with_password_inner(
+            "@alice:example.org",
+            &server.uri(),
+            &root.to_string_lossy(),
+            "wrong-password",
+            None,
+        )
+        .await
+        .expect_err("refused");
+    match error {
+        SessionLoginError::Failed { code, .. } => {
+            assert_eq!(code, LOGIN_CREDENTIALS_REJECTED_CODE)
+        }
+    }
+    let paths = StorePaths::derive(&root, &identity).unwrap();
+    assert!(
+        paths.account_root().exists(),
+        "a refused sign-in never wipes"
+    );
+    assert!(store_key_entry(&entries, &identity).is_some());
+    drop(shared);
+    let _ = fs::remove_dir_all(root);
 }
 
 #[test]
@@ -1901,6 +2420,10 @@ async fn ios_localpart_login_behind_a_proxy_host_uses_the_returned_user_id() {
         .expect("login");
     assert_eq!(dto.user_id, "@pete:matrix.example.org");
     assert_eq!(dto.device_id, "PETEDEVICE");
+    assert!(
+        !dto.replaced_leftover_store,
+        "a fresh device replaces nothing"
+    );
 
     let bodies = login_bodies(&server).await;
     assert_eq!(
@@ -1977,14 +2500,15 @@ async fn ios_matrix_id_login_behind_a_proxy_host_is_sent_as_typed() {
 }
 
 /// A returning user behind the proxy whose account was not remembered (it
-/// signed in with an older build): the guess finds no store, the server
-/// names an account that has one, so the new device is revoked in the
-/// background, retried after a failed `/logout`, and the sign-in repeats with
-/// the stored device.
+/// signed in with an older build that kept the store across sign-out): the
+/// guess finds no store, the server names an account that has one. That
+/// leftover has no soft-logout record, so it is wiped and the session just
+/// signed in on the memory-only client installs as the new device: one
+/// `/login`, no `device_id`, nothing revoked.
 #[tokio::test]
-async fn ios_localpart_login_reuses_the_device_of_the_returned_account() {
+async fn ios_localpart_login_replaces_the_leftover_store_of_the_returned_account() {
     use matrix_sdk::test_utils::mocks::MatrixMockServer;
-    use wiremock::matchers::{body_partial_json, method, path};
+    use wiremock::matchers::{method, path};
     use wiremock::{Mock, ResponseTemplate};
     let server = MatrixMockServer::new().await;
     server
@@ -2002,38 +2526,21 @@ async fn ios_localpart_login_reuses_the_device_of_the_returned_account() {
     };
     Mock::given(method("POST"))
         .and(path("/_matrix/client/v3/login"))
-        .and(body_partial_json(
-            serde_json::json!({"device_id": "PETEFIRST"}),
-        ))
-        .respond_with(login_response("PETEFIRST", "syt_reused"))
-        .with_priority(1)
-        .expect(1)
-        .mount(server.server())
-        .await;
-    Mock::given(method("POST"))
-        .and(path("/_matrix/client/v3/login"))
         .respond_with(login_response("PETEFIRST", "syt_first"))
         .up_to_n_times(1)
-        .with_priority(2)
+        .with_priority(1)
         .mount(server.server())
         .await;
     Mock::given(method("POST"))
         .and(path("/_matrix/client/v3/login"))
-        .respond_with(login_response("PETEEXTRA", "syt_extra"))
-        .with_priority(3)
-        .mount(server.server())
-        .await;
-    Mock::given(method("POST"))
-        .and(path("/_matrix/client/v3/logout"))
-        .respond_with(ResponseTemplate::new(502))
-        .up_to_n_times(1)
-        .with_priority(1)
+        .respond_with(login_response("PETESECOND", "syt_second"))
+        .with_priority(2)
         .mount(server.server())
         .await;
     Mock::given(method("POST"))
         .and(path("/_matrix/client/v3/logout"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({})))
-        .with_priority(2)
+        .expect(0)
         .mount(server.server())
         .await;
     let entries = Arc::new(Mutex::new(HashMap::new()));
@@ -2061,7 +2568,7 @@ async fn ios_localpart_login_reuses_the_device_of_the_returned_account() {
     .await
     .expect("first login");
     assert_eq!(first.device_id, "PETEFIRST");
-    // The app quit; the account store and its device stay on disk, but an
+    // The app quit; the account store and its device stay on disk, and an
     // older build kept no record of which account `pete` resolved to.
     fs::remove_file(root.join("matrix").join("login-accounts.json")).unwrap();
     let second = login(SharedCore::new_with_secret_store(Box::new(
@@ -2070,22 +2577,19 @@ async fn ios_localpart_login_reuses_the_device_of_the_returned_account() {
     .await
     .expect("second login");
     assert_eq!(second.user_id, "@pete:matrix.example.org");
-    assert_eq!(second.device_id, "PETEFIRST");
+    assert_eq!(second.device_id, "PETESECOND");
 
     let bodies = login_bodies(&server).await;
-    assert_eq!(bodies.len(), 3, "first, extra (revoked), reused");
-    assert!(bodies[..2]
-        .iter()
-        .all(|body| body.get("device_id").is_none()));
-    assert_eq!(bodies[2]["device_id"], "PETEFIRST");
+    assert_eq!(
+        bodies.len(),
+        2,
+        "one sign-in each, the old device never reused"
+    );
+    assert!(bodies.iter().all(|body| body.get("device_id").is_none()));
     assert!(bodies
         .iter()
         .all(|body| body["identifier"]["user"] == "pete"));
-    let logouts = wait_for_requests(&server, "/_matrix/client/v3/logout", 2).await;
-    assert_eq!(logouts.len(), 2, "a failed revoke is retried");
-    assert!(logouts
-        .iter()
-        .all(|logout| logout.headers.get("authorization").unwrap() == "Bearer syt_extra"));
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
     let _ = fs::remove_dir_all(root);
 }
 
@@ -2113,11 +2617,14 @@ async fn wait_for_requests(
     Vec::new()
 }
 
-/// The proxy user signs in again: the account `pete` resolved to last time
-/// is remembered, so its store opens before signing in and the stored device
-/// is reused. No extra device is created or revoked.
+/// The proxy user signs in again after an earlier build kept the store
+/// across sign-out: the account `pete` resolved to last time is remembered,
+/// its leftover store has no soft-logout record, so the password is checked
+/// on a memory-only client, the leftover is wiped and that session installs
+/// as a new device. `/login` never carries the old device ID and no
+/// throwaway device is created or revoked.
 #[tokio::test]
-async fn ios_proxy_re_login_reuses_the_remembered_account_without_a_throwaway_device() {
+async fn ios_proxy_re_login_after_a_kept_store_gets_a_new_device_without_a_throwaway() {
     use matrix_sdk::test_utils::mocks::MatrixMockServer;
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, ResponseTemplate};
@@ -2128,14 +2635,24 @@ async fn ios_proxy_re_login_reuses_the_remembered_account_without_a_throwaway_de
         .ok()
         .mount()
         .await;
+    let login_response = |device: &str| {
+        ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "user_id": "@pete:matrix.example.org",
+            "access_token": format!("syt_{device}"),
+            "device_id": device,
+        }))
+    };
     Mock::given(method("POST"))
         .and(path("/_matrix/client/v3/login"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
-            "user_id": "@pete:matrix.example.org",
-            "access_token": "syt_remembered",
-            "device_id": "PETEKEPT",
-        })))
-        .expect(2)
+        .respond_with(login_response("PETEKEPT"))
+        .up_to_n_times(1)
+        .with_priority(1)
+        .mount(server.server())
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/_matrix/client/v3/login"))
+        .respond_with(login_response("PETENEXT"))
+        .with_priority(2)
         .mount(server.server())
         .await;
     Mock::given(method("POST"))
@@ -2147,6 +2664,7 @@ async fn ios_proxy_re_login_reuses_the_remembered_account_without_a_throwaway_de
     let entries = Arc::new(Mutex::new(HashMap::new()));
     let root = temp_root("ios-login-proxy-remembered");
     let root_path = root.to_string_lossy().into_owned();
+    let mut devices = Vec::new();
     for attempt in 0..2 {
         let shared =
             SharedCore::new_with_secret_store(Box::new(MemoryCallbackVault(entries.clone())));
@@ -2161,23 +2679,31 @@ async fn ios_proxy_re_login_reuses_the_remembered_account_without_a_throwaway_de
             .await
             .unwrap_or_else(|_| panic!("login {attempt}"));
         assert_eq!(dto.user_id, "@pete:matrix.example.org");
+        devices.push(dto.device_id);
         drop(shared);
     }
+    assert_eq!(devices, ["PETEKEPT", "PETENEXT"]);
     let bodies = login_bodies(&server).await;
     assert_eq!(bodies.len(), 2);
-    assert!(bodies[0].get("device_id").is_none());
-    assert_eq!(bodies[1]["device_id"], "PETEKEPT");
+    assert!(bodies.iter().all(|body| body.get("device_id").is_none()));
     assert_eq!(bodies[1]["identifier"]["user"], "Pete");
+    let identity = AccountIdentity::new("@pete:matrix.example.org", &server.uri()).unwrap();
+    assert_eq!(
+        vault_session_secrets(&entries, &identity).access_token,
+        "syt_PETENEXT"
+    );
     // Give a background revoke time to show up if one were started.
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
     let _ = fs::remove_dir_all(root);
 }
 
-/// A sign-in whose account store exists without its key fails asking for a
-/// reset. "Reset local data" must find that store: the account the server
+/// A store the account left without its key (an app-group backup restored
+/// to a new phone, or a sign-out that never finished) is a leftover at
+/// sign-in: wiped once the server named the account and accepted the
+/// password, never a reset prompt. The wipe targets the account the server
 /// named, not the guessed `@pete:matrix-v4.example.org`.
 #[tokio::test]
-async fn ios_reset_after_a_proxy_login_failure_targets_the_returned_account() {
+async fn ios_keyless_leftover_of_the_returned_account_is_wiped_not_a_reset_prompt() {
     use matrix_sdk::test_utils::mocks::MatrixMockServer;
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, ResponseTemplate};
@@ -2193,25 +2719,30 @@ async fn ios_reset_after_a_proxy_login_failure_targets_the_returned_account() {
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "user_id": "@pete:matrix.example.org",
             "access_token": "syt_reset_case",
-            "device_id": "PETERESET",
+            "device_id": "PETENEW",
         })))
+        .expect(1)
         .mount(server.server())
         .await;
     Mock::given(method("POST"))
         .and(path("/_matrix/client/v3/logout"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({})))
+        .expect(0)
         .mount(server.server())
         .await;
     let shared = SharedCore::new_with_secret_store(Box::new(MemoryCallbackVault(Arc::new(
         Mutex::new(HashMap::new()),
     ))));
-    let root = temp_root("ios-login-proxy-reset");
+    let root = temp_root("ios-login-proxy-keyless");
     let root_path = root.to_string_lossy().into_owned();
     let real = AccountIdentity::new("@pete:matrix.example.org", &server.uri()).unwrap();
-    StorePaths::derive(&root, &real)
-        .unwrap()
-        .ensure_dirs()
-        .unwrap();
+    let real_paths = StorePaths::derive(&root, &real).unwrap();
+    real_paths.ensure_dirs().unwrap();
+    // Any file of the old store; the new store's own files reuse SDK names.
+    let stale = real_paths.state_dir().join("leftover-from-an-old-store");
+    fs::write(&stale, b"unreadable without its key").unwrap();
+    let guessed = AccountIdentity::new("@pete:matrix-v4.example.org", &server.uri()).unwrap();
+    let guessed_paths = StorePaths::derive(&root, &guessed).unwrap();
     assert_eq!(
         shared.login_account_user_id(
             "Pete".into(),
@@ -2223,7 +2754,7 @@ async fn ios_reset_after_a_proxy_login_failure_targets_the_returned_account() {
         "nothing remembered and no store under the guess yet"
     );
 
-    let error = shared
+    let dto = shared
         .login_with_password_inner(
             "Pete",
             &server.uri(),
@@ -2232,12 +2763,15 @@ async fn ios_reset_after_a_proxy_login_failure_targets_the_returned_account() {
             Some("matrix-v4.example.org"),
         )
         .await
-        .expect_err("the store has no key");
-    match error {
-        SessionLoginError::Failed { code, .. } => {
-            assert_eq!(code, LOGIN_STORE_RESET_REQUIRED_CODE)
-        }
-    }
+        .expect("the leftover is replaced, not a reset prompt");
+    assert_eq!(dto.device_id, "PETENEW");
+    assert!(dto.replaced_leftover_store);
+    assert!(!stale.exists(), "the leftover's files are gone");
+    assert!(
+        real_paths.account_root().exists(),
+        "a new store took its place"
+    );
+    assert!(!guessed_paths.account_root().exists());
     assert_eq!(
         shared
             .login_account_user_id(
@@ -2249,13 +2783,7 @@ async fn ios_reset_after_a_proxy_login_failure_targets_the_returned_account() {
             .as_deref(),
         Some("@pete:matrix.example.org")
     );
-    // The session that could not be installed is logged out.
-    assert_eq!(
-        wait_for_requests(&server, "/_matrix/client/v3/logout", 1)
-            .await
-            .len(),
-        1
-    );
+    drop(shared);
     let _ = fs::remove_dir_all(root);
 }
 
@@ -2279,8 +2807,11 @@ fn store_key_entry(
 
 /// L23: a store restored to a new device (app-group data backed up, Keychain
 /// item `ThisDeviceOnly` not) must not get a fresh key that can never open
-/// it. Sign-in and restore ask for a reset; the reset removes only that
-/// account's store and key; a fresh key is created once and then reused.
+/// it. A sign-in the homeserver has not accepted (here: unreachable) keeps
+/// it untouched (an accepted one wipes it as a leftover, see
+/// `ios_keyless_leftover_of_the_returned_account_is_wiped_not_a_reset_prompt`);
+/// restore asks for a reset; the reset removes only that account's store,
+/// key and session material; a fresh key is created once and then reused.
 #[tokio::test]
 async fn ios_existing_store_without_its_key_asks_for_reset_instead_of_a_new_key() {
     let identity = alice();
@@ -2303,12 +2834,16 @@ async fn ios_existing_store_without_its_key_asks_for_reset_instead_of_a_new_key(
             None,
         )
         .await
-        .expect_err("no key for an existing store");
+        .expect_err("the homeserver is unreachable");
     match login {
         SessionLoginError::Failed { code, .. } => {
-            assert_eq!(code, LOGIN_STORE_RESET_REQUIRED_CODE)
+            assert_ne!(code, LOGIN_STORE_RESET_REQUIRED_CODE)
         }
     }
+    assert!(
+        alice_paths.account_root().exists(),
+        "an unaccepted sign-in never wipes"
+    );
     assert!(store_key_entry(&entries, &identity).is_none());
 
     let material =
@@ -2340,6 +2875,10 @@ async fn ios_existing_store_without_its_key_asks_for_reset_instead_of_a_new_key(
     assert_eq!(reset.status, LeftoverAckStatusDto::Wiped);
     assert!(!alice_paths.account_root().exists());
     assert!(bob_paths.account_root().exists(), "other accounts stay");
+    assert!(
+        vault_session_entries_are_empty(&entries, &identity),
+        "the reset store's device must not come back from the vault"
+    );
 
     let created = store_key_for(&shared.secret_store, &root, &identity).unwrap();
     let reused = store_key_for(&shared.secret_store, &root, &identity).unwrap();
@@ -2651,5 +3190,190 @@ fn agent_question_dto_maps_choices_state_and_own_reaction_answer() {
     assert_eq!(
         AgentQuestionAnswer::from(AgentQuestionAnswerDto::Skip),
         AgentQuestionAnswer::Skip
+    );
+}
+
+#[tokio::test]
+async fn set_exclude_unverified_devices_reloads_retained_client_strategy_in_place() {
+    let root = temp_root("ios-exclude-unverified-reload");
+    let identity =
+        AccountIdentity::new("@alice:example.org", "https://matrix.example.org").unwrap();
+    let entries = Arc::new(Mutex::new(HashMap::new()));
+    let material =
+        SessionMaterial::from_matrix_tokens(&identity, "DEVSTRICT", "syt_strict_access", None)
+            .expect("material");
+    {
+        let mut map = entries.lock().unwrap();
+        map.insert(
+            SessionMaterialId::from_identity(&identity)
+                .account()
+                .to_owned(),
+            material.as_bytes().to_vec(),
+        );
+        map.insert(
+            StoreKeyId::from_identity(&identity).account().to_owned(),
+            vec![9; 32],
+        );
+    }
+
+    let shared = SharedCore::new_with_secret_store(Box::new(MemoryCallbackVault(entries)));
+    // Before a session exists, toggling records the preference without reload.
+    assert!(!shared.set_exclude_unverified_devices(false).await.unwrap());
+
+    shared
+        .restore_persisted_session(
+            identity.user_id().into(),
+            identity.homeserver_url().into(),
+            root.to_string_lossy().into_owned(),
+        )
+        .await
+        .expect("restore");
+    let initial_generation = shared
+        .core
+        .session_snapshot()
+        .unwrap()
+        .expect("snapshot")
+        .session_generation;
+    assert!(
+        !shared
+            .with_installed_session(|active| active.unwrap().exclude_unverified_devices())
+            .await
+    );
+
+    // Toggling on seamlessly reloads the SDK client with IdentityBasedStrategy
+    // while keeping the same session generation.
+    assert!(shared.set_exclude_unverified_devices(true).await.unwrap());
+    assert!(
+        shared
+            .with_installed_session(|active| active.unwrap().exclude_unverified_devices())
+            .await
+    );
+    assert_eq!(
+        shared
+            .core
+            .session_snapshot()
+            .unwrap()
+            .expect("snapshot")
+            .session_generation,
+        initial_generation
+    );
+
+    // Re-applying the same value is an idempotent no-op.
+    assert!(!shared.set_exclude_unverified_devices(true).await.unwrap());
+
+    // Toggling back off reloads back to AllDevices.
+    assert!(shared.set_exclude_unverified_devices(false).await.unwrap());
+    assert!(
+        !shared
+            .with_installed_session(|active| active.unwrap().exclude_unverified_devices())
+            .await
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn room_shared_listing_dto_keeps_web_links_and_opaque_handles_only() {
+    use crate::app::search::{
+        MatrixMessageSearchGroup, MatrixMessageSearchItem, MatrixMessageSearchResult,
+        MatrixSharedAttachment,
+    };
+
+    let item = |event_id: &str, links: Vec<&str>, attachment: Option<MatrixSharedAttachment>| {
+        MatrixMessageSearchItem {
+            rank: 1.0,
+            event_id: event_id.to_owned(),
+            sender: "@mina:example.org".to_owned(),
+            origin_server_ts: 1_770_000_000_000,
+            body: "b".repeat(2_000),
+            room_id: "!r:example.org".to_owned(),
+            sender_display_name: Some("Mina".to_owned()),
+            msg_type: None,
+            links: links.into_iter().map(str::to_owned).collect(),
+            attachment,
+        }
+    };
+    let attachment =
+        |kind: &str, handle: Option<&str>, is_thumbnail: bool| MatrixSharedAttachment {
+            kind: kind.to_owned(),
+            filename: "whiteboard.jpg".to_owned(),
+            size: Some(2_048),
+            mime_type: Some("image/jpeg".to_owned()),
+            duration_ms: None,
+            preview_handle: handle.map(str::to_owned),
+            preview_is_thumbnail: is_thumbnail,
+        };
+    let result = MatrixMessageSearchResult {
+        next_token: Some("t_page_2".to_owned()),
+        highlights: Vec::new(),
+        groups: vec![
+            MatrixMessageSearchGroup {
+                room_id: "!r:example.org".to_owned(),
+                items: vec![
+                    item(
+                        "$links",
+                        vec![
+                            "https://example.org/a",
+                            "mxc://example.org/media",
+                            "javascript:alert(1)",
+                        ],
+                        None,
+                    ),
+                    item(
+                        "$photo",
+                        vec![],
+                        Some(attachment("image", Some("timeline-media-abc"), true)),
+                    ),
+                    item(
+                        "$leaky",
+                        vec![],
+                        Some(attachment("image", Some("mxc://example.org/media"), true)),
+                    ),
+                    item("$nothing", vec!["mxc://example.org/only"], None),
+                    item("$unknown", vec![], Some(attachment("sticker", None, false))),
+                    item("not-an-event", vec!["https://example.org/b"], None),
+                ],
+            },
+            MatrixMessageSearchGroup {
+                room_id: "!other:example.org".to_owned(),
+                items: vec![item("$elsewhere", vec!["https://example.org/c"], None)],
+            },
+        ],
+        scanned_to_ts: Some(1_769_000_000_000),
+    };
+
+    let dto = room_shared_listing_dto("!r:example.org", result);
+
+    let ids: Vec<&str> = dto
+        .items
+        .iter()
+        .map(|item| item.event_id.as_str())
+        .collect();
+    assert_eq!(ids, ["$links", "$photo", "$leaky"]);
+    assert_eq!(dto.items[0].links, ["https://example.org/a"]);
+    assert_eq!(dto.items[0].sender_display_name.as_deref(), Some("Mina"));
+    assert_eq!(
+        dto.items[0].body.chars().count(),
+        crate::app::search::MAX_MESSAGE_SEARCH_BODY_CHARS
+    );
+    let photo = dto.items[1].attachment.as_ref().expect("photo");
+    assert_eq!(photo.kind, RoomSharedAttachmentKindDto::Image);
+    assert_eq!(photo.preview_handle.as_deref(), Some("timeline-media-abc"));
+    assert!(photo.preview_is_thumbnail);
+    let leaky = dto.items[2].attachment.as_ref().expect("leaky");
+    assert_eq!(leaky.preview_handle, None, "only an opaque handle crosses");
+    assert!(!leaky.preview_is_thumbnail);
+    assert_eq!(dto.next_token.as_deref(), Some("t_page_2"));
+    assert_eq!(dto.scanned_to_ts, Some(1_769_000_000_000));
+    assert!(!format!("{dto:?}").contains("mxc://"));
+
+    let secret = MatrixMessageSearchResult {
+        next_token: Some("syt_secret".to_owned()),
+        highlights: Vec::new(),
+        groups: Vec::new(),
+        scanned_to_ts: None,
+    };
+    assert_eq!(
+        room_shared_listing_dto("!r:example.org", secret).next_token,
+        None
     );
 }

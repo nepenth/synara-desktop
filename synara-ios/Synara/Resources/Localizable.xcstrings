@@ -374,28 +374,6 @@
     "%lld" : {
 
     },
-    "%lld chars" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld char"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld chars"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%lld items changed" : {
       "localizations" : {
         "en" : {
@@ -411,28 +389,6 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld items changed"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld lines" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld line"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld lines"
                 }
               }
             }
@@ -653,7 +609,19 @@
     ", status %@" : {
 
     },
+    "1 year" : {
+
+    },
     "24-hour time" : {
+
+    },
+    "3 months" : {
+
+    },
+    "30 days" : {
+
+    },
+    "7 days" : {
 
     },
     "99+" : {
@@ -815,6 +783,9 @@
     "All spaces" : {
 
     },
+    "All time" : {
+
+    },
     "Allowed" : {
 
     },
@@ -834,6 +805,9 @@
 
     },
     "App" : {
+
+    },
+    "Appear offline" : {
 
     },
     "Appearance" : {
@@ -920,6 +894,9 @@
     "Attachment is too large." : {
 
     },
+    "Audio" : {
+
+    },
     "Authenticate" : {
 
     },
@@ -969,6 +946,9 @@
 
     },
     "Both devices accepted the comparison. Secure codes will appear when the key exchange completes." : {
+
+    },
+    "Browser sign-in" : {
 
     },
     "Build" : {
@@ -1046,7 +1026,13 @@
     "Check room history" : {
 
     },
+    "Check room voice reply status" : {
+
+    },
     "Check your password and try again." : {
+
+    },
+    "Checked back to %@." : {
 
     },
     "Checks" : {
@@ -1137,6 +1123,9 @@
     "Codes did not match" : {
 
     },
+    "Codes matched on this device, but this session is not signed by your identity." : {
+
+    },
     "Collapsed" : {
 
     },
@@ -1222,6 +1211,9 @@
     "Continue" : {
 
     },
+    "Continue in browser" : {
+
+    },
     "Controls" : {
 
     },
@@ -1237,7 +1229,13 @@
     "Copy" : {
 
     },
+    "Copy %@ Link" : {
+
+    },
     "Copy All" : {
+
+    },
+    "Copy Link" : {
 
     },
     "Copy Recovery Key" : {
@@ -1309,6 +1307,9 @@
     "Could not pin this message." : {
 
     },
+    "Could not play audio" : {
+
+    },
     "Could not reach the homeserver. Try again." : {
 
     },
@@ -1328,6 +1329,9 @@
 
     },
     "Could not update display name." : {
+
+    },
+    "Could not update encrypted room-key sharing right now. Please try again." : {
 
     },
     "Could not update push rules. Check your connection and try again." : {
@@ -1675,6 +1679,9 @@
     "Exchanging keys" : {
 
     },
+    "Exclude unverified devices" : {
+
+    },
     "Expanded" : {
 
     },
@@ -1697,6 +1704,9 @@
 
     },
     "File" : {
+
+    },
+    "Files" : {
 
     },
     "Filter messages currently loaded in this room." : {
@@ -1804,6 +1814,9 @@
     "Ignore" : {
 
     },
+    "Image" : {
+
+    },
     "In a call" : {
 
     },
@@ -1879,10 +1892,19 @@
     "Jump to Last Read" : {
 
     },
+    "Jump to Message" : {
+
+    },
     "Jump to last read message" : {
 
     },
     "Jump to latest" : {
+
+    },
+    "Jumps to the message" : {
+
+    },
+    "Keep looking" : {
 
     },
     "Keep mine" : {
@@ -1954,6 +1976,12 @@
     "Links" : {
 
     },
+    "Links & Files" : {
+
+    },
+    "Links and files could not be loaded. Try again." : {
+
+    },
     "List" : {
 
     },
@@ -1961,6 +1989,9 @@
 
     },
     "Load older messages" : {
+
+    },
+    "Load previews automatically in direct messages and invite-only rooms. In other rooms, tap Show preview on a link. The site can see your IP address." : {
 
     },
     "Loading" : {
@@ -1987,6 +2018,9 @@
     "Local delivery diagnostics" : {
 
     },
+    "Local data from an earlier session on this device was removed. Encrypted messages come back from your key backup." : {
+
+    },
     "Log In" : {
 
     },
@@ -2005,6 +2039,9 @@
     "Log out session?" : {
 
     },
+    "Logging out deletes this account's message keys and other local data from this device. Your encrypted messages come back after you log in again only if key backup or recovery is set up. Synara also tries to end this session on the server and remove its push registration, which needs a connection." : {
+
+    },
     "Logging out is taking too long. Try logging out again." : {
 
     },
@@ -2017,6 +2054,12 @@
     "Logout cancelled, restoring push registration" : {
 
     },
+    "Looking further back…" : {
+
+    },
+    "Looking further back… checked to %@." : {
+
+    },
     "Lost your recovery key and all your other devices?" : {
 
     },
@@ -2024,6 +2067,9 @@
 
     },
     "Makes spoiler text available for selection" : {
+
+    },
+    "Manage account in browser" : {
 
     },
     "Mark Active" : {
@@ -2054,6 +2100,9 @@
 
     },
     "MatrixRTC" : {
+
+    },
+    "Media" : {
 
     },
     "Media & links" : {
@@ -2158,6 +2207,12 @@
     "Messages will appear here." : {
 
     },
+    "Microphone access is off. Enable Microphone for Synara in Settings to send voice messages." : {
+
+    },
+    "Microphone recording is unavailable on this device." : {
+
+    },
     "Mode" : {
 
     },
@@ -2201,6 +2256,9 @@
 
     },
     "Needs Verification" : {
+
+    },
+    "Never fetch link previews from this device." : {
 
     },
     "New" : {
@@ -2249,6 +2307,30 @@
 
     },
     "No Rooms" : {
+
+    },
+    "No files have been shared in this room." : {
+
+    },
+    "No files were shared in %@." : {
+
+    },
+    "No links have been shared in this room." : {
+
+    },
+    "No links or files have been shared in this room." : {
+
+    },
+    "No links or files were shared in %@." : {
+
+    },
+    "No links were shared in %@." : {
+
+    },
+    "No photos or videos have been shared in this room." : {
+
+    },
+    "No photos or videos were shared in %@." : {
 
     },
     "No rooms" : {
@@ -2326,10 +2408,16 @@
     "Not syncing yet: this device is not verified. Verify it with another device or your recovery key in Settings › Security & recovery." : {
 
     },
+    "Not verified" : {
+
+    },
     "Note" : {
 
     },
     "Notes" : {
+
+    },
+    "Nothing here matches your search." : {
 
     },
     "Notification mode updated." : {
@@ -2389,6 +2477,9 @@
     "Only reset your identity if you have lost your recovery key and are not signed in on any other device you can verify with." : {
 
     },
+    "Only send new encrypted room keys to devices verified by their owner. Bots and accounts without cross-signing will not be able to read new encrypted messages while this is on." : {
+
+    },
     "Open" : {
 
     },
@@ -2416,6 +2507,9 @@
     "Open thread" : {
 
     },
+    "Opens the link" : {
+
+    },
     "Opens the link in your browser" : {
 
     },
@@ -2435,6 +2529,9 @@
 
     },
     "Opens the thread." : {
+
+    },
+    "Opens your homeserver's sign-in page securely, then returns to Synara." : {
 
     },
     "Other…" : {
@@ -2523,6 +2620,12 @@
 
     },
     "Post by %@ on X" : {
+
+    },
+    "Posted in the last" : {
+
+    },
+    "Posted in the last %@" : {
 
     },
     "Power level" : {
@@ -3113,10 +3216,16 @@
     "Share diagnostic report" : {
 
     },
+    "Shared" : {
+
+    },
     "Sheet" : {
 
     },
     "Shorten long links" : {
+
+    },
+    "Show" : {
 
     },
     "Show GIF search in the composer and for /gif. Your searches go to KLIPY, which can see your IP address. A GIF is sent as its KLIPY link." : {
@@ -3203,6 +3312,9 @@
     "Sign in to restore encryption backup." : {
 
     },
+    "Sign in to see what was shared in this room." : {
+
+    },
     "Sign in to submit this agent action." : {
 
     },
@@ -3216,6 +3328,9 @@
 
     },
     "Simulator: APNs unavailable" : {
+
+    },
+    "Site, file name, text or person" : {
 
     },
     "Skip" : {
@@ -3351,6 +3466,9 @@
     "Synara deletes this account's saved data on this iPhone, then signs in again. Rooms come back from your homeserver; use your recovery key afterwards to read older encrypted messages." : {
 
     },
+    "Synara fetches the page from this device to show its title and image in every room; the site can see your IP address." : {
+
+    },
     "Synara fetches the page from this device to show its title and image; the site can see your IP address." : {
 
     },
@@ -3394,6 +3512,12 @@
 
     },
     "That action is already in progress." : {
+
+    },
+    "That is everything from %@." : {
+
+    },
+    "That is everything shared in this room." : {
 
     },
     "That message couldn't be shown. Showing the latest messages instead." : {
@@ -3471,6 +3595,9 @@
     "Theme ramp preview" : {
 
     },
+    "There is more history to check." : {
+
+    },
     "They Do Not Match" : {
 
     },
@@ -3496,9 +3623,6 @@
 
     },
     "This approval was already decided on this account." : {
-
-    },
-    "This clears local sign-in data and cached rooms. Synara also attempts to revoke this session and remove its push registration; remote cleanup requires a connection." : {
 
     },
     "This device" : {
@@ -3570,6 +3694,12 @@
     "This session" : {
 
     },
+    "This session can't be verified. Your homeserver holds an outdated signature for it. Sign out and sign in again to create a new session." : {
+
+    },
+    "This session holds your account's keys but could not finish verifying itself. It will try again; check your connection." : {
+
+    },
     "This withdraws their pending invitation." : {
 
     },
@@ -3616,6 +3746,9 @@
 
     },
     "Troubleshooting" : {
+
+    },
+    "Trusted rooms" : {
 
     },
     "Try Again" : {
@@ -3786,6 +3919,9 @@
     "Version" : {
 
     },
+    "Video" : {
+
+    },
     "Video from the post" : {
 
     },
@@ -3796,6 +3932,21 @@
 
     },
     "Visibility" : {
+
+    },
+    "Voice message could not be recorded. Try again." : {
+
+    },
+    "Voice message is too short." : {
+
+    },
+    "Voice controls" : {
+
+    },
+    "Voice controls (On)" : {
+
+    },
+    "Voice only" : {
 
     },
     "Vote submitted." : {
@@ -3895,6 +4046,9 @@
     "Your homeserver asks you to approve the reset on your account page. Approve it in your browser, then select Continue." : {
 
     },
+    "Your homeserver holds an outdated signature for this session. Sign it out and sign in again there." : {
+
+    },
     "Your identity was reset. Set up recovery now to get a new recovery key." : {
 
     },
@@ -3922,6 +4076,9 @@
     "agent room" : {
 
     },
+    "all time" : {
+
+    },
     "approval required" : {
 
     },
@@ -3944,6 +4101,18 @@
 
     },
     "muted" : {
+
+    },
+    "the last 3 months" : {
+
+    },
+    "the last 30 days" : {
+
+    },
+    "the last 7 days" : {
+
+    },
+    "the last year" : {
 
     },
     "this session" : {

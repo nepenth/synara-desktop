@@ -27,12 +27,14 @@ private let tokenFlow = LoginFlowDto(kind: "token", matrixType: "m.login.token",
 private func resolved(
     _ homeserverURL: String,
     flows: [LoginFlowDto] = [passwordFlow],
-    nativeSlidingSync: Bool = true
+    nativeSlidingSync: Bool = true,
+    oauth: OAuthServerSummaryDto? = nil
 ) -> ResolvedHomeserverDto {
     ResolvedHomeserverDto(
         homeserverUrl: homeserverURL,
         loginFlows: flows,
-        nativeSlidingSync: nativeSlidingSync
+        nativeSlidingSync: nativeSlidingSync,
+        oauth: oauth
     )
 }
 
@@ -208,6 +210,28 @@ final class HomeserverDiscoveryTests: XCTestCase {
 
         XCTAssertEqual(router.authPath, [route])
         XCTAssertNotEqual(route, .login(homeserverURL: "https://matrix-client.example.org"))
+    }
+
+    func testDiscoverAcceptsOAuthOnlyMasHomeserver() async throws {
+        let resolver = HomeserverResolverSpy(
+            result: .success(
+                resolved(
+                    "https://matrix-client.matrix.org",
+                    flows: [],
+                    nativeSlidingSync: true,
+                    oauth: OAuthServerSummaryDto(
+                        issuer: "https://account.matrix.org/",
+                        accountManagementUri: "https://account.matrix.org/account/",
+                        supportsDynamicRegistration: true
+                    )
+                )
+            )
+        )
+        let service = CoreHomeserverDiscoveryService(resolver: resolver)
+        let result = try await service.discover(rawAddress: "matrix.org")
+        XCTAssertEqual(result.homeserverBaseURL.absoluteString, "https://matrix-client.matrix.org")
+        XCTAssertFalse(result.supportsPasswordLogin)
+        XCTAssertTrue(result.supportsOAuthLogin)
     }
 
     private func assertDiscoveryError(

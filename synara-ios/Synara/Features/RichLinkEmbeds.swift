@@ -72,24 +72,58 @@ struct XPostEmbedView: View {
 }
 
 /// The preview card for a message's first link (Settings → Link previews),
-/// fetched by Core on this device; nothing while it loads or when the page
-/// has no title.
+/// fetched by Core on this device; when `automatic` is false (untrusted rooms
+/// under the default "Trusted rooms" setting), nothing is fetched until the
+/// reader taps "Show preview".
 struct LinkPreviewEmbedView: View {
     let url: URL
+    var automatic: Bool = true
     @Environment(\.appEnvironment) private var environment
+    @State private var revealedURL: URL?
     @State private var preview: LinkPreview?
 
+    private var shouldFetch: Bool {
+        automatic || revealedURL == url
+    }
+
     var body: some View {
-        ZStack {
+        ZStack(alignment: .leading) {
             if let preview {
                 LinkPreviewCard(preview: preview)
+            } else if shouldFetch == false {
+                let host = LinkPreviewStore.hostName(for: url)
+                Button {
+                    revealedURL = url
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "link")
+                            .font(.system(size: 12, weight: .medium))
+                        Text("Show preview · \(host)")
+                            .font(SynaraTypography.messageMeta)
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(SynaraColor.secondaryText)
+                    .padding(.horizontal, SynaraSpacing.small)
+                    .padding(.vertical, 6)
+                    .frame(minHeight: SynaraHitTarget.minimum)
+                    .synaraAccessibleSurfaceFill(
+                        SynaraColor.mutedControl.opacity(0.45),
+                        opaqueFill: SynaraColor.surface
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: SynaraRadius.control, style: .continuous))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Show link preview for \(host)"))
+                .accessibilityIdentifier("LinkPreviewRevealButton")
             } else {
                 Color.clear.frame(width: 0, height: 0)
             }
         }
-        .accessibilityHidden(preview == nil)
-        .task(id: url) {
+        .accessibilityHidden(preview == nil && shouldFetch)
+        .task(id: "\(url.absoluteString)|\(shouldFetch)") {
             preview = nil
+            guard shouldFetch else { return }
             let loaded = await LinkPreviewStore.shared.preview(for: url, using: environment.linkPreviews)
             if Task.isCancelled == false {
                 preview = loaded

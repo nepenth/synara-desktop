@@ -20,6 +20,7 @@ pub fn desktop_client_config(
     store_key: Option<StoreKeyMaterial>,
 ) -> Result<ClientBuildConfig, ClientBuilderError> {
     ClientBuildConfig::product_default(app_data_root, identity, store_key)?
+        .with_exclude_unverified_devices(exclude_unverified_devices_setting_enabled())
         .with_user_agent(desktop_user_agent())
 }
 

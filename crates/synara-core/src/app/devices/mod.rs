@@ -126,6 +126,13 @@ pub struct NativeDeviceSummary {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts-export", ts(optional))]
     pub ed25519_fingerprint: Option<String>,
+    /// The homeserver holds a signature on this session under the account's
+    /// current self-signing key that does not verify. No client can replace
+    /// it (Synapse refuses a second signature from the same key); the session
+    /// has to be signed out and signed in again. See
+    /// `cross_signing::device_has_stale_signature`.
+    #[serde(default)]
+    pub stale_signature: bool,
 }
 
 #[cfg_attr(feature = "ts-export", derive(ts_rs::TS), ts(export))]
@@ -147,6 +154,10 @@ pub struct NativeDeviceSnapshot {
     /// where there is no set to project. This is not inferred from local row
     /// trust.
     pub has_devices_to_verify_against: Option<bool>,
+    /// Why this device is not verified, when the core knows. Always `None`
+    /// while `own_verification` is `Verified`.
+    #[serde(default)]
+    pub own_verification_detail: NativeOwnVerificationDetail,
     pub devices: Vec<NativeDeviceSummary>,
 }
 
@@ -165,6 +176,23 @@ pub enum NativeOwnDeviceVerification {
     Unknown,
     Unverified,
     Verified,
+}
+
+/// Why the own device is not verified, beyond "not yet".
+#[cfg_attr(feature = "ts-export", derive(ts_rs::TS), ts(export))]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NativeOwnVerificationDetail {
+    /// Nothing more to say: verified, or not verified yet.
+    #[default]
+    None,
+    /// The homeserver holds a signature on this session, under the current
+    /// self-signing key, that does not verify and cannot be replaced. Only a
+    /// new session (sign out, sign in) gets out of it.
+    StaleSignature,
+    /// This device holds the whole private identity, but its attempt to sign
+    /// itself failed (network or homeserver error). Retried later.
+    RepairFailed,
 }
 
 #[cfg_attr(feature = "ts-export", derive(ts_rs::TS), ts(export))]
@@ -218,6 +246,7 @@ mod tests {
             session_generation: 7,
             own_verification: NativeOwnDeviceVerification::Verified,
             has_devices_to_verify_against: Some(true),
+            own_verification_detail: NativeOwnVerificationDetail::None,
             devices: vec![NativeDeviceSummary {
                 device_id: "DEVICE".into(),
                 display_name: Some("Synara macOS".into()),
@@ -228,6 +257,7 @@ mod tests {
                 is_cross_signed_by_owner: true,
                 first_seen_ts: Some(1),
                 ed25519_fingerprint: Some("ABCD EFGH IJKL MNOP QRST UVWX YZab cde".into()),
+                stale_signature: false,
             }],
         };
         let json = serde_json::to_string(&snapshot)
@@ -238,6 +268,8 @@ mod tests {
         assert!(json.contains("abcd efgh ijkl"));
         assert!(json.contains("iscrosssignedbyowner"));
         assert!(json.contains("firstseents"));
+        assert!(json.contains("stalesignature"));
+        assert!(json.contains("ownverificationdetail"));
         for forbidden in [
             "access_token",
             "refresh_token",
@@ -266,6 +298,7 @@ mod tests {
             session_generation: 1,
             own_verification: NativeOwnDeviceVerification::Unknown,
             has_devices_to_verify_against: None,
+            own_verification_detail: NativeOwnVerificationDetail::None,
             devices: Vec::new(),
         };
         let value = serde_json::to_value(snapshot).expect("serialize unknown authority");
@@ -306,6 +339,7 @@ mod tests {
                 is_cross_signed_by_owner: false,
                 first_seen_ts: None,
                 ed25519_fingerprint: None,
+                stale_signature: false,
             },
             NativeDeviceSummary {
                 device_id: "A".into(),
@@ -317,6 +351,7 @@ mod tests {
                 is_cross_signed_by_owner: false,
                 first_seen_ts: None,
                 ed25519_fingerprint: None,
+                stale_signature: false,
             },
             NativeDeviceSummary {
                 device_id: "CUR".into(),
@@ -328,6 +363,7 @@ mod tests {
                 is_cross_signed_by_owner: true,
                 first_seen_ts: None,
                 ed25519_fingerprint: None,
+                stale_signature: false,
             },
         ];
         sort_native_device_summaries(&mut devices);
@@ -338,6 +374,7 @@ mod tests {
             session_generation: 1,
             own_verification: NativeOwnDeviceVerification::Unverified,
             has_devices_to_verify_against: Some(false),
+            own_verification_detail: NativeOwnVerificationDetail::None,
             devices,
         }
         .contains("CUR"));
@@ -426,6 +463,7 @@ mod tests {
             is_cross_signed_by_owner: false,
             first_seen_ts: None,
             ed25519_fingerprint: None,
+            stale_signature: false,
         };
         let other = NativeDeviceSummary {
             device_id: "PHONE".into(),
@@ -437,6 +475,7 @@ mod tests {
             is_cross_signed_by_owner: false,
             first_seen_ts: None,
             ed25519_fingerprint: None,
+            stale_signature: false,
         };
         let current = NativeDeviceSummary {
             device_id: "CUR".into(),
@@ -448,6 +487,7 @@ mod tests {
             is_cross_signed_by_owner: true,
             first_seen_ts: None,
             ed25519_fingerprint: None,
+            stale_signature: false,
         };
         assert!(!device_eligible_for_password_logout(&backup));
         assert!(!device_eligible_for_password_logout(&current));
@@ -499,6 +539,19 @@ mod tests {
         assert_eq!(value.devices[0].trust, NativeDeviceTrust::NoEncryption);
         assert!(!value.devices[0].is_cross_signed_by_owner);
         assert_eq!(value.devices[0].ed25519_fingerprint, None);
+        assert!(!value.devices[0].stale_signature);
+        assert_eq!(
+            value.own_verification_detail,
+            NativeOwnVerificationDetail::None
+        );
+        assert_eq!(
+            serde_json::to_string(&NativeOwnVerificationDetail::StaleSignature).unwrap(),
+            "\"stale_signature\""
+        );
+        assert_eq!(
+            serde_json::to_string(&NativeOwnVerificationDetail::RepairFailed).unwrap(),
+            "\"repair_failed\""
+        );
     }
 
     #[test]

@@ -43,6 +43,11 @@
   ],
   "properties": {
     "themeId": { "type": "string" },
+    "themePreset": {
+      "type": "string",
+      "enum": ["moon-haze", "kyoto-dusk", "kelp-forest", "cedar-smoke", "low-tide", "harbor-dawn"]
+    },
+    "ambientAtmosphere": { "type": "boolean" },
     "useSystemTheme": { "type": "boolean" },
     "lightThemeId": { "type": "string" },
     "darkThemeId": { "type": "string" },
@@ -117,7 +122,9 @@
     "gifOnboardingDismissed": { "type": "boolean" },
     "inlineGifLinks": { "type": "boolean" },
     "xEmbeds": { "type": "boolean" },
-    "linkPreviews": { "type": "boolean" },
+    "linkPreviews": {
+      "anyOf": [{ "type": "boolean" }, { "type": "string", "enum": ["trusted", "always", "never"] }]
+    },
     "syncDrafts": { "type": "boolean" },
     "shortenLinks": { "type": "boolean" },
     "previewDefaultsVersion": { "type": "number" },
@@ -131,6 +138,7 @@
     "developerTools": { "type": "boolean" },
     "experimentalWidgetsEnabled": { "type": "boolean" },
     "indexedMessageSearch": { "type": "boolean" },
-    "encryptedStateEvents": { "type": "boolean" }
+    "encryptedStateEvents": { "type": "boolean" },
+    "excludeUnverifiedDevices": { "type": "boolean" }
   }
 }

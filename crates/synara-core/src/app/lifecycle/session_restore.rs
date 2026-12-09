@@ -10,6 +10,7 @@
 //!   (account switch = pick identity, build client for that store, restore).
 
 use matrix_sdk::authentication::matrix::MatrixSession;
+use matrix_sdk::authentication::oauth::{ClientId, OAuthSession, UserSession};
 use matrix_sdk::ruma::UserId;
 use matrix_sdk::store::RoomLoadSettings;
 use matrix_sdk::{Client, SessionMeta, SessionTokens};
@@ -18,8 +19,8 @@ use crate::app::store::AccountIdentity;
 use crate::transport::MatrixIpcErrorCategory;
 
 use super::session_material::{
-    load_session_material, HostMatrixSessionSecrets, SessionMaterial, SessionMaterialMeta,
-    SessionMaterialVault,
+    load_session_material, HostMatrixSessionSecrets, HostOAuthSessionSecrets, HostSessionSecrets,
+    SessionMaterial, SessionMaterialMeta, SessionMaterialVault,
 };
 use super::LifecycleError;
 
@@ -80,6 +81,78 @@ pub fn matrix_session_from_host_secrets(
     })
 }
 
+/// Build an SDK [`OAuthSession`] from host-decoded secrets bound to `identity`.
+pub fn oauth_session_from_host_secrets(
+    identity: &AccountIdentity,
+    secrets: &HostOAuthSessionSecrets,
+) -> Result<OAuthSession, LifecycleError> {
+    if secrets.user_id != identity.user_id() {
+        return Err(LifecycleError::InvalidTarget {
+            diagnostic_id: "p3.6-session-user-mismatch",
+        });
+    }
+    if secrets.homeserver_url != identity.homeserver_url() {
+        return Err(LifecycleError::InvalidTarget {
+            diagnostic_id: "p3.6-session-homeserver-mismatch",
+        });
+    }
+    if secrets.device_id.trim().is_empty() {
+        return Err(LifecycleError::Vault {
+            diagnostic_id: "p3.6-session-device-empty",
+            category: MatrixIpcErrorCategory::SdkInvariant,
+        });
+    }
+    if secrets.client_id.trim().is_empty() {
+        return Err(LifecycleError::Vault {
+            diagnostic_id: "p3.6-session-oauth-client-id-empty",
+            category: MatrixIpcErrorCategory::SdkInvariant,
+        });
+    }
+    if secrets.access_token.is_empty() {
+        return Err(LifecycleError::Vault {
+            diagnostic_id: "p3.6-session-access-empty",
+            category: MatrixIpcErrorCategory::SdkInvariant,
+        });
+    }
+
+    let user_id = UserId::parse(secrets.user_id.as_str()).map_err(|_| LifecycleError::Vault {
+        diagnostic_id: "p3.6-session-user-id-parse",
+        category: MatrixIpcErrorCategory::SdkInvariant,
+    })?;
+
+    Ok(OAuthSession {
+        client_id: ClientId::new(secrets.client_id.clone()),
+        user: UserSession {
+            meta: SessionMeta {
+                user_id,
+                device_id: secrets.device_id.as_str().into(),
+            },
+            tokens: SessionTokens {
+                access_token: secrets.access_token.clone(),
+                refresh_token: secrets.refresh_token.clone(),
+            },
+        },
+    })
+}
+
+/// Decode and validate [`SessionTokens`] from either a Matrix or OAuth envelope
+/// bound to `identity`. Used by token-rotation reload callbacks.
+pub fn session_tokens_from_material(
+    identity: &AccountIdentity,
+    material: &SessionMaterial,
+) -> Result<SessionTokens, LifecycleError> {
+    match material.decode_any_host_secrets()? {
+        HostSessionSecrets::Matrix(secrets) => {
+            Ok(matrix_session_from_host_secrets(identity, &secrets)?.tokens)
+        }
+        HostSessionSecrets::OAuth(secrets) => {
+            Ok(oauth_session_from_host_secrets(identity, &secrets)?
+                .user
+                .tokens)
+        }
+    }
+}
+
 /// Restore sealed material onto an **unauthenticated** SDK client.
 ///
 /// `client` must already be opened for the same account store (P2.3) and must
@@ -115,13 +188,23 @@ pub async fn restore_session_onto_client_with_room_load_settings(
     }
 
     let meta = material.public_meta()?;
-    let secrets = material.decode_host_secrets()?;
-    let session = matrix_session_from_host_secrets(identity, &secrets)?;
-
-    client
-        .restore_session_with(session, room_load_settings)
-        .await
-        .map_err(map_restore_sdk_error)?;
+    match material.decode_any_host_secrets()? {
+        HostSessionSecrets::Matrix(secrets) => {
+            let session = matrix_session_from_host_secrets(identity, &secrets)?;
+            client
+                .restore_session_with(session, room_load_settings)
+                .await
+                .map_err(map_restore_sdk_error)?;
+        }
+        HostSessionSecrets::OAuth(secrets) => {
+            let session = oauth_session_from_host_secrets(identity, &secrets)?;
+            client
+                .oauth()
+                .restore_session(session, room_load_settings)
+                .await
+                .map_err(map_restore_sdk_error)?;
+        }
+    }
 
     // Confirm session landed with privacy-safe identity only.
     let live = client.session().ok_or(LifecycleError::Vault {
@@ -131,6 +214,13 @@ pub async fn restore_session_onto_client_with_room_load_settings(
     match live {
         matrix_sdk::authentication::AuthSession::Matrix(m) => {
             if m.meta.user_id.as_str() != identity.user_id() {
+                return Err(LifecycleError::InvalidTarget {
+                    diagnostic_id: "p3.6-restored-user-mismatch",
+                });
+            }
+        }
+        matrix_sdk::authentication::AuthSession::OAuth(o) => {
+            if o.user.meta.user_id.as_str() != identity.user_id() {
                 return Err(LifecycleError::InvalidTarget {
                     diagnostic_id: "p3.6-restored-user-mismatch",
                 });
@@ -403,6 +493,65 @@ mod tests {
             }
         ));
         assert!(!err.to_string().contains("token"));
+        drop(client);
+        drop(_enter);
+        drop(rt);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn restore_oauth_session_from_vault_installs_oauth_session_without_token_leaks() {
+        let client_id = "oauth_client_restore_123";
+        let access = "oat_restore_access_token_value";
+        let refresh = "ort_restore_refresh_token_value";
+        let vault = InMemorySessionMaterialVault::new();
+        let material = SessionMaterial::from_oauth_tokens(
+            &alice(),
+            "OAUTHDEV99",
+            client_id,
+            access,
+            Some(refresh),
+        )
+        .unwrap();
+        persist_session_material(&vault, &alice(), &material).unwrap();
+
+        let root = temp_root("restore-oauth");
+        let key = StoreKeyMaterial::generate().unwrap();
+        let cfg = ClientBuildConfig::product_default(&root, alice(), Some(key)).unwrap();
+
+        let rt = test_runtime();
+        let _enter = rt.enter();
+        let client = rt
+            .block_on(build_unauthenticated_client(&cfg))
+            .expect("client open");
+        assert!(client.session().is_none());
+
+        let outcome = rt
+            .block_on(restore_session_from_vault(&client, &alice(), &vault))
+            .expect("oauth restore");
+        assert_eq!(outcome.meta.kind, "oauth");
+        assert!(outcome.meta.is_oauth());
+        assert_eq!(outcome.meta.user_id, "@alice:example.org");
+        assert_eq!(outcome.meta.device_id, "OAUTHDEV99");
+        assert!(outcome.meta.has_refresh_token);
+
+        let live = client.session().expect("session after oauth restore");
+        match live {
+            matrix_sdk::authentication::AuthSession::OAuth(o) => {
+                assert_eq!(o.client_id.as_str(), client_id);
+                assert_eq!(o.user.meta.user_id.as_str(), "@alice:example.org");
+                assert_eq!(o.user.meta.device_id.as_str(), "OAUTHDEV99");
+                assert_eq!(o.user.tokens.access_token, access);
+                assert_eq!(o.user.tokens.refresh_token.as_deref(), Some(refresh));
+            }
+            _ => panic!("expected oauth session"),
+        }
+
+        let dbg = format!("{outcome:?}");
+        assert!(!dbg.contains(client_id));
+        assert!(!dbg.contains(access));
+        assert!(!dbg.contains(refresh));
+
         drop(client);
         drop(_enter);
         drop(rt);
