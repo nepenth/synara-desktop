@@ -1,6 +1,6 @@
 import { atom } from 'jotai';
 
-export type HermesVoiceMode = 'off' | 'voice_only' | 'all';
+export type HermesVoiceMode = 'off' | 'voice_only' | 'all' | 'status';
 
 export type RoomHandsFreeVoiceState = {
   enabled: boolean;
@@ -34,9 +34,11 @@ export function hermesVoiceModeCommand(mode: HermesVoiceMode): string {
     case 'off':
       return '/voice off';
     case 'voice_only':
-      return '/voice voice_only';
+      return '/voice on';
     case 'all':
-      return '/voice all';
+      return '/voice tts';
+    case 'status':
+      return '/voice status';
     default: {
       const exhaustive: never = mode;
       return exhaustive;

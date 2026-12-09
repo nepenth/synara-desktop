@@ -93,8 +93,10 @@ pub enum AgentMessageCategory {
     Commentary,
     FinalResponse,
 }
-/// Recognize only a first-line Hermes summary heading followed by content.
-/// Quoted/code-fenced headings, incidental keywords and malformed counts are prose.
+/// Recognize a Hermes Tool activity / Activity / Commentary heading (both
+/// legacy multi-line markdown and collapsed single-line `<details>` summaries,
+/// with optional ` · <heartbeat>` footer).
+/// Quoted/code-fenced headings, incidental keywords, and malformed counts are prose.
 pub fn classify_agent_message(body: &str) -> AgentMessageCategory {
     let mut lines = body.trim_start().lines();
     let mut heading = lines.next().unwrap_or("").trim();
@@ -111,32 +113,62 @@ pub fn classify_agent_message(body: &str) -> AgentMessageCategory {
     {
         heading = value;
     }
-    let category = if let Some(count) = heading.strip_prefix("🛠 Tool activity (") {
-        Some((AgentMessageCategory::ToolActivity, count))
-    } else {
-        heading
-            .strip_prefix("💬 Commentary (")
-            .map(|count| (AgentMessageCategory::Commentary, count))
-    };
-    let Some((category, count)) = category else {
+    if let Some((category, rest)) = strip_agent_heading_prefix(heading) {
+        let Some((counts, tail)) = rest.split_once(')') else {
+            return AgentMessageCategory::FinalResponse;
+        };
+        if !tail.is_empty() && !tail.starts_with(" · ") {
+            return AgentMessageCategory::FinalResponse;
+        }
+        if is_valid_agent_count_summary(counts) {
+            return category;
+        }
         return AgentMessageCategory::FinalResponse;
-    };
-    let Some(number) = count
-        .strip_suffix(" updates)")
-        .or_else(|| count.strip_suffix(" update)"))
-    else {
-        return AgentMessageCategory::FinalResponse;
-    };
-    if number.is_empty()
-        || !number.bytes().all(|c| c.is_ascii_digit())
-        || number.parse::<u32>().ok().filter(|n| *n > 0).is_none()
+    }
+    // Bare heading without counts is valid for initial heartbeat-only panes
+    // (e.g. `🛠 Tool activity · ⏳ Working...` or `🛠 Activity · ⏳ Working...`).
+    let bare = heading
+        .split_once(" · ")
+        .map_or(heading, |(prefix, _)| prefix.trim_end());
+    match bare {
+        "🛠 Tool activity" | "🛠 Activity" => AgentMessageCategory::ToolActivity,
+        "💬 Commentary" => AgentMessageCategory::Commentary,
+        _ => AgentMessageCategory::FinalResponse,
+    }
+}
+
+fn strip_agent_heading_prefix(heading: &str) -> Option<(AgentMessageCategory, &str)> {
+    if let Some(rest) = heading
+        .strip_prefix("🛠 Tool activity (")
+        .or_else(|| heading.strip_prefix("🛠 Activity ("))
     {
-        return AgentMessageCategory::FinalResponse;
+        return Some((AgentMessageCategory::ToolActivity, rest));
     }
-    if !lines.any(|line| !line.trim().is_empty()) {
-        return AgentMessageCategory::FinalResponse;
+    heading
+        .strip_prefix("💬 Commentary (")
+        .map(|rest| (AgentMessageCategory::Commentary, rest))
+}
+
+fn is_valid_agent_count_summary(counts: &str) -> bool {
+    let parts: Vec<&str> = counts.split(" · ").collect();
+    if parts.is_empty() {
+        return false;
     }
-    category
+    parts.into_iter().all(|part| {
+        let Some((number, unit)) = part.trim().split_once(' ') else {
+            return false;
+        };
+        if number.is_empty()
+            || !number.bytes().all(|c| c.is_ascii_digit())
+            || number.parse::<u32>().ok().filter(|n| *n > 0).is_none()
+        {
+            return false;
+        }
+        matches!(
+            unit,
+            "update" | "updates" | "tool" | "tools" | "note" | "notes"
+        )
+    })
 }
 fn event_type() -> GlobalAccountDataEventType {
     GlobalAccountDataEventType::from(AGENT_NOTIFICATION_PREFERENCES_EVENT_TYPE)
@@ -213,6 +245,31 @@ mod tests {
                 "### 💬 Commentary (2 updates)\n1. Hello",
                 AgentMessageCategory::Commentary,
             ),
+            (
+                "🛠 Tool activity (1 update)",
+                AgentMessageCategory::ToolActivity,
+            ),
+            (
+                "🛠 Tool activity (3 updates) · ⏳ Working...",
+                AgentMessageCategory::ToolActivity,
+            ),
+            (
+                "🛠 Tool activity · ⏳ Working...",
+                AgentMessageCategory::ToolActivity,
+            ),
+            (
+                "🛠 Activity (4 tools · 2 notes)",
+                AgentMessageCategory::ToolActivity,
+            ),
+            (
+                "🛠 Activity (1 tool · 1 note) · ⏳ Working...",
+                AgentMessageCategory::ToolActivity,
+            ),
+            ("💬 Commentary (1 update)", AgentMessageCategory::Commentary),
+            (
+                "💬 Commentary (2 updates) · ⏳ Working...",
+                AgentMessageCategory::Commentary,
+            ),
         ] {
             assert_eq!(classify_agent_message(body), category);
         }
@@ -222,6 +279,8 @@ mod tests {
             "> **💬 Commentary (1 update)**\n1. hello",
             "```\n**💬 Commentary (1 update)**\n1. hello",
             "**💬 Commentary (0 updates)**\n1. hello",
+            "🛠 Activity (0 tools · 2 notes)",
+            "🛠 Tool activity (1 update) and trailing prose",
         ] {
             assert_eq!(
                 classify_agent_message(body),

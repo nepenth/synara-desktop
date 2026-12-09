@@ -744,6 +744,9 @@ jobs:
           family: release-synara-core-apple-device
           save-cache: "false"
 
+      - name: Install XcodeGen
+        uses: ./.github/actions/install-xcodegen
+
       - name: Restore native Xcode compilation cache
         id: xcode_cache
         uses: ./.github/actions/setup-xcode-cache
@@ -755,6 +758,18 @@ jobs:
         env:
           SYNARA_CORE_APPLE_SLICES: device
           SYNARA_NSE_CORE_APPLE_SLICES: device
+
+      - name: Generate Xcode project from synara-ios/project.yml
+        shell: bash
+        run: |
+          source synara-ios/scripts/lib/xcode-cache.sh
+          synara_configure_xcode_cache "$GITHUB_WORKSPACE/synara-ios"
+          node scripts/generate-xcode-project.mjs \
+            --project-dir synara-ios \
+            --cache-path "$XCODEGEN_CACHE_PATH"
+          node scripts/check-xcode-local-package-graph.mjs \
+            synara-ios/Synara.xcodeproj/project.pbxproj \
+            synara-ios
 
       - name: Validate TestFlight release configuration
         shell: bash

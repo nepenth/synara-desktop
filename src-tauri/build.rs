@@ -49,6 +49,7 @@ const DESKTOP_COMMANDS: &[&str] = &[
     "desktop_clear_diagnostics",
     "desktop_agent_action",
     "desktop_enable_spellcheck",
+    "desktop_request_microphone_permission",
     "desktop_quit",
     "desktop_updater_install",
     "desktop_updater_relaunch",

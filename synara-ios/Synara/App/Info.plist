@@ -26,6 +26,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>synara</string>
+				<string>com.whylandcreative.synara</string>
 			</array>
 		</dict>
 	</array>

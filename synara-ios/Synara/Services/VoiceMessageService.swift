@@ -7,6 +7,7 @@ enum HermesVoiceMode: String, CaseIterable, Identifiable {
     case off
     case voiceOnly = "voice_only"
     case all
+    case status
 
     var id: String { rawValue }
 
@@ -15,9 +16,11 @@ enum HermesVoiceMode: String, CaseIterable, Identifiable {
         case .off:
             return "/voice off"
         case .voiceOnly:
-            return "/voice voice_only"
+            return "/voice on"
         case .all:
-            return "/voice all"
+            return "/voice tts"
+        case .status:
+            return "/voice status"
         }
     }
 
@@ -29,6 +32,17 @@ enum HermesVoiceMode: String, CaseIterable, Identifiable {
             return String(localized: "Voice only")
         case .all:
             return String(localized: "All")
+        case .status:
+            return String(localized: "Status")
+        }
+    }
+
+    var accessibilityActionLabel: String {
+        switch self {
+        case .status:
+            return String(localized: "Check room voice reply status")
+        case .off, .voiceOnly, .all:
+            return "Set room voice replies to \(displayTitle)"
         }
     }
 }

@@ -32,6 +32,7 @@
     "allow-desktop-update-tray-state",
     "allow-desktop-get-notification-permission",
     "allow-desktop-request-notification-permission",
+    "allow-desktop-request-microphone-permission",
     "allow-desktop-notify",
     "allow-desktop-dismiss-notifications",
     "allow-desktop-dismiss-all-notifications",

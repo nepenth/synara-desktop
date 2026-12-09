@@ -97,10 +97,15 @@ export type VoiceControlsPopoverContentProps = {
   isDirect: boolean;
 };
 
-const VOICE_MODE_OPTIONS: ReadonlyArray<{ mode: HermesVoiceMode; label: string }> = [
-  { mode: 'off', label: 'Off' },
-  { mode: 'voice_only', label: 'Voice only' },
-  { mode: 'all', label: 'All' },
+const VOICE_MODE_OPTIONS: ReadonlyArray<{
+  mode: HermesVoiceMode;
+  label: string;
+  ariaLabel: string;
+}> = [
+  { mode: 'off', label: 'Off', ariaLabel: 'Set room voice replies to Off' },
+  { mode: 'voice_only', label: 'Voice only', ariaLabel: 'Set room voice replies to Voice only' },
+  { mode: 'all', label: 'All', ariaLabel: 'Set room voice replies to All' },
+  { mode: 'status', label: 'Status', ariaLabel: 'Check room voice reply status' },
 ];
 
 export function VoiceControlsPopoverContent({
@@ -145,14 +150,14 @@ export function VoiceControlsPopoverContent({
           </Text>
         </Box>
         <div className={css.VoiceModeRow}>
-          {VOICE_MODE_OPTIONS.map(({ mode, label }) => (
+          {VOICE_MODE_OPTIONS.map(({ mode, label, ariaLabel }) => (
             <button
               key={mode}
               type="button"
               className={css.VoiceModeButton}
               disabled={Boolean(sendingMode)}
               onClick={() => onSendVoiceMode(mode)}
-              aria-label={`Set room voice replies to ${label}`}
+              aria-label={ariaLabel}
             >
               <Text size="T200">{sendingMode === mode ? '…' : label}</Text>
             </button>
