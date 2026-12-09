@@ -1,0 +1,3 @@
+Synara 3.12.2 brings Matrix-native voice message recording, inline waveform playback, per-room hands-free voice mode, aligned /voice controls (/voice off, /voice on, /voice tts, /voice status), a decluttered composer bar, and improved agent notification filtering for collapsed Hermes activity headers.
+
+Please test: tap the microphone button in an empty room composer to record and send a voice note, play and scrub incoming Ogg/Opus voice messages (including 1x/1.25x/1.5x speed), open the + menu to access Voice controls (hands-free toggle and the 2x2 /voice mode buttons), and verify collapsed Hermes activity updates respect your Agent Notifications preferences.
