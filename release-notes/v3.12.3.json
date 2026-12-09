@@ -1,0 +1,18 @@
+{
+  "version": "3.12.3",
+  "headline": "Microphone button now appears immediately in empty rooms",
+  "items": [
+    {
+      "text": "Fixed an issue where freshly opened empty rooms showed Send instead of the Microphone record button until you edited the field.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "No iOS changes beyond 3.12.2; desktop and iOS versions remain aligned.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

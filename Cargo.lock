@@ -6744,7 +6744,7 @@ dependencies = [
 
 [[package]]
 name = "synara"
-version = "3.12.2"
+version = "3.12.3"
 dependencies = [
  "block2",
  "dirs",

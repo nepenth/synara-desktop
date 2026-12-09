@@ -1,0 +1,3 @@
+Synara 3.12.3 aligns the iOS version with desktop 3.12.3 (which fixes a desktop-only composer Microphone button visibility regression).
+
+No iOS code changes beyond 3.12.2: voice message recording, waveform playback, hands-free mode, /voice controls in the + menu, and collapsed Hermes notification filtering all continue to work as in 3.12.2.
