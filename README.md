@@ -73,17 +73,6 @@ with `npm --prefix synara run generate:screenshots`).
 
 ![Synara Linux Design Studio timeline in tiling window-manager mode with window buttons hidden](docs/readme/linux-tiling.png)
 
-### iOS
-
-These iOS screenshots show sample rooms on a disposable account from September
-2026.
-
-![Synara iPhone room list with sample rooms and unread counts](docs/readme/iphone-room-list.png)
-
-![Synara iPhone Mobile Studio timeline with sample messages, a file attachment, and the composer](docs/readme/iphone-timeline.png)
-
-![Synara iPad room list and Tablet Studio timeline side by side](docs/readme/ipad-split.png)
-
 ## Product Channels
 
 | Client  | User interface  | Matrix/application core                           | Distribution                                        |
