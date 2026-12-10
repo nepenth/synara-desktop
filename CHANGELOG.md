@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Voice messages (desktop & core): losslessly remux WebM/Opus voice recordings (produced by macOS WKWebView and Chromium `MediaRecorder`) into canonical MSC3245 RFC 7845 Ogg/Opus (`audio/ogg`, `voice-message.ogg`) in `synara-core` before upload, stop fragmenting desktop recordings with a 100 ms `MediaRecorder` timeslice, fix hands-free auto-play looping endlessly when HTML5 `<audio>` fires `pause` before `ended`, and show inline download progress / "Saved to Downloads" / "Show in folder" feedback with MIME-matched fallback filenames on `NativeAudioPlayer`.
+- Voice messages (desktop & core): losslessly remux WebM/Opus voice recordings (produced by macOS WKWebView and Chromium `MediaRecorder`) into canonical MSC3245 RFC 7845 Ogg/Opus (`audio/ogg`, `voice-message.ogg`) in `synara-core` before upload, stop fragmenting desktop recordings with a 100 ms `MediaRecorder` timeslice, add a Web Audio PCM → 16 kHz mono WAV (`audio/wav`) recorder fallback and explicit WebKitGTK `enable-webaudio` setting so Linux systems where WebKitGTK reports `MediaRecorder` as unsupported can still record voice messages, fix hands-free auto-play looping endlessly when HTML5 `<audio>` fires `pause` before `ended`, and show inline download progress / "Saved to Downloads" / "Show in folder" feedback with MIME-matched fallback filenames on `NativeAudioPlayer`.
 
 ## [3.12.3] - 2026-12-09
 

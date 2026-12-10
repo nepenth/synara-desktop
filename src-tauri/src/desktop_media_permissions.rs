@@ -103,6 +103,7 @@ pub fn install<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) -> Result<()
             let inner = webview.inner();
             if let Some(settings) = inner.settings() {
                 settings.set_enable_media_stream(true);
+                settings.set_enable_webaudio(true);
             }
             inner.connect_permission_request(|_webview, request| {
                 if let Ok(user_media) = request.clone().downcast::<UserMediaPermissionRequest>() {

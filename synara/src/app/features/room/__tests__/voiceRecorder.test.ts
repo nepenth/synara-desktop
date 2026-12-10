@@ -1,21 +1,20 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
 
 import {
   defaultAudioDownloadFilename,
+  downsampleFloat32Pcm,
+  encodeMonoWav16,
   extractWaveformPeaks,
   formatVoiceDurationMs,
   getRoomAgentUserIds,
   normalizeWaveformForDisplay,
+  PCM_FALLBACK_SAMPLE_RATE,
   resolveVoiceMentionUserIds,
   selectVoiceRecorderFormat,
 } from '../voiceRecorder';
 import { hermesVoiceModeCommand, shouldAutoPlayVoiceMessage } from '../voiceRoomState';
-
-const ROOM_DIR = dirname(dirname(fileURLToPath(import.meta.url)));
 
 test('selectVoiceRecorderFormat prefers Ogg Opus, then WebM Opus, then MP4', () => {
   const ogg = selectVoiceRecorderFormat((mime) => mime === 'audio/ogg;codecs=opus');
@@ -242,7 +241,7 @@ test('defaultAudioDownloadFilename preserves explicit names and matches MIME ext
 });
 
 test('NativeAudioPlayer guards hands-free auto-play against pause-before-ended looping and shows save feedback', () => {
-  const playerSource = readFileSync(join(ROOM_DIR, 'NativeAudioPlayer.tsx'), 'utf8');
+  const playerSource = readFileSync('src/app/features/room/NativeAudioPlayer.tsx', 'utf8');
   assert.match(playerSource, /autoPlayTriggeredRef/);
   assert.match(playerSource, /NativeTimelineFileSaveProgress/);
   assert.match(playerSource, /NativeTimelineFileSaveResult/);
@@ -252,11 +251,57 @@ test('NativeAudioPlayer guards hands-free auto-play against pause-before-ended l
     'Auto-play effect must not re-trigger on playing=false (pause fires before ended in WebKit)'
   );
 
-  const recorderSource = readFileSync(join(ROOM_DIR, 'voiceRecorder.ts'), 'utf8');
+  const recorderSource = readFileSync('src/app/features/room/voiceRecorder.ts', 'utf8');
   assert.match(recorderSource, /recorder\.start\(\);/);
   assert.doesNotMatch(
     recorderSource,
     /recorder\.start\(\s*\d+\s*\)/,
     'MediaRecorder should not use short timeslices that fragment WebKit WebM containers'
   );
+  assert.match(
+    recorderSource,
+    /startWebAudioPcmRecorder/,
+    'Voice recorder must fall back to Web Audio PCM capture when MediaRecorder is unsupported (e.g. Linux WebKitGTK)'
+  );
+});
+
+test('downsampleFloat32Pcm and encodeMonoWav16 produce valid 16 kHz mono WAV for Linux fallback', () => {
+  assert.equal(downsampleFloat32Pcm([], 48_000, PCM_FALLBACK_SAMPLE_RATE).length, 0);
+
+  // 48 kHz -> 16 kHz is 3:1 box-filter averaging.
+  const downsampled = downsampleFloat32Pcm(
+    [new Float32Array([0.3, 0.6, 0.9]), new Float32Array([-0.3, -0.6, -0.9])],
+    48_000,
+    16_000
+  );
+  assert.equal(downsampled.length, 2);
+  assert.ok(Math.abs(downsampled[0] - 0.6) < 1e-6);
+  assert.ok(Math.abs(downsampled[1] - -0.6) < 1e-6);
+
+  // Input already at or below target rate passes through without upsampling.
+  const passthrough = downsampleFloat32Pcm([new Float32Array([0.25, -0.5])], 16_000, 16_000);
+  assert.deepEqual([...passthrough], [0.25, -0.5]);
+
+  // Canonical 44-byte RIFF/WAVE PCM16 header + clamped little-endian samples.
+  const wav = encodeMonoWav16(new Float32Array([0, 1.5, -1.5, Number.NaN]), 16_000);
+  assert.equal(wav.length, 44 + 4 * 2);
+  assert.equal(Buffer.from(wav.subarray(0, 4)).toString('ascii'), 'RIFF');
+  assert.equal(Buffer.from(wav.subarray(8, 12)).toString('ascii'), 'WAVE');
+  assert.equal(Buffer.from(wav.subarray(12, 16)).toString('ascii'), 'fmt ');
+  assert.equal(Buffer.from(wav.subarray(36, 40)).toString('ascii'), 'data');
+
+  const view = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
+  assert.equal(view.getUint32(4, true), 36 + 8);
+  assert.equal(view.getUint16(20, true), 1); // PCM
+  assert.equal(view.getUint16(22, true), 1); // mono
+  assert.equal(view.getUint32(24, true), 16_000); // sample rate
+  assert.equal(view.getUint32(28, true), 32_000); // byte rate
+  assert.equal(view.getUint16(32, true), 2); // block align
+  assert.equal(view.getUint16(34, true), 16); // bits per sample
+  assert.equal(view.getUint32(40, true), 8); // data bytes
+
+  assert.equal(view.getInt16(44, true), 0);
+  assert.equal(view.getInt16(46, true), 32767);
+  assert.equal(view.getInt16(48, true), -32768);
+  assert.equal(view.getInt16(50, true), 0);
 });
