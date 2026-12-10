@@ -186,10 +186,11 @@ enum VoiceMessageLogic {
     }
 
     /// Guard for hands-free auto-play: only newly arrived live non-self voice
-    /// messages after the toggle timestamp, never history or already-played rows.
+    /// messages after the baseline timestamp, never history or already-played rows.
     static func shouldAutoPlayVoiceMessage(
         enabled: Bool,
         enabledAt: Date?,
+        strictAfterBaseline: Bool = false,
         isVoice: Bool,
         eventID: String?,
         senderID: String,
@@ -203,7 +204,7 @@ enum VoiceMessageLogic {
         if currentUserID.isEmpty == false && senderID == currentUserID {
             return false
         }
-        return messageTimestamp >= enabledAt
+        return strictAfterBaseline ? (messageTimestamp > enabledAt) : (messageTimestamp >= enabledAt)
     }
 
     /// Convert `AVAudioRecorder` average decibel power (`-160...0 dB`) to linear `0...1`.
@@ -217,11 +218,12 @@ enum VoiceMessageLogic {
     }
 }
 
-/// Bridges Matrix Ogg/Opus voice containers with Apple CAF/Opus for native
-/// AVFoundation playback and recording on iOS.
+/// Bridges Matrix Ogg/Opus (and WebM/Opus) voice containers with Apple CAF/Opus
+/// for native AVFoundation playback and recording on iOS.
 enum VoiceAudioContainerSupport {
     private static let oggMagic = Data("OggS".utf8)
     private static let cafMagic = Data("caff".utf8)
+    private static let webmMagic = Data([0x1A, 0x45, 0xDF, 0xA3])
 
     static func isOggContainer(_ data: Data) -> Bool {
         data.count >= 4 && data.prefix(4) == oggMagic
@@ -231,11 +233,21 @@ enum VoiceAudioContainerSupport {
         data.count >= 8 && data.prefix(4) == cafMagic
     }
 
+    static func isWebmContainer(_ data: Data) -> Bool {
+        data.count >= 4 && data.prefix(4) == webmMagic
+    }
+
     /// Prepare downloaded Matrix audio bytes for `AVAudioPlayer`: remuxes
-    /// Ogg/Opus into CAF/Opus losslessly, leaving `.m4a` / `.mp3` / `.wav` untouched.
+    /// Ogg/Opus and WebM/Opus into CAF/Opus losslessly, leaving `.m4a` / `.mp3`
+    /// / `.wav` untouched.
     static func prepareForPlayback(data: Data, mimeType: String?) -> Data {
         let lowerMime = mimeType?.lowercased() ?? ""
-        if isOggContainer(data) || lowerMime.contains("ogg") || lowerMime.contains("opus") {
+        if isOggContainer(data)
+            || isWebmContainer(data)
+            || lowerMime.contains("ogg")
+            || lowerMime.contains("opus")
+            || lowerMime.contains("webm")
+        {
             if let caf = remuxOggOpusToCaf(ogg: data) {
                 return caf
             }
@@ -245,9 +257,18 @@ enum VoiceAudioContainerSupport {
 
     /// Prepare a recorded iOS audio file for Matrix upload: remuxes CAF/Opus
     /// into standard RFC 7845 `audio/ogg` (`voice-message.ogg`), or keeps `.m4a`
-    /// (`audio/mp4`) when recorded in AAC fallback mode.
-    static func prepareForUpload(data: Data, fallbackMimeType: String, fallbackFilename: String) -> (data: Data, mimeType: String, filename: String) {
-        if isCafContainer(data), let ogg = remuxCafOpusToOgg(caf: data) {
+    /// (`audio/mp4`) when recorded in AAC fallback mode. Returns `nil` when a
+    /// CAF recording fails remuxing so raw `caff` bytes are never mislabeled as
+    /// `audio/ogg`.
+    static func prepareForUpload(
+        data: Data,
+        fallbackMimeType: String,
+        fallbackFilename: String
+    ) -> (data: Data, mimeType: String, filename: String)? {
+        if isCafContainer(data) {
+            guard let ogg = remuxCafOpusToOgg(caf: data) else {
+                return nil
+            }
             return (ogg, "audio/ogg", "voice-message.ogg")
         }
         return (data, fallbackMimeType, fallbackFilename)
@@ -262,7 +283,15 @@ final class RoomVoiceCoordinator: NSObject, ObservableObject, AVAudioPlayerDeleg
 
     static let playbackSpeeds: [Float] = [1.0, 1.25, 1.5]
 
+    private struct HandsFreeBaseline {
+        let timestamp: Date
+        let strictAfterBaseline: Bool
+    }
+
     @Published private(set) var handsFreeEnabledAtByRoom: [String: Date] = [:]
+    private var handsFreeBaselineByRoom: [String: HandsFreeBaseline] = [:]
+    private var latestObservedTimestampByRoom: [String: Date] = [:]
+    private var observedVoiceEventIDsByRoom: [String: Set<String>] = [:]
     @Published var selectedAgentByRoom: [String: String] = [:]
     @Published private(set) var activeHandleID: String?
     @Published private(set) var isPlaying = false
@@ -300,9 +329,29 @@ final class RoomVoiceCoordinator: NSObject, ObservableObject, AVAudioPlayerDeleg
 
     func setHandsFreeEnabled(_ enabled: Bool, in roomID: String) {
         if enabled {
-            handsFreeEnabledAtByRoom[roomID] = Date()
+            // Seed all voice events already observed in this room so history never
+            // auto-plays, and anchor eligibility to the homeserver's observed
+            // timestamp domain (or a 30s skew grace window for empty rooms).
+            if let observedIDs = observedVoiceEventIDsByRoom[roomID] {
+                playedHandsFreeEventIDs.formUnion(observedIDs)
+            }
+            if let latestServerTS = latestObservedTimestampByRoom[roomID] {
+                handsFreeBaselineByRoom[roomID] = HandsFreeBaseline(
+                    timestamp: latestServerTS,
+                    strictAfterBaseline: true
+                )
+                handsFreeEnabledAtByRoom[roomID] = latestServerTS
+            } else {
+                let graceTimestamp = Date().addingTimeInterval(-30)
+                handsFreeBaselineByRoom[roomID] = HandsFreeBaseline(
+                    timestamp: graceTimestamp,
+                    strictAfterBaseline: false
+                )
+                handsFreeEnabledAtByRoom[roomID] = graceTimestamp
+            }
         } else {
             handsFreeEnabledAtByRoom.removeValue(forKey: roomID)
+            handsFreeBaselineByRoom.removeValue(forKey: roomID)
             clearQueue(for: roomID)
         }
     }
@@ -369,10 +418,29 @@ final class RoomVoiceCoordinator: NSObject, ObservableObject, AVAudioPlayerDeleg
         messageTimestamp: Date,
         loadData: @escaping () async -> Data?
     ) {
-        let enabledAt = handsFreeEnabledAtByRoom[roomID]
+        // Track observed server timestamps and voice event IDs before gating so
+        // enabling hands-free uses the homeserver's clock rather than Date().
+        if let existing = latestObservedTimestampByRoom[roomID] {
+            if messageTimestamp > existing {
+                latestObservedTimestampByRoom[roomID] = messageTimestamp
+            }
+        } else {
+            latestObservedTimestampByRoom[roomID] = messageTimestamp
+        }
+        if isVoice, let eventID, eventID.isEmpty == false {
+            var seen = observedVoiceEventIDsByRoom[roomID] ?? []
+            if seen.count >= 256 {
+                seen.removeAll(keepingCapacity: true)
+            }
+            seen.insert(eventID)
+            observedVoiceEventIDsByRoom[roomID] = seen
+        }
+
+        let baseline = handsFreeBaselineByRoom[roomID]
         let eligible = VoiceMessageLogic.shouldAutoPlayVoiceMessage(
-            enabled: enabledAt != nil,
-            enabledAt: enabledAt,
+            enabled: baseline != nil,
+            enabledAt: baseline?.timestamp,
+            strictAfterBaseline: baseline?.strictAfterBaseline ?? false,
             isVoice: isVoice,
             eventID: eventID,
             senderID: senderID,
@@ -462,6 +530,11 @@ final class RoomVoiceCoordinator: NSObject, ObservableObject, AVAudioPlayerDeleg
         while autoPlayQueue.isEmpty == false {
             let next = autoPlayQueue.removeFirst()
             guard isHandsFreeEnabled(in: next.roomID) else { continue }
+            // Mark the handle loading synchronously before spawning the async
+            // Task so a second voice clip arriving in the same render pass stays
+            // queued instead of starting a concurrent playback task that kills
+            // the first clip.
+            loadingHandleIDs.insert(next.handleID)
             Task {
                 await startPlayback(
                     roomID: next.roomID,
@@ -692,11 +765,13 @@ final class VoiceMessageRecorder: NSObject, ObservableObject {
             throw RecordingError.tooShort
         }
 
-        let prepared = VoiceAudioContainerSupport.prepareForUpload(
+        guard let prepared = VoiceAudioContainerSupport.prepareForUpload(
             data: rawData,
             fallbackMimeType: mimeFallback,
             fallbackFilename: nameFallback
-        )
+        ) else {
+            throw RecordingError.failed
+        }
         let waveform = VoiceMessageLogic.extractWaveformPeaks(
             from: capturedLevels.isEmpty ? [0.15, 0.25, 0.2] : capturedLevels
         )

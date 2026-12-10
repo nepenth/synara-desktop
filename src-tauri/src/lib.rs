@@ -38,6 +38,7 @@ mod desktop_tray;
 mod desktop_unread_badge;
 mod desktop_updater_macos;
 mod desktop_url;
+mod desktop_voice_recorder;
 mod desktop_webview_performance;
 mod desktop_window_drag;
 mod desktop_x_embed;
@@ -658,6 +659,7 @@ pub fn run() {
     builder = builder
         .manage(matrix::auth::MatrixAuthState::new())
         .manage(Arc::new(matrix::timeline::TimelineViewChannels::default()))
+        .manage(desktop_voice_recorder::DesktopVoiceRecorderState::new())
         .plugin({
             // macOS and Windows keep every default flag, including decorations.
             // Linux must not restore DECORATIONS: the saved file still says
@@ -721,6 +723,9 @@ pub fn run() {
             desktop_logging::desktop_clear_diagnostics,
             desktop_spellcheck::desktop_enable_spellcheck,
             desktop_media_permissions::desktop_request_microphone_permission,
+            desktop_voice_recorder::desktop_voice_record_start,
+            desktop_voice_recorder::desktop_voice_record_stop,
+            desktop_voice_recorder::desktop_voice_record_cancel,
             desktop_agent_actions::desktop_agent_action,
             desktop_updater_macos::desktop_updater_install,
             desktop_updater_macos::desktop_updater_relaunch,

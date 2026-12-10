@@ -4,8 +4,15 @@ export type HermesVoiceMode = 'off' | 'voice_only' | 'all' | 'status';
 
 export type RoomHandsFreeVoiceState = {
   enabled: boolean;
-  /** Timestamp when hands-free was enabled; older messages never auto-play. */
+  /**
+   * Server-clock baseline timestamp when hands-free was enabled (anchored to
+   * the room's latest observed `origin_server_ts`, or a local grace timestamp
+   * for an empty room) so older messages never auto-play and client/server
+   * clock skew cannot suppress live replies.
+   */
   enabledAtMs: number;
+  /** When true, require `originServerTs > enabledAtMs` strictly. */
+  strictAfterBaseline?: boolean;
 };
 
 /**
@@ -70,7 +77,9 @@ export function shouldAutoPlayVoiceMessage(input: AutoPlayVoiceCheckInput): bool
   if (
     input.originServerTs === undefined ||
     !Number.isFinite(input.originServerTs) ||
-    input.originServerTs < input.handsFree.enabledAtMs
+    (input.handsFree.strictAfterBaseline
+      ? input.originServerTs <= input.handsFree.enabledAtMs
+      : input.originServerTs < input.handsFree.enabledAtMs)
   ) {
     return false;
   }

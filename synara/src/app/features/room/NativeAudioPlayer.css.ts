@@ -1,6 +1,14 @@
 import { style } from '@vanilla-extract/css';
 import { color, config, DefaultReset, toRem } from 'folds';
 
+export const AudioPlayerWrapper = style({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: config.space.S100,
+  width: '100%',
+  maxWidth: '100%',
+});
+
 export const AudioPlayer = style([
   DefaultReset,
   {
