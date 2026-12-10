@@ -627,6 +627,75 @@ fn linux_notification_waiters() -> &'static Mutex<HashMap<u32, tauri::async_runt
 #[cfg(target_os = "linux")]
 const LINUX_NOTIFICATION_WAIT_MAX: std::time::Duration = std::time::Duration::from_secs(15 * 60);
 
+/// Bound on one D-Bus `CloseNotification` round-trip so a stalled daemon
+/// cannot block closing subsequent notifications or sign-out cleanup.
+#[cfg(target_os = "linux")]
+const LINUX_NOTIFICATION_CLOSE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// Bound on repeated `ActionInvoked` signals for one notification before the
+/// waiter stops re-arming (e.g. if a daemon never closes on click).
+#[cfg(any(target_os = "linux", test))]
+const MAX_LINUX_NOTIFICATION_ACTION_EVENTS: usize = 16;
+
+#[cfg(any(target_os = "linux", test))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LinuxWaitEvent {
+    Action,
+    Closed,
+    Disconnected,
+    TimedOut,
+}
+
+#[cfg(any(target_os = "linux", test))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LinuxWaitDisposition {
+    Continue,
+    KeepHandleAndStopWaiting,
+    Unregister,
+}
+
+/// Decide what a Linux notification waiter does after one `wait_for_action_async`
+/// step returns.
+///
+/// Daemons like mako (`on-button-left=invoke-default-action`) emit
+/// `ActionInvoked` without closing the notification, leaving critical banners
+/// on screen until the client calls `CloseNotification(id)`. Unregistering on
+/// `ActionInvoked` would drop the handle and dismiss keys before the user
+/// approves or denies inside Synara, so only `NotificationClosed` unregisters
+/// an active notification immediately.
+#[cfg(any(target_os = "linux", test))]
+fn linux_wait_disposition(
+    event: LinuxWaitEvent,
+    actions_seen: usize,
+    tracked_approval: bool,
+) -> LinuxWaitDisposition {
+    match event {
+        LinuxWaitEvent::Closed => LinuxWaitDisposition::Unregister,
+        LinuxWaitEvent::Action => {
+            if actions_seen < MAX_LINUX_NOTIFICATION_ACTION_EVENTS {
+                LinuxWaitDisposition::Continue
+            } else if tracked_approval {
+                LinuxWaitDisposition::KeepHandleAndStopWaiting
+            } else {
+                LinuxWaitDisposition::Unregister
+            }
+        }
+        LinuxWaitEvent::Disconnected | LinuxWaitEvent::TimedOut => {
+            if tracked_approval {
+                LinuxWaitDisposition::KeepHandleAndStopWaiting
+            } else {
+                LinuxWaitDisposition::Unregister
+            }
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+async fn close_linux_notification_handle(id: u32, handle: Arc<notify_rust::NotificationHandle>) {
+    let _ = tokio::time::timeout(LINUX_NOTIFICATION_CLOSE_TIMEOUT, handle.close_async()).await;
+    abort_linux_waiter(id);
+}
+
 #[cfg(target_os = "linux")]
 fn abort_linux_waiter(id: u32) {
     if let Some(waiter) = lock_mutex(linux_notification_waiters()).remove(&id) {
@@ -671,8 +740,7 @@ fn register_linux_notification(
     }
     for (old_id, handle) in evicted {
         tauri::async_runtime::spawn(async move {
-            handle.close_async().await;
-            abort_linux_waiter(old_id);
+            close_linux_notification_handle(old_id, handle).await;
         });
     }
 }
@@ -702,8 +770,7 @@ async fn dismiss_linux_notifications(keys: &[String]) {
         }
     }
     for (id, handle) in live {
-        handle.close_async().await;
-        abort_linux_waiter(id);
+        close_linux_notification_handle(id, handle).await;
     }
 }
 
@@ -714,8 +781,7 @@ async fn dismiss_all_linux_notifications() {
         lock_mutex(linux_notification_handles()).drain().collect();
     *lock_mutex(linux_dismiss_index()) = DismissKeyIndex::default();
     for (id, handle) in live {
-        handle.close_async().await;
-        abort_linux_waiter(id);
+        close_linux_notification_handle(id, handle).await;
     }
 }
 
@@ -787,7 +853,7 @@ fn linux_notification_sound_name(
 }
 
 #[cfg(target_os = "linux")]
-fn show_notification_with_route_click_handler<R: Runtime>(
+async fn show_notification_with_route_click_handler<R: Runtime>(
     app: &AppHandle<R>,
     notification: &DesktopNotificationPayload,
     binding: &NotificationBinding,
@@ -844,7 +910,12 @@ fn show_notification_with_route_click_handler<R: Runtime>(
         notification.action(&action.id, &action.label);
     }
 
-    let handle = Arc::new(notification.show().map_err(|error| error.to_string())?);
+    let handle = Arc::new(
+        notification
+            .show_async()
+            .await
+            .map_err(|error| error.to_string())?,
+    );
     let id = handle.id();
     register_linux_notification(id, dismiss_keys, handle.clone());
     let app = app.clone();
@@ -863,56 +934,78 @@ fn show_notification_with_route_click_handler<R: Runtime>(
         .filter(|context| is_time_sensitive_agent_approval(Some(context)))
         .and_then(|context| context.event_id.clone());
     let waiter = tauri::async_runtime::spawn(async move {
-        let wait = handle.wait_for_action_async(move |response| match response {
-            notify_rust::NotificationResponse::Default => {
-                let Some(route) = route.clone() else {
-                    return;
-                };
-                handle_notification_response(
-                    &app,
-                    binding.clone(),
-                    critical,
-                    NotificationResponse::Open { route },
+        let deadline = tokio::time::Instant::now() + LINUX_NOTIFICATION_WAIT_MAX;
+        let mut actions_seen = 0_usize;
+        loop {
+            let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+            let event = if remaining.is_zero() {
+                LinuxWaitEvent::TimedOut
+            } else {
+                let mut observed = LinuxWaitEvent::Disconnected;
+                let wait = handle.wait_for_action_async(|response| match response {
+                    notify_rust::NotificationResponse::Default => {
+                        observed = LinuxWaitEvent::Action;
+                        let Some(route) = route.clone() else {
+                            return;
+                        };
+                        handle_notification_response(
+                            &app,
+                            binding.clone(),
+                            critical,
+                            NotificationResponse::Open { route },
+                        );
+                    }
+                    notify_rust::NotificationResponse::Action(action) => {
+                        observed = LinuxWaitEvent::Action;
+                        if !allowed_action_ids
+                            .iter()
+                            .any(|candidate| candidate == action)
+                        {
+                            return;
+                        }
+                        // freedesktop servers return no text with an action, so
+                        // Reply opens the room with the composer focused.
+                        if let Some(response) = response_for_banner_action(
+                            action,
+                            route.as_deref(),
+                            action_context.clone(),
+                            public_read_receipt,
+                            None,
+                        ) {
+                            handle_notification_response(&app, binding.clone(), critical, response);
+                        }
+                    }
+                    notify_rust::NotificationResponse::Closed(_) => {
+                        observed = LinuxWaitEvent::Closed;
+                    }
+                    notify_rust::NotificationResponse::Reply(_) => {
+                        observed = LinuxWaitEvent::Action;
+                    }
+                });
+                if tokio::time::timeout(remaining, wait).await.is_err() {
+                    LinuxWaitEvent::TimedOut
+                } else {
+                    observed
+                }
+            };
+            if event == LinuxWaitEvent::Action {
+                actions_seen = actions_seen.saturating_add(1);
+            } else if event == LinuxWaitEvent::TimedOut && actions_seen == 0 {
+                log_notification_error(
+                    &waiter_app,
+                    &format!("notification {id} waiter timed out without a close signal"),
                 );
             }
-            notify_rust::NotificationResponse::Action(action) => {
-                if !allowed_action_ids
-                    .iter()
-                    .any(|candidate| candidate == action)
-                {
+            let tracked = tracked_event_id
+                .as_deref()
+                .is_some_and(approval_alerts::tracks_event);
+            match linux_wait_disposition(event, actions_seen, tracked) {
+                LinuxWaitDisposition::Continue => continue,
+                LinuxWaitDisposition::KeepHandleAndStopWaiting => {
+                    lock_mutex(linux_notification_waiters()).remove(&id);
                     return;
                 }
-                // freedesktop servers return no text with an action, so
-                // Reply opens the room with the composer focused.
-                if let Some(response) = response_for_banner_action(
-                    action,
-                    route.as_deref(),
-                    action_context.clone(),
-                    public_read_receipt,
-                    None,
-                ) {
-                    handle_notification_response(&app, binding.clone(), critical, response);
-                }
-            }
-            notify_rust::NotificationResponse::Closed(_)
-            | notify_rust::NotificationResponse::Reply(_) => {}
-        });
-        if tokio::time::timeout(LINUX_NOTIFICATION_WAIT_MAX, wait)
-            .await
-            .is_err()
-        {
-            log_notification_error(
-                &waiter_app,
-                &format!("notification {id} waiter timed out without a close signal"),
-            );
-            // A daemon may keep a critical banner past its timeout. While its
-            // approval is still tracked, keep the handle so it can be closed.
-            if tracked_event_id
-                .as_deref()
-                .is_some_and(approval_alerts::tracks_event)
-            {
-                lock_mutex(linux_notification_waiters()).remove(&id);
-                return;
+                LinuxWaitDisposition::Unregister => break,
             }
         }
         unregister_linux_notification(id);
@@ -1382,15 +1475,17 @@ async fn show_notification_with_route_click_handler<R: Runtime>(
     macos_delivery::await_receipt(before, receipt_title, receipt_body, send_failed_rx).await
 }
 
-/// Linux: `notify_rust::Notification::show()` is a synchronous D-Bus call;
-/// the handle it returns is already the server's acceptance.
+/// Linux: `notify_rust::Notification::show_async()` awaits the D-Bus `Notify`
+/// reply; the handle it returns is already the server's acceptance.
 #[cfg(target_os = "linux")]
 async fn show_notification_with_route_click_handler_receipt<R: Runtime>(
     app: &AppHandle<R>,
     notification: &DesktopNotificationPayload,
     binding: &NotificationBinding,
 ) -> Result<bool, String> {
-    show_notification_with_route_click_handler(app, notification, binding).map(|()| true)
+    show_notification_with_route_click_handler(app, notification, binding)
+        .await
+        .map(|()| true)
 }
 
 #[cfg(target_os = "macos")]
@@ -1578,6 +1673,15 @@ async fn dismiss_all_notifications() {
     }
 }
 
+/// Immediately dismiss any delivered OS notification for a resolved approval
+/// event and stop background approval-alert polling for it.
+pub(crate) async fn dismiss_approval_event(event_id: &str) {
+    approval_alerts::forget_event(event_id);
+    if let Some(key) = sanitize_dismiss_key(&format!("event:{event_id}")) {
+        dismiss_notifications_now(&[key]).await;
+    }
+}
+
 /// Close delivered Linux notifications that were tagged with `dismissKeys`.
 ///
 /// Bundled macOS cancels the mapped pending and delivered request identifiers.
@@ -1589,6 +1693,11 @@ pub async fn desktop_dismiss_notifications(keys: Vec<String>) -> Result<(), Stri
         .take(DESKTOP_DISMISS_COMMAND_MAX_KEYS)
         .filter_map(|key| sanitize_dismiss_key(&key))
         .collect();
+    for key in &keys {
+        if let Some(event_id) = key.strip_prefix("event:") {
+            approval_alerts::forget_event(event_id);
+        }
+    }
     dismiss_notifications_now(&keys).await;
     Ok(())
 }
@@ -2203,5 +2312,85 @@ mod tests {
         let macos = include_str!("desktop_notifications_macos.rs");
         assert!(macos.contains("center.removeAllPendingNotificationRequests();"));
         assert!(macos.contains("center.removeAllDeliveredNotifications();"));
+    }
+
+    #[test]
+    fn linux_waiter_keeps_handle_registered_after_action_invoked_until_closed() {
+        // Clicking a notification on daemons like mako (`invoke-default-action`)
+        // emits ActionInvoked without closing the banner. Keep listening and
+        // keep the handle registered so approval/room dismissal can close it.
+        assert_eq!(
+            linux_wait_disposition(LinuxWaitEvent::Action, 1, true),
+            LinuxWaitDisposition::Continue
+        );
+        assert_eq!(
+            linux_wait_disposition(LinuxWaitEvent::Action, 1, false),
+            LinuxWaitDisposition::Continue
+        );
+        // Only an explicit NotificationClosed signal unregisters immediately.
+        assert_eq!(
+            linux_wait_disposition(LinuxWaitEvent::Closed, 0, true),
+            LinuxWaitDisposition::Unregister
+        );
+        assert_eq!(
+            linux_wait_disposition(LinuxWaitEvent::Closed, 1, false),
+            LinuxWaitDisposition::Unregister
+        );
+        // If waiting stops without Closed (timeout, disconnect, or action cap),
+        // tracked approval banners keep their handle so dismissal still works.
+        assert_eq!(
+            linux_wait_disposition(LinuxWaitEvent::TimedOut, 0, true),
+            LinuxWaitDisposition::KeepHandleAndStopWaiting
+        );
+        assert_eq!(
+            linux_wait_disposition(LinuxWaitEvent::Disconnected, 0, true),
+            LinuxWaitDisposition::KeepHandleAndStopWaiting
+        );
+        assert_eq!(
+            linux_wait_disposition(
+                LinuxWaitEvent::Action,
+                MAX_LINUX_NOTIFICATION_ACTION_EVENTS,
+                true
+            ),
+            LinuxWaitDisposition::KeepHandleAndStopWaiting
+        );
+        assert_eq!(
+            linux_wait_disposition(LinuxWaitEvent::TimedOut, 0, false),
+            LinuxWaitDisposition::Unregister
+        );
+        assert_eq!(
+            linux_wait_disposition(LinuxWaitEvent::Disconnected, 0, false),
+            LinuxWaitDisposition::Unregister
+        );
+        assert_eq!(
+            linux_wait_disposition(
+                LinuxWaitEvent::Action,
+                MAX_LINUX_NOTIFICATION_ACTION_EVENTS,
+                false
+            ),
+            LinuxWaitDisposition::Unregister
+        );
+    }
+
+    #[test]
+    fn approval_decisions_dismiss_native_banners_immediately_in_rust() {
+        let commands = include_str!("matrix/timeline/product_commands.rs");
+        let decide = commands
+            .split("pub async fn matrix_agent_approval_decide(")
+            .nth(1)
+            .and_then(|rest| {
+                rest.split("\n/// Answer a Hermes clarifying question")
+                    .next()
+            })
+            .expect("matrix_agent_approval_decide body");
+        assert!(decide.contains("crate::desktop_notifications::dismiss_approval_event("));
+
+        let source = include_str!("desktop_notifications.rs")
+            .split("#[cfg(test)]\nmod tests")
+            .next()
+            .expect("production source");
+        assert!(source.contains(".show_async()"));
+        assert!(source.contains("linux_wait_disposition("));
+        assert!(source.contains("close_linux_notification_handle("));
     }
 }

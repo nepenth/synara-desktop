@@ -245,12 +245,12 @@ pub async fn matrix_agent_approval_decide(
     action_id: String,
     notification_session_generation: Option<u64>,
 ) -> Result<NativeAgentApprovalDecisionResult, MatrixAuthCommandError> {
-    if let Some(generation) = notification_session_generation {
+    let outcome = if let Some(generation) = notification_session_generation {
         let core = core.inner().clone();
         // This task owns the admission gate through the SDK mutation even if
         // the renderer drops its response waiter. Desktop and Core generation
         // counters are distinct; never substitute this into the Core envelope.
-        return tauri::async_runtime::spawn(async move {
+        tauri::async_runtime::spawn(async move {
             use tauri::Manager;
             let auth = app.state::<crate::matrix::auth::MatrixAuthState>();
             auth.with_session_generation(generation, || {
@@ -277,15 +277,20 @@ pub async fn matrix_agent_approval_decide(
                 "The native approval action was interrupted.",
                 "agent-approval-notification-task-failed",
             )
-        })?;
+        })?
+    } else {
+        crate::bridge::timeline_reactions::agent_approval_decide(
+            core.inner().as_ref(),
+            room_id,
+            event_id,
+            action_id,
+        )
+        .await
+    };
+    if let Ok(result) = &outcome {
+        crate::desktop_notifications::dismiss_approval_event(&result.event_id).await;
     }
-    crate::bridge::timeline_reactions::agent_approval_decide(
-        core.inner().as_ref(),
-        room_id,
-        event_id,
-        action_id,
-    )
-    .await
+    outcome
 }
 
 /// Answer a Hermes clarifying question (question card). Core resolves the

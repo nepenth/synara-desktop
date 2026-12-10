@@ -662,6 +662,9 @@ final class SynaraAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
             agentApprovalActionDedupe.insert(dedupeKey)
             do {
                 _ = try await agentApprovalDecisions.submitDecision(request)
+                await MainActor.run {
+                    push?.removeDeliveredNotifications(forEventIDs: [request.sourceEventID])
+                }
             } catch {
                 agentApprovalActionDedupe.remove(dedupeKey)
                 logger?.error("Agent approval notification action failed: \(error.localizedDescription)", category: .push)
@@ -739,6 +742,9 @@ final class SynaraAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
             }
         }
         if sent {
+            await MainActor.run {
+                push?.removeDeliveredNotifications(forEventIDs: [request.sourceEventID])
+            }
             logger?.info("Background agent approval decision sent", category: .push)
         } else {
             agentApprovalActionDedupe.remove(dedupeKey)

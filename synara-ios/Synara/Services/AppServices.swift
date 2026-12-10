@@ -307,6 +307,8 @@ protocol PushServicing {
     func applyAppIconBadge(_ count: Int)
     /// Removes delivered notifications of rooms that no longer need attention.
     func removeDeliveredNotifications(forRoomIDs roomIDs: Set<String>)
+    /// Removes delivered notifications for resolved events (e.g. decided approvals).
+    func removeDeliveredNotifications(forEventIDs eventIDs: Set<String>)
 }
 
 enum NotificationPermissionStatus: Equatable {
@@ -1363,6 +1365,10 @@ final class PlaceholderPushService: PushServicing {
     func removeDeliveredNotifications(forRoomIDs roomIDs: Set<String>) {
         _ = roomIDs
     }
+
+    func removeDeliveredNotifications(forEventIDs eventIDs: Set<String>) {
+        _ = eventIDs
+    }
 }
 
 struct MockCryptoStatusService: CryptoStatusServicing {
@@ -2006,6 +2012,7 @@ final class MockPushService: PushServicing {
     private(set) var badgeParseCallCount = 0
     private(set) var appIconBadgeApplyCallCount = 0
     private(set) var removedDeliveredNotificationRoomIDs: [Set<String>] = []
+    private(set) var removedDeliveredNotificationEventIDs: [Set<String>] = []
     private(set) var lastAppIconBadgeCount: Int?
     private(set) var tokenCallCount = 0
     private(set) var registrationFailureCallCount = 0
@@ -2109,6 +2116,10 @@ final class MockPushService: PushServicing {
 
     func removeDeliveredNotifications(forRoomIDs roomIDs: Set<String>) {
         removedDeliveredNotificationRoomIDs.append(roomIDs)
+    }
+
+    func removeDeliveredNotifications(forEventIDs eventIDs: Set<String>) {
+        removedDeliveredNotificationEventIDs.append(eventIDs)
     }
 }
 

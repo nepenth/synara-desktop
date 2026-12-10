@@ -638,6 +638,32 @@ final class PushServiceTests: XCTestCase {
         )
     }
 
+    func testDeliveredNotificationMatchingByEventIDMatchesNestedFlatAndSparsePayloads() {
+        func content(userInfo: [AnyHashable: Any]) -> UNNotificationContent {
+            let content = UNMutableNotificationContent()
+            content.userInfo = userInfo
+            return content
+        }
+        let notifications: [(identifier: String, content: UNNotificationContent)] = [
+            ("nested", content(userInfo: ["synara": ["room_id": "!a:x", "event_id": "$approval1"]])),
+            ("flat", content(userInfo: ["room_id": "!b:x", "event_id": "$approval2"])),
+            ("sparse", content(userInfo: ["eventId": " $approval3 "])),
+            ("other", content(userInfo: ["room_id": "!a:x", "event_id": "$other"])),
+            ("none", content(userInfo: ["aps": ["badge": 1]])),
+        ]
+        XCTAssertEqual(
+            AppIconBadge.deliveredNotificationIdentifiers(
+                notifications,
+                forEventIDs: ["$approval1", "$approval2", "$approval3"]
+            ),
+            ["nested", "flat", "sparse"]
+        )
+        XCTAssertEqual(
+            AppIconBadge.deliveredNotificationIdentifiers(notifications, forEventIDs: []),
+            []
+        )
+    }
+
     func testBadgeCountParsesApsBadgeAndSummaryFormats() {
         let service = SynaraPushService(
             logger: MockLoggingService(),

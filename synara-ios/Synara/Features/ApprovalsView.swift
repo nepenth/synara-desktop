@@ -9,6 +9,7 @@ struct ApprovalsView: View {
     @State private var isLoading = true
     @State private var errorMessage: String?
     @State private var historyUpdatesTask: Task<Void, Never>?
+    @State private var dismissedNotificationEventIDs: Set<String> = []
 
     private var pendingItems: [AgentApprovalInboxRecord] {
         inboxItems
@@ -167,6 +168,7 @@ struct ApprovalsView: View {
             }
             errorMessage = visibleItems.isEmpty ? nextError : nil
             isLoading = false
+            dismissResolvedApprovalNotifications()
         }
     }
 
@@ -187,7 +189,19 @@ struct ApprovalsView: View {
             if visibleItems.isEmpty == false, errorMessage != nil {
                 errorMessage = nil
             }
+            dismissResolvedApprovalNotifications()
         }
+    }
+
+    private func dismissResolvedApprovalNotifications() {
+        var resolved = Set(inboxItems.filter { $0.status != .pending }.map(\.eventId))
+        resolved.formUnion(historyItems.map(\.eventId))
+        let newlyResolved = resolved.subtracting(dismissedNotificationEventIDs)
+        guard newlyResolved.isEmpty == false else {
+            return
+        }
+        dismissedNotificationEventIDs.formUnion(newlyResolved)
+        environment.push.removeDeliveredNotifications(forEventIDs: newlyResolved)
     }
 
     private func startHistoryUpdates() {
