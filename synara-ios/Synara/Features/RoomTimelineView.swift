@@ -4596,6 +4596,7 @@ struct RoomTimelineView: View {
                     )
                 )
                 await MainActor.run {
+                    environment.push.removeDeliveredNotifications(forEventIDs: [sourceEventID])
                     if actionIdentifier == SynaraAgentApprovalPromptReaction.deny.actionIdentifier {
                         SynaraHaptics.trigger(.lightImpact)
                     } else {

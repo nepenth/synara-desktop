@@ -563,6 +563,10 @@ final class SynaraPushService: NSObject, @preconcurrency PushServicing {
         AppIconBadge.removeDeliveredNotifications(forRoomIDs: roomIDs)
     }
 
+    func removeDeliveredNotifications(forEventIDs eventIDs: Set<String>) {
+        AppIconBadge.removeDeliveredNotifications(forEventIDs: eventIDs)
+    }
+
     private func schedulePusherReconciliation() {
         guard isRegistrationTeardownInProgress == false else { return }
         reconciliationRevision &+= 1
@@ -911,6 +915,52 @@ enum AppIconBadge {
                 return nil
             }
             return notification.identifier
+        }
+    }
+
+    /// Removes delivered notifications matching any of `eventIDs` (e.g. an
+    /// agent approval request after it has been approved, denied, or expired).
+    static func removeDeliveredNotifications(
+        forEventIDs eventIDs: Set<String>,
+        center: UNUserNotificationCenter = .current()
+    ) {
+        guard eventIDs.isEmpty == false else {
+            return
+        }
+        center.getDeliveredNotifications { notifications in
+            let identifiers = deliveredNotificationIdentifiers(
+                notifications.map { ($0.request.identifier, $0.request.content) },
+                forEventIDs: eventIDs
+            )
+            if identifiers.isEmpty == false {
+                center.removeDeliveredNotifications(withIdentifiers: identifiers)
+            }
+        }
+    }
+
+    static func deliveredNotificationIdentifiers(
+        _ notifications: [(identifier: String, content: UNNotificationContent)],
+        forEventIDs eventIDs: Set<String>
+    ) -> [String] {
+        guard eventIDs.isEmpty == false else {
+            return []
+        }
+        return notifications.compactMap { notification in
+            if let eventID = try? SynaraNotificationPreviewPayloadParser
+                .reference(from: notification.content.userInfo, trimWhitespace: true).get().eventID,
+               eventIDs.contains(eventID) {
+                return notification.identifier
+            }
+            let candidates = NotificationPushRouteParser.flattenPayload(notification.content.userInfo)
+            for key in ["event_id", "eventId"] {
+                if let raw = candidates[key] as? String {
+                    let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if trimmed.isEmpty == false, eventIDs.contains(trimmed) {
+                        return notification.identifier
+                    }
+                }
+            }
+            return nil
         }
     }
 }

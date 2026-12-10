@@ -28,7 +28,7 @@ use super::{
 const MAX_TRACKED_APPROVAL_ALERTS: usize = 32;
 /// How often tracked alerts are re-read. Core answers from a timeline that
 /// sync keeps current, so this is a cheap in-memory read per alert.
-const APPROVAL_ALERT_CHECK_INTERVAL: Duration = Duration::from_secs(10);
+const APPROVAL_ALERT_CHECK_INTERVAL: Duration = Duration::from_secs(5);
 /// One slow read must not hold up the other alerts' expiry.
 const APPROVAL_ALERT_READ_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -126,6 +126,12 @@ impl ApprovalAlertTracker {
         }
     }
 
+    pub(crate) fn forget_event(&mut self, event_id: &str) {
+        self.alerts.retain(|key, _| key.event_id != event_id);
+        self.order.retain(|key| key.event_id != event_id);
+    }
+
+    #[cfg(any(target_os = "linux", test))]
     pub(crate) fn tracks_event(&self, event_id: &str) -> bool {
         self.alerts.keys().any(|key| key.event_id == event_id)
     }
@@ -247,6 +253,12 @@ pub(crate) async fn track_posted<R: Runtime>(
         let app = app.clone();
         tauri::async_runtime::spawn(async move { check_until_settled(app).await });
     }
+}
+
+/// Stop tracking any approval alert for `event_id` once it has been decided
+/// or dismissed directly.
+pub(crate) fn forget_event(event_id: &str) {
+    tracker().forget_event(event_id);
 }
 
 /// Sign-out: every banner is withdrawn anyway; stop tracking them.
@@ -452,6 +464,18 @@ mod tests {
         assert_eq!(tracker.due_for_check().map(|due| due.len()), Some(1));
         tracker.clear();
         assert!(!tracker.tracks_event("$c"));
+    }
+
+    #[test]
+    fn forgetting_an_event_stops_tracking_it_across_rooms() {
+        let mut tracker = ApprovalAlertTracker::default();
+        tracker.track(key("$keep"), alert(NOW + 300_000));
+        tracker.track(key("$decided"), alert(NOW + 300_000));
+        assert!(tracker.tracks_event("$decided"));
+        tracker.forget_event("$decided");
+        assert!(!tracker.tracks_event("$decided"));
+        assert!(tracker.tracks_event("$keep"));
+        assert_eq!(tracker.due_for_check().map(|due| due.len()), Some(1));
     }
 
     #[test]
