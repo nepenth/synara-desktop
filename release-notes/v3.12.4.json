@@ -1,0 +1,37 @@
+{
+  "version": "3.12.4",
+  "headline": "Native voice recording and cleaner approval alerts",
+  "items": [
+    {
+      "text": "Voice messages on desktop now record natively across macOS, Linux, and Windows as standard Ogg/Opus audio.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "Hands-free voice playback no longer repeats, pauses cleanly in place, and keeps playing smoothly while scrolling.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "Downloading a voice message now saves cleanly and confirms when the file is ready in your Downloads folder.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "Voice playback on iPhone now plays WebM voice notes from other clients and avoids overlapping clips in hands-free mode.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "text": "Approving or denying an agent request now dismisses its alert automatically across Linux, macOS, and iOS.",
+      "platforms": [
+        "desktop",
+        "ios"
+      ]
+    }
+  ]
+}
