@@ -193,26 +193,35 @@ fn replace_webm_extension_with_ogg(filename: &str) -> String {
     }
 }
 
-/// Losslessly remux WebM/Opus voice recordings (produced by WKWebView /
-/// Chromium `MediaRecorder` on desktop) into standard Matrix MSC3245
-/// RFC 7845 Ogg/Opus before upload so STT backends and other Matrix clients
-/// receive a canonical `audio/ogg` voice message. Non-voice attachments and
-/// non-Opus WebM payloads pass through untouched.
+/// Losslessly remux WebM/Opus voice recordings (produced by browser
+/// `MediaRecorder` fallbacks) into standard Matrix MSC3245 RFC 7845 Ogg/Opus
+/// before upload so STT backends and other Matrix clients receive a canonical
+/// `audio/ogg` voice message. Non-voice attachments and non-Opus WebM payloads
+/// pass through untouched; corrupt Opus WebM payloads fail closed rather than
+/// uploading undecodable voice notes.
 pub(crate) fn normalize_voice_attachment_container(
     filename: &str,
     mime_type: Mime,
     payload: Vec<u8>,
     is_voice: bool,
-) -> (String, Mime, Vec<u8>) {
+) -> Result<(String, Mime, Vec<u8>), &'static str> {
     if is_voice && crate::app::audio_container::is_webm_container(&payload) {
-        if let Ok(ogg) = crate::app::audio_container::webm_opus_to_ogg(&payload) {
-            let ogg_mime = "audio/ogg"
-                .parse::<Mime>()
-                .expect("static audio/ogg MIME type is valid");
-            return (replace_webm_extension_with_ogg(filename), ogg_mime, ogg);
+        match crate::app::audio_container::webm_opus_to_ogg(&payload) {
+            Ok(ogg) => {
+                let ogg_mime = "audio/ogg"
+                    .parse::<Mime>()
+                    .expect("static audio/ogg MIME type is valid");
+                return Ok((replace_webm_extension_with_ogg(filename), ogg_mime, ogg));
+            }
+            Err("audio-remux-webm-not-opus") => {
+                // Non-Opus WebM (e.g. Vorbis): leave unmodified.
+            }
+            Err(_) => {
+                return Err("v-send.1-voice-remux-failed");
+            }
         }
     }
-    (filename.to_owned(), mime_type, payload)
+    Ok((filename.to_owned(), mime_type, payload))
 }
 
 pub async fn send_room_attachment(
@@ -243,7 +252,7 @@ pub async fn send_room_attachment(
         mime_type,
         request.payload,
         request.voice.is_some(),
-    );
+    )?;
     let size_bytes = payload.len() as u64;
     let config = with_voice_info(
         attachment_config(
@@ -481,7 +490,8 @@ mod tests {
             webm_mime.clone(),
             webm.clone(),
             true,
-        );
+        )
+        .expect("valid webm/opus voice remux");
         assert_eq!(name, "voice-message.ogg");
         assert_eq!(mime.essence_str(), "audio/ogg");
         assert!(crate::app::audio_container::is_ogg_container(&bytes));
@@ -492,21 +502,17 @@ mod tests {
             webm_mime.clone(),
             webm.clone(),
             false,
-        );
+        )
+        .expect("non-voice webm passes through");
         assert_eq!(plain_name, "clip.webm");
         assert_eq!(plain_mime.essence_str(), "audio/webm");
         assert_eq!(plain_bytes, webm);
 
-        // Malformed WebM voice payload: falls back cleanly without error.
+        // Corrupt WebM voice payload: fails closed rather than uploading broken WebM.
         let malformed = vec![0x1A, 0x45, 0xDF, 0xA3, 0x00, 0x01];
-        let (fb_name, fb_mime, fb_bytes) = normalize_voice_attachment_container(
-            "voice-message.webm",
-            webm_mime,
-            malformed.clone(),
-            true,
+        assert_eq!(
+            normalize_voice_attachment_container("voice-message.webm", webm_mime, malformed, true,),
+            Err("v-send.1-voice-remux-failed")
         );
-        assert_eq!(fb_name, "voice-message.webm");
-        assert_eq!(fb_mime.essence_str(), "audio/webm");
-        assert_eq!(fb_bytes, malformed);
     }
 }

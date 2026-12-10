@@ -90,6 +90,9 @@ custom-protocol = [ "tauri/custom-protocol" ]
 devtools = [ "tauri/devtools" ]
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+base64 = "0.22"
+cpal = "0.18.2"
+mousiki = "0.2.1"
 tauri-plugin-global-shortcut = "2"
 # The default "zip" feature only adds Windows zip and Linux AppImage extraction.
 # macOS updates unpack with tar and flate2, and Windows updates run the signed

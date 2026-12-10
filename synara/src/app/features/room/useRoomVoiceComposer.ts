@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAtom } from 'jotai';
 import { readRoomMembersWithNativeOwner } from '../../hooks/nativeRoomMembersOwner';
 import { getMxIdLocalPart } from '../../utils/matrix';
-import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desktop';
+import { invokeDesktopWithAvailability, isSynaraDesktop, listen } from '../../utils/desktop';
 import { getSafeMyUserId } from '../../state/nativeIdentity';
 import { MsgType } from '../../utils/messageContent';
 import {
@@ -12,12 +12,14 @@ import {
 import { requestRoomLatestAfterSend } from './nativeTimelineNavigation';
 import { sendComposerAttachmentWithNativeOwner } from './nativeSendAttachment';
 import { sendPlainTextWithNativeOwner } from './nativeSendText';
+import { nativeAudioController } from './nativeAudioController';
 import {
   getRoomAgentUserIds,
   resolveVoiceMentionUserIds,
   startVoiceRecording,
   voiceRecordingSupported,
   type ActiveVoiceRecorder,
+  type RecordedVoiceClip,
 } from './voiceRecorder';
 import {
   handsFreeVoiceByRoomAtom,
@@ -30,6 +32,95 @@ export type RoomVoiceAgent = {
   userId: string;
   label: string;
 };
+
+type DesktopVoiceLevelEvent = {
+  level: number;
+  elapsedMs: number;
+};
+
+type DesktopVoiceClipPayload = {
+  audioBase64: string;
+  mimeType: string;
+  filename: string;
+  durationMs: number;
+  waveform: number[];
+};
+
+function decodeBase64Bytes(base64: string): Uint8Array {
+  const binary = window.atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+async function startNativeDesktopVoiceRecording(callbacks: {
+  onLevel: (level: number, elapsedMs: number) => void;
+  onMaxDuration?: () => void;
+}): Promise<ActiveVoiceRecorder> {
+  const unlistenLevel = await listen<DesktopVoiceLevelEvent>(
+    'synara://voice-record-level',
+    (event) => {
+      const payload = event.payload;
+      if (payload && Number.isFinite(payload.level) && Number.isFinite(payload.elapsedMs)) {
+        callbacks.onLevel(payload.level, payload.elapsedMs);
+      }
+    }
+  );
+  const unlistenMax = await listen<unknown>('synara://voice-record-max-duration', () => {
+    callbacks.onMaxDuration?.();
+  });
+
+  const cleanupListeners = () => {
+    void unlistenLevel?.();
+    void unlistenMax?.();
+  };
+
+  try {
+    const startResult = await invokeDesktopWithAvailability<{ sampleRate: number }>(
+      'desktop_voice_record_start'
+    );
+    if (!startResult.available) {
+      cleanupListeners();
+      throw new Error('Native desktop voice recording is unavailable.');
+    }
+  } catch (error) {
+    cleanupListeners();
+    throw error;
+  }
+
+  let finished = false;
+  return {
+    stopAndFinalize: async (): Promise<RecordedVoiceClip> => {
+      if (finished) {
+        throw new Error('Recording was already stopped.');
+      }
+      finished = true;
+      cleanupListeners();
+      const stopResult = await invokeDesktopWithAvailability<DesktopVoiceClipPayload>(
+        'desktop_voice_record_stop'
+      );
+      if (!stopResult.available || !stopResult.value) {
+        throw new Error('Could not finalize the voice recording.');
+      }
+      const clip = stopResult.value;
+      return {
+        bytes: decodeBase64Bytes(clip.audioBase64),
+        mimeType: clip.mimeType || 'audio/ogg',
+        filename: clip.filename || 'voice-message.ogg',
+        durationMs: clip.durationMs,
+        waveform: clip.waveform,
+      };
+    },
+    cancel: () => {
+      if (finished) return;
+      finished = true;
+      cleanupListeners();
+      void invokeDesktopWithAvailability('desktop_voice_record_cancel').catch(() => undefined);
+    },
+  };
+}
 
 type UseRoomVoiceComposerInput = {
   roomId: string;
@@ -61,6 +152,9 @@ export function useRoomVoiceComposer({
   const [joinedMembers, setJoinedMembers] = useState<
     Array<{ userId: string; displayName?: string | null }>
   >([]);
+  const joinedMembersRef = useRef(joinedMembers);
+  joinedMembersRef.current = joinedMembers;
+  const membersLoadPromiseRef = useRef<Promise<string[]> | null>(null);
 
   const recorderRef = useRef<ActiveVoiceRecorder | null>(null);
   const [recording, setRecording] = useState(false);
@@ -96,30 +190,38 @@ export function useRoomVoiceComposer({
   }, []);
 
   // Load joined members in group rooms when configured agents exist so we can
-  // auto-mention the room's active agent on outbound voice notes.
+  // auto-mention the room's active agent on outbound voice notes. Strictly
+  // excludes `invite` members so an unjoined bot never steals `m.mentions`.
   useEffect(() => {
     if (!isSynaraDesktop() || isDirect || configuredAgents.length === 0) {
       setJoinedMembers([]);
+      membersLoadPromiseRef.current = null;
       return undefined;
     }
     let cancelled = false;
-    void readRoomMembersWithNativeOwner(roomId, true)
+    const loadPromise = readRoomMembersWithNativeOwner(roomId, true)
       .then((members) => {
-        if (cancelled || !members) return;
-        setJoinedMembers(
-          members
-            .filter((member) => member.membership === 'join' || member.membership === 'invite')
-            .map((member) => ({
-              userId: member.userId,
-              displayName: member.displayName ?? null,
-            }))
-        );
+        const joined = (members ?? [])
+          .filter((member) => member.membership === 'join')
+          .map((member) => ({
+            userId: member.userId,
+            displayName: member.displayName ?? null,
+          }));
+        if (!cancelled) {
+          setJoinedMembers(joined);
+        }
+        return joined.map((member) => member.userId);
       })
       .catch(() => {
         if (!cancelled) setJoinedMembers([]);
+        return [] as string[];
       });
+    membersLoadPromiseRef.current = loadPromise;
     return () => {
       cancelled = true;
+      if (membersLoadPromiseRef.current === loadPromise) {
+        membersLoadPromiseRef.current = null;
+      }
     };
   }, [roomId, isDirect, configuredAgents.length]);
 
@@ -168,12 +270,10 @@ export function useRoomVoiceComposer({
 
   const toggleHandsFree = useCallback(
     (enabled: boolean) => {
+      const nextState = nativeAudioController.setRoomHandsFree(roomId, enabled);
       setHandsFreeByRoom((current) => ({
         ...current,
-        [roomId]: {
-          enabled,
-          enabledAtMs: enabled ? Date.now() : (current[roomId]?.enabledAtMs ?? Date.now()),
-        },
+        [roomId]: nextState,
       }));
     },
     [roomId, setHandsFreeByRoom]
@@ -208,7 +308,19 @@ export function useRoomVoiceComposer({
     setSendingVoice(true);
     onError(undefined);
     try {
-      const clip = await active.stopAndFinalize();
+      const [clip, resolvedMemberIds] = await Promise.all([
+        active.stopAndFinalize(),
+        !isDirect && configuredAgents.length > 0 && membersLoadPromiseRef.current
+          ? membersLoadPromiseRef.current
+          : Promise.resolve(joinedMembersRef.current.map((member) => member.userId)),
+      ]);
+      const mentionUserIds = resolveVoiceMentionUserIds({
+        isDirect,
+        roomMemberIds: resolvedMemberIds,
+        agentUserIds: configuredAgents,
+        currentUserId,
+        selectedAgentId,
+      });
       const transactionId = `synara-voice-${crypto.randomUUID()}`;
       const owner = await sendComposerAttachmentWithNativeOwner({
         roomId,
@@ -218,7 +330,7 @@ export function useRoomVoiceComposer({
           bytes: clip.bytes,
         },
         transactionId,
-        mentionUserIds: voiceMentionUserIds.length > 0 ? voiceMentionUserIds : undefined,
+        mentionUserIds: mentionUserIds.length > 0 ? mentionUserIds : undefined,
         replyTo: replyRelation.replyTo,
         threadRoot: replyRelation.threadRoot,
         voice: {
@@ -237,7 +349,9 @@ export function useRoomVoiceComposer({
       const message =
         error instanceof Error && error.message
           ? error.message
-          : 'Could not send the voice message.';
+          : typeof error === 'string' && error
+            ? error
+            : 'Could not send the voice message.';
       onError(message);
     } finally {
       setRecording(false);
@@ -247,13 +361,16 @@ export function useRoomVoiceComposer({
     }
   }, [
     clearReplyDraftAfterSend,
+    configuredAgents,
+    currentUserId,
+    isDirect,
     onError,
     replyRelation.draftRevision,
     replyRelation.replyTo,
     replyRelation.threadRoot,
     roomId,
+    selectedAgentId,
     sendingVoice,
-    voiceMentionUserIds,
   ]);
 
   const sendRecordingRef = useRef(sendRecording);
@@ -265,25 +382,15 @@ export function useRoomVoiceComposer({
       onError('Voice messages require an active desktop session.');
       return;
     }
-    if (!voiceRecordingSupported()) {
+    const desktop = isSynaraDesktop();
+    if (!desktop && !voiceRecordingSupported()) {
       onError('Microphone recording is not available on this platform.');
       return;
     }
     onError(undefined);
     try {
-      if (isSynaraDesktop()) {
-        const perm = await invokeDesktopWithAvailability<string>(
-          'desktop_request_microphone_permission'
-        );
-        if (perm.available && perm.value === 'denied') {
-          onError(
-            'Microphone access is denied. Allow Synara in System Settings → Privacy & Security → Microphone.'
-          );
-          return;
-        }
-      }
-      const active = await startVoiceRecording({
-        onLevel: (level, ms) => {
+      const callbacks = {
+        onLevel: (level: number, ms: number) => {
           setElapsedMs(ms);
           setLevels((prev) => {
             const next = prev.length >= 24 ? prev.slice(prev.length - 23) : prev;
@@ -293,7 +400,10 @@ export function useRoomVoiceComposer({
         onMaxDuration: () => {
           void sendRecordingRef.current();
         },
-      });
+      };
+      const active = desktop
+        ? await startNativeDesktopVoiceRecording(callbacks)
+        : await startVoiceRecording(callbacks);
       recorderRef.current = active;
       setElapsedMs(0);
       setLevels([]);
@@ -304,7 +414,9 @@ export function useRoomVoiceComposer({
           ? 'Microphone access was denied. Check your system audio permissions.'
           : error instanceof Error && error.message
             ? error.message
-            : 'Could not start microphone recording.';
+            : typeof error === 'string' && error
+              ? error
+              : 'Could not start microphone recording.';
       onError(message);
     }
   }, [nativeReady, onError, recording, sendingVoice]);

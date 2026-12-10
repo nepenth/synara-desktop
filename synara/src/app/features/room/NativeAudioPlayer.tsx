@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useAtom, useAtomValue } from 'jotai';
+import React, { useCallback, useEffect, useMemo } from 'react';
+import { useAtomValue } from 'jotai';
 import { Icon, IconButton, Icons, Text } from 'folds';
 import type { NativeTimelineMediaHandle } from './nativeTimelineView';
 import {
@@ -17,16 +17,10 @@ import {
   formatVoiceDurationMs,
   normalizeWaveformForDisplay,
 } from './voiceRecorder';
-import {
-  activeAudioPlayerHandleAtom,
-  handsFreeVoiceByRoomAtom,
-  sessionAutoPlayedVoiceEventIds,
-  shouldAutoPlayVoiceMessage,
-  voiceAutoPlayQueueByRoomAtom,
-} from './voiceRoomState';
+import { handsFreeVoiceByRoomAtom } from './voiceRoomState';
+import { nativeAudioController, useNativeAudioController } from './nativeAudioController';
 import * as css from './NativeAudioPlayer.css';
 
-const PLAYBACK_SPEEDS = [1, 1.25, 1.5] as const;
 const WAVEFORM_BARS = 40;
 const FALLBACK_VOICE_WAVEFORM = [
   0.22, 0.36, 0.54, 0.42, 0.68, 0.82, 0.61, 0.45, 0.74, 0.58, 0.33, 0.48, 0.79, 0.66, 0.41, 0.52,
@@ -45,35 +39,37 @@ export type NativeAudioPlayerProps = {
   originServerTs?: number;
 };
 
+/**
+ * Pure presentation row for timeline audio and MSC3245 voice messages.
+ *
+ * Audio playback and hands-free auto-play queueing live in the room/app-level
+ * `nativeAudioController` (mirroring iOS `RoomVoiceCoordinator`), so scrolling
+ * a playing row out of the virtualized timeline never interrupts playback or
+ * wedges the hands-free queue.
+ */
 export function NativeAudioPlayer({
   src,
   media,
-  preload,
   filename,
   roomId,
   eventId,
   senderId,
   originServerTs,
 }: NativeAudioPlayerProps) {
-  const audioRef = useRef<HTMLAudioElement>(null);
-  const autoPlayTriggeredRef = useRef(false);
-  const [playing, setPlaying] = useState(false);
-  const [currentTimeSec, setCurrentTimeSec] = useState(0);
-  const [loadedDurationSec, setLoadedDurationSec] = useState<number>();
-  const [speedIndex, setSpeedIndex] = useState(0);
-  const [playbackError, setPlaybackError] = useState(false);
-
-  const [activeHandle, setActiveHandle] = useAtom(activeAudioPlayerHandleAtom);
+  const controller = useNativeAudioController();
   const handsFreeByRoom = useAtomValue(handsFreeVoiceByRoomAtom);
-  const [autoPlayQueueByRoom, setAutoPlayQueueByRoom] = useAtom(voiceAutoPlayQueueByRoomAtom);
 
   const save = useNativeTimelineFileSave(media.handleId);
   const saveBusy = save?.kind === 'downloading' || save?.kind === 'finishing';
   const saveProgressVisible = useNativeTimelineFileSaveProgressVisible(save);
 
-  const playbackRate = PLAYBACK_SPEEDS[speedIndex];
-  const playbackRateRef = useRef(playbackRate);
-  playbackRateRef.current = playbackRate;
+  const isActive = controller.activeHandleId === media.handleId;
+  const playing = isActive && controller.playing;
+  const currentTimeSec = isActive ? controller.currentTimeSec : 0;
+  const loadedDurationSec = controller.loadedDurationByHandle[media.handleId];
+  const playbackRate = controller.playbackRate;
+  const playbackError = controller.errorHandleIds.has(media.handleId);
+
   const isVoice = Boolean(media.isVoice);
   const totalDurationMs =
     loadedDurationSec !== undefined && Number.isFinite(loadedDurationSec) && loadedDurationSec > 0
@@ -91,60 +87,25 @@ export function NativeAudioPlayer({
     return isVoice ? FALLBACK_VOICE_WAVEFORM : undefined;
   }, [media.waveform, isVoice]);
 
-  // Keep playback rate synced with the audio element.
-  useEffect(() => {
-    if (audioRef.current) {
-      audioRef.current.playbackRate = playbackRate;
-    }
-  }, [playbackRate]);
-
-  const popFromAutoPlayQueue = useCallback(() => {
-    if (!roomId) return;
-    setAutoPlayQueueByRoom((current) => {
-      const queue = current[roomId];
-      if (!queue || !queue.includes(media.handleId)) return current;
-      const next = queue.filter((id) => id !== media.handleId);
-      return { ...current, [roomId]: next };
-    });
-  }, [media.handleId, roomId, setAutoPlayQueueByRoom]);
-
-  // Pause this player if another timeline audio player became active.
-  useEffect(() => {
-    if (activeHandle && activeHandle !== media.handleId && playing) {
-      audioRef.current?.pause();
-      popFromAutoPlayQueue();
-    }
-  }, [activeHandle, media.handleId, playing, popFromAutoPlayQueue]);
-
-  // Clear queued auto-play items when hands-free is turned off for this room.
   const roomHandsFree = roomId ? handsFreeByRoom[roomId] : undefined;
-  useEffect(() => {
-    if (!roomId || roomHandsFree?.enabled) return;
-    setAutoPlayQueueByRoom((current) => {
-      if (!current[roomId]?.length) return current;
-      return { ...current, [roomId]: [] };
-    });
-  }, [roomId, roomHandsFree?.enabled, setAutoPlayQueueByRoom]);
 
-  // Enqueue newly arrived live non-self voice messages when hands-free is on.
+  // Report observed voice rows and enqueue newly arrived live non-self voice
+  // messages when hands-free is active in this room.
   useEffect(() => {
     if (!roomId) return;
-    const shouldQueue = shouldAutoPlayVoiceMessage({
-      handsFree: roomHandsFree,
-      isVoice: media.isVoice,
-      eventId,
-      senderId,
-      currentUserId: getSafeMyUserId(),
-      originServerTs,
-      playedEventIds: sessionAutoPlayedVoiceEventIds,
-    });
-    if (!shouldQueue || !eventId) return;
-    sessionAutoPlayedVoiceEventIds.add(eventId);
-    setAutoPlayQueueByRoom((current) => {
-      const existing = current[roomId] ?? [];
-      if (existing.includes(media.handleId)) return current;
-      return { ...current, [roomId]: [...existing, media.handleId] };
-    });
+    nativeAudioController.enqueueHandsFreeIfEligible(
+      {
+        handleId: media.handleId,
+        src,
+        roomId,
+        isVoice: media.isVoice,
+        eventId,
+        senderId,
+        currentUserId: getSafeMyUserId(),
+        originServerTs,
+      },
+      roomHandsFree
+    );
   }, [
     eventId,
     media.handleId,
@@ -153,65 +114,30 @@ export function NativeAudioPlayer({
     roomHandsFree,
     roomId,
     senderId,
-    setAutoPlayQueueByRoom,
+    src,
   ]);
 
-  // Start playback automatically at most once when this player reaches the head
-  // of the room's hands-free queue. Deliberately excludes `playing` from deps:
-  // HTML5 `<audio>` fires `pause` before `ended`, so re-triggering on `playing`
-  // becoming `false` would restart the finished clip in an infinite loop.
-  const isAutoPlayHead = Boolean(
-    roomId && roomHandsFree?.enabled && autoPlayQueueByRoom[roomId]?.[0] === media.handleId
-  );
-  useEffect(() => {
-    if (!isAutoPlayHead) {
-      autoPlayTriggeredRef.current = false;
-      return;
-    }
-    if (autoPlayTriggeredRef.current) return;
-    const audio = audioRef.current;
-    if (!audio) return;
-    autoPlayTriggeredRef.current = true;
-    setPlaybackError(false);
-    setActiveHandle(media.handleId);
-    audio.playbackRate = playbackRateRef.current;
-    void audio.play().catch(() => {
-      popFromAutoPlayQueue();
-    });
-  }, [isAutoPlayHead, media.handleId, popFromAutoPlayQueue, setActiveHandle]);
-
   const togglePlay = useCallback(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (playing) {
-      audio.pause();
-      popFromAutoPlayQueue();
-      return;
-    }
-    setPlaybackError(false);
-    setActiveHandle(media.handleId);
-    audio.playbackRate = playbackRate;
-    void audio.play().catch(() => {
-      setPlaybackError(true);
+    nativeAudioController.togglePlay({
+      handleId: media.handleId,
+      src,
+      roomId,
     });
-  }, [media.handleId, playbackRate, playing, popFromAutoPlayQueue, setActiveHandle]);
+  }, [media.handleId, roomId, src]);
 
   const seekToFraction = useCallback(
     (fraction: number) => {
-      const audio = audioRef.current;
-      const clamped = Math.min(1, Math.max(0, fraction));
-      const durationSec =
-        audio && Number.isFinite(audio.duration) && audio.duration > 0
-          ? audio.duration
-          : totalDurationMs
-            ? totalDurationMs / 1000
-            : 0;
-      if (!audio || durationSec <= 0) return;
-      const nextTime = clamped * durationSec;
-      audio.currentTime = nextTime;
-      setCurrentTimeSec(nextTime);
+      nativeAudioController.seek(
+        {
+          handleId: media.handleId,
+          src,
+          roomId,
+        },
+        fraction,
+        totalDurationMs
+      );
     },
-    [totalDurationMs]
+    [media.handleId, roomId, src, totalDurationMs]
   );
 
   const handleScrubClick = useCallback(
@@ -243,7 +169,7 @@ export function NativeAudioPlayer({
   );
 
   const cycleSpeed = useCallback(() => {
-    setSpeedIndex((index) => (index + 1) % PLAYBACK_SPEEDS.length);
+    nativeAudioController.cycleSpeed();
   }, []);
 
   const downloadFilename = defaultAudioDownloadFilename(filename, media.mimeType, isVoice);
@@ -273,45 +199,6 @@ export function NativeAudioPlayer({
         data-voice-message={isVoice ? 'true' : undefined}
         {...(media.durationMs ? { 'data-duration-ms': String(media.durationMs) } : {})}
       >
-        {/* Matrix media metadata does not provide a captions track. */}
-        {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-        <audio
-          ref={audioRef}
-          src={src}
-          preload={preload}
-          onLoadedMetadata={(event) => {
-            const duration = event.currentTarget.duration;
-            if (Number.isFinite(duration) && duration > 0) {
-              setLoadedDurationSec(duration);
-            }
-          }}
-          onTimeUpdate={(event) => {
-            setCurrentTimeSec(event.currentTarget.currentTime);
-          }}
-          onPlay={() => {
-            setPlaying(true);
-            setPlaybackError(false);
-          }}
-          onPause={() => {
-            setPlaying(false);
-            if (autoPlayTriggeredRef.current) {
-              popFromAutoPlayQueue();
-            }
-          }}
-          onEnded={() => {
-            setPlaying(false);
-            setCurrentTimeSec(0);
-            if (activeHandle === media.handleId) {
-              setActiveHandle(undefined);
-            }
-            popFromAutoPlayQueue();
-          }}
-          onError={() => {
-            setPlaying(false);
-            setPlaybackError(true);
-            popFromAutoPlayQueue();
-          }}
-        />
         <div className={css.AudioRow}>
           <IconButton
             size="300"

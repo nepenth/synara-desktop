@@ -240,15 +240,26 @@ test('defaultAudioDownloadFilename preserves explicit names and matches MIME ext
   assert.equal(defaultAudioDownloadFilename(undefined, undefined, false), 'audio');
 });
 
-test('NativeAudioPlayer guards hands-free auto-play against pause-before-ended looping and shows save feedback', () => {
+test('NativeAudioPlayer delegates playback to room-level controller, shows save feedback, and desktop uses native Rust capture', () => {
   const playerSource = readFileSync('src/app/features/room/NativeAudioPlayer.tsx', 'utf8');
-  assert.match(playerSource, /autoPlayTriggeredRef/);
+  assert.match(playerSource, /nativeAudioController/);
   assert.match(playerSource, /NativeTimelineFileSaveProgress/);
   assert.match(playerSource, /NativeTimelineFileSaveResult/);
   assert.doesNotMatch(
     playerSource,
-    /if\s*\(\s*!isAutoPlayHead\s*\|\|\s*playing\s*\)/,
-    'Auto-play effect must not re-trigger on playing=false (pause fires before ended in WebKit)'
+    /<audio\b/,
+    'Audio playback must live in the off-DOM nativeAudioController so virtualized row unmounts never cut off playback or wedge hands-free queues'
+  );
+
+  const composerSource = readFileSync('src/app/features/room/useRoomVoiceComposer.ts', 'utf8');
+  assert.match(composerSource, /desktop_voice_record_start/);
+  assert.match(composerSource, /desktop_voice_record_stop/);
+  assert.match(composerSource, /desktop_voice_record_cancel/);
+  assert.match(composerSource, /member\.membership === 'join'/);
+  assert.doesNotMatch(
+    composerSource,
+    /member\.membership === 'invite'/,
+    'Group-room voice mentions must only target joined agents, never invited-but-absent ones'
   );
 
   const recorderSource = readFileSync('src/app/features/room/voiceRecorder.ts', 'utf8');
@@ -261,7 +272,7 @@ test('NativeAudioPlayer guards hands-free auto-play against pause-before-ended l
   assert.match(
     recorderSource,
     /startWebAudioPcmRecorder/,
-    'Voice recorder must fall back to Web Audio PCM capture when MediaRecorder is unsupported (e.g. Linux WebKitGTK)'
+    'Browser-mode voice recorder keeps Web Audio PCM fallback when MediaRecorder is unsupported'
   );
 });
 

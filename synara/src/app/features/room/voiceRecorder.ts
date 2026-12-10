@@ -7,7 +7,12 @@
  */
 
 export const VOICE_WAVEFORM_BAR_COUNT = 64;
-export const VOICE_MAX_DURATION_MS = 10 * 60 * 1000; // 10 minutes
+export const VOICE_MAX_DURATION_MS = 10 * 60 * 1000; // 10 minutes (Opus / native)
+/**
+ * Shorter cap for browser-mode Web Audio WAV fallback (~7.7 MB at 16 kHz mono
+ * s16) so uploads stay comfortably under typical 10 MB Matrix homeserver caps.
+ */
+export const VOICE_WAV_MAX_DURATION_MS = 4 * 60 * 1000;
 export const VOICE_MIN_DURATION_MS = 250;
 /** Target mono sample rate for the Web Audio PCM WAV fallback (32 KB/s, Whisper-native). */
 export const PCM_FALLBACK_SAMPLE_RATE = 16_000;
@@ -271,7 +276,7 @@ async function decodeAudioMetadata(
 
 /**
  * Concatenate mono Float32 PCM chunks and downsample to `targetSampleRate`
- * using box-filter averaging so speech stays clean without aliasing.
+ * using box-filter averaging.
  */
 export function downsampleFloat32Pcm(
   chunks: readonly Float32Array[],
@@ -415,8 +420,9 @@ async function startWebAudioPcmRecorder(
 
   const chunks: Float32Array[] = [];
   const startedAt = Date.now();
-  const maxSamples = Math.ceil((VOICE_MAX_DURATION_MS / 1000) * inputSampleRate);
-  let totalSamples = 0;
+  const targetSampleRate = Math.min(inputSampleRate, PCM_FALLBACK_SAMPLE_RATE);
+  const maxOutputSamples = Math.ceil((VOICE_WAV_MAX_DURATION_MS / 1000) * targetSampleRate);
+  let totalOutputSamples = 0;
   let maxDurationTriggered = false;
   let cleanedUp = false;
 
@@ -425,7 +431,7 @@ async function startWebAudioPcmRecorder(
       maxDurationTriggered = true;
       callbacks.onMaxDuration?.();
     }
-  }, VOICE_MAX_DURATION_MS);
+  }, VOICE_WAV_MAX_DURATION_MS);
 
   const cleanup = () => {
     if (cleanedUp) return;
@@ -447,9 +453,13 @@ async function startWebAudioPcmRecorder(
     if (cleanedUp) return;
     const input = event.inputBuffer.getChannelData(0);
     if (input.length === 0) return;
-    // Copy the buffer: WebKit/Chromium reuses `inputBuffer` across callbacks.
-    chunks.push(new Float32Array(input));
-    totalSamples += input.length;
+    // Downsample incrementally per callback so webview memory stays bounded
+    // (~15 MB max at 4 minutes instead of retaining ~250 MB of 48 kHz floats).
+    const downsampled = downsampleFloat32Pcm([input], inputSampleRate, targetSampleRate);
+    if (downsampled.length > 0) {
+      chunks.push(downsampled);
+      totalOutputSamples += downsampled.length;
+    }
     let sumSq = 0;
     for (let i = 0; i < input.length; i += 1) {
       sumSq += input[i] * input[i];
@@ -457,7 +467,7 @@ async function startWebAudioPcmRecorder(
     const rms = Math.sqrt(sumSq / input.length);
     const level = Math.min(1, rms * 3.5);
     callbacks.onLevel(level, Date.now() - startedAt);
-    if (totalSamples >= maxSamples && !maxDurationTriggered) {
+    if (totalOutputSamples >= maxOutputSamples && !maxDurationTriggered) {
       maxDurationTriggered = true;
       callbacks.onMaxDuration?.();
     }
@@ -477,11 +487,10 @@ async function startWebAudioPcmRecorder(
       if (finalElapsedMs < VOICE_MIN_DURATION_MS) {
         throw new Error('Voice message is too short.');
       }
-      if (totalSamples === 0) {
+      if (totalOutputSamples === 0) {
         throw new Error('No microphone audio was captured. Check your input device.');
       }
-      const targetSampleRate = Math.min(inputSampleRate, PCM_FALLBACK_SAMPLE_RATE);
-      const pcm = downsampleFloat32Pcm(chunks, inputSampleRate, targetSampleRate);
+      const pcm = downsampleFloat32Pcm(chunks, targetSampleRate, targetSampleRate);
       if (pcm.length === 0) {
         throw new Error('Voice message is too short.');
       }

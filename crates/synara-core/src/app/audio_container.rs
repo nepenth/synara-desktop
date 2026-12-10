@@ -1078,6 +1078,59 @@ fn extract_webm_block_packets<'a>(
     Ok(true)
 }
 
+/// Losslessly remux a WebM/Opus container into an Apple CAF/Opus container
+/// (`kAudioFormatOpus`) ready for `AVAudioPlayer` on iOS/macOS.
+pub fn webm_opus_to_caf(webm: &[u8]) -> Result<Vec<u8>, &'static str> {
+    let ogg = webm_opus_to_ogg(webm)?;
+    ogg_opus_to_caf(&ogg)
+}
+
+/// Package already-encoded raw Opus packets (e.g. from native desktop
+/// microphone capture) into a canonical RFC 7845 Ogg/Opus container.
+pub fn encode_opus_packets_to_ogg(
+    channels: u8,
+    pre_skip: u16,
+    packets: &[(&[u8], u32)],
+    final_granule: Option<u64>,
+) -> Result<Vec<u8>, &'static str> {
+    if channels == 0 || channels > 2 {
+        return Err("audio-remux-unsupported-channel-count");
+    }
+    if packets.is_empty() {
+        return Err("audio-remux-missing-opus-packets");
+    }
+    if packets.len() > MAX_REMUX_PACKETS {
+        return Err("audio-remux-too-many-packets");
+    }
+
+    let mut total_decoded_samples: u64 = 0;
+    let mut total_audio_bytes: usize = 0;
+    for &(packet, samples) in packets {
+        if packet.is_empty() {
+            return Err("audio-remux-empty-opus-packet");
+        }
+        if samples == 0 || opus_packet_samples_48k(packet).is_none() {
+            return Err("audio-remux-invalid-opus-toc");
+        }
+        total_decoded_samples = total_decoded_samples
+            .checked_add(u64::from(samples))
+            .ok_or("audio-remux-duration-overflow")?;
+        total_audio_bytes = total_audio_bytes
+            .checked_add(packet.len())
+            .ok_or("audio-remux-size-overflow")?;
+        if total_audio_bytes > MAX_REMUX_BYTES {
+            return Err("audio-remux-size-overflow");
+        }
+    }
+
+    let min_granule = u64::from(pre_skip).min(total_decoded_samples);
+    let granule = final_granule
+        .unwrap_or(total_decoded_samples)
+        .min(total_decoded_samples)
+        .max(min_granule);
+    write_ogg_opus_stream(channels, pre_skip, 0, packets, granule, total_audio_bytes)
+}
+
 fn write_ogg_opus_stream(
     channels: u8,
     pre_skip: u16,
@@ -1234,8 +1287,9 @@ fn ogg_crc32(data: &[u8]) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::{
-        caf_opus_to_ogg, is_caf_container, is_ogg_container, is_webm_container, ogg_opus_to_caf,
-        opus_packet_samples_48k, webm_opus_to_ogg,
+        caf_opus_to_ogg, encode_opus_packets_to_ogg, is_caf_container, is_ogg_container,
+        is_webm_container, ogg_opus_to_caf, opus_packet_samples_48k, webm_opus_to_caf,
+        webm_opus_to_ogg,
     };
 
     fn ebml_vint_size(value: usize) -> Vec<u8> {
@@ -1548,5 +1602,20 @@ mod tests {
         webm.extend_from_slice(&ebml_header);
         webm.extend_from_slice(&ebml_elem(&[0x18, 0x53, 0x80, 0x67], &tracks));
         assert_eq!(webm_opus_to_ogg(&webm), Err("audio-remux-webm-not-opus"));
+    }
+
+    #[test]
+    fn encode_opus_packets_to_ogg_and_webm_opus_to_caf_round_trip() {
+        let pkt1: &[u8] = &[0x98, 0x01, 0x02, 0x03, 0x04];
+        let pkt2: &[u8] = &[0x98, 0x05, 0x06, 0x07, 0x08, 0x09];
+        let ogg = encode_opus_packets_to_ogg(1, 312, &[(pkt1, 960), (pkt2, 960)], None)
+            .expect("encode packets -> ogg");
+        assert!(is_ogg_container(&ogg));
+        let caf_from_ogg = ogg_opus_to_caf(&ogg).expect("ogg -> caf");
+        assert!(is_caf_container(&caf_from_ogg));
+
+        let webm = sample_webm_opus(&[pkt1, pkt2], 1, 312, true, true);
+        let caf_from_webm = webm_opus_to_caf(&webm).expect("webm -> caf");
+        assert_eq!(caf_from_webm, caf_from_ogg);
     }
 }
