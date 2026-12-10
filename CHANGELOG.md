@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Voice messages (desktop & core): losslessly remux WebM/Opus voice recordings (produced by macOS WKWebView and Chromium `MediaRecorder`) into canonical MSC3245 RFC 7845 Ogg/Opus (`audio/ogg`, `voice-message.ogg`) in `synara-core` before upload, stop fragmenting desktop recordings with a 100 ms `MediaRecorder` timeslice, fix hands-free auto-play looping endlessly when HTML5 `<audio>` fires `pause` before `ended`, and show inline download progress / "Saved to Downloads" / "Show in folder" feedback with MIME-matched fallback filenames on `NativeAudioPlayer`.
+
 ## [3.12.3] - 2026-12-09
 
 - Voice composer (desktop): fixed `isEmptyEditor` returning `false` on a freshly mounted Slate editor (`children: []`) and synced `draftHasText` on room switch/draft restore in `RoomInput`, so empty rooms show the Microphone record button immediately instead of the Send button.

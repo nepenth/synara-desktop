@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import {
+  defaultAudioDownloadFilename,
   extractWaveformPeaks,
   formatVoiceDurationMs,
   getRoomAgentUserIds,
@@ -10,6 +14,8 @@ import {
   selectVoiceRecorderFormat,
 } from '../voiceRecorder';
 import { hermesVoiceModeCommand, shouldAutoPlayVoiceMessage } from '../voiceRoomState';
+
+const ROOM_DIR = dirname(dirname(fileURLToPath(import.meta.url)));
 
 test('selectVoiceRecorderFormat prefers Ogg Opus, then WebM Opus, then MP4', () => {
   const ogg = selectVoiceRecorderFormat((mime) => mime === 'audio/ogg;codecs=opus');
@@ -220,5 +226,37 @@ test('shouldAutoPlayVoiceMessage only allows live non-self unplayed voice notes 
       playedEventIds,
     }),
     false
+  );
+});
+
+test('defaultAudioDownloadFilename preserves explicit names and matches MIME extensions', () => {
+  assert.equal(defaultAudioDownloadFilename('briefing.mp3', 'audio/ogg', true), 'briefing.mp3');
+  assert.equal(
+    defaultAudioDownloadFilename(undefined, 'audio/webm; codecs=opus', true),
+    'voice-message.webm'
+  );
+  assert.equal(defaultAudioDownloadFilename('   ', 'audio/mp4', true), 'voice-message.m4a');
+  assert.equal(defaultAudioDownloadFilename(undefined, 'audio/ogg', false), 'audio.ogg');
+  assert.equal(defaultAudioDownloadFilename(undefined, undefined, true), 'voice-message.ogg');
+  assert.equal(defaultAudioDownloadFilename(undefined, undefined, false), 'audio');
+});
+
+test('NativeAudioPlayer guards hands-free auto-play against pause-before-ended looping and shows save feedback', () => {
+  const playerSource = readFileSync(join(ROOM_DIR, 'NativeAudioPlayer.tsx'), 'utf8');
+  assert.match(playerSource, /autoPlayTriggeredRef/);
+  assert.match(playerSource, /NativeTimelineFileSaveProgress/);
+  assert.match(playerSource, /NativeTimelineFileSaveResult/);
+  assert.doesNotMatch(
+    playerSource,
+    /if\s*\(\s*!isAutoPlayHead\s*\|\|\s*playing\s*\)/,
+    'Auto-play effect must not re-trigger on playing=false (pause fires before ended in WebKit)'
+  );
+
+  const recorderSource = readFileSync(join(ROOM_DIR, 'voiceRecorder.ts'), 'utf8');
+  assert.match(recorderSource, /recorder\.start\(\);/);
+  assert.doesNotMatch(
+    recorderSource,
+    /recorder\.start\(\s*\d+\s*\)/,
+    'MediaRecorder should not use short timeslices that fragment WebKit WebM containers'
   );
 });

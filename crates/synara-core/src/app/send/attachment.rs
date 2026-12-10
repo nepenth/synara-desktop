@@ -176,6 +176,45 @@ pub fn attachment_reply(
     }
 }
 
+fn replace_webm_extension_with_ogg(filename: &str) -> String {
+    let trimmed = filename.trim();
+    if let Some((stem, ext)) = trimmed.rsplit_once('.') {
+        if !stem.is_empty() && ext.eq_ignore_ascii_case("webm") {
+            return format!("{stem}.ogg");
+        }
+    }
+    if trimmed
+        .rsplit_once('.')
+        .is_some_and(|(stem, ext)| !stem.is_empty() && ext.eq_ignore_ascii_case("ogg"))
+    {
+        trimmed.to_owned()
+    } else {
+        format!("{trimmed}.ogg")
+    }
+}
+
+/// Losslessly remux WebM/Opus voice recordings (produced by WKWebView /
+/// Chromium `MediaRecorder` on desktop) into standard Matrix MSC3245
+/// RFC 7845 Ogg/Opus before upload so STT backends and other Matrix clients
+/// receive a canonical `audio/ogg` voice message. Non-voice attachments and
+/// non-Opus WebM payloads pass through untouched.
+pub(crate) fn normalize_voice_attachment_container(
+    filename: &str,
+    mime_type: Mime,
+    payload: Vec<u8>,
+    is_voice: bool,
+) -> (String, Mime, Vec<u8>) {
+    if is_voice && crate::app::audio_container::is_webm_container(&payload) {
+        if let Ok(ogg) = crate::app::audio_container::webm_opus_to_ogg(&payload) {
+            let ogg_mime = "audio/ogg"
+                .parse::<Mime>()
+                .expect("static audio/ogg MIME type is valid");
+            return (replace_webm_extension_with_ogg(filename), ogg_mime, ogg);
+        }
+    }
+    (filename.to_owned(), mime_type, payload)
+}
+
 pub async fn send_room_attachment(
     client: &Client,
     request: SendRoomAttachmentRequest,
@@ -199,7 +238,13 @@ pub async fn send_room_attachment(
     let room = client
         .get_room(&parsed_room)
         .ok_or("v-send.1-attachment-room-not-found")?;
-    let size_bytes = request.payload.len() as u64;
+    let (filename, mime_type, payload) = normalize_voice_attachment_container(
+        filename,
+        mime_type,
+        request.payload,
+        request.voice.is_some(),
+    );
+    let size_bytes = payload.len() as u64;
     let config = with_voice_info(
         attachment_config(
             request.caption,
@@ -214,8 +259,7 @@ pub async fn send_room_attachment(
         request.voice,
     );
     let outcome = super::queued_send_outcome(
-        super::send_attachment_via_room_queue(&room, filename, mime_type, request.payload, config)
-            .await,
+        super::send_attachment_via_room_queue(&room, &filename, mime_type, payload, config).await,
     )
     .map_err(|error| {
         if error.wedged {
@@ -244,8 +288,8 @@ mod tests {
 
     use super::{
         super::MAX_OUTBOUND_TEXT_PAYLOAD_BYTES, attachment_caption, attachment_config,
-        attachment_reply, normalize_voice_waveform, with_voice_info, VoiceAttachmentInfo,
-        MAX_VOICE_WAVEFORM_SAMPLES,
+        attachment_reply, normalize_voice_attachment_container, normalize_voice_waveform,
+        with_voice_info, VoiceAttachmentInfo, MAX_VOICE_WAVEFORM_SAMPLES,
     };
 
     #[test]
@@ -403,5 +447,66 @@ mod tests {
             }
             other => panic!("expected AttachmentInfo::Voice, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn normalize_voice_attachment_container_remuxes_webm_opus_voice_only() {
+        fn elem(id: &[u8], payload: &[u8]) -> Vec<u8> {
+            let mut out = Vec::from(id);
+            out.push((payload.len() as u8) | 0x80);
+            out.extend_from_slice(payload);
+            out
+        }
+        let mut opus_head = Vec::from(&b"OpusHead"[..]);
+        opus_head.extend_from_slice(&[1, 1, 0x38, 0x01, 0x80, 0xBB, 0x00, 0x00, 0, 0, 0]);
+        let mut track_entry = Vec::new();
+        track_entry.extend_from_slice(&elem(&[0xD7], &[1]));
+        track_entry.extend_from_slice(&elem(&[0x83], &[2]));
+        track_entry.extend_from_slice(&elem(&[0x86], b"A_OPUS"));
+        track_entry.extend_from_slice(&elem(&[0x63, 0xA2], &opus_head));
+        let tracks = elem(&[0x16, 0x54, 0xAE, 0x6B], &elem(&[0xAE], &track_entry));
+        let block = elem(&[0xA3], &[0x81, 0x00, 0x00, 0x80, 0x98, 0x01, 0x02, 0x03]);
+        let cluster = elem(&[0x1F, 0x43, 0xB6, 0x75], &block);
+        let mut seg_body = Vec::new();
+        seg_body.extend_from_slice(&tracks);
+        seg_body.extend_from_slice(&cluster);
+        let mut webm = elem(&[0x1A, 0x45, 0xDF, 0xA3], &elem(&[0x42, 0x82], b"webm"));
+        webm.extend_from_slice(&elem(&[0x18, 0x53, 0x80, 0x67], &seg_body));
+
+        let webm_mime: mime::Mime = "audio/webm".parse().unwrap();
+
+        // Voice attachment: losslessly remuxed to Ogg/Opus.
+        let (name, mime, bytes) = normalize_voice_attachment_container(
+            "voice-message.webm",
+            webm_mime.clone(),
+            webm.clone(),
+            true,
+        );
+        assert_eq!(name, "voice-message.ogg");
+        assert_eq!(mime.essence_str(), "audio/ogg");
+        assert!(crate::app::audio_container::is_ogg_container(&bytes));
+
+        // Non-voice WebM attachment: untouched.
+        let (plain_name, plain_mime, plain_bytes) = normalize_voice_attachment_container(
+            "clip.webm",
+            webm_mime.clone(),
+            webm.clone(),
+            false,
+        );
+        assert_eq!(plain_name, "clip.webm");
+        assert_eq!(plain_mime.essence_str(), "audio/webm");
+        assert_eq!(plain_bytes, webm);
+
+        // Malformed WebM voice payload: falls back cleanly without error.
+        let malformed = vec![0x1A, 0x45, 0xDF, 0xA3, 0x00, 0x01];
+        let (fb_name, fb_mime, fb_bytes) = normalize_voice_attachment_container(
+            "voice-message.webm",
+            webm_mime,
+            malformed.clone(),
+            true,
+        );
+        assert_eq!(fb_name, "voice-message.webm");
+        assert_eq!(fb_mime.essence_str(), "audio/webm");
+        assert_eq!(fb_bytes, malformed);
     }
 }

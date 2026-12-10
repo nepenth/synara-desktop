@@ -140,6 +140,45 @@ export function formatVoiceDurationMs(durationMs: number | undefined): string {
   return `${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
 }
 
+/**
+ * Derive a download filename for an audio or voice timeline attachment,
+ * preserving the attachment's own name when present and otherwise picking an
+ * extension matching its MIME type instead of assuming `.ogg`.
+ */
+export function defaultAudioDownloadFilename(
+  filename: string | undefined,
+  mimeType: string | undefined,
+  isVoice: boolean
+): string {
+  const trimmed = filename?.trim();
+  if (trimmed) return trimmed;
+  const essence = mimeType?.split(';')[0]?.trim().toLowerCase();
+  const base = isVoice ? 'voice-message' : 'audio';
+  switch (essence) {
+    case 'audio/ogg':
+    case 'audio/opus':
+    case 'audio/x-opus+ogg':
+    case 'audio/x-ogg':
+      return `${base}.ogg`;
+    case 'audio/webm':
+      return `${base}.webm`;
+    case 'audio/mp4':
+    case 'audio/x-m4a':
+    case 'audio/aac':
+      return `${base}.m4a`;
+    case 'audio/mpeg':
+    case 'audio/mp3':
+      return `${base}.mp3`;
+    case 'audio/wav':
+    case 'audio/x-wav':
+      return `${base}.wav`;
+    case 'audio/flac':
+      return `${base}.flac`;
+    default:
+      return isVoice ? 'voice-message.ogg' : 'audio';
+  }
+}
+
 export type ResolveVoiceMentionsInput = {
   isDirect: boolean;
   roomMemberIds: readonly string[];
@@ -337,7 +376,10 @@ export async function startVoiceRecording(callbacks: {
     }, 100);
   }
 
-  recorder.start(100);
+  // Avoid passing a short timeslice (e.g. 100ms): WebKit emits fragmented EBML
+  // clusters with missing durations when chunked, whereas starting without a
+  // timeslice flushes one clean contiguous container on `stop()`.
+  recorder.start();
 
   return {
     stopAndFinalize: () =>
