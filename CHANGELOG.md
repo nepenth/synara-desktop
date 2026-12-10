@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Voice messages (desktop, iOS & core): replaced desktop WebView `MediaRecorder` capture with a native Rust microphone capture and pure-Rust Opus encoder (`cpal` + `mousiki` in `src-tauri/src/desktop_voice_recorder.rs`) producing canonical Matrix MSC3245 RFC 7845 `audio/ogg` (`voice-message.ogg`) across macOS, Linux, and Windows (avoiding WebKitGTK `MediaRecorder` errors and WKWebView fragmented WebM issues); added pure-Rust WebM/Opus → Ogg/Opus & CAF/Opus remuxing in `synara-core` (enabling inbound WebM voice playback on iOS and failing closed on corrupt voice remuxes); moved desktop audio playback and hands-free queueing out of virtualized timeline rows into a room-level `nativeAudioController` with proper pause-in-place semantics and clock-skew-safe homeserver timestamp baselines on both desktop and iOS; fixed iOS multi-clip hands-free concurrency and failed-CAF upload mislabeling; narrowed group-room agent auto-mentions to joined agents (awaiting in-flight member loads); and added inline download progress / "Saved to Downloads" / "Show in folder" feedback on `NativeAudioPlayer`.
+
 ## [3.12.3] - 2026-12-09
 
 - Voice composer (desktop): fixed `isEmptyEditor` returning `false` on a freshly mounted Slate editor (`children: []`) and synced `draftHasText` on room switch/draft restore in `RoomInput`, so empty rooms show the Microphone record button immediately instead of the Send button.

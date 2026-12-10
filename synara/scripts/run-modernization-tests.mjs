@@ -140,6 +140,8 @@ const tests = [
   'src/app/features/room/__tests__/nativeComposerDraftOwner.test.ts',
   'src/app/features/room/__tests__/nativeComposerReplyRoute.test.ts',
   'src/app/features/room/__tests__/nativeSendAttachmentOwner.test.ts',
+  'src/app/features/room/__tests__/voiceRecorder.test.ts',
+  'src/app/features/room/__tests__/nativeAudioController.test.ts',
   'src/app/features/room/__tests__/attachmentSendPlan.test.ts',
   'src/app/features/room/__tests__/composerSendQueue.test.ts',
   'src/app/features/room/__tests__/composerSendError.test.ts',

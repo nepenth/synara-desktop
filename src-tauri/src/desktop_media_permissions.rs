@@ -20,7 +20,7 @@ fn allow_voice_recording_request(for_audio: bool, for_video: bool) -> bool {
 extern "C" {}
 
 #[cfg(target_os = "macos")]
-async fn request_macos_microphone_permission() -> String {
+pub(crate) async fn request_macos_microphone_permission() -> String {
     use block2::RcBlock;
     use objc2::msg_send;
     use objc2::runtime::{AnyClass, Bool};
@@ -103,6 +103,7 @@ pub fn install<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) -> Result<()
             let inner = webview.inner();
             if let Some(settings) = inner.settings() {
                 settings.set_enable_media_stream(true);
+                settings.set_enable_webaudio(true);
             }
             inner.connect_permission_request(|_webview, request| {
                 if let Ok(user_media) = request.clone().downcast::<UserMediaPermissionRequest>() {

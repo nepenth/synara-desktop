@@ -508,10 +508,13 @@ impl SharedCore {
     }
 }
 
-/// Losslessly remux an Ogg/Opus voice message into Apple CAF/Opus so
-/// AVFoundation (`AVAudioPlayer`) can play it natively on iOS.
+/// Losslessly remux an Ogg/Opus (or WebM/Opus) voice message into Apple
+/// CAF/Opus so AVFoundation (`AVAudioPlayer`) can play it natively on iOS.
 #[uniffi::export]
 pub fn remux_ogg_opus_to_caf(ogg: Vec<u8>) -> Option<Vec<u8>> {
+    if crate::app::audio_container::is_webm_container(&ogg) {
+        return crate::app::audio_container::webm_opus_to_caf(&ogg).ok();
+    }
     crate::app::audio_container::ogg_opus_to_caf(&ogg).ok()
 }
 

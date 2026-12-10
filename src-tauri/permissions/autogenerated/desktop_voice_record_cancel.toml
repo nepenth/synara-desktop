@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-desktop-voice-record-cancel"
+description = "Enables the desktop_voice_record_cancel command without any pre-configured scope."
+commands.allow = ["desktop_voice_record_cancel"]
+
+[[permission]]
+identifier = "deny-desktop-voice-record-cancel"
+description = "Denies the desktop_voice_record_cancel command without any pre-configured scope."
+commands.deny = ["desktop_voice_record_cancel"]

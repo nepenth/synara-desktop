@@ -627,6 +627,24 @@
           "markdownDescription": "Enables the desktop_updater_relaunch command without any pre-configured scope."
         },
         {
+          "description": "Enables the desktop_voice_record_cancel command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-desktop-voice-record-cancel",
+          "markdownDescription": "Enables the desktop_voice_record_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the desktop_voice_record_start command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-desktop-voice-record-start",
+          "markdownDescription": "Enables the desktop_voice_record_start command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the desktop_voice_record_stop command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-desktop-voice-record-stop",
+          "markdownDescription": "Enables the desktop_voice_record_stop command without any pre-configured scope."
+        },
+        {
           "description": "Enables the desktop_window_close command without any pre-configured scope.",
           "type": "string",
           "const": "allow-desktop-window-close",
@@ -2383,6 +2401,24 @@
           "type": "string",
           "const": "deny-desktop-updater-relaunch",
           "markdownDescription": "Denies the desktop_updater_relaunch command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the desktop_voice_record_cancel command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-desktop-voice-record-cancel",
+          "markdownDescription": "Denies the desktop_voice_record_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the desktop_voice_record_start command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-desktop-voice-record-start",
+          "markdownDescription": "Denies the desktop_voice_record_start command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the desktop_voice_record_stop command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-desktop-voice-record-stop",
+          "markdownDescription": "Denies the desktop_voice_record_stop command without any pre-configured scope."
         },
         {
           "description": "Denies the desktop_window_close command without any pre-configured scope.",

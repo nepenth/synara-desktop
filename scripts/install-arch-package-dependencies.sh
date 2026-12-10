@@ -6,6 +6,7 @@ set -euo pipefail
 
 pacman -Syu --noconfirm
 pacman -S --needed --noconfirm \
+  alsa-lib \
   dbus \
   enchant \
   gtk3 \

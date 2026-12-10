@@ -14,6 +14,7 @@ arch=('x86_64')
 url='https://github.com/nepenth/synara-desktop'
 license=('AGPL-3.0-only')
 depends=(
+  'alsa-lib'
   'dbus'
   'enchant'
   'gtk3'
@@ -32,6 +33,7 @@ optdepends=(
   'gnome-keyring: GNOME Secret Service provider for session storage'
   'xdg-desktop-portal-kde: KDE Plasma Wayland file and media portal support'
   'xdg-utils: open external links with the desktop default browser'
+  'gst-plugins-bad: native GStreamer MediaRecorder encoding in WebKitGTK (optional; WebAudio fallback is built in)'
 )
 provides=('synara-desktop' 'synara')
 conflicts=('synara-desktop' 'synara')

@@ -255,10 +255,12 @@ final class VoiceMessageTests: XCTestCase {
         caf.append(pkt1)
         caf.append(pkt2)
 
-        let upload = VoiceAudioContainerSupport.prepareForUpload(
-            data: caf,
-            fallbackMimeType: "audio/mp4",
-            fallbackFilename: "voice-message.m4a"
+        let upload = try XCTUnwrap(
+            VoiceAudioContainerSupport.prepareForUpload(
+                data: caf,
+                fallbackMimeType: "audio/mp4",
+                fallbackFilename: "voice-message.m4a"
+            )
         )
         XCTAssertEqual(upload.mimeType, "audio/ogg")
         XCTAssertEqual(upload.filename, "voice-message.ogg")
@@ -269,5 +271,15 @@ final class VoiceMessageTests: XCTestCase {
             mimeType: "audio/ogg"
         )
         XCTAssertTrue(VoiceAudioContainerSupport.isCafContainer(playable))
+
+        // Corrupt CAF must fail closed (nil) instead of uploading `caff` bytes as `audio/ogg`.
+        let corruptCaf = Data("caff\u{00}\u{01}\u{00}\u{00}broken".utf8)
+        XCTAssertNil(
+            VoiceAudioContainerSupport.prepareForUpload(
+                data: corruptCaf,
+                fallbackMimeType: "audio/ogg",
+                fallbackFilename: "voice-message.ogg"
+            )
+        )
     }
 }
