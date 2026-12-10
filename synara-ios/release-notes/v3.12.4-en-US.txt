@@ -1,0 +1,7 @@
+Synara 3.12.4 improves voice playback reliability and automatically clears resolved agent approval alerts.
+
+What to test:
+- Inbound WebM voice messages sent from other clients now remux cleanly to CAF/Opus for native iOS playback.
+- Hands-free mode avoids overlapping clips when multiple voice replies arrive back-to-back and uses server timestamps to avoid clock-skew skips.
+- Recording a voice message fails cleanly instead of uploading a mislabeled file if audio remuxing fails.
+- Approving or denying an agent approval request (in-room, from a notification action, or from another device once Approvals refreshes) now clears its delivered Notification Center alert.
