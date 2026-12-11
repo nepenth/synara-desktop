@@ -93,7 +93,7 @@ fn mark_failed_sets_diagnostic() {
     let mut reg = TimelineRegistry::new(1);
     let key = TimelineKey::main("!r:example.org").unwrap();
     reg.open(key.clone()).unwrap();
-    reg.mark_failed(&key, "p5.1-attach-failed").unwrap();
+    reg.mark_failed(&key, "p5.1-attach-failed").unwrap(); // gitleaks:allow
     let e = reg.get(&key).unwrap();
     assert_eq!(e.lifecycle, TimelineLifecycle::Failed);
     assert_eq!(e.failure_diagnostic_id, Some("p5.1-attach-failed"));

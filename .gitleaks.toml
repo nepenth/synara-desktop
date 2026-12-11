@@ -1,0 +1,28 @@
+title = "Synara Desktop Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Checked-in Matrix Rust SDK capability dossier JSON (no credentials)"
+paths = [
+  '''^docs/matrix-rust-sdk/0\.18\.0-capability-dossier\.json$''',
+]
+
+[[allowlists]]
+description = "Documented non-secret test fixtures, PEM header guards, and error codes"
+condition = "AND"
+paths = [
+  '''^crates/synara-core/src/app/timeline/harness_tests\.rs$''',
+  '''^crates/synara-core/src/app/timeline/live/stream_view_tests\.rs$''',
+  '''^crates/synara-core/src/app/x509/mod\.rs$''',
+  '''^crates/synara-core/tests/p4_s37_timeline_sequencing\.rs$''',
+  '''^synara-ios/SynaraShared/SynaraNotificationPreviewSupport\.swift$''',
+]
+regexes = [
+  '''p5\.1-attach-failed''',
+  '''DeHIg4gwhClxzFYcmNntPNF9YtsdZbmMy8\+3kzCMXHA''',
+  '''-----BEGIN (?:RSA )?PRIVATE KEY-----''',
+  '''nse-secret-vault-unavailable''',
+  '''p4-s3-secret-vault-unavailable''',
+]

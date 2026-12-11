@@ -675,7 +675,7 @@ async fn a_full_utd_index_still_opens_the_room() {
                 MegolmV1AesSha2ContentInit {
                     ciphertext: "AwgAEtABPRMavuZMDJrPo6pGQP4qVmpcuapuXtzKXJyi3YpEsjSWdzuRKIgJzD4P"
                         .to_owned(),
-                    sender_key: "DeHIg4gwhClxzFYcmNntPNF9YtsdZbmMy8+3kzCMXHA".to_owned(),
+                    sender_key: "DeHIg4gwhClxzFYcmNntPNF9YtsdZbmMy8+3kzCMXHA".to_owned(), // gitleaks:allow
                     device_id: "NLAZCWIOCO".into(),
                     session_id: "gM8i47Xhu0q52xLfgUXzanCMpLinoyVyH7R58cBuVBU".into(),
                 }
