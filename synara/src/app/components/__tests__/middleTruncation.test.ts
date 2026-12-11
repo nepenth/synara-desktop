@@ -53,9 +53,9 @@ test('the ellipsis leads the tail only while the start overflows', () => {
 });
 
 test('the tail and threshold are adjustable', () => {
-  assert.deepEqual(splitForMiddleTruncation('matrix.whyland.net', 7, 12), {
-    start: 'matrix.whyl',
-    end: 'and.net',
+  assert.deepEqual(splitForMiddleTruncation('matrix.example.org', 7, 12), {
+    start: 'matrix.exam',
+    end: 'ple.org',
   });
   assert.equal(splitForMiddleTruncation('matrix.org', 7, 12), undefined);
   assert.equal(splitForMiddleTruncation('abcdefghijklmnopqrstuvwxyz', 0), undefined);

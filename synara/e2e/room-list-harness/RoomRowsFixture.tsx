@@ -261,7 +261,7 @@ function BoundRows({
                 background: color.Primary.Main,
               }}
             />
-            <NavPaneTitle text="matrix.whyland.net" />
+            <NavPaneTitle text="matrix.example.org" />
           </div>
           <span style={{ width: 68, height: 32, flex: 'none' }} />
         </header>

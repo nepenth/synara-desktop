@@ -269,7 +269,7 @@ test('long room names truncate in the middle; the pane title ends in an ellipsis
   const title = page.getByTestId('nav-pane-title');
   await expect(title).toHaveCSS('font-size', '15px');
   await expect(title).toHaveCSS('font-weight', '600');
-  await expect(title).toHaveText('matrix.whyland.net');
+  await expect(title).toHaveText('matrix.example.org');
   await expect(title).toHaveCSS('text-overflow', 'ellipsis');
   await expect(title.locator('[data-middle-truncated]')).toHaveCount(0);
 });
