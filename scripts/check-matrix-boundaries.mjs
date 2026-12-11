@@ -140,6 +140,10 @@ const RUST_ALLOWED_RAW_HTTP_PATHS = new Map([
     "crates/synara-core/src/app/link_preview/mod.rs",
     "RUST-RAW-HTTP-004: on-device link previews (desktop Settings > General and iOS Settings > GIFs & Link Previews > Link previews) fetch the linked page's head and og:image from the public web; not Matrix traffic. Every hop is checked: http(s) only, a resolver that refuses non-public addresses (and the connection uses the addresses it checked), at most 3 re-checked redirects, no proxy, time-, size- and content-type-bounded.",
   ],
+  [
+    "src-tauri/src/desktop_facebook_embed.rs",
+    "RUST-RAW-HTTP-005: opt-in Facebook video/reel cards resolve public share links (at most 2 manual redirects on allowlisted Facebook hosts) and fetch Facebook's lightweight plugins/video.php page without cookies or Referer; not Matrix traffic, fixed hosts, time-, size-, and content-type-bounded.",
+  ],
 ]);
 
 const RUST_RAW_HTTP_PATTERNS = [

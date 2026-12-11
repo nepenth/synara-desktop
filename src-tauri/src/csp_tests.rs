@@ -1,5 +1,5 @@
 //! CSP unit tests: verify production CSP restricts network and media sources
-//! to the app, Tauri IPC, the local media protocol, and the built-in GIF/X CDNs.
+//! to the app, Tauri IPC, the local media protocol, and the built-in GIF/X/Facebook CDNs.
 
 fn csp(key: &str) -> String {
     let config: serde_json::Value =
@@ -27,7 +27,7 @@ fn production_csp_loads_media_only_through_the_app() {
     // Images and media come from the bundle, blobs and synara-media: (served
     // as http://synara-media.localhost on Windows); the
     // only remote ones are the built-in GIF providers' CDNs, which forbid
-    // re-hosting, and X's CDNs for opt-in X post cards.
+    // re-hosting, and X/Facebook CDNs for opt-in social embed cards.
     assert_eq!(
         directive(&policy, "img-src"),
         [
@@ -40,7 +40,8 @@ fn production_csp_loads_media_only_through_the_app() {
             "https://static1.klipy.com",
             "https://static2.klipy.com",
             "https://*.giphy.com",
-            "https://pbs.twimg.com"
+            "https://pbs.twimg.com",
+            "https://*.fbcdn.net"
         ]
     );
     assert_eq!(
@@ -51,7 +52,8 @@ fn production_csp_loads_media_only_through_the_app() {
             "blob:",
             "synara-media:",
             "http://synara-media.localhost",
-            "https://video.twimg.com"
+            "https://video.twimg.com",
+            "https://*.fbcdn.net"
         ]
     );
     assert_eq!(directive(&policy, "frame-src"), ["'none'"]);
