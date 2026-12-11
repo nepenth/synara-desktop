@@ -1,0 +1,27 @@
+{
+  "version": "3.13.0",
+  "headline": "Play Facebook videos and reels inline",
+  "items": [
+    {
+      "text": "Public Facebook video, reel, and share links now play right inside the chat timeline without leaving Synara.",
+      "platforms": [
+        "desktop",
+        "ios"
+      ]
+    },
+    {
+      "text": "Manage Facebook video embeds anytime under Settings, Media and links, with Show Facebook videos.",
+      "platforms": [
+        "desktop",
+        "ios"
+      ]
+    },
+    {
+      "text": "Security and dependency updates keep Synara's desktop and iOS builds up to date.",
+      "platforms": [
+        "desktop",
+        "ios"
+      ]
+    }
+  ]
+}

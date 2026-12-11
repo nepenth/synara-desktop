@@ -1,0 +1,6 @@
+Synara 3.13.0 adds inline playable Facebook video and reel embeds and includes security and dependency updates.
+
+What to test:
+- Paste a public Facebook reel, watch, or share link (such as facebook.com/share/v/... or fb.watch/...) in a room and confirm the card shows the video poster, author/caption when available, and plays inline with native AVPlayer controls.
+- Tap "View on Facebook" and confirm it opens the clean canonical Facebook URL in Safari without tracking parameters.
+- Toggle "Show Facebook videos" under Settings > Media & links > Links to verify Facebook video cards can be disabled or re-enabled.

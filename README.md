@@ -16,7 +16,7 @@ Synara does not ship a standalone browser client. The React/Vite package under
 
 ## Install
 
-Current desktop release: [v3.12.4](https://github.com/nepenth/synara-desktop/releases/tag/v3.12.4).
+Current desktop release: [v3.13.0](https://github.com/nepenth/synara-desktop/releases/tag/v3.13.0).
 Every release is listed on the [releases page](https://github.com/nepenth/synara-desktop/releases),
 and [CHANGELOG.md](CHANGELOG.md) describes each one.
 
