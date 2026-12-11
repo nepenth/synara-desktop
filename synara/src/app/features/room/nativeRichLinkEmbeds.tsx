@@ -1,8 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Box, Text } from 'folds';
 import { isDesktopPlatform, openPlatformExternalUrl } from '../../platform';
 import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desktop';
 import type { InlineGifLink } from '../../utils/gifLinks';
+import {
+  facebookVideoUrl,
+  fetchFacebookVideo,
+  type FacebookVideo,
+} from '../../utils/facebookEmbed';
 import { fetchXPost, xStatusId, type XPost, type XPostMedia } from '../../utils/xEmbed';
 import * as htmlCss from './nativeTimelineHtml.css';
 
@@ -140,4 +145,103 @@ export function NativeXPostEmbed({ url }: { url: string }) {
   }, [url]);
 
   return post ? <NativeXPostCard post={post} /> : null;
+}
+
+const facebookVideoAspect = (video: FacebookVideo): string | undefined => {
+  if (video.width && video.height) return `${video.width} / ${video.height}`;
+  if (video.aspectRatio) return `${video.aspectRatio}`;
+  return undefined;
+};
+
+export function NativeFacebookVideoCard({
+  video,
+  onVideoError,
+}: {
+  video: FacebookVideo;
+  onVideoError?: () => void;
+}) {
+  return (
+    <div className={htmlCss.XPostCard} data-testid="facebook-video-card">
+      {video.authorName || video.avatarUrl ? (
+        <Box alignItems="Center" gap="200">
+          {video.avatarUrl ? (
+            <img
+              className={htmlCss.XPostAvatar}
+              src={video.avatarUrl}
+              alt=""
+              referrerPolicy="no-referrer"
+            />
+          ) : null}
+          <Box direction="Column" style={{ minWidth: 0 }}>
+            {video.authorName ? (
+              <Text size="T300" truncate style={{ fontWeight: 600 }}>
+                {video.authorName}
+              </Text>
+            ) : null}
+            <Text size="T200" truncate priority="300">
+              Facebook
+            </Text>
+          </Box>
+        </Box>
+      ) : null}
+      {video.text ? (
+        <Text size="T300" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+          {video.text}
+        </Text>
+      ) : null}
+      {/* eslint-disable-next-line jsx-a11y/media-has-caption -- Facebook embed plugin provides no caption track. */}
+      <video
+        className={htmlCss.XPostMedia}
+        style={{ aspectRatio: facebookVideoAspect(video) }}
+        src={video.videoSrc}
+        poster={video.posterUrl}
+        controls
+        playsInline
+        preload="none"
+        onError={onVideoError}
+        data-testid="facebook-video-player"
+      />
+      <a
+        className={htmlCss.XPostSource}
+        href={video.canonicalUrl}
+        target="_blank"
+        rel="noreferrer noopener"
+        onClick={openExternal}
+      >
+        View on Facebook
+      </a>
+    </div>
+  );
+}
+
+/** The Facebook video card for a public video, reel, or share link; nothing while loading or unavailable. */
+export function NativeFacebookVideoEmbed({ url }: { url: string }) {
+  const [video, setVideo] = useState<FacebookVideo>();
+  const generationRef = useRef(0);
+  const retriedRef = useRef(false);
+
+  useEffect(() => {
+    generationRef.current += 1;
+    const gen = generationRef.current;
+    retriedRef.current = false;
+    setVideo(undefined);
+    if (!facebookVideoUrl(url) || !isSynaraDesktop()) return undefined;
+    void fetchFacebookVideo(url, invokeDesktopWithAvailability).then((next) => {
+      if (generationRef.current === gen) setVideo(next);
+    });
+    return () => {
+      generationRef.current += 1;
+    };
+  }, [url]);
+
+  const handleVideoError = () => {
+    if (retriedRef.current || !isSynaraDesktop()) return;
+    retriedRef.current = true;
+    const gen = generationRef.current;
+    void fetchFacebookVideo(url, invokeDesktopWithAvailability, { force: true }).then((next) => {
+      if (generationRef.current === gen && next) setVideo(next);
+    });
+  };
+
+  return video ? <NativeFacebookVideoCard video={video} onVideoError={handleVideoError} /> : null;
 }

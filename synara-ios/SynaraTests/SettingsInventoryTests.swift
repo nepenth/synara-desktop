@@ -74,7 +74,7 @@ final class SettingsInventoryTests: XCTestCase {
                 + " | Troubleshooting [NotificationDiagnosticsLink]",
             "messages: Drafts [SyncDraftsToggle]",
             "mediaLinks: GIFs [RichLinkGifSearchToggle, RichLinkInlineGifToggle]"
-                + " | Links [RichLinkLinkPreviewsPicker, RichLinkXPostsToggle, RichLinkShortenLinksToggle]",
+                + " | Links [RichLinkLinkPreviewsPicker, RichLinkXPostsToggle, RichLinkFacebookVideosToggle, RichLinkShortenLinksToggle]",
             "privacy: Activity [AppearanceHideActivityToggle]"
                 + " | Blocked users [SettingsBlockedUser-, SettingsIgnoreUserField, SettingsBlockUserButton]",
             "security: Verification [SecurityDeviceVerificationRow, SecurityCrossSigningRow,"
@@ -124,6 +124,7 @@ final class SettingsInventoryTests: XCTestCase {
             "RichLinkInlineGifToggle": "synara.settings.inlineGifLinks",
             "RichLinkLinkPreviewsPicker": "synara.settings.linkPreviewsMode",
             "RichLinkXPostsToggle": "synara.settings.xEmbeds",
+            "RichLinkFacebookVideosToggle": "synara.settings.facebookEmbeds",
             "RichLinkShortenLinksToggle": "synara.settings.shortenLinks",
             "AppearanceHideActivityToggle": "synara.settings.hideActivity",
             "SecurityExcludeUnverifiedDevicesToggle": "synara.settings.excludeUnverifiedDevices",
@@ -185,6 +186,7 @@ final class SettingsInventoryTests: XCTestCase {
             RichLinkSettings.inlineGifLinksKey: "RichLinkSettings.inlineGifLinksKey",
             RichLinkSettings.linkPreviewsModeKey: "RichLinkSettings.linkPreviewsModeKey",
             RichLinkSettings.xEmbedsKey: "RichLinkSettings.xEmbedsKey",
+            RichLinkSettings.facebookEmbedsKey: "RichLinkSettings.facebookEmbedsKey",
             SynaraShortLinks.settingKey: "SynaraShortLinks.settingKey",
             SynaraSharedConstants.hideActivityKey: "SynaraSharedConstants.hideActivityKey",
             EncryptionPolicySettings.excludeUnverifiedDevicesKey: "EncryptionPolicySettings.excludeUnverifiedDevicesKey",

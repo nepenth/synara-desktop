@@ -122,6 +122,7 @@
     "gifOnboardingDismissed": { "type": "boolean" },
     "inlineGifLinks": { "type": "boolean" },
     "xEmbeds": { "type": "boolean" },
+    "facebookEmbeds": { "type": "boolean" },
     "linkPreviews": {
       "anyOf": [{ "type": "boolean" }, { "type": "string", "enum": ["trusted", "always", "never"] }]
     },

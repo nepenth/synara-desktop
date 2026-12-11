@@ -83,6 +83,7 @@ function Links() {
   const { t } = useTranslation();
   const [linkPreviews, setLinkPreviews] = useSetting(settingsAtom, 'linkPreviews');
   const [xEmbeds, setXEmbeds] = useSetting(settingsAtom, 'xEmbeds');
+  const [facebookEmbeds, setFacebookEmbeds] = useSetting(settingsAtom, 'facebookEmbeds');
   const [shortenLinks, setShortenLinks] = useSetting(settingsAtom, 'shortenLinks');
 
   return (
@@ -130,6 +131,16 @@ function Links() {
             'Show the post and play its video for x.com links. Your device contacts X, which can see your IP address.'
           )}
           after={<Switch variant="Primary" value={xEmbeds} onChange={setXEmbeds} />}
+        />
+      </SequenceCard>
+      <SequenceCard className={SequenceCardStyle} variant="SurfaceVariant" direction="Column">
+        <SettingTile
+          title={t('modernization.settings.facebook_embeds.title', 'Show Facebook videos')}
+          description={t(
+            'modernization.settings.facebook_embeds.description',
+            'Play public Facebook videos and reels inline. Your device contacts Facebook, which can see your IP address.'
+          )}
+          after={<Switch variant="Primary" value={facebookEmbeds} onChange={setFacebookEmbeds} />}
         />
       </SequenceCard>
       <SequenceCard className={SequenceCardStyle} variant="SurfaceVariant" direction="Column">

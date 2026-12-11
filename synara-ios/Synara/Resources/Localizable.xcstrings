@@ -1694,6 +1694,9 @@
     "Expired" : {
 
     },
+    "Facebook" : {
+
+    },
     "Failed to send. Tap to retry." : {
 
     },
@@ -2531,6 +2534,9 @@
     "Opens the thread." : {
 
     },
+    "Opens the video in your browser" : {
+
+    },
     "Opens your homeserver's sign-in page securely, then returns to Synara." : {
 
     },
@@ -2608,6 +2614,12 @@
 
     },
     "Play GIF links inline" : {
+
+    },
+    "Play public Facebook videos and reels inline. Your device contacts Facebook, which can see your IP address." : {
+
+    },
+    "Play video from Facebook" : {
 
     },
     "Play video from the post" : {
@@ -3226,6 +3238,9 @@
 
     },
     "Show" : {
+
+    },
+    "Show Facebook videos" : {
 
     },
     "Show GIF search in the composer and for /gif. Your searches go to KLIPY, which can see your IP address. A GIF is sent as its KLIPY link." : {
@@ -3922,10 +3937,22 @@
     "Video" : {
 
     },
+    "Video by %@ on Facebook" : {
+
+    },
+    "Video from Facebook" : {
+
+    },
     "Video from the post" : {
 
     },
+    "Video on Facebook" : {
+
+    },
     "View Reactions" : {
+
+    },
+    "View on Facebook" : {
 
     },
     "View on X" : {
