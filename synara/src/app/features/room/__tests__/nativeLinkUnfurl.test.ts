@@ -205,7 +205,7 @@ test('composer and timeline wire device previews', () => {
   assert.match(presenter, /NativePlainMessageBody/);
   assert.match(
     presenter,
-    /skip=\{Boolean\(\s*approvalPrompt \|\| agentQuestion \|\| agentPayload \|\| inlineGif \|\| xPostUrl\s*\)\}/
+    /skip=\{Boolean\(\s*approvalPrompt \|\|\s*agentQuestion \|\|\s*agentPayload \|\|\s*inlineGif \|\|\s*xPostUrl \|\|\s*fbVideoUrl\s*\)\}/
   );
   assert.doesNotMatch(presenter, /mxc:\/\//);
   assert.match(input, /COMPOSER_UNFURL_DEBOUNCE_MS/);

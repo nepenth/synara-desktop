@@ -14,6 +14,7 @@ mod desktop_agent_actions;
 mod desktop_deep_link;
 mod desktop_download_mark;
 mod desktop_environment;
+mod desktop_facebook_embed;
 mod desktop_file_transfer;
 mod desktop_integration;
 mod desktop_link_preview;
@@ -698,6 +699,7 @@ pub fn run() {
             desktop_notifications::desktop_dismiss_all_notifications,
             desktop_notifications::desktop_take_notification_responses,
             desktop::desktop_open_external_url,
+            desktop_facebook_embed::desktop_facebook_video,
             desktop_x_embed::desktop_x_post,
             desktop_link_preview::desktop_link_preview,
             desktop_file_transfer::desktop_save_file,

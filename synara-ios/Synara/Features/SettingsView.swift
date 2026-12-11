@@ -1683,6 +1683,7 @@ private struct RichLinkSettingsView: View {
     @State private var inlineGifLinks = true
     @State private var gifSearch = true
     @State private var xEmbeds = true
+    @State private var facebookEmbeds = true
     @State private var linkPreviewMode = LinkPreviewMode.defaultMode
     @State private var shortenLinks = true
     @State private var didLoad = false
@@ -1757,6 +1758,17 @@ private struct RichLinkSettingsView: View {
             }
 
             Section {
+                Toggle("Show Facebook videos", isOn: $facebookEmbeds)
+                    .accessibilityIdentifier("RichLinkFacebookVideosToggle")
+                    .onChange(of: facebookEmbeds) { value in
+                        guard didLoad else { return }
+                        environment.settings.set(value, for: RichLinkSettings.facebookEmbedsKey)
+                    }
+            } footer: {
+                Text("Play public Facebook videos and reels inline. Your device contacts Facebook, which can see your IP address.")
+            }
+
+            Section {
                 Toggle("Shorten long links", isOn: $shortenLinks)
                     .accessibilityIdentifier("RichLinkShortenLinksToggle")
                     .onChange(of: shortenLinks) { value in
@@ -1774,6 +1786,7 @@ private struct RichLinkSettingsView: View {
             inlineGifLinks = environment.settings.bool(for: RichLinkSettings.inlineGifLinksKey)
             gifSearch = environment.settings.bool(for: RichLinkSettings.gifSearchKey)
             xEmbeds = environment.settings.bool(for: RichLinkSettings.xEmbedsKey)
+            facebookEmbeds = environment.settings.bool(for: RichLinkSettings.facebookEmbedsKey)
             linkPreviewMode = LinkPreviewMode.resolve(from: environment.settings)
             shortenLinks = environment.settings.bool(for: SynaraShortLinks.settingKey)
             DispatchQueue.main.async {

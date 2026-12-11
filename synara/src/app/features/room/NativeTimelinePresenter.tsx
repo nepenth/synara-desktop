@@ -137,8 +137,13 @@ import { stopPropagation } from '../../utils/keyboard';
 import { formatCoreAgentApprovalPrompt } from '../../utils/agentApprovals';
 import { NativeFormattedBody, useNativePermalink } from './nativeTimelineFormattedBody';
 import { NativePlainMessageBody, NativeTimelineLinkUnfurl } from './nativeLinkUnfurlCard';
-import { NativeInlineGif, NativeXPostEmbed } from './nativeRichLinkEmbeds';
+import {
+  NativeFacebookVideoEmbed,
+  NativeInlineGif,
+  NativeXPostEmbed,
+} from './nativeRichLinkEmbeds';
 import { messageInlineGif } from '../../utils/gifLinks';
+import { facebookVideoUrl } from '../../utils/facebookEmbed';
 import { xStatusId } from '../../utils/xEmbed';
 import { firstTimelinePreviewUrl, shouldSkipMessageUnfurl } from './nativeLinkUnfurl';
 import { copyRichTextToClipboard } from '../../utils/dom';
@@ -2422,6 +2427,7 @@ const NativeTimelineRowImpl = ({
   const [legacyUsernameColor] = useSetting(settingsAtom, 'legacyUsernameColor');
   const [inlineGifLinks] = useSetting(settingsAtom, 'inlineGifLinks');
   const [xEmbeds] = useSetting(settingsAtom, 'xEmbeds');
+  const [facebookEmbeds] = useSetting(settingsAtom, 'facebookEmbeds');
   const { t } = useTranslation();
   // Lowercase "(edited)" inline after the body, at meta size, as on iOS.
   const editedMarker = (
@@ -2643,10 +2649,14 @@ const NativeTimelineRowImpl = ({
           ? messageInlineGif(row.body)
           : undefined;
       const embedUrl =
-        embedsAllowed && xEmbeds && !inlineGif
+        embedsAllowed && (xEmbeds || facebookEmbeds) && !inlineGif
           ? firstTimelinePreviewUrl(row.body, row.formattedBody)
           : undefined;
-      const xPostUrl = embedUrl && xStatusId(embedUrl) ? embedUrl : undefined;
+      const xPostUrl = embedUrl && xEmbeds && xStatusId(embedUrl) ? embedUrl : undefined;
+      const fbVideoUrl =
+        embedUrl && !xPostUrl && facebookEmbeds && facebookVideoUrl(embedUrl)
+          ? embedUrl
+          : undefined;
       const editableInPlace =
         Boolean(eventId) &&
         !row.media &&
@@ -2794,6 +2804,7 @@ const NativeTimelineRowImpl = ({
                     </div>
                   )}
                   {xPostUrl ? <NativeXPostEmbed url={xPostUrl} /> : null}
+                  {fbVideoUrl ? <NativeFacebookVideoEmbed url={fbVideoUrl} /> : null}
                   <NativeTimelineLinkUnfurl
                     body={row.body}
                     formattedBody={row.formattedBody}
@@ -2802,7 +2813,12 @@ const NativeTimelineRowImpl = ({
                     isDirect={roomIsDirect}
                     joinRule={roomJoinRule}
                     skip={Boolean(
-                      approvalPrompt || agentQuestion || agentPayload || inlineGif || xPostUrl
+                      approvalPrompt ||
+                      agentQuestion ||
+                      agentPayload ||
+                      inlineGif ||
+                      xPostUrl ||
+                      fbVideoUrl
                     )}
                   />
                   <NativeTimelineThreadSurface

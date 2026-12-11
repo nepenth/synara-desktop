@@ -41,6 +41,7 @@
     "allow-desktop-dismiss-all-notifications",
     "allow-desktop-take-notification-responses",
     "allow-desktop-open-external-url",
+    "allow-desktop-facebook-video",
     "allow-desktop-x-post",
     "allow-desktop-link-preview",
     "allow-desktop-save-file",

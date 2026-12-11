@@ -92,6 +92,7 @@
 		49A35E5B574613614328D6E4 /* ComposerMarkdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = 275642FB89913A7B3E8AD14A /* ComposerMarkdown.swift */; };
 		4A014306BFF1ADF7E1444027 /* NotificationPermissionCoordinatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C10DC4BB2D6146CF070DDC8 /* NotificationPermissionCoordinatorTests.swift */; };
 		4A665A8695E281B0E96F0A54 /* TimelineService.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDFDD334C6EF890B453477E1 /* TimelineService.swift */; };
+		4A88FF1A055D1CFC5BD6FF2B /* FacebookVideoEmbed.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B6EC77072FB5E1196C8B6EB /* FacebookVideoEmbed.swift */; };
 		4BA6CD129332B829FFB2DA9F /* ComposerMentions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B876F6800A8024CC6191A5B /* ComposerMentions.swift */; };
 		4BD383EF2F0330E68E8BCC61 /* AgentQuestionCardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 913C066F73C49F3FE86ED2B6 /* AgentQuestionCardTests.swift */; };
 		4C0DF38E441C5250941FE911 /* HomeserverDiscoveryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12329DB928DC3AB27731C926 /* HomeserverDiscoveryTests.swift */; };
@@ -171,6 +172,7 @@
 		97901F6C1B589C2271A4975D /* AuthServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 017B2EBED1FF4FF0EC25CB24 /* AuthServiceTests.swift */; };
 		98DDD34A1A8A4A63C23D8401 /* SynaraNotificationService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4B42BC8DD2D2505F14EE1B6D /* SynaraNotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		98EA8A075A4A46A0A84F03C2 /* DraftSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30B2E2C50029208F1DC34ECE /* DraftSync.swift */; };
+		991602ABC671009C4C89CB4D /* FacebookVideoEmbedTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ED428C57957780F7B5E74A6 /* FacebookVideoEmbedTests.swift */; };
 		9AAAC9A2056C9A2ED8DD2329 /* VoiceMessageViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE4785A2AE9BA3C30B837669 /* VoiceMessageViews.swift */; };
 		9B792F2B4073B7792ED943D8 /* MediaService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3ECC92EE34CCE4DB57A5D3E /* MediaService.swift */; };
 		9D70F473C1C1E8971224F0B0 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 184EF5364268AFF19F35E66B /* PrivacyInfo.xcprivacy */; };
@@ -335,6 +337,7 @@
 		28004193A008B4EDFF0E6E18 /* ComposerServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposerServiceTests.swift; sourceTree = "<group>"; };
 		28FA32A3CD948BF4B66E6E94 /* SessionCryptoStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionCryptoStore.swift; sourceTree = "<group>"; };
 		2B5F4D3FE70A86AA6F8BA192 /* SharedCoreAgentApprovalHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedCoreAgentApprovalHistory.swift; sourceTree = "<group>"; };
+		2B6EC77072FB5E1196C8B6EB /* FacebookVideoEmbed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FacebookVideoEmbed.swift; sourceTree = "<group>"; };
 		2C40FC74CE5665D0E500F5CF /* AgentApprovalHistoryProjection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentApprovalHistoryProjection.swift; sourceTree = "<group>"; };
 		2CBE437294BD93B48D7CDF75 /* MatrixLifecycleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatrixLifecycleTests.swift; sourceTree = "<group>"; };
 		2DC75E32CF38C6774B2FAFC7 /* SynaraTimeFormatting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SynaraTimeFormatting.swift; sourceTree = "<group>"; };
@@ -382,6 +385,7 @@
 		5A01BE29532BD71E7B4B5D1F /* SynaraNotificationServiceFiltering.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SynaraNotificationServiceFiltering.entitlements; sourceTree = "<group>"; };
 		5C5A1A5A848D9C043A64F128 /* SharedCoreImagePacks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedCoreImagePacks.swift; sourceTree = "<group>"; };
 		5DE2FB3D6ADFFA295C9B956F /* AppRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRouter.swift; sourceTree = "<group>"; };
+		5ED428C57957780F7B5E74A6 /* FacebookVideoEmbedTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FacebookVideoEmbedTests.swift; sourceTree = "<group>"; };
 		5EDD2A18920864F8AED4F9BF /* SharedCoreAgentApprovals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedCoreAgentApprovals.swift; sourceTree = "<group>"; };
 		60874DF9B51EDE6D7164CB21 /* TimelinePolishTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimelinePolishTests.swift; sourceTree = "<group>"; };
 		6304D522C7CD81922807C269 /* SynaraNotificationService.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SynaraNotificationService.entitlements; sourceTree = "<group>"; };
@@ -744,6 +748,7 @@
 				8499E60EE280EF350D65EF0C /* CryptoVerificationPresentation.swift */,
 				30B2E2C50029208F1DC34ECE /* DraftSync.swift */,
 				A856EC4E030E1E38C04CBE4B /* EventActionService.swift */,
+				2B6EC77072FB5E1196C8B6EB /* FacebookVideoEmbed.swift */,
 				7D2EDDECAE38AE812E274377 /* GifLinks.swift */,
 				B41D9817A0F821E67BCD9C00 /* HomeserverDiscovery.swift */,
 				4F818AC6C01E58C4E7BACF38 /* IosSecretVault.swift */,
@@ -901,6 +906,7 @@
 				0D151178FEAF6AA24CF435C4 /* CryptoVerificationPresentationTests.swift */,
 				5491ACFA6238AA381EE6CE19 /* DraftSyncTests.swift */,
 				E8CE546B97B6AE15795C6E76 /* EventActionServiceTests.swift */,
+				5ED428C57957780F7B5E74A6 /* FacebookVideoEmbedTests.swift */,
 				E978AA508FD616546B8390DE /* ForegroundNotificationPolicyTests.swift */,
 				ED1DBDC75FB89E8A941D7D3E /* GifLinksTests.swift */,
 				12329DB928DC3AB27731C926 /* HomeserverDiscoveryTests.swift */,
@@ -1148,6 +1154,7 @@
 				439E6C602CC55DF08520952C /* CryptoVerificationPresentationTests.swift in Sources */,
 				35CDD4D0622C92CD29DDAA4D /* DraftSyncTests.swift in Sources */,
 				6022C473D59F944208C3E79D /* EventActionServiceTests.swift in Sources */,
+				991602ABC671009C4C89CB4D /* FacebookVideoEmbedTests.swift in Sources */,
 				FD41BA797B5F59D7C2094C57 /* ForegroundNotificationPolicyTests.swift in Sources */,
 				DDBA2842622CAD2DECF79199 /* GifLinksTests.swift in Sources */,
 				4C0DF38E441C5250941FE911 /* HomeserverDiscoveryTests.swift in Sources */,
@@ -1232,6 +1239,7 @@
 				40F30B8E665A65F3FFDA8D9C /* CryptoVerificationPresentation.swift in Sources */,
 				98EA8A075A4A46A0A84F03C2 /* DraftSync.swift in Sources */,
 				E9028170C931CDFE77B89713 /* EventActionService.swift in Sources */,
+				4A88FF1A055D1CFC5BD6FF2B /* FacebookVideoEmbed.swift in Sources */,
 				AB8257270E67599EC892B001 /* GifLinks.swift in Sources */,
 				AC16E5E6B23C7D01275A9EA1 /* GifPickerSheet.swift in Sources */,
 				53A86DD39FD62D232711EB70 /* HomeserverDiscovery.swift in Sources */,

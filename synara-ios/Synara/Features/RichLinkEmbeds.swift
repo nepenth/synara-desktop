@@ -71,6 +71,43 @@ struct XPostEmbedView: View {
     }
 }
 
+/// The Facebook video card for a public video, reel, or share link; nothing
+/// while it loads or when unavailable, so the link in the message stands alone.
+struct FacebookVideoEmbedView: View {
+    let url: String
+    @State private var video: FacebookVideo?
+    @State private var retryCount = 0
+
+    var body: some View {
+        ZStack {
+            if let video {
+                FacebookVideoCard(video: video) {
+                    guard retryCount == 0 else { return }
+                    retryCount += 1
+                }
+            } else {
+                Color.clear.frame(width: 0, height: 0)
+            }
+        }
+        .accessibilityHidden(video == nil)
+        .task(id: url) {
+            video = nil
+            retryCount = 0
+            let loaded = await FacebookVideoStore.shared.video(for: url)
+            if Task.isCancelled == false {
+                video = loaded
+            }
+        }
+        .task(id: "\(url)|retry|\(retryCount)") {
+            guard retryCount > 0 else { return }
+            let refreshed = await FacebookVideoStore.shared.video(for: url, force: true)
+            if Task.isCancelled == false, let refreshed {
+                video = refreshed
+            }
+        }
+    }
+}
+
 /// The preview card for a message's first link (Settings → Link previews),
 /// fetched by Core on this device; when `automatic` is false (untrusted rooms
 /// under the default "Trusted rooms" setting), nothing is fetched until the
@@ -263,6 +300,166 @@ struct XPostCard: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Post by \(post.authorName) on X"))
         .accessibilityIdentifier("XPostCard")
+    }
+}
+
+struct FacebookVideoCard: View {
+    let video: FacebookVideo
+    var onPlaybackFailed: (() -> Void)? = nil
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SynaraSpacing.small) {
+            if video.authorName != nil || video.avatarURL != nil {
+                HStack(spacing: SynaraSpacing.small) {
+                    if let avatarURL = video.avatarURL.flatMap(URL.init(string:)) {
+                        RemoteAnimatedImage(url: avatarURL) {
+                            Circle().fill(SynaraColor.secondarySurface)
+                        }
+                        .frame(width: 32, height: 32)
+                        .clipShape(Circle())
+                        .accessibilityHidden(true)
+                    }
+                    VStack(alignment: .leading, spacing: 1) {
+                        if let authorName = video.authorName {
+                            Text(verbatim: authorName)
+                                .font(SynaraTypography.emphasis)
+                                .foregroundStyle(SynaraColor.primaryText)
+                                .lineLimit(1)
+                        }
+                        Text("Facebook")
+                            .font(SynaraTypography.messageMeta)
+                            .foregroundStyle(SynaraColor.secondaryText)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .accessibilityElement(children: .combine)
+            }
+
+            if video.text.isEmpty == false {
+                Text(verbatim: video.text)
+                    .font(SynaraTypography.messageBody)
+                    .foregroundStyle(SynaraColor.primaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
+
+            FacebookVideoPlayerView(
+                src: video.videoSrc,
+                poster: video.posterURL,
+                onPlaybackFailed: onPlaybackFailed
+            )
+            .aspectRatio(CGFloat(video.resolvedAspectRatio ?? 16.0 / 9.0), contentMode: .fit)
+            .frame(maxWidth: .infinity, maxHeight: 360)
+
+            if let validatedURL = FacebookVideoEmbed.normalizedURL(video.canonicalURL),
+               let source = URL(string: validatedURL)
+            {
+                Button {
+                    openURL(source)
+                } label: {
+                    Text("View on Facebook")
+                        .font(SynaraTypography.messageMeta)
+                        .foregroundStyle(SynaraColor.accentText)
+                        .frame(minHeight: SynaraHitTarget.minimum, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(Text("Opens the video in your browser"))
+                .accessibilityIdentifier("FacebookVideoSourceLink")
+            }
+        }
+        .padding(SynaraSpacing.medium)
+        .frame(maxWidth: 460, alignment: .leading)
+        .synaraCard(fill: SynaraColor.surface)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(
+            video.authorName.map { "Video by \($0) on Facebook" } ?? "Video on Facebook"
+        ))
+        .accessibilityIdentifier("FacebookVideoCard")
+    }
+}
+
+private struct FacebookVideoPlayerView: View {
+    let src: String
+    let poster: String?
+    var onPlaybackFailed: (() -> Void)? = nil
+    @State private var player: AVPlayer?
+    @State private var statusObservation: NSKeyValueObservation?
+    @State private var starting = false
+
+    var body: some View {
+        ZStack {
+            Color.black
+            if let player {
+                VideoPlayer(player: player)
+                    .accessibilityLabel(Text("Video from Facebook"))
+            } else {
+                Button {
+                    start()
+                } label: {
+                    ZStack {
+                        if let poster, let posterURL = URL(string: poster) {
+                            RemoteAnimatedImage(url: posterURL, contentMode: .scaleAspectFill) {
+                                Color.black
+                            }
+                        }
+                        Image(systemName: "play.circle.fill")
+                            .font(.system(size: 44, weight: .regular))
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(Color.white, Color.black.opacity(0.55))
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(starting)
+                .accessibilityLabel(Text("Play video from Facebook"))
+                .accessibilityAddTraits(.startsMediaSession)
+                .accessibilityIdentifier("FacebookPlayVideo")
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: SynaraRadius.card, style: .continuous))
+        .onChange(of: src) { _ in
+            teardown()
+        }
+        .onDisappear {
+            teardown()
+        }
+    }
+
+    private func teardown() {
+        statusObservation?.invalidate()
+        statusObservation = nil
+        player?.pause()
+        player?.replaceCurrentItem(with: nil)
+        player = nil
+        starting = false
+    }
+
+    private func start() {
+        guard starting == false, player == nil else {
+            return
+        }
+        guard let url = URL(string: src), FacebookVideoEmbed.isFbCDN(src) else {
+            return
+        }
+        starting = true
+        // No cookies travel with Facebook media requests.
+        let asset = AVURLAsset(url: url, options: [AVURLAssetHTTPCookiesKey: [HTTPCookie]()])
+        let item = AVPlayerItem(asset: asset)
+        let nextPlayer = AVPlayer(playerItem: item)
+        statusObservation = item.observe(\.status, options: [.new]) { observed, _ in
+            guard observed.status == .failed else { return }
+            DispatchQueue.main.async {
+                guard self.player === nextPlayer else { return }
+                self.teardown()
+                self.onPlaybackFailed?()
+            }
+        }
+        player = nextPlayer
+        starting = false
+        nextPlayer.play()
     }
 }
 

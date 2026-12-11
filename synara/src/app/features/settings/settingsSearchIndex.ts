@@ -491,6 +491,14 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
   {
     page: P.MediaPage,
     section: 'Links',
+    title: 'Show Facebook videos',
+    description:
+      'Play public Facebook videos and reels inline. Your device contacts Facebook, which can see your IP address.',
+    synonyms: ['facebook', 'reel', 'reels', 'fb.watch', 'video', 'embed'],
+  },
+  {
+    page: P.MediaPage,
+    section: 'Links',
     title: 'Shorten long links',
     description:
       'Show a long web address as its site and path. The link still opens the full address, shown when you point at it.',

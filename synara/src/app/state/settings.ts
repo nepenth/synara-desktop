@@ -108,6 +108,8 @@ export interface SharedSettings {
   inlineGifLinks: boolean;
   /** Show X posts, with their video, for x.com links; the reader's device contacts X. */
   xEmbeds: boolean;
+  /** Show public Facebook videos and reels inline; the reader's device contacts Facebook. */
+  facebookEmbeds: boolean;
   /**
    * Show a title and image card for a message's first link; this device
    * fetches the page itself, so the site sees its IP address. Defaults to
@@ -264,6 +266,7 @@ export const defaultSharedSettings: SharedSettings = {
   gifOnboardingDismissed: false,
   inlineGifLinks: true,
   xEmbeds: true,
+  facebookEmbeds: true,
   linkPreviews: DEFAULT_LINK_PREVIEWS_MODE,
   syncDrafts: true,
   shortenLinks: true,
@@ -352,11 +355,22 @@ const migratePreviewDefaults = (
   if (!stored) return settings;
   const storedVersion =
     typeof stored.previewDefaultsVersion === 'number' ? stored.previewDefaultsVersion : 0;
+  // Pre-existing snapshots that never recorded `facebookEmbeds` inherit the
+  // user's `xEmbeds` choice so users who turned social embeds off stay off.
+  const inheritedFacebookEmbeds =
+    typeof stored.facebookEmbeds === 'boolean' ? settings.facebookEmbeds : settings.xEmbeds;
   // Written by this version or a newer one (after a downgrade): its choices stand.
-  if (storedVersion >= PREVIEW_DEFAULTS_VERSION) return settings;
+  if (storedVersion >= PREVIEW_DEFAULTS_VERSION) {
+    return inheritedFacebookEmbeds === settings.facebookEmbeds
+      ? settings
+      : { ...settings, facebookEmbeds: inheritedFacebookEmbeds };
+  }
+  const migratedXEmbeds = storedVersion < 2 ? true : settings.xEmbeds;
   return {
     ...settings,
     ...(storedVersion < 2 ? { gifSearchEnabled: true, inlineGifLinks: true, xEmbeds: true } : {}),
+    facebookEmbeds:
+      typeof stored.facebookEmbeds === 'boolean' ? settings.facebookEmbeds : migratedXEmbeds,
     linkPreviews:
       storedVersion < 3
         ? DEFAULT_LINK_PREVIEWS_MODE

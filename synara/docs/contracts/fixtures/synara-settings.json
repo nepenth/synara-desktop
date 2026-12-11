@@ -64,6 +64,7 @@
       "gifOnboardingDismissed": true,
       "inlineGifLinks": false,
       "xEmbeds": true,
+      "facebookEmbeds": true,
       "linkPreviews": false,
       "syncDrafts": true,
       "shortenLinks": false,

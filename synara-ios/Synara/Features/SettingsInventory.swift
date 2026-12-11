@@ -331,6 +331,8 @@ enum SettingsInventory {
                     key: RichLinkSettings.linkPreviewsModeKey, was: "GIFs & Link Previews"),
                 Row(title: "Show X posts", identifier: "RichLinkXPostsToggle", key: RichLinkSettings.xEmbedsKey,
                     was: "GIFs & Link Previews"),
+                Row(title: "Show Facebook videos", identifier: "RichLinkFacebookVideosToggle",
+                    key: RichLinkSettings.facebookEmbedsKey, was: "GIFs & Link Previews"),
                 Row(title: "Shorten long links", identifier: "RichLinkShortenLinksToggle",
                     key: SynaraShortLinks.settingKey, was: "GIFs & Link Previews"),
             ]),

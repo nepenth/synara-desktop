@@ -19,6 +19,7 @@ enum LinkPreviewPolicy {
         var isAgentApproval = false
         var hasInlineGif = false
         var hasXPost = false
+        var hasFacebookVideo = false
     }
 
     /// Direct messages and invite-only rooms load previews automatically under
@@ -45,6 +46,7 @@ enum LinkPreviewPolicy {
               row.isAgentApproval == false,
               row.hasInlineGif == false,
               row.hasXPost == false,
+              row.hasFacebookVideo == false,
               let first = firstLink(body: body, html: row.html),
               isPreviewable(first)
         else {

@@ -8458,6 +8458,8 @@ private struct TimelineRow: View {
 
             if let xPostLink {
                 XPostEmbedView(url: xPostLink)
+            } else if let facebookVideoLink {
+                FacebookVideoEmbedView(url: facebookVideoLink)
             } else if let linkPreviewURL {
                 let mode = LinkPreviewMode.resolve(from: environment.settings)
                 LinkPreviewEmbedView(
@@ -8662,25 +8664,65 @@ private struct TimelineRow: View {
         return link
     }
 
-    /// The message's first link, when it is an X post (Settings › Media & links › Show X posts).
-    private var xPostLink: String? {
+    /// The message's first web link (formatted body first, matching desktop's
+    /// `firstTimelinePreviewUrl`), when a rich social embed is enabled and no
+    /// inline GIF already claimed the row.
+    private var firstRichEmbedLink: String? {
         let body: String
+        var html: String?
         switch item.kind {
         case let .text(text):
             body = text
-        case let .formattedText(text, _):
+        case let .formattedText(text, formatted):
             body = text
+            html = formatted
         default:
             return nil
         }
-        // Cheap test first: most messages hold no X link at all.
-        guard body.contains("x.com/") || body.contains("twitter.com/"),
-              inlineGif == nil,
-              environment.settings.bool(for: RichLinkSettings.xEmbedsKey)
+        guard inlineGif == nil else {
+            return nil
+        }
+        let xEnabled = environment.settings.bool(for: RichLinkSettings.xEmbedsKey)
+        let fbEnabled = environment.settings.bool(for: RichLinkSettings.facebookEmbedsKey)
+        guard xEnabled || fbEnabled else {
+            return nil
+        }
+        // Cheap test first: most messages hold no X or Facebook link at all.
+        let lowerBody = body.lowercased()
+        let lowerHTML = html?.lowercased() ?? ""
+        let mentionsSupportedHost =
+            (xEnabled && (lowerBody.contains("x.com/") || lowerBody.contains("twitter.com/")
+                || lowerHTML.contains("x.com/") || lowerHTML.contains("twitter.com/")))
+            || (fbEnabled && (lowerBody.contains("facebook.com/") || lowerBody.contains("fb.watch/")
+                || lowerHTML.contains("facebook.com/") || lowerHTML.contains("fb.watch/")))
+        guard mentionsSupportedHost else {
+            return nil
+        }
+        return LinkPreviewPolicy.firstLink(body: body, html: html)?.absoluteString
+    }
+
+    /// The message's first link, when it is an X post (Settings › Media & links › Show X posts).
+    private var xPostLink: String? {
+        guard environment.settings.bool(for: RichLinkSettings.xEmbedsKey),
+              let first = firstRichEmbedLink,
+              XPostEmbed.statusID(first) != nil
         else {
             return nil
         }
-        return XPostEmbed.firstStatusLink(in: body)
+        return first
+    }
+
+    /// The message's first link, when it is a Facebook video, reel, or share
+    /// link (Settings › Media & links › Show Facebook videos).
+    private var facebookVideoLink: String? {
+        guard environment.settings.bool(for: RichLinkSettings.facebookEmbedsKey),
+              xPostLink == nil,
+              let first = firstRichEmbedLink,
+              FacebookVideoEmbed.classify(first) != nil
+        else {
+            return nil
+        }
+        return first
     }
 
     /// The message's first link for a preview card (Settings → Link
@@ -8704,7 +8746,8 @@ private struct TimelineRow: View {
             isEnabled: LinkPreviewMode.resolve(from: environment.settings) != .never,
             isAgentApproval: item.isAgentApproval,
             hasInlineGif: inlineGif != nil,
-            hasXPost: xPostLink != nil
+            hasXPost: xPostLink != nil,
+            hasFacebookVideo: facebookVideoLink != nil
         ))
     }
 
@@ -8820,8 +8863,9 @@ private struct TimelineRow: View {
             hasApprovalPrompt: approvalPrompt != nil || item.agentQuestion != nil,
             hasInteractivePoll: item.poll != nil
         )
-            // An X card's play and "View on X" buttons must stay reachable.
+            // An X or Facebook card's play and source buttons must stay reachable.
             || xPostLink != nil
+            || facebookVideoLink != nil
     }
 
     /// The quick reactions as a row of emoji at the top of the menu (a

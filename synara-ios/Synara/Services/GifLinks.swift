@@ -133,6 +133,7 @@ enum RichLinkSettings {
     static let inlineGifLinksKey = "synara.settings.inlineGifLinks"
     static let gifSearchKey = "synara.settings.gifSearch"
     static let xEmbedsKey = "synara.settings.xEmbeds"
+    static let facebookEmbedsKey = "synara.settings.facebookEmbeds"
     /// Legacy boolean key preserved for migration from pre-3.7 installs.
     static let linkPreviewsKey = "synara.settings.linkPreviews"
     /// Desktop `linkPreviews` 3-way mode (`trusted`, `always`, `never`).
@@ -143,6 +144,7 @@ enum RichLinkSettings {
             inlineGifLinksKey: true,
             gifSearchKey: true,
             xEmbedsKey: true,
+            facebookEmbedsKey: true,
             linkPreviewsKey: true,
             DraftSyncSettings.syncDraftsKey: true,
             SynaraShortLinks.settingKey: true,

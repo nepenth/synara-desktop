@@ -387,6 +387,12 @@
           "markdownDescription": "Enables the desktop_enable_spellcheck command without any pre-configured scope."
         },
         {
+          "description": "Enables the desktop_facebook_video command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-desktop-facebook-video",
+          "markdownDescription": "Enables the desktop_facebook_video command without any pre-configured scope."
+        },
+        {
           "description": "Enables the desktop_get_integration_status command without any pre-configured scope.",
           "type": "string",
           "const": "allow-desktop-get-integration-status",
@@ -2161,6 +2167,12 @@
           "type": "string",
           "const": "deny-desktop-enable-spellcheck",
           "markdownDescription": "Denies the desktop_enable_spellcheck command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the desktop_facebook_video command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-desktop-facebook-video",
+          "markdownDescription": "Denies the desktop_facebook_video command without any pre-configured scope."
         },
         {
           "description": "Denies the desktop_get_integration_status command without any pre-configured scope.",

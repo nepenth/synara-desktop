@@ -305,6 +305,11 @@ export const SETTINGS_INVENTORY: InventoryPage[] = [
         rows: [
           { title: 'Link previews', stores: 'settings.linkPreviews' },
           { title: 'Show X posts', stores: 'settings.xEmbeds' },
+          {
+            title: 'Show Facebook videos',
+            stores: 'settings.facebookEmbeds',
+            was: 'Media & links › Links',
+          },
           { title: 'Shorten long links', stores: 'settings.shortenLinks' },
         ],
       },
