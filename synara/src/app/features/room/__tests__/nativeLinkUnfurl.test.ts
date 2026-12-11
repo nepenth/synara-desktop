@@ -78,24 +78,24 @@ test('timeline preview uses the first formatted or plain URL and skips attachmen
   // A mention's plain body spells the user ID out; its server name is no link.
   assert.equal(
     firstTimelinePreviewUrl(
-      'Why am I taking strays from @puck:matrix.whyland.com',
-      'Why am I taking strays from <a href="https://matrix.to/#/@puck:matrix.whyland.com">Puck</a>'
+      'Why am I taking strays from @alice:matrix.example.org',
+      'Why am I taking strays from <a href="https://matrix.to/#/@alice:matrix.example.org">Alice</a>'
     ),
     undefined
   );
   // Mentions and permalinks are matrix.to links Synara opens itself: never previewed.
-  assert.equal(isPreviewCandidateUrl('https://matrix.to/#/@puck:matrix.whyland.com'), false);
+  assert.equal(isPreviewCandidateUrl('https://matrix.to/#/@alice:matrix.example.org'), false);
   assert.equal(
     firstTimelinePreviewUrl(
-      'puck: hi',
-      '<a href="https://matrix.to/#/@puck:matrix.whyland.com">puck</a>: hi'
+      'alice: hi',
+      '<a href="https://matrix.to/#/@alice:matrix.example.org">alice</a>: hi'
     ),
     undefined
   );
   assert.equal(
     firstTimelinePreviewUrl(
-      'puck: see https://example.org/x',
-      '<a href="https://matrix.to/#/@puck:example.org">puck</a>: see <a href="https://example.org/x">x</a>'
+      'alice: see https://example.org/x',
+      '<a href="https://matrix.to/#/@alice:matrix.example.org">alice</a>: see <a href="https://example.org/x">x</a>'
     ),
     'https://example.org/x'
   );

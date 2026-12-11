@@ -183,11 +183,11 @@ final class LinkPreviewsTests: XCTestCase {
     }
 
     func testMentionsAndPermalinksAreNeverPreviewed() {
-        var mention = row("puck: hi")
-        mention.html = #"<a href="https://matrix.to/#/@puck:matrix.whyland.com">puck</a>: hi"#
+        var mention = row("alice: hi")
+        mention.html = #"<a href="https://matrix.to/#/@alice:matrix.example.org">alice</a>: hi"#
         XCTAssertNil(LinkPreviewPolicy.previewURL(for: mention))
         // A real link after the mention still gets its preview.
-        mention.html = #"<a href="https://matrix.to/#/@puck:example.org">puck</a>: see <a href="https://example.org/x">x</a>"#
+        mention.html = #"<a href="https://matrix.to/#/@alice:matrix.example.org">alice</a>: see <a href="https://example.org/x">x</a>"#
         XCTAssertEqual(LinkPreviewPolicy.previewURL(for: mention)?.absoluteString, "https://example.org/x")
         XCTAssertNil(LinkPreviewPolicy.previewURL(for: row("https://matrix.to/#/!room:example.org")))
     }
@@ -195,12 +195,12 @@ final class LinkPreviewsTests: XCTestCase {
     func testAMentionsUserIDInThePlainBodyIsNotPreviewed() {
         // The formatted body holds the mention; the plain body spells the
         // user ID out. Its server name got a card ("Synapse is running").
-        var mention = row("Why am I taking strays from @puck:matrix.whyland.com")
-        mention.html = #"Why am I taking strays from <a href="https://matrix.to/#/@puck:matrix.whyland.com">Puck</a>"#
+        var mention = row("Why am I taking strays from @alice:matrix.example.org")
+        mention.html = #"Why am I taking strays from <a href="https://matrix.to/#/@alice:matrix.example.org">Alice</a>"#
         XCTAssertNil(LinkPreviewPolicy.previewURL(for: mention))
-        XCTAssertNil(LinkPreviewPolicy.previewURL(for: row("ask @puck:matrix.whyland.com or #general:example.org")))
+        XCTAssertNil(LinkPreviewPolicy.previewURL(for: row("ask @alice:matrix.example.org or #general:example.org")))
         XCTAssertEqual(
-            LinkPreviewPolicy.previewURL(for: row("@puck:matrix.whyland.com see https://example.com/x"))?.absoluteString,
+            LinkPreviewPolicy.previewURL(for: row("@alice:matrix.example.org see https://example.com/x"))?.absoluteString,
             "https://example.com/x"
         )
     }
