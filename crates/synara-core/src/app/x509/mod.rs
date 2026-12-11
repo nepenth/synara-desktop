@@ -364,8 +364,8 @@ pub fn looks_like_pem(value: &str) -> bool {
 }
 
 fn looks_like_private_key(value: &str) -> bool {
-    (value.contains("-----BEGIN PRIVATE KEY-----") && value.contains("-----END PRIVATE KEY-----"))
-        || (value.contains("-----BEGIN RSA PRIVATE KEY-----")
+    (value.contains("-----BEGIN PRIVATE KEY-----") && value.contains("-----END PRIVATE KEY-----")) // gitleaks:allow
+        || (value.contains("-----BEGIN RSA PRIVATE KEY-----") // gitleaks:allow
             && value.contains("-----END RSA PRIVATE KEY-----"))
 }
 

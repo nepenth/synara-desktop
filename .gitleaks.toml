@@ -1,0 +1,43 @@
+title = "Synara Desktop Gitleaks Configuration"
+minVersion = "8.21.0"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Checked-in Matrix Rust SDK capability dossier JSON key (sections_present)"
+condition = "AND"
+regexTarget = "line"
+paths = [
+  '''^docs/matrix-rust-sdk/0\.18\.0-capability-dossier\.json$''',
+]
+regexes = [
+  '''"sections_present"\s*:\s*\[''',
+]
+
+[[allowlists]]
+description = "PEM private-key header substring guard in x509 detector (never suppresses real PEM blocks)"
+condition = "AND"
+regexTarget = "line"
+paths = [
+  '''^crates/synara-core/src/app/x509/mod\.rs$''',
+]
+regexes = [
+  '''value\.contains\("-----BEGIN (?:RSA )?PRIVATE KEY-----"\)''',
+]
+
+[[allowlists]]
+description = "Documented non-secret test fixtures and diagnostic error codes"
+condition = "AND"
+paths = [
+  '''^crates/synara-core/src/app/timeline/harness_tests\.rs$''',
+  '''^crates/synara-core/src/app/timeline/live/stream_view_tests\.rs$''',
+  '''^crates/synara-core/tests/p4_s37_timeline_sequencing\.rs$''',
+  '''^synara-ios/SynaraShared/SynaraNotificationPreviewSupport\.swift$''',
+]
+regexes = [
+  '''^p5\.1-attach-failed$''',
+  '''^DeHIg4gwhClxzFYcmNntPNF9YtsdZbmMy8\+3kzCMXHA$''',
+  '''^nse-secret-vault-unavailable$''',
+  '''^p4-s3-secret-vault-unavailable$''',
+]

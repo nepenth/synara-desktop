@@ -261,7 +261,7 @@ enum SynaraNotificationDiagnostics {
         case "p4-s3b-store-root-invalid": return .coreStoreUnavailable
         case "p4-s11-nse-payload-oversize": return .payloadComplexityExceeded
         case "nse-preview-request-cancelled": return .resolutionCancelled
-        case "nse-secret-vault-unavailable", "p4-s3-secret-vault-unavailable": return .coreStoreUnavailable
+        case "nse-secret-vault-unavailable", "p4-s3-secret-vault-unavailable": return .coreStoreUnavailable // gitleaks:allow
         case "p4-s11-nse-event-fetch-failed": return .coreFetchFailed
         case "p4-s11-nse-client-init-failed": return .coreClientInitFailed
         case "p4-s11-nse-network-timeout": return .coreNetworkTimeout
