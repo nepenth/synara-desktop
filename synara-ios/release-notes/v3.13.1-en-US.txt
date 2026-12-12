@@ -1,0 +1,6 @@
+Synara 3.13.1 fixes inline playback for Facebook reels/videos and X videos on iOS.
+
+What to test:
+- Tap Play on a Facebook reel or video card in a room and confirm it plays inline with audio (instead of showing a yellow/red error placeholder).
+- Test play/pause, scrubbing, mute/unmute, replay at end of clip, and the full-screen button (confirm playback stays intact when dismissing full screen).
+- Tap Play on a non-GIF X video card and confirm inline playback works and pauses any previously playing inline video.
