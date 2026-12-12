@@ -1,0 +1,24 @@
+{
+  "version": "3.13.1",
+  "headline": "Inline Facebook and X video playback fixed on iOS",
+  "items": [
+    {
+      "text": "Facebook reels, Facebook videos, and X videos now play inline inside iOS rooms instead of showing an error placeholder.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "text": "Inline iOS videos now include play, pause, replay, scrubbing, mute, and full-screen controls, pausing any other active video.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "text": "Desktop builds stay aligned with the 3.13.1 release alongside the iOS inline video playback fix.",
+      "platforms": [
+        "desktop"
+      ]
+    }
+  ]
+}

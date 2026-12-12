@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## [3.13.1] - 2026-12-12
+
+- Inline social video playback (iOS): replaced `AVKit.VideoPlayer` (`UIViewControllerRepresentable`, unsupported inside `UIHostingConfiguration` timeline cells where UIKit rendered a yellow/red error placeholder) in both `FacebookVideoPlayerView` and `XPostMediaView` with a shared `AVPlayerLayer`-backed `UIViewRepresentable` (`InlineVideoPlayerView`), complete with `InlineVideoPlayerController`, `InlineVideoPlaybackCoordinator` (single-active-video coordination), `.playback` / `.moviePlayback` audio session activation, play/pause/replay, timeline scrubbing, mute/unmute, native fullscreen `AVPlayerViewController` handoff, and unit/regression tests.
+
 ## [3.13.0] - 2026-12-11
 
 - Facebook video & reel embeds (desktop & iOS): added inline playable cards for public Facebook video, reel, and short share links (`facebook.com/share/v/…`, `facebook.com/share/r/…`, `fb.watch/…`, `facebook.com/reel/…`, `facebook.com/watch/?v=…`, `facebook.com/<owner>/videos/…`) using native `<video>` on desktop (`src-tauri/src/desktop_facebook_embed.rs`, `facebookEmbed.ts`) and cookie-free `AVPlayer` on iOS (`FacebookVideoEmbed.swift`, `RichLinkEmbeds.swift`), with allowlisted manual share redirects, `plugins/video.php` MP4 extraction (`PREVIEW_USER_AGENT`, no cookies/Referer), strict `https://*.fbcdn.net` pinning and CSP updates, bounded 200-entry TTL caches with one-shot expired-URL recovery, canonical click targets, unified HTML-first link selection on iOS, and a dedicated **Show Facebook videos** toggle under **Settings › Media & links › Links**.
