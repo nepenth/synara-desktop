@@ -1,3 +1,4 @@
+import AVFoundation
 import AVKit
 import SwiftUI
 import UIKit
@@ -385,81 +386,17 @@ private struct FacebookVideoPlayerView: View {
     let src: String
     let poster: String?
     var onPlaybackFailed: (() -> Void)? = nil
-    @State private var player: AVPlayer?
-    @State private var statusObservation: NSKeyValueObservation?
-    @State private var starting = false
 
     var body: some View {
-        ZStack {
-            Color.black
-            if let player {
-                VideoPlayer(player: player)
-                    .accessibilityLabel(Text("Video from Facebook"))
-            } else {
-                Button {
-                    start()
-                } label: {
-                    ZStack {
-                        if let poster, let posterURL = URL(string: poster) {
-                            RemoteAnimatedImage(url: posterURL, contentMode: .scaleAspectFill) {
-                                Color.black
-                            }
-                        }
-                        Image(systemName: "play.circle.fill")
-                            .font(.system(size: 44, weight: .regular))
-                            .symbolRenderingMode(.palette)
-                            .foregroundStyle(Color.white, Color.black.opacity(0.55))
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .disabled(starting)
-                .accessibilityLabel(Text("Play video from Facebook"))
-                .accessibilityAddTraits(.startsMediaSession)
-                .accessibilityIdentifier("FacebookPlayVideo")
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: SynaraRadius.card, style: .continuous))
-        .onChange(of: src) { _ in
-            teardown()
-        }
-        .onDisappear {
-            teardown()
-        }
-    }
-
-    private func teardown() {
-        statusObservation?.invalidate()
-        statusObservation = nil
-        player?.pause()
-        player?.replaceCurrentItem(with: nil)
-        player = nil
-        starting = false
-    }
-
-    private func start() {
-        guard starting == false, player == nil else {
-            return
-        }
-        guard let url = URL(string: src), FacebookVideoEmbed.isFbCDN(src) else {
-            return
-        }
-        starting = true
-        // No cookies travel with Facebook media requests.
-        let asset = AVURLAsset(url: url, options: [AVURLAssetHTTPCookiesKey: [HTTPCookie]()])
-        let item = AVPlayerItem(asset: asset)
-        let nextPlayer = AVPlayer(playerItem: item)
-        statusObservation = item.observe(\.status, options: [.new]) { observed, _ in
-            guard observed.status == .failed else { return }
-            DispatchQueue.main.async {
-                guard self.player === nextPlayer else { return }
-                self.teardown()
-                self.onPlaybackFailed?()
-            }
-        }
-        player = nextPlayer
-        starting = false
-        nextPlayer.play()
+        InlineVideoPlayerView(
+            src: src,
+            poster: poster,
+            playAccessibilityLabel: String(localized: "Play video from Facebook"),
+            videoAccessibilityLabel: String(localized: "Video from Facebook"),
+            playButtonIdentifier: "FacebookPlayVideo",
+            validateURL: { FacebookVideoEmbed.isFbCDN($0) },
+            onPlaybackFailed: onPlaybackFailed
+        )
     }
 }
 
@@ -468,7 +405,7 @@ private struct XPostMediaView: View {
     let media: XPostMedia
     let index: Int
     let count: Int
-    @State private var player: AVPlayer?
+    @State private var gifPlayer: AVQueuePlayer?
     @State private var looper: AVPlayerLooper?
 
     var body: some View {
@@ -483,32 +420,37 @@ private struct XPostMediaView: View {
                 .accessibilityLabel(Text(count > 1 ? "Photo \(index) of \(count)" : "Photo"))
                 .accessibilityAddTraits(.isImage)
             case let .video(src, poster, _, _):
-                playable(src: src, poster: poster, isGif: false)
+                InlineVideoPlayerView(
+                    src: src,
+                    poster: poster,
+                    playAccessibilityLabel: String(localized: "Play video from the post"),
+                    videoAccessibilityLabel: String(localized: "Video from the post"),
+                    playButtonIdentifier: "XPostPlayVideo",
+                    validateURL: { RemoteContentURL.safeHost($0) == XPostEmbed.videoHost }
+                )
             case let .gif(src, poster, _, _):
-                playable(src: src, poster: poster, isGif: true)
+                playableGif(src: src, poster: poster)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: SynaraRadius.card, style: .continuous))
+        .onChange(of: media) { _ in
+            teardownGif()
+        }
         .onDisappear {
-            player?.pause()
+            teardownGif()
         }
     }
 
     @ViewBuilder
-    private func playable(src: String, poster: String?, isGif: Bool) -> some View {
-        if let player {
-            if isGif {
-                LoopingVideoView(player: player)
-                    .accessibilityElement()
-                    .accessibilityLabel(Text("GIF from the post"))
-                    .accessibilityAddTraits(.startsMediaSession)
-            } else {
-                VideoPlayer(player: player)
-                    .accessibilityLabel(Text("Video from the post"))
-            }
+    private func playableGif(src: String, poster: String?) -> some View {
+        if let gifPlayer {
+            LoopingVideoView(player: gifPlayer)
+                .accessibilityElement()
+                .accessibilityLabel(Text("GIF from the post"))
+                .accessibilityAddTraits(.startsMediaSession)
         } else {
             Button {
-                start(src: src, isGif: isGif)
+                startGif(src: src)
             } label: {
                 ZStack {
                     if let poster, let posterURL = URL(string: poster) {
@@ -524,30 +466,630 @@ private struct XPostMediaView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text(isGif ? "Play GIF from the post" : "Play video from the post"))
+            .accessibilityLabel(Text("Play GIF from the post"))
             .accessibilityAddTraits(.startsMediaSession)
-            .accessibilityIdentifier(isGif ? "XPostPlayGif" : "XPostPlayVideo")
+            .accessibilityIdentifier("XPostPlayGif")
         }
     }
 
-    private func start(src: String, isGif: Bool) {
+    private func startGif(src: String) {
         guard let url = URL(string: src), RemoteContentURL.safeHost(src) == XPostEmbed.videoHost else {
             return
         }
         // No cookies travel with X media requests.
         let asset = AVURLAsset(url: url, options: [AVURLAssetHTTPCookiesKey: [HTTPCookie]()])
         let item = AVPlayerItem(asset: asset)
-        if isGif {
-            // X's GIFs are short MP4s: they loop silently, as a GIF would.
-            let queue = AVQueuePlayer()
-            queue.isMuted = true
-            looper = AVPlayerLooper(player: queue, templateItem: item)
-            player = queue
-            queue.play()
+        // X's GIFs are short MP4s: they loop silently, as a GIF would.
+        let queue = AVQueuePlayer()
+        queue.isMuted = true
+        looper = AVPlayerLooper(player: queue, templateItem: item)
+        gifPlayer = queue
+        queue.play()
+    }
+
+    private func teardownGif() {
+        gifPlayer?.pause()
+        looper?.disableLooping()
+        looper = nil
+        gifPlayer?.removeAllItems()
+        gifPlayer = nil
+    }
+}
+
+/// Formats playback timestamps (`M:SS` or `H:MM:SS`) for inline video controls.
+enum InlineVideoTimeFormatting {
+    static func format(_ seconds: Double) -> String {
+        guard seconds.isFinite, seconds >= 0 else {
+            return "0:00"
+        }
+        let totalSeconds = Int(seconds.rounded(.down))
+        let hours = totalSeconds / 3600
+        let minutes = (totalSeconds % 3600) / 60
+        let remainder = totalSeconds % 60
+        if hours > 0 {
+            return String(format: "%d:%02d:%02d", hours, minutes, remainder)
+        }
+        return String(format: "%d:%02d", minutes, remainder)
+    }
+}
+
+/// Ensures at most one inline timeline video plays at a time so tapping a new
+/// video pauses any previously active one without retaining it.
+@MainActor
+final class InlineVideoPlaybackCoordinator {
+    static let shared = InlineVideoPlaybackCoordinator()
+
+    private weak var activeController: InlineVideoPlayerController?
+
+    init() {}
+
+    var activeControllerID: ObjectIdentifier? {
+        activeController.map(ObjectIdentifier.init)
+    }
+
+    func activate(_ controller: InlineVideoPlayerController) {
+        if let current = activeController, current !== controller {
+            current.pauseFromCoordinator()
+        }
+        activeController = controller
+    }
+
+    func deactivate(_ controller: InlineVideoPlayerController) {
+        if activeController === controller {
+            activeController = nil
+        }
+    }
+}
+
+/// Manages `AVPlayer` lifecycle, KVO/time observers, audio session activation,
+/// and failure callbacks for inline timeline videos rendered via `AVPlayerLayer`
+/// (avoiding `AVKit.VideoPlayer`, which wraps `AVPlayerViewController` and is
+/// unsupported inside `UIHostingConfiguration` collection view cells).
+@MainActor
+final class InlineVideoPlayerController: ObservableObject {
+    @Published private(set) var player: AVPlayer?
+    @Published private(set) var isPlaying = false
+    @Published private(set) var isBuffering = false
+    @Published private(set) var isMuted = false
+    @Published private(set) var didFinish = false
+    @Published private(set) var currentTime: Double = 0
+    @Published private(set) var duration: Double = 0
+    @Published var isPresentingFullscreen = false
+
+    private let coordinator: InlineVideoPlaybackCoordinator
+    private let configureAudioSession: () -> Void
+    private var isScrubbing = false
+    private var itemStatusObservation: NSKeyValueObservation?
+    private var itemDurationObservation: NSKeyValueObservation?
+    private var timeControlObservation: NSKeyValueObservation?
+    private var endObserver: NSObjectProtocol?
+    private var timeObserver: Any?
+    private weak var timeObserverOwner: AVPlayer?
+
+    init(
+        coordinator: InlineVideoPlaybackCoordinator = .shared,
+        configureAudioSession: @escaping () -> Void = InlineVideoPlayerController.defaultConfigureAudioSession
+    ) {
+        self.coordinator = coordinator
+        self.configureAudioSession = configureAudioSession
+    }
+
+    deinit {
+        itemStatusObservation?.invalidate()
+        itemDurationObservation?.invalidate()
+        timeControlObservation?.invalidate()
+        if let endObserver {
+            NotificationCenter.default.removeObserver(endObserver)
+        }
+        if let timeObserver, let owner = timeObserverOwner {
+            owner.removeTimeObserver(timeObserver)
+        }
+    }
+
+    static func defaultConfigureAudioSession() {
+        #if os(iOS)
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .moviePlayback, options: [])
+        try? session.setActive(true, options: [])
+        #endif
+    }
+
+    func start(url: URL, onFailure: (() -> Void)? = nil) {
+        teardown(force: true)
+
+        // No cookies travel with third-party embedded media requests.
+        let asset = AVURLAsset(url: url, options: [AVURLAssetHTTPCookiesKey: [HTTPCookie]()])
+        let item = AVPlayerItem(asset: asset)
+        let nextPlayer = AVPlayer(playerItem: item)
+        nextPlayer.isMuted = isMuted
+        nextPlayer.actionAtItemEnd = .pause
+
+        itemStatusObservation = item.observe(\.status, options: [.new]) { [weak self, weak nextPlayer] observed, _ in
+            guard observed.status == .failed else { return }
+            Task { @MainActor [weak self, weak nextPlayer] in
+                guard let self, let nextPlayer, self.player === nextPlayer else { return }
+                self.teardown(force: true)
+                onFailure?()
+            }
+        }
+
+        itemDurationObservation = item.observe(\.duration, options: [.initial, .new]) { [weak self, weak nextPlayer] observed, _ in
+            let seconds = observed.duration.seconds
+            guard seconds.isFinite, seconds > 0 else { return }
+            Task { @MainActor [weak self, weak nextPlayer] in
+                guard let self, let nextPlayer, self.player === nextPlayer else { return }
+                self.duration = seconds
+            }
+        }
+
+        timeControlObservation = nextPlayer.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self, weak nextPlayer] observed, _ in
+            let status = observed.timeControlStatus
+            Task { @MainActor [weak self, weak nextPlayer] in
+                guard let self, let nextPlayer, self.player === nextPlayer else { return }
+                self.isPlaying = (status == .playing)
+                self.isBuffering = (status == .waitingToPlayAtSpecifiedRate)
+                if status == .playing {
+                    self.didFinish = false
+                }
+            }
+        }
+
+        endObserver = NotificationCenter.default.addObserver(
+            forName: .AVPlayerItemDidPlayToEndTime,
+            object: item,
+            queue: .main
+        ) { [weak self, weak nextPlayer] _ in
+            Task { @MainActor [weak self, weak nextPlayer] in
+                guard let self, let nextPlayer, self.player === nextPlayer else { return }
+                self.didFinish = true
+                self.isPlaying = false
+                self.isBuffering = false
+                if self.duration > 0 {
+                    self.currentTime = self.duration
+                }
+            }
+        }
+
+        let interval = CMTime(seconds: 0.25, preferredTimescale: 600)
+        timeObserverOwner = nextPlayer
+        timeObserver = nextPlayer.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self, weak nextPlayer] time in
+            let seconds = time.seconds
+            guard seconds.isFinite, seconds >= 0 else { return }
+            Task { @MainActor [weak self, weak nextPlayer] in
+                guard let self, let nextPlayer, self.player === nextPlayer, self.isScrubbing == false else {
+                    return
+                }
+                self.currentTime = seconds
+            }
+        }
+
+        player = nextPlayer
+        if isMuted == false {
+            configureAudioSession()
+        }
+        coordinator.activate(self)
+        nextPlayer.play()
+    }
+
+    func togglePlayPause() {
+        guard let player else { return }
+        if isPlaying {
+            player.pause()
+            isPlaying = false
         } else {
-            let player = AVPlayer(playerItem: item)
-            self.player = player
+            if didFinish {
+                didFinish = false
+                currentTime = 0
+                player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
+            }
+            if isMuted == false {
+                configureAudioSession()
+            }
+            coordinator.activate(self)
             player.play()
+            isPlaying = true
+        }
+    }
+
+    func toggleMute() {
+        isMuted.toggle()
+        player?.isMuted = isMuted
+        if isMuted == false, isPlaying {
+            configureAudioSession()
+        }
+    }
+
+    func beginScrubbing() {
+        isScrubbing = true
+    }
+
+    func scrub(to seconds: Double) {
+        let clamped = max(0, duration > 0 ? min(seconds, duration) : seconds)
+        currentTime = clamped
+    }
+
+    func endScrubbing(at seconds: Double) {
+        let clamped = max(0, duration > 0 ? min(seconds, duration) : seconds)
+        currentTime = clamped
+        if duration > 0, clamped < duration - 0.1 {
+            didFinish = false
+        }
+        let target = CMTime(seconds: clamped, preferredTimescale: 600)
+        player?.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.isScrubbing = false
+            }
+        }
+        if player == nil {
+            isScrubbing = false
+        }
+    }
+
+    func pauseFromCoordinator() {
+        player?.pause()
+        isPlaying = false
+        isBuffering = false
+    }
+
+    func teardown(force: Bool = false) {
+        if force == false, isPresentingFullscreen {
+            return
+        }
+        itemStatusObservation?.invalidate()
+        itemStatusObservation = nil
+        itemDurationObservation?.invalidate()
+        itemDurationObservation = nil
+        timeControlObservation?.invalidate()
+        timeControlObservation = nil
+        if let endObserver {
+            NotificationCenter.default.removeObserver(endObserver)
+            self.endObserver = nil
+        }
+        if let timeObserver, let owner = timeObserverOwner {
+            owner.removeTimeObserver(timeObserver)
+            self.timeObserver = nil
+            self.timeObserverOwner = nil
+        }
+        player?.pause()
+        player?.replaceCurrentItem(with: nil)
+        player = nil
+        coordinator.deactivate(self)
+        isPlaying = false
+        isBuffering = false
+        didFinish = false
+        isScrubbing = false
+        currentTime = 0
+        duration = 0
+        isPresentingFullscreen = false
+    }
+}
+
+/// Holds a weak reference to the live `UIView` hosting `AVPlayerLayer` so
+/// fullscreen playback presents from the exact `UIWindow` containing this cell.
+private final class PlayerHostViewBox {
+    weak var view: UIView?
+}
+
+/// `AVPlayerViewController` subclass that notifies when dismissed by any gesture
+/// or button so the inline controller can resume lifecycle ownership.
+private final class FullscreenPlayerViewController: AVPlayerViewController {
+    var onDismiss: (() -> Void)?
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        if isBeingDismissed || presentingViewController == nil {
+            let callback = onDismiss
+            onDismiss = nil
+            callback?()
+        }
+    }
+}
+
+/// Shared inline video player for timeline rich-link cards (Facebook videos/reels
+/// and X videos). Uses `AVPlayerLayer` inside `UIViewRepresentable` so it renders
+/// cleanly inside `UIHostingConfiguration` cells, with lightweight playback
+/// controls and native fullscreen handoff to `AVPlayerViewController`.
+private struct InlineVideoPlayerView: View {
+    let src: String
+    let poster: String?
+    let playAccessibilityLabel: String
+    let videoAccessibilityLabel: String
+    let playButtonIdentifier: String
+    let validateURL: (String) -> Bool
+    var onPlaybackFailed: (() -> Void)? = nil
+
+    @StateObject private var controller = InlineVideoPlayerController()
+    @State private var showControls = true
+    @State private var hideControlsTask: Task<Void, Never>?
+    @State private var hostViewBox = PlayerHostViewBox()
+
+    private var controlsVisible: Bool {
+        showControls || controller.isPlaying == false || controller.didFinish
+    }
+
+    var body: some View {
+        ZStack {
+            Color.black
+            if let player = controller.player {
+                InlineVideoPlayerLayerView(player: player, hostViewBox: hostViewBox)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        toggleControlsVisibility()
+                    }
+                    .accessibilityLabel(Text(verbatim: videoAccessibilityLabel))
+
+                if controller.isBuffering {
+                    ProgressView()
+                        .tint(.white)
+                        .padding(10)
+                        .background(Color.black.opacity(0.45), in: Circle())
+                        .allowsHitTesting(false)
+                }
+
+                if controlsVisible {
+                    controlsOverlay(player: player)
+                        .transition(.opacity)
+                }
+            } else {
+                Button {
+                    startPlayback()
+                } label: {
+                    ZStack {
+                        if let poster, let posterURL = URL(string: poster) {
+                            RemoteAnimatedImage(url: posterURL, contentMode: .scaleAspectFill) {
+                                Color.black
+                            }
+                        }
+                        Image(systemName: "play.circle.fill")
+                            .font(.system(size: 44, weight: .regular))
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(Color.white, Color.black.opacity(0.55))
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: playAccessibilityLabel))
+                .accessibilityAddTraits(.startsMediaSession)
+                .accessibilityIdentifier(playButtonIdentifier)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: SynaraRadius.card, style: .continuous))
+        .onChange(of: src) { _ in
+            cancelAutoHide()
+            controller.teardown(force: true)
+        }
+        .onChange(of: controller.isPlaying) { playing in
+            if playing {
+                scheduleAutoHide()
+            } else {
+                cancelAutoHide()
+                showControls = true
+            }
+        }
+        .onDisappear {
+            cancelAutoHide()
+            controller.teardown()
+        }
+    }
+
+    private func controlsOverlay(player: AVPlayer) -> some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            VStack(spacing: 4) {
+                if controller.duration > 0 {
+                    Slider(
+                        value: Binding(
+                            get: { min(controller.currentTime, controller.duration) },
+                            set: { controller.scrub(to: $0) }
+                        ),
+                        in: 0 ... controller.duration,
+                        onEditingChanged: { editing in
+                            if editing {
+                                cancelAutoHide()
+                                controller.beginScrubbing()
+                            } else {
+                                controller.endScrubbing(at: controller.currentTime)
+                                if controller.isPlaying {
+                                    scheduleAutoHide()
+                                }
+                            }
+                        }
+                    )
+                    .tint(.white)
+                    .accessibilityLabel(Text("Video timeline"))
+                }
+
+                HStack(spacing: SynaraSpacing.xSmall) {
+                    Button {
+                        controller.togglePlayPause()
+                        if controller.isPlaying {
+                            scheduleAutoHide()
+                        }
+                    } label: {
+                        Image(systemName: playPauseSymbolName)
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Color.white)
+                            .frame(minWidth: SynaraHitTarget.minimum, minHeight: SynaraHitTarget.minimum)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(verbatim: playPauseAccessibilityLabel))
+
+                    if controller.duration > 0 {
+                        Text(
+                            verbatim: "\(InlineVideoTimeFormatting.format(controller.currentTime)) / \(InlineVideoTimeFormatting.format(controller.duration))"
+                        )
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(Color.white.opacity(0.9))
+                        .lineLimit(1)
+                    }
+
+                    Spacer(minLength: 0)
+
+                    Button {
+                        controller.toggleMute()
+                        if controller.isPlaying {
+                            scheduleAutoHide()
+                        }
+                    } label: {
+                        Image(systemName: controller.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Color.white)
+                            .frame(minWidth: SynaraHitTarget.minimum, minHeight: SynaraHitTarget.minimum)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(controller.isMuted ? "Unmute video" : "Mute video"))
+
+                    Button {
+                        presentFullscreen(player: player)
+                    } label: {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Color.white)
+                            .frame(minWidth: SynaraHitTarget.minimum, minHeight: SynaraHitTarget.minimum)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Enter full screen"))
+                }
+            }
+            .padding(.horizontal, SynaraSpacing.small)
+            .padding(.top, SynaraSpacing.small)
+            .padding(.bottom, 6)
+            .background(
+                LinearGradient(
+                    colors: [Color.clear, Color.black.opacity(0.72)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
+        }
+    }
+
+    private var playPauseSymbolName: String {
+        if controller.didFinish {
+            return "arrow.counterclockwise"
+        }
+        return controller.isPlaying ? "pause.fill" : "play.fill"
+    }
+
+    private var playPauseAccessibilityLabel: String {
+        if controller.didFinish {
+            return String(localized: "Replay video")
+        }
+        return controller.isPlaying
+            ? String(localized: "Pause video")
+            : String(localized: "Play video")
+    }
+
+    private func startPlayback() {
+        guard let url = URL(string: src), validateURL(src) else {
+            return
+        }
+        showControls = true
+        controller.start(url: url, onFailure: onPlaybackFailed)
+        scheduleAutoHide()
+    }
+
+    private func toggleControlsVisibility() {
+        if showControls {
+            cancelAutoHide()
+            withAnimation(.easeOut(duration: 0.18)) {
+                showControls = false
+            }
+        } else {
+            withAnimation(.easeIn(duration: 0.15)) {
+                showControls = true
+            }
+            if controller.isPlaying {
+                scheduleAutoHide()
+            }
+        }
+    }
+
+    private func scheduleAutoHide() {
+        cancelAutoHide()
+        hideControlsTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 3_500_000_000)
+            guard Task.isCancelled == false, controller.isPlaying, controller.didFinish == false else {
+                return
+            }
+            withAnimation(.easeOut(duration: 0.2)) {
+                showControls = false
+            }
+        }
+    }
+
+    private func cancelAutoHide() {
+        hideControlsTask?.cancel()
+        hideControlsTask = nil
+    }
+
+    private func presentFullscreen(player: AVPlayer) {
+        guard let presenter = Self.topViewController(from: hostViewBox.view) else {
+            return
+        }
+        cancelAutoHide()
+        let activeController = controller
+        activeController.isPresentingFullscreen = true
+        let playerVC = FullscreenPlayerViewController()
+        playerVC.player = player
+        playerVC.allowsPictureInPicturePlayback = true
+        playerVC.onDismiss = { [weak activeController] in
+            Task { @MainActor in
+                activeController?.isPresentingFullscreen = false
+            }
+        }
+        presenter.present(playerVC, animated: true)
+    }
+
+    private static func topViewController(from view: UIView?) -> UIViewController? {
+        let root: UIViewController?
+        if let windowRoot = view?.window?.rootViewController {
+            root = windowRoot
+        } else {
+            let activeScene = UIApplication.shared.connectedScenes
+                .compactMap { $0 as? UIWindowScene }
+                .first { $0.activationState == .foregroundActive }
+            root = activeScene?.windows.first(where: \.isKeyWindow)?.rootViewController
+                ?? activeScene?.windows.first?.rootViewController
+        }
+        var current = root
+        while let presented = current?.presentedViewController {
+            current = presented
+        }
+        return current
+    }
+}
+
+/// `UIViewRepresentable` backed directly by `AVPlayerLayer`, safe inside
+/// `UIHostingConfiguration` cells where `UIViewControllerRepresentable` is
+/// disallowed by UIKit.
+private struct InlineVideoPlayerLayerView: UIViewRepresentable {
+    let player: AVPlayer
+    let hostViewBox: PlayerHostViewBox
+
+    final class PlayerView: UIView {
+        override static var layerClass: AnyClass { AVPlayerLayer.self }
+        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+    }
+
+    func makeUIView(context: Context) -> PlayerView {
+        let view = PlayerView()
+        view.backgroundColor = .black
+        view.playerLayer.videoGravity = .resizeAspect
+        view.playerLayer.player = player
+        hostViewBox.view = view
+        return view
+    }
+
+    func updateUIView(_ view: PlayerView, context: Context) {
+        if view.playerLayer.player !== player {
+            view.playerLayer.player = player
+        }
+        if hostViewBox.view !== view {
+            hostViewBox.view = view
         }
     }
 }

@@ -1,3 +1,4 @@
+import AVFoundation
 import XCTest
 @testable import Synara
 
@@ -205,5 +206,99 @@ final class FacebookVideoEmbedTests: XCTestCase {
         XCTAssertEqual(cached?.videoSrc, "https://video.xx.fbcdn.net/v1.mp4")
         XCTAssertEqual(refreshed?.videoSrc, "https://video.xx.fbcdn.net/v2.mp4")
         XCTAssertEqual(afterRefresh?.videoSrc, "https://video.xx.fbcdn.net/v2.mp4")
+    }
+
+    func testInlineVideoTimeFormattingHandlesEdgeCasesAndHours() {
+        XCTAssertEqual(InlineVideoTimeFormatting.format(-5), "0:00")
+        XCTAssertEqual(InlineVideoTimeFormatting.format(.nan), "0:00")
+        XCTAssertEqual(InlineVideoTimeFormatting.format(.infinity), "0:00")
+        XCTAssertEqual(InlineVideoTimeFormatting.format(0), "0:00")
+        XCTAssertEqual(InlineVideoTimeFormatting.format(9.9), "0:09")
+        XCTAssertEqual(InlineVideoTimeFormatting.format(65), "1:05")
+        XCTAssertEqual(InlineVideoTimeFormatting.format(3661), "1:01:01")
+    }
+
+    @MainActor
+    func testInlineVideoCoordinatorPausesPreviousPlayerAndTracksLifecycle() throws {
+        let coordinator = InlineVideoPlaybackCoordinator()
+        var audioSessionActivations = 0
+        let first = InlineVideoPlayerController(
+            coordinator: coordinator,
+            configureAudioSession: { audioSessionActivations += 1 }
+        )
+        let second = InlineVideoPlayerController(
+            coordinator: coordinator,
+            configureAudioSession: { audioSessionActivations += 1 }
+        )
+        let urlA = try XCTUnwrap(URL(string: "https://video-lga3-2.xx.fbcdn.net/o1/v/a.mp4"))
+        let urlB = try XCTUnwrap(URL(string: "https://video-lga3-2.xx.fbcdn.net/o1/v/b.mp4"))
+
+        first.start(url: urlA)
+        XCTAssertNotNil(first.player)
+        XCTAssertEqual(coordinator.activeControllerID, ObjectIdentifier(first))
+        XCTAssertEqual(audioSessionActivations, 1)
+
+        // Starting a second inline video pauses the first and takes ownership.
+        second.start(url: urlB)
+        XCTAssertEqual(coordinator.activeControllerID, ObjectIdentifier(second))
+        XCTAssertFalse(first.isPlaying)
+        XCTAssertEqual(audioSessionActivations, 2)
+
+        // Deactivating the first does not clear the second's active ownership.
+        first.teardown(force: true)
+        XCTAssertNil(first.player)
+        XCTAssertEqual(coordinator.activeControllerID, ObjectIdentifier(second))
+
+        // Fullscreen presentation protects the active player from transient cell teardown.
+        second.isPresentingFullscreen = true
+        second.teardown()
+        XCTAssertNotNil(second.player)
+        XCTAssertEqual(coordinator.activeControllerID, ObjectIdentifier(second))
+
+        // Forced teardown always releases the player and clears coordinator state.
+        second.teardown(force: true)
+        XCTAssertNil(second.player)
+        XCTAssertNil(coordinator.activeControllerID)
+    }
+
+    @MainActor
+    func testInlineVideoControllerMuteAndScrubClamping() throws {
+        let coordinator = InlineVideoPlaybackCoordinator()
+        let controller = InlineVideoPlayerController(
+            coordinator: coordinator,
+            configureAudioSession: {}
+        )
+        let url = try XCTUnwrap(URL(string: "https://video-lga3-2.xx.fbcdn.net/o1/v/a.mp4"))
+        controller.start(url: url)
+
+        XCTAssertFalse(controller.isMuted)
+        controller.toggleMute()
+        XCTAssertTrue(controller.isMuted)
+        XCTAssertEqual(controller.player?.isMuted, true)
+
+        controller.beginScrubbing()
+        controller.scrub(to: -10)
+        XCTAssertEqual(controller.currentTime, 0)
+        controller.endScrubbing(at: 12)
+        XCTAssertEqual(controller.currentTime, 12)
+
+        controller.teardown(force: true)
+    }
+
+    func testRichLinkEmbedsAvoidsUIViewControllerRepresentableVideoPlayerInTimelineCells() throws {
+        // Timeline rows are hosted in UIHostingConfiguration cells, where
+        // SwiftUI's AVKit.VideoPlayer (a UIViewControllerRepresentable) renders
+        // an invalid-view yellow/red placeholder on iOS. Inline embeds must use
+        // AVPlayerLayer via UIViewRepresentable instead.
+        let fileURL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Synara/Features/RichLinkEmbeds.swift")
+        let source = try String(contentsOf: fileURL, encoding: .utf8)
+        XCTAssertFalse(
+            source.contains("VideoPlayer("),
+            "RichLinkEmbeds.swift must not embed AVKit.VideoPlayer directly inside UIHostingConfiguration timeline cells"
+        )
+        XCTAssertTrue(source.contains("AVPlayerLayer.self"))
     }
 }
