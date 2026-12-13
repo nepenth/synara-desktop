@@ -491,6 +491,7 @@ open class SharedCore: SharedCoreProtocol, @unchecked Sendable
   open func roomPowerLevelsSnapshot(roomId: String) async throws -> RoomPowerLevelsSnapshotDto
   open func roomSetFavorite(roomId: String, favorite: Bool) async throws -> RoomMembershipWriteDto
   open func roomSetJoinRule(roomId: String, joinRule: String, allowRoomIds: [String]?) async throws -> RoomJoinRuleWriteDto
+  open func roomSetLowPriority(roomId: String, lowPriority: Bool) async throws -> RoomMembershipWriteDto
   open func roomSetPowerLevel(roomId: String, userId: String, powerLevel: Int64) async throws -> RoomPowerLevelWriteDto
   open func roomSetPowerLevelTags(roomId: String, contentJson: String) async throws -> RoomPowerLevelWriteDto
   open func roomSetPowerLevels(roomId: String, contentJson: String) async throws -> RoomPowerLevelWriteDto
@@ -1366,6 +1367,7 @@ public protocol SharedCoreProtocol: AnyObject, Sendable
   func roomPowerLevelsSnapshot(roomId: String) async throws -> RoomPowerLevelsSnapshotDto
   func roomSetFavorite(roomId: String, favorite: Bool) async throws -> RoomMembershipWriteDto
   func roomSetJoinRule(roomId: String, joinRule: String, allowRoomIds: [String]?) async throws -> RoomJoinRuleWriteDto
+  func roomSetLowPriority(roomId: String, lowPriority: Bool) async throws -> RoomMembershipWriteDto
   func roomSetPowerLevel(roomId: String, userId: String, powerLevel: Int64) async throws -> RoomPowerLevelWriteDto
   func roomSetPowerLevelTags(roomId: String, contentJson: String) async throws -> RoomPowerLevelWriteDto
   func roomSetPowerLevels(roomId: String, contentJson: String) async throws -> RoomPowerLevelWriteDto

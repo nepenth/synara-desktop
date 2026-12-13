@@ -31,4 +31,12 @@ enum SharedCoreRoomLeaveJoin {
     ) async throws -> RoomMembershipWriteDto {
         try await core.roomSetFavorite(roomId: roomId, favorite: favorite)
     }
+
+    static func roomSetLowPriority(
+        core: SharedCore,
+        roomId: String,
+        lowPriority: Bool
+    ) async throws -> RoomMembershipWriteDto {
+        try await core.roomSetLowPriority(roomId: roomId, lowPriority: lowPriority)
+    }
 }

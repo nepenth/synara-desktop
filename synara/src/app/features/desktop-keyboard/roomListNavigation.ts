@@ -9,6 +9,8 @@ import { useEffect } from 'react';
  */
 
 export type RoomListNavSection = {
+  /** Optional section key so duplicated rooms across lens + directory stay distinguishable. */
+  sectionKey?: string;
   /** Rows in display order; `undefined` for a row that is not a room (a section header). */
   rows: readonly (string | undefined)[];
   /** Route of a room in this section. */
@@ -25,6 +27,7 @@ export type RoomListNavSource = {
 
 export type RoomListNavTarget = {
   roomId: string;
+  sectionKey?: string;
   path: string;
   section: RoomListNavSection;
   /** Row index within `section.rows`. */
@@ -37,7 +40,17 @@ export type RoomListNavDirection = 'previous' | 'next';
 export const roomListNavTargets = (source: RoomListNavSource): RoomListNavTarget[] =>
   source.sections.flatMap((section) =>
     section.rows.flatMap((roomId, index) =>
-      roomId === undefined ? [] : [{ roomId, path: section.pathFor(roomId), section, index }]
+      roomId === undefined
+        ? []
+        : [
+            {
+              roomId,
+              sectionKey: section.sectionKey,
+              path: section.pathFor(roomId),
+              section,
+              index,
+            },
+          ]
     )
   );
 

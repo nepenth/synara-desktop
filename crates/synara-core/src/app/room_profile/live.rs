@@ -541,6 +541,26 @@ impl NativeRoomJoinRuleOwner {
             .map_err(|_| "v-rooms-room-favorite-failed")
     }
 
+    /// Persist `m.lowpriority` via the SDK tag write (`m.tag` account data).
+    pub async fn set_low_priority(
+        &self,
+        room_id: &str,
+        low_priority: bool,
+    ) -> Result<(), &'static str> {
+        if self.retired.load(Ordering::Acquire) {
+            return Err("v-send.r-room-profile-join-rule-requires-session");
+        }
+        let room_id = parse_room_favorite_id(room_id)
+            .map_err(|_| "v-rooms-room-low-priority-invalid-room")?;
+        let room = self
+            .client
+            .get_room(&room_id)
+            .ok_or("v-rooms-room-low-priority-room-not-found")?;
+        room.set_is_low_priority(low_priority, None)
+            .await
+            .map_err(|_| "v-rooms-room-low-priority-failed")
+    }
+
     pub async fn join(
         &self,
         room_id_or_alias: &str,

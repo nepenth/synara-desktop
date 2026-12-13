@@ -1,12 +1,13 @@
 //! Room folders in the room list: the section rule, `folder_id` on rows,
 //! and the per-folder presentation (order and unread rollup).
 //!
-//! Section rule, for every client: a joined favorite shows in Favorites; a
-//! joined room that is neither a DM nor a space and is filed shows in its
-//! folder; everything else goes where the client puts it today (Rooms, a
-//! space group, low priority, DMs). A favorite keeps its folder membership,
-//! so unfavoriting returns it to the folder. A filed low-priority room stays
-//! in its folder and sorts last there. See `docs/design/room-folders.md`.
+//! Section rule, for every client: a joined room that is neither a DM nor a
+//! space and is filed shows in its folder; everything else goes where the
+//! client puts it today (Rooms, a space group, low priority, DMs). Pinned
+//! (`m.favourite`) rooms stay in their folder or default section and also
+//! surface in the non-destructive Pinned / Recent & Pinned top lens. A filed
+//! low-priority room stays in its folder and sorts last there. See
+//! `docs/design/room-folders.md`.
 
 use std::collections::HashMap;
 
@@ -47,12 +48,11 @@ pub fn is_room_folder_eligible(is_joined: bool, is_direct: bool, is_space: bool)
     is_joined && !is_direct && !is_space
 }
 
-/// The section rule. Favorites win over folders.
+/// The directory section rule. Pinned (`m.favourite`) rooms stay in their
+/// folder or default section here and also surface in the top Pinned / Recent
+/// & Pinned lens without being removed from their directory location.
 #[cfg_attr(feature = "full-uniffi", uniffi::export)]
 pub fn room_section_placement(input: RoomSectionInput) -> RoomSectionPlacement {
-    if input.is_joined && input.is_favorite {
-        return RoomSectionPlacement::Favorites;
-    }
     match input.folder_id {
         Some(folder_id)
             if is_room_folder_eligible(input.is_joined, input.is_direct, input.is_space) =>
@@ -80,7 +80,7 @@ pub fn room_section_placement_for(room: &RoomSummary) -> RoomSectionPlacement {
 
 /// Set `folder_id` on every row from `folders`. Only rooms that can be
 /// filed get one, so a DM, a space or an invite never carries a folder.
-/// Favorites keep theirs (membership survives; the section rule hides it).
+/// Pinned rooms keep theirs and remain in their folder alongside the top lens.
 pub fn apply_room_folders(rooms: &mut [RoomSummary], folders: &RoomFoldersDocument) {
     let assignments = folders.assignments();
     for room in rooms {
@@ -102,8 +102,8 @@ pub fn apply_room_folders(rooms: &mut [RoomSummary], folders: &RoomFoldersDocume
 pub struct RoomFolderPresentation {
     pub id: String,
     pub name: String,
-    /// Rooms that show in this folder (listed, joined, not DMs or spaces,
-    /// favorites excluded), in filing order.
+    /// Rooms that show in this folder (listed, joined, not DMs or spaces;
+    /// pinned rooms stay in their folder), in filing order.
     pub room_ids: Vec<String>,
     /// `room_ids` newest activity first, low priority last.
     pub recent_order: Vec<String>,
@@ -225,17 +225,19 @@ mod tests {
     }
 
     #[test]
-    fn section_rule_puts_favorites_first_then_folders() {
-        use RoomSectionPlacement::{Default, Favorites};
+    fn section_rule_keeps_pinned_rooms_in_their_folder_or_default_section() {
+        use RoomSectionPlacement::Default;
         let cases = [
-            (input(true, false, false, true, Some("f")), Favorites),
+            // Pinned rooms stay in their folder (non-destructive lens).
+            (input(true, false, false, true, Some("f")), folder("f")),
             (input(true, false, false, false, Some("f")), folder("f")),
             (input(true, false, false, false, None), Default),
-            // DMs and spaces cannot be filed; a favorite DM is a favorite.
+            (input(true, false, false, true, None), Default),
+            // DMs and spaces cannot be filed; pinned DMs stay in Default (Direct messages).
             (input(true, true, false, false, Some("f")), Default),
-            (input(true, true, false, true, Some("f")), Favorites),
+            (input(true, true, false, true, Some("f")), Default),
             (input(true, false, true, false, Some("f")), Default),
-            // Invites never show in a folder or in Favorites.
+            // Invites never show in a folder.
             (input(false, false, false, true, Some("f")), Default),
             (input(false, false, false, false, Some("f")), Default),
         ];
@@ -320,34 +322,40 @@ mod tests {
         assert_eq!(by_id["!invite:x"], None);
         assert_eq!(by_id["!plain:x"], None);
         let fav = rooms.iter().find(|room| room.room_id == "!fav:x").unwrap();
-        assert_eq!(
-            room_section_placement_for(fav),
-            RoomSectionPlacement::Favorites
-        );
+        assert_eq!(room_section_placement_for(fav), folder("work"));
         let a = rooms.iter().find(|room| room.room_id == "!a:x").unwrap();
         assert_eq!(room_section_placement_for(a), folder("work"));
-        // Unfavoriting returns the room to its folder.
-        let mut unfavorited = fav.clone();
-        unfavorited.is_favorite = false;
-        assert_eq!(room_section_placement_for(&unfavorited), folder("work"));
+        // Unpinning keeps the room in its folder.
+        let mut unpinned = fav.clone();
+        unpinned.is_favorite = false;
+        assert_eq!(room_section_placement_for(&unpinned), folder("work"));
     }
 
     #[test]
-    fn folder_presentation_orders_rooms_and_rolls_up_unread_without_favorites() {
+    fn folder_presentation_orders_rooms_and_rolls_up_unread_including_pinned() {
         let document = folders();
         let presentation = room_folders_presentation(&rows(), &document.snapshot(1).folders);
         let ids: Vec<_> = presentation.iter().map(|f| f.id.as_str()).collect();
         assert_eq!(ids, ["work", "empty", "space"]);
         let work = &presentation[0];
         assert_eq!(work.name, "Work");
-        // Filing order; favorite, DM and unlisted rooms are not shown.
-        assert_eq!(work.room_ids, ["!c:x", "!a:x", "!quiet:x", "!muted:x"]);
-        // Low priority last in both orders.
-        assert_eq!(work.recent_order, ["!c:x", "!a:x", "!muted:x", "!quiet:x"]);
-        assert_eq!(work.name_order, ["!a:x", "!c:x", "!muted:x", "!quiet:x"]);
-        // Favorite (5/5) and muted (9/9) rooms do not count; marked unread counts one.
-        assert_eq!((work.unread_highlight, work.unread_total), (1, 3));
-        assert_eq!(work.unread_room_ids, ["!a:x", "!quiet:x"]);
+        // Filing order; DM and unlisted rooms are not shown; pinned room stays in its folder.
+        assert_eq!(
+            work.room_ids,
+            ["!c:x", "!a:x", "!fav:x", "!quiet:x", "!muted:x"]
+        );
+        // Low priority last in both orders (rooms without timestamp sort by name before low priority).
+        assert_eq!(
+            work.recent_order,
+            ["!c:x", "!a:x", "!fav:x", "!muted:x", "!quiet:x"]
+        );
+        assert_eq!(
+            work.name_order,
+            ["!a:x", "!c:x", "!fav:x", "!muted:x", "!quiet:x"]
+        );
+        // Pinned (5/5) + alpha (2/1) + marked-unread quiet (1/0); muted (9/9) does not count.
+        assert_eq!((work.unread_highlight, work.unread_total), (6, 8));
+        assert_eq!(work.unread_room_ids, ["!a:x", "!fav:x", "!quiet:x"]);
         assert!(presentation[1].room_ids.is_empty());
         assert!(presentation[2].room_ids.is_empty());
         assert_eq!(presentation[2].unread_total, 0);

@@ -29,6 +29,7 @@ const roomSnapshot = (
       hasActiveCall: false,
       activeCallParticipantCount: 0,
       isFavorite: false,
+      isLowPriority: false,
       isEncrypted: false,
       encryptionStatus: 'not_encrypted',
       unreadCount: 0,

@@ -79,6 +79,21 @@ pub async fn matrix_room_set_favorite(
         .await
 }
 
+/// Persist `m.lowpriority` through the native Matrix SDK tag write.
+#[tauri::command]
+pub async fn matrix_room_set_low_priority(
+    core: State<'_, Arc<synara_core::Core>>,
+    room_id: String,
+    low_priority: bool,
+) -> Result<(), MatrixAuthCommandError> {
+    crate::bridge::room_leave_join::room_set_low_priority(
+        core.inner().as_ref(),
+        room_id,
+        low_priority,
+    )
+    .await
+}
+
 /// Persist an explicit user's read receipt or unread flag through the native
 /// Matrix SDK: public `m.read` when `public_receipt`, else `m.read.private`.
 /// Automatic visibility acknowledgements use the timeline command with an

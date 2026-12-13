@@ -54,7 +54,8 @@ final class SettingsInventoryTests: XCTestCase {
                 + " | Contact [SettingsEmail-, SettingsEmailField, SettingsAddEmailButton, SettingsConfirmEmailButton]"
                 + " | Presence [SettingsPresenceStatus, SettingsPresenceMessage]"
                 + " | Status [SettingsUserStatusEmoji, SettingsUserStatusText, SettingsUserStatusSave, SettingsUserStatusClear]",
-            "general: Date & time [AppearanceHour24Toggle]",
+            "general: Room list [GeneralRecentPinnedToggle, GeneralRecentPinnedDaysPicker]"
+                + " | Date & time [AppearanceHour24Toggle]",
             "appearance: Theme [AppearanceThemeRow, AppearancePreset-, AppearanceBaseColorPicker, AppearanceBaseColorReset]"
                 + " | Text [AppearanceTextSizeRow]"
                 + " | Message display [AppearanceThreadDisplayPicker]",
@@ -110,6 +111,8 @@ final class SettingsInventoryTests: XCTestCase {
             keys[row.identifier] = key
         }
         XCTAssertEqual(keys, [
+            "GeneralRecentPinnedToggle": "synara.settings.recentPinnedEnabled",
+            "GeneralRecentPinnedDaysPicker": "synara.settings.recentPinnedDays",
             "AppearanceHour24Toggle": "synara.settings.hour24Clock",
             "AppearancePreset-": "themeBaseColor",
             "AppearanceBaseColorPicker": "themeBaseColor",
@@ -174,6 +177,8 @@ final class SettingsInventoryTests: XCTestCase {
     func testEachKeyIsWrittenOnItsPage() throws {
         let source = try settingsSources()
         let writers: [String: String] = [
+            RoomListSettings.recentPinnedEnabledKey: "RoomListSettings.recentPinnedEnabledKey",
+            RoomListSettings.recentPinnedDaysKey: "RoomListSettings.recentPinnedDaysKey",
             SynaraSharedConstants.hour24ClockKey: "SynaraSharedConstants.hour24ClockKey",
             SynaraThemeRamp.storageKey: "SynaraThemeRamp.storageKey",
             ThreadDisplayMode.settingsKey: "ThreadDisplayMode.settingsKey",

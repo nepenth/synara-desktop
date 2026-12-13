@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { setRoomFavoriteWithNativeOwner, type NativeInvoke } from '../nativeRoomFavoriteOwner';
+import {
+  setRoomFavoriteWithNativeOwner,
+  setRoomLowPriorityWithNativeOwner,
+  type NativeInvoke,
+} from '../nativeRoomFavoriteOwner';
 
 test('room favorite invokes the native tag command for a logged-in desktop session', async () => {
   const calls: Array<{ command: string; args?: Record<string, unknown> }> = [];
@@ -53,6 +57,39 @@ test('room favorite fails closed when the native session is unavailable or logge
       : { available: false };
   await assert.rejects(
     () => setRoomFavoriteWithNativeOwner('!room:example.org', false, true, missingCommand),
+    /Native Matrix room favorite is unavailable/
+  );
+});
+
+test('room low priority invokes the native tag command for a logged-in desktop session', async () => {
+  const calls: Array<{ command: string; args?: Record<string, unknown> }> = [];
+  const invoke: NativeInvoke = async (command, args) => {
+    calls.push({ command, args });
+    if (command === 'matrix_session_snapshot') {
+      return { available: true, value: { status: 'logged_in' } };
+    }
+    return { available: true, value: undefined };
+  };
+
+  await setRoomLowPriorityWithNativeOwner('!room:example.org', true, true, invoke);
+
+  assert.deepEqual(calls, [
+    { command: 'matrix_session_snapshot', args: undefined },
+    {
+      command: 'matrix_room_set_low_priority',
+      args: { roomId: '!room:example.org', lowPriority: true },
+    },
+  ]);
+});
+
+test('room low priority fails closed outside the desktop product or without a session', async () => {
+  const invoke: NativeInvoke = async () => ({ available: true, value: { status: 'logged_out' } });
+  await assert.rejects(
+    () => setRoomLowPriorityWithNativeOwner('!room:example.org', true, false, invoke),
+    /Native Matrix room low priority is unavailable/
+  );
+  await assert.rejects(
+    () => setRoomLowPriorityWithNativeOwner('!room:example.org', true, true, invoke),
     /Native Matrix room favorite is unavailable/
   );
 });

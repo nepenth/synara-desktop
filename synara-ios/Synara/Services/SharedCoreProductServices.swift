@@ -3583,6 +3583,18 @@ final class SharedCoreRoomManagementService: RoomManagementServicing {
         }
     }
 
+    func setRoomLowPriority(_ lowPriority: Bool, roomID: String) async throws {
+        do {
+            _ = try await SharedCoreRoomLeaveJoin.roomSetLowPriority(
+                core: host.core,
+                roomId: roomID,
+                lowPriority: lowPriority
+            )
+        } catch {
+            throw RoomManagementError.failed
+        }
+    }
+
     func inviteUser(roomID: String, userID: String) async throws {
         do {
             _ = try await SharedCoreRoomModeration.roomInvite(

@@ -51,6 +51,14 @@ pub struct MatrixRoomSetFavoriteRequest {
     pub favorite: bool,
 }
 
+/// Exact React/Tauri envelope payload for `matrix_room_set_low_priority`.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MatrixRoomSetLowPriorityRequest {
+    pub room_id: String,
+    pub low_priority: bool,
+}
+
 /// Exact React/Tauri envelope payload for `matrix_room_set_read_state`.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -609,6 +617,35 @@ pub(super) fn matrix_room_set_favorite(
     })
 }
 
+/// Typed `matrix_room_set_low_priority`.
+pub(super) async fn room_set_low_priority(
+    state: &Arc<CoreState>,
+    payload: MatrixRoomSetLowPriorityRequest,
+) -> Result<(), MatrixIpcError> {
+    let owner = state.join_rule_owner()?.ok_or_else(|| {
+        MatrixIpcError::new(MatrixIpcErrorCategory::Forbidden)
+            .with_diagnostic("p2-room-set-low-priority-no-session")
+    })?;
+    owner
+        .set_low_priority(&payload.room_id, payload.low_priority)
+        .await
+        .map_err(room_leave_join_owner_error)?;
+    Ok(())
+}
+
+#[cfg(test)]
+pub(super) fn matrix_room_set_low_priority(
+    state: Arc<CoreState>,
+    request: CommandEnvelope,
+) -> CommandFuture {
+    Box::pin(async move {
+        let payload: MatrixRoomSetLowPriorityRequest = serde_json::from_value(request.payload)
+            .map_err(|_| core_state_error("p2-room-set-low-priority-invalid-payload"))?;
+        room_set_low_priority(&state, payload).await?;
+        Ok(serde_json::Value::Null)
+    })
+}
+
 /// Typed `matrix_room_set_read_state`.
 pub(super) async fn room_set_read_state(
     state: &Arc<CoreState>,
@@ -656,7 +693,9 @@ pub(super) fn room_leave_join_owner_error(diagnostic_id: &'static str) -> Matrix
         | "v-rooms-room-join-invalid-room"
         | "v-rooms-room-join-invalid-via-server"
         | "v-rooms-room-favorite-invalid-room"
-        | "v-rooms-room-favorite-room-not-found" => MatrixIpcErrorCategory::SdkInvariant,
+        | "v-rooms-room-favorite-room-not-found"
+        | "v-rooms-room-low-priority-invalid-room"
+        | "v-rooms-room-low-priority-room-not-found" => MatrixIpcErrorCategory::SdkInvariant,
         "v-send.r-room-profile-join-rule-requires-session" => MatrixIpcErrorCategory::Forbidden,
         _ => MatrixIpcErrorCategory::Unknown,
     };
@@ -1703,6 +1742,9 @@ pub(super) fn register_commands(registry: &mut CommandRegistry) {
     registry
         .register("matrix_room_set_favorite", matrix_room_set_favorite)
         .expect("built-in matrix_room_set_favorite must remain in the command census");
+    registry
+        .register("matrix_room_set_low_priority", matrix_room_set_low_priority)
+        .expect("built-in matrix_room_set_low_priority must remain in the command census");
     registry
         .register("matrix_room_set_read_state", matrix_room_set_read_state)
         .expect("built-in matrix_room_set_read_state must remain in the command census");

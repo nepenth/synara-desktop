@@ -47,6 +47,11 @@ import { roomListShortcut } from '../../room-list-pane/roomListPane';
 import { resolveVimListKeys } from '../../desktop-keyboard/vimListKeys';
 import { useTilingMode } from '../../../hooks/useTilingMode';
 import { SettingsPage, SettingsSection } from '../../../components/settings-layout';
+import {
+  clampRecentPinnedDays,
+  MAX_RECENT_PINNED_DAYS,
+  MIN_RECENT_PINNED_DAYS,
+} from '../../../state/room-list/recentRooms';
 
 type DateHintProps = {
   hasChanges: boolean;
@@ -658,6 +663,106 @@ function DateAndTime() {
   );
 }
 
+const RECENT_PINNED_DAY_OPTIONS = Array.from(
+  { length: MAX_RECENT_PINNED_DAYS - MIN_RECENT_PINNED_DAYS + 1 },
+  (_, index) => MIN_RECENT_PINNED_DAYS + index
+);
+
+function formatRecentDays(days: number): string {
+  return days === 1 ? '1 day' : `${days} days`;
+}
+
+function RoomListSettingsSection() {
+  const [recentPinnedEnabled, setRecentPinnedEnabled] = useSetting(
+    settingsAtom,
+    'recentPinnedEnabled'
+  );
+  const [recentPinnedDays, setRecentPinnedDays] = useSetting(settingsAtom, 'recentPinnedDays');
+  const [daysMenuAnchor, setDaysMenuAnchor] = useState<RectCords>();
+  const clampedDays = clampRecentPinnedDays(recentPinnedDays);
+
+  const handleOpenDaysMenu: MouseEventHandler<HTMLButtonElement> = (evt) => {
+    setDaysMenuAnchor(evt.currentTarget.getBoundingClientRect());
+  };
+
+  return (
+    <SettingsSection title="Room list">
+      <SequenceCard className={SequenceCardStyle} variant="SurfaceVariant" direction="Column">
+        <SettingTile
+          title="Recent & Pinned"
+          description="Show rooms with recent activity alongside pinned rooms at the top of the room list without moving them out of folders."
+          after={
+            <Switch
+              variant="Primary"
+              value={recentPinnedEnabled}
+              onChange={setRecentPinnedEnabled}
+              aria-label="Recent & Pinned"
+            />
+          }
+        />
+        <SettingTile
+          title="Recent activity window"
+          description="Include non-low-priority rooms with activity within this many days."
+          after={
+            <PopOut
+              anchor={daysMenuAnchor}
+              position="Bottom"
+              align="End"
+              content={
+                <FocusTrap
+                  focusTrapOptions={{
+                    initialFocus: false,
+                    onDeactivate: () => setDaysMenuAnchor(undefined),
+                    clickOutsideDeactivates: true,
+                    escapeDeactivates: stopPropagation,
+                  }}
+                >
+                  <Menu style={{ maxHeight: toRem(280), overflowY: 'auto' }}>
+                    <Box direction="Column" gap="100" style={{ padding: config.space.S100 }}>
+                      {RECENT_PINNED_DAY_OPTIONS.map((days) => (
+                        <MenuItem
+                          key={days}
+                          variant="Surface"
+                          fill="None"
+                          size="300"
+                          radii="300"
+                          aria-pressed={clampedDays === days}
+                          onClick={() => {
+                            setRecentPinnedDays(days);
+                            setDaysMenuAnchor(undefined);
+                          }}
+                        >
+                          <Text as="span" size="T300">
+                            {formatRecentDays(days)}
+                          </Text>
+                        </MenuItem>
+                      ))}
+                    </Box>
+                  </Menu>
+                </FocusTrap>
+              }
+            >
+              <Button
+                variant="Secondary"
+                fill="Soft"
+                size="300"
+                radii="300"
+                disabled={!recentPinnedEnabled}
+                onClick={handleOpenDaysMenu}
+                after={<Icon size="100" src={Icons.ChevronBottom} />}
+              >
+                <Text as="span" size="B300">
+                  {formatRecentDays(clampedDays)}
+                </Text>
+              </Button>
+            </PopOut>
+          }
+        />
+      </SequenceCard>
+    </SettingsSection>
+  );
+}
+
 type GeneralProps = {
   requestClose: () => void;
 };
@@ -665,6 +770,7 @@ export function General({ requestClose }: GeneralProps) {
   return (
     <SettingsPage title="General" requestClose={requestClose}>
       <SoftwareUpdatesSection />
+      <RoomListSettingsSection />
       <DateAndTime />
       <DesktopShortcutsSection />
     </SettingsPage>

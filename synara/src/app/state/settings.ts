@@ -14,6 +14,7 @@ import {
   type InterfaceFontChoice,
   type MonospaceFontChoice,
 } from '../utils/interfaceFonts';
+import { clampRecentPinnedDays, DEFAULT_RECENT_PINNED_DAYS } from './room-list/recentRooms';
 import {
   DEFAULT_THREAD_DISPLAY,
   DEFAULT_THREAD_PANE_WIDTH,
@@ -143,6 +144,10 @@ export interface SharedSettings {
 
   hour24Clock: boolean;
   dateFormatString: string;
+  /** Surface recently active rooms alongside pinned rooms in the top section. */
+  recentPinnedEnabled: boolean;
+  /** Recency window in days (1–14) for Recent & Pinned. */
+  recentPinnedDays: number;
 
   developerTools: boolean;
   experimentalWidgetsEnabled: boolean;
@@ -280,6 +285,8 @@ export const defaultSharedSettings: SharedSettings = {
 
   hour24Clock: false,
   dateFormatString: 'D MMM YYYY',
+  recentPinnedEnabled: false,
+  recentPinnedDays: DEFAULT_RECENT_PINNED_DAYS,
 
   developerTools: false,
   experimentalWidgetsEnabled: false,
@@ -475,6 +482,8 @@ const sanitizeSharedSettings = (settings: SharedSettings): SharedSettings => ({
   threadDisplayChosen: settings.threadDisplayChosen === true,
   threadPaneWidth: clampThreadPaneWidth(settings.threadPaneWidth),
   linkPreviews: normalizeLinkPreviewsMode(settings.linkPreviews),
+  recentPinnedEnabled: settings.recentPinnedEnabled === true,
+  recentPinnedDays: clampRecentPinnedDays(settings.recentPinnedDays),
 });
 
 export const mergeSettingsSnapshot = (snapshot: SettingsSnapshot): Settings => ({

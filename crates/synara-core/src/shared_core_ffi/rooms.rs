@@ -577,6 +577,7 @@ pub(super) fn map_room_membership_core_error(
             if code.starts_with("v-rooms-room-leave-")
                 || code.starts_with("v-rooms-room-join-")
                 || code.starts_with("v-rooms-room-favorite-")
+                || code.starts_with("v-rooms-room-low-priority-")
                 || code == "v-send.r-room-profile-join-rule-requires-session" =>
         {
             room_membership_failed(code, ROOM_MEMBERSHIP_OWNER_DESCRIPTION)
@@ -1654,6 +1655,25 @@ impl SharedCore {
                 .room_set_favorite(crate::core_api::MatrixRoomSetFavoriteRequest {
                     room_id,
                     favorite,
+                }),
+        )
+        .await
+    }
+
+    pub async fn room_set_low_priority(
+        &self,
+        room_id: String,
+        low_priority: bool,
+    ) -> Result<RoomMembershipWriteDto, RoomMembershipCommandError> {
+        room_membership_envelope_payload(serde_json::json!({
+            "roomId": room_id,
+            "lowPriority": low_priority}))?;
+        self.room_membership_command(
+            ROOM_SET_LOW_PRIORITY_NO_SESSION_CODE,
+            self.core
+                .room_set_low_priority(crate::core_api::MatrixRoomSetLowPriorityRequest {
+                    room_id,
+                    low_priority,
                 }),
         )
         .await

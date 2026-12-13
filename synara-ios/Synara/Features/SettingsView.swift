@@ -1801,9 +1801,37 @@ private struct RichLinkSettingsView: View {
 private struct GeneralSettingsView: View {
     @Environment(\.appEnvironment) private var environment
     @State private var hour24Clock = false
+    @State private var recentPinnedEnabled = false
+    @State private var recentPinnedDays = RoomListSettings.defaultRecentPinnedDays
 
     var body: some View {
         Form {
+            Section {
+                Toggle("Recent & Pinned", isOn: $recentPinnedEnabled)
+                    .accessibilityIdentifier("GeneralRecentPinnedToggle")
+                    .onChange(of: recentPinnedEnabled) { value in
+                        environment.settings.set(value, for: RoomListSettings.recentPinnedEnabledKey)
+                    }
+                Picker("Recent activity window", selection: $recentPinnedDays) {
+                    ForEach(RoomListSettings.minRecentPinnedDays...RoomListSettings.maxRecentPinnedDays, id: \.self) { days in
+                        Text(days == 1 ? String(localized: "1 day") : String(localized: "\(days) days"))
+                            .tag(days)
+                    }
+                }
+                .disabled(recentPinnedEnabled == false)
+                .accessibilityIdentifier("GeneralRecentPinnedDaysPicker")
+                .onChange(of: recentPinnedDays) { value in
+                    environment.settings.setString(
+                        String(RoomListSettings.clampDays(value)),
+                        for: RoomListSettings.recentPinnedDaysKey
+                    )
+                }
+            } header: {
+                Text("Room list")
+            } footer: {
+                Text("Shows non-low-priority rooms with recent activity alongside pinned rooms without moving them out of folders.")
+            }
+
             Section {
                 Toggle("24-hour time", isOn: $hour24Clock)
                     .accessibilityIdentifier("AppearanceHour24Toggle")
@@ -1821,6 +1849,8 @@ private struct GeneralSettingsView: View {
         .accessibilityIdentifier(SettingsPage.general.screenIdentifier)
         .onAppear {
             hour24Clock = environment.settings.bool(for: SynaraSharedConstants.hour24ClockKey)
+            recentPinnedEnabled = RoomListSettings.recentPinnedEnabled(in: environment.settings)
+            recentPinnedDays = RoomListSettings.recentPinnedDays(in: environment.settings)
         }
     }
 }

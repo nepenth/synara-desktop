@@ -65,6 +65,14 @@ export const SETTINGS_INVENTORY: InventoryPage[] = [
         rows: [{ title: 'Updates', stores: 'desktop updater: check now, last result' }],
       },
       {
+        title: 'Room list',
+        was: 'General › Room list',
+        rows: [
+          { title: 'Recent & Pinned', stores: 'settings.recentPinnedEnabled' },
+          { title: 'Recent activity window', stores: 'settings.recentPinnedDays' },
+        ],
+      },
+      {
         title: 'Date & time',
         was: 'General › Date & time',
         rows: [

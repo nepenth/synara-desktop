@@ -49,7 +49,10 @@ import { useRoomPermissions } from '../../hooks/useRoomPermissions';
 import { InviteUserPrompt } from '../../components/invite-user-prompt';
 import { useRoomName } from '../../hooks/useRoomMeta';
 import { useNativeRoomSummary, useNativeRoomUnread } from '../../state/room-list/roomList';
-import { setRoomFavoriteWithNativeOwner } from '../../components/nativeRoomFavoriteOwner';
+import {
+  setRoomFavoriteWithNativeOwner,
+  setRoomLowPriorityWithNativeOwner,
+} from '../../components/nativeRoomFavoriteOwner';
 import {
   getDesktopWindowEnvironment,
   invokeDesktopWithAvailability,
@@ -78,8 +81,11 @@ const RoomNavItemMenu = forwardRef<HTMLDivElement, RoomNavItemMenuProps>(
     const nativeRoom = useNativeRoomSummary(room.roomId);
     const unread = useNativeRoomUnread(room.roomId);
     const isFavorite = nativeRoom?.isFavorite === true;
+    const isLowPriority = nativeRoom?.isLowPriority === true;
     const [favoriteError, setFavoriteError] = useState<string>();
     const [favoriteBusy, setFavoriteBusy] = useState(false);
+    const [lowPriorityError, setLowPriorityError] = useState<string>();
+    const [lowPriorityBusy, setLowPriorityBusy] = useState(false);
     const [readError, setReadError] = useState<string>();
     const [readBusy, setReadBusy] = useState(false);
     const powerLevels = usePowerLevels(room);
@@ -137,9 +143,28 @@ const RoomNavItemMenu = forwardRef<HTMLDivElement, RoomNavItemMenuProps>(
         );
         requestClose();
       } catch {
-        setFavoriteError('Could not update favorite.');
+        setFavoriteError('Could not update pin state.');
       } finally {
         setFavoriteBusy(false);
+      }
+    };
+
+    const handleToggleLowPriority = async () => {
+      if (lowPriorityBusy) return;
+      setLowPriorityError(undefined);
+      setLowPriorityBusy(true);
+      try {
+        await setRoomLowPriorityWithNativeOwner(
+          room.roomId,
+          !isLowPriority,
+          isSynaraDesktop(),
+          invokeDesktopWithAvailability
+        );
+        requestClose();
+      } catch {
+        setLowPriorityError('Could not update low priority.');
+      } finally {
+        setLowPriorityBusy(false);
       }
     };
 
@@ -205,18 +230,44 @@ const RoomNavItemMenu = forwardRef<HTMLDivElement, RoomNavItemMenuProps>(
               favoriteBusy ? (
                 <Spinner size="100" variant="Secondary" />
               ) : (
-                <Icon size="100" src={Icons.Star} filled={isFavorite} />
+                <Icon size="100" src={Icons.Pin} filled={isFavorite} />
               )
             }
             radii="300"
           >
             <Text style={{ flexGrow: 1 }} as="span" size="T300" truncate>
-              {isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+              {isFavorite ? 'Unpin room' : 'Pin room'}
             </Text>
           </MenuItem>
           {favoriteError && (
             <Text as="p" size="T200" style={{ paddingInline: config.space.S200 }}>
               {favoriteError}
+            </Text>
+          )}
+          <MenuItem
+            variant="Surface"
+            fill="None"
+            onClick={() => {
+              void handleToggleLowPriority();
+            }}
+            size="300"
+            disabled={lowPriorityBusy}
+            after={
+              lowPriorityBusy ? (
+                <Spinner size="100" variant="Secondary" />
+              ) : (
+                <Icon size="100" src={Icons.ArrowBottom} />
+              )
+            }
+            radii="300"
+          >
+            <Text style={{ flexGrow: 1 }} as="span" size="T300" truncate>
+              {isLowPriority ? 'Remove from low priority' : 'Mark as low priority'}
+            </Text>
+          </MenuItem>
+          {lowPriorityError && (
+            <Text as="p" size="T200" style={{ paddingInline: config.space.S200 }}>
+              {lowPriorityError}
             </Text>
           )}
           <RoomFolderMenuItem roomId={room.roomId} requestClose={requestClose} />
@@ -325,8 +376,10 @@ type RoomNavItemProps = {
   selected: boolean;
   linkPath: string;
   notificationMode?: RoomNotificationMode;
-  /** Show a small star after a favourite's name (lists without a Favorites section). */
+  /** Show a small pin after a pinned room's name. */
   favoriteMarker?: boolean;
+  /** Section identifier so duplicated rows (top lens + directory) stay distinct for focus/keyboard nav. */
+  sectionKey?: string;
 };
 function RoomNavItemImpl({
   room,
@@ -334,6 +387,7 @@ function RoomNavItemImpl({
   notificationMode,
   linkPath,
   favoriteMarker,
+  sectionKey,
 }: RoomNavItemProps) {
   const [hover, setHover] = useState(false);
   const { hoverProps } = useHover({ onHoverChange: setHover });
@@ -453,6 +507,7 @@ function RoomNavItemImpl({
         ref={linkRef}
         data-room-nav-link
         data-room-nav-id={room.roomId}
+        data-room-nav-section={sectionKey}
         aria-current={selected ? 'page' : undefined}
         onKeyDown={handleLinkKeyDown}
       >
@@ -493,10 +548,10 @@ function RoomNavItemImpl({
               <Icon
                 className={css.RoomStateGlyph}
                 size="50"
-                src={Icons.Star}
+                src={Icons.Pin}
                 filled
-                aria-label="Favorite"
-                data-room-state="favorite"
+                aria-label="Pinned"
+                data-room-state="pinned"
               />
             )}
             {nativeRoom?.hasActiveCall && (

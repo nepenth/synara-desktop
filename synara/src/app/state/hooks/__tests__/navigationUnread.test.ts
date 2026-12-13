@@ -33,6 +33,7 @@ const room = (overrides: Partial<RoomSummary> & Pick<RoomSummary, 'roomId'>): Ro
   hasActiveCall: false,
   activeCallParticipantCount: 0,
   isFavorite: false,
+  isLowPriority: false,
   isEncrypted: false,
   encryptionStatus: 'not_encrypted',
   unreadCount: 0,

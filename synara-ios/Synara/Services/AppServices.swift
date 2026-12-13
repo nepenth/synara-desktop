@@ -1166,6 +1166,7 @@ protocol RoomManagementServicing {
     func joinRoom(_ request: RoomJoinRequest) async throws -> RoomOperationResult
     func leaveRoom(roomID: String) async throws
     func setRoomFavorite(_ favorite: Bool, roomID: String) async throws
+    func setRoomLowPriority(_ lowPriority: Bool, roomID: String) async throws
     func inviteUser(roomID: String, userID: String) async throws
     func kickUser(roomID: String, userID: String, reason: String?) async throws
     func banUser(roomID: String, userID: String, reason: String?) async throws
@@ -1179,6 +1180,11 @@ protocol RoomManagementServicing {
 }
 
 extension RoomManagementServicing {
+    func setRoomLowPriority(_ lowPriority: Bool, roomID: String) async throws {
+        _ = lowPriority
+        _ = roomID
+    }
+
     func stickers(roomID: String) async -> [SharedCoreSticker] {
         _ = roomID
         return []
@@ -1525,6 +1531,11 @@ final class MockRoomManagementService: RoomManagementServicing {
         _ = roomID
     }
 
+    func setRoomLowPriority(_ lowPriority: Bool, roomID: String) async throws {
+        _ = lowPriority
+        _ = roomID
+    }
+
     func inviteUser(roomID: String, userID: String) async throws {
         let trimmedUserID = userID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard Self.isValidMatrixID(trimmedUserID) else {
@@ -1817,6 +1828,10 @@ struct UserNotificationPermissionService: NotificationPermissionServicing {
     }
 }
 
+extension Notification.Name {
+    static let synaraSettingsDidChange = Notification.Name("synara.settings.didChange")
+}
+
 final class UserDefaultsSettingsStore: SettingsStoring {
     private let defaults: UserDefaults
 
@@ -1832,6 +1847,7 @@ final class UserDefaultsSettingsStore: SettingsStoring {
 
     func set(_ value: Bool, for key: String) {
         defaults.set(value, forKey: key)
+        NotificationCenter.default.post(name: .synaraSettingsDidChange, object: key)
     }
 
     func string(for key: String) -> String? {
@@ -1844,6 +1860,7 @@ final class UserDefaultsSettingsStore: SettingsStoring {
         } else {
             defaults.removeObject(forKey: key)
         }
+        NotificationCenter.default.post(name: .synaraSettingsDidChange, object: key)
     }
 }
 
@@ -1857,6 +1874,7 @@ final class InMemorySettingsStore: SettingsStoring {
 
     func set(_ value: Bool, for key: String) {
         values[key] = value
+        NotificationCenter.default.post(name: .synaraSettingsDidChange, object: key)
     }
 
     func string(for key: String) -> String? {
@@ -1869,6 +1887,7 @@ final class InMemorySettingsStore: SettingsStoring {
         } else {
             strings.removeValue(forKey: key)
         }
+        NotificationCenter.default.post(name: .synaraSettingsDidChange, object: key)
     }
 }
 

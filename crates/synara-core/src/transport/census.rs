@@ -159,6 +159,7 @@ pub const REACT_MATRIX_COMMAND_CENSUS: &[&str] = &[
     "matrix_room_retention",
     "matrix_room_set_favorite",
     "matrix_room_set_join_rule",
+    "matrix_room_set_low_priority",
     "matrix_room_set_power_level",
     "matrix_room_set_power_level_tags",
     "matrix_room_set_power_levels",

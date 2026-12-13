@@ -112,10 +112,10 @@ test('Appearance is its own Settings page and General hosts no theme, layout or 
   const display = appearance.slice(appearance.indexOf('function MessageDisplay'));
   assert.match(display, /<SettingsSection title="Message display">/);
   assert.match(display, /<ThreadDisplaySetting \/>/);
-  // General is the app itself: updates, date and time, keyboard shortcuts.
+  // General is the app itself: updates, room list, date and time, keyboard shortcuts.
   assert.match(
     general,
-    /<SettingsPage title="General" requestClose=\{requestClose\}>\s*<SoftwareUpdatesSection \/>\s*<DateAndTime \/>\s*<DesktopShortcutsSection \/>\s*<\/SettingsPage>/
+    /<SettingsPage title="General" requestClose=\{requestClose\}>\s*<SoftwareUpdatesSection \/>\s*<RoomListSettingsSection \/>\s*<DateAndTime \/>\s*<DesktopShortcutsSection \/>\s*<\/SettingsPage>/
   );
   ['gifSearchEnabled', 'hideActivity', 'mediaAutoLoad', 'enterForNewline', 'syncDrafts'].forEach(
     (key) => assert.equal(general.includes(key), false, key)

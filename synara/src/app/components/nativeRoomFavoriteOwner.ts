@@ -43,3 +43,27 @@ export async function setRoomFavoriteWithNativeOwner(
     throw new Error('Native Matrix room favorite is unavailable.');
   }
 }
+
+/**
+ * Sole `m.lowpriority` write owner for the desktop product. A native session
+ * persists the Matrix tag; there is no localStorage fallback.
+ */
+export async function setRoomLowPriorityWithNativeOwner(
+  roomId: string,
+  lowPriority: boolean,
+  desktopAvailable: boolean,
+  invoke: NativeInvoke
+): Promise<void> {
+  if (!desktopAvailable) {
+    throw new Error('Native Matrix room low priority is unavailable.');
+  }
+  if (!roomId.trim()) {
+    throw new Error('Native Matrix room low priority is unavailable.');
+  }
+
+  await requireLoggedIn(invoke);
+  const result = await invoke('matrix_room_set_low_priority', { roomId, lowPriority });
+  if (!result.available) {
+    throw new Error('Native Matrix room low priority is unavailable.');
+  }
+}

@@ -299,6 +299,35 @@ enum RoomListSortOrder: String, CaseIterable, Identifiable {
     }
 }
 
+enum RoomListSettings {
+    static let recentPinnedEnabledKey = "synara.settings.recentPinnedEnabled"
+    static let recentPinnedDaysKey = "synara.settings.recentPinnedDays"
+    static let minRecentPinnedDays = 1
+    static let maxRecentPinnedDays = 14
+    static let defaultRecentPinnedDays = 7
+
+    static func clampDays(_ value: Int) -> Int {
+        min(maxRecentPinnedDays, max(minRecentPinnedDays, value))
+    }
+
+    static func recentPinnedEnabled(in settings: SettingsStoring) -> Bool {
+        settings.bool(for: recentPinnedEnabledKey)
+    }
+
+    static func recentPinnedDays(in settings: SettingsStoring) -> Int {
+        guard let raw = settings.string(for: recentPinnedDaysKey),
+              let parsed = Int(raw)
+        else {
+            return defaultRecentPinnedDays
+        }
+        return clampDays(parsed)
+    }
+
+    static func setRecentPinnedDays(_ days: Int, in settings: SettingsStoring) {
+        settings.setString(String(clampDays(days)), for: recentPinnedDaysKey)
+    }
+}
+
 enum RoomListFavorites {
     struct Partition: Equatable {
         let favorites: [RoomSummary]
@@ -315,32 +344,73 @@ enum RoomListFavorites {
         var filed: [String: [RoomSummary]] = [:]
     }
 
-    /// Rows per section, unsorted. Spaces are navigation (the space chips)
-    /// and get no row, as on desktop. Core's `roomSectionPlacement` decides
-    /// Favorites, a folder, or the default sections; a room filed in a folder
-    /// the list does not know (yet) stays in its default section. Joined
-    /// `m.lowpriority` rooms that are not favourites and not filed get their
-    /// own section after the others; Core's section orders put them last on
-    /// desktop too (and inside a folder).
-    static func sections(from rooms: [RoomSummary], folders: [RoomFolderSection] = []) -> Sections {
+    /// Rows per section. Spaces are navigation (the space chips) and get no row,
+    /// as on desktop.
+    ///
+    /// Top section (`favorites`) is a non-destructive lens:
+    /// - When `recentPinnedEnabled` is false: pinned (`m.favourite`) rooms only,
+    ///   ordered by `sortOrder`.
+    /// - When `recentPinnedEnabled` is true: pinned rooms first (ordered by
+    ///   `sortOrder`), followed by unpinned joined rooms with activity within
+    ///   `recentPinnedDays` (1–14 days), excluding `m.lowpriority` rooms,
+    ///   ordered by `.recent`. Unread rooms outside the window are not included
+    ///   unless pinned.
+    ///
+    /// Directory sections (`filed`, `channels`, `directs`, `lowPriority`) retain
+    /// all rooms including pinned and recent rooms so a room never leaves its
+    /// folder or home section (at most two appearances total).
+    static func sections(
+        from rooms: [RoomSummary],
+        folders: [RoomFolderSection] = [],
+        recentPinnedEnabled: Bool = false,
+        recentPinnedDays: Int = RoomListSettings.defaultRecentPinnedDays,
+        sortOrder: RoomListSortOrder = .recent,
+        now: Date = Date()
+    ) -> Sections {
         let knownFolderIDs = Set(folders.map(\.id))
-        var favorites: [RoomSummary] = []
+        var pinned: [RoomSummary] = []
+        var pinnedIDs: Set<String> = []
         var filed: [String: [RoomSummary]] = [:]
         var remaining: [RoomSummary] = []
+        var nonSpaceRooms: [RoomSummary] = []
+
         for room in rooms where room.kind != .space {
+            nonSpaceRooms.append(room)
+            if room.membership == .joined && room.isFavorite {
+                pinned.append(room)
+                pinnedIDs.insert(room.id)
+            }
             switch RoomListFolders.placement(of: room) {
-            case .favorites:
-                favorites.append(room)
             case .folder(let folderID) where knownFolderIDs.contains(folderID):
                 filed[folderID, default: []].append(room)
-            case .folder, .default:
+            case .favorites, .folder, .default:
                 remaining.append(room)
             }
         }
+
+        let sortedPinned = sorted(pinned, order: sortOrder)
+        let topRooms: [RoomSummary]
+        if recentPinnedEnabled {
+            let days = RoomListSettings.clampDays(recentPinnedDays)
+            let nowMs = Int64((now.timeIntervalSince1970 * 1000.0).rounded())
+            let cutoffMs = nowMs - Int64(days) * 86_400_000
+            let unpinnedRecent = nonSpaceRooms.filter { room in
+                let activityMs = Int64((room.lastActivityAt.timeIntervalSince1970 * 1000.0).rounded())
+                return room.membership == .joined
+                    && pinnedIDs.contains(room.id) == false
+                    && room.isLowPriority == false
+                    && activityMs > 0
+                    && activityMs >= cutoffMs
+            }
+            topRooms = sortedPinned + sorted(unpinnedRecent, order: .recent)
+        } else {
+            topRooms = sortedPinned
+        }
+
         let lowPriority = remaining.filter { $0.membership == .joined && $0.isLowPriority }
         let rest = remaining.filter { $0.membership != .joined || $0.isLowPriority == false }
         return Sections(
-            favorites: favorites,
+            favorites: topRooms,
             channels: rest.filter { $0.kind == .room },
             directs: rest.filter { $0.kind == .directMessage },
             lowPriority: lowPriority,

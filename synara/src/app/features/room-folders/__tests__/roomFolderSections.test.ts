@@ -56,10 +56,10 @@ const homePresentation = presentation({
   nameOrder: ['!a', '!b', '!c', '!d', '!dm1', '!dm2', '!fav', '!space-room'],
   favoriteRoomIds: ['!fav'],
   folders: [
-    // Core leaves favorites out of `roomIds`; `!space-room` is not a Home room.
-    folder('work', 'Work', ['!b', '!d', '!space-room'], {
-      recentOrder: ['!d', '!space-room', '!b'],
-      nameOrder: ['!b', '!d', '!space-room'],
+    // Core keeps pinned rooms in their folder (non-destructive lens); `!space-room` is not a Home room.
+    folder('work', 'Work', ['!b', '!d', '!fav', '!space-room'], {
+      recentOrder: ['!d', '!fav', '!space-room', '!b'],
+      nameOrder: ['!b', '!d', '!fav', '!space-room'],
     }),
     folder('empty', 'Empty', []),
     folder('spaced', 'Only space rooms', ['!space-room']),
@@ -77,17 +77,16 @@ const build = (overrides: Partial<Parameters<typeof buildHomeRoomListSections>[0
     ...overrides,
   });
 
-test('Home lists Favorites, each folder in order, Rooms, then Direct messages', () => {
+test('Home lists Pinned, each folder in order, Rooms, then Direct messages (non-destructive)', () => {
   const sections = build();
   assert.deepEqual(
     sections.map((section) => section.id),
     ['favorites', 'folder:work', 'folder:empty', 'folder:spaced', 'rooms', 'directs']
   );
   const byId = Object.fromEntries(sections.map((section) => [section.id, section.roomIds]));
-  // A favorite stays in Favorites; its folder does not list it.
+  // Pinned rooms surface in the top lens AND remain in their folder.
   assert.deepEqual(byId.favorites, ['!fav']);
-  // Only the rooms Home lists, in Core's folder order for the Rooms sort.
-  assert.deepEqual(byId['folder:work'], ['!d', '!b']);
+  assert.deepEqual(byId['folder:work'], ['!d', '!fav', '!b']);
   // Filed rooms leave Rooms.
   assert.deepEqual(byId.rooms, ['!c', '!a']);
   assert.deepEqual(byId.directs, ['!dm2', '!dm1']);
@@ -99,17 +98,17 @@ test('Home lists Favorites, each folder in order, Rooms, then Direct messages', 
 test('folders follow the Rooms sort, not their own', () => {
   const sections = build({ sorts: { favorites: 'recent', rooms: 'name', directs: 'recent' } });
   const work = sections.find((section) => section.id === 'folder:work');
-  assert.deepEqual(work?.roomIds, ['!b', '!d']);
+  assert.deepEqual(work?.roomIds, ['!b', '!d', '!fav']);
   assert.deepEqual(sections.find((section) => section.id === 'rooms')?.roomIds, ['!a', '!c']);
 });
 
-test('without folders Home is unchanged: Favorites, Rooms, Direct messages', () => {
+test('without folders Home keeps pinned rooms in both Pinned and Rooms', () => {
   const sections = build({ presentation: { ...homePresentation, folders: [] } });
   assert.deepEqual(
     sections.map((section) => [section.id, section.roomIds]),
     [
       ['favorites', ['!fav']],
-      ['rooms', ['!d', '!c', '!b', '!a']],
+      ['rooms', ['!d', '!c', '!fav', '!b', '!a']],
       ['directs', ['!dm2', '!dm1']],
     ]
   );
@@ -168,7 +167,7 @@ test('previous and next room walk folder sections in display order', () => {
   const targets = roomListNavTargets({ sections: navSections });
   assert.deepEqual(
     targets.map((target) => target.roomId),
-    ['!fav', '!d', '!b', '!c', '!a', '!dm2', '!dm1']
+    ['!fav', '!d', '!fav', '!b', '!c', '!a', '!dm2', '!dm1']
   );
   const step = (selected: string, direction: 'previous' | 'next') =>
     adjacentRoomTarget(targets, selected, direction)?.roomId;
@@ -180,8 +179,8 @@ test('previous and next room walk folder sections in display order', () => {
     '!a'
   );
   // Each target scrolls its own section's virtual list.
-  targets[2].section.reveal?.(targets[2].index);
-  assert.deepEqual(revealed, [['folder:work', 1]]);
+  targets[3].section.reveal?.(targets[3].index);
+  assert.deepEqual(revealed, [['folder:work', 2]]);
 });
 
 test('in a space: only folders with rooms of that space, in the space order', () => {

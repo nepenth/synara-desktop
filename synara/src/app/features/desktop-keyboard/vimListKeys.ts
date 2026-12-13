@@ -50,21 +50,33 @@ const isEditable = (element: EventTarget | null): boolean =>
   element instanceof HTMLElement &&
   (element.isContentEditable || element.tagName === 'INPUT' || element.tagName === 'TEXTAREA');
 
-const findRoomRow = (scope: ParentNode, roomId: string) =>
-  scope.querySelector<HTMLElement>(`${ROOM_ROW}[data-room-nav-id="${CSS.escape(roomId)}"]`);
+const findRoomRow = (scope: ParentNode, roomId: string, sectionKey?: string) => {
+  if (sectionKey) {
+    const exact = scope.querySelector<HTMLElement>(
+      `${ROOM_ROW}[data-room-nav-id="${CSS.escape(roomId)}"][data-room-nav-section="${CSS.escape(sectionKey)}"]`
+    );
+    if (exact) return exact;
+    const inSection = scope.querySelector<HTMLElement>(
+      `[data-room-section="${CSS.escape(sectionKey)}"] ${ROOM_ROW}[data-room-nav-id="${CSS.escape(roomId)}"]`
+    );
+    if (inSection) return inSection;
+  }
+  return scope.querySelector<HTMLElement>(`${ROOM_ROW}[data-room-nav-id="${CSS.escape(roomId)}"]`);
+};
 
 /**
  * Focus a room's row: at once when it is rendered (so a quick second key
  * starts from it), else once the virtual list has rendered it.
  */
-const focusRoomRow = (scope: ParentNode, roomId: string, framesLeft = 20) => {
-  const row = findRoomRow(scope, roomId);
+const focusRoomRow = (scope: ParentNode, roomId: string, sectionKey?: string, framesLeft = 20) => {
+  const row = findRoomRow(scope, roomId, sectionKey);
   if (row) {
     row.focus({ preventScroll: true });
     row.scrollIntoView({ block: 'nearest' });
     return;
   }
-  if (framesLeft > 0) requestAnimationFrame(() => focusRoomRow(scope, roomId, framesLeft - 1));
+  if (framesLeft > 0)
+    requestAnimationFrame(() => focusRoomRow(scope, roomId, sectionKey, framesLeft - 1));
 };
 
 let pendingG: number | undefined;
@@ -84,9 +96,17 @@ export const handleVimListKey = (evt: KeyboardEvent, row: HTMLElement): boolean 
 
   const scope: ParentNode = row.ownerDocument;
   const roomId = row.getAttribute('data-room-nav-id');
+  const sectionKey =
+    row.getAttribute('data-room-nav-section') ??
+    row.closest('[data-room-section]')?.getAttribute('data-room-section') ??
+    undefined;
   const source = currentRoomListNavSource();
   const targets = source ? roomListNavTargets(source) : [];
-  const index = targets.findIndex((target) => target.roomId === roomId);
+  const exactIndex = sectionKey
+    ? targets.findIndex((target) => target.roomId === roomId && target.sectionKey === sectionKey)
+    : -1;
+  const index =
+    exactIndex >= 0 ? exactIndex : targets.findIndex((target) => target.roomId === roomId);
   if (targets.length > 0 && index >= 0) {
     const nextIndex =
       move === 'top'
@@ -96,7 +116,7 @@ export const handleVimListKey = (evt: KeyboardEvent, row: HTMLElement): boolean 
           : Math.min(Math.max(index + (move === 'down' ? 1 : -1), 0), targets.length - 1);
     const target = targets[nextIndex];
     target.section.reveal?.(target.index);
-    focusRoomRow(scope, target.roomId);
+    focusRoomRow(scope, target.roomId, target.sectionKey);
     return true;
   }
 

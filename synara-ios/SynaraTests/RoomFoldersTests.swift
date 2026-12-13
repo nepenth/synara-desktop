@@ -12,24 +12,29 @@ final class RoomFoldersTests: XCTestCase {
 
     // MARK: Sections
 
-    func testFavoriteWinsOverItsFolderAndKeepsItsFiling() {
+    func testPinnedRoomSurfacesAtTopAndStaysInItsFolder() {
         let favorite = room("!fav:example.org", folderID: "work", isFavorite: true)
         let filed = room("!filed:example.org", folderID: "work")
         let plain = room("!plain:example.org")
-        let work = RoomFolderSection(id: "work", name: "Work", roomIDs: ["!filed:example.org"])
+        let work = RoomFolderSection(id: "work", name: "Work", roomIDs: ["!fav:example.org", "!filed:example.org"])
 
         let sections = RoomListFavorites.sections(from: [favorite, filed, plain], folders: [work])
 
         XCTAssertEqual(sections.favorites.map(\.id), ["!fav:example.org"])
-        XCTAssertEqual(sections.favorites.first?.folderID, "work", "a favorite keeps its folder")
-        XCTAssertEqual(sections.filed["work"]?.map(\.id), ["!filed:example.org"])
+        XCTAssertEqual(sections.favorites.first?.folderID, "work", "a pinned room keeps its folder")
+        XCTAssertEqual(
+            Set(sections.filed["work"]?.map(\.id) ?? []),
+            ["!fav:example.org", "!filed:example.org"],
+            "pinning is non-destructive and keeps the room in its folder"
+        )
         XCTAssertEqual(sections.channels.map(\.id), ["!plain:example.org"], "a filed room leaves Rooms")
 
-        let unfavorited = RoomListFavorites.sections(from: [favorite.withFavorite(false), filed, plain], folders: [work])
+        let unpinned = RoomListFavorites.sections(from: [favorite.withFavorite(false), filed, plain], folders: [work])
+        XCTAssertTrue(unpinned.favorites.isEmpty)
         XCTAssertEqual(
-            Set(unfavorited.filed["work"]?.map(\.id) ?? []),
+            Set(unpinned.filed["work"]?.map(\.id) ?? []),
             ["!fav:example.org", "!filed:example.org"],
-            "unfavoriting returns the room to its folder"
+            "unpinning keeps the room in its folder"
         )
     }
 

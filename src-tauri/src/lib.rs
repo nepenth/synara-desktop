@@ -819,6 +819,7 @@ pub fn run() {
             matrix::auth::product::matrix_room_bulk_redact,
             matrix::auth::product::matrix_room_join,
             matrix::auth::product::matrix_room_set_favorite,
+            matrix::auth::product::matrix_room_set_low_priority,
             matrix::auth::product::matrix_room_set_read_state,
             matrix::auth::product::matrix_room_invite,
             matrix::auth::product::matrix_room_kick,

@@ -35,6 +35,27 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
   },
   {
     page: P.GeneralPage,
+    section: 'Room list',
+    title: 'Room list',
+    synonyms: ['sidebar', 'recent', 'pinned', 'favorites', 'low priority'],
+  },
+  {
+    page: P.GeneralPage,
+    section: 'Room list',
+    title: 'Recent & Pinned',
+    description:
+      'Show rooms with recent activity alongside pinned rooms at the top of the room list without moving them out of folders.',
+    synonyms: ['recent', 'pinned', 'favorites', 'sidebar', 'room list', 'active rooms'],
+  },
+  {
+    page: P.GeneralPage,
+    section: 'Room list',
+    title: 'Recent activity window',
+    description: 'Include non-low-priority rooms with activity within this many days.',
+    synonyms: ['recent', 'days', 'window', 'pinned', 'activity', 'room list'],
+  },
+  {
+    page: P.GeneralPage,
     section: 'Date & time',
     title: 'Date & time',
     synonyms: ['clock', 'format'],

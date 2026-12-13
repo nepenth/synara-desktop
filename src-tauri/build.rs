@@ -133,6 +133,7 @@ const DESKTOP_COMMANDS: &[&str] = &[
     "matrix_room_bulk_redact",
     "matrix_room_join",
     "matrix_room_set_favorite",
+    "matrix_room_set_low_priority",
     "matrix_room_set_read_state",
     "matrix_room_list_snapshot",
     "matrix_room_list_snapshot_since",
