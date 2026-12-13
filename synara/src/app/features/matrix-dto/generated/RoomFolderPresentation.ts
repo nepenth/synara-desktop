@@ -5,8 +5,8 @@
  */
 export type RoomFolderPresentation = { id: string, name: string, 
 /**
- * Rooms that show in this folder (listed, joined, not DMs or spaces,
- * favorites excluded), in filing order.
+ * Rooms that show in this folder (listed, joined, not DMs or spaces;
+ * pinned rooms stay in their folder), in filing order.
  */
 roomIds: Array<string>, 
 /**
