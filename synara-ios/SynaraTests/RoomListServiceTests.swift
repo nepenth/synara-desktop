@@ -909,9 +909,11 @@ final class RoomListServiceTests: XCTestCase {
         XCTAssertFalse(view.contains("Recent activity (24h)"))
         XCTAssertFalse(service.contains("enum RoomListRecentActivity"))
         XCTAssertFalse(service.contains("TimeInterval = 86400"))
-        XCTAssertTrue(view.contains("Favorites"))
+        XCTAssertTrue(view.contains("Pinned"))
+        XCTAssertTrue(view.contains("Recent & Pinned"))
         XCTAssertTrue(view.contains("RoomListSortMenu"))
-        XCTAssertTrue(view.contains("Add to Favorites"))
+        XCTAssertTrue(view.contains("Pin room"))
+        XCTAssertTrue(view.contains("Mark as low priority"))
         XCTAssertTrue(service.contains("synara.roomListSort"))
         // Room folders: sections come from Core's folders and its section
         // rule; the view only lays them out and offers the folder actions.
