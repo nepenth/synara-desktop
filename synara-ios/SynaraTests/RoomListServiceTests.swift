@@ -1076,13 +1076,82 @@ final class RoomListServiceTests: XCTestCase {
 
         let sections = RoomListFavorites.sections(from: [space, quiet, quietDM, favoriteQuiet, channel])
 
-        XCTAssertEqual(sections.favorites.map(\.id), ["!fav-quiet:example.org"], "favourite wins over low priority")
+        XCTAssertEqual(sections.favorites.map(\.id), ["!fav-quiet:example.org"], "pinned surfaces in top lens even if low priority")
         XCTAssertEqual(sections.channels.map(\.id), ["!channel:example.org"], "no space and no low-priority room")
         XCTAssertEqual(sections.directs.map(\.id), [])
         XCTAssertEqual(
             Set(sections.lowPriority.map(\.id)),
-            ["!quiet:example.org", "!quiet-dm:example.org"]
+            ["!quiet:example.org", "!quiet-dm:example.org", "!fav-quiet:example.org"]
         )
+    }
+
+    func testRecentAndPinnedWindowExcludesLowPriorityAndOldUnreadAndDeduplicates() {
+        let now = RoomListFixtures.now
+        let pinnedStaleUnread = RoomSummary(
+            id: "!pinned-stale:example.org",
+            name: "Pinned Stale",
+            lastMessagePreview: "",
+            unreadCount: 3,
+            hasHighlight: false,
+            kind: .room,
+            membership: .joined,
+            lastActivityAt: now.addingTimeInterval(-30 * 24 * 3600),
+            isFavorite: true
+        )
+        let pinnedAndRecent = RoomSummary(
+            id: "!pinned-recent:example.org",
+            name: "Pinned Recent",
+            lastMessagePreview: "",
+            unreadCount: 0,
+            hasHighlight: false,
+            kind: .room,
+            membership: .joined,
+            lastActivityAt: now.addingTimeInterval(-3600),
+            isFavorite: true
+        )
+        let recentRoom = makeActivityRoom(
+            id: "!recent:example.org",
+            name: "Recent",
+            activity: now.addingTimeInterval(-2 * 24 * 3600)
+        )
+        let oldUnread = RoomSummary(
+            id: "!old-unread:example.org",
+            name: "Old Unread",
+            lastMessagePreview: "",
+            unreadCount: 5,
+            hasHighlight: true,
+            kind: .room,
+            membership: .joined,
+            lastActivityAt: now.addingTimeInterval(-10 * 24 * 3600)
+        )
+        let recentLowPriority = RoomSummary(
+            id: "!lowpri-recent:example.org",
+            name: "Noisy Bot",
+            lastMessagePreview: "",
+            unreadCount: 2,
+            hasHighlight: false,
+            kind: .room,
+            membership: .joined,
+            lastActivityAt: now.addingTimeInterval(-60),
+            isLowPriority: true
+        )
+
+        let sections = RoomListFavorites.sections(
+            from: [pinnedStaleUnread, pinnedAndRecent, recentRoom, oldUnread, recentLowPriority],
+            recentPinnedEnabled: true,
+            recentPinnedDays: 7,
+            sortOrder: .recent,
+            now: now
+        )
+
+        XCTAssertEqual(
+            sections.favorites.map(\.id),
+            ["!pinned-recent:example.org", "!pinned-stale:example.org", "!recent:example.org"],
+            "pinned rooms lead (including stale unread), then unpinned recent; old unread and low-priority excluded; deduplicated"
+        )
+        XCTAssertTrue(sections.channels.map(\.id).contains("!pinned-recent:example.org"))
+        XCTAssertTrue(sections.channels.map(\.id).contains("!recent:example.org"))
+        XCTAssertTrue(sections.lowPriority.map(\.id).contains("!lowpri-recent:example.org"))
     }
 
     func testCoreOrderPutsLowPriorityRoomsLast() {

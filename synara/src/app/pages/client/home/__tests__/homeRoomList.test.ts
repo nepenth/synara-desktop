@@ -169,7 +169,8 @@ test('section headers are full-width 28px rows with 12px semibold caption labels
   const header = readFileSync(join(cwd, 'src/app/components/nav/NavSectionHeader.tsx'), 'utf8');
   const navCss = readFileSync(join(cwd, 'src/app/components/nav/styles.css.ts'), 'utf8');
   assert.match(home, /t\('modernization\.nav\.rooms', 'Rooms'\)/);
-  assert.match(home, /t\('modernization\.nav\.favorites', 'Favorites'\)/);
+  assert.match(home, /t\('modernization\.nav\.pinned', 'Pinned'\)/);
+  assert.match(home, /t\('modernization\.nav\.recent_and_pinned', 'Recent & Pinned'\)/);
   // Favorites collapses like every other section; the ids moved to the section model.
   assert.match(homeList, /favorites: makeNavCategoryId\('home', 'favorites'\)/);
   assert.match(homeList, /rooms: makeNavCategoryId\('home', 'room'\)/);

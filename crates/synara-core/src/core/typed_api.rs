@@ -894,6 +894,14 @@ impl Core {
         room_set_favorite(&self.state, request).await
     }
 
+    /// Typed `matrix_room_set_low_priority`.
+    pub async fn room_set_low_priority(
+        &self,
+        request: MatrixRoomSetLowPriorityRequest,
+    ) -> Result<(), MatrixIpcError> {
+        room_set_low_priority(&self.state, request).await
+    }
+
     /// Typed `matrix_room_set_read_state`.
     pub async fn room_set_read_state(
         &self,

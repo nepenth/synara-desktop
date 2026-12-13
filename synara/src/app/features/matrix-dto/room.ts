@@ -61,6 +61,7 @@ export type RoomSummary = {
   /** Unique live-call participants, capped. Zero when `hasActiveCall` is false. */
   activeCallParticipantCount: number;
   isFavorite: boolean;
+  isLowPriority: boolean;
   isEncrypted: boolean;
   /** Authoritative Core projection. Security decisions must not use `isEncrypted`. */
   encryptionStatus: RoomEncryptionStatus;
@@ -115,6 +116,7 @@ export function parseRoomSummary(value: unknown): RoomSummary | null {
   const hasActiveCall = optBoolean(value, 'hasActiveCall') ?? false;
   const activeCallParticipantCountRaw = optNumber(value, 'activeCallParticipantCount');
   const isFavorite = optBoolean(value, 'isFavorite') ?? false;
+  const isLowPriority = optBoolean(value, 'isLowPriority') ?? false;
   const isEncrypted = reqBoolean(value, 'isEncrypted');
   const encryptionStatus = value.encryptionStatus;
   const stateEncryptedFlag = optBoolean(value, 'stateEncrypted');
@@ -192,6 +194,7 @@ export function parseRoomSummary(value: unknown): RoomSummary | null {
     hasActiveCall: hasActiveCall ?? false,
     activeCallParticipantCount,
     isFavorite: isFavorite ?? false,
+    isLowPriority: isLowPriority ?? false,
     isEncrypted,
     encryptionStatus,
     stateEncrypted,

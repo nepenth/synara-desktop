@@ -421,6 +421,7 @@ async fn default_registry_dispatches_matrix_session_snapshot() {
             "matrix_room_retention",
             "matrix_room_set_favorite",
             "matrix_room_set_join_rule",
+            "matrix_room_set_low_priority",
             "matrix_room_set_power_level",
             "matrix_room_set_power_level_tags",
             "matrix_room_set_power_levels",
@@ -3760,6 +3761,25 @@ async fn matrix_room_set_favorite_without_owner_fails_closed() {
     assert_eq!(
         error.diagnostic_id.as_deref(),
         Some("p2-room-set-favorite-no-session")
+    );
+}
+
+#[tokio::test]
+async fn matrix_room_set_low_priority_without_owner_fails_closed() {
+    let core = Core::new(Arc::new(TestPlatform));
+    let error = core
+        .command(CommandEnvelope {
+            command: "matrix_room_set_low_priority".into(),
+            session_generation: 0,
+            request_id: None,
+            payload: serde_json::json!({"roomId":"!r:example.org","lowPriority":true}),
+        })
+        .await
+        .expect_err("room set-low-priority without an attached owner must fail closed");
+    assert_eq!(error.category, MatrixIpcErrorCategory::Forbidden);
+    assert_eq!(
+        error.diagnostic_id.as_deref(),
+        Some("p2-room-set-low-priority-no-session")
     );
 }
 

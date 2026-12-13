@@ -219,6 +219,12 @@ enum SettingsInventory {
             ]),
         ]),
         SettingsInventoryPage(page: .general, placement: .group(.app), sections: [
+            Section(title: "Room list", rows: [
+                Row(title: "Recent & Pinned", identifier: "GeneralRecentPinnedToggle",
+                    key: RoomListSettings.recentPinnedEnabledKey),
+                Row(title: "Recent activity window", identifier: "GeneralRecentPinnedDaysPicker",
+                    key: RoomListSettings.recentPinnedDaysKey),
+            ]),
             Section(title: "Date & time", rows: [
                 Row(title: "24-hour time", identifier: "AppearanceHour24Toggle",
                     key: SynaraSharedConstants.hour24ClockKey, was: "Appearance › Date & Time"),

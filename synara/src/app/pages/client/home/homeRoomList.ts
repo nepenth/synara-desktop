@@ -111,13 +111,20 @@ export type HomeRoomListSectionsInput = {
   closedCategories: ReadonlySet<string>;
   hasUnread: (roomId: string) => boolean;
   selectedRoomId?: string;
+  /** When true, the top section is "Recent & Pinned" instead of "Pinned" only. */
+  recentPinnedEnabled?: boolean;
+  /** Eligible recent room IDs (already filtered by recency window and excluding low priority). */
+  recentRoomIds?: ReadonlySet<string>;
 };
 
 /**
- * The one Home list (NAV-12): Favorites (rooms and DMs, as on iOS), one
- * section per room folder in folder order, Rooms, then Direct messages. A
- * room in a folder leaves Rooms; a favorite stays in Favorites (Core keeps it
- * out of its folder's rooms). Every folder is listed, with no rooms too.
+ * The one Home list (NAV-12): a non-destructive Pinned (or Recent & Pinned)
+ * lens at the top, followed by one section per room folder in folder order,
+ * Rooms, then Direct messages.
+ *
+ * Pinned and recent rooms remain in their home folder / Rooms / Direct
+ * messages section; a room appears at most twice (once in the top lens, once
+ * in its directory location).
  */
 export const buildHomeRoomListSections = ({
   roomIds,
@@ -127,15 +134,32 @@ export const buildHomeRoomListSections = ({
   closedCategories,
   hasUnread,
   selectedRoomId,
+  recentPinnedEnabled = false,
+  recentRoomIds,
 }: HomeRoomListSectionsInput): RoomListSectionModel[] => {
   const favoriteIds = favoriteRoomIdSet(presentation);
-  const roomPartition = partitionHomeRooms(roomIds, favoriteIds);
-  const directPartition = partitionHomeRooms(directIds, favoriteIds);
-  const homeRoomIds = new Set(roomPartition.remainingRoomIds);
+  const allHomeIds = [...roomIds, ...directIds];
+  const pinnedIds = allHomeIds.filter((roomId) => favoriteIds.has(roomId));
+  const pinnedSet = new Set(pinnedIds);
+
+  const sortedPinnedIds = sortHomeRoomIds(pinnedIds, presentation, sorts.favorites);
+  const topIds =
+    recentPinnedEnabled && recentRoomIds
+      ? [
+          ...sortedPinnedIds,
+          ...sortHomeRoomIds(
+            allHomeIds.filter((roomId) => !pinnedSet.has(roomId) && recentRoomIds.has(roomId)),
+            presentation,
+            'recent'
+          ),
+        ]
+      : sortedPinnedIds;
+
+  const homeRoomIdSet = new Set(roomIds);
   const folders = buildRoomFolderSections({
     presentation,
     scope: 'home',
-    inView: (roomId) => homeRoomIds.has(roomId),
+    inView: (roomId) => homeRoomIdSet.has(roomId),
     order: sorts.rooms,
     closedCategories,
     hasUnread,
@@ -143,6 +167,23 @@ export const buildHomeRoomListSections = ({
     keepEmpty: 'all',
   });
   const filed = roomIdsInFolderSections(folders);
+
+  const buildTopSection = (): RoomListSectionModel[] => {
+    if (topIds.length === 0) return [];
+    const categoryId = HOME_SECTION_CATEGORY_IDS.favorites;
+    const closed = closedCategories.has(categoryId);
+    return [
+      {
+        id: 'favorites',
+        kind: 'favorites',
+        categoryId,
+        closed,
+        roomIds: topIds,
+        rows: visibleWhenClosed(topIds, closed, hasUnread, selectedRoomId),
+      },
+    ];
+  };
+
   const section = (kind: RoomListSection, ids: readonly string[]): RoomListSectionModel[] => {
     if (ids.length === 0) return [];
     const categoryId = HOME_SECTION_CATEGORY_IDS[kind];
@@ -160,12 +201,12 @@ export const buildHomeRoomListSections = ({
     ];
   };
   return [
-    ...section('favorites', [...roomPartition.favoriteRoomIds, ...directPartition.favoriteRoomIds]),
+    ...buildTopSection(),
     ...folders,
     ...section(
       'rooms',
-      roomPartition.remainingRoomIds.filter((roomId) => !filed.has(roomId))
+      roomIds.filter((roomId) => !filed.has(roomId))
     ),
-    ...section('directs', directPartition.remainingRoomIds),
+    ...section('directs', directIds),
   ];
 };

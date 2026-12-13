@@ -402,12 +402,13 @@ fn p4_4_favorite_low_priority_folder_filters() {
         select_rooms_by_scope(&rooms, RoomListScope::LowPriority).len(),
         1
     );
-    // Room folders: the core section rule; favorites win over folders.
+    // Room folders: pinned rooms stay in their folder or default section
+    // (non-destructive lens; Pinned / Recent & Pinned surfaces them at top).
     let sections: Vec<_> = rooms.iter().map(room_section_placement_for).collect();
     assert_eq!(
         sections,
         [
-            RoomSectionPlacement::Favorites,
+            RoomSectionPlacement::Default,
             RoomSectionPlacement::Default,
             RoomSectionPlacement::Folder {
                 folder_id: "work".to_owned()

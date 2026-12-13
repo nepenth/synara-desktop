@@ -136,6 +136,12 @@
     "showApprovalNotificationDetails": { "type": "boolean" },
     "hour24Clock": { "type": "boolean" },
     "dateFormatString": { "type": "string" },
+    "recentPinnedEnabled": { "type": "boolean" },
+    "recentPinnedDays": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 14
+    },
     "developerTools": { "type": "boolean" },
     "experimentalWidgetsEnabled": { "type": "boolean" },
     "indexedMessageSearch": { "type": "boolean" },

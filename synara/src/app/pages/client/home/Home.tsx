@@ -53,6 +53,9 @@ import {
 } from '../../../hooks/router/useHomeSelected';
 import { useHomeRooms } from './useHomeRooms';
 import { useDirectRooms } from '../direct/useDirectRooms';
+import { useSetting } from '../../../state/hooks/settings';
+import { settingsAtom } from '../../../state/settings';
+import { selectRecentRoomIds } from '../../../state/room-list/recentRooms';
 import {
   useDirectCreateSelected,
   useDirectSelected,
@@ -403,15 +406,17 @@ function HomeEmpty() {
 }
 
 /** Section titles; a folder's title is its name. */
-const useHomeSectionLabels = (): Record<RoomListSection, string> => {
+const useHomeSectionLabels = (recentPinnedEnabled: boolean): Record<RoomListSection, string> => {
   const { t } = useTranslation();
   return useMemo(
     () => ({
-      favorites: t('modernization.nav.favorites', 'Favorites'),
+      favorites: recentPinnedEnabled
+        ? t('modernization.nav.recent_and_pinned', 'Recent & Pinned')
+        : t('modernization.nav.pinned', 'Pinned'),
       rooms: t('modernization.nav.rooms', 'Rooms'),
       directs: t('modernization.nav.direct_messages', 'Direct messages'),
     }),
-    [t]
+    [t, recentPinnedEnabled]
   );
 };
 
@@ -522,8 +527,10 @@ export function Home() {
   const directs = useDirectRooms();
   const notificationPreferences = useRoomsNotificationPreferencesContext();
   const roomToUnread = useAtomValue(roomToUnreadAtom);
+  const [recentPinnedEnabled] = useSetting(settingsAtom, 'recentPinnedEnabled');
+  const [recentPinnedDays] = useSetting(settingsAtom, 'recentPinnedDays');
   const sortOptions = useRoomListSortOptions();
-  const labels = useHomeSectionLabels();
+  const labels = useHomeSectionLabels(recentPinnedEnabled);
   const roomsLabel = labels.rooms;
 
   const selectedRoomId = useSelectedRoom();
@@ -552,6 +559,14 @@ export function Home() {
   }, [sortStorage]);
 
   const hasUnread = useCallback((rId: string) => roomToUnread.has(rId), [roomToUnread]);
+  const recentRoomIds = useMemo(
+    () =>
+      recentPinnedEnabled
+        ? selectRecentRoomIds(nativeRoomList.rooms.values(), recentPinnedDays)
+        : undefined,
+    [recentPinnedEnabled, nativeRoomList.rooms, recentPinnedDays]
+  );
+
   // A rebuild keeps the section objects that came out equal, so a change in
   // one section (or in none, when only an unrelated input changed) leaves the
   // others as they were.
@@ -565,10 +580,22 @@ export function Home() {
       closedCategories,
       hasUnread,
       selectedRoomId,
+      recentPinnedEnabled,
+      recentRoomIds,
     });
     heldSections.current = shareRoomListSections(heldSections.current, built);
     return heldSections.current;
-  }, [rooms, directs, presentation, sorts, closedCategories, hasUnread, selectedRoomId]);
+  }, [
+    rooms,
+    directs,
+    presentation,
+    sorts,
+    closedCategories,
+    hasUnread,
+    selectedRoomId,
+    recentPinnedEnabled,
+    recentRoomIds,
+  ]);
   const directIdSet = useMemo(() => new Set(directs), [directs]);
 
   // A room's link uses its canonical alias, read from the room facade when a
@@ -640,6 +667,23 @@ export function Home() {
     [selectedRoomId, roomLinkPath, notificationPreferences]
   );
 
+  const renderTopSectionRoom = useCallback(
+    (roomId: string) => {
+      const room = getNativeRoom(roomId);
+      if (!room) return null;
+      return (
+        <RoomNavItem
+          room={room}
+          selected={selectedRoomId === roomId}
+          linkPath={roomLinkPath(roomId)}
+          notificationMode={getRoomNotificationMode(notificationPreferences, room.roomId)}
+          favoriteMarker={recentPinnedEnabled}
+        />
+      );
+    },
+    [selectedRoomId, roomLinkPath, notificationPreferences, recentPinnedEnabled]
+  );
+
   const emptyFolderLine = useMemo(
     () => (
       <Text
@@ -696,7 +740,7 @@ export function Home() {
                   sortOptions={sortOptions}
                   onSortChange={kind && sectionSortHandlers[kind]}
                   onToggle={handleCategoryClick}
-                  renderRoom={renderRoom}
+                  renderRoom={section.kind === 'favorites' ? renderTopSectionRoom : renderRoom}
                   emptyLine={emptyFolderLine}
                   onReveal={revealSetter(section.id)}
                   layoutKey={layoutKey}

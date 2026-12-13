@@ -1166,6 +1166,7 @@ protocol RoomManagementServicing {
     func joinRoom(_ request: RoomJoinRequest) async throws -> RoomOperationResult
     func leaveRoom(roomID: String) async throws
     func setRoomFavorite(_ favorite: Bool, roomID: String) async throws
+    func setRoomLowPriority(_ lowPriority: Bool, roomID: String) async throws
     func inviteUser(roomID: String, userID: String) async throws
     func kickUser(roomID: String, userID: String, reason: String?) async throws
     func banUser(roomID: String, userID: String, reason: String?) async throws
@@ -1179,6 +1180,11 @@ protocol RoomManagementServicing {
 }
 
 extension RoomManagementServicing {
+    func setRoomLowPriority(_ lowPriority: Bool, roomID: String) async throws {
+        _ = lowPriority
+        _ = roomID
+    }
+
     func stickers(roomID: String) async -> [SharedCoreSticker] {
         _ = roomID
         return []
@@ -1522,6 +1528,11 @@ final class MockRoomManagementService: RoomManagementServicing {
 
     func setRoomFavorite(_ favorite: Bool, roomID: String) async throws {
         _ = favorite
+        _ = roomID
+    }
+
+    func setRoomLowPriority(_ lowPriority: Bool, roomID: String) async throws {
+        _ = lowPriority
         _ = roomID
     }
 

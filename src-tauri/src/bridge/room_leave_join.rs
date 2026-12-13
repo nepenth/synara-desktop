@@ -40,6 +40,20 @@ pub(crate) async fn room_set_favorite(
     Ok(())
 }
 
+pub(crate) async fn room_set_low_priority(
+    core: &Core,
+    room_id: String,
+    low_priority: bool,
+) -> Result<(), MatrixAuthCommandError> {
+    core.room_set_low_priority(synara_core::core_api::MatrixRoomSetLowPriorityRequest {
+        room_id,
+        low_priority,
+    })
+    .await
+    .map_err(map_room_leave_join_core_error)?;
+    Ok(())
+}
+
 fn map_room_leave_join_core_error(error: MatrixIpcError) -> MatrixAuthCommandError {
     match error.category {
         MatrixIpcErrorCategory::Forbidden => MatrixAuthCommandError::new(
@@ -53,7 +67,9 @@ fn map_room_leave_join_core_error(error: MatrixIpcError) -> MatrixAuthCommandErr
                 .as_deref()
                 .unwrap_or("v-rooms-room-leave-invalid-room");
             let (code, message) = match diagnostic {
-                "v-rooms-room-leave-room-not-found" | "v-rooms-room-favorite-room-not-found" => {
+                "v-rooms-room-leave-room-not-found"
+                | "v-rooms-room-favorite-room-not-found"
+                | "v-rooms-room-low-priority-room-not-found" => {
                     ("NotFound", "The native Matrix room is not available.")
                 }
                 "v-rooms-room-join-invalid-room" | "v-rooms-room-join-invalid-via-server" => (
@@ -63,6 +79,10 @@ fn map_room_leave_join_core_error(error: MatrixIpcError) -> MatrixAuthCommandErr
                 "v-rooms-room-favorite-invalid-room" => (
                     "InvalidRequest",
                     "The native Matrix room favorite request is invalid.",
+                ),
+                "v-rooms-room-low-priority-invalid-room" => (
+                    "InvalidRequest",
+                    "The native Matrix room low-priority request is invalid.",
                 ),
                 _ => (
                     "InvalidRequest",

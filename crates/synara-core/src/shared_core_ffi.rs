@@ -508,6 +508,7 @@ const DIRECTORY_SEARCH_OWNER_DESCRIPTION: &str =
 const ROOM_LEAVE_NO_SESSION_CODE: &str = "p2-room-leave-no-session";
 const ROOM_JOIN_NO_SESSION_CODE: &str = "p2-room-join-no-session";
 const ROOM_SET_FAVORITE_NO_SESSION_CODE: &str = "p2-room-set-favorite-no-session";
+const ROOM_SET_LOW_PRIORITY_NO_SESSION_CODE: &str = "p2-room-set-low-priority-no-session";
 const ROOM_MEMBERSHIP_NO_SESSION_DESCRIPTION: &str = "No room-membership session is available.";
 const ROOM_MEMBERSHIP_FAILED_CODE: &str = "p4-s9-12-room-membership-failed";
 const ROOM_MEMBERSHIP_FAILED_DESCRIPTION: &str =

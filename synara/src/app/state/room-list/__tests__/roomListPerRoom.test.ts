@@ -21,6 +21,7 @@ const room = (roomId: string, overrides: Partial<RoomSummary> = {}): RoomSummary
   hasActiveCall: false,
   activeCallParticipantCount: 0,
   isFavorite: false,
+  isLowPriority: false,
   isEncrypted: false,
   encryptionStatus: 'not_encrypted',
   unreadCount: 0,

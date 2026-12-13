@@ -117,7 +117,15 @@ struct RoomListView: View {
                 .synaraConnectionChrome()
             case .loaded(let rooms):
                 let filteredRooms = filteredRooms(from: rooms)
-                let sections = RoomListFavorites.sections(from: filteredRooms, folders: folderSections)
+                let recentPinnedEnabled = RoomListSettings.recentPinnedEnabled(in: environment.settings)
+                let recentPinnedDays = RoomListSettings.recentPinnedDays(in: environment.settings)
+                let sections = RoomListFavorites.sections(
+                    from: filteredRooms,
+                    folders: folderSections,
+                    recentPinnedEnabled: recentPinnedEnabled,
+                    recentPinnedDays: recentPinnedDays,
+                    sortOrder: sortOrder
+                )
                 let folderListSections = RoomListFolders.sections(
                     folders: folderSections,
                     filed: sections.filed,
@@ -126,7 +134,7 @@ struct RoomListView: View {
                     isFiltered: selectedFilter != .all
                         || searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
                 )
-                let favoriteRooms = RoomListFavorites.sorted(sections.favorites, order: sortOrder)
+                let favoriteRooms = sections.favorites
                 let channelRooms = RoomListFavorites.sorted(sections.channels, order: sortOrder)
                 let directRooms = RoomListFavorites.sorted(sections.directs, order: sortOrder)
                 let lowPriorityRooms = RoomListFavorites.sorted(sections.lowPriority, order: sortOrder)
@@ -190,7 +198,14 @@ struct RoomListView: View {
                             .listRowBackground(SynaraChrome.roomList)
                         }
 
-                        roomSection(RoomListSectionKey.favorites, title: String(localized: "Favorites"), rooms: favoriteRooms, firstKey: firstSectionKey)
+                        roomSection(
+                            RoomListSectionKey.favorites,
+                            title: recentPinnedEnabled
+                                ? String(localized: "Recent & Pinned")
+                                : String(localized: "Pinned"),
+                            rooms: favoriteRooms,
+                            firstKey: firstSectionKey
+                        )
 
                         ForEach(folderListSections) { folder in
                             folderSection(folder, firstKey: firstSectionKey)
@@ -461,6 +476,7 @@ struct RoomListView: View {
             Section {
                 ForEach(visibleRooms) { room in
                     roomRow(room)
+                        .id("\(key):\(room.id)")
                 }
             } header: {
                 RoomListSectionHeader(
@@ -511,6 +527,7 @@ struct RoomListView: View {
             }
             ForEach(visibleRooms) { room in
                 roomRow(room)
+                    .id("\(key):\(room.id)")
             }
         } header: {
             HStack(alignment: .bottom, spacing: 0) {
@@ -974,8 +991,8 @@ struct RoomListView: View {
                     toggleFavorite(room)
                 } label: {
                     Label(
-                        room.isFavorite ? "Unfavorite" : "Favorite",
-                        systemImage: room.isFavorite ? "star.slash.fill" : "star.fill"
+                        room.isFavorite ? "Unpin" : "Pin",
+                        systemImage: room.isFavorite ? "pin.slash.fill" : "pin.fill"
                     )
                 }
                 .tint(SynaraColor.secondaryText)
@@ -1022,8 +1039,16 @@ struct RoomListView: View {
                     toggleFavorite(room)
                 } label: {
                     Label(
-                        room.isFavorite ? "Remove from Favorites" : "Add to Favorites",
-                        systemImage: room.isFavorite ? "star.slash" : "star"
+                        room.isFavorite ? "Unpin Room" : "Pin Room",
+                        systemImage: room.isFavorite ? "pin.slash" : "pin"
+                    )
+                }
+                Button {
+                    toggleLowPriority(room)
+                } label: {
+                    Label(
+                        room.isLowPriority ? "Remove from Low Priority" : "Mark as Low Priority",
+                        systemImage: "arrow.down.circle"
                     )
                 }
                 moveToFolderMenu(room)
@@ -1073,6 +1098,22 @@ struct RoomListView: View {
         Task {
             do {
                 try await environment.roomManagement.setRoomFavorite(!room.isFavorite, roomID: room.id)
+                await MainActor.run {
+                    SynaraHaptics.trigger(.lightImpact)
+                    loadRooms(showLoading: false)
+                }
+            } catch {
+                await MainActor.run {
+                    membershipError = RoomManagementError.failed.localizedDescription
+                }
+            }
+        }
+    }
+
+    private func toggleLowPriority(_ room: RoomSummary) {
+        Task {
+            do {
+                try await environment.roomManagement.setRoomLowPriority(!room.isLowPriority, roomID: room.id)
                 await MainActor.run {
                     SynaraHaptics.trigger(.lightImpact)
                     loadRooms(showLoading: false)
@@ -1968,10 +2009,10 @@ private struct RoomListRow: View {
                     }
 
                     if room.isFavorite {
-                        Image(systemName: "star.fill")
+                        Image(systemName: "pin.fill")
                             .font(SynaraTypography.fineMeta.weight(.semibold))
                             .foregroundStyle(SynaraColor.secondaryText)
-                            .accessibilityLabel("Favorite")
+                            .accessibilityLabel("Pinned")
                     }
 
                     if room.hasActiveCall {

@@ -730,7 +730,7 @@ export function Space() {
   };
   const lobbyPath = getSpaceLobbyPath(getCanonicalAliasOrRoomId(space.roomId));
   const roomsLabel = t('modernization.nav.rooms', 'Rooms');
-  const favoritesLabel = t('modernization.nav.favorites', 'Favorites');
+  const favoritesLabel = t('modernization.nav.pinned', 'Pinned');
 
   const lobbyRow = (
     <NavCategory>
