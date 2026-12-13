@@ -369,7 +369,7 @@ test('read-only (a newer client format): the folders show, every management acti
   await header(page, 'folder:work').click({ button: 'right' });
   await expect(page.getByTestId('room-folder-menu')).toHaveCount(0);
   await row(page, 'general').click({ button: 'right' });
-  await expect(page.getByRole('button', { name: 'Add to favorites' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pin room' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Move to folder' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await pane(page).getByRole('button', { name: 'Home options' }).click();
