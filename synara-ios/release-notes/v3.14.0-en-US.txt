@@ -1,0 +1,6 @@
+Synara 3.14.0 adds a non-destructive Recent & Pinned room list lens and low-priority room controls on iOS and Desktop.
+
+What to test:
+- Open Settings → General → Room list, toggle Recent & Pinned on, and adjust the Recent activity window (1–14 days).
+- Pin a room inside a folder and confirm it appears in the top Pinned / Recent & Pinned section while staying in its folder.
+- Mark a noisy room as low priority from the room context menu and confirm it stays out of Recent unless pinned.

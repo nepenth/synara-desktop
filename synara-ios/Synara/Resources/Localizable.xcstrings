@@ -1,110 +1,96 @@
 {
-  "sourceLanguage" : "en",
-  "strings" : {
-    "" : {
-
-    },
-    "#" : {
-
-    },
-    "# %@" : {
-
-    },
-    "#alias:server, #other:server" : {
-
-    },
-    "#room:server" : {
-
-    },
-    "#room:server or !room:server" : {
-
-    },
-    "%@ %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ %2$@"
+  "sourceLanguage": "en",
+  "strings": {
+    "": {},
+    "#": {},
+    "# %@": {},
+    "#alias:server, #other:server": {},
+    "#room:server": {},
+    "#room:server or !room:server": {},
+    "%@ %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ %2$@"
           }
         }
       }
     },
-    "%@ %@ Always approval remains in-app only." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ %2$@ Always approval remains in-app only."
+    "%@ %@ Always approval remains in-app only.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ %2$@ Always approval remains in-app only."
           }
         }
       }
     },
-    "%@ %lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ %2$lld"
+    "%@ %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ %2$lld"
           }
         }
       }
     },
-    "%@ %lld, you reacted" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ %2$lld, you reacted"
+    "%@ %lld, you reacted": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ %2$lld, you reacted"
           }
         }
       }
     },
-    "%@ and %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ and %2$@"
+    "%@ and %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ and %2$@"
           }
         }
       }
     },
-    "%@ and %@ are typing" : {
-
-    },
-    "%@ and %@ are typing..." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ and %2$@ are typing..."
+    "%@ and %@ are typing": {},
+    "%@ and %@ are typing...": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ and %2$@ are typing..."
           }
         }
       }
     },
-    "%@ and %lld others" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ and %#@others@"
+    "%@ and %lld others": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ and %#@others@"
           },
-          "substitutions" : {
-            "others" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg other"
+          "substitutions": {
+            "others": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg other"
                     }
                   },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg others"
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg others"
                     }
                   }
                 }
@@ -114,123 +100,107 @@
         }
       }
     },
-    "%@ at %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ at %2$@"
+    "%@ at %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ at %2$@"
           }
         }
       }
     },
-    "%@ folder options" : {
-
-    },
-    "%@ from %@ in %@. %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ from %2$@ in %3$@. %4$@"
+    "%@ folder options": {},
+    "%@ from %@ in %@. %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ from %2$@ in %3$@. %4$@"
           }
         }
       }
     },
-    "%@ in %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ in %2$@"
+    "%@ in %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ in %2$@"
           }
         }
       }
     },
-    "%@ is typing" : {
-
-    },
-    "%@ is typing..." : {
-
-    },
-    "%@ sent %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ sent %2$@"
+    "%@ is typing": {},
+    "%@ is typing...": {},
+    "%@ sent %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ sent %2$@"
           }
         }
       }
     },
-    "%@ sent %@: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ sent %2$@: %3$@"
+    "%@ sent %@: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ sent %2$@: %3$@"
           }
         }
       }
     },
-    "%@ sent encrypted media that cannot be opened until keys are available" : {
-
-    },
-    "%@ will be removed from your joined room list." : {
-
-    },
-    "%@ · %lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ · %2$lld"
+    "%@ sent encrypted media that cannot be opened until keys are available": {},
+    "%@ will be removed from your joined room list.": {},
+    "%@ · %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ · %2$lld"
           }
         }
       }
     },
-    "%@'s identity changed." : {
-
-    },
-    "%@'s verified identity changed." : {
-
-    },
-    "%@, %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@, %2$@"
+    "%@'s identity changed.": {},
+    "%@'s verified identity changed.": {},
+    "%@, %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@, %2$@"
           }
         }
       }
     },
-    "%@, %@, and %lld more are typing" : {
-
-    },
-    "%@, %@, and %lld more are typing..." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@, %2$@, and %#@more@"
+    "%@, %@, and %lld more are typing": {},
+    "%@, %@, and %lld more are typing...": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@, and %#@more@"
           },
-          "substitutions" : {
-            "more" : {
-              "argNum" : 3,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg more are typing..."
+          "substitutions": {
+            "more": {
+              "argNum": 3,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg more are typing..."
                     }
                   },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg more are typing..."
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg more are typing..."
                     }
                   }
                 }
@@ -240,31 +210,31 @@
         }
       }
     },
-    "%@, %@: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@, %2$@: %3$@"
+    "%@, %@: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@, %2$@: %3$@"
           }
         }
       }
     },
-    "%@, %lld mentions" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%@, %lld mention"
+    "%@, %lld mentions": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@, %lld mention"
                 }
               },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%@, %lld mentions"
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@, %lld mentions"
                 }
               }
             }
@@ -272,29 +242,29 @@
         }
       }
     },
-    "%@, %lld unread" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@, %#@unread@"
+    "%@, %lld unread": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %#@unread@"
           },
-          "substitutions" : {
-            "unread" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg unread"
+          "substitutions": {
+            "unread": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg unread"
                     }
                   },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg unread"
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg unread"
                     }
                   }
                 }
@@ -304,29 +274,29 @@
         }
       }
     },
-    "%@, %lld votes" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@, %#@votes@"
+    "%@, %lld votes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %#@votes@"
           },
-          "substitutions" : {
-            "votes" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg vote"
+          "substitutions": {
+            "votes": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg vote"
                     }
                   },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg votes"
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg votes"
                     }
                   }
                 }
@@ -336,59 +306,47 @@
         }
       }
     },
-    "%@, In a call" : {
-
-    },
-    "%@, recommended" : {
-
-    },
-    "%@, unread" : {
-
-    },
-    "%@: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@: %2$@"
+    "%@, In a call": {},
+    "%@, recommended": {},
+    "%@, unread": {},
+    "%@: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@: %2$@"
           }
         }
       }
     },
-    "%@: agent card: %@%@%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@: agent card: %2$@%3$@%4$@"
+    "%@: agent card: %@%@%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@: agent card: %2$@%3$@%4$@"
           }
         }
       }
     },
-    "%@: encrypted message unavailable" : {
-
-    },
-    "%@: message deleted" : {
-
-    },
-    "%lld" : {
-
-    },
-    "%lld items changed" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld item changed"
+    "%@: encrypted message unavailable": {},
+    "%@: message deleted": {},
+    "%lld": {},
+    "%lld items changed": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld item changed"
                 }
               },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld items changed"
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld items changed"
                 }
               }
             }
@@ -396,21 +354,21 @@
         }
       }
     },
-    "%lld live" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld live"
+    "%lld live": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld live"
                 }
               },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld live"
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld live"
                 }
               }
             }
@@ -418,21 +376,21 @@
         }
       }
     },
-    "%lld members" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld member"
+    "%lld members": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld member"
                 }
               },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld members"
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld members"
                 }
               }
             }
@@ -440,21 +398,21 @@
         }
       }
     },
-    "%lld more people" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld more person"
+    "%lld more people": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld more person"
                 }
               },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld more people"
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld more people"
                 }
               }
             }
@@ -462,21 +420,21 @@
         }
       }
     },
-    "%lld observed" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld observed"
+    "%lld observed": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld observed"
                 }
               },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld observed"
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld observed"
                 }
               }
             }
@@ -484,21 +442,21 @@
         }
       }
     },
-    "%lld passed" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld passed"
+    "%lld passed": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld passed"
                 }
               },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld passed"
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld passed"
                 }
               }
             }
@@ -506,21 +464,21 @@
         }
       }
     },
-    "%lld reactions" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld reaction"
+    "%lld reactions": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld reaction"
                 }
               },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld reactions"
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld reactions"
                 }
               }
             }
@@ -528,21 +486,21 @@
         }
       }
     },
-    "%lld replies" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld reply"
+    "%lld replies": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld reply"
                 }
               },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld replies"
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld replies"
                 }
               }
             }
@@ -550,21 +508,21 @@
         }
       }
     },
-    "%lld rooms" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld room"
+    "%lld rooms": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld room"
                 }
               },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld rooms"
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld rooms"
                 }
               }
             }
@@ -572,21 +530,21 @@
         }
       }
     },
-    "%lld unread" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld unread"
+    "%lld unread": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld unread"
                 }
               },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld unread"
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld unread"
                 }
               }
             }
@@ -594,489 +552,177 @@
         }
       }
     },
-    "(edited)" : {
-
-    },
-    "(link to %@)" : {
-
-    },
-    ", " : {
-
-    },
-    ", primary action %@" : {
-
-    },
-    ", status %@" : {
-
-    },
-    "1 year" : {
-
-    },
-    "24-hour time" : {
-
-    },
-    "3 months" : {
-
-    },
-    "30 days" : {
-
-    },
-    "7 days" : {
-
-    },
-    "99+" : {
-
-    },
-    "@hermes:example.org" : {
-
-    },
-    "@user:server" : {
-
-    },
-    "A Matrix client for iOS, macOS, and Linux." : {
-
-    },
-    "APNs device tokens and Matrix pusher registration are used only when notifications are enabled." : {
-
-    },
-    "APNs registration failed" : {
-
-    },
-    "APNs registration failed; existing pusher retained" : {
-
-    },
-    "About" : {
-
-    },
-    "Accept" : {
-
-    },
-    "Accept knock" : {
-
-    },
-    "Account" : {
-
-    },
-    "Account Password" : {
-
-    },
-    "Account menu" : {
-
-    },
-    "Account password" : {
-
-    },
-    "Accounts" : {
-
-    },
-    "Action" : {
-
-    },
-    "Action link is not allowed" : {
-
-    },
-    "Action payload is missing" : {
-
-    },
-    "Actions" : {
-
-    },
-    "Actions for %@" : {
-
-    },
-    "Active" : {
-
-    },
-    "Activity" : {
-
-    },
-    "Add Note" : {
-
-    },
-    "Add ToDo" : {
-
-    },
-    "Add a note or ToDo here, or pin a useful message from its menu." : {
-
-    },
-    "Add agent" : {
-
-    },
-    "Add each agent’s full Matrix ID. Once you add one, only listed agents can send urgent approval alerts, even in muted rooms. With none listed, approval alerts follow each room’s notification settings." : {
-
-    },
-    "Add email" : {
-
-    },
-    "Add keyword" : {
-
-    },
-    "Add to Favorites" : {
-
-    },
-    "Adds your reaction" : {
-
-    },
-    "Adjust text size in iOS Settings. Synara follows your system accessibility preferences." : {
-
-    },
-    "Admin (100)" : {
-
-    },
-    "Advanced" : {
-
-    },
-    "Agent" : {
-
-    },
-    "Agent Action" : {
-
-    },
-    "Agent Matrix user ID" : {
-
-    },
-    "Agent accounts" : {
-
-    },
-    "Agent action approved" : {
-
-    },
-    "Agent action could not be submitted" : {
-
-    },
-    "Agent action could not be submitted. Try again." : {
-
-    },
-    "Agent action rejected" : {
-
-    },
-    "Agent actions" : {
-
-    },
-    "Agent approvals" : {
-
-    },
-    "Agent notification settings are unavailable. Check your connection and try again." : {
-
-    },
-    "Agent notification settings could not be loaded. Check your connection and try again." : {
-
-    },
-    "Agent notifications" : {
-
-    },
-    "Agent room" : {
-
-    },
-    "Agents" : {
-
-    },
-    "Alias /%@" : {
-
-    },
-    "Aliases And Avatar" : {
-
-    },
-    "All" : {
-
-    },
-    "All spaces" : {
-
-    },
-    "All time" : {
-
-    },
-    "Allowed" : {
-
-    },
-    "Always" : {
-
-    },
-    "Amber" : {
-
-    },
-    "Another session wants to verify this device." : {
-
-    },
-    "Answered" : {
-
-    },
-    "Answered: %@" : {
-
-    },
-    "App" : {
-
-    },
-    "Appear offline" : {
-
-    },
-    "Appearance" : {
-
-    },
-    "Apple platform SDK" : {
-
-    },
-    "Applies to times in the room list and timeline." : {
-
-    },
-    "Approval" : {
-
-    },
-    "Approval Required: Dangerous Command" : {
-
-    },
-    "Approval decision could not be submitted." : {
-
-    },
-    "Approval decision sent." : {
-
-    },
-    "Approval history could not be loaded." : {
-
-    },
-    "Approval not sent" : {
-
-    },
-    "Approval request filter" : {
-
-    },
-    "Approval requests arrive as Critical Alerts if you allow them in iOS, and as Time Sensitive alerts otherwise. Show approval details puts the reason and command on the notification, on the Lock Screen and Apple Watch too, even when message previews are off." : {
-
-    },
-    "Approval required" : {
-
-    },
-    "Approvals" : {
-
-    },
-    "Approve always" : {
-
-    },
-    "Approve always permanently trusts this command pattern. Confirm only if you intend to allow it without future prompts." : {
-
-    },
-    "Approve once" : {
-
-    },
-    "Approve once and Deny work from the Lock Screen and Apple Watch without unlocking your iPhone." : {
-
-    },
-    "Approve once requires unlocking your iPhone first. Deny works without unlocking." : {
-
-    },
-    "Approve once without unlocking" : {
-
-    },
-    "Approve the request from one of your already trusted sessions." : {
-
-    },
-    "Approved always" : {
-
-    },
-    "Approved once" : {
-
-    },
-    "Asks for confirmation before logging out of this device" : {
-
-    },
-    "Attach" : {
-
-    },
-    "Attachment" : {
-
-    },
-    "Attachment could not be loaded. Try again." : {
-
-    },
-    "Attachment is empty." : {
-
-    },
-    "Attachment is too large." : {
-
-    },
-    "Audio" : {
-
-    },
-    "Authenticate" : {
-
-    },
-    "Authorized" : {
-
-    },
-    "Avatar" : {
-
-    },
-    "Avatar removed." : {
-
-    },
-    "Avatar updated." : {
-
-    },
-    "Away" : {
-
-    },
-    "Back" : {
-
-    },
-    "Backup device" : {
-
-    },
-    "Ban from room" : {
-
-    },
-    "Ban from room?" : {
-
-    },
-    "Banned" : {
-
-    },
-    "Block user" : {
-
-    },
-    "Blocked users" : {
-
-    },
-    "Blocked users cannot message or invite you." : {
-
-    },
-    "Blurple" : {
-
-    },
-    "Bold" : {
-
-    },
-    "Both devices accepted the comparison. Secure codes will appear when the key exchange completes." : {
-
-    },
-    "Browser sign-in" : {
-
-    },
-    "Build" : {
-
-    },
-    "Bulleted list" : {
-
-    },
-    "Bundle" : {
-
-    },
-    "Call declined." : {
-
-    },
-    "Calls" : {
-
-    },
-    "Calls are available on this server." : {
-
-    },
-    "Calls aren’t set up on this server." : {
-
-    },
-    "Camera" : {
-
-    },
-    "Camera is not available on this device." : {
-
-    },
-    "Cancel" : {
-
-    },
-    "Cancel Verification" : {
-
-    },
-    "Cancel editing" : {
-
-    },
-    "Cancel invite" : {
-
-    },
-    "Cancel invite?" : {
-
-    },
-    "Cancel reply" : {
-
-    },
-    "Cancelled" : {
-
-    },
-    "Cannot Forward" : {
-
-    },
-    "Change avatar" : {
-
-    },
-    "Change name" : {
-
-    },
-    "Change the room name or topic before saving." : {
-
-    },
-    "Change topic" : {
-
-    },
-    "Changes" : {
-
-    },
-    "Changes save to your account as you make them. Some encrypted alerts may still show as generic activity, even with previews hidden." : {
-
-    },
-    "Chat" : {
-
-    },
-    "Check room history" : {
-
-    },
-    "Check room voice reply status" : {
-
-    },
-    "Check your password and try again." : {
-
-    },
-    "Checked back to %@." : {
-
-    },
-    "Checks" : {
-
-    },
-    "Choose Server" : {
-
-    },
-    "Choose a recovery passphrase." : {
-
-    },
-    "Choose a recovery passphrase. Synara sets up device verification for this account, then protects it and your message keys with secret storage and key backup. The recovery key is shown once." : {
-
-    },
-    "Choose a room" : {
-
-    },
-    "Choose a settings page to open beside the list." : {
-
-    },
-    "Choose an answer to the agent's question" : {
-
-    },
-    "Choose one answer" : {
-
-    },
-    "Choose server" : {
-
-    },
-    "Choose up to %lld answers" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Choose up to %lld answer"
+    "(edited)": {},
+    "(link to %@)": {},
+    ", ": {},
+    ", primary action %@": {},
+    ", status %@": {},
+    "1 year": {},
+    "24-hour time": {},
+    "3 months": {},
+    "30 days": {},
+    "7 days": {},
+    "99+": {},
+    "@hermes:example.org": {},
+    "@user:server": {},
+    "A Matrix client for iOS, macOS, and Linux.": {},
+    "APNs device tokens and Matrix pusher registration are used only when notifications are enabled.": {},
+    "APNs registration failed": {},
+    "APNs registration failed; existing pusher retained": {},
+    "About": {},
+    "Accept": {},
+    "Accept knock": {},
+    "Account": {},
+    "Account Password": {},
+    "Account menu": {},
+    "Account password": {},
+    "Accounts": {},
+    "Action": {},
+    "Action link is not allowed": {},
+    "Action payload is missing": {},
+    "Actions": {},
+    "Actions for %@": {},
+    "Active": {},
+    "Activity": {},
+    "Add Note": {},
+    "Add ToDo": {},
+    "Add a note or ToDo here, or pin a useful message from its menu.": {},
+    "Add agent": {},
+    "Add each agent’s full Matrix ID. Once you add one, only listed agents can send urgent approval alerts, even in muted rooms. With none listed, approval alerts follow each room’s notification settings.": {},
+    "Add email": {},
+    "Add keyword": {},
+    "Add to Favorites": {},
+    "Adds your reaction": {},
+    "Adjust text size in iOS Settings. Synara follows your system accessibility preferences.": {},
+    "Admin (100)": {},
+    "Advanced": {},
+    "Agent": {},
+    "Agent Action": {},
+    "Agent Matrix user ID": {},
+    "Agent accounts": {},
+    "Agent action approved": {},
+    "Agent action could not be submitted": {},
+    "Agent action could not be submitted. Try again.": {},
+    "Agent action rejected": {},
+    "Agent actions": {},
+    "Agent approvals": {},
+    "Agent notification settings are unavailable. Check your connection and try again.": {},
+    "Agent notification settings could not be loaded. Check your connection and try again.": {},
+    "Agent notifications": {},
+    "Agent room": {},
+    "Agents": {},
+    "Alias /%@": {},
+    "Aliases And Avatar": {},
+    "All": {},
+    "All spaces": {},
+    "All time": {},
+    "Allowed": {},
+    "Always": {},
+    "Amber": {},
+    "Another session wants to verify this device.": {},
+    "Answered": {},
+    "Answered: %@": {},
+    "App": {},
+    "Appear offline": {},
+    "Appearance": {},
+    "Apple platform SDK": {},
+    "Applies to times in the room list and timeline.": {},
+    "Approval": {},
+    "Approval Required: Dangerous Command": {},
+    "Approval decision could not be submitted.": {},
+    "Approval decision sent.": {},
+    "Approval history could not be loaded.": {},
+    "Approval not sent": {},
+    "Approval request filter": {},
+    "Approval requests arrive as Critical Alerts if you allow them in iOS, and as Time Sensitive alerts otherwise. Show approval details puts the reason and command on the notification, on the Lock Screen and Apple Watch too, even when message previews are off.": {},
+    "Approval required": {},
+    "Approvals": {},
+    "Approve always": {},
+    "Approve always permanently trusts this command pattern. Confirm only if you intend to allow it without future prompts.": {},
+    "Approve once": {},
+    "Approve once and Deny work from the Lock Screen and Apple Watch without unlocking your iPhone.": {},
+    "Approve once requires unlocking your iPhone first. Deny works without unlocking.": {},
+    "Approve once without unlocking": {},
+    "Approve the request from one of your already trusted sessions.": {},
+    "Approved always": {},
+    "Approved once": {},
+    "Asks for confirmation before logging out of this device": {},
+    "Attach": {},
+    "Attachment": {},
+    "Attachment could not be loaded. Try again.": {},
+    "Attachment is empty.": {},
+    "Attachment is too large.": {},
+    "Audio": {},
+    "Authenticate": {},
+    "Authorized": {},
+    "Avatar": {},
+    "Avatar removed.": {},
+    "Avatar updated.": {},
+    "Away": {},
+    "Back": {},
+    "Backup device": {},
+    "Ban from room": {},
+    "Ban from room?": {},
+    "Banned": {},
+    "Block user": {},
+    "Blocked users": {},
+    "Blocked users cannot message or invite you.": {},
+    "Blurple": {},
+    "Bold": {},
+    "Both devices accepted the comparison. Secure codes will appear when the key exchange completes.": {},
+    "Browser sign-in": {},
+    "Build": {},
+    "Bulleted list": {},
+    "Bundle": {},
+    "Call declined.": {},
+    "Calls": {},
+    "Calls are available on this server.": {},
+    "Calls aren’t set up on this server.": {},
+    "Camera": {},
+    "Camera is not available on this device.": {},
+    "Cancel": {},
+    "Cancel Verification": {},
+    "Cancel editing": {},
+    "Cancel invite": {},
+    "Cancel invite?": {},
+    "Cancel reply": {},
+    "Cancelled": {},
+    "Cannot Forward": {},
+    "Change avatar": {},
+    "Change name": {},
+    "Change the room name or topic before saving.": {},
+    "Change topic": {},
+    "Changes": {},
+    "Changes save to your account as you make them. Some encrypted alerts may still show as generic activity, even with previews hidden.": {},
+    "Chat": {},
+    "Check room history": {},
+    "Check room voice reply status": {},
+    "Check your password and try again.": {},
+    "Checked back to %@.": {},
+    "Checks": {},
+    "Choose Server": {},
+    "Choose a recovery passphrase.": {},
+    "Choose a recovery passphrase. Synara sets up device verification for this account, then protects it and your message keys with secret storage and key backup. The recovery key is shown once.": {},
+    "Choose a room": {},
+    "Choose a settings page to open beside the list.": {},
+    "Choose an answer to the agent's question": {},
+    "Choose one answer": {},
+    "Choose server": {},
+    "Choose up to %lld answers": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Choose up to %lld answer"
                 }
               },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Choose up to %lld answers"
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Choose up to %lld answers"
                 }
               }
             }
@@ -1084,2979 +730,1047 @@
         }
       }
     },
-    "Clear diagnostics" : {
-
-    },
-    "Clear message search" : {
-
-    },
-    "Clear room search" : {
-
-    },
-    "Clear search" : {
-
-    },
-    "Clear status" : {
-
-    },
-    "Clear vote" : {
-
-    },
-    "Close" : {
-
-    },
-    "Close What's New" : {
-
-    },
-    "Closing…" : {
-
-    },
-    "Code" : {
-
-    },
-    "Code block" : {
-
-    },
-    "Codes confirmed. Waiting for the other device." : {
-
-    },
-    "Codes did not match" : {
-
-    },
-    "Codes matched on this device, but this session is not signed by your identity." : {
-
-    },
-    "Collapsed" : {
-
-    },
-    "Collapses the replies." : {
-
-    },
-    "Collapses this section" : {
-
-    },
-    "Collapses unread rooms" : {
-
-    },
-    "Column %lld, %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Column %1$lld, %2$@"
+    "Clear diagnostics": {},
+    "Clear message search": {},
+    "Clear room search": {},
+    "Clear search": {},
+    "Clear status": {},
+    "Clear vote": {},
+    "Close": {},
+    "Close What's New": {},
+    "Closing…": {},
+    "Code": {},
+    "Code block": {},
+    "Codes confirmed. Waiting for the other device.": {},
+    "Codes did not match": {},
+    "Codes matched on this device, but this session is not signed by your identity.": {},
+    "Collapsed": {},
+    "Collapses the replies.": {},
+    "Collapses this section": {},
+    "Collapses unread rooms": {},
+    "Column %lld, %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Column %1$lld, %2$@"
           }
         }
       }
     },
-    "Command not recorded" : {
-
-    },
-    "Commands" : {
-
-    },
-    "Compare emoji or number codes with another verified session. Synara does not mark this device verified until both sides confirm." : {
-
-    },
-    "Compare on both devices" : {
-
-    },
-    "Complete" : {
-
-    },
-    "Complete ToDo" : {
-
-    },
-    "Completed" : {
-
-    },
-    "Conceals spoiler text again" : {
-
-    },
-    "Confirm Recovery Passphrase" : {
-
-    },
-    "Confirm approve always" : {
-
-    },
-    "Confirm before forwarding from an encrypted room to an unencrypted room." : {
-
-    },
-    "Confirm email" : {
-
-    },
-    "Connected" : {
-
-    },
-    "Connecting…" : {
-
-    },
-    "Connection Lost!" : {
-
-    },
-    "Connection Lost! Reconnecting..." : {
-
-    },
-    "Contact" : {
-
-    },
-    "Contains @room" : {
-
-    },
-    "Contains your display name" : {
-
-    },
-    "Contains your username" : {
-
-    },
-    "Continue" : {
-
-    },
-    "Continue in browser" : {
-
-    },
-    "Controls" : {
-
-    },
-    "Copied" : {
-
-    },
-    "Copied user ID." : {
-
-    },
-    "Copies the complete message with its formatting" : {
-
-    },
-    "Copy" : {
-
-    },
-    "Copy %@ Link" : {
-
-    },
-    "Copy All" : {
-
-    },
-    "Copy Link" : {
-
-    },
-    "Copy Recovery Key" : {
-
-    },
-    "Copy code" : {
-
-    },
-    "Copy diagnostic report" : {
-
-    },
-    "Copy user ID" : {
-
-    },
-    "Could Not Load Approvals" : {
-
-    },
-    "Could Not Load Later" : {
-
-    },
-    "Could Not Load Rooms" : {
-
-    },
-    "Could Not Load Thread" : {
-
-    },
-    "Could Not Load Timeline" : {
-
-    },
-    "Could Not Save Note" : {
-
-    },
-    "Could not access secure session storage." : {
-
-    },
-    "Could not attach this email." : {
-
-    },
-    "Could not block this user." : {
-
-    },
-    "Could not clear local session state." : {
-
-    },
-    "Could not close verification. Try Done again." : {
-
-    },
-    "Could not confirm this email." : {
-
-    },
-    "Could not copy action payload" : {
-
-    },
-    "Could not discover this homeserver. Check the address and try again." : {
-
-    },
-    "Could not load Later account data." : {
-
-    },
-    "Could not load activity" : {
-
-    },
-    "Could not log out" : {
-
-    },
-    "Could not log out that session." : {
-
-    },
-    "Could not pin this message." : {
-
-    },
-    "Could not play audio" : {
-
-    },
-    "Could not reach the homeserver. Try again." : {
-
-    },
-    "Could not remove this device's push registration. Try logging out again." : {
-
-    },
-    "Could not restore encryption backup." : {
-
-    },
-    "Could not save the session securely." : {
-
-    },
-    "Could not send verification email." : {
-
-    },
-    "Could not update avatar." : {
-
-    },
-    "Could not update display name." : {
-
-    },
-    "Could not update encrypted room-key sharing right now. Please try again." : {
-
-    },
-    "Could not update push rules. Check your connection and try again." : {
-
-    },
-    "Could not update the room invite. Try again." : {
-
-    },
-    "Couldn't mark this room as read." : {
-
-    },
-    "Couldn't restore this session. Log out and sign in again." : {
-
-    },
-    "Couldn't save this message to Later. Try again." : {
-
-    },
-    "Couldn't save your folders. Try again." : {
-
-    },
-    "Couldn't update this identity change." : {
-
-    },
-    "Create" : {
-
-    },
-    "Create Room" : {
-
-    },
-    "Create or join a room" : {
-
-    },
-    "Cross-signing" : {
-
-    },
-    "Cross-signing setup authentication failed. Check your password and try again." : {
-
-    },
-    "Current data inventory" : {
-
-    },
-    "Custom" : {
-
-    },
-    "Delete folder" : {
-
-    },
-    "Delete the %@ folder?" : {
-
-    },
-    "Direct messages can't go in a folder." : {
-
-    },
-    "DM" : {
-
-    },
-    "Danger Zone" : {
-
-    },
-    "Danger zone" : {
-
-    },
-    "Date & time" : {
-
-    },
-    "Decided" : {
-
-    },
-    "Decided %@" : {
-
-    },
-    "Decided approvals will appear here after you approve or deny a request." : {
-
-    },
-    "Decisions made from your account on any device." : {
-
-    },
-    "Decline" : {
-
-    },
-    "Decline Call" : {
-
-    },
-    "Declines the invitation to %@" : {
-
-    },
-    "Decryption could not be retried." : {
-
-    },
-    "Decryption could not be retried. Reopen the room and try again." : {
-
-    },
-    "Decryption issues" : {
-
-    },
-    "Decryption requested. Messages update when keys are available." : {
-
-    },
-    "Default" : {
-
-    },
-    "Default (%lld)" : {
-
-    },
-    "Delete" : {
-
-    },
-    "Deleted message" : {
-
-    },
-    "Delivery" : {
-
-    },
-    "Denied" : {
-
-    },
-    "Deny" : {
-
-    },
-    "Deny knock" : {
-
-    },
-    "Deny knock?" : {
-
-    },
-    "Dependencies" : {
-
-    },
-    "Design Tokens" : {
-
-    },
-    "Destination unavailable" : {
-
-    },
-    "Device" : {
-
-    },
-    "Device verification" : {
-
-    },
-    "Device verification and account recovery are configured for this session." : {
-
-    },
-    "Device verification is unavailable." : {
-
-    },
-    "Device verification request sent." : {
-
-    },
-    "Device verified" : {
-
-    },
-    "Diagnostics" : {
-
-    },
-    "Direct message created." : {
-
-    },
-    "Direct messages" : {
-
-    },
-    "Disabled" : {
-
-    },
-    "Discard" : {
-
-    },
-    "Discard Unsent Message" : {
-
-    },
-    "Discard unsent message" : {
-
-    },
-    "Dismiss" : {
-
-    },
-    "Dismiss encryption banner" : {
-
-    },
-    "Display name" : {
-
-    },
-    "Display name updated." : {
-
-    },
-    "Done" : {
-
-    },
-    "Draft updated on another device (too long to sync in full)." : {
-
-    },
-    "Draft updated on another device." : {
-
-    },
-    "Drafts" : {
-
-    },
-    "Due" : {
-
-    },
-    "Due %@" : {
-
-    },
-    "Due later" : {
-
-    },
-    "Due soon" : {
-
-    },
-    "Edit" : {
-
-    },
-    "Edit %@" : {
-
-    },
-    "Edit message..." : {
-
-    },
-    "Edit unsent message" : {
-
-    },
-    "Edit unsent message..." : {
-
-    },
-    "Edited" : {
-
-    },
-    "Editing unsent message" : {
-
-    },
-    "Editing your message" : {
-
-    },
-    "Email attached." : {
-
-    },
-    "Emoji" : {
-
-    },
-    "Enable notifications in iOS Settings to receive alerts." : {
-
-    },
-    "Enabled" : {
-
-    },
-    "Encrypt DM" : {
-
-    },
-    "Encrypt room" : {
-
-    },
-    "Encrypted" : {
-
-    },
-    "Encrypted attachment" : {
-
-    },
-    "Encrypted by a device not verified by its owner." : {
-
-    },
-    "Encrypted by an unknown or deleted device." : {
-
-    },
-    "Encrypted by an unverified user." : {
-
-    },
-    "Encrypted content unavailable. Actions and media downloads are blocked until keys are available." : {
-
-    },
-    "Encrypted history needs attention" : {
-
-    },
-    "Encrypted media requires recovered keys" : {
-
-    },
-    "Encrypted media requires recovered keys before it can be opened." : {
-
-    },
-    "Encrypted message" : {
-
-    },
-    "Encrypted room" : {
-
-    },
-    "Encryption" : {
-
-    },
-    "Encryption Unavailable" : {
-
-    },
-    "Enter a full Matrix user ID." : {
-
-    },
-    "Enter a homeserver address." : {
-
-    },
-    "Enter a homeserver host, such as matrix.org." : {
-
-    },
-    "Enter a message before sending." : {
-
-    },
-    "Enter a message for this room" : {
-
-    },
-    "Enter a room ID or alias." : {
-
-    },
-    "Enter a room name." : {
-
-    },
-    "Enter a valid Matrix ID." : {
-
-    },
-    "Enter a valid homeserver address." : {
-
-    },
-    "Enter full screen" : {
-
-    },
-    "Enter your account password to confirm the reset." : {
-
-    },
-    "Enter your account password to confirm this email." : {
-
-    },
-    "Enter your account password to log out that session." : {
-
-    },
-    "Enter your account password to revoke %@." : {
-
-    },
-    "Enter your account password." : {
-
-    },
-    "Enter your password." : {
-
-    },
-    "Enter your recovery key or passphrase." : {
-
-    },
-    "Enter your username." : {
-
-    },
-    "Ephemeral" : {
-
-    },
-    "Exchanging keys" : {
-
-    },
-    "Exclude unverified devices" : {
-
-    },
-    "Expanded" : {
-
-    },
-    "Expands this section" : {
-
-    },
-    "Expands unread rooms" : {
-
-    },
-    "Expired" : {
-
-    },
-    "Facebook" : {
-
-    },
-    "Failed to send. Tap to retry." : {
-
-    },
-    "Favorite" : {
-
-    },
-    "Favorites" : {
-
-    },
-    "File" : {
-
-    },
-    "Files" : {
-
-    },
-    "Filter messages currently loaded in this room." : {
-
-    },
-    "First seen %@" : {
-
-    },
-    "Folder names need 1 to 64 characters." : {
-
-    },
-    "Folders group rooms in the list and sync to your other devices." : {
-
-    },
-    "Forward" : {
-
-    },
-    "Forward Anyway" : {
-
-    },
-    "Forward Message" : {
-
-    },
-    "Forward as quote" : {
-
-    },
-    "Forward to an Unencrypted Room?" : {
-
-    },
-    "Forwarding was not completed." : {
-
-    },
-    "Full Release Notes" : {
-
-    },
-    "Full Screen" : {
-
-    },
-    "GIF" : {
-
-    },
-    "GIF from the post" : {
-
-    },
-    "GIF search" : {
-
-    },
-    "GIF search is not set up for this app." : {
-
-    },
-    "GIF search is not set up for this build." : {
-
-    },
-    "GIFs" : {
-
-    },
-    "GIFs & Link Previews" : {
-
-    },
-    "General" : {
-
-    },
-    "Go to original message" : {
-
-    },
-    "Graphite" : {
-
-    },
-    "Heading 1" : {
-
-    },
-    "Heading 2" : {
-
-    },
-    "Heading 3" : {
-
-    },
-    "Hide Spoilers" : {
-
-    },
-    "Hide formatting toolbar" : {
-
-    },
-    "Hide typing & read receipts" : {
-
-    },
-    "Homeserver" : {
-
-    },
-    "Homeserver addresses must use HTTPS." : {
-
-    },
-    "Identity key %@" : {
-
-    },
-    "Identity reset authentication failed. Check your password and try again." : {
-
-    },
-    "If a notification preview goes missing, copy or share this report. It lists the app version, notification settings and recent delivery steps, never message content, Matrix IDs, tokens or account secrets, and stays on this device until you share it." : {
-
-    },
-    "If you have lost your recovery key and all your other devices, start over with a new identity." : {
-
-    },
-    "Ignore" : {
-
-    },
-    "Image" : {
-
-    },
-    "In a call" : {
-
-    },
-    "Include app version, build number, iOS version, homeserver domain, and a short description. Do not send passwords, access tokens, recovery keys, or private room content." : {
-
-    },
-    "Incoming call" : {
-
-    },
-    "Inline" : {
-
-    },
-    "Inline code" : {
-
-    },
-    "Invitation sent." : {
-
-    },
-    "Invite" : {
-
-    },
-    "Invite User" : {
-
-    },
-    "Invite cancelled." : {
-
-    },
-    "Invite users" : {
-
-    },
-    "Invited" : {
-
-    },
-    "Invited by %@" : {
-
-    },
-    "Invites" : {
-
-    },
-    "Italic" : {
-
-    },
-    "Item type" : {
-
-    },
-    "Items saved for later will appear here once synced." : {
-
-    },
-    "Its rooms go back to Rooms. You stay in every room, and your other devices update too." : {
-
-    },
-    "Join" : {
-
-    },
-    "Join Room" : {
-
-    },
-    "Join a room or start a direct message." : {
-
-    },
-    "Join another room before forwarding this message." : {
-
-    },
-    "Join this room before putting it in a folder." : {
-
-    },
-    "Joined" : {
-
-    },
-    "Joins %@" : {
-
-    },
-    "Jump to Last Read" : {
-
-    },
-    "Jump to Message" : {
-
-    },
-    "Jump to last read message" : {
-
-    },
-    "Jump to latest" : {
-
-    },
-    "Jumps to the message" : {
-
-    },
-    "Keep looking" : {
-
-    },
-    "Keep mine" : {
-
-    },
-    "Key backup" : {
-
-    },
-    "Key recovery" : {
-
-    },
-    "Key recovery is incomplete. Review Security to protect access to encrypted history." : {
-
-    },
-    "Key recovery needs attention" : {
-
-    },
-    "Keychain" : {
-
-    },
-    "Keyword" : {
-
-    },
-    "Keywords" : {
-
-    },
-    "Knock accepted." : {
-
-    },
-    "Knock denied." : {
-
-    },
-    "Knocking" : {
-
-    },
-    "Last activity %@" : {
-
-    },
-    "Last reply %@" : {
-
-    },
-    "Later" : {
-
-    },
-    "Later account data was not readable." : {
-
-    },
-    "Leave" : {
-
-    },
-    "Leave Room" : {
-
-    },
-    "Leave this room?" : {
-
-    },
-    "Left" : {
-
-    },
-    "Licenses" : {
-
-    },
-    "Link preview: %@, %@" : {
-
-    },
-    "Link previews" : {
-
-    },
-    "Links" : {
-
-    },
-    "Links & Files" : {
-
-    },
-    "Links and files could not be loaded. Try again." : {
-
-    },
-    "List" : {
-
-    },
-    "Load earlier replies" : {
-
-    },
-    "Load older messages" : {
-
-    },
-    "Load previews automatically in direct messages and invite-only rooms. In other rooms, tap Show preview on a link. The site can see your IP address." : {
-
-    },
-    "Loading" : {
-
-    },
-    "Loading latest messages" : {
-
-    },
-    "Loading media..." : {
-
-    },
-    "Loading message" : {
-
-    },
-    "Loading replies" : {
-
-    },
-    "Loading rooms…" : {
-
-    },
-    "Loading settings…" : {
-
-    },
-    "Local delivery diagnostics" : {
-
-    },
-    "Local data from an earlier session on this device was removed. Encrypted messages come back from your key backup." : {
-
-    },
-    "Log In" : {
-
-    },
-    "Log Out" : {
-
-    },
-    "Log out" : {
-
-    },
-    "Log out a session to revoke it on the homeserver. This device uses Log out instead." : {
-
-    },
-    "Log out of Synara?" : {
-
-    },
-    "Log out session?" : {
-
-    },
-    "Logging out deletes this account's message keys and other local data from this device. Your encrypted messages come back after you log in again only if key backup or recovery is set up. Synara also tries to end this session on the server and remove its push registration, which needs a connection." : {
-
-    },
-    "Logging out is taking too long. Try logging out again." : {
-
-    },
-    "Login" : {
-
-    },
-    "Login was cancelled." : {
-
-    },
-    "Logout cancelled, restoring push registration" : {
-
-    },
-    "Looking further back…" : {
-
-    },
-    "Looking further back… checked to %@." : {
-
-    },
-    "Lost your recovery key and all your other devices?" : {
-
-    },
-    "Low priority" : {
-
-    },
-    "Makes spoiler text available for selection" : {
-
-    },
-    "Manage account in browser" : {
-
-    },
-    "Mark Active" : {
-
-    },
-    "Mark ToDo active" : {
-
-    },
-    "Mark read" : {
-
-    },
-    "Matrix Account" : {
-
-    },
-    "Matrix IDs must look like @name:server." : {
-
-    },
-    "Matrix account" : {
-
-    },
-    "Matrix chat with agent approvals." : {
-
-    },
-    "Matrix room" : {
-
-    },
-    "Matrix user ID, device ID, homeserver, and access tokens are stored locally for session restore." : {
-
-    },
-    "MatrixRTC" : {
-
-    },
-    "Media" : {
-
-    },
-    "Media & links" : {
-
-    },
-    "Media could not be loaded." : {
-
-    },
-    "Media could not be uploaded." : {
-
-    },
-    "Media is unavailable." : {
-
-    },
-    "Member" : {
-
-    },
-    "Members" : {
-
-    },
-    "Mention" : {
-
-    },
-    "Mentions" : {
-
-    },
-    "Mentions of @room" : {
-
-    },
-    "Mentions of your user ID" : {
-
-    },
-    "Message" : {
-
-    },
-    "Message #%@" : {
-
-    },
-    "Message %@" : {
-
-    },
-    "Message Action" : {
-
-    },
-    "Message actions" : {
-
-    },
-    "Message categories" : {
-
-    },
-    "Message could not be sent. Try again." : {
-
-    },
-    "Message deleted" : {
-
-    },
-    "Message display" : {
-
-    },
-    "Message forwarded." : {
-
-    },
-    "Message pinned to your private notes." : {
-
-    },
-    "Message pinned to your private room notes." : {
-
-    },
-    "Message removed" : {
-
-    },
-    "Message reported." : {
-
-    },
-    "Message security" : {
-
-    },
-    "Message table" : {
-
-    },
-    "Message unavailable" : {
-
-    },
-    "Message will be sent when Synara reconnects." : {
-
-    },
-    "Messages" : {
-
-    },
-    "Messages and Rooms" : {
-
-    },
-    "Messages are temporarily unavailable. Try again." : {
-
-    },
-    "Messages that only your old keys can read may be lost, unless another device still has them." : {
-
-    },
-    "Messages that start with 🛠 Tool activity or 💬 Commentary count as those categories. Other messages from these agents count as final responses. Approval requests can still send urgent alerts, and every message stays in the conversation." : {
-
-    },
-    "Messages will appear here." : {
-
-    },
-    "Microphone access is off. Enable Microphone for Synara in Settings to send voice messages." : {
-
-    },
-    "Microphone recording is unavailable on this device." : {
-
-    },
-    "Mode" : {
-
-    },
-    "Moderate" : {
-
-    },
-    "Moderation" : {
-
-    },
-    "Moderator (50)" : {
-
-    },
-    "Move Down" : {
-
-    },
-    "Move down" : {
-
-    },
-    "Move to folder" : {
-
-    },
-    "Move Up" : {
-
-    },
-    "Move up" : {
-
-    },
-    "Mute" : {
-
-    },
-    "Mute video" : {
-
-    },
-    "Muted" : {
-
-    },
-    "Name" : {
-
-    },
-    "Native encryption backup could not be activated." : {
-
-    },
-    "Needs Recovery" : {
-
-    },
-    "Needs Verification" : {
-
-    },
-    "Never fetch link previews from this device." : {
-
-    },
-    "New" : {
-
-    },
-    "New folder" : {
-
-    },
-    "New folder…" : {
-
-    },
-    "New ToDo" : {
-
-    },
-    "New approval requests from agents will appear here." : {
-
-    },
-    "New messages" : {
-
-    },
-    "New private note" : {
-
-    },
-    "New room" : {
-
-    },
-    "No GIFs found." : {
-
-    },
-    "No Key Backup" : {
-
-    },
-    "No Later Items" : {
-
-    },
-    "No Matching Messages" : {
-
-    },
-    "No Matching Rooms" : {
-
-    },
-    "No Messages" : {
-
-    },
-    "No Reactions" : {
-
-    },
-    "No Rooms" : {
-
-    },
-    "No files have been shared in this room." : {
-
-    },
-    "No files were shared in %@." : {
-
-    },
-    "No links have been shared in this room." : {
-
-    },
-    "No links or files have been shared in this room." : {
-
-    },
-    "No links or files were shared in %@." : {
-
-    },
-    "No links were shared in %@." : {
-
-    },
-    "No photos or videos have been shared in this room." : {
-
-    },
-    "No photos or videos were shared in %@." : {
-
-    },
-    "No rooms" : {
-
-    },
-    "No Rooms Available" : {
-
-    },
-    "No Thread Replies" : {
-
-    },
-    "No agents selected. All message categories continue to notify." : {
-
-    },
-    "No analytics or crash SDK is enabled. Logs are local and redacted." : {
-
-    },
-    "No answer (expired)" : {
-
-    },
-    "No due date" : {
-
-    },
-    "No eligible verified session is available yet. Open Synara or Element on a device that already verified this account, then refresh." : {
-
-    },
-    "No notification-service activity recorded yet." : {
-
-    },
-    "No other sessions were returned for this account." : {
-
-    },
-    "No pending approvals" : {
-
-    },
-    "No personal notes yet" : {
-
-    },
-    "No recent requests" : {
-
-    },
-    "No rooms yet" : {
-
-    },
-    "Nobody has reacted to this message." : {
-
-    },
-    "None" : {
-
-    },
-    "None observed" : {
-
-    },
-    "Not Requested" : {
-
-    },
-    "Not Set Up" : {
-
-    },
-    "Not a member of this room." : {
-
-    },
-    "Not connected" : {
-
-    },
-    "Not encrypted" : {
-
-    },
-    "Not encrypted." : {
-
-    },
-    "Not signed in" : {
-
-    },
-    "Not syncing yet: this device is not verified. Verify it with another device or your recovery key in Settings › Security & recovery." : {
-
-    },
-    "Not verified" : {
-
-    },
-    "Note" : {
-
-    },
-    "Notes" : {
-
-    },
-    "Nothing here matches your search." : {
-
-    },
-    "Notification mode updated." : {
-
-    },
-    "Notifications" : {
-
-    },
-    "Notifications are enabled." : {
-
-    },
-    "Notifications are temporarily available for this session." : {
-
-    },
-    "Notifications are unavailable on this device." : {
-
-    },
-    "Notifications can be delivered quietly." : {
-
-    },
-    "Notifications can be enabled for room and agent alerts." : {
-
-    },
-    "Notify for commentary" : {
-
-    },
-    "Notify for final responses" : {
-
-    },
-    "Notify for tool activity" : {
-
-    },
-    "Numbered list" : {
-
-    },
-    "OK" : {
-
-    },
-    "Off" : {
-
-    },
-    "Off by default. Previews are decrypted on this device, and the push service only sees message IDs. iOS Show Previews still decides what the Lock Screen shows." : {
-
-    },
-    "Offline" : {
-
-    },
-    "Online" : {
-
-    },
-    "Only accept if you recognize this request. You’ll compare codes on both devices next." : {
-
-    },
-    "Only approve if the values match exactly on both devices." : {
-
-    },
-    "Only reset your identity if you have lost your recovery key and are not signed in on any other device you can verify with." : {
-
-    },
-    "Only send new encrypted room keys to devices verified by their owner. Bots and accounts without cross-signing will not be able to read new encrypted messages while this is on." : {
-
-    },
-    "Open" : {
-
-    },
-    "Open account page" : {
-
-    },
-    "Open Synara to review the command. It may have expired." : {
-
-    },
-    "Open Thread" : {
-
-    },
-    "Open a mention, invite, or unread room. The inbox stays visible." : {
-
-    },
-    "Open a saved message. Your Later list stays visible." : {
-
-    },
-    "Open message" : {
-
-    },
-    "Open this room to retry decryption." : {
-
-    },
-    "Open thread" : {
-
-    },
-    "Opens the link" : {
-
-    },
-    "Opens the link in your browser" : {
-
-    },
-    "Opens the original message" : {
-
-    },
-    "Opens the post in your browser" : {
-
-    },
-    "Opens the release notes on GitHub" : {
-
-    },
-    "Opens the room timeline" : {
-
-    },
-    "Opens the room to review this agent action" : {
-
-    },
-    "Opens the thread." : {
-
-    },
-    "Opens the video in your browser" : {
-
-    },
-    "Opens your homeserver's sign-in page securely, then returns to Synara." : {
-
-    },
-    "Other…" : {
-
-    },
-    "Overdue" : {
-
-    },
-    "Password" : {
-
-    },
-    "Password login is not supported for this homeserver yet." : {
-
-    },
-    "Pause video" : {
-
-    },
-    "Pending" : {
-
-    },
-    "Pending · %lld" : {
-
-    },
-    "People you talk to will see that your identity changed." : {
-
-    },
-    "Performs %@" : {
-
-    },
-    "Permission" : {
-
-    },
-    "Permissions" : {
-
-    },
-    "Personal" : {
-
-    },
-    "Personal Notes" : {
-
-    },
-    "Personal notes could not be synced." : {
-
-    },
-    "Personal notes could not be synced. Try again." : {
-
-    },
-    "Photo" : {
-
-    },
-    "Photo %lld of %lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Photo %1$lld of %2$lld"
+    "Command not recorded": {},
+    "Commands": {},
+    "Compare emoji or number codes with another verified session. Synara does not mark this device verified until both sides confirm.": {},
+    "Compare on both devices": {},
+    "Complete": {},
+    "Complete ToDo": {},
+    "Completed": {},
+    "Conceals spoiler text again": {},
+    "Confirm Recovery Passphrase": {},
+    "Confirm approve always": {},
+    "Confirm before forwarding from an encrypted room to an unencrypted room.": {},
+    "Confirm email": {},
+    "Connected": {},
+    "Connecting…": {},
+    "Connection Lost!": {},
+    "Connection Lost! Reconnecting...": {},
+    "Contact": {},
+    "Contains @room": {},
+    "Contains your display name": {},
+    "Contains your username": {},
+    "Continue": {},
+    "Continue in browser": {},
+    "Controls": {},
+    "Copied": {},
+    "Copied user ID.": {},
+    "Copies the complete message with its formatting": {},
+    "Copy": {},
+    "Copy %@ Link": {},
+    "Copy All": {},
+    "Copy Link": {},
+    "Copy Recovery Key": {},
+    "Copy code": {},
+    "Copy diagnostic report": {},
+    "Copy user ID": {},
+    "Could Not Load Approvals": {},
+    "Could Not Load Later": {},
+    "Could Not Load Rooms": {},
+    "Could Not Load Thread": {},
+    "Could Not Load Timeline": {},
+    "Could Not Save Note": {},
+    "Could not access secure session storage.": {},
+    "Could not attach this email.": {},
+    "Could not block this user.": {},
+    "Could not clear local session state.": {},
+    "Could not close verification. Try Done again.": {},
+    "Could not confirm this email.": {},
+    "Could not copy action payload": {},
+    "Could not discover this homeserver. Check the address and try again.": {},
+    "Could not load Later account data.": {},
+    "Could not load activity": {},
+    "Could not log out": {},
+    "Could not log out that session.": {},
+    "Could not pin this message.": {},
+    "Could not play audio": {},
+    "Could not reach the homeserver. Try again.": {},
+    "Could not remove this device's push registration. Try logging out again.": {},
+    "Could not restore encryption backup.": {},
+    "Could not save the session securely.": {},
+    "Could not send verification email.": {},
+    "Could not update avatar.": {},
+    "Could not update display name.": {},
+    "Could not update encrypted room-key sharing right now. Please try again.": {},
+    "Could not update push rules. Check your connection and try again.": {},
+    "Could not update the room invite. Try again.": {},
+    "Couldn't mark this room as read.": {},
+    "Couldn't restore this session. Log out and sign in again.": {},
+    "Couldn't save this message to Later. Try again.": {},
+    "Couldn't save your folders. Try again.": {},
+    "Couldn't update this identity change.": {},
+    "Create": {},
+    "Create Room": {},
+    "Create or join a room": {},
+    "Cross-signing": {},
+    "Cross-signing setup authentication failed. Check your password and try again.": {},
+    "Current data inventory": {},
+    "Custom": {},
+    "Delete folder": {},
+    "Delete the %@ folder?": {},
+    "Direct messages can't go in a folder.": {},
+    "DM": {},
+    "Danger Zone": {},
+    "Danger zone": {},
+    "Date & time": {},
+    "Decided": {},
+    "Decided %@": {},
+    "Decided approvals will appear here after you approve or deny a request.": {},
+    "Decisions made from your account on any device.": {},
+    "Decline": {},
+    "Decline Call": {},
+    "Declines the invitation to %@": {},
+    "Decryption could not be retried.": {},
+    "Decryption could not be retried. Reopen the room and try again.": {},
+    "Decryption issues": {},
+    "Decryption requested. Messages update when keys are available.": {},
+    "Default": {},
+    "Default (%lld)": {},
+    "Delete": {},
+    "Deleted message": {},
+    "Delivery": {},
+    "Denied": {},
+    "Deny": {},
+    "Deny knock": {},
+    "Deny knock?": {},
+    "Dependencies": {},
+    "Design Tokens": {},
+    "Destination unavailable": {},
+    "Device": {},
+    "Device verification": {},
+    "Device verification and account recovery are configured for this session.": {},
+    "Device verification is unavailable.": {},
+    "Device verification request sent.": {},
+    "Device verified": {},
+    "Diagnostics": {},
+    "Direct message created.": {},
+    "Direct messages": {},
+    "Disabled": {},
+    "Discard": {},
+    "Discard Unsent Message": {},
+    "Discard unsent message": {},
+    "Dismiss": {},
+    "Dismiss encryption banner": {},
+    "Display name": {},
+    "Display name updated.": {},
+    "Done": {},
+    "Draft updated on another device (too long to sync in full).": {},
+    "Draft updated on another device.": {},
+    "Drafts": {},
+    "Due": {},
+    "Due %@": {},
+    "Due later": {},
+    "Due soon": {},
+    "Edit": {},
+    "Edit %@": {},
+    "Edit message...": {},
+    "Edit unsent message": {},
+    "Edit unsent message...": {},
+    "Edited": {},
+    "Editing unsent message": {},
+    "Editing your message": {},
+    "Email attached.": {},
+    "Emoji": {},
+    "Enable notifications in iOS Settings to receive alerts.": {},
+    "Enabled": {},
+    "Encrypt DM": {},
+    "Encrypt room": {},
+    "Encrypted": {},
+    "Encrypted attachment": {},
+    "Encrypted by a device not verified by its owner.": {},
+    "Encrypted by an unknown or deleted device.": {},
+    "Encrypted by an unverified user.": {},
+    "Encrypted content unavailable. Actions and media downloads are blocked until keys are available.": {},
+    "Encrypted history needs attention": {},
+    "Encrypted media requires recovered keys": {},
+    "Encrypted media requires recovered keys before it can be opened.": {},
+    "Encrypted message": {},
+    "Encrypted room": {},
+    "Encryption": {},
+    "Encryption Unavailable": {},
+    "Enter a full Matrix user ID.": {},
+    "Enter a homeserver address.": {},
+    "Enter a homeserver host, such as matrix.org.": {},
+    "Enter a message before sending.": {},
+    "Enter a message for this room": {},
+    "Enter a room ID or alias.": {},
+    "Enter a room name.": {},
+    "Enter a valid Matrix ID.": {},
+    "Enter a valid homeserver address.": {},
+    "Enter full screen": {},
+    "Enter your account password to confirm the reset.": {},
+    "Enter your account password to confirm this email.": {},
+    "Enter your account password to log out that session.": {},
+    "Enter your account password to revoke %@.": {},
+    "Enter your account password.": {},
+    "Enter your password.": {},
+    "Enter your recovery key or passphrase.": {},
+    "Enter your username.": {},
+    "Ephemeral": {},
+    "Exchanging keys": {},
+    "Exclude unverified devices": {},
+    "Expanded": {},
+    "Expands this section": {},
+    "Expands unread rooms": {},
+    "Expired": {},
+    "Facebook": {},
+    "Failed to send. Tap to retry.": {},
+    "Favorite": {},
+    "Favorites": {},
+    "File": {},
+    "Files": {},
+    "Filter messages currently loaded in this room.": {},
+    "First seen %@": {},
+    "Folder names need 1 to 64 characters.": {},
+    "Folders group rooms in the list and sync to your other devices.": {},
+    "Forward": {},
+    "Forward Anyway": {},
+    "Forward Message": {},
+    "Forward as quote": {},
+    "Forward to an Unencrypted Room?": {},
+    "Forwarding was not completed.": {},
+    "Full Release Notes": {},
+    "Full Screen": {},
+    "GIF": {},
+    "GIF from the post": {},
+    "GIF search": {},
+    "GIF search is not set up for this app.": {},
+    "GIF search is not set up for this build.": {},
+    "GIFs": {},
+    "GIFs & Link Previews": {},
+    "General": {},
+    "Go to original message": {},
+    "Graphite": {},
+    "Heading 1": {},
+    "Heading 2": {},
+    "Heading 3": {},
+    "Hide Spoilers": {},
+    "Hide formatting toolbar": {},
+    "Hide typing & read receipts": {},
+    "Homeserver": {},
+    "Homeserver addresses must use HTTPS.": {},
+    "Identity key %@": {},
+    "Identity reset authentication failed. Check your password and try again.": {},
+    "If a notification preview goes missing, copy or share this report. It lists the app version, notification settings and recent delivery steps, never message content, Matrix IDs, tokens or account secrets, and stays on this device until you share it.": {},
+    "If you have lost your recovery key and all your other devices, start over with a new identity.": {},
+    "Ignore": {},
+    "Image": {},
+    "In a call": {},
+    "Include app version, build number, iOS version, homeserver domain, and a short description. Do not send passwords, access tokens, recovery keys, or private room content.": {},
+    "Incoming call": {},
+    "Inline": {},
+    "Inline code": {},
+    "Invitation sent.": {},
+    "Invite": {},
+    "Invite User": {},
+    "Invite cancelled.": {},
+    "Invite users": {},
+    "Invited": {},
+    "Invited by %@": {},
+    "Invites": {},
+    "Italic": {},
+    "Item type": {},
+    "Items saved for later will appear here once synced.": {},
+    "Its rooms go back to Rooms. You stay in every room, and your other devices update too.": {},
+    "Join": {},
+    "Join Room": {},
+    "Join a room or start a direct message.": {},
+    "Join another room before forwarding this message.": {},
+    "Join this room before putting it in a folder.": {},
+    "Joined": {},
+    "Joins %@": {},
+    "Jump to Last Read": {},
+    "Jump to Message": {},
+    "Jump to last read message": {},
+    "Jump to latest": {},
+    "Jumps to the message": {},
+    "Keep looking": {},
+    "Keep mine": {},
+    "Key backup": {},
+    "Key recovery": {},
+    "Key recovery is incomplete. Review Security to protect access to encrypted history.": {},
+    "Key recovery needs attention": {},
+    "Keychain": {},
+    "Keyword": {},
+    "Keywords": {},
+    "Knock accepted.": {},
+    "Knock denied.": {},
+    "Knocking": {},
+    "Last activity %@": {},
+    "Last reply %@": {},
+    "Later": {},
+    "Later account data was not readable.": {},
+    "Leave": {},
+    "Leave Room": {},
+    "Leave this room?": {},
+    "Left": {},
+    "Licenses": {},
+    "Link preview: %@, %@": {},
+    "Link previews": {},
+    "Links": {},
+    "Links & Files": {},
+    "Links and files could not be loaded. Try again.": {},
+    "List": {},
+    "Load earlier replies": {},
+    "Load older messages": {},
+    "Load previews automatically in direct messages and invite-only rooms. In other rooms, tap Show preview on a link. The site can see your IP address.": {},
+    "Loading": {},
+    "Loading latest messages": {},
+    "Loading media...": {},
+    "Loading message": {},
+    "Loading replies": {},
+    "Loading rooms…": {},
+    "Loading settings…": {},
+    "Local delivery diagnostics": {},
+    "Local data from an earlier session on this device was removed. Encrypted messages come back from your key backup.": {},
+    "Log In": {},
+    "Log Out": {},
+    "Log out": {},
+    "Log out a session to revoke it on the homeserver. This device uses Log out instead.": {},
+    "Log out of Synara?": {},
+    "Log out session?": {},
+    "Logging out deletes this account's message keys and other local data from this device. Your encrypted messages come back after you log in again only if key backup or recovery is set up. Synara also tries to end this session on the server and remove its push registration, which needs a connection.": {},
+    "Logging out is taking too long. Try logging out again.": {},
+    "Login": {},
+    "Login was cancelled.": {},
+    "Logout cancelled, restoring push registration": {},
+    "Looking further back…": {},
+    "Looking further back… checked to %@.": {},
+    "Lost your recovery key and all your other devices?": {},
+    "Low priority": {},
+    "Makes spoiler text available for selection": {},
+    "Manage account in browser": {},
+    "Mark Active": {},
+    "Mark ToDo active": {},
+    "Mark read": {},
+    "Matrix Account": {},
+    "Matrix IDs must look like @name:server.": {},
+    "Matrix account": {},
+    "Matrix chat with agent approvals.": {},
+    "Matrix room": {},
+    "Matrix user ID, device ID, homeserver, and access tokens are stored locally for session restore.": {},
+    "MatrixRTC": {},
+    "Media": {},
+    "Media & links": {},
+    "Media could not be loaded.": {},
+    "Media could not be uploaded.": {},
+    "Media is unavailable.": {},
+    "Member": {},
+    "Members": {},
+    "Mention": {},
+    "Mentions": {},
+    "Mentions of @room": {},
+    "Mentions of your user ID": {},
+    "Message": {},
+    "Message #%@": {},
+    "Message %@": {},
+    "Message Action": {},
+    "Message actions": {},
+    "Message categories": {},
+    "Message could not be sent. Try again.": {},
+    "Message deleted": {},
+    "Message display": {},
+    "Message forwarded.": {},
+    "Message pinned to your private notes.": {},
+    "Message pinned to your private room notes.": {},
+    "Message removed": {},
+    "Message reported.": {},
+    "Message security": {},
+    "Message table": {},
+    "Message unavailable": {},
+    "Message will be sent when Synara reconnects.": {},
+    "Messages": {},
+    "Messages and Rooms": {},
+    "Messages are temporarily unavailable. Try again.": {},
+    "Messages that only your old keys can read may be lost, unless another device still has them.": {},
+    "Messages that start with 🛠 Tool activity or 💬 Commentary count as those categories. Other messages from these agents count as final responses. Approval requests can still send urgent alerts, and every message stays in the conversation.": {},
+    "Messages will appear here.": {},
+    "Microphone access is off. Enable Microphone for Synara in Settings to send voice messages.": {},
+    "Microphone recording is unavailable on this device.": {},
+    "Mode": {},
+    "Moderate": {},
+    "Moderation": {},
+    "Moderator (50)": {},
+    "Move Down": {},
+    "Move down": {},
+    "Move to folder": {},
+    "Move Up": {},
+    "Move up": {},
+    "Mute": {},
+    "Mute video": {},
+    "Muted": {},
+    "Name": {},
+    "Native encryption backup could not be activated.": {},
+    "Needs Recovery": {},
+    "Needs Verification": {},
+    "Never fetch link previews from this device.": {},
+    "New": {},
+    "New folder": {},
+    "New folder…": {},
+    "New ToDo": {},
+    "New approval requests from agents will appear here.": {},
+    "New messages": {},
+    "New private note": {},
+    "New room": {},
+    "No GIFs found.": {},
+    "No Key Backup": {},
+    "No Later Items": {},
+    "No Matching Messages": {},
+    "No Matching Rooms": {},
+    "No Messages": {},
+    "No Reactions": {},
+    "No Rooms": {},
+    "No files have been shared in this room.": {},
+    "No files were shared in %@.": {},
+    "No links have been shared in this room.": {},
+    "No links or files have been shared in this room.": {},
+    "No links or files were shared in %@.": {},
+    "No links were shared in %@.": {},
+    "No photos or videos have been shared in this room.": {},
+    "No photos or videos were shared in %@.": {},
+    "No rooms": {},
+    "No Rooms Available": {},
+    "No Thread Replies": {},
+    "No agents selected. All message categories continue to notify.": {},
+    "No analytics or crash SDK is enabled. Logs are local and redacted.": {},
+    "No answer (expired)": {},
+    "No due date": {},
+    "No eligible verified session is available yet. Open Synara or Element on a device that already verified this account, then refresh.": {},
+    "No notification-service activity recorded yet.": {},
+    "No other sessions were returned for this account.": {},
+    "No pending approvals": {},
+    "No personal notes yet": {},
+    "No recent requests": {},
+    "No rooms yet": {},
+    "Nobody has reacted to this message.": {},
+    "None": {},
+    "None observed": {},
+    "Not Requested": {},
+    "Not Set Up": {},
+    "Not a member of this room.": {},
+    "Not connected": {},
+    "Not encrypted": {},
+    "Not encrypted.": {},
+    "Not signed in": {},
+    "Not syncing yet: this device is not verified. Verify it with another device or your recovery key in Settings › Security & recovery.": {},
+    "Not verified": {},
+    "Note": {},
+    "Notes": {},
+    "Nothing here matches your search.": {},
+    "Notification mode updated.": {},
+    "Notifications": {},
+    "Notifications are enabled.": {},
+    "Notifications are temporarily available for this session.": {},
+    "Notifications are unavailable on this device.": {},
+    "Notifications can be delivered quietly.": {},
+    "Notifications can be enabled for room and agent alerts.": {},
+    "Notify for commentary": {},
+    "Notify for final responses": {},
+    "Notify for tool activity": {},
+    "Numbered list": {},
+    "OK": {},
+    "Off": {},
+    "Off by default. Previews are decrypted on this device, and the push service only sees message IDs. iOS Show Previews still decides what the Lock Screen shows.": {},
+    "Offline": {},
+    "Online": {},
+    "Only accept if you recognize this request. You’ll compare codes on both devices next.": {},
+    "Only approve if the values match exactly on both devices.": {},
+    "Only reset your identity if you have lost your recovery key and are not signed in on any other device you can verify with.": {},
+    "Only send new encrypted room keys to devices verified by their owner. Bots and accounts without cross-signing will not be able to read new encrypted messages while this is on.": {},
+    "Open": {},
+    "Open account page": {},
+    "Open Synara to review the command. It may have expired.": {},
+    "Open Thread": {},
+    "Open a mention, invite, or unread room. The inbox stays visible.": {},
+    "Open a saved message. Your Later list stays visible.": {},
+    "Open message": {},
+    "Open this room to retry decryption.": {},
+    "Open thread": {},
+    "Opens the link": {},
+    "Opens the link in your browser": {},
+    "Opens the original message": {},
+    "Opens the post in your browser": {},
+    "Opens the release notes on GitHub": {},
+    "Opens the room timeline": {},
+    "Opens the room to review this agent action": {},
+    "Opens the thread.": {},
+    "Opens the video in your browser": {},
+    "Opens your homeserver's sign-in page securely, then returns to Synara.": {},
+    "Other…": {},
+    "Overdue": {},
+    "Password": {},
+    "Password login is not supported for this homeserver yet.": {},
+    "Pause video": {},
+    "Pending": {},
+    "Pending · %lld": {},
+    "People you talk to will see that your identity changed.": {},
+    "Performs %@": {},
+    "Permission": {},
+    "Permissions": {},
+    "Personal": {},
+    "Personal Notes": {},
+    "Personal notes could not be synced.": {},
+    "Personal notes could not be synced. Try again.": {},
+    "Photo": {},
+    "Photo %lld of %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Photo %1$lld of %2$lld"
           }
         }
       }
     },
-    "Photo or Video" : {
-
-    },
-    "Photos are uploaded to your homeserver, then set as your profile avatar." : {
-
-    },
-    "Pick a conversation. The room list stays open beside it." : {
-
-    },
-    "Pin to Notes" : {
-
-    },
-    "Pinned Messages" : {
-
-    },
-    "Play GIF from the post" : {
-
-    },
-    "Play GIF links inline" : {
-
-    },
-    "Play public Facebook videos and reels inline. Your device contacts Facebook, which can see your IP address." : {
-
-    },
-    "Play video" : {
-
-    },
-    "Play video from Facebook" : {
-
-    },
-    "Play video from the post" : {
-
-    },
-    "Poll closed" : {
-
-    },
-    "Poll: %@" : {
-
-    },
-    "Post by %@ on X" : {
-
-    },
-    "Posted in the last" : {
-
-    },
-    "Posted in the last %@" : {
-
-    },
-    "Power level" : {
-
-    },
-    "Power level updated." : {
-
-    },
-    "Presence" : {
-
-    },
-    "Preview" : {
-
-    },
-    "Previews" : {
-
-    },
-    "Previous pusher cleanup failed" : {
-
-    },
-    "Privacy" : {
-
-    },
-    "Privacy policy" : {
-
-    },
-    "Private" : {
-
-    },
-    "Private to your account and synced across Synara clients." : {
-
-    },
-    "Private to your account. Synced across Synara clients; never posted to the room." : {
-
-    },
-    "Profile" : {
-
-    },
-    "Profile updated." : {
-
-    },
-    "Provisional" : {
-
-    },
-    "Public" : {
-
-    },
-    "Public Directory" : {
-
-    },
-    "Push cleanup failed; finishing local logout" : {
-
-    },
-    "Push cleanup unavailable; finishing local logout" : {
-
-    },
-    "Push delivery" : {
-
-    },
-    "Push delivery is configured for this build." : {
-
-    },
-    "Push delivery is unavailable in this build." : {
-
-    },
-    "Push gateway not configured" : {
-
-    },
-    "Push registration and the local delivery log, also under Settings › Diagnostics." : {
-
-    },
-    "Push unavailable" : {
-
-    },
-    "Pusher cleanup complete, finishing logout" : {
-
-    },
-    "Pusher owner unavailable" : {
-
-    },
-    "Pusher registration complete" : {
-
-    },
-    "Pusher registration complete; edited messages may notify" : {
-
-    },
-    "Pusher registration failed" : {
-
-    },
-    "Question from the agent" : {
-
-    },
-    "Queued" : {
-
-    },
-    "Quote" : {
-
-    },
-    "Quotes include the original sender in the forwarded message." : {
-
-    },
-    "Rail" : {
-
-    },
-    "React" : {
-
-    },
-    "React with %@" : {
-
-    },
-    "Reactions" : {
-
-    },
-    "Reactions: %@" : {
-
-    },
-    "Read" : {
-
-    },
-    "Ready" : {
-
-    },
-    "Ready to compare" : {
-
-    },
-    "Reason (optional)" : {
-
-    },
-    "Recent" : {
-
-    },
-    "Recent · %lld" : {
-
-    },
-    "Recommended" : {
-
-    },
-    "Recover Keys" : {
-
-    },
-    "Recovery" : {
-
-    },
-    "Recovery Needed" : {
-
-    },
-    "Recovery Passphrase" : {
-
-    },
-    "Recovery completed." : {
-
-    },
-    "Recovery is ready. Copy this key now. Synara does not save it." : {
-
-    },
-    "Recovery key" : {
-
-    },
-    "Recovery keys are used only for this request and are not stored by Synara." : {
-
-    },
-    "Recovery passphrases do not match." : {
-
-    },
-    "Recovery setup is unavailable." : {
-
-    },
-    "Recovery was only partly set up. Synara will not enrol again automatically; use Recover Keys or set it up from another device." : {
-
-    },
-    "Redact" : {
-
-    },
-    "Refresh" : {
-
-    },
-    "Refresh diagnostics" : {
-
-    },
-    "Refresh sessions" : {
-
-    },
-    "Refresh settings" : {
-
-    },
-    "Reminder" : {
-
-    },
-    "Reminder\nRoom: %@" : {
-
-    },
-    "Reminder: %@\nRoom: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Reminder: %1$@\nRoom: %2$@"
+    "Photo or Video": {},
+    "Photos are uploaded to your homeserver, then set as your profile avatar.": {},
+    "Pick a conversation. The room list stays open beside it.": {},
+    "Pin to Notes": {},
+    "Pinned Messages": {},
+    "Play GIF from the post": {},
+    "Play GIF links inline": {},
+    "Play public Facebook videos and reels inline. Your device contacts Facebook, which can see your IP address.": {},
+    "Play video": {},
+    "Play video from Facebook": {},
+    "Play video from the post": {},
+    "Poll closed": {},
+    "Poll: %@": {},
+    "Post by %@ on X": {},
+    "Posted in the last": {},
+    "Posted in the last %@": {},
+    "Power level": {},
+    "Power level updated.": {},
+    "Presence": {},
+    "Preview": {},
+    "Previews": {},
+    "Previous pusher cleanup failed": {},
+    "Privacy": {},
+    "Privacy policy": {},
+    "Private": {},
+    "Private to your account and synced across Synara clients.": {},
+    "Private to your account. Synced across Synara clients; never posted to the room.": {},
+    "Profile": {},
+    "Profile updated.": {},
+    "Provisional": {},
+    "Public": {},
+    "Public Directory": {},
+    "Push cleanup failed; finishing local logout": {},
+    "Push cleanup unavailable; finishing local logout": {},
+    "Push delivery": {},
+    "Push delivery is configured for this build.": {},
+    "Push delivery is unavailable in this build.": {},
+    "Push gateway not configured": {},
+    "Push registration and the local delivery log, also under Settings › Diagnostics.": {},
+    "Push unavailable": {},
+    "Pusher cleanup complete, finishing logout": {},
+    "Pusher owner unavailable": {},
+    "Pusher registration complete": {},
+    "Pusher registration complete; edited messages may notify": {},
+    "Pusher registration failed": {},
+    "Question from the agent": {},
+    "Queued": {},
+    "Quote": {},
+    "Quotes include the original sender in the forwarded message.": {},
+    "Rail": {},
+    "React": {},
+    "React with %@": {},
+    "Reactions": {},
+    "Reactions: %@": {},
+    "Read": {},
+    "Ready": {},
+    "Ready to compare": {},
+    "Reason (optional)": {},
+    "Recent": {},
+    "Recent · %lld": {},
+    "Recommended": {},
+    "Recover Keys": {},
+    "Recovery": {},
+    "Recovery Needed": {},
+    "Recovery Passphrase": {},
+    "Recovery completed.": {},
+    "Recovery is ready. Copy this key now. Synara does not save it.": {},
+    "Recovery key": {},
+    "Recovery keys are used only for this request and are not stored by Synara.": {},
+    "Recovery passphrases do not match.": {},
+    "Recovery setup is unavailable.": {},
+    "Recovery was only partly set up. Synara will not enrol again automatically; use Recover Keys or set it up from another device.": {},
+    "Redact": {},
+    "Refresh": {},
+    "Refresh diagnostics": {},
+    "Refresh sessions": {},
+    "Refresh settings": {},
+    "Reminder": {},
+    "Reminder\nRoom: %@": {},
+    "Reminder: %@\nRoom: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Reminder: %1$@\nRoom: %2$@"
           }
         }
       }
     },
-    "Remove" : {
-
-    },
-    "Remove %@" : {
-
-    },
-    "Remove %@ reaction" : {
-
-    },
-    "Remove Avatar" : {
-
-    },
-    "Remove from Favorites" : {
-
-    },
-    "Remove from folder" : {
-
-    },
-    "Remove from room" : {
-
-    },
-    "Remove from room?" : {
-
-    },
-    "Remove this message? This can't be undone." : {
-
-    },
-    "Removes this keyword" : {
-
-    },
-    "Removes your reaction" : {
-
-    },
-    "Rename" : {
-
-    },
-    "Rename folder" : {
-
-    },
-    "Reorder notes and ToDos" : {
-
-    },
-    "Replacing previous push registration" : {
-
-    },
-    "Replay video" : {
-
-    },
-    "Replies could not be loaded." : {
-
-    },
-    "Replies expand beneath their first message in the room." : {
-
-    },
-    "Replies will appear here." : {
-
-    },
-    "Reply" : {
-
-    },
-    "Reply in Thread" : {
-
-    },
-    "Reply in thread" : {
-
-    },
-    "Reply in thread..." : {
-
-    },
-    "Reply to the agent workflow..." : {
-
-    },
-    "Replying to %@" : {
-
-    },
-    "Replying to %@: %@" : {
-
-    },
-    "Replying to a message" : {
-
-    },
-    "Report" : {
-
-    },
-    "Report Message" : {
-
-    },
-    "Request sent" : {
-
-    },
-    "Requires %lld" : {
-
-    },
-    "Requires confirmation and clears local session data from this device" : {
-
-    },
-    "Reset base color" : {
-
-    },
-    "Reset identity" : {
-
-    },
-    "Reset Local Data" : {
-
-    },
-    "Reset and Sign In" : {
-
-    },
-    "Reset and sign in" : {
-
-    },
-    "Reset cancelled. Your key backup and recovery key were removed when it started. Set up recovery in Settings once this device is verified, or reset your identity to finish." : {
-
-    },
-    "Reset local data for this account?" : {
-
-    },
-    "Restricted" : {
-
-    },
-    "Retry" : {
-
-    },
-    "Retry Decryption" : {
-
-    },
-    "Retry availability check" : {
-
-    },
-    "Reveal Spoilers" : {
-
-    },
-    "Reveal spoiler" : {
-
-    },
-    "Reveal spoiler: %@" : {
-
-    },
-    "Reveal spoilers before copying the complete message" : {
-
-    },
-    "Review" : {
-
-    },
-    "Review Security" : {
-
-    },
-    "Review available agent actions" : {
-
-    },
-    "Review available approval reactions" : {
-
-    },
-    "Review pending and recent agent approvals" : {
-
-    },
-    "Role" : {
-
-    },
-    "Room" : {
-
-    },
-    "Room Details" : {
-
-    },
-    "Room ID" : {
-
-    },
-    "Room action failed. Try again." : {
-
-    },
-    "Room aliases must look like #room:server." : {
-
-    },
-    "Room details" : {
-
-    },
-    "Room encryption status is still loading." : {
-
-    },
-    "Room encryption status is unavailable. Forwarding was not started." : {
-
-    },
-    "Room message" : {
-
-    },
-    "Room metadata, timeline content, media, and account data come from the selected Matrix homeserver." : {
-
-    },
-    "Room timeline" : {
-
-    },
-    "Rooms" : {
-
-    },
-    "Rooms could not be loaded. Try again." : {
-
-    },
-    "Rose" : {
-
-    },
-    "Row %lld, %@: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Row %1$lld, %2$@: %3$@"
+    "Remove": {},
+    "Remove %@": {},
+    "Remove %@ reaction": {},
+    "Remove Avatar": {},
+    "Remove from Favorites": {},
+    "Remove from folder": {},
+    "Remove from room": {},
+    "Remove from room?": {},
+    "Remove this message? This can't be undone.": {},
+    "Removes this keyword": {},
+    "Removes your reaction": {},
+    "Rename": {},
+    "Rename folder": {},
+    "Reorder notes and ToDos": {},
+    "Replacing previous push registration": {},
+    "Replay video": {},
+    "Replies could not be loaded.": {},
+    "Replies expand beneath their first message in the room.": {},
+    "Replies will appear here.": {},
+    "Reply": {},
+    "Reply in Thread": {},
+    "Reply in thread": {},
+    "Reply in thread...": {},
+    "Reply to the agent workflow...": {},
+    "Replying to %@": {},
+    "Replying to %@: %@": {},
+    "Replying to a message": {},
+    "Report": {},
+    "Report Message": {},
+    "Request sent": {},
+    "Requires %lld": {},
+    "Requires confirmation and clears local session data from this device": {},
+    "Reset base color": {},
+    "Reset identity": {},
+    "Reset Local Data": {},
+    "Reset and Sign In": {},
+    "Reset and sign in": {},
+    "Reset cancelled. Your key backup and recovery key were removed when it started. Set up recovery in Settings once this device is verified, or reset your identity to finish.": {},
+    "Reset local data for this account?": {},
+    "Restricted": {},
+    "Retry": {},
+    "Retry Decryption": {},
+    "Retry availability check": {},
+    "Reveal Spoilers": {},
+    "Reveal spoiler": {},
+    "Reveal spoiler: %@": {},
+    "Reveal spoilers before copying the complete message": {},
+    "Review": {},
+    "Review Security": {},
+    "Review available agent actions": {},
+    "Review available approval reactions": {},
+    "Review pending and recent agent approvals": {},
+    "Role": {},
+    "Room": {},
+    "Room Details": {},
+    "Room ID": {},
+    "Room action failed. Try again.": {},
+    "Room aliases must look like #room:server.": {},
+    "Room details": {},
+    "Room encryption status is still loading.": {},
+    "Room encryption status is unavailable. Forwarding was not started.": {},
+    "Room message": {},
+    "Room metadata, timeline content, media, and account data come from the selected Matrix homeserver.": {},
+    "Room timeline": {},
+    "Rooms": {},
+    "Rooms could not be loaded. Try again.": {},
+    "Rose": {},
+    "Row %lld, %@: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Row %1$lld, %2$@: %3$@"
           }
         }
       }
     },
-    "Row %lld, column %lld: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Row %1$lld, column %2$lld: %3$@"
+    "Row %lld, column %lld: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Row %1$lld, column %2$lld: %3$@"
           }
         }
       }
     },
-    "Save" : {
-
-    },
-    "Save display name" : {
-
-    },
-    "Save edit" : {
-
-    },
-    "Save power level" : {
-
-    },
-    "Save status" : {
-
-    },
-    "Save to Later" : {
-
-    },
-    "Saved" : {
-
-    },
-    "Saved\nRoom: %@" : {
-
-    },
-    "Saved for later" : {
-
-    },
-    "Saved message" : {
-
-    },
-    "Saved to Later" : {
-
-    },
-    "Saved to your account." : {
-
-    },
-    "Saves the edited message" : {
-
-    },
-    "Saving the edited message" : {
-
-    },
-    "Saving…" : {
-
-    },
-    "Say hello to start the conversation." : {
-
-    },
-    "Search Directory" : {
-
-    },
-    "Search GIFs" : {
-
-    },
-    "Search Messages" : {
-
-    },
-    "Search loaded messages" : {
-
-    },
-    "Search messages" : {
-
-    },
-    "Search public rooms" : {
-
-    },
-    "Search rooms" : {
-
-    },
-    "Searches KLIPY for a GIF to send" : {
-
-    },
-    "Searches the messages loaded in this room." : {
-
-    },
-    "Security" : {
-
-    },
-    "Security & Recovery" : {
-
-    },
-    "Security & recovery" : {
-
-    },
-    "Security details" : {
-
-    },
-    "Select Text" : {
-
-    },
-    "Select a Room" : {
-
-    },
-    "Select a Setting" : {
-
-    },
-    "Select an Item" : {
-
-    },
-    "Select and copy any part of this message" : {
-
-    },
-    "Send" : {
-
-    },
-    "Send %@" : {
-
-    },
-    "Send a GIF" : {
-
-    },
-    "Send a message..." : {
-
-    },
-    "Send message" : {
-
-    },
-    "Send messages" : {
-
-    },
-    "Send selected answers" : {
-
-    },
-    "Send your own answer" : {
-
-    },
-    "Sending" : {
-
-    },
-    "Sending the current message and attachments" : {
-
-    },
-    "Sends the current message and attachments" : {
-
-    },
-    "Sent" : {
-
-    },
-    "Session changed, updating push registration" : {
-
-    },
-    "Session logged out." : {
-
-    },
-    "Session logout is unavailable." : {
-
-    },
-    "Session storage" : {
-
-    },
-    "Sessions" : {
-
-    },
-    "Set Up Recovery" : {
-
-    },
-    "Set up device verification first so its identity can be protected by secret storage." : {
-
-    },
-    "Setting up: asking your other verified devices for the drafts key. If none of them has it, this device creates it in a few seconds." : {
-
-    },
-    "Settings" : {
-
-    },
-    "Settings were not saved. Check your connection and agent IDs, then try again." : {
-
-    },
-    "Share diagnostic report" : {
-
-    },
-    "Shared" : {
-
-    },
-    "Sheet" : {
-
-    },
-    "Shorten long links" : {
-
-    },
-    "Show" : {
-
-    },
-    "Show Facebook videos" : {
-
-    },
-    "Show GIF search in the composer and for /gif. Your searches go to KLIPY, which can see your IP address. A GIF is sent as its KLIPY link." : {
-
-    },
-    "Show Klipy and GIPHY links as GIFs. Your device loads them from the provider, which can see your IP address." : {
-
-    },
-    "Show X posts" : {
-
-    },
-    "Show a long web address as its site and path. Tapping it still opens the full address." : {
-
-    },
-    "Show approval details" : {
-
-    },
-    "Show earlier replies" : {
-
-    },
-    "Show formatting toolbar" : {
-
-    },
-    "Show message content in notifications" : {
-
-    },
-    "Show the post and play its video for x.com links. Your device contacts X, which can see your IP address." : {
-
-    },
-    "Show who reacted" : {
-
-    },
-    "Shows account details, settings, and logout" : {
-
-    },
-    "Shows the original message" : {
-
-    },
-    "Shows the replies." : {
-
-    },
-    "Shows the rooms of every space" : {
-
-    },
-    "Sign In" : {
-
-    },
-    "Sign In Again" : {
-
-    },
-    "Sign in" : {
-
-    },
-    "Sign in again" : {
-
-    },
-    "Sign in again to load this timeline." : {
-
-    },
-    "Sign in before changing messages." : {
-
-    },
-    "Sign in before changing room membership." : {
-
-    },
-    "Sign in before managing rooms." : {
-
-    },
-    "Sign in before uploading media." : {
-
-    },
-    "Sign in to answer this question." : {
-
-    },
-    "Sign in to load approval history." : {
-
-    },
-    "Sign in to load your Later items." : {
-
-    },
-    "Sign in to load your personal notes." : {
-
-    },
-    "Sign in to restore encryption backup." : {
-
-    },
-    "Sign in to see what was shared in this room." : {
-
-    },
-    "Sign in to submit this agent action." : {
-
-    },
-    "Sign in to use commands." : {
-
-    },
-    "Sign-in failed. Try again." : {
-
-    },
-    "Signed by your identity" : {
-
-    },
-    "Simulator: APNs unavailable" : {
-
-    },
-    "Site, file name, text or person" : {
-
-    },
-    "Skip" : {
-
-    },
-    "Skipped" : {
-
-    },
-    "Slate" : {
-
-    },
-    "Some messages could not be decrypted. Retry after keys arrive, or review verification and key recovery in Settings." : {
-
-    },
-    "Sort %@ by name" : {
-
-    },
-    "Sort %@ by recent activity" : {
-
-    },
-    "Sort %@. Current: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Sort %1$@. Current: %2$@"
+    "Save": {},
+    "Save display name": {},
+    "Save edit": {},
+    "Save power level": {},
+    "Save status": {},
+    "Save to Later": {},
+    "Saved": {},
+    "Saved\nRoom: %@": {},
+    "Saved for later": {},
+    "Saved message": {},
+    "Saved to Later": {},
+    "Saved to your account.": {},
+    "Saves the edited message": {},
+    "Saving the edited message": {},
+    "Saving…": {},
+    "Say hello to start the conversation.": {},
+    "Search Directory": {},
+    "Search GIFs": {},
+    "Search Messages": {},
+    "Search loaded messages": {},
+    "Search messages": {},
+    "Search public rooms": {},
+    "Search rooms": {},
+    "Searches KLIPY for a GIF to send": {},
+    "Searches the messages loaded in this room.": {},
+    "Security": {},
+    "Security & Recovery": {},
+    "Security & recovery": {},
+    "Security details": {},
+    "Select Text": {},
+    "Select a Room": {},
+    "Select a Setting": {},
+    "Select an Item": {},
+    "Select and copy any part of this message": {},
+    "Send": {},
+    "Send %@": {},
+    "Send a GIF": {},
+    "Send a message...": {},
+    "Send message": {},
+    "Send messages": {},
+    "Send selected answers": {},
+    "Send your own answer": {},
+    "Sending": {},
+    "Sending the current message and attachments": {},
+    "Sends the current message and attachments": {},
+    "Sent": {},
+    "Session changed, updating push registration": {},
+    "Session logged out.": {},
+    "Session logout is unavailable.": {},
+    "Session storage": {},
+    "Sessions": {},
+    "Set Up Recovery": {},
+    "Set up device verification first so its identity can be protected by secret storage.": {},
+    "Setting up: asking your other verified devices for the drafts key. If none of them has it, this device creates it in a few seconds.": {},
+    "Settings": {},
+    "Settings were not saved. Check your connection and agent IDs, then try again.": {},
+    "Share diagnostic report": {},
+    "Shared": {},
+    "Sheet": {},
+    "Shorten long links": {},
+    "Show": {},
+    "Show Facebook videos": {},
+    "Show GIF search in the composer and for /gif. Your searches go to KLIPY, which can see your IP address. A GIF is sent as its KLIPY link.": {},
+    "Show Klipy and GIPHY links as GIFs. Your device loads them from the provider, which can see your IP address.": {},
+    "Show X posts": {},
+    "Show a long web address as its site and path. Tapping it still opens the full address.": {},
+    "Show approval details": {},
+    "Show earlier replies": {},
+    "Show formatting toolbar": {},
+    "Show message content in notifications": {},
+    "Show the post and play its video for x.com links. Your device contacts X, which can see your IP address.": {},
+    "Show who reacted": {},
+    "Shows account details, settings, and logout": {},
+    "Shows the original message": {},
+    "Shows the replies.": {},
+    "Shows the rooms of every space": {},
+    "Sign In": {},
+    "Sign In Again": {},
+    "Sign in": {},
+    "Sign in again": {},
+    "Sign in again to load this timeline.": {},
+    "Sign in before changing messages.": {},
+    "Sign in before changing room membership.": {},
+    "Sign in before managing rooms.": {},
+    "Sign in before uploading media.": {},
+    "Sign in to answer this question.": {},
+    "Sign in to load approval history.": {},
+    "Sign in to load your Later items.": {},
+    "Sign in to load your personal notes.": {},
+    "Sign in to restore encryption backup.": {},
+    "Sign in to see what was shared in this room.": {},
+    "Sign in to submit this agent action.": {},
+    "Sign in to use commands.": {},
+    "Sign-in failed. Try again.": {},
+    "Signed by your identity": {},
+    "Simulator: APNs unavailable": {},
+    "Site, file name, text or person": {},
+    "Skip": {},
+    "Skipped": {},
+    "Slate": {},
+    "Some messages could not be decrypted. Retry after keys arrive, or review verification and key recovery in Settings.": {},
+    "Sort %@ by name": {},
+    "Sort %@ by recent activity": {},
+    "Sort %@. Current: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Sort %1$@. Current: %2$@"
           }
         }
       }
     },
-    "Sort by" : {
-
-    },
-    "Sort by name" : {
-
-    },
-    "Sort by recent activity" : {
-
-    },
-    "Spaces" : {
-
-    },
-    "Spaces can't go in a folder." : {
-
-    },
-    "Spoiler" : {
-
-    },
-    "Spoiler · Reveal" : {
-
-    },
-    "Spoiler: %@ · Reveal" : {
-
-    },
-    "Stale pusher cleanup failed" : {
-
-    },
-    "Start" : {
-
-    },
-    "Start Comparison" : {
-
-    },
-    "Start Direct Message" : {
-
-    },
-    "Start a secure emoji or number comparison. Only this device should start." : {
-
-    },
-    "Starting the reset removes your key backup and recovery key right away, even if you cancel before it finishes." : {
-
-    },
-    "States" : {
-
-    },
-    "Status" : {
-
-    },
-    "Status cleared." : {
-
-    },
-    "Status updated." : {
-
-    },
-    "Stored session data is corrupt." : {
-
-    },
-    "Strikethrough" : {
-
-    },
-    "Submit vote" : {
-
-    },
-    "Suggested" : {
-
-    },
-    "Summary" : {
-
-    },
-    "Support" : {
-
-    },
-    "Switches space and list order" : {
-
-    },
-    "Synara" : {
-
-    },
-    "Synara can't open this account's saved data on this device, for example after restoring from a backup. Reset local data to sign in again." : {
-
-    },
-    "Synara could not check eligible verified sessions. Check your connection and retry." : {
-
-    },
-    "Synara could not reach your homeserver. Check your connection and try again." : {
-
-    },
-    "Synara could not reset local data. Try again." : {
-
-    },
-    "Synara could not reset your identity. Try again." : {
-
-    },
-    "Synara could not search GIFs. Try again." : {
-
-    },
-    "Synara could not set up cross-signing. Try again." : {
-
-    },
-    "Synara could not update secret storage. Try again." : {
-
-    },
-    "Synara deletes this account's saved data on this iPhone, then signs in again. Rooms come back from your homeserver; use your recovery key afterwards to read older encrypted messages." : {
-
-    },
-    "Synara fetches the page from this device to show its title and image in every room; the site can see your IP address." : {
-
-    },
-    "Synara fetches the page from this device to show its title and image; the site can see your IP address." : {
-
-    },
-    "Synara has not seen your approval yet. Approve the reset in your browser, then select Continue." : {
-
-    },
-    "Synara will create and securely store your cross-signing identity on this device. Enter your account password to continue." : {
-
-    },
-    "Sync drafts across devices" : {
-
-    },
-    "Syncing" : {
-
-    },
-    "Syncing history…" : {
-
-    },
-    "System" : {
-
-    },
-    "Tap Retry to send this message again" : {
-
-    },
-    "Tap Retry to send this message again. Edit is also available." : {
-
-    },
-    "Target" : {
-
-    },
-    "Teal" : {
-
-    },
-    "Text" : {
-
-    },
-    "Text size" : {
-
-    },
-    "That action could not be completed. Try again." : {
-
-    },
-    "That action is already in progress." : {
-
-    },
-    "That is everything from %@." : {
-
-    },
-    "That is everything shared in this room." : {
-
-    },
-    "That message couldn't be shown. Showing the latest messages instead." : {
-
-    },
-    "That message isn't available. It may have been deleted, or you may not have access to it." : {
-
-    },
-    "The authenticity of this encrypted message can't be guaranteed on this device." : {
-
-    },
-    "The call service your homeserver offers. Calls start from a room." : {
-
-    },
-    "The codes matched on both devices. This device is verified for encrypted conversations." : {
-
-    },
-    "The codes matched on both devices. This device’s verified status is not confirmed yet. Check Security settings if it does not update." : {
-
-    },
-    "The command could not be run. Try again." : {
-
-    },
-    "The homeserver is having problems. Try again later." : {
-
-    },
-    "The homeserver is limiting profile changes. Please try again shortly." : {
-
-    },
-    "The message could not be pinned." : {
-
-    },
-    "The poll could not be sent. Try again." : {
-
-    },
-    "The recovery key or passphrase was rejected. Check it and try again." : {
-
-    },
-    "The report is sent to your homeserver administrators." : {
-
-    },
-    "The room moves into the new folder. Folders sync to your other devices." : {
-
-    },
-    "The room will be removed from your joined room list." : {
-
-    },
-    "The security codes did not match. Verification was cancelled safely." : {
-
-    },
-    "The sender of this message does not match the device that encrypted it." : {
-
-    },
-    "The sender's verified identity has changed." : {
-
-    },
-    "The source room is encrypted, but this room is not. The forwarded copy will not be protected by room encryption." : {
-
-    },
-    "The unsent message could not be discarded." : {
-
-    },
-    "The username or password is incorrect." : {
-
-    },
-    "The verification flow could not be completed." : {
-
-    },
-    "The verification flow was cancelled." : {
-
-    },
-    "Theme" : {
-
-    },
-    "Theme ramp preview" : {
-
-    },
-    "There is more history to check." : {
-
-    },
-    "They Do Not Match" : {
-
-    },
-    "They Match" : {
-
-    },
-    "They will be removed and cannot rejoin until they are unbanned." : {
-
-    },
-    "They will be removed from this room and can rejoin if the room allows it." : {
-
-    },
-    "This account already has a key backup. Use Recover Keys with its recovery key instead." : {
-
-    },
-    "This account has been deactivated." : {
-
-    },
-    "This account's saved data is in use. Close other copies of Synara, then try again." : {
-
-    },
-    "This agent action cannot be submitted." : {
-
-    },
-    "This approval was already decided on this account." : {
-
-    },
-    "This device" : {
-
-    },
-    "This device accepted the codes. Wait for the other session to finish." : {
-
-    },
-    "This device has only part of your cross-signing identity. Verify it with another device or recover with your recovery key." : {
-
-    },
-    "This device is not verified. Compare emoji or number codes with another verified session in Settings. This does not mean messages failed to decrypt." : {
-
-    },
-    "This file type cannot be attached." : {
-
-    },
-    "This folder no longer exists." : {
-
-    },
-    "This homeserver asks for a sign-in step Synara cannot complete for an identity reset." : {
-
-    },
-    "This homeserver asks for a sign-in step Synara cannot complete for device verification setup." : {
-
-    },
-    "This homeserver does not support user status." : {
-
-    },
-    "This is the name other people see in rooms. It is stored on your homeserver." : {
-
-    },
-    "This is the very beginning of #%@" : {
-
-    },
-    "This is the very beginning of your conversation with %@" : {
-
-    },
-    "This is your last signed-in device. Save your recovery key before logging out, or you will lose access to your encrypted messages." : {
-
-    },
-    "This message can't be shown in Synara." : {
-
-    },
-    "This message was not sent. Use the Discard action to remove it" : {
-
-    },
-    "This note could not be saved." : {
-
-    },
-    "This question is for someone else." : {
-
-    },
-    "This rejects their request to join this room." : {
-
-    },
-    "This room is not available." : {
-
-    },
-    "This server doesn't offer password sign-in, which Synara for iPhone needs." : {
-
-    },
-    "This server doesn't support the sync protocol Synara needs (simplified sliding sync, MSC4186). Contact the server's administrator." : {
-
-    },
-    "This server signs in with single sign-on, which Synara for iPhone doesn't support yet." : {
-
-    },
-    "This session" : {
-
-    },
-    "This session can't be verified. Your homeserver holds an outdated signature for it. Sign out and sign in again to create a new session." : {
-
-    },
-    "This session holds your account's keys but could not finish verifying itself. It will try again; check your connection." : {
-
-    },
-    "This withdraws their pending invitation." : {
-
-    },
-    "Thread" : {
-
-    },
-    "Thread display" : {
-
-    },
-    "Threads open in a sheet over the room." : {
-
-    },
-    "Threads open on their own screen." : {
-
-    },
-    "Tints the backgrounds behind your rooms and messages." : {
-
-    },
-    "To approve for the whole session, reply !approve session." : {
-
-    },
-    "ToDo" : {
-
-    },
-    "ToDos" : {
-
-    },
-    "Token captured for APNs" : {
-
-    },
-    "Token changed, re-registering" : {
-
-    },
-    "Too many GIF searches. Wait a moment and try again." : {
-
-    },
-    "Too many sign-in attempts. Wait a moment, then try again." : {
-
-    },
-    "Topic" : {
-
-    },
-    "Trending" : {
-
-    },
-    "Troubleshooting" : {
-
-    },
-    "Trusted rooms" : {
-
-    },
-    "Try Again" : {
-
-    },
-    "Try again" : {
-
-    },
-    "Try again." : {
-
-    },
-    "Try another keyword from the loaded timeline." : {
-
-    },
-    "Try another room name or message preview." : {
-
-    },
-    "Try the verification step again." : {
-
-    },
-    "Turn on GIF search in Settings › Media & links to use /gif." : {
-
-    },
-    "Unavailable" : {
-
-    },
-    "Unban" : {
-
-    },
-    "Underline" : {
-
-    },
-    "Unencrypted" : {
-
-    },
-    "Unfavorite" : {
-
-    },
-    "Unignore" : {
-
-    },
-    "Unknown" : {
-
-    },
-    "Unknown room" : {
-
-    },
-    "Unmute video" : {
-
-    },
-    "Unread" : {
-
-    },
-    "Unread messages" : {
-
-    },
-    "Unread rooms" : {
-
-    },
-    "Unread rooms and mentions will appear here. Push alerts still open the relevant room directly." : {
-
-    },
-    "Unsent messages follow you to your other Synara devices, end-to-end encrypted. It works on every device you have verified." : {
-
-    },
-    "Unsupported action: %@" : {
-
-    },
-    "Unverified" : {
-
-    },
-    "Upload Avatar" : {
-
-    },
-    "Upload avatar" : {
-
-    },
-    "Urgent agent approvals" : {
-
-    },
-    "Use recovery key" : {
-
-    },
-    "Use it" : {
-
-    },
-    "Use the Message actions button or long press for message actions" : {
-
-    },
-    "Use the server that hosts your Matrix account." : {
-
-    },
-    "Use your Matrix account." : {
-
-    },
-    "User" : {
-
-    },
-    "User ID" : {
-
-    },
-    "User banned." : {
-
-    },
-    "User ignored." : {
-
-    },
-    "User removed." : {
-
-    },
-    "User unbanned." : {
-
-    },
-    "User unignored." : {
-
-    },
-    "Username" : {
-
-    },
-    "Uses iOS Dynamic Type" : {
-
-    },
-    "Verification" : {
-
-    },
-    "Verification action failed" : {
-
-    },
-    "Verification cancelled" : {
-
-    },
-    "Verification cancelled." : {
-
-    },
-    "Verification closed." : {
-
-    },
-    "Verification comparison started." : {
-
-    },
-    "Verification complete" : {
-
-    },
-    "Verification declined." : {
-
-    },
-    "Verification failed" : {
-
-    },
-    "Verification request" : {
-
-    },
-    "Verification request accepted." : {
-
-    },
-    "Verified" : {
-
-    },
-    "Verified (certificate)" : {
-
-    },
-    "Verify" : {
-
-    },
-    "Verify this device" : {
-
-    },
-    "Verify from another device" : {
-
-    },
-    "Version" : {
-
-    },
-    "Video" : {
-
-    },
-    "Video by %@ on Facebook" : {
-
-    },
-    "Video from Facebook" : {
-
-    },
-    "Video from the post" : {
-
-    },
-    "Video on Facebook" : {
-
-    },
-    "Video timeline" : {
-
-    },
-    "View Reactions" : {
-
-    },
-    "View on Facebook" : {
-
-    },
-    "View on X" : {
-
-    },
-    "Visibility" : {
-
-    },
-    "Voice message could not be recorded. Try again." : {
-
-    },
-    "Voice message is too short." : {
-
-    },
-    "Voice controls" : {
-
-    },
-    "Voice controls (On)" : {
-
-    },
-    "Voice only" : {
-
-    },
-    "Vote submitted." : {
-
-    },
-    "Waiting" : {
-
-    },
-    "Waiting for APNs token" : {
-
-    },
-    "Waiting for the other device" : {
-
-    },
-    "Waiting for the other device to start comparison, or for codes to appear." : {
-
-    },
-    "Waiting to reconnect. Messages load when the connection is back." : {
-
-    },
-    "What are you doing?" : {
-
-    },
-    "What's New" : {
-
-    },
-    "What's New in %@" : {
-
-    },
-    "What's new" : {
-
-    },
-    "When on, this device hides automatic typing status and read receipts. Choosing Mark as Read still sends a private receipt." : {
-
-    },
-    "Withdraw verification" : {
-
-    },
-    "Work" : {
-
-    },
-    "You" : {
-
-    },
-    "You already decided this approval" : {
-
-    },
-    "You can attach up to %lld attachments." : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "You can attach up to %lld attachment."
+    "Sort by": {},
+    "Sort by name": {},
+    "Sort by recent activity": {},
+    "Spaces": {},
+    "Spaces can't go in a folder.": {},
+    "Spoiler": {},
+    "Spoiler · Reveal": {},
+    "Spoiler: %@ · Reveal": {},
+    "Stale pusher cleanup failed": {},
+    "Start": {},
+    "Start Comparison": {},
+    "Start Direct Message": {},
+    "Start a secure emoji or number comparison. Only this device should start.": {},
+    "Starting the reset removes your key backup and recovery key right away, even if you cancel before it finishes.": {},
+    "States": {},
+    "Status": {},
+    "Status cleared.": {},
+    "Status updated.": {},
+    "Stored session data is corrupt.": {},
+    "Strikethrough": {},
+    "Submit vote": {},
+    "Suggested": {},
+    "Summary": {},
+    "Support": {},
+    "Switches space and list order": {},
+    "Synara": {},
+    "Synara can't open this account's saved data on this device, for example after restoring from a backup. Reset local data to sign in again.": {},
+    "Synara could not check eligible verified sessions. Check your connection and retry.": {},
+    "Synara could not reach your homeserver. Check your connection and try again.": {},
+    "Synara could not reset local data. Try again.": {},
+    "Synara could not reset your identity. Try again.": {},
+    "Synara could not search GIFs. Try again.": {},
+    "Synara could not set up cross-signing. Try again.": {},
+    "Synara could not update secret storage. Try again.": {},
+    "Synara deletes this account's saved data on this iPhone, then signs in again. Rooms come back from your homeserver; use your recovery key afterwards to read older encrypted messages.": {},
+    "Synara fetches the page from this device to show its title and image in every room; the site can see your IP address.": {},
+    "Synara fetches the page from this device to show its title and image; the site can see your IP address.": {},
+    "Synara has not seen your approval yet. Approve the reset in your browser, then select Continue.": {},
+    "Synara will create and securely store your cross-signing identity on this device. Enter your account password to continue.": {},
+    "Sync drafts across devices": {},
+    "Syncing": {},
+    "Syncing history…": {},
+    "System": {},
+    "Tap Retry to send this message again": {},
+    "Tap Retry to send this message again. Edit is also available.": {},
+    "Target": {},
+    "Teal": {},
+    "Text": {},
+    "Text size": {},
+    "That action could not be completed. Try again.": {},
+    "That action is already in progress.": {},
+    "That is everything from %@.": {},
+    "That is everything shared in this room.": {},
+    "That message couldn't be shown. Showing the latest messages instead.": {},
+    "That message isn't available. It may have been deleted, or you may not have access to it.": {},
+    "The authenticity of this encrypted message can't be guaranteed on this device.": {},
+    "The call service your homeserver offers. Calls start from a room.": {},
+    "The codes matched on both devices. This device is verified for encrypted conversations.": {},
+    "The codes matched on both devices. This device’s verified status is not confirmed yet. Check Security settings if it does not update.": {},
+    "The command could not be run. Try again.": {},
+    "The homeserver is having problems. Try again later.": {},
+    "The homeserver is limiting profile changes. Please try again shortly.": {},
+    "The message could not be pinned.": {},
+    "The poll could not be sent. Try again.": {},
+    "The recovery key or passphrase was rejected. Check it and try again.": {},
+    "The report is sent to your homeserver administrators.": {},
+    "The room moves into the new folder. Folders sync to your other devices.": {},
+    "The room will be removed from your joined room list.": {},
+    "The security codes did not match. Verification was cancelled safely.": {},
+    "The sender of this message does not match the device that encrypted it.": {},
+    "The sender's verified identity has changed.": {},
+    "The source room is encrypted, but this room is not. The forwarded copy will not be protected by room encryption.": {},
+    "The unsent message could not be discarded.": {},
+    "The username or password is incorrect.": {},
+    "The verification flow could not be completed.": {},
+    "The verification flow was cancelled.": {},
+    "Theme": {},
+    "Theme ramp preview": {},
+    "There is more history to check.": {},
+    "They Do Not Match": {},
+    "They Match": {},
+    "They will be removed and cannot rejoin until they are unbanned.": {},
+    "They will be removed from this room and can rejoin if the room allows it.": {},
+    "This account already has a key backup. Use Recover Keys with its recovery key instead.": {},
+    "This account has been deactivated.": {},
+    "This account's saved data is in use. Close other copies of Synara, then try again.": {},
+    "This agent action cannot be submitted.": {},
+    "This approval was already decided on this account.": {},
+    "This device": {},
+    "This device accepted the codes. Wait for the other session to finish.": {},
+    "This device has only part of your cross-signing identity. Verify it with another device or recover with your recovery key.": {},
+    "This device is not verified. Compare emoji or number codes with another verified session in Settings. This does not mean messages failed to decrypt.": {},
+    "This file type cannot be attached.": {},
+    "This folder no longer exists.": {},
+    "This homeserver asks for a sign-in step Synara cannot complete for an identity reset.": {},
+    "This homeserver asks for a sign-in step Synara cannot complete for device verification setup.": {},
+    "This homeserver does not support user status.": {},
+    "This is the name other people see in rooms. It is stored on your homeserver.": {},
+    "This is the very beginning of #%@": {},
+    "This is the very beginning of your conversation with %@": {},
+    "This is your last signed-in device. Save your recovery key before logging out, or you will lose access to your encrypted messages.": {},
+    "This message can't be shown in Synara.": {},
+    "This message was not sent. Use the Discard action to remove it": {},
+    "This note could not be saved.": {},
+    "This question is for someone else.": {},
+    "This rejects their request to join this room.": {},
+    "This room is not available.": {},
+    "This server doesn't offer password sign-in, which Synara for iPhone needs.": {},
+    "This server doesn't support the sync protocol Synara needs (simplified sliding sync, MSC4186). Contact the server's administrator.": {},
+    "This server signs in with single sign-on, which Synara for iPhone doesn't support yet.": {},
+    "This session": {},
+    "This session can't be verified. Your homeserver holds an outdated signature for it. Sign out and sign in again to create a new session.": {},
+    "This session holds your account's keys but could not finish verifying itself. It will try again; check your connection.": {},
+    "This withdraws their pending invitation.": {},
+    "Thread": {},
+    "Thread display": {},
+    "Threads open in a sheet over the room.": {},
+    "Threads open on their own screen.": {},
+    "Tints the backgrounds behind your rooms and messages.": {},
+    "To approve for the whole session, reply !approve session.": {},
+    "ToDo": {},
+    "ToDos": {},
+    "Token captured for APNs": {},
+    "Token changed, re-registering": {},
+    "Too many GIF searches. Wait a moment and try again.": {},
+    "Too many sign-in attempts. Wait a moment, then try again.": {},
+    "Topic": {},
+    "Trending": {},
+    "Troubleshooting": {},
+    "Trusted rooms": {},
+    "Try Again": {},
+    "Try again": {},
+    "Try again.": {},
+    "Try another keyword from the loaded timeline.": {},
+    "Try another room name or message preview.": {},
+    "Try the verification step again.": {},
+    "Turn on GIF search in Settings › Media & links to use /gif.": {},
+    "Unavailable": {},
+    "Unban": {},
+    "Underline": {},
+    "Unencrypted": {},
+    "Unfavorite": {},
+    "Unignore": {},
+    "Unknown": {},
+    "Unknown room": {},
+    "Unmute video": {},
+    "Unread": {},
+    "Unread messages": {},
+    "Unread rooms": {},
+    "Unread rooms and mentions will appear here. Push alerts still open the relevant room directly.": {},
+    "Unsent messages follow you to your other Synara devices, end-to-end encrypted. It works on every device you have verified.": {},
+    "Unsupported action: %@": {},
+    "Unverified": {},
+    "Upload Avatar": {},
+    "Upload avatar": {},
+    "Urgent agent approvals": {},
+    "Use recovery key": {},
+    "Use it": {},
+    "Use the Message actions button or long press for message actions": {},
+    "Use the server that hosts your Matrix account.": {},
+    "Use your Matrix account.": {},
+    "User": {},
+    "User ID": {},
+    "User banned.": {},
+    "User ignored.": {},
+    "User removed.": {},
+    "User unbanned.": {},
+    "User unignored.": {},
+    "Username": {},
+    "Uses iOS Dynamic Type": {},
+    "Verification": {},
+    "Verification action failed": {},
+    "Verification cancelled": {},
+    "Verification cancelled.": {},
+    "Verification closed.": {},
+    "Verification comparison started.": {},
+    "Verification complete": {},
+    "Verification declined.": {},
+    "Verification failed": {},
+    "Verification request": {},
+    "Verification request accepted.": {},
+    "Verified": {},
+    "Verified (certificate)": {},
+    "Verify": {},
+    "Verify this device": {},
+    "Verify from another device": {},
+    "Version": {},
+    "Video": {},
+    "Video by %@ on Facebook": {},
+    "Video from Facebook": {},
+    "Video from the post": {},
+    "Video on Facebook": {},
+    "Video timeline": {},
+    "View Reactions": {},
+    "View on Facebook": {},
+    "View on X": {},
+    "Visibility": {},
+    "Voice message could not be recorded. Try again.": {},
+    "Voice message is too short.": {},
+    "Voice controls": {},
+    "Voice controls (On)": {},
+    "Voice only": {},
+    "Vote submitted.": {},
+    "Waiting": {},
+    "Waiting for APNs token": {},
+    "Waiting for the other device": {},
+    "Waiting for the other device to start comparison, or for codes to appear.": {},
+    "Waiting to reconnect. Messages load when the connection is back.": {},
+    "What are you doing?": {},
+    "What's New": {},
+    "What's New in %@": {},
+    "What's new": {},
+    "When on, this device hides automatic typing status and read receipts. Choosing Mark as Read still sends a private receipt.": {},
+    "Withdraw verification": {},
+    "Work": {},
+    "You": {},
+    "You already decided this approval": {},
+    "You can attach up to %lld attachments.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You can attach up to %lld attachment."
                 }
               },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "You can attach up to %lld attachments."
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You can attach up to %lld attachments."
                 }
               }
             }
@@ -4064,114 +1778,45 @@
         }
       }
     },
-    "You can have up to 100 folders. Delete one to add another." : {
-
-    },
-    "You decided at %@." : {
-
-    },
-    "You will need to verify your other devices and contacts again." : {
-
-    },
-    "You're Caught Up" : {
-
-    },
-    "Your account already has a cross-signing identity. Verify this device to read your encrypted messages and so others can trust it." : {
-
-    },
-    "Your answer could not be sent. Try again." : {
-
-    },
-    "Your decision was sent." : {
-
-    },
-    "Your folders are too large to save. Take some rooms out of folders and try again." : {
-
-    },
-    "Your folders were changed by a newer version of Synara. Update Synara to change them here." : {
-
-    },
-    "Your homeserver asks you to approve the reset on your account page. Approve it in your browser, then select Continue." : {
-
-    },
-    "Your homeserver holds an outdated signature for this session. Sign it out and sign in again there." : {
-
-    },
-    "Your identity was reset. Set up recovery now to get a new recovery key." : {
-
-    },
-    "Your key backup and recovery key may already be removed. Set up recovery in Settings once this device is verified, or reset your identity to finish." : {
-
-    },
-    "Your last read message couldn't be loaded. Showing the latest messages instead." : {
-
-    },
-    "Your level" : {
-
-    },
-    "Your own answer" : {
-
-    },
-    "Your session expired. Sign in again to reconnect." : {
-
-    },
-    "[Spoiler · Reveal]" : {
-
-    },
-    "[Spoiler: %@ · Reveal]" : {
-
-    },
-    "agent room" : {
-
-    },
-    "all time" : {
-
-    },
-    "approval required" : {
-
-    },
-    "edited" : {
-
-    },
-    "encrypted" : {
-
-    },
-    "favorite" : {
-
-    },
-    "just now" : {
-
-    },
-    "matrix.org" : {
-
-    },
-    "mentioned" : {
-
-    },
-    "muted" : {
-
-    },
-    "the last 3 months" : {
-
-    },
-    "the last 30 days" : {
-
-    },
-    "the last 7 days" : {
-
-    },
-    "the last year" : {
-
-    },
-    "this session" : {
-
-    },
-    "you" : {
-
-    },
-    "you@example.org" : {
-
-    }
+    "You can have up to 100 folders. Delete one to add another.": {},
+    "You decided at %@.": {},
+    "You will need to verify your other devices and contacts again.": {},
+    "You're Caught Up": {},
+    "Your account already has a cross-signing identity. Verify this device to read your encrypted messages and so others can trust it.": {},
+    "Your answer could not be sent. Try again.": {},
+    "Your decision was sent.": {},
+    "Your folders are too large to save. Take some rooms out of folders and try again.": {},
+    "Your folders were changed by a newer version of Synara. Update Synara to change them here.": {},
+    "Your homeserver asks you to approve the reset on your account page. Approve it in your browser, then select Continue.": {},
+    "Your homeserver holds an outdated signature for this session. Sign it out and sign in again there.": {},
+    "Your identity was reset. Set up recovery now to get a new recovery key.": {},
+    "Your key backup and recovery key may already be removed. Set up recovery in Settings once this device is verified, or reset your identity to finish.": {},
+    "Your last read message couldn't be loaded. Showing the latest messages instead.": {},
+    "Your level": {},
+    "Your own answer": {},
+    "Your session expired. Sign in again to reconnect.": {},
+    "[Spoiler · Reveal]": {},
+    "[Spoiler: %@ · Reveal]": {},
+    "agent room": {},
+    "all time": {},
+    "approval required": {},
+    "edited": {},
+    "encrypted": {},
+    "favorite": {},
+    "just now": {},
+    "matrix.org": {},
+    "mentioned": {},
+    "muted": {},
+    "the last 3 months": {},
+    "the last 30 days": {},
+    "the last 7 days": {},
+    "the last year": {},
+    "this session": {},
+    "you": {},
+    "you@example.org": {},
+    "1 day": {},
+    "Pinned": {},
+    "Recent & Pinned": {}
   },
-  "version" : "1.0"
+  "version": "1.0"
 }

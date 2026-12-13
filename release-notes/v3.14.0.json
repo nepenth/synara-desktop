@@ -1,0 +1,27 @@
+{
+  "version": "3.14.0",
+  "headline": "Recent & Pinned room lens and low-priority support",
+  "items": [
+    {
+      "text": "New Recent & Pinned room list lens surfaces recently active rooms (1–14 days) alongside pinned rooms without moving them out of folders.",
+      "platforms": [
+        "desktop",
+        "ios"
+      ]
+    },
+    {
+      "text": "Favorites are now Pinned (still using Matrix m.favourite) and keep their home folder or section so you can find active rooms faster.",
+      "platforms": [
+        "desktop",
+        "ios"
+      ]
+    },
+    {
+      "text": "Added Mark as low priority / Remove from low priority (m.lowpriority) to demote noisy rooms out of Recent without muting notifications.",
+      "platforms": [
+        "desktop",
+        "ios"
+      ]
+    }
+  ]
+}
