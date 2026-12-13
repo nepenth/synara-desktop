@@ -1,12 +1,13 @@
 //! Room folders in the room list: the section rule, `folder_id` on rows,
 //! and the per-folder presentation (order and unread rollup).
 //!
-//! Section rule, for every client: a joined favorite shows in Favorites; a
-//! joined room that is neither a DM nor a space and is filed shows in its
-//! folder; everything else goes where the client puts it today (Rooms, a
-//! space group, low priority, DMs). A favorite keeps its folder membership,
-//! so unfavoriting returns it to the folder. A filed low-priority room stays
-//! in its folder and sorts last there. See `docs/design/room-folders.md`.
+//! Section rule, for every client: a joined room that is neither a DM nor a
+//! space and is filed shows in its folder; everything else goes where the
+//! client puts it today (Rooms, a space group, low priority, DMs). Pinned
+//! (`m.favourite`) rooms stay in their folder or default section and also
+//! surface in the non-destructive Pinned / Recent & Pinned top lens. A filed
+//! low-priority room stays in its folder and sorts last there. See
+//! `docs/design/room-folders.md`.
 
 use std::collections::HashMap;
 
@@ -79,7 +80,7 @@ pub fn room_section_placement_for(room: &RoomSummary) -> RoomSectionPlacement {
 
 /// Set `folder_id` on every row from `folders`. Only rooms that can be
 /// filed get one, so a DM, a space or an invite never carries a folder.
-/// Favorites keep theirs (membership survives; the section rule hides it).
+/// Pinned rooms keep theirs and remain in their folder alongside the top lens.
 pub fn apply_room_folders(rooms: &mut [RoomSummary], folders: &RoomFoldersDocument) {
     let assignments = folders.assignments();
     for room in rooms {
@@ -101,8 +102,8 @@ pub fn apply_room_folders(rooms: &mut [RoomSummary], folders: &RoomFoldersDocume
 pub struct RoomFolderPresentation {
     pub id: String,
     pub name: String,
-    /// Rooms that show in this folder (listed, joined, not DMs or spaces,
-    /// favorites excluded), in filing order.
+    /// Rooms that show in this folder (listed, joined, not DMs or spaces;
+    /// pinned rooms stay in their folder), in filing order.
     pub room_ids: Vec<String>,
     /// `room_ids` newest activity first, low priority last.
     pub recent_order: Vec<String>,

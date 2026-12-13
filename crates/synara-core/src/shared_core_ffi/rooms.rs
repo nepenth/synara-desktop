@@ -1670,12 +1670,11 @@ impl SharedCore {
             "lowPriority": low_priority}))?;
         self.room_membership_command(
             ROOM_SET_LOW_PRIORITY_NO_SESSION_CODE,
-            self.core.room_set_low_priority(
-                crate::core_api::MatrixRoomSetLowPriorityRequest {
+            self.core
+                .room_set_low_priority(crate::core_api::MatrixRoomSetLowPriorityRequest {
                     room_id,
                     low_priority,
-                },
-            ),
+                }),
         )
         .await
     }

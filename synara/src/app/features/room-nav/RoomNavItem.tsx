@@ -376,8 +376,10 @@ type RoomNavItemProps = {
   selected: boolean;
   linkPath: string;
   notificationMode?: RoomNotificationMode;
-  /** Show a small star after a favourite's name (lists without a Favorites section). */
+  /** Show a small pin after a pinned room's name. */
   favoriteMarker?: boolean;
+  /** Section identifier so duplicated rows (top lens + directory) stay distinct for focus/keyboard nav. */
+  sectionKey?: string;
 };
 function RoomNavItemImpl({
   room,
@@ -385,6 +387,7 @@ function RoomNavItemImpl({
   notificationMode,
   linkPath,
   favoriteMarker,
+  sectionKey,
 }: RoomNavItemProps) {
   const [hover, setHover] = useState(false);
   const { hoverProps } = useHover({ onHoverChange: setHover });
@@ -504,6 +507,7 @@ function RoomNavItemImpl({
         ref={linkRef}
         data-room-nav-link
         data-room-nav-id={room.roomId}
+        data-room-nav-section={sectionKey}
         aria-current={selected ? 'page' : undefined}
         onKeyDown={handleLinkKeyDown}
       >

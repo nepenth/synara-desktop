@@ -392,13 +392,15 @@ enum RoomListFavorites {
         let topRooms: [RoomSummary]
         if recentPinnedEnabled {
             let days = RoomListSettings.clampDays(recentPinnedDays)
-            let cutoff = now.addingTimeInterval(-Double(days) * 24 * 3600)
+            let nowMs = Int64((now.timeIntervalSince1970 * 1000.0).rounded())
+            let cutoffMs = nowMs - Int64(days) * 86_400_000
             let unpinnedRecent = nonSpaceRooms.filter { room in
-                room.membership == .joined
+                let activityMs = Int64((room.lastActivityAt.timeIntervalSince1970 * 1000.0).rounded())
+                return room.membership == .joined
                     && pinnedIDs.contains(room.id) == false
                     && room.isLowPriority == false
-                    && room.lastActivityAt.timeIntervalSince1970 > 0
-                    && room.lastActivityAt >= cutoff
+                    && activityMs > 0
+                    && activityMs >= cutoffMs
             }
             topRooms = sortedPinned + sorted(unpinnedRecent, order: .recent)
         } else {

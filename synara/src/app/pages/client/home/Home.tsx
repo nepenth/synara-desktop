@@ -4,6 +4,7 @@ import React, {
   RefObject,
   forwardRef,
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -559,12 +560,19 @@ export function Home() {
   }, [sortStorage]);
 
   const hasUnread = useCallback((rId: string) => roomToUnread.has(rId), [roomToUnread]);
+  const [recentClockMs, setRecentClockMs] = useState(() => Date.now());
+  useEffect(() => {
+    if (!recentPinnedEnabled) return undefined;
+    setRecentClockMs(Date.now());
+    const id = window.setInterval(() => setRecentClockMs(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, [recentPinnedEnabled]);
   const recentRoomIds = useMemo(
     () =>
       recentPinnedEnabled
-        ? selectRecentRoomIds(nativeRoomList.rooms.values(), recentPinnedDays)
+        ? selectRecentRoomIds(nativeRoomList.rooms.values(), recentPinnedDays, recentClockMs)
         : undefined,
-    [recentPinnedEnabled, nativeRoomList.rooms, recentPinnedDays]
+    [recentPinnedEnabled, nativeRoomList.rooms, recentPinnedDays, recentClockMs]
   );
 
   // A rebuild keeps the section objects that came out equal, so a change in
@@ -677,11 +685,11 @@ export function Home() {
           selected={selectedRoomId === roomId}
           linkPath={roomLinkPath(roomId)}
           notificationMode={getRoomNotificationMode(notificationPreferences, room.roomId)}
-          favoriteMarker={recentPinnedEnabled}
+          favoriteMarker
         />
       );
     },
-    [selectedRoomId, roomLinkPath, notificationPreferences, recentPinnedEnabled]
+    [selectedRoomId, roomLinkPath, notificationPreferences]
   );
 
   const emptyFolderLine = useMemo(

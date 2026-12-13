@@ -34,8 +34,9 @@ export type FixtureRoomFolder = { id: string; name: string; rooms: string[] };
 
 /**
  * Core's section rule (`room_list/folders.rs`): a folder shows its listed,
- * joined rooms that are neither DMs, spaces nor favorites, in filing order,
- * with the Recent and Name orders and the attention rollup over them.
+ * joined rooms that are neither DMs nor spaces (pinned rooms stay in their
+ * folder), in filing order, with the Recent and Name orders and the attention
+ * rollup over them.
  */
 const foldersFor = (
   rooms: RoomSummary[],
@@ -48,9 +49,7 @@ const foldersFor = (
   return folders.map((folder) => {
     const roomIds = folder.rooms.filter((roomId) => {
       const room = byId.get(roomId);
-      return (
-        !!room && room.membership === 'join' && !room.isDirect && !room.isSpace && !room.isFavorite
-      );
+      return !!room && room.membership === 'join' && !room.isDirect && !room.isSpace;
     });
     const filed = new Set(roomIds);
     const rows = unread.filter((row) => filed.has(row.roomId));

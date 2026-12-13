@@ -1828,6 +1828,10 @@ struct UserNotificationPermissionService: NotificationPermissionServicing {
     }
 }
 
+extension Notification.Name {
+    static let synaraSettingsDidChange = Notification.Name("synara.settings.didChange")
+}
+
 final class UserDefaultsSettingsStore: SettingsStoring {
     private let defaults: UserDefaults
 
@@ -1843,6 +1847,7 @@ final class UserDefaultsSettingsStore: SettingsStoring {
 
     func set(_ value: Bool, for key: String) {
         defaults.set(value, forKey: key)
+        NotificationCenter.default.post(name: .synaraSettingsDidChange, object: key)
     }
 
     func string(for key: String) -> String? {
@@ -1855,6 +1860,7 @@ final class UserDefaultsSettingsStore: SettingsStoring {
         } else {
             defaults.removeObject(forKey: key)
         }
+        NotificationCenter.default.post(name: .synaraSettingsDidChange, object: key)
     }
 }
 
@@ -1868,6 +1874,7 @@ final class InMemorySettingsStore: SettingsStoring {
 
     func set(_ value: Bool, for key: String) {
         values[key] = value
+        NotificationCenter.default.post(name: .synaraSettingsDidChange, object: key)
     }
 
     func string(for key: String) -> String? {
@@ -1880,6 +1887,7 @@ final class InMemorySettingsStore: SettingsStoring {
         } else {
             strings.removeValue(forKey: key)
         }
+        NotificationCenter.default.post(name: .synaraSettingsDidChange, object: key)
     }
 }
 

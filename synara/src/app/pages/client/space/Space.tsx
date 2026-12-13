@@ -579,7 +579,7 @@ export function Space() {
     [fullHierarchy]
   );
 
-  // Room folders with rooms in this space, after Favorites and before the
+  // Room folders with rooms in this space, after Pinned and before the
   // space's own groups. Rooms follow the space sort (Core's folder orders for
   // Recent and Name); a folder with none of this space's rooms is not shown.
   useRoomFoldersSnapshotLoader(roomFoldersSignature(nativeRoomList.presentation));
@@ -589,7 +589,7 @@ export function Space() {
     return buildRoomFolderSections({
       presentation: nativeRoomList.presentation,
       scope: space.roomId,
-      inView: (roomId) => inSpace.has(roomId) && !favoriteIds.has(roomId),
+      inView: (roomId) => inSpace.has(roomId),
       order: spaceSort === 'space' ? spaceRoomIds : spaceSort,
       closedCategories,
       hasUnread,
@@ -600,7 +600,6 @@ export function Space() {
     spaceRoomIds,
     nativeRoomList.presentation,
     space.roomId,
-    favoriteIds,
     spaceSort,
     closedCategories,
     hasUnread,
@@ -608,21 +607,22 @@ export function Space() {
   ]);
   const filedRoomIds = useMemo(() => roomIdsInFolderSections(folderSections), [folderSections]);
 
-  // Favourites and filed rooms move out of their sub-space into their own
-  // sections; a collapsed section (any kind) keeps unread and selected rows visible.
+  // Filed rooms move out of their sub-space into their folder; pinned rooms
+  // remain in their folder/sub-space as a non-destructive lens. A collapsed
+  // section (any kind) keeps unread and selected rows visible.
   const hierarchy = useSpaceJoinedHierarchy(
     space.roomId,
     getRoom,
     useCallback(
       (parentId, roomId) => {
-        if (favoriteIds.has(roomId) || filedRoomIds.has(roomId)) return true;
+        if (filedRoomIds.has(roomId)) return true;
         if (!closedCategories.has(makeNavCategoryId(space.roomId, parentId))) {
           return false;
         }
         const showRoomAnyway = roomToUnread.has(roomId) || roomId === selectedRoomId;
         return !showRoomAnyway;
       },
-      [space.roomId, closedCategories, roomToUnread, selectedRoomId, favoriteIds, filedRoomIds]
+      [space.roomId, closedCategories, roomToUnread, selectedRoomId, filedRoomIds]
     ),
     useCallback(
       (sId) => (closedCategories.has(makeNavCategoryId(space.roomId, sId)) ? 'recent' : spaceSort),
@@ -789,7 +789,7 @@ export function Space() {
             )}
             {lobbyRow}
             {favoriteRoomIds.length > 0 && (
-              <NavCategory>
+              <NavCategory data-room-section="favorites">
                 <NavSectionHeader
                   sectionId="favorites"
                   label={favoritesLabel}
@@ -802,7 +802,7 @@ export function Space() {
                   if (!room) return null;
                   return (
                     <RoomNavItem
-                      key={roomId}
+                      key={`favorites:${roomId}`}
                       room={room}
                       selected={selectedRoomId === roomId}
                       linkPath={getToLink(roomId)}
@@ -810,6 +810,8 @@ export function Space() {
                         notificationPreferences,
                         room.roomId
                       )}
+                      favoriteMarker
+                      sectionKey="favorites"
                     />
                   );
                 })}

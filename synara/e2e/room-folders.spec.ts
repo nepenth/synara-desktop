@@ -23,8 +23,11 @@ const sectionOrder = (page: Page) =>
     .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-section-id')));
 const roomId = (slug: string) => `!${slug}:example.test`;
 const row = (page: Page, slug: string) =>
-  pane(page).locator(`a[data-room-nav-link][data-room-nav-id="${roomId(slug)}"]`);
-const current = (page: Page) => pane(page).locator('a[data-room-nav-link][aria-current="page"]');
+  pane(page)
+    .locator(`a[data-room-nav-link][data-room-nav-id="${roomId(slug)}"]`)
+    .first();
+const current = (page: Page) =>
+  pane(page).locator('a[data-room-nav-link][aria-current="page"]').first();
 const commands = async (page: Page) =>
   JSON.parse((await page.locator('body').getAttribute('data-folder-commands')) ?? '[]') as Array<{
     command: string;
@@ -58,9 +61,18 @@ test('Home lists Favorites, each folder in order, Rooms, then Direct messages', 
     'directs',
   ]);
   await expect(toggle(page, 'folder:work')).toHaveText('Work');
-  // Filed rooms leave Rooms; the favorite stays in Favorites, not in Work.
+  // Filed rooms leave Rooms; pinned rooms stay in their folder as well as Pinned.
   expect(await rowsOf(page, 'folder:work')).toEqual(
-    ['release-train', 'incidents', 'oncall', 'frontend', 'backend', 'infra', 'security'].map(roomId)
+    [
+      'announcements',
+      'release-train',
+      'incidents',
+      'oncall',
+      'frontend',
+      'backend',
+      'infra',
+      'security',
+    ].map(roomId)
   );
   expect(await rowsOf(page, 'favorites')).toEqual([roomId('announcements'), roomId('standup')]);
   const rooms = await rowsOf(page, 'rooms');
@@ -156,7 +168,7 @@ test('direct messages offer no folders', async ({ page }) => {
   await pane(page)
     .locator(`a[data-room-nav-id="${roomId('dm-bob')}"]`)
     .click({ button: 'right' });
-  await expect(page.getByRole('button', { name: 'Add to favorites' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pin room' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Move to folder' })).toHaveCount(0);
 });
 
@@ -277,7 +289,9 @@ test('folder header menu: rename, move up and down, delete with confirmation', a
   await expect.poll(() => rowsOf(page, 'rooms')).toContain(roomId('release-train'));
 });
 
-test('a favorite stays in Favorites, keeps its folder, and returns to it', async ({ page }) => {
+test('a pinned room appears in Pinned, stays in its folder, and unpinning removes only the top copy', async ({
+  page,
+}) => {
   await open(page);
   const submenu = await openRoomMenu(page, 'announcements');
   await expect(submenu.getByRole('button', { name: 'Work' })).toHaveAttribute(
@@ -286,20 +300,24 @@ test('a favorite stays in Favorites, keeps its folder, and returns to it', async
   );
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
-  await row(page, 'announcements').click({ button: 'right' });
-  await page.getByRole('button', { name: 'Remove from favorites' }).click();
-  await expect.poll(() => rowsOf(page, 'folder:work')).toContain(roomId('announcements'));
-  expect(await rowsOf(page, 'favorites')).toEqual([roomId('standup')]);
+  await section(page, 'favorites')
+    .locator(`a[data-room-nav-id="${roomId('announcements')}"]`)
+    .click({ button: 'right' });
+  await page.getByRole('button', { name: 'Unpin room' }).click();
+  await expect.poll(() => rowsOf(page, 'favorites')).toEqual([roomId('standup')]);
+  expect(await rowsOf(page, 'folder:work')).toContain(roomId('announcements'));
 });
 
 test('previous and next room walk the folder sections in display order', async ({ page }) => {
   await open(page);
-  await row(page, 'standup').click();
+  await section(page, 'favorites')
+    .locator(`a[data-room-nav-id="${roomId('standup')}"]`)
+    .click();
   const composer = page.getByRole('textbox', { name: 'Composer' });
   await composer.click();
-  // Favorites' last row, then the first row of Work.
+  // Pinned's last row, then the first row of Work (announcements stays in Work).
   await page.keyboard.press('Alt+ArrowDown');
-  await expect(current(page)).toHaveAttribute('data-room-nav-id', roomId('release-train'));
+  await expect(current(page)).toHaveAttribute('data-room-nav-id', roomId('announcements'));
   await row(page, 'legal-2').click();
   await composer.click();
   // Side projects' last row, over the empty Reading list, into Rooms.

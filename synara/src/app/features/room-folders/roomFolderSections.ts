@@ -232,6 +232,7 @@ export const roomListNavSections = (
   reveal: (sectionId: string, index: number) => void
 ): RoomListNavSection[] =>
   sections.map((section) => ({
+    sectionKey: section.id,
     rows: section.rows,
     pathFor,
     reveal: (index) => reveal(section.id, index),

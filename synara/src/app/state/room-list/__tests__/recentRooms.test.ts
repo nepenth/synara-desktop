@@ -25,19 +25,66 @@ test('clampRecentPinnedDays clamps to 1..14 days with 7-day default', () => {
   assert.equal(clampRecentPinnedDays(99), MAX_RECENT_PINNED_DAYS);
 });
 
-test('selectRecentRoomIds includes rooms within window, excludes low priority and old rooms', () => {
+test('selectRecentRoomIds includes joined rooms within window, excludes low priority, invites, and old rooms', () => {
   const recent = selectRecentRoomIds(
     [
-      { roomId: '!fresh:x', isLowPriority: false, lastActivityTs: NOW - 2 * DAY_MS },
-      { roomId: '!boundary:x', isLowPriority: false, lastActivityTs: NOW - 7 * DAY_MS },
-      { roomId: '!stale:x', isLowPriority: false, lastActivityTs: NOW - 8 * DAY_MS },
-      { roomId: '!lowpri-fresh:x', isLowPriority: true, lastActivityTs: NOW - 1 * DAY_MS },
-      { roomId: '!no-ts:x', isLowPriority: false, lastActivityTs: undefined },
+      {
+        roomId: '!fresh:x',
+        membership: 'join',
+        isLowPriority: false,
+        lastActivityTs: NOW - 2 * DAY_MS,
+      },
+      {
+        roomId: '!boundary:x',
+        membership: 'join',
+        isLowPriority: false,
+        lastActivityTs: NOW - 7 * DAY_MS,
+      },
+      {
+        roomId: '!stale:x',
+        membership: 'join',
+        isLowPriority: false,
+        lastActivityTs: NOW - 8 * DAY_MS,
+      },
+      {
+        roomId: '!lowpri-fresh:x',
+        membership: 'join',
+        isLowPriority: true,
+        lastActivityTs: NOW - 1 * DAY_MS,
+      },
+      {
+        roomId: '!invite-fresh:x',
+        membership: 'invite',
+        isLowPriority: false,
+        lastActivityTs: NOW - 1 * DAY_MS,
+      },
+      { roomId: '!no-ts:x', membership: 'join', isLowPriority: false, lastActivityTs: undefined },
     ],
     7,
     NOW
   );
   assert.deepEqual([...recent].sort(), ['!boundary:x', '!fresh:x']);
+
+  // Advancing the clock past the boundary expires !boundary:x without mutating rooms.
+  const later = selectRecentRoomIds(
+    [
+      {
+        roomId: '!fresh:x',
+        membership: 'join',
+        isLowPriority: false,
+        lastActivityTs: NOW - 2 * DAY_MS,
+      },
+      {
+        roomId: '!boundary:x',
+        membership: 'join',
+        isLowPriority: false,
+        lastActivityTs: NOW - 7 * DAY_MS,
+      },
+    ],
+    7,
+    NOW + 60_000
+  );
+  assert.deepEqual([...later], ['!fresh:x']);
 });
 
 test('Recent & Pinned puts pinned first, deduplicates pinned+recent, and keeps rooms in folders', () => {

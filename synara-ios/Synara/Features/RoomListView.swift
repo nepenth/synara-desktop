@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 /// Switches kept so the review-2 density pass is easy to revert.
@@ -48,6 +49,17 @@ struct RoomListView: View {
     @FocusState private var isSearchFocused: Bool
     /// "What's New" after an update, once, at the top of the list.
     @ObservedObject private var whatsNew = WhatsNewPresentation.shared
+    /// Incremented on `.synaraSettingsDidChange` so toggling Recent & Pinned
+    /// or changing the day window immediately refreshes the room list.
+    @State private var settingsRevision = 0
+    /// Ticks once per minute while mounted so rooms age out of the Recent window.
+    @State private var recentClock = Date()
+    private let recentClockTimer = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
+
+    private struct SectionRoomItem: Identifiable {
+        let id: String
+        let room: RoomSummary
+    }
     @Environment(\.synaraWhatsNewBlocked) private var isWhatsNewBlocked
 
     var body: some View {
@@ -116,6 +128,7 @@ struct RoomListView: View {
                 }
                 .synaraConnectionChrome()
             case .loaded(let rooms):
+                let _ = settingsRevision
                 let filteredRooms = filteredRooms(from: rooms)
                 let recentPinnedEnabled = RoomListSettings.recentPinnedEnabled(in: environment.settings)
                 let recentPinnedDays = RoomListSettings.recentPinnedDays(in: environment.settings)
@@ -124,7 +137,8 @@ struct RoomListView: View {
                     folders: folderSections,
                     recentPinnedEnabled: recentPinnedEnabled,
                     recentPinnedDays: recentPinnedDays,
-                    sortOrder: sortOrder
+                    sortOrder: sortOrder,
+                    now: recentClock
                 )
                 let folderListSections = RoomListFolders.sections(
                     folders: folderSections,
@@ -260,6 +274,15 @@ struct RoomListView: View {
         }
         .navigationTitle("Rooms")
         .navigationBarTitleDisplayMode(.inline)
+        .onReceive(NotificationCenter.default.publisher(for: .synaraSettingsDidChange)) { _ in
+            settingsRevision &+= 1
+            recentClock = Date()
+        }
+        .onReceive(recentClockTimer) { now in
+            if RoomListSettings.recentPinnedEnabled(in: environment.settings) {
+                recentClock = now
+            }
+        }
         .toolbar(.hidden, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
@@ -473,10 +496,10 @@ struct RoomListView: View {
         if rooms.isEmpty == false {
             let isCollapsed = collapsedSections.contains(key)
             let visibleRooms = RoomListSectionCollapse.visibleRooms(rooms, isCollapsed: isCollapsed, selectedRoomID: selectedRowID)
+            let sectionItems = visibleRooms.map { SectionRoomItem(id: "\(key):\($0.id)", room: $0) }
             Section {
-                ForEach(visibleRooms) { room in
-                    roomRow(room)
-                        .id("\(key):\(room.id)")
+                ForEach(sectionItems) { item in
+                    roomRow(item.room)
                 }
             } header: {
                 RoomListSectionHeader(
@@ -525,9 +548,9 @@ struct RoomListView: View {
                     .listRowBackground(SynaraChrome.roomList)
                     .accessibilityIdentifier("RoomListFolderEmpty-\(folder.id)")
             }
-            ForEach(visibleRooms) { room in
-                roomRow(room)
-                    .id("\(key):\(room.id)")
+            let folderItems = visibleRooms.map { SectionRoomItem(id: "\(key):\($0.id)", room: $0) }
+            ForEach(folderItems) { item in
+                roomRow(item.room)
             }
         } header: {
             HStack(alignment: .bottom, spacing: 0) {
@@ -996,7 +1019,7 @@ struct RoomListView: View {
                     )
                 }
                 .tint(SynaraColor.secondaryText)
-                .accessibilityIdentifier("FavoriteRoom-\(room.id)")
+                .accessibilityIdentifier("PinRoom-\(room.id)")
 
                 if room.hasUnreadActivity {
                     Button {
@@ -1039,7 +1062,7 @@ struct RoomListView: View {
                     toggleFavorite(room)
                 } label: {
                     Label(
-                        room.isFavorite ? "Unpin Room" : "Pin Room",
+                        room.isFavorite ? "Unpin room" : "Pin room",
                         systemImage: room.isFavorite ? "pin.slash" : "pin"
                     )
                 }
@@ -1047,7 +1070,7 @@ struct RoomListView: View {
                     toggleLowPriority(room)
                 } label: {
                     Label(
-                        room.isLowPriority ? "Remove from Low Priority" : "Mark as Low Priority",
+                        room.isLowPriority ? "Remove from low priority" : "Mark as low priority",
                         systemImage: "arrow.down.circle"
                     )
                 }
