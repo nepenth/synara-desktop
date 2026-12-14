@@ -1,0 +1,24 @@
+{
+  "version": "3.14.1",
+  "headline": "Dismissable GIF picker and updated sponsor links",
+  "items": [
+    {
+      "text": "Press Escape or click outside the /gif picker to close it without sending a GIF; Escape returns focus to the composer.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "Settings About and the Welcome page now include Ko-fi and Buy Me a Coffee links alongside GitHub Sponsors.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "iOS builds stay aligned with the 3.14.1 release alongside the desktop GIF picker fix and updated project sponsor links.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}
