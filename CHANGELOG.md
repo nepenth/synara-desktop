@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## [3.14.1] - 2026-12-14
+
+- GIF picker dismissal (desktop): forwarded `GifPicker`'s container `ref` and `tabIndex` into a stable `FocusTrap` wrapper in `RoomInput.tsx` and allowed Escape to dismiss even while focus is in the auto-focused search input (respecting active IME composition), so `/gif` popouts now cancel cleanly with Escape (returning focus to the composer) or clicking outside, and clear stale `/gif` queries when opened from the `+` menu.
+- Project sponsor links: added Ko-fi (`https://ko-fi.com/nepenth`) and Buy Me a Coffee (`https://buymeacoffee.com/nepenth`) alongside GitHub Sponsors in `.github/FUNDING.yml`, `README.md`, Settings › About, and the Welcome page.
+
 ## [3.14.0] - 2026-12-12
 
 - Room list & low-priority support (core, desktop & iOS): replaced the destructive Favorites partition with a non-destructive **Pinned** / **Recent & Pinned** top lens (`m.favourite` wire tag preserved) so pinned and recently active rooms remain in their home folder/section (at most two appearances, deduplicated), added **Settings → General → Room list** controls for the **Recent & Pinned** toggle and 1–14 day window (default 7 days, excluding unpinned `m.lowpriority` and older unread rooms, with live clock expiry and settings reactivity), and added end-to-end `m.lowpriority` support (`matrix_room_set_low_priority`, UniFFI `roomSetLowPriority`, and Desktop/iOS context-menu actions).

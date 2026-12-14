@@ -1,0 +1,5 @@
+Synara 3.14.1 fixes desktop GIF picker dismissal and updates project sponsor links.
+
+What to test:
+- Confirm the iOS app installs and opens normally on build 3.14.1 alongside the desktop release.
+- Check Settings › About › What's New shows the 3.14.1 release summary.
