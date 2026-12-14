@@ -400,3 +400,59 @@ test('the composer keeps its GIF item with GIF search off, and /gif leads to the
   await alert.getByRole('button', { name: 'Open settings' }).click();
   await expect(pageTitle(page)).toHaveText('Media & links');
 });
+
+test('/gif opens the GIF picker and cancels on Escape or clicking outside', async ({ page }) => {
+  await page.addInitScript(() => {
+    const stored = JSON.parse(localStorage.getItem('settings') ?? '{}');
+    localStorage.setItem(
+      'settings',
+      JSON.stringify({
+        ...stored,
+        gifSearchEnabled: true,
+        gifOnboardingDismissed: true,
+        previewDefaultsVersion: 3,
+      })
+    );
+  });
+  await page.route('**/config.json', async (route) => {
+    const response = await route.fetch();
+    const config = await response.json();
+    config.gifPicker = {
+      ...config.gifPicker,
+      enabled: true,
+      provider: 'klipy',
+      apiKey: 'harness-placeholder',
+    };
+    await route.fulfill({ response, json: config });
+  });
+  await page.route('https://api.klipy.com/**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ result: true, data: { data: [], has_next: false } }),
+    });
+  });
+
+  await page.goto(`${HARNESS}?composer#/home/${ROOM}/`);
+  const composer = page.getByRole('textbox', { name: /message/i }).first();
+  const gifSearch = page.getByRole('textbox', { name: 'Search GIFs' });
+
+  // Open via /gif <query>, then cancel with Escape while the search input is focused.
+  await composer.click();
+  await page.keyboard.type('/gif cats');
+  await page.keyboard.press('Enter');
+  await expect(gifSearch).toBeVisible();
+  await expect(gifSearch).toHaveValue('cats');
+  await expect(gifSearch).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(gifSearch).toBeHidden();
+  await expect(composer).toBeFocused();
+
+  // Open again via /gif <query>, then cancel by clicking outside the popout.
+  await page.keyboard.type('/gif dogs');
+  await page.keyboard.press('Enter');
+  await expect(gifSearch).toBeVisible();
+  await expect(gifSearch).toHaveValue('dogs');
+  await page.mouse.click(20, 20);
+  await expect(gifSearch).toBeHidden();
+});

@@ -107,7 +107,7 @@ import { safeFile } from '../../utils/mimeTypes';
 import { useSetting } from '../../state/hooks/settings';
 import { settingsAtom } from '../../state/settings';
 import { getMemberDisplayName, trimReplyFromBody } from '../../utils/room';
-import { stopPropagation } from '../../utils/keyboard';
+import { isImeKeyEvent, stopPropagation } from '../../utils/keyboard';
 import { CommandAutocomplete } from './CommandAutocomplete';
 import { useRoomNavigate } from '../../hooks/useRoomNavigate';
 import { useOpenUserRoomProfile } from '../../state/hooks/userRoomProfile';
@@ -496,6 +496,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
     const [autocompleteQuery, setAutocompleteQuery] =
       useState<AutocompleteQuery<AutocompletePrefix>>();
     const [gifPickerAnchor, setGifPickerAnchor] = useState<RectCords>();
+    const gifPickerEscapeCloseRef = useRef(false);
     const [gifSending, setGifSending] = useState(false);
     const [gifSendError, setGifSendError] = useState<string>();
     // Search the picker opens with, from `/gif <query>`; bumping the key
@@ -2002,6 +2003,9 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
                           onClick={() => {
                             const anchor = composerToolsBtnRef.current?.getBoundingClientRect();
                             setComposerToolsAnchor(undefined);
+                            setGifPickerQuery((current) =>
+                              current.query ? { query: '', key: current.key + 1 } : current
+                            );
                             setGifPickerAnchor(anchor);
                           }}
                         >
@@ -2126,93 +2130,108 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
                     <FocusTrap
                       focusTrapOptions={{
                         initialFocus: false,
-                        onDeactivate: () => setGifPickerAnchor(undefined),
+                        onDeactivate: () => {
+                          const returnToEditor = gifPickerEscapeCloseRef.current;
+                          gifPickerEscapeCloseRef.current = false;
+                          setGifPickerAnchor(undefined);
+                          if (returnToEditor && !mobileOrTablet()) {
+                            focusEditorAfterRender(editor);
+                          }
+                        },
                         clickOutsideDeactivates: true,
-                        escapeDeactivates: stopPropagation,
+                        // Escape cancels even when the search input is focused.
+                        escapeDeactivates: (evt) => {
+                          if (isImeKeyEvent(evt)) return false;
+                          gifPickerEscapeCloseRef.current = true;
+                          evt.stopPropagation();
+                          return true;
+                        },
                         returnFocusOnDeactivate: false,
                       }}
                     >
-                      {gifPickerAvailable ? (
-                        <GifPicker
-                          key={gifPickerQuery.key}
-                          initialQuery={gifPickerQuery.query}
-                          config={clientConfig.gifPicker}
-                          disabled={gifSending}
-                          error={gifSendError}
-                          onSelect={handleGifSelect}
-                        />
-                      ) : (
-                        <Box
-                          className={depthCss.floatingSurface}
-                          direction="Column"
-                          gap="300"
-                          style={{
-                            padding: config.space.S400,
-                            width: toRem(320),
-                            borderRadius: config.radii.R400,
-                          }}
-                          data-testid="gif-enable-prompt"
-                        >
-                          <Text size="H5">
-                            {t('modernization.gif.onboarding.title', 'Enable GIFs?')}
-                          </Text>
-                          <Text size="T300" priority="300">
-                            {gifSendsAsLink(clientConfig.gifPicker?.provider)
-                              ? t(
-                                  'modernization.gif.onboarding.description_link',
-                                  'GIF search contacts the GIF provider from this device, so it can see your IP address. GIFs you send are links that Synara plays inline.'
-                                )
-                              : t(
-                                  'modernization.gif.onboarding.description',
-                                  'GIF search downloads your selected GIF privately, uploads it to Matrix media, then sends an mxc:// attachment.'
-                                )}
-                          </Text>
-                          <Box justifyContent="End" alignItems="Center" gap="200">
-                            <Button
-                              size="300"
-                              variant="Secondary"
-                              fill="None"
-                              style={{ marginRight: 'auto' }}
-                              onClick={() => {
-                                setGifPickerAnchor(undefined);
-                                openAppSettings(GIF_SEARCH_SETTING);
-                              }}
-                            >
-                              <Text size="B300">
-                                {t('modernization.gif.open_settings', 'Open settings')}
-                              </Text>
-                            </Button>
-                            <Button
-                              size="300"
-                              variant="Secondary"
-                              fill="None"
-                              onClick={() => {
-                                setGifOnboardingDismissed(true);
-                                setGifPickerAnchor(undefined);
-                              }}
-                            >
-                              <Text size="B300">
-                                {t('modernization.gif.onboarding.not_now', 'Not now')}
-                              </Text>
-                            </Button>
-                            <Button
-                              size="300"
-                              variant="Primary"
-                              onClick={() => {
-                                setGifSearchEnabled(true);
-                                setGifOnboardingDismissed(true);
-                                setGifPickerAnchor(
-                                  composerToolsBtnRef.current?.getBoundingClientRect()
-                                );
-                              }}
-                            >
-                              <Text size="B300">
-                                {t('modernization.gif.onboarding.enable', 'Enable GIFs')}
-                              </Text>
-                            </Button>
+                      <div>
+                        {gifPickerAvailable ? (
+                          <GifPicker
+                            key={gifPickerQuery.key}
+                            initialQuery={gifPickerQuery.query}
+                            config={clientConfig.gifPicker}
+                            disabled={gifSending}
+                            error={gifSendError}
+                            onSelect={handleGifSelect}
+                          />
+                        ) : (
+                          <Box
+                            className={depthCss.floatingSurface}
+                            direction="Column"
+                            gap="300"
+                            style={{
+                              padding: config.space.S400,
+                              width: toRem(320),
+                              borderRadius: config.radii.R400,
+                            }}
+                            data-testid="gif-enable-prompt"
+                          >
+                            <Text size="H5">
+                              {t('modernization.gif.onboarding.title', 'Enable GIFs?')}
+                            </Text>
+                            <Text size="T300" priority="300">
+                              {gifSendsAsLink(clientConfig.gifPicker?.provider)
+                                ? t(
+                                    'modernization.gif.onboarding.description_link',
+                                    'GIF search contacts the GIF provider from this device, so it can see your IP address. GIFs you send are links that Synara plays inline.'
+                                  )
+                                : t(
+                                    'modernization.gif.onboarding.description',
+                                    'GIF search downloads your selected GIF privately, uploads it to Matrix media, then sends an mxc:// attachment.'
+                                  )}
+                            </Text>
+                            <Box justifyContent="End" alignItems="Center" gap="200">
+                              <Button
+                                size="300"
+                                variant="Secondary"
+                                fill="None"
+                                style={{ marginRight: 'auto' }}
+                                onClick={() => {
+                                  setGifPickerAnchor(undefined);
+                                  openAppSettings(GIF_SEARCH_SETTING);
+                                }}
+                              >
+                                <Text size="B300">
+                                  {t('modernization.gif.open_settings', 'Open settings')}
+                                </Text>
+                              </Button>
+                              <Button
+                                size="300"
+                                variant="Secondary"
+                                fill="None"
+                                onClick={() => {
+                                  setGifOnboardingDismissed(true);
+                                  setGifPickerAnchor(undefined);
+                                }}
+                              >
+                                <Text size="B300">
+                                  {t('modernization.gif.onboarding.not_now', 'Not now')}
+                                </Text>
+                              </Button>
+                              <Button
+                                size="300"
+                                variant="Primary"
+                                onClick={() => {
+                                  setGifSearchEnabled(true);
+                                  setGifOnboardingDismissed(true);
+                                  setGifPickerAnchor(
+                                    composerToolsBtnRef.current?.getBoundingClientRect()
+                                  );
+                                }}
+                              >
+                                <Text size="B300">
+                                  {t('modernization.gif.onboarding.enable', 'Enable GIFs')}
+                                </Text>
+                              </Button>
+                            </Box>
                           </Box>
-                        </Box>
-                      )}
+                        )}
+                      </div>
                     </FocusTrap>
                   }
                 >
