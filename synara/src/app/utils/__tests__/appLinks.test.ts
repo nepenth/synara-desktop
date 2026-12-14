@@ -6,6 +6,8 @@ import type { MouseEvent as ReactMouseEvent } from 'react';
 import {
   DESKTOP_EXTERNAL_LINK_CLICK_OPTIONS,
   IN_APP_LINK_ATTRIBUTE,
+  SYNARA_BUYMEACOFFEE_URL,
+  SYNARA_KOFI_URL,
   SYNARA_SUPPORT_URL,
   openDesktopExternalAnchorFromClick,
   openExternalUrl,
@@ -14,12 +16,16 @@ import {
 
 const waitForAsyncOpen = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-test('support URL points at the project sponsor page over https', () => {
+test('support URLs point at the project sponsor pages over https', () => {
   assert.equal(SYNARA_SUPPORT_URL, 'https://github.com/sponsors/nepenth');
-  assert.match(SYNARA_SUPPORT_URL, /^https:\/\//);
+  assert.equal(SYNARA_KOFI_URL, 'https://ko-fi.com/nepenth');
+  assert.equal(SYNARA_BUYMEACOFFEE_URL, 'https://buymeacoffee.com/nepenth');
+  for (const url of [SYNARA_SUPPORT_URL, SYNARA_KOFI_URL, SYNARA_BUYMEACOFFEE_URL]) {
+    assert.match(url, /^https:\/\//);
+  }
 });
 
-test('welcome and about surfaces link to the support URL through the external-link path', () => {
+test('welcome and about surfaces link to the sponsor URLs through the external-link path', () => {
   const welcome = readFileSync(join(process.cwd(), 'src/app/pages/client/WelcomePage.tsx'), 'utf8');
   const about = readFileSync(
     join(process.cwd(), 'src/app/features/settings/about/About.tsx'),
@@ -30,13 +36,21 @@ test('welcome and about surfaces link to the support URL through the external-li
     ['WelcomePage', welcome],
     ['About', about],
   ] as const) {
-    assert.match(source, /SYNARA_SUPPORT_URL/, `${name} links to the support URL`);
-    assert.match(
-      source,
-      /openExternalUrlFromClick\(evt, SYNARA_SUPPORT_URL\)/,
-      `${name} opens the support URL through the external-link path`
-    );
+    for (const constantName of [
+      'SYNARA_SUPPORT_URL',
+      'SYNARA_KOFI_URL',
+      'SYNARA_BUYMEACOFFEE_URL',
+    ]) {
+      assert.match(source, new RegExp(constantName), `${name} links to ${constantName}`);
+      assert.match(
+        source,
+        new RegExp(`openExternalUrlFromClick\\(evt, ${constantName}\\)`),
+        `${name} opens ${constantName} through the external-link path`
+      );
+    }
     assert.match(source, /Support this project/, `${name} labels the support button`);
+    assert.match(source, /Ko-fi/, `${name} labels the Ko-fi link`);
+    assert.match(source, /Buy Me a Coffee/, `${name} labels the Buy Me a Coffee link`);
   }
 });
 

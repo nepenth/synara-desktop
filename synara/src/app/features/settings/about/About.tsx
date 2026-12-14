@@ -5,6 +5,8 @@ import { SequenceCardStyle, SettingsQuietControl } from '../styles.css';
 import { SynaraMark } from '../../../pages/auth/SynaraMark';
 import {
   APP_VERSION,
+  SYNARA_BUYMEACOFFEE_URL,
+  SYNARA_KOFI_URL,
   SYNARA_PROJECT_URL,
   SYNARA_SOURCE_CODE_URL,
   SYNARA_SUPPORT_URL,
@@ -112,6 +114,31 @@ export function About({ requestClose }: AboutProps) {
             >
               <Text size="B300">Support this project</Text>
             </Button>
+          </Box>
+          <Box gap="300" wrap="Wrap" justifyContent="Center" alignItems="Center">
+            <Text size="T200" priority="300">
+              Also on
+            </Text>
+            <Text size="T200">
+              <a
+                href={SYNARA_KOFI_URL}
+                onClick={(evt) => openExternalUrlFromClick(evt, SYNARA_KOFI_URL)}
+                rel="noreferrer noopener"
+                target="_blank"
+              >
+                Ko-fi
+              </a>
+            </Text>
+            <Text size="T200">
+              <a
+                href={SYNARA_BUYMEACOFFEE_URL}
+                onClick={(evt) => openExternalUrlFromClick(evt, SYNARA_BUYMEACOFFEE_URL)}
+                rel="noreferrer noopener"
+                target="_blank"
+              >
+                Buy Me a Coffee
+              </a>
+            </Text>
           </Box>
         </Box>
       </Box>

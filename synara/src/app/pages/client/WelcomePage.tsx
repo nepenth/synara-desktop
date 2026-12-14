@@ -4,6 +4,8 @@ import { Page } from '../../components/page';
 import { SynaraMark } from '../auth/SynaraMark';
 import {
   APP_VERSION,
+  SYNARA_BUYMEACOFFEE_URL,
+  SYNARA_KOFI_URL,
   SYNARA_PROJECT_URL,
   SYNARA_RELEASES_URL,
   SYNARA_SOURCE_CODE_URL,
@@ -97,6 +99,22 @@ export function WelcomePage() {
                 onClick={(evt) => openExternalUrlFromClick(evt, SYNARA_SUPPORT_URL)}
               >
                 Support this project
+              </ExternalLink>
+            </Text>
+            <Text size="T300">
+              <ExternalLink
+                href={SYNARA_KOFI_URL}
+                onClick={(evt) => openExternalUrlFromClick(evt, SYNARA_KOFI_URL)}
+              >
+                Ko-fi
+              </ExternalLink>
+            </Text>
+            <Text size="T300">
+              <ExternalLink
+                href={SYNARA_BUYMEACOFFEE_URL}
+                onClick={(evt) => openExternalUrlFromClick(evt, SYNARA_BUYMEACOFFEE_URL)}
+              >
+                Buy Me a Coffee
               </ExternalLink>
             </Text>
           </Box>
