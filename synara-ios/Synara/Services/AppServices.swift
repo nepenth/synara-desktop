@@ -1839,6 +1839,7 @@ final class UserDefaultsSettingsStore: SettingsStoring {
         self.defaults = defaults
         defaults.register(defaults: SynaraSharedConstants.registeredUserDefaults)
         defaults.register(defaults: RichLinkSettings.registeredDefaults)
+        defaults.register(defaults: LiveVoiceSettings.registeredDefaults)
     }
 
     func bool(for key: String) -> Bool {
@@ -1869,7 +1870,10 @@ final class InMemorySettingsStore: SettingsStoring {
     private var strings: [String: String] = [:]
 
     func bool(for key: String) -> Bool {
-        values[key] ?? RichLinkSettings.registeredDefaults[key] ?? false
+        values[key]
+            ?? RichLinkSettings.registeredDefaults[key]
+            ?? LiveVoiceSettings.registeredDefaults[key]
+            ?? false
     }
 
     func set(_ value: Bool, for key: String) {

@@ -259,6 +259,9 @@
 		FD41BA797B5F59D7C2094C57 /* ForegroundNotificationPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E978AA508FD616546B8390DE /* ForegroundNotificationPolicyTests.swift */; };
 		FFB026CB1E5803B89D5086C0 /* VoiceMessageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C81BD7A6A3D97192D992AB8 /* VoiceMessageTests.swift */; };
 		FFB6A97B5F18519D154EAC9C /* AppRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DE2FB3D6ADFFA295C9B956F /* AppRouter.swift */; };
+		A1B2C3D40001000100010002 /* LiveVoiceService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40001000100010001 /* LiveVoiceService.swift */; };
+		A1B2C3D40001000100010004 /* LiveVoiceBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40001000100010003 /* LiveVoiceBarView.swift */; };
+		A1B2C3D40001000100010006 /* LiveVoiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40001000100010005 /* LiveVoiceTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -558,6 +561,9 @@
 		FB14C2D087E86B31DB4605B5 /* RemoteContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteContent.swift; sourceTree = "<group>"; };
 		FBBDBB81D5B75A2ED1C7F2CF /* OutgoingSendService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutgoingSendService.swift; sourceTree = "<group>"; };
 		FF0B2E02F6DD074EAA3074D5 /* SharedCoreSyncStart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedCoreSyncStart.swift; sourceTree = "<group>"; };
+		A1B2C3D40001000100010001 /* LiveVoiceService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveVoiceService.swift; sourceTree = "<group>"; };
+		A1B2C3D40001000100010003 /* LiveVoiceBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveVoiceBarView.swift; sourceTree = "<group>"; };
+		A1B2C3D40001000100010005 /* LiveVoiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveVoiceTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -620,6 +626,7 @@
 				8C7CADB8BA8642C2961DC08F /* ApprovalsView.swift */,
 				C52EDC986E0B57231E77F695 /* HomeserverSelectionView.swift */,
 				B5BE26F02C5C59C8ED097BF8 /* LaterListView.swift */,
+				A1B2C3D40001000100010003 /* LiveVoiceBarView.swift */,
 				2515972271FDB4E4717F0CEE /* LoginView.swift */,
 				92CBE5CC8CAB2C4CB79F2778 /* MentionProfile.swift */,
 				E23CEDAB04604A54EF7EAF9B /* PlaceholderScreen.swift */,
@@ -754,6 +761,7 @@
 				4F818AC6C01E58C4E7BACF38 /* IosSecretVault.swift */,
 				36328925E641BA49B1E63702 /* KlipyGifProvider.swift */,
 				C5C42225DC02E1EB07500F21 /* LinkPreviews.swift */,
+				A1B2C3D40001000100010001 /* LiveVoiceService.swift */,
 				A5077C08931AFE23ABB6EBFB /* LocalWipeService.swift */,
 				05E9804A6FB5F292C398A0FC /* MatrixClientPolicies.swift */,
 				F80766F42BBCF758CD7C7F4F /* MatrixSessionProjectionMirror.swift */,
@@ -913,6 +921,7 @@
 				FA815594D949B336321A44F5 /* KlipyGifProviderTests.swift */,
 				1F904C4D40AD4D8203B71167 /* LinkPreviewsTests.swift */,
 				74A3FFC93EE784A35938C8CB /* LocalizationCatalogTests.swift */,
+				A1B2C3D40001000100010005 /* LiveVoiceTests.swift */,
 				C261C2AFA98091E546B19E90 /* LocalWipeServiceTests.swift */,
 				15DF14E92067B54B5BF14404 /* LogRedactorTests.swift */,
 				2CBE437294BD93B48D7CDF75 /* MatrixLifecycleTests.swift */,
@@ -1199,6 +1208,7 @@
 				965B32195B5DF4399320FE1B /* TimelineRedactConfirmationTests.swift in Sources */,
 				94C8E8F56034DCA1284A9A13 /* TimelineReplyPreviewTests.swift in Sources */,
 				70328744CB4C90A1526E9E28 /* TimelineServiceTests.swift in Sources */,
+				A1B2C3D40001000100010006 /* LiveVoiceTests.swift in Sources */,
 				FFB026CB1E5803B89D5086C0 /* VoiceMessageTests.swift in Sources */,
 				85E29FEDFB28CC8EABC48C0D /* WhatsNewTests.swift in Sources */,
 				F264BE22A4ADC2F0002EA038 /* XPostEmbedTests.swift in Sources */,
@@ -1373,6 +1383,8 @@
 				C8BCA6C5B2041510969B6EBC /* TimelineReplyPreview.swift in Sources */,
 				4A665A8695E281B0E96F0A54 /* TimelineService.swift in Sources */,
 				A6210FBA73E214D7B55DF9CA /* VerificationUITestService.swift in Sources */,
+				A1B2C3D40001000100010004 /* LiveVoiceBarView.swift in Sources */,
+				A1B2C3D40001000100010002 /* LiveVoiceService.swift in Sources */,
 				FA5CDB037498C99F74A1F7F8 /* VoiceMessageService.swift in Sources */,
 				9AAAC9A2056C9A2ED8DD2329 /* VoiceMessageViews.swift in Sources */,
 				C4BDE2BF4EF33D2C73B0D0D0 /* WhatsNew.swift in Sources */,

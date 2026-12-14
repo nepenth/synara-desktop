@@ -812,6 +812,10 @@ struct RoomTimelineView: View {
                     }
                 )
             }
+            LiveVoiceBarView(
+                roomID: roomID,
+                onDelegateTask: handleLiveVoiceDelegateTask
+            )
             ComposerView(
                 roomID: roomID,
                 text: $draft,
@@ -1331,6 +1335,7 @@ struct RoomTimelineView: View {
                                     onReport: { beginReport(item) },
                                     onForward: { forwardTarget = item },
                                     onSaveToLater: saveToLaterAction(for: item),
+                                    onVoiceSummary: voiceSummaryAction(for: item),
                                     onPollVote: { answerIDs in
                                         await performAction(
                                             .pollVote(answerIDs: answerIDs),
@@ -1702,6 +1707,7 @@ struct RoomTimelineView: View {
                 onReport: { beginReport(eventRow.item) },
                 onForward: { forwardTarget = eventRow.item },
                 onSaveToLater: saveToLaterAction(for: eventRow.item),
+                onVoiceSummary: voiceSummaryAction(for: eventRow.item),
                 onPollVote: { answerIDs in
                     await performAction(
                         .pollVote(answerIDs: answerIDs),
@@ -3272,6 +3278,71 @@ struct RoomTimelineView: View {
             await MainActor.run {
                 sendError = MessageSendError.failed.localizedDescription
                 SynaraHaptics.trigger(.warning)
+            }
+        }
+    }
+
+    @MainActor
+    private func handleLiveVoiceDelegateTask(_ call: LiveVoiceDelegateCall) async -> LiveVoiceDelegateResult {
+        let trimmed = call.taskText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.isEmpty == false else {
+            return LiveVoiceDelegateResult(accepted: false, summary: "Empty delegated task.")
+        }
+
+        let isDirect = roomSummary?.kind == .directMessage
+        var mentionUserIDs: [String] = []
+        if isDirect == false,
+           let prefs = try? await environment.matrix.agentNotificationPreferences(),
+           prefs.agentUserIDs.isEmpty == false {
+            let members = await environment.roomManagement.roomDetails(roomID: roomID)?.members ?? []
+            let activeMemberIDs = members
+                .filter { $0.membership == .join || $0.membership == .invite }
+                .map(\.userID)
+            mentionUserIDs = VoiceMessageLogic.resolveMentionUserIDs(
+                isDirect: false,
+                roomMemberIDs: activeMemberIDs,
+                agentUserIDs: prefs.agentUserIDs,
+                currentUserID: currentUserID,
+                selectedAgentID: RoomVoiceCoordinator.shared.selectedAgentByRoom[roomID]
+            )
+        }
+
+        let request = MessageSendRequest(
+            roomID: roomID,
+            body: trimmed,
+            replyToEventID: nil,
+            editEventID: nil,
+            mentionUserIDs: mentionUserIDs.isEmpty ? nil : mentionUserIDs
+        )
+        do {
+            _ = try await environment.messageSender.send(request)
+            await MainActor.run {
+                sendError = nil
+                SynaraHaptics.trigger(.success)
+            }
+            return LiveVoiceDelegateResult(accepted: true, summary: "Sent task to room.")
+        } catch {
+            await MainActor.run {
+                sendError = MessageSendError.failed.localizedDescription
+                SynaraHaptics.trigger(.warning)
+            }
+            return LiveVoiceDelegateResult(accepted: false, summary: "Could not send task to room.")
+        }
+    }
+
+    private func voiceSummaryAction(for item: TimelineItem) -> (() -> Void)? {
+        guard LiveVoiceSettings.isConfigured(in: environment.settings),
+              let copyPayload = TimelineMessageCopy.payload(for: item) else {
+            return nil
+        }
+        return {
+            Task {
+                await LiveVoiceService.shared.summarizeMessage(
+                    copyPayload.plainText,
+                    in: roomID,
+                    settings: environment.settings,
+                    onDelegateTask: handleLiveVoiceDelegateTask
+                )
             }
         }
     }
@@ -8052,6 +8123,8 @@ private struct TimelineRow: View {
     let onForward: () -> Void
     /// Saves the message to Later; nil where it cannot be saved.
     var onSaveToLater: (() -> Void)? = nil
+    /// Speaks a locally sanitized voice summary via Live Voice; nil when unconfigured or non-text.
+    var onVoiceSummary: (() -> Void)? = nil
     let onPollVote: ([String]) async -> Bool
     let onDeclineCall: () async -> Bool
     let onPinToNotes: () -> Void
@@ -8305,6 +8378,10 @@ private struct TimelineRow: View {
                 isSelectingText = true
             }
             .accessibilityIdentifier("TimelineItemSelectText-\(item.eventID)")
+        }
+        if let onVoiceSummary {
+            Button("Voice Summary", systemImage: "waveform", action: onVoiceSummary)
+                .accessibilityIdentifier("TimelineItemVoiceSummary-\(item.eventID)")
         }
         if TimelinePinActionAvailability.forItem(item).canPinToPrivateNotes {
             Button("Pin to Notes", systemImage: "note.text.badge.plus", action: onPinToNotes)

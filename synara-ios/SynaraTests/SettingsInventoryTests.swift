@@ -88,6 +88,9 @@ final class SettingsInventoryTests: XCTestCase {
                 + " SignOutSessionButton-, RefreshSessionsButton]"
                 + " | This session [AccountVerifyThisDeviceButton, AccountRetryVerificationAvailabilityButton]",
             "advanced: Calls [SettingsRtcTransportsDiagnostic, SettingsRtcTransportsRefresh]"
+                + " | Live Voice (Beta) [LiveVoiceEndpointURLField, LiveVoiceBearerTokenField,"
+                + " LiveVoiceSaveTokenButton, LiveVoiceClearTokenButton, LiveVoicePresetPicker,"
+                + " LiveVoicePushToTalkToggle, LiveVoiceAllowInsecureLanToggle]"
                 + " | Security details [SecuritySessionStorageRow, SecurityMatrixSDKRow]",
             "diagnostics: Delivery [PushRegistrationStatusRow, PushRegistrationButton]"
                 + " | Local delivery diagnostics [NotificationDiagnostic-, RefreshNotificationDiagnosticsButton,"
@@ -131,6 +134,10 @@ final class SettingsInventoryTests: XCTestCase {
             "RichLinkShortenLinksToggle": "synara.settings.shortenLinks",
             "AppearanceHideActivityToggle": "synara.settings.hideActivity",
             "SecurityExcludeUnverifiedDevicesToggle": "synara.settings.excludeUnverifiedDevices",
+            "LiveVoiceEndpointURLField": "synara.settings.liveVoice.endpointURL",
+            "LiveVoicePresetPicker": "synara.settings.liveVoice.voicePreset",
+            "LiveVoicePushToTalkToggle": "synara.settings.liveVoice.pushToTalk",
+            "LiveVoiceAllowInsecureLanToggle": "synara.settings.liveVoice.allowInsecureLanWs",
         ])
     }
 
@@ -195,6 +202,10 @@ final class SettingsInventoryTests: XCTestCase {
             SynaraShortLinks.settingKey: "SynaraShortLinks.settingKey",
             SynaraSharedConstants.hideActivityKey: "SynaraSharedConstants.hideActivityKey",
             EncryptionPolicySettings.excludeUnverifiedDevicesKey: "EncryptionPolicySettings.excludeUnverifiedDevicesKey",
+            LiveVoiceSettings.endpointURLKey: "LiveVoiceSettings.endpointURLKey",
+            LiveVoiceSettings.voicePresetKey: "LiveVoiceSettings.voicePresetKey",
+            LiveVoiceSettings.pushToTalkKey: "LiveVoiceSettings.pushToTalkKey",
+            LiveVoiceSettings.allowInsecureLanWsKey: "LiveVoiceSettings.allowInsecureLanWsKey",
         ]
         for page in SettingsInventory.pages {
             let keys = Set(page.sections.flatMap(\.rows).compactMap(\.key))
@@ -217,6 +228,7 @@ final class SettingsInventoryTests: XCTestCase {
         .mediaLinks: "RichLinkSettingsView",
         .privacy: "PrivacySettingsView",
         .security: "SecuritySettingsView",
+        .advanced: "AdvancedSettingsView",
     ]
 
     /// The source of one page's view struct, up to the next top-level type.
