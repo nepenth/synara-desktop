@@ -37,3 +37,14 @@ test('the composer opens the picker for typed /gif and for Enter on /gif', () =>
     /autocompleteQuery\.prefix === AutocompletePrefix\.Command &&\s*autocompleteQuery\.text === GIF_COMMAND/
   );
 });
+
+test('the GIF picker forwards its container ref and dismisses on Escape from the search input', () => {
+  const gifPicker = readFileSync('src/app/features/room/gif/GifPicker.tsx', 'utf8');
+  const roomInput = readFileSync('src/app/features/room/RoomInput.tsx', 'utf8');
+  assert.match(gifPicker, /forwardRef<HTMLDivElement, GifPickerProps>/);
+  assert.match(gifPicker, /ref=\{ref\}/);
+  assert.match(
+    roomInput,
+    /gifPickerEscapeCloseRef\.current = true;\s*evt\.stopPropagation\(\);\s*return true;/
+  );
+});
