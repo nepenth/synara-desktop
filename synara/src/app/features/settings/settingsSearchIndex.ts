@@ -786,6 +786,15 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
   {
     page: P.AdvancedPage,
     section: 'Experimental',
+    title: 'Live voice',
+    description:
+      'Native full-duplex voice sessions and spoken message summaries over an AmphionLive WebSocket endpoint. Audio and bearer tokens stay in native Rust; tokens are write-only in your OS keyring.',
+    synonyms: ['voice', 'amphion', 'omni', 'speech', 'summary', 'push to talk', 'beta'],
+    when: 'synaraDesktop',
+  },
+  {
+    page: P.AdvancedPage,
+    section: 'Experimental',
     title: 'Encrypted state events (experimental)',
     description:
       'MSC4362. Older clients will not see room name, topic, or avatar. This cannot be turned off for rooms that already opted in; this device will still decrypt those rooms.',

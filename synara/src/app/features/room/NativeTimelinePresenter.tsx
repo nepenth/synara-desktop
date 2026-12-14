@@ -148,6 +148,7 @@ import { xStatusId } from '../../utils/xEmbed';
 import { firstTimelinePreviewUrl, shouldSkipMessageUnfurl } from './nativeLinkUnfurl';
 import { copyRichTextToClipboard } from '../../utils/dom';
 import { showToast } from '../../components/toast';
+import { summarizeMessageWithLiveVoice } from './liveVoiceBridge';
 import { prepareNativeFormattedBody } from './nativeTimelineRichText';
 import {
   estimateNativeTimelineRowSize,
@@ -805,6 +806,38 @@ const NativeTimelineRowActions = ({
         Copy Message
       </MenuItem>
     );
+    if (isSynaraDesktop()) {
+      buttons.push(
+        <MenuItem
+          role="menuitem"
+          key="voice-summary"
+          className={depthCss.quietInteractiveSurface}
+          variant="Surface"
+          size="300"
+          fill="None"
+          radii="300"
+          after={<Icon size="100" src={Icons.Mic} />}
+          onClick={() => {
+            void summarizeMessageWithLiveVoice({ roomId, text: body })
+              .then((status) => {
+                if (status) {
+                  showToast('Reading spoken summary');
+                }
+              })
+              .catch((err) => {
+                const msg =
+                  err instanceof Error
+                    ? err.message
+                    : 'Configure Live voice in Settings -> Advanced first.';
+                showToast(msg);
+              });
+            closeAfterOneShotAction();
+          }}
+        >
+          Voice Summary
+        </MenuItem>
+      );
+    }
   }
   if (hasReactions && onViewReactions) {
     buttons.push(

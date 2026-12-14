@@ -387,6 +387,12 @@
           "markdownDescription": "Enables the desktop_enable_spellcheck command without any pre-configured scope."
         },
         {
+          "description": "Enables the desktop_facebook_video command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-desktop-facebook-video",
+          "markdownDescription": "Enables the desktop_facebook_video command without any pre-configured scope."
+        },
+        {
           "description": "Enables the desktop_get_integration_status command without any pre-configured scope.",
           "type": "string",
           "const": "allow-desktop-get-integration-status",
@@ -415,6 +421,42 @@
           "type": "string",
           "const": "allow-desktop-link-preview",
           "markdownDescription": "Enables the desktop_link_preview command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the desktop_live_voice_configure command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-desktop-live-voice-configure",
+          "markdownDescription": "Enables the desktop_live_voice_configure command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the desktop_live_voice_set_ptt command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-desktop-live-voice-set-ptt",
+          "markdownDescription": "Enables the desktop_live_voice_set_ptt command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the desktop_live_voice_start command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-desktop-live-voice-start",
+          "markdownDescription": "Enables the desktop_live_voice_start command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the desktop_live_voice_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-desktop-live-voice-status",
+          "markdownDescription": "Enables the desktop_live_voice_status command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the desktop_live_voice_stop command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-desktop-live-voice-stop",
+          "markdownDescription": "Enables the desktop_live_voice_stop command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the desktop_live_voice_summarize_text command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-desktop-live-voice-summarize-text",
+          "markdownDescription": "Enables the desktop_live_voice_summarize_text command without any pre-configured scope."
         },
         {
           "description": "Enables the desktop_log_path command without any pre-configured scope.",
@@ -625,6 +667,24 @@
           "type": "string",
           "const": "allow-desktop-updater-relaunch",
           "markdownDescription": "Enables the desktop_updater_relaunch command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the desktop_voice_record_cancel command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-desktop-voice-record-cancel",
+          "markdownDescription": "Enables the desktop_voice_record_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the desktop_voice_record_start command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-desktop-voice-record-start",
+          "markdownDescription": "Enables the desktop_voice_record_start command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the desktop_voice_record_stop command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-desktop-voice-record-stop",
+          "markdownDescription": "Enables the desktop_voice_record_stop command without any pre-configured scope."
         },
         {
           "description": "Enables the desktop_window_close command without any pre-configured scope.",
@@ -1551,6 +1611,12 @@
           "markdownDescription": "Enables the matrix_room_set_join_rule command without any pre-configured scope."
         },
         {
+          "description": "Enables the matrix_room_set_low_priority command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-matrix-room-set-low-priority",
+          "markdownDescription": "Enables the matrix_room_set_low_priority command without any pre-configured scope."
+        },
+        {
           "description": "Enables the matrix_room_set_power_level command without any pre-configured scope.",
           "type": "string",
           "const": "allow-matrix-room-set-power-level",
@@ -2145,6 +2211,12 @@
           "markdownDescription": "Denies the desktop_enable_spellcheck command without any pre-configured scope."
         },
         {
+          "description": "Denies the desktop_facebook_video command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-desktop-facebook-video",
+          "markdownDescription": "Denies the desktop_facebook_video command without any pre-configured scope."
+        },
+        {
           "description": "Denies the desktop_get_integration_status command without any pre-configured scope.",
           "type": "string",
           "const": "deny-desktop-get-integration-status",
@@ -2173,6 +2245,42 @@
           "type": "string",
           "const": "deny-desktop-link-preview",
           "markdownDescription": "Denies the desktop_link_preview command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the desktop_live_voice_configure command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-desktop-live-voice-configure",
+          "markdownDescription": "Denies the desktop_live_voice_configure command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the desktop_live_voice_set_ptt command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-desktop-live-voice-set-ptt",
+          "markdownDescription": "Denies the desktop_live_voice_set_ptt command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the desktop_live_voice_start command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-desktop-live-voice-start",
+          "markdownDescription": "Denies the desktop_live_voice_start command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the desktop_live_voice_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-desktop-live-voice-status",
+          "markdownDescription": "Denies the desktop_live_voice_status command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the desktop_live_voice_stop command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-desktop-live-voice-stop",
+          "markdownDescription": "Denies the desktop_live_voice_stop command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the desktop_live_voice_summarize_text command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-desktop-live-voice-summarize-text",
+          "markdownDescription": "Denies the desktop_live_voice_summarize_text command without any pre-configured scope."
         },
         {
           "description": "Denies the desktop_log_path command without any pre-configured scope.",
@@ -2383,6 +2491,24 @@
           "type": "string",
           "const": "deny-desktop-updater-relaunch",
           "markdownDescription": "Denies the desktop_updater_relaunch command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the desktop_voice_record_cancel command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-desktop-voice-record-cancel",
+          "markdownDescription": "Denies the desktop_voice_record_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the desktop_voice_record_start command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-desktop-voice-record-start",
+          "markdownDescription": "Denies the desktop_voice_record_start command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the desktop_voice_record_stop command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-desktop-voice-record-stop",
+          "markdownDescription": "Denies the desktop_voice_record_stop command without any pre-configured scope."
         },
         {
           "description": "Denies the desktop_window_close command without any pre-configured scope.",
@@ -3307,6 +3433,12 @@
           "type": "string",
           "const": "deny-matrix-room-set-join-rule",
           "markdownDescription": "Denies the matrix_room_set_join_rule command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the matrix_room_set_low_priority command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-matrix-room-set-low-priority",
+          "markdownDescription": "Denies the matrix_room_set_low_priority command without any pre-configured scope."
         },
         {
           "description": "Denies the matrix_room_set_power_level command without any pre-configured scope.",

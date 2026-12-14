@@ -31,6 +31,13 @@ import {
 import { setNativeAccountData, useNativeAccountData } from '../../../native/nativeAccountData';
 import { AccountData } from './AccountData';
 import { SettingsPage, SettingsSection } from '../../../components/settings-layout';
+import {
+  configureLiveVoice,
+  getLiveVoiceStatus,
+  type DesktopLiveVoiceStatus,
+  type LiveVoiceMode,
+} from '../../room/liveVoiceBridge';
+import { showToast } from '../../../components/toast';
 
 /** Room widgets and agent widget URLs; desktop app only. */
 function WidgetsSetting() {
@@ -160,6 +167,187 @@ function WidgetsSetting() {
   );
 }
 
+/** Native AmphionLive full-duplex voice configuration; desktop app only. */
+function LiveVoiceSetting() {
+  const [status, setStatus] = useState<DesktopLiveVoiceStatus | null>(null);
+  const [endpointUrl, setEndpointUrl] = useState('');
+  const [bearerToken, setBearerToken] = useState('');
+  const [voice, setVoice] = useState('serena');
+  const [mode, setMode] = useState<LiveVoiceMode>('delegation');
+  const [pttMode, setPttMode] = useState(true);
+  const [allowInsecureLanWs, setAllowInsecureLanWs] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const endpointId = useId();
+  const tokenId = useId();
+  const voiceId = useId();
+
+  useEffect(() => {
+    if (!isSynaraDesktop()) return;
+    let cancelled = false;
+    void getLiveVoiceStatus()
+      .then((next) => {
+        if (cancelled || !next) return;
+        setStatus(next);
+        setEndpointUrl(next.endpointUrl);
+        setVoice(next.voice || 'serena');
+        setMode(next.mode || 'delegation');
+        setPttMode(next.pttMode);
+        setAllowInsecureLanWs(next.allowInsecureLanWs);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (!isSynaraDesktop()) return null;
+
+  const handleSave = async (clearToken = false) => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      const next = await configureLiveVoice({
+        endpointUrl: endpointUrl.trim(),
+        bearerToken: !clearToken && bearerToken.trim() ? bearerToken.trim() : undefined,
+        clearToken,
+        voice: voice.trim() || 'serena',
+        mode,
+        pttMode,
+        allowInsecureLanWs,
+      });
+      if (next) {
+        setStatus(next);
+        setBearerToken('');
+        showToast(clearToken ? 'Live voice token cleared' : 'Live voice settings saved');
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Could not save live voice settings.';
+      showToast(message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <SequenceCard
+      className={SequenceCardStyle}
+      variant="SurfaceVariant"
+      direction="Column"
+      gap="400"
+    >
+      <SettingTile
+        title="Live voice"
+        description="Native full-duplex voice sessions and spoken message summaries over an AmphionLive WebSocket endpoint. Audio and bearer tokens stay in native Rust; tokens are write-only in your OS keyring."
+        after={
+          <Badge variant="Secondary" fill="Soft" radii="Pill" outlined>
+            <Text as="span" size="L400">
+              Beta
+            </Text>
+          </Badge>
+        }
+      />
+      <Box direction="Column" gap="200">
+        <Box direction="Column" gap="100">
+          <Text as="label" size="L400" priority="300" htmlFor={endpointId}>
+            AmphionLive WebSocket URL
+          </Text>
+          <Input
+            id={endpointId}
+            variant="Background"
+            size="400"
+            placeholder="wss://voice.example.com/ws/amphionlive"
+            value={endpointUrl}
+            onChange={(evt) => setEndpointUrl(evt.currentTarget.value)}
+          />
+        </Box>
+        <Box direction="Column" gap="100">
+          <Text as="label" size="L400" priority="300" htmlFor={tokenId}>
+            Bearer token {status?.hasToken ? '(stored in keyring)' : '(optional)'}
+          </Text>
+          <Input
+            id={tokenId}
+            type="password"
+            variant="Background"
+            size="400"
+            placeholder={
+              status?.hasToken ? 'Enter a new token to replace stored secret' : 'Paste bearer token'
+            }
+            value={bearerToken}
+            onChange={(evt) => setBearerToken(evt.currentTarget.value)}
+          />
+        </Box>
+        <Box direction="Column" gap="100">
+          <Text as="label" size="L400" priority="300" htmlFor={voiceId}>
+            Voice preset
+          </Text>
+          <Input
+            id={voiceId}
+            variant="Background"
+            size="400"
+            placeholder="serena"
+            value={voice}
+            onChange={(evt) => setVoice(evt.currentTarget.value)}
+          />
+        </Box>
+        <Box justifyContent="SpaceBetween" alignItems="Center" gap="200">
+          <Box direction="Column" grow="Yes">
+            <Text size="T300">Push-to-Talk (recommended)</Text>
+            <Text size="T200" priority="300">
+              Keep microphone muted unless held, plus automatic mute while the assistant is speaking
+              to prevent speakerphone echo.
+            </Text>
+          </Box>
+          <Switch
+            variant="Primary"
+            aria-label="Push-to-Talk (recommended)"
+            value={pttMode}
+            onChange={setPttMode}
+          />
+        </Box>
+        <Box justifyContent="SpaceBetween" alignItems="Center" gap="200">
+          <Box direction="Column" grow="Yes">
+            <Text size="T300">Allow plaintext ws:// on LAN</Text>
+            <Text size="T200" priority="300">
+              Default off. Required only when connecting directly to a private LAN host without a
+              TLS proxy.
+            </Text>
+          </Box>
+          <Switch
+            variant="Primary"
+            aria-label="Allow plaintext ws:// on LAN"
+            value={allowInsecureLanWs}
+            onChange={setAllowInsecureLanWs}
+          />
+        </Box>
+        <Box gap="200" alignItems="Center">
+          <Button
+            className={SettingsQuietControl}
+            size="300"
+            variant="Secondary"
+            fill="Soft"
+            disabled={saving}
+            onClick={() => void handleSave(false)}
+          >
+            <Text size="B300">{saving ? 'Saving...' : 'Save live voice'}</Text>
+          </Button>
+          {status?.hasToken && (
+            <Button
+              className={SettingsQuietControl}
+              size="300"
+              variant="Critical"
+              fill="Soft"
+              disabled={saving}
+              onClick={() => void handleSave(true)}
+            >
+              <Text size="B300">Clear token</Text>
+            </Button>
+          )}
+        </Box>
+      </Box>
+    </SequenceCard>
+  );
+}
+
 function Experimental() {
   const { t } = useTranslation();
   const [indexedMessageSearch, setIndexedMessageSearch] = useSetting(
@@ -207,6 +395,7 @@ function Experimental() {
         />
       </SequenceCard>
       <WidgetsSetting />
+      <LiveVoiceSetting />
       <SequenceCard className={SequenceCardStyle} variant="SurfaceVariant" direction="Column">
         <SettingTile
           title="Encrypted state events (experimental)"

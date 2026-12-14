@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-desktop-live-voice-configure"
+description = "Enables the desktop_live_voice_configure command without any pre-configured scope."
+commands.allow = ["desktop_live_voice_configure"]
+
+[[permission]]
+identifier = "deny-desktop-live-voice-configure"
+description = "Denies the desktop_live_voice_configure command without any pre-configured scope."
+commands.deny = ["desktop_live_voice_configure"]

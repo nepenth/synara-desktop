@@ -479,6 +479,12 @@ export const SETTINGS_INVENTORY: InventoryPage[] = [
             when: 'synaraDesktop',
           },
           {
+            title: 'Live voice',
+            stores: 'native live voice config + OS keyring token',
+            was: 'Advanced › Experimental',
+            when: 'synaraDesktop',
+          },
+          {
             title: 'Encrypted state events (experimental)',
             stores: 'settings.encryptedStateEvents',
             was: 'Developer tools › Options',
