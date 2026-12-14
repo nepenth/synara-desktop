@@ -341,6 +341,14 @@ Git revision containing the original experiments.
 `docs/matrix-rust-sdk/` and `docs/shared-native-core/` are historical migration
 records. Current architecture is the ADRs above.
 
+## Support
+
+If you find Synara useful, you can sponsor development on:
+
+- [GitHub Sponsors](https://github.com/sponsors/nepenth)
+- [Ko-fi](https://ko-fi.com/nepenth)
+- [Buy Me a Coffee](https://buymeacoffee.com/nepenth)
+
 ## License
 
 Synara is licensed under the GNU Affero General Public License v3.0 only
