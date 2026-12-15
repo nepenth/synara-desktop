@@ -691,7 +691,7 @@ fn navigation_and_profile_outcomes() {
         ..Default::default()
     };
     assert_eq!(
-        run(&ops, "/whois puck", false),
+        run(&ops, "/whois alex", false),
         Ok(CommandOutcome::OpenProfile {
             user_id: "@alex:x".into()
         })
@@ -703,7 +703,7 @@ fn navigation_and_profile_outcomes() {
             event_id: None
         })
     );
-    run(&ops, "/msg Puck hello there", false).unwrap();
+    run(&ops, "/msg Alex hello there", false).unwrap();
     assert!(ops.calls().contains(&"send !dm:x hello there".to_owned()));
     assert_eq!(
         run(&ops, "/jumptodate 2024-03-01", false),
@@ -746,8 +746,8 @@ fn profile_and_power_commands_write_the_right_state() {
         ..Default::default()
     };
     run(&ops, "/myroomnick New Name", false).unwrap();
-    run(&ops, "/deop Puck", false).unwrap();
-    run(&ops, "/op Puck 100", false).unwrap();
+    run(&ops, "/deop Alex", false).unwrap();
+    run(&ops, "/op Alex 100", false).unwrap();
     run(&ops, "/nick Global", false).unwrap();
     let calls = ops.calls();
     let content: JsonValue = serde_json::from_str(
