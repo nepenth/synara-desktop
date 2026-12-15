@@ -1,5 +1,9 @@
-import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desktop';
+import {
+  invokeDesktopWithAvailability,
+  isSynaraDesktop,
+  listen,
+  type DesktopUnlisten,
+} from '../../utils/desktop';
 import {
   getCachedAccountData,
   loadNativeAccountData,
@@ -378,35 +382,49 @@ export async function sendLiveVoiceToolUpdate(input: {
 
 export async function listenLiveVoiceState(
   handler: (status: DesktopLiveVoiceStatus) => void
-): Promise<UnlistenFn> {
+): Promise<DesktopUnlisten> {
   if (!isSynaraDesktop()) return () => {};
-  return listen<DesktopLiveVoiceStatus>(EVENT_LIVE_VOICE_STATE, (evt) => handler(evt.payload));
+  return (
+    (await listen<DesktopLiveVoiceStatus>(EVENT_LIVE_VOICE_STATE, (evt) => handler(evt.payload))) ??
+    (() => {})
+  );
 }
 
 export async function listenLiveVoiceLevel(
   handler: (level: LiveVoiceLevelEvent) => void
-): Promise<UnlistenFn> {
+): Promise<DesktopUnlisten> {
   if (!isSynaraDesktop()) return () => {};
-  return listen<LiveVoiceLevelEvent>(EVENT_LIVE_VOICE_LEVEL, (evt) => handler(evt.payload));
+  return (
+    (await listen<LiveVoiceLevelEvent>(EVENT_LIVE_VOICE_LEVEL, (evt) => handler(evt.payload))) ??
+    (() => {})
+  );
 }
 
 export async function listenLiveVoiceDelegate(
   handler: (event: LiveVoiceDelegateEvent) => void
-): Promise<UnlistenFn> {
+): Promise<DesktopUnlisten> {
   if (!isSynaraDesktop()) return () => {};
-  return listen<LiveVoiceDelegateEvent>(EVENT_LIVE_VOICE_DELEGATE, (evt) => handler(evt.payload));
+  return (
+    (await listen<LiveVoiceDelegateEvent>(EVENT_LIVE_VOICE_DELEGATE, (evt) =>
+      handler(evt.payload)
+    )) ?? (() => {})
+  );
 }
 
 export async function listenLiveVoiceTranscript(
   handler: (event: LiveVoiceTranscriptEvent) => void
-): Promise<UnlistenFn> {
+): Promise<DesktopUnlisten> {
   if (!isSynaraDesktop()) return () => {};
-  return listen<LiveVoiceTranscriptEvent>(EVENT_LIVE_VOICE_TRANSCRIPT, (evt) =>
-    handler(evt.payload)
+  return (
+    (await listen<LiveVoiceTranscriptEvent>(EVENT_LIVE_VOICE_TRANSCRIPT, (evt) =>
+      handler(evt.payload)
+    )) ?? (() => {})
   );
 }
 
-export async function listenLiveVoiceSettingsUpdated(handler: () => void): Promise<UnlistenFn> {
+export async function listenLiveVoiceSettingsUpdated(
+  handler: () => void
+): Promise<DesktopUnlisten> {
   if (!isSynaraDesktop()) return () => {};
-  return listen(EVENT_LIVE_VOICE_SETTINGS_UPDATED, () => handler());
+  return (await listen(EVENT_LIVE_VOICE_SETTINGS_UPDATED, () => handler())) ?? (() => {});
 }

@@ -25,11 +25,11 @@ use synara_core::app::live_voice::{
     encode_input_tool_result, encode_input_user_text, encode_session_end, encode_session_start,
     evaluate_delegate_tool_call, format_agent_approval_tool_input, format_agent_reply_tool_input,
     normalize_live_voice_preset, should_transmit_live_voice_mic, validate_live_voice_endpoint,
-    LiveVoiceDelegateDecision, LiveVoiceDelegateDeduplicator, LiveVoiceDelegateKind,
-    LiveVoiceMode, LiveVoiceServerEvent, LiveVoiceToolInputKind, LiveVoiceUplinkFramer,
-    AMPHION_FRAME_MS, AMPHION_INPUT_FRAME_BYTES, AMPHION_INPUT_FRAME_SAMPLES,
-    AMPHION_INPUT_SAMPLE_RATE, AMPHION_OUTPUT_SAMPLE_RATE, DEFAULT_LIVE_VOICE_PRESET,
-    PLAYBACK_MAX_BUFFERED_SAMPLES, PLAYBACK_TAIL_GUARD_MS,
+    LiveVoiceDelegateDecision, LiveVoiceDelegateDeduplicator, LiveVoiceDelegateKind, LiveVoiceMode,
+    LiveVoiceServerEvent, LiveVoiceToolInputKind, LiveVoiceUplinkFramer, AMPHION_FRAME_MS,
+    AMPHION_INPUT_FRAME_BYTES, AMPHION_INPUT_FRAME_SAMPLES, AMPHION_INPUT_SAMPLE_RATE,
+    AMPHION_OUTPUT_SAMPLE_RATE, DEFAULT_LIVE_VOICE_PRESET, PLAYBACK_MAX_BUFFERED_SAMPLES,
+    PLAYBACK_TAIL_GUARD_MS,
 };
 use synara_core::app::live_voice_token::{
     validate_bearer_token, LiveVoiceTokenPullOutcome, LiveVoiceTokenSyncState,
@@ -432,11 +432,12 @@ pub async fn sync_token_from_core(
     if let Ok(outcome) = core.live_voice_token_pull().await {
         match outcome {
             LiveVoiceTokenPullOutcome::Token { token, .. } => {
-                let save_ok = tokio::task::spawn_blocking(move || save_keyring_token(token.as_str()))
-                    .await
-                    .ok()
-                    .and_then(Result::ok)
-                    .is_some();
+                let save_ok =
+                    tokio::task::spawn_blocking(move || save_keyring_token(token.as_str()))
+                        .await
+                        .ok()
+                        .and_then(Result::ok)
+                        .is_some();
                 if save_ok {
                     let mut guard = state.inner.lock().unwrap_or_else(|p| p.into_inner());
                     guard.has_token_cached = Some(true);
@@ -628,11 +629,13 @@ impl MonoPcmResampler {
             return;
         }
         if self.input_rate == self.output_rate {
-            out.extend(
-                input
-                    .iter()
-                    .map(|&s| if s.is_finite() { s.clamp(-1.0, 1.0) } else { 0.0 }),
-            );
+            out.extend(input.iter().map(|&s| {
+                if s.is_finite() {
+                    s.clamp(-1.0, 1.0)
+                } else {
+                    0.0
+                }
+            }));
             return;
         }
         let step = f64::from(self.input_rate) / f64::from(self.output_rate);
@@ -758,7 +761,9 @@ fn spawn_capture_or_silence_thread(
             let stream_res = match sample_format {
                 SampleFormat::F32 => device.build_input_stream(
                     config,
-                    move |data: &[f32], _| push_interleaved_ring(data, channels, &cap_ring_cb, &peak_cb),
+                    move |data: &[f32], _| {
+                        push_interleaved_ring(data, channels, &cap_ring_cb, &peak_cb)
+                    },
                     move |_| {
                         input_failed_cb.store(true, Ordering::Relaxed);
                     },
@@ -766,7 +771,9 @@ fn spawn_capture_or_silence_thread(
                 ),
                 SampleFormat::I16 => device.build_input_stream(
                     config,
-                    move |data: &[i16], _| push_interleaved_ring(data, channels, &cap_ring_cb, &peak_cb),
+                    move |data: &[i16], _| {
+                        push_interleaved_ring(data, channels, &cap_ring_cb, &peak_cb)
+                    },
                     move |_| {
                         input_failed_cb.store(true, Ordering::Relaxed);
                     },
@@ -774,7 +781,9 @@ fn spawn_capture_or_silence_thread(
                 ),
                 SampleFormat::U16 => device.build_input_stream(
                     config,
-                    move |data: &[u16], _| push_interleaved_ring(data, channels, &cap_ring_cb, &peak_cb),
+                    move |data: &[u16], _| {
+                        push_interleaved_ring(data, channels, &cap_ring_cb, &peak_cb)
+                    },
                     move |_| {
                         input_failed_cb.store(true, Ordering::Relaxed);
                     },
@@ -782,7 +791,9 @@ fn spawn_capture_or_silence_thread(
                 ),
                 SampleFormat::I32 => device.build_input_stream(
                     config,
-                    move |data: &[i32], _| push_interleaved_ring(data, channels, &cap_ring_cb, &peak_cb),
+                    move |data: &[i32], _| {
+                        push_interleaved_ring(data, channels, &cap_ring_cb, &peak_cb)
+                    },
                     move |_| {
                         input_failed_cb.store(true, Ordering::Relaxed);
                     },
@@ -1252,30 +1263,25 @@ async fn start_session_locked(
         }
     };
 
-    let (mut ws_stream, _) = match tokio::time::timeout(
-        HANDSHAKE_TIMEOUT,
-        tokio_tungstenite::connect_async(ws_req),
-    )
-    .await
-    {
-        Ok(Ok(conn)) => conn,
-        Ok(Err(e)) => {
-            let msg = format!("Could not connect to live voice endpoint: {e}");
-            set_error_state(&app, &state.inner, msg.clone());
-            return Err(msg);
-        }
-        Err(_) => {
-            let msg = "Timed out connecting to live voice endpoint.".to_owned();
-            set_error_state(&app, &state.inner, msg.clone());
-            return Err(msg);
-        }
-    };
+    let (mut ws_stream, _) =
+        match tokio::time::timeout(HANDSHAKE_TIMEOUT, tokio_tungstenite::connect_async(ws_req))
+            .await
+        {
+            Ok(Ok(conn)) => conn,
+            Ok(Err(e)) => {
+                let msg = format!("Could not connect to live voice endpoint: {e}");
+                set_error_state(&app, &state.inner, msg.clone());
+                return Err(msg);
+            }
+            Err(_) => {
+                let msg = "Timed out connecting to live voice endpoint.".to_owned();
+                set_error_state(&app, &state.inner, msg.clone());
+                return Err(msg);
+            }
+        };
 
     let start_payload = encode_session_start(mode, &voice);
-    if let Err(e) = ws_stream
-        .send(WsMessage::Text(start_payload.into()))
-        .await
-    {
+    if let Err(e) = ws_stream.send(WsMessage::Text(start_payload.into())).await {
         let msg = format!("Failed sending session.start: {e}");
         set_error_state(&app, &state.inner, msg.clone());
         return Err(msg);
@@ -1659,8 +1665,8 @@ pub async fn desktop_live_voice_configure(
     input: DesktopLiveVoiceConfigureInput,
 ) -> Result<DesktopLiveVoiceStatusDto, String> {
     ensure_main_window(&window)?;
-    let validated_url =
-        validate_live_voice_endpoint(&input.endpoint_url).map_err(|e| e.user_message().to_owned())?;
+    let validated_url = validate_live_voice_endpoint(&input.endpoint_url)
+        .map_err(|e| e.user_message().to_owned())?;
     let voice = normalize_live_voice_preset(input.voice.as_deref());
 
     // Hold `token_sync_lock` across both keyring/remote mutation and InnerState
@@ -1674,7 +1680,11 @@ pub async fn desktop_live_voice_configure(
             .map_err(|_| "Keyring task failed.".to_owned())??;
         let _ = core.live_voice_token_save(None).await;
         next_sync_state = Some(LiveVoiceTokenSyncState::None);
-    } else if let Some(tok) = input.bearer_token.as_deref().map(str::trim).filter(|s| !s.is_empty())
+    } else if let Some(tok) = input
+        .bearer_token
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
     {
         let validated = validate_bearer_token(tok)
             .map_err(|_| "Bearer token is invalid or contains control characters.".to_owned())?;
@@ -1937,7 +1947,9 @@ pub async fn desktop_live_voice_send_tool_update(
                 None,
             )
         }
-        _ => return Err("Unsupported tool update kind; expected 'reply' or 'approval'.".to_owned()),
+        _ => {
+            return Err("Unsupported tool update kind; expected 'reply' or 'approval'.".to_owned())
+        }
     };
 
     tx.send(SessionCommand::RawText(payload))

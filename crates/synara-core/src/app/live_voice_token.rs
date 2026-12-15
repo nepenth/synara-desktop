@@ -324,7 +324,9 @@ pub fn seal_token_payload(
     })
 }
 
-pub fn parse_token_envelope(raw_json: &str) -> Result<LiveVoiceTokenEnvelope, LiveVoiceTokenOpenError> {
+pub fn parse_token_envelope(
+    raw_json: &str,
+) -> Result<LiveVoiceTokenEnvelope, LiveVoiceTokenOpenError> {
     if raw_json.len() > MAX_ENVELOPE_BYTES {
         return Err(LiveVoiceTokenOpenError::Invalid);
     }
@@ -336,8 +338,7 @@ pub fn open_token_envelope(
     user_id: &str,
     envelope: &LiveVoiceTokenEnvelope,
 ) -> Result<LiveVoiceTokenPayload, LiveVoiceTokenOpenError> {
-    if envelope.v != LIVE_VOICE_TOKEN_ENVELOPE_VERSION
-        || envelope.alg != LIVE_VOICE_TOKEN_ALGORITHM
+    if envelope.v != LIVE_VOICE_TOKEN_ENVELOPE_VERSION || envelope.alg != LIVE_VOICE_TOKEN_ALGORITHM
     {
         return Err(LiveVoiceTokenOpenError::Unsupported);
     }
@@ -1034,7 +1035,10 @@ struct RawAccountDataEvent {
 }
 
 impl LiveVoiceTokenSyncOwner {
-    pub fn start(client: &Client, on_change: LiveVoiceTokenWakeupEmit) -> Result<Self, &'static str> {
+    pub fn start(
+        client: &Client,
+        on_change: LiveVoiceTokenWakeupEmit,
+    ) -> Result<Self, &'static str> {
         client.user_id().ok_or("live-voice-token-no-user")?;
         let inner = Arc::new(Inner {
             client: client.clone(),

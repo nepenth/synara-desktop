@@ -30,7 +30,13 @@ function isSpaceShortcutBlockedByFocus(): boolean {
   if (!el) return false;
   if (el.dataset.liveVoicePtt === 'true') return false;
   const tag = el.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON' || tag === 'A') {
+  if (
+    tag === 'INPUT' ||
+    tag === 'TEXTAREA' ||
+    tag === 'SELECT' ||
+    tag === 'BUTTON' ||
+    tag === 'A'
+  ) {
     return true;
   }
   if (el.isContentEditable) return true;
@@ -60,13 +66,7 @@ export function LiveVoiceWaveformGlyph({ size = 15 }: { size?: number }) {
 
 const BAR_WEIGHTS = [0.45, 0.85, 1, 0.8, 0.5];
 
-function ReactiveWaveformOrb({
-  level,
-  animated,
-}: {
-  level: number;
-  animated: boolean;
-}) {
+function ReactiveWaveformOrb({ level, animated }: { level: number; animated: boolean }) {
   return (
     <span className={css.OrbWrap} aria-hidden="true">
       <span className={css.WaveBars}>
@@ -237,7 +237,8 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
     (status?.state === 'live' || status?.state === 'connecting') &&
     Boolean(status.activeRoomId) &&
     status.activeRoomId !== roomId;
-  const isConnectingHere = status?.state === 'connecting' && (!status.activeRoomId || status.activeRoomId === roomId);
+  const isConnectingHere =
+    status?.state === 'connecting' && (!status.activeRoomId || status.activeRoomId === roomId);
   const isError = status?.state === 'error' && Boolean(status.lastError);
   const pttEnabled = Boolean(status?.pttMode);
   const muted = Boolean(status?.muted);

@@ -1567,36 +1567,34 @@ const NativeTimelineRowActionSurface = ({
                   <Icon src={Icons.Bookmark} size="100" />
                 </IconButton>
               )}
-              {liveVoiceConfigured &&
-                actionProps.body &&
-                actionProps.body.trim().length > 200 && (
-                  <IconButton
-                    variant={actionsActive ? 'Surface' : 'SurfaceVariant'}
-                    size="300"
-                    radii="300"
-                    title="Voice Summary"
-                    aria-label="Voice Summary"
-                    data-native-timeline-rail-action="voice-summary"
-                    onClick={() => {
-                      void summarizeMessageWithLiveVoice({
-                        roomId: actionProps.roomId,
-                        text: actionProps.body ?? '',
-                        senderName: actionProps.senderName,
+              {liveVoiceConfigured && actionProps.body && actionProps.body.trim().length > 200 && (
+                <IconButton
+                  variant={actionsActive ? 'Surface' : 'SurfaceVariant'}
+                  size="300"
+                  radii="300"
+                  title="Voice Summary"
+                  aria-label="Voice Summary"
+                  data-native-timeline-rail-action="voice-summary"
+                  onClick={() => {
+                    void summarizeMessageWithLiveVoice({
+                      roomId: actionProps.roomId,
+                      text: actionProps.body ?? '',
+                      senderName: actionProps.senderName,
+                    })
+                      .then((next) => {
+                        if (!next) {
+                          showToast('Configure Live Voice in Settings → Voice first');
+                        }
                       })
-                        .then((next) => {
-                          if (!next) {
-                            showToast('Configure Live Voice in Settings → Voice first');
-                          }
-                        })
-                        .catch((err: unknown) => {
-                          const msg = err instanceof Error ? err.message : String(err);
-                          showToast(msg || 'Voice summary failed');
-                        });
-                    }}
-                  >
-                    <LiveVoiceWaveformGlyph size={14} />
-                  </IconButton>
-                )}
+                      .catch((err: unknown) => {
+                        const msg = err instanceof Error ? err.message : String(err);
+                        showToast(msg || 'Voice summary failed');
+                      });
+                  }}
+                >
+                  <LiveVoiceWaveformGlyph size={14} />
+                </IconButton>
+              )}
               <PopOut
                 anchor={menuAnchor}
                 position="Bottom"

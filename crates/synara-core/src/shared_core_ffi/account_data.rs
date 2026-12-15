@@ -2,15 +2,15 @@
 
 use super::*;
 use crate::app::account_data::NativeMDirectMutationResult;
-use crate::app::room_directory::NativeRoomDirectoryProtocols;
-use crate::app::room_directory::NativeRoomDirectorySearchResponse;
-use crate::app::room_profile::MatrixRoomDirectoryVisibilityResult;
-use crate::app::room_profile::MatrixRoomDirectoryVisibilityWriteResult;
 use crate::app::live_voice::{
     encode_live_voice_synced_settings, parse_live_voice_synced_settings, LiveVoiceSyncedSettings,
     LIVE_VOICE_ACCOUNT_DATA_TYPE,
 };
 use crate::app::live_voice_token::{LiveVoiceTokenPullOutcome, LiveVoiceTokenSyncState};
+use crate::app::room_directory::NativeRoomDirectoryProtocols;
+use crate::app::room_directory::NativeRoomDirectorySearchResponse;
+use crate::app::room_profile::MatrixRoomDirectoryVisibilityResult;
+use crate::app::room_profile::MatrixRoomDirectoryVisibilityWriteResult;
 use crate::core_api::MatrixStatusOk;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -1345,16 +1345,14 @@ impl SharedCore {
     pub async fn live_voice_token_pull(
         &self,
     ) -> Result<LiveVoiceTokenPullDto, LiveVoiceSettingsCommandError> {
-        let outcome = self
-            .core
-            .live_voice_token_pull()
-            .await
-            .map_err(|error| LiveVoiceSettingsCommandError::Failed {
+        let outcome = self.core.live_voice_token_pull().await.map_err(|error| {
+            LiveVoiceSettingsCommandError::Failed {
                 code: error
                     .diagnostic_id
                     .unwrap_or_else(|| "live-voice-token-pull-failed".to_owned()),
                 description: "Could not read synced Live Voice access token.".to_owned(),
-            })?;
+            }
+        })?;
         Ok(match outcome {
             LiveVoiceTokenPullOutcome::Token { token, updated_at } => LiveVoiceTokenPullDto {
                 status: LiveVoiceTokenPullStatus::Token,
