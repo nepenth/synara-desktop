@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-desktop-live-voice-send-tool-update"
+description = "Enables the desktop_live_voice_send_tool_update command without any pre-configured scope."
+commands.allow = ["desktop_live_voice_send_tool_update"]
+
+[[permission]]
+identifier = "deny-desktop-live-voice-send-tool-update"
+description = "Denies the desktop_live_voice_send_tool_update command without any pre-configured scope."
+commands.deny = ["desktop_live_voice_send_tool_update"]

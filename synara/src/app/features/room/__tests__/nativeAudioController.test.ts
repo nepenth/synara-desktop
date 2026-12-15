@@ -26,7 +26,7 @@ class FakeAudioElement implements AudioElementLike {
     this.playCount += 1;
     if (this.rejectNextPlay) {
       this.rejectNextPlay = false;
-      return Promise.reject(new Error('Autoplay blocked'));
+      return Promise.reject(new Error('Playback failed'));
     }
     this.paused = false;
     this.ended = false;
@@ -41,7 +41,6 @@ class FakeAudioElement implements AudioElementLike {
   }
 
   finishNaturally(): void {
-    // HTML5 `<audio>` fires `pause` right before `ended`.
     this.paused = true;
     this.ended = true;
     this.dispatch('pause');
@@ -71,194 +70,40 @@ class FakeAudioElement implements AudioElementLike {
   }
 }
 
-test('nativeAudioController never loops when HTML5 audio fires pause before ended', async () => {
+test('nativeAudioController plays, pauses, seeks, cycles speed, and clears on natural end', async () => {
   const audio = new FakeAudioElement();
-  const controller = createNativeAudioController(() => audio, new Set());
-  const handsFree = controller.setRoomHandsFree('!room:example.org', true, () => 100_000);
+  const controller = createNativeAudioController(() => audio);
 
-  controller.enqueueHandsFreeIfEligible(
-    {
-      handleId: 'h1',
-      src: 'synara-media://h1',
-      roomId: '!room:example.org',
-      isVoice: true,
-      eventId: '$e1:example.org',
-      senderId: '@bot:example.org',
-      currentUserId: '@me:example.org',
-      originServerTs: 100_500,
-    },
-    handsFree
-  );
+  controller.togglePlay({ handleId: 'h1', src: 'synara-media://h1', roomId: '!room:example.org' });
   await Promise.resolve();
 
   assert.equal(audio.playCount, 1);
   assert.equal(controller.getSnapshot().playing, true);
   assert.equal(controller.getSnapshot().activeHandleId, 'h1');
 
-  audio.finishNaturally();
-  await Promise.resolve();
+  controller.cycleSpeed();
+  assert.equal(controller.getSnapshot().playbackRate, 1.25);
+  assert.equal(audio.playbackRate, 1.25);
 
-  assert.equal(audio.playCount, 1, 'finished voice clip must never restart on pause-before-ended');
+  controller.seek({ handleId: 'h1', src: 'synara-media://h1', roomId: '!room:example.org' }, 0.5);
+  assert.equal(audio.currentTime, 2.5);
+
+  controller.pauseActive();
   assert.equal(controller.getSnapshot().playing, false);
+
+  audio.finishNaturally();
   assert.equal(controller.getSnapshot().activeHandleId, undefined);
 });
 
-test('nativeAudioController pauses in place without advancing to the next queued clip', async () => {
+test('nativeAudioController records error state when playback rejects', async () => {
   const audio = new FakeAudioElement();
-  const controller = createNativeAudioController(() => audio, new Set());
-  const handsFree = controller.setRoomHandsFree('!room:example.org', true, () => 100_000);
-
-  controller.enqueueHandsFreeIfEligible(
-    {
-      handleId: 'h1',
-      src: 'synara-media://h1',
-      roomId: '!room:example.org',
-      isVoice: true,
-      eventId: '$e1:example.org',
-      senderId: '@bot:example.org',
-      currentUserId: '@me:example.org',
-      originServerTs: 100_100,
-    },
-    handsFree
-  );
-  controller.enqueueHandsFreeIfEligible(
-    {
-      handleId: 'h2',
-      src: 'synara-media://h2',
-      roomId: '!room:example.org',
-      isVoice: true,
-      eventId: '$e2:example.org',
-      senderId: '@bot:example.org',
-      currentUserId: '@me:example.org',
-      originServerTs: 100_200,
-    },
-    handsFree
-  );
-  await Promise.resolve();
-
-  assert.equal(controller.getSnapshot().activeHandleId, 'h1');
-  assert.deepEqual(controller.getQueuedHandleIds('!room:example.org'), ['h2']);
-
-  // User clicks Pause on h1 -> stays paused on h1 and does NOT start h2.
-  controller.togglePlay({ handleId: 'h1', src: 'synara-media://h1', roomId: '!room:example.org' });
-  await Promise.resolve();
-
-  assert.equal(controller.getSnapshot().playing, false);
-  assert.equal(controller.getSnapshot().activeHandleId, 'h1');
-  assert.equal(audio.playCount, 1);
-  assert.deepEqual(controller.getQueuedHandleIds('!room:example.org'), ['h2']);
-
-  // Clicking Play resumes h1 cleanly.
-  controller.togglePlay({ handleId: 'h1', src: 'synara-media://h1', roomId: '!room:example.org' });
-  await Promise.resolve();
-  assert.equal(controller.getSnapshot().playing, true);
-  assert.equal(controller.getSnapshot().activeHandleId, 'h1');
-  assert.equal(audio.playCount, 2);
-});
-
-test('nativeAudioController advances queue sequentially on natural end and surfaces autoplay rejection', async () => {
-  const audio = new FakeAudioElement();
-  const controller = createNativeAudioController(() => audio, new Set());
-  const handsFree = controller.setRoomHandsFree('!room:example.org', true, () => 100_000);
-
   audio.rejectNextPlay = true;
-  controller.enqueueHandsFreeIfEligible(
-    {
-      handleId: 'h1',
-      src: 'synara-media://h1',
-      roomId: '!room:example.org',
-      isVoice: true,
-      eventId: '$e1:example.org',
-      senderId: '@bot:example.org',
-      currentUserId: '@me:example.org',
-      originServerTs: 100_100,
-    },
-    handsFree
-  );
-  controller.enqueueHandsFreeIfEligible(
-    {
-      handleId: 'h2',
-      src: 'synara-media://h2',
-      roomId: '!room:example.org',
-      isVoice: true,
-      eventId: '$e2:example.org',
-      senderId: '@bot:example.org',
-      currentUserId: '@me:example.org',
-      originServerTs: 100_200,
-    },
-    handsFree
-  );
+  const controller = createNativeAudioController(() => audio);
 
-  // Flush rejected promise microtask -> h1 records playbackError and advances to h2.
+  controller.togglePlay({ handleId: 'h1', src: 'synara-media://h1', roomId: '!room:example.org' });
   await Promise.resolve();
   await Promise.resolve();
 
-  assert.equal(controller.getSnapshot().errorHandleIds.has('h1'), true);
-  assert.equal(controller.getSnapshot().activeHandleId, 'h2');
-  assert.equal(controller.getSnapshot().playing, true);
-
-  audio.finishNaturally();
-  await Promise.resolve();
-  assert.equal(controller.getSnapshot().activeHandleId, undefined);
   assert.equal(controller.getSnapshot().playing, false);
-});
-
-test('nativeAudioController anchors hands-free to observed server timestamps so client clock skew does not drop live replies', async () => {
-  const audio = new FakeAudioElement();
-  const controller = createNativeAudioController(() => audio, new Set());
-
-  // Existing history observed while hands-free is OFF (homeserver clock = 50_000).
-  controller.enqueueHandsFreeIfEligible(
-    {
-      handleId: 'old',
-      src: 'synara-media://old',
-      roomId: '!room:example.org',
-      isVoice: true,
-      eventId: '$old:example.org',
-      senderId: '@bot:example.org',
-      currentUserId: '@me:example.org',
-      originServerTs: 50_000,
-    },
-    undefined
-  );
-
-  // Client wall clock is 25 seconds ahead of the homeserver (75_000 vs 50_000).
-  const handsFree = controller.setRoomHandsFree('!room:example.org', true, () => 75_000);
-  assert.equal(handsFree.enabled, true);
-  assert.equal(handsFree.enabledAtMs, 50_000);
-  assert.equal(handsFree.strictAfterBaseline, true);
-
-  // Re-evaluating the historical message never plays it.
-  controller.enqueueHandsFreeIfEligible(
-    {
-      handleId: 'old',
-      src: 'synara-media://old',
-      roomId: '!room:example.org',
-      isVoice: true,
-      eventId: '$old:example.org',
-      senderId: '@bot:example.org',
-      currentUserId: '@me:example.org',
-      originServerTs: 50_000,
-    },
-    handsFree
-  );
-  assert.equal(audio.playCount, 0);
-
-  // A live reply arrives at homeserver ts 52_000 (still 23s behind client Date.now()!) -> MUST auto-play.
-  controller.enqueueHandsFreeIfEligible(
-    {
-      handleId: 'live',
-      src: 'synara-media://live',
-      roomId: '!room:example.org',
-      isVoice: true,
-      eventId: '$live:example.org',
-      senderId: '@bot:example.org',
-      currentUserId: '@me:example.org',
-      originServerTs: 52_000,
-    },
-    handsFree
-  );
-  await Promise.resolve();
-  assert.equal(audio.playCount, 1);
-  assert.equal(controller.getSnapshot().activeHandleId, 'live');
+  assert.equal(controller.getSnapshot().errorHandleIds.has('h1'), true);
 });

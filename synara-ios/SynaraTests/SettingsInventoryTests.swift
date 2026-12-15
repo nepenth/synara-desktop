@@ -16,7 +16,7 @@ final class SettingsInventoryTests: XCTestCase {
         }
         XCTAssertEqual(root, [
             "App: General · Appearance · Notifications",
-            "Chat: Messages · Media & links · Privacy",
+            "Chat: Messages · Media & links · Voice · Privacy",
             "Account: Security & recovery · Sessions",
             "Advanced: Advanced · Diagnostics · About",
         ])
@@ -76,6 +76,7 @@ final class SettingsInventoryTests: XCTestCase {
             "messages: Drafts [SyncDraftsToggle]",
             "mediaLinks: GIFs [RichLinkGifSearchToggle, RichLinkInlineGifToggle]"
                 + " | Links [RichLinkLinkPreviewsPicker, RichLinkXPostsToggle, RichLinkFacebookVideosToggle, RichLinkShortenLinksToggle]",
+            "voice: Live voice [LiveVoiceEndpointURLField, LiveVoiceBearerTokenField, LiveVoiceSaveTokenButton, LiveVoiceClearTokenButton, LiveVoicePresetPicker, LiveVoicePushToTalkToggle, LiveVoiceAutoSpeakToggle]",
             "privacy: Activity [AppearanceHideActivityToggle]"
                 + " | Blocked users [SettingsBlockedUser-, SettingsIgnoreUserField, SettingsBlockUserButton]",
             "security: Verification [SecurityDeviceVerificationRow, SecurityCrossSigningRow,"
@@ -131,6 +132,10 @@ final class SettingsInventoryTests: XCTestCase {
             "RichLinkShortenLinksToggle": "synara.settings.shortenLinks",
             "AppearanceHideActivityToggle": "synara.settings.hideActivity",
             "SecurityExcludeUnverifiedDevicesToggle": "synara.settings.excludeUnverifiedDevices",
+            "LiveVoiceEndpointURLField": "synara.settings.liveVoiceEndpointURL",
+            "LiveVoicePresetPicker": "synara.settings.liveVoicePreset",
+            "LiveVoicePushToTalkToggle": "synara.settings.liveVoicePushToTalk",
+            "LiveVoiceAutoSpeakToggle": "synara.settings.liveVoiceAutoSpeakAgentReplies",
         ])
     }
 
@@ -195,6 +200,10 @@ final class SettingsInventoryTests: XCTestCase {
             SynaraShortLinks.settingKey: "SynaraShortLinks.settingKey",
             SynaraSharedConstants.hideActivityKey: "SynaraSharedConstants.hideActivityKey",
             EncryptionPolicySettings.excludeUnverifiedDevicesKey: "EncryptionPolicySettings.excludeUnverifiedDevicesKey",
+            LiveVoiceSettings.endpointURLKey: "LiveVoiceSettings.endpointURLKey",
+            LiveVoiceSettings.voicePresetKey: "LiveVoiceSettings.voicePresetKey",
+            LiveVoiceSettings.pushToTalkKey: "LiveVoiceSettings.pushToTalkKey",
+            LiveVoiceSettings.autoSpeakAgentRepliesKey: "LiveVoiceSettings.autoSpeakAgentRepliesKey",
         ]
         for page in SettingsInventory.pages {
             let keys = Set(page.sections.flatMap(\.rows).compactMap(\.key))
@@ -215,8 +224,10 @@ final class SettingsInventoryTests: XCTestCase {
         .notifications: "NotificationSettingsView",
         .messages: "MessagesSettingsView",
         .mediaLinks: "RichLinkSettingsView",
+        .voice: "VoiceSettingsView",
         .privacy: "PrivacySettingsView",
         .security: "SecuritySettingsView",
+        .advanced: "AdvancedSettingsView",
     ]
 
     /// The source of one page's view struct, up to the next top-level type.

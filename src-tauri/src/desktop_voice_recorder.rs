@@ -97,6 +97,13 @@ impl DesktopVoiceRecorderState {
             active: Mutex::new(None),
         }
     }
+
+    pub fn is_recording(&self) -> bool {
+        self.active
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .is_some()
+    }
 }
 
 fn ensure_main_window(window: &WebviewWindow) -> Result<(), String> {
@@ -532,8 +539,12 @@ pub async fn desktop_voice_record_start(
     app: AppHandle,
     window: WebviewWindow,
     state: State<'_, DesktopVoiceRecorderState>,
+    live_voice: State<'_, crate::desktop_live_voice::DesktopLiveVoiceState>,
 ) -> Result<DesktopVoiceRecordStartDto, String> {
     ensure_main_window(&window)?;
+    if live_voice.is_session_active() {
+        return Err("End Live Voice before recording a voice message.".to_owned());
+    }
 
     #[cfg(target_os = "macos")]
     {

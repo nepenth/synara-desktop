@@ -158,8 +158,7 @@ import {
 } from '../../utils/polls';
 import { RoomComposer } from './RoomComposer';
 import * as css from './RoomComposer.css';
-import { VoiceControlsPopoverContent, VoiceRecorderBar } from './VoiceComposerControls';
-import * as voiceCss from './VoiceComposerControls.css';
+import { VoiceRecorderBar } from './VoiceComposerControls';
 import { useRoomVoiceComposer } from './useRoomVoiceComposer';
 import {
   fileToNativeAttachmentBytes,
@@ -312,7 +311,6 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
     const { t } = useTranslation();
     const direct = useIsDirectRoom();
     const composerToolsBtnRef = useRef<HTMLButtonElement>(null);
-    const voiceControlsBtnRef = useRef<HTMLButtonElement>(null);
     const roomToParents = useAtomValue(roomToParentsAtom);
     const powerLevels = usePowerLevelsContext();
     const creators = useRoomCreators(room);
@@ -512,10 +510,6 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
     const [pollAnswers, setPollAnswers] = useState(['', '']);
     const [pollMaxSelections, setPollMaxSelections] = useState(DEFAULT_POLL_SELECTIONS);
     const [pollError, setPollError] = useState<string>();
-    const [voiceControlsAnchor, setVoiceControlsAnchor] = useState<{
-      rect: RectCords;
-      align: 'Start' | 'End';
-    }>();
     const gifProviderAvailable = gifPickerEnabled(clientConfig.gifPicker);
     const gifPickerAvailable = gifSearchAvailable(clientConfig.gifPicker, gifSearchEnabled);
     const gifOnboardingVisible =
@@ -2025,31 +2019,6 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
                       >
                         <Text size="T300">Poll</Text>
                       </MenuItem>
-                      <MenuItem
-                        className={depthCss.quietInteractiveSurface}
-                        size="300"
-                        radii="300"
-                        after={
-                          <Icon
-                            src={Icons.Headphone}
-                            size="100"
-                            filled={voiceComposer.handsFreeEnabled}
-                          />
-                        }
-                        onClick={() => {
-                          const anchor = composerToolsBtnRef.current?.getBoundingClientRect();
-                          setComposerToolsAnchor(undefined);
-                          if (anchor) {
-                            setVoiceControlsAnchor({ rect: anchor, align: 'Start' });
-                          }
-                        }}
-                      >
-                        <Text size="T300">
-                          {voiceComposer.handsFreeEnabled
-                            ? 'Voice controls (On)'
-                            : 'Voice controls'}
-                        </Text>
-                      </MenuItem>
                     </Box>
                   </Menu>
                 </FocusTrap>
@@ -2361,61 +2330,6 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
                 }
               >
                 {null}
-              </PopOut>
-              <PopOut
-                offset={12}
-                position="Top"
-                align={voiceControlsAnchor?.align ?? 'Start'}
-                anchor={voiceControlsAnchor?.rect}
-                content={
-                  <FocusTrap
-                    focusTrapOptions={{
-                      initialFocus: false,
-                      onDeactivate: () => setVoiceControlsAnchor(undefined),
-                      clickOutsideDeactivates: true,
-                      escapeDeactivates: stopPropagation,
-                      returnFocusOnDeactivate: false,
-                    }}
-                  >
-                    <VoiceControlsPopoverContent
-                      handsFreeEnabled={voiceComposer.handsFreeEnabled}
-                      onToggleHandsFree={voiceComposer.toggleHandsFree}
-                      sendingMode={voiceComposer.sendingMode}
-                      onSendVoiceMode={(mode) => {
-                        void voiceComposer.sendVoiceModeCommand(mode).then(() => {
-                          setVoiceControlsAnchor(undefined);
-                        });
-                      }}
-                      roomAgents={voiceComposer.roomAgents}
-                      selectedAgentId={voiceComposer.selectedAgentId}
-                      onSelectAgentId={voiceComposer.selectVoiceAgent}
-                      isDirect={direct}
-                    />
-                  </FocusTrap>
-                }
-              >
-                {voiceComposer.handsFreeEnabled ? (
-                  <IconButton
-                    ref={voiceControlsBtnRef}
-                    className={`${css.ComposerAction} ${voiceCss.VoiceActiveTrigger}`}
-                    fill="None"
-                    onClick={(event) =>
-                      setVoiceControlsAnchor(
-                        voiceControlsAnchor
-                          ? undefined
-                          : { rect: event.currentTarget.getBoundingClientRect(), align: 'End' }
-                      )
-                    }
-                    variant="Surface"
-                    size="300"
-                    radii="300"
-                    aria-expanded={!!voiceControlsAnchor}
-                    aria-pressed
-                    aria-label="Voice controls (hands-free playback on)"
-                  >
-                    <Icon src={Icons.Headphone} filled />
-                  </IconButton>
-                ) : null}
               </PopOut>
               {canSend || voiceComposer.recording ? (
                 <IconButton

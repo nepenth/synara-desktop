@@ -1,5 +1,4 @@
-import React, { useCallback, useEffect, useMemo } from 'react';
-import { useAtomValue } from 'jotai';
+import React, { useCallback, useMemo } from 'react';
 import { Icon, IconButton, Icons, Text } from 'folds';
 import type { NativeTimelineMediaHandle } from './nativeTimelineView';
 import {
@@ -11,13 +10,11 @@ import {
   NativeTimelineFileSaveProgress,
   NativeTimelineFileSaveResult,
 } from './NativeTimelineFileSaveStatus';
-import { getSafeMyUserId } from '../../state/nativeIdentity';
 import {
   defaultAudioDownloadFilename,
   formatVoiceDurationMs,
   normalizeWaveformForDisplay,
 } from './voiceRecorder';
-import { handsFreeVoiceByRoomAtom } from './voiceRoomState';
 import { nativeAudioController, useNativeAudioController } from './nativeAudioController';
 import * as css from './NativeAudioPlayer.css';
 
@@ -47,17 +44,8 @@ export type NativeAudioPlayerProps = {
  * a playing row out of the virtualized timeline never interrupts playback or
  * wedges the hands-free queue.
  */
-export function NativeAudioPlayer({
-  src,
-  media,
-  filename,
-  roomId,
-  eventId,
-  senderId,
-  originServerTs,
-}: NativeAudioPlayerProps) {
+export function NativeAudioPlayer({ src, media, filename, roomId }: NativeAudioPlayerProps) {
   const controller = useNativeAudioController();
-  const handsFreeByRoom = useAtomValue(handsFreeVoiceByRoomAtom);
 
   const save = useNativeTimelineFileSave(media.handleId);
   const saveBusy = save?.kind === 'downloading' || save?.kind === 'finishing';
@@ -86,36 +74,6 @@ export function NativeAudioPlayer({
     if (normalized.length > 0) return normalized;
     return isVoice ? FALLBACK_VOICE_WAVEFORM : undefined;
   }, [media.waveform, isVoice]);
-
-  const roomHandsFree = roomId ? handsFreeByRoom[roomId] : undefined;
-
-  // Report observed voice rows and enqueue newly arrived live non-self voice
-  // messages when hands-free is active in this room.
-  useEffect(() => {
-    if (!roomId) return;
-    nativeAudioController.enqueueHandsFreeIfEligible(
-      {
-        handleId: media.handleId,
-        src,
-        roomId,
-        isVoice: media.isVoice,
-        eventId,
-        senderId,
-        currentUserId: getSafeMyUserId(),
-        originServerTs,
-      },
-      roomHandsFree
-    );
-  }, [
-    eventId,
-    media.handleId,
-    media.isVoice,
-    originServerTs,
-    roomHandsFree,
-    roomId,
-    senderId,
-    src,
-  ]);
 
   const togglePlay = useCallback(() => {
     nativeAudioController.togglePlay({

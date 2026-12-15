@@ -24,9 +24,10 @@ pub const AGENT_APPROVAL_TERMINAL_REACTIONS: [&str; 5] = [
     AGENT_APPROVAL_REACTION_DENY_ALTERNATE,
 ];
 
-const APPROVAL_HEADINGS: [&str; 2] = [
+const APPROVAL_HEADINGS: [&str; 3] = [
     "approval required: dangerous command",
     "dangerous command requires approval",
+    "hermes wants to run a command that needs your ok",
 ];
 
 pub fn is_agent_approval_prompt(body: &str) -> bool {
@@ -545,6 +546,9 @@ mod tests {
         assert!(is_agent_approval_prompt(HERMES_MATRIX_PROMPT));
         assert!(is_agent_approval_prompt(
             "⚠️ Dangerous command requires approval"
+        ));
+        assert!(is_agent_approval_prompt(
+            "⚠️ **Hermes wants to run a command that needs your OK**\n```\nrm -rf /tmp/test\n```"
         ));
         assert!(!is_agent_approval_prompt(
             "A quoted dangerous command requires approval later in this message"

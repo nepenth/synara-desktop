@@ -11,6 +11,7 @@ enum SettingsPage: String, Hashable, CaseIterable, Identifiable {
     case notifications
     case messages
     case mediaLinks
+    case voice
     case privacy
     case security
     case sessions
@@ -64,6 +65,7 @@ extension SettingsPage {
         case .notifications: return String(localized: "Notifications")
         case .messages: return String(localized: "Messages")
         case .mediaLinks: return String(localized: "Media & links")
+        case .voice: return String(localized: "Voice")
         case .privacy: return String(localized: "Privacy")
         case .security: return String(localized: "Security & recovery")
         case .sessions: return String(localized: "Sessions")
@@ -85,6 +87,7 @@ extension SettingsPage {
         case .notifications: return "bell"
         case .messages: return "text.bubble"
         case .mediaLinks: return "play.rectangle"
+        case .voice: return "waveform"
         case .privacy: return "hand.raised"
         case .security: return "lock.shield"
         case .sessions: return "laptopcomputer.and.iphone"
@@ -108,6 +111,7 @@ extension SettingsPage {
         case .notifications: return "NotificationSettingsLink"
         case .messages: return "MessagesSettingsLink"
         case .mediaLinks: return "RichLinkSettingsLink"
+        case .voice: return "VoiceSettingsLink"
         case .privacy: return "PrivacySettingsLink"
         case .security: return "SecuritySettingsLink"
         case .sessions: return "SessionsSettingsLink"
@@ -130,6 +134,7 @@ extension SettingsPage {
         case .notifications: return "NotificationSettingsScreen"
         case .messages: return "MessagesSettingsScreen"
         case .mediaLinks: return "RichLinkSettingsScreen"
+        case .voice: return "VoiceSettingsScreen"
         case .privacy: return "PrivacySettingsScreen"
         case .security: return "SecuritySettingsScreen"
         case .sessions: return "SessionsSettingsScreen"
@@ -341,6 +346,24 @@ enum SettingsInventory {
                     key: RichLinkSettings.facebookEmbedsKey, was: "GIFs & Link Previews"),
                 Row(title: "Shorten long links", identifier: "RichLinkShortenLinksToggle",
                     key: SynaraShortLinks.settingKey, was: "GIFs & Link Previews"),
+            ]),
+        ]),
+        SettingsInventoryPage(page: .voice, placement: .group(.chat), sections: [
+            Section(title: "Live voice", rows: [
+                Row(title: "Endpoint URL", identifier: "LiveVoiceEndpointURLField",
+                    key: LiveVoiceSettings.endpointURLKey),
+                Row(title: "Access token", identifier: "LiveVoiceBearerTokenField",
+                    stores: "keychain + E2EE account data: in.synara.live_voice.token"),
+                Row(title: "Save token", identifier: "LiveVoiceSaveTokenButton",
+                    stores: "keychain + E2EE account data: in.synara.live_voice.token"),
+                Row(title: "Clear token", identifier: "LiveVoiceClearTokenButton",
+                    stores: "keychain + E2EE account data: in.synara.live_voice.token (clear)"),
+                Row(title: "Voice preset", identifier: "LiveVoicePresetPicker",
+                    key: LiveVoiceSettings.voicePresetKey),
+                Row(title: "Microphone mode", identifier: "LiveVoicePushToTalkToggle",
+                    key: LiveVoiceSettings.pushToTalkKey),
+                Row(title: "Read agent replies aloud", identifier: "LiveVoiceAutoSpeakToggle",
+                    key: LiveVoiceSettings.autoSpeakAgentRepliesKey),
             ]),
         ]),
         SettingsInventoryPage(page: .privacy, placement: .group(.chat), sections: [

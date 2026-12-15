@@ -8,6 +8,7 @@ export enum SettingsPages {
   NotificationPage = 'notifications',
   MessagesPage = 'messages',
   MediaPage = 'media-links',
+  VoicePage = 'voice',
   PrivacyPage = 'privacy',
   AccountPage = 'account',
   SecurityPage = 'security',

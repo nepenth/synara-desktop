@@ -13,6 +13,7 @@ import {
 } from '../../hooks/usePowerLevels';
 import { useRoom } from '../../hooks/useRoom';
 import { RoomViewHeader } from './RoomViewHeader';
+import { LiveVoiceBar } from './LiveVoiceBar';
 import { RoomSidePanel, RoomSidePanelType } from './RoomSidePanel';
 import { closeExperimentalWidgets } from '../widgets/experimentalWidgets';
 import { ThreadSidePanel } from './ThreadSidePanel';
@@ -183,6 +184,10 @@ export function Room() {
               activeSidePanel={activeSidePanel}
               onToggleSidePanel={handleToggleSidePanel}
               onToggleMembers={handleToggleMembers}
+            />
+            <LiveVoiceBar
+              roomId={room.roomId}
+              threadRootEventId={pane?.rootEventId ?? threadRootId}
             />
             <Box grow="Yes">
               <RoomView

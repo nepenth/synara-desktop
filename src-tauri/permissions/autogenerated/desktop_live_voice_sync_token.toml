@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-desktop-live-voice-sync-token"
+description = "Enables the desktop_live_voice_sync_token command without any pre-configured scope."
+commands.allow = ["desktop_live_voice_sync_token"]
+
+[[permission]]
+identifier = "deny-desktop-live-voice-sync-token"
+description = "Denies the desktop_live_voice_sync_token command without any pre-configured scope."
+commands.deny = ["desktop_live_voice_sync_token"]

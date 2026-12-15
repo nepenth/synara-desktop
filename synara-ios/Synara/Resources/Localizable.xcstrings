@@ -557,6 +557,7 @@
     ", ": {},
     ", primary action %@": {},
     ", status %@": {},
+    "1 day": {},
     "1 year": {},
     "24-hour time": {},
     "3 months": {},
@@ -572,6 +573,16 @@
     "About": {},
     "Accept": {},
     "Accept knock": {},
+    "Access token cleared.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Access token cleared."
+          }
+        }
+      }
+    },
     "Account": {},
     "Account Password": {},
     "Account menu": {},
@@ -647,13 +658,17 @@
     "Approved always": {},
     "Approved once": {},
     "Asks for confirmation before logging out of this device": {},
+    "Assistant speaking (interruptible)": {},
+    "Assistant speaking…": {},
     "Attach": {},
     "Attachment": {},
     "Attachment could not be loaded. Try again.": {},
     "Attachment is empty.": {},
     "Attachment is too large.": {},
     "Audio": {},
+    "Audio hardware is unavailable right now.": {},
     "Authenticate": {},
+    "Authentication failed. Check your Live Voice bearer token.": {},
     "Authorized": {},
     "Avatar": {},
     "Avatar removed.": {},
@@ -664,9 +679,36 @@
     "Ban from room": {},
     "Ban from room?": {},
     "Banned": {},
+    "Bearer token (optional)": {},
+    "Bearer token cannot contain control characters.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bearer token cannot contain control characters."
+          }
+        }
+      }
+    },
+    "Bearer token cannot contain line breaks.": {},
+    "Bearer token cleared.": {},
+    "Bearer token is too long.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bearer token is too long."
+          }
+        }
+      }
+    },
+    "Bearer token saved to Keychain.": {},
+    "Bearer token stored in Keychain (write-only).": {},
     "Block user": {},
+    "Blocked unsafe voice command.": {},
     "Blocked users": {},
     "Blocked users cannot message or invite you.": {},
+    "Bluetooth": {},
     "Blurple": {},
     "Bold": {},
     "Both devices accepted the comparison. Secure codes will appear when the key exchange completes.": {},
@@ -688,6 +730,7 @@
     "Cancel reply": {},
     "Cancelled": {},
     "Cannot Forward": {},
+    "CarPlay": {},
     "Change avatar": {},
     "Change name": {},
     "Change the room name or topic before saving.": {},
@@ -704,6 +747,7 @@
     "Choose a recovery passphrase.": {},
     "Choose a recovery passphrase. Synara sets up device verification for this account, then protects it and your message keys with secret storage and key backup. The recovery key is shown once.": {},
     "Choose a room": {},
+    "Choose a room before starting Live Voice.": {},
     "Choose a settings page to open beside the list.": {},
     "Choose an answer to the agent's question": {},
     "Choose one answer": {},
@@ -804,6 +848,7 @@
     "Could not clear local session state.": {},
     "Could not close verification. Try Done again.": {},
     "Could not confirm this email.": {},
+    "Could not connect to Live Voice.": {},
     "Could not copy action payload": {},
     "Could not discover this homeserver. Check the address and try again.": {},
     "Could not load Later account data.": {},
@@ -816,7 +861,9 @@
     "Could not remove this device's push registration. Try logging out again.": {},
     "Could not restore encryption backup.": {},
     "Could not save the session securely.": {},
+    "Could not send delegated task.": {},
     "Could not send verification email.": {},
+    "Could not update Live Voice token in Keychain.": {},
     "Could not update avatar.": {},
     "Could not update display name.": {},
     "Could not update encrypted room-key sharing right now. Please try again.": {},
@@ -834,9 +881,6 @@
     "Cross-signing setup authentication failed. Check your password and try again.": {},
     "Current data inventory": {},
     "Custom": {},
-    "Delete folder": {},
-    "Delete the %@ folder?": {},
-    "Direct messages can't go in a folder.": {},
     "DM": {},
     "Danger Zone": {},
     "Danger zone": {},
@@ -855,6 +899,8 @@
     "Default": {},
     "Default (%lld)": {},
     "Delete": {},
+    "Delete folder": {},
+    "Delete the %@ folder?": {},
     "Deleted message": {},
     "Delivery": {},
     "Denied": {},
@@ -873,6 +919,7 @@
     "Diagnostics": {},
     "Direct message created.": {},
     "Direct messages": {},
+    "Direct messages can't go in a folder.": {},
     "Disabled": {},
     "Discard": {},
     "Discard Unsent Message": {},
@@ -916,6 +963,19 @@
     "Encrypted room": {},
     "Encryption": {},
     "Encryption Unavailable": {},
+    "End Live Voice": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End Live Voice"
+          }
+        }
+      }
+    },
+    "End the active Live Voice call before playing a Voice Summary.": {},
+    "Enter a Live Voice WebSocket URL.": {},
+    "Enter a bearer token before saving.": {},
     "Enter a full Matrix user ID.": {},
     "Enter a homeserver address.": {},
     "Enter a homeserver host, such as matrix.org.": {},
@@ -926,6 +986,17 @@
     "Enter a valid Matrix ID.": {},
     "Enter a valid homeserver address.": {},
     "Enter full screen": {},
+    "Enter new bearer token to replace": {},
+    "Enter new token to replace stored token": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter new token to replace stored token"
+          }
+        }
+      }
+    },
     "Enter your account password to confirm the reset.": {},
     "Enter your account password to confirm this email.": {},
     "Enter your account password to log out that session.": {},
@@ -935,6 +1006,7 @@
     "Enter your recovery key or passphrase.": {},
     "Enter your username.": {},
     "Ephemeral": {},
+    "Error": {},
     "Exchanging keys": {},
     "Exclude unverified devices": {},
     "Expanded": {},
@@ -969,16 +1041,51 @@
     "General": {},
     "Go to original message": {},
     "Graphite": {},
+    "Hands-free": {},
+    "Hands-free live mic": {},
+    "Hands-free open mic with Apple hardware echo cancellation and barge-in.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hands-free open mic with Apple hardware echo cancellation and barge-in."
+          }
+        }
+      }
+    },
     "Heading 1": {},
     "Heading 2": {},
     "Heading 3": {},
+    "Headphones": {},
     "Hide Spoilers": {},
     "Hide formatting toolbar": {},
     "Hide typing & read receipts": {},
+    "Hold to Talk": {},
+    "Hold to speak with playback mic-mute guard.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold to speak with playback mic-mute guard."
+          }
+        }
+      }
+    },
+    "Hold to talk": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold to talk"
+          }
+        }
+      }
+    },
     "Homeserver": {},
     "Homeserver addresses must use HTTPS.": {},
     "Identity key %@": {},
     "Identity reset authentication failed. Check your password and try again.": {},
+    "Idle": {},
     "If a notification preview goes missing, copy or share this report. It lists the app version, notification settings and recent delivery steps, never message content, Matrix IDs, tokens or account secrets, and stays on this device until you share it.": {},
     "If you have lost your recovery key and all your other devices, start over with a new identity.": {},
     "Ignore": {},
@@ -1039,6 +1146,22 @@
     "Links & Files": {},
     "Links and files could not be loaded. Try again.": {},
     "List": {},
+    "Listening": {},
+    "Listening… release to stop": {},
+    "Live": {},
+    "Live Voice": {},
+    "Live Voice active elsewhere": {},
+    "Live Voice disconnected.": {},
+    "Live Voice error": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live Voice error"
+          }
+        }
+      }
+    },
     "Load earlier replies": {},
     "Load older messages": {},
     "Load previews automatically in direct messages and invite-only rooms. In other rooms, tap Show preview on a link. The site can see your IP address.": {},
@@ -1049,8 +1172,8 @@
     "Loading replies": {},
     "Loading rooms…": {},
     "Loading settings…": {},
-    "Local delivery diagnostics": {},
     "Local data from an earlier session on this device was removed. Encrypted messages come back from your key backup.": {},
+    "Local delivery diagnostics": {},
     "Log In": {},
     "Log Out": {},
     "Log out": {},
@@ -1113,16 +1236,30 @@
     "Messages that only your old keys can read may be lost, unless another device still has them.": {},
     "Messages that start with 🛠 Tool activity or 💬 Commentary count as those categories. Other messages from these agents count as final responses. Approval requests can still send urgent alerts, and every message stays in the conversation.": {},
     "Messages will appear here.": {},
+    "Mic gated while assistant speaks": {},
     "Microphone access is off. Enable Microphone for Synara in Settings to send voice messages.": {},
+    "Microphone access is off. Enable Microphone for Synara in Settings to use Live Voice.": {},
+    "Microphone muted": {},
     "Microphone recording is unavailable on this device.": {},
     "Mode": {},
     "Moderate": {},
     "Moderation": {},
     "Moderator (50)": {},
     "Move Down": {},
-    "Move down": {},
-    "Move to folder": {},
+    "Move Live Voice here": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move Live Voice here"
+          }
+        }
+      }
+    },
     "Move Up": {},
+    "Move down": {},
+    "Move here": {},
+    "Move to folder": {},
     "Move up": {},
     "Mute": {},
     "Mute video": {},
@@ -1133,10 +1270,10 @@
     "Needs Verification": {},
     "Never fetch link previews from this device.": {},
     "New": {},
-    "New folder": {},
-    "New folder…": {},
     "New ToDo": {},
     "New approval requests from agents will appear here.": {},
+    "New folder": {},
+    "New folder…": {},
     "New messages": {},
     "New private note": {},
     "New room": {},
@@ -1148,27 +1285,28 @@
     "No Messages": {},
     "No Reactions": {},
     "No Rooms": {},
+    "No Rooms Available": {},
+    "No Thread Replies": {},
+    "No agents selected. All message categories continue to notify.": {},
+    "No analytics or crash SDK is enabled. Logs are local and redacted.": {},
+    "No answer (expired)": {},
+    "No bearer token stored.": {},
+    "No due date": {},
+    "No eligible verified session is available yet. Open Synara or Element on a device that already verified this account, then refresh.": {},
     "No files have been shared in this room.": {},
     "No files were shared in %@.": {},
     "No links have been shared in this room.": {},
     "No links or files have been shared in this room.": {},
     "No links or files were shared in %@.": {},
     "No links were shared in %@.": {},
-    "No photos or videos have been shared in this room.": {},
-    "No photos or videos were shared in %@.": {},
-    "No rooms": {},
-    "No Rooms Available": {},
-    "No Thread Replies": {},
-    "No agents selected. All message categories continue to notify.": {},
-    "No analytics or crash SDK is enabled. Logs are local and redacted.": {},
-    "No answer (expired)": {},
-    "No due date": {},
-    "No eligible verified session is available yet. Open Synara or Element on a device that already verified this account, then refresh.": {},
     "No notification-service activity recorded yet.": {},
     "No other sessions were returned for this account.": {},
     "No pending approvals": {},
     "No personal notes yet": {},
+    "No photos or videos have been shared in this room.": {},
+    "No photos or videos were shared in %@.": {},
     "No recent requests": {},
+    "No rooms": {},
     "No rooms yet": {},
     "Nobody has reacted to this message.": {},
     "None": {},
@@ -1179,12 +1317,23 @@
     "Not connected": {},
     "Not encrypted": {},
     "Not encrypted.": {},
+    "Not set": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not set"
+          }
+        }
+      }
+    },
     "Not signed in": {},
     "Not syncing yet: this device is not verified. Verify it with another device or your recovery key in Settings › Security & recovery.": {},
     "Not verified": {},
     "Note": {},
     "Notes": {},
     "Nothing here matches your search.": {},
+    "Nothing to summarize in this message.": {},
     "Notification mode updated.": {},
     "Notifications": {},
     "Notifications are enabled.": {},
@@ -1206,12 +1355,22 @@
     "Only reset your identity if you have lost your recovery key and are not signed in on any other device you can verify with.": {},
     "Only send new encrypted room keys to devices verified by their owner. Bots and accounts without cross-signing will not be able to read new encrypted messages while this is on.": {},
     "Open": {},
-    "Open account page": {},
     "Open Synara to review the command. It may have expired.": {},
     "Open Thread": {},
     "Open a mention, invite, or unread room. The inbox stays visible.": {},
     "Open a saved message. Your Later list stays visible.": {},
+    "Open account page": {},
     "Open message": {},
+    "Open mic": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open mic"
+          }
+        }
+      }
+    },
     "Open this room to retry decryption.": {},
     "Open thread": {},
     "Opens the link": {},
@@ -1226,9 +1385,21 @@
     "Opens your homeserver's sign-in page securely, then returns to Synara.": {},
     "Other…": {},
     "Overdue": {},
+    "PTT": {},
     "Password": {},
     "Password login is not supported for this homeserver yet.": {},
+    "Paste bearer token": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste bearer token"
+          }
+        }
+      }
+    },
     "Pause video": {},
+    "Paused": {},
     "Pending": {},
     "Pending · %lld": {},
     "People you talk to will see that your identity changed.": {},
@@ -1254,6 +1425,7 @@
     "Photos are uploaded to your homeserver, then set as your profile avatar.": {},
     "Pick a conversation. The room list stays open beside it.": {},
     "Pin to Notes": {},
+    "Pinned": {},
     "Pinned Messages": {},
     "Play GIF from the post": {},
     "Play GIF links inline": {},
@@ -1305,10 +1477,31 @@
     "Reactions": {},
     "Reactions: %@": {},
     "Read": {},
+    "Reading summary": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading summary"
+          }
+        }
+      }
+    },
     "Ready": {},
     "Ready to compare": {},
+    "Ready — hold to talk": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready — hold to talk"
+          }
+        }
+      }
+    },
     "Reason (optional)": {},
     "Recent": {},
+    "Recent & Pinned": {},
     "Recent · %lld": {},
     "Recommended": {},
     "Recover Keys": {},
@@ -1371,12 +1564,12 @@
     "Request sent": {},
     "Requires %lld": {},
     "Requires confirmation and clears local session data from this device": {},
-    "Reset base color": {},
-    "Reset identity": {},
     "Reset Local Data": {},
     "Reset and Sign In": {},
     "Reset and sign in": {},
+    "Reset base color": {},
     "Reset cancelled. Your key backup and recovery key were removed when it started. Set up recovery in Settings once this device is verified, or reset your identity to finish.": {},
+    "Reset identity": {},
     "Reset local data for this account?": {},
     "Restricted": {},
     "Retry": {},
@@ -1436,6 +1629,16 @@
     "Saved\nRoom: %@": {},
     "Saved for later": {},
     "Saved message": {},
+    "Saved on this device": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved on this device"
+          }
+        }
+      }
+    },
     "Saved to Later": {},
     "Saved to your account.": {},
     "Saves the edited message": {},
@@ -1472,6 +1675,8 @@
     "Sending the current message and attachments": {},
     "Sends the current message and attachments": {},
     "Sent": {},
+    "Sent stop request to room.": {},
+    "Sent task to room.": {},
     "Session changed, updating push registration": {},
     "Session logged out.": {},
     "Session logout is unavailable.": {},
@@ -1544,6 +1749,8 @@
     "Sort by recent activity": {},
     "Spaces": {},
     "Spaces can't go in a folder.": {},
+    "Speaker": {},
+    "Speaking": {},
     "Spoiler": {},
     "Spoiler · Reveal": {},
     "Spoiler: %@ · Reveal": {},
@@ -1551,16 +1758,38 @@
     "Start": {},
     "Start Comparison": {},
     "Start Direct Message": {},
+    "Start Live Voice": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start Live Voice"
+          }
+        }
+      }
+    },
     "Start a secure emoji or number comparison. Only this device should start.": {},
     "Starting the reset removes your key backup and recovery key right away, even if you cancel before it finishes.": {},
     "States": {},
     "Status": {},
     "Status cleared.": {},
     "Status updated.": {},
+    "Stop voice message recording before starting Live Voice.": {},
     "Stored session data is corrupt.": {},
     "Strikethrough": {},
     "Submit vote": {},
     "Suggested": {},
+    "Summarizing": {},
+    "Summarizing…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summarizing…"
+          }
+        }
+      }
+    },
     "Summary": {},
     "Support": {},
     "Switches space and list order": {},
@@ -1579,9 +1808,29 @@
     "Synara has not seen your approval yet. Approve the reset in your browser, then select Continue.": {},
     "Synara will create and securely store your cross-signing identity on this device. Enter your account password to continue.": {},
     "Sync drafts across devices": {},
+    "Synced via E2EE Recovery": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synced via E2EE Recovery"
+          }
+        }
+      }
+    },
     "Syncing": {},
     "Syncing history…": {},
     "System": {},
+    "Talking": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Talking"
+          }
+        }
+      }
+    },
     "Tap Retry to send this message again": {},
     "Tap Retry to send this message again. Edit is also available.": {},
     "Target": {},
@@ -1657,12 +1906,33 @@
     "Thread display": {},
     "Threads open in a sheet over the room.": {},
     "Threads open on their own screen.": {},
+    "Timed out waiting for Live Voice server.": {},
     "Tints the backgrounds behind your rooms and messages.": {},
     "To approve for the whole session, reply !approve session.": {},
     "ToDo": {},
     "ToDos": {},
     "Token captured for APNs": {},
     "Token changed, re-registering": {},
+    "Token encrypted & synced across your verified devices.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token encrypted & synced across your verified devices."
+          }
+        }
+      }
+    },
+    "Token saved to Keychain on this device.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token saved to Keychain on this device."
+          }
+        }
+      }
+    },
     "Too many GIF searches. Wait a moment and try again.": {},
     "Too many sign-in attempts. Wait a moment, then try again.": {},
     "Topic": {},
@@ -1684,6 +1954,7 @@
     "Unignore": {},
     "Unknown": {},
     "Unknown room": {},
+    "Unmute": {},
     "Unmute video": {},
     "Unread": {},
     "Unread messages": {},
@@ -1695,8 +1966,8 @@
     "Upload Avatar": {},
     "Upload avatar": {},
     "Urgent agent approvals": {},
-    "Use recovery key": {},
     "Use it": {},
+    "Use recovery key": {},
     "Use the Message actions button or long press for message actions": {},
     "Use the server that hosts your Matrix account.": {},
     "Use your Matrix account.": {},
@@ -1723,8 +1994,8 @@
     "Verified": {},
     "Verified (certificate)": {},
     "Verify": {},
-    "Verify this device": {},
     "Verify from another device": {},
+    "Verify this device": {},
     "Version": {},
     "Video": {},
     "Video by %@ on Facebook": {},
@@ -1736,10 +2007,20 @@
     "View on Facebook": {},
     "View on X": {},
     "Visibility": {},
-    "Voice message could not be recorded. Try again.": {},
-    "Voice message is too short.": {},
+    "Voice": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice"
+          }
+        }
+      }
+    },
     "Voice controls": {},
     "Voice controls (On)": {},
+    "Voice message could not be recorded. Try again.": {},
+    "Voice message is too short.": {},
     "Voice only": {},
     "Vote submitted.": {},
     "Waiting": {},
@@ -1813,10 +2094,7 @@
     "the last year": {},
     "this session": {},
     "you": {},
-    "you@example.org": {},
-    "1 day": {},
-    "Pinned": {},
-    "Recent & Pinned": {}
+    "you@example.org": {}
   },
   "version": "1.0"
 }

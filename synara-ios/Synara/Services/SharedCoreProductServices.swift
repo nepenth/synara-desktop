@@ -1291,6 +1291,44 @@ final class SharedCoreMatrixClientService: MatrixClientServicing {
         try await SharedCoreAgentNotificationPreferences.set(core: host.core, preferences: preferences)
     }
 
+    func liveVoiceSettingsSnapshot() async -> LiveVoiceSyncedSettings? {
+        try? await host.core.liveVoiceSettingsSnapshot()
+    }
+
+    func setLiveVoiceSettings(_ settings: LiveVoiceSyncedSettings) async throws -> LiveVoiceSyncedSettings {
+        try await host.core.liveVoiceSettingsSet(settings: settings)
+    }
+
+    func liveVoiceTokenSave(_ token: String) async throws -> LiveVoiceTokenSyncState {
+        try await host.core.liveVoiceTokenSave(token: token)
+    }
+
+    func liveVoiceTokenClear() async throws -> LiveVoiceTokenSyncState {
+        try await host.core.liveVoiceTokenClear()
+    }
+
+    func liveVoiceTokenPull() async -> LiveVoiceTokenPullDto? {
+        try? await host.core.liveVoiceTokenPull()
+    }
+
+    func liveVoiceAccountDataUpdates() -> AsyncStream<String> {
+        let signals = host.livePoller.ownerSignals(
+            families: ["live_voice_settings", "live_voice_token"],
+            bufferingPolicy: .bufferingNewest(4)
+        )
+        return AsyncStream { continuation in
+            let task = Task {
+                for await signal in signals {
+                    continuation.yield(signal.family)
+                }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in
+                task.cancel()
+            }
+        }
+    }
+
     func setPushRuleDefault(encrypted: Bool, oneToOne: Bool, mode: String) async -> Bool {
         do {
             try await SharedCoreAccountSettings.pushRulesSetDefault(

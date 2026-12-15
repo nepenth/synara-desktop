@@ -120,6 +120,10 @@ import {
   type NativeTimelineShieldPresentation,
 } from './nativeTimelineShield';
 import { NativeAudioPlayer } from './NativeAudioPlayer';
+import { summarizeMessageWithLiveVoice } from './liveVoiceBridge';
+import { useIsLiveVoiceConfigured } from './LiveVoiceController';
+import { LiveVoiceWaveformGlyph } from './LiveVoiceBar';
+import { useLiveVoiceAutoSpeak } from './useLiveVoiceAutoSpeak';
 import type { RoomEncryptionStatus } from '../matrix-dto/room';
 import { incomingCallLabel } from '../matrix-rtc/liveCallChrome';
 import { useNativeRoomListSnapshot, useNativeRoomSummary } from '../../state/room-list/roomList';
@@ -702,6 +706,7 @@ type NativeTimelineRowActionsProps = {
   eventId?: string;
   body?: string;
   formattedBody?: string;
+  senderName?: string;
   forwardTransport?: 'text' | 'media';
   capabilities?: NativeTimelineRowCapabilities;
   pinned?: boolean;
@@ -727,6 +732,7 @@ const NativeTimelineRowActions = ({
   eventId,
   body,
   formattedBody,
+  senderName,
   forwardTransport,
   capabilities,
   pinned,
@@ -742,6 +748,7 @@ const NativeTimelineRowActions = ({
   initialForwarding = false,
 }: NativeTimelineRowActionsProps) => {
   const roomList = useNativeRoomListSnapshot();
+  const liveVoiceConfigured = useIsLiveVoiceConfigured();
   const [reporting, setReporting] = useState(false);
   const [reportReason, setReportReason] = useState('');
   const [forwarding, setForwarding] = useState(initialForwarding);
@@ -803,6 +810,34 @@ const NativeTimelineRowActions = ({
         }}
       >
         Copy Message
+      </MenuItem>
+    );
+  }
+  if (body && liveVoiceConfigured) {
+    buttons.push(
+      <MenuItem
+        role="menuitem"
+        key="voice-summary"
+        className={depthCss.quietInteractiveSurface}
+        variant="Surface"
+        size="300"
+        fill="None"
+        radii="300"
+        onClick={() => {
+          closeAfterOneShotAction();
+          void summarizeMessageWithLiveVoice({ roomId, text: body, senderName })
+            .then((next) => {
+              if (!next) {
+                showToast('Configure Live Voice in Settings → Voice first');
+              }
+            })
+            .catch((err: unknown) => {
+              const msg = err instanceof Error ? err.message : String(err);
+              showToast(msg || 'Voice summary failed');
+            });
+        }}
+      >
+        Voice Summary
       </MenuItem>
     );
   }
@@ -1323,6 +1358,7 @@ const NativeTimelineRowActionSurface = ({
   const showActionRail = hasActionMenu && actionsActive;
 
   const { t } = useTranslation();
+  const liveVoiceConfigured = useIsLiveVoiceConfigured();
   // The rail's Forward opens the overflow menu with the picker expanded.
   const [menuInitialForwarding, setMenuInitialForwarding] = useState(false);
   const closeMenu = () => setMenuAnchor(undefined);
@@ -1529,6 +1565,34 @@ const NativeTimelineRowActionSurface = ({
                   onClick={() => runNativeSaveForLaterAction(railTarget)}
                 >
                   <Icon src={Icons.Bookmark} size="100" />
+                </IconButton>
+              )}
+              {liveVoiceConfigured && actionProps.body && actionProps.body.trim().length > 200 && (
+                <IconButton
+                  variant={actionsActive ? 'Surface' : 'SurfaceVariant'}
+                  size="300"
+                  radii="300"
+                  title="Voice Summary"
+                  aria-label="Voice Summary"
+                  data-native-timeline-rail-action="voice-summary"
+                  onClick={() => {
+                    void summarizeMessageWithLiveVoice({
+                      roomId: actionProps.roomId,
+                      text: actionProps.body ?? '',
+                      senderName: actionProps.senderName,
+                    })
+                      .then((next) => {
+                        if (!next) {
+                          showToast('Configure Live Voice in Settings → Voice first');
+                        }
+                      })
+                      .catch((err: unknown) => {
+                        const msg = err instanceof Error ? err.message : String(err);
+                        showToast(msg || 'Voice summary failed');
+                      });
+                  }}
+                >
+                  <LiveVoiceWaveformGlyph size={14} />
                 </IconButton>
               )}
               <PopOut
@@ -2673,6 +2737,7 @@ const NativeTimelineRowImpl = ({
             eventId,
             body: row.body,
             formattedBody: row.formattedBody,
+            senderName: displayNameForRow(row),
             forwardTransport: row.forwardTransport,
             capabilities: genericReactionCapabilities,
             pinned,
@@ -3324,6 +3389,11 @@ export function NativeTimelinePresenter({
       document.hasFocus()
   );
   const ownUserId = getMyUserId() ?? undefined;
+  useLiveVoiceAutoSpeak({
+    roomId,
+    rows: readyState?.snapshot.rows,
+    ownUserId,
+  });
   // Who reacted, by name, for the pill tooltips and the reactions list.
   const memberSnapshot = useRoomMembers(roomId, true);
   const reactionSenderNames = useMemo(

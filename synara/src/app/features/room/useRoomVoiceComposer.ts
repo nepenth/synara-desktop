@@ -4,15 +4,13 @@ import { readRoomMembersWithNativeOwner } from '../../hooks/nativeRoomMembersOwn
 import { getMxIdLocalPart } from '../../utils/matrix';
 import { invokeDesktopWithAvailability, isSynaraDesktop, listen } from '../../utils/desktop';
 import { getSafeMyUserId } from '../../state/nativeIdentity';
-import { MsgType } from '../../utils/messageContent';
 import {
   loadAgentNotificationPreferences,
   subscribeAgentNotificationPreferences,
 } from '../settings/notifications/nativeAgentNotificationPreferences';
 import { requestRoomLatestAfterSend } from './nativeTimelineNavigation';
 import { sendComposerAttachmentWithNativeOwner } from './nativeSendAttachment';
-import { sendPlainTextWithNativeOwner } from './nativeSendText';
-import { nativeAudioController } from './nativeAudioController';
+import { setLiveVoiceSelectedAgent } from './LiveVoiceController';
 import {
   getRoomAgentUserIds,
   resolveVoiceMentionUserIds,
@@ -21,12 +19,7 @@ import {
   type ActiveVoiceRecorder,
   type RecordedVoiceClip,
 } from './voiceRecorder';
-import {
-  handsFreeVoiceByRoomAtom,
-  hermesVoiceModeCommand,
-  selectedVoiceAgentByRoomAtom,
-  type HermesVoiceMode,
-} from './voiceRoomState';
+import { selectedVoiceAgentByRoomAtom } from './voiceRoomState';
 
 export type RoomVoiceAgent = {
   userId: string;
@@ -146,8 +139,7 @@ export function useRoomVoiceComposer({
   clearReplyDraftAfterSend,
   onError,
 }: UseRoomVoiceComposerInput) {
-  const [handsFreeByRoom, setHandsFreeByRoom] = useAtom(handsFreeVoiceByRoomAtom);
-  const [selectedAgentByRoom, setSelectedAgentByRoom] = useAtom(selectedVoiceAgentByRoomAtom);
+  const [selectedAgentByRoom] = useAtom(selectedVoiceAgentByRoomAtom);
   const [configuredAgents, setConfiguredAgents] = useState<string[]>([]);
   const [joinedMembers, setJoinedMembers] = useState<
     Array<{ userId: string; displayName?: string | null }>
@@ -161,7 +153,6 @@ export function useRoomVoiceComposer({
   const [sendingVoice, setSendingVoice] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [levels, setLevels] = useState<number[]>([]);
-  const [sendingMode, setSendingMode] = useState<HermesVoiceMode>();
 
   // Load configured agent MXIDs from native settings (used for group-room auto-mentions).
   useEffect(() => {
@@ -244,6 +235,9 @@ export function useRoomVoiceComposer({
   }, [roomMemberIds, configuredAgents, currentUserId, joinedMembers]);
 
   const selectedAgentId = selectedAgentByRoom[roomId];
+  useEffect(() => {
+    setLiveVoiceSelectedAgent(roomId, selectedAgentId);
+  }, [roomId, selectedAgentId]);
   const voiceMentionUserIds = useMemo(
     () =>
       resolveVoiceMentionUserIds({
@@ -265,29 +259,6 @@ export function useRoomVoiceComposer({
       targetId
     );
   }, [voiceMentionUserIds, roomAgents]);
-
-  const handsFreeEnabled = Boolean(handsFreeByRoom[roomId]?.enabled);
-
-  const toggleHandsFree = useCallback(
-    (enabled: boolean) => {
-      const nextState = nativeAudioController.setRoomHandsFree(roomId, enabled);
-      setHandsFreeByRoom((current) => ({
-        ...current,
-        [roomId]: nextState,
-      }));
-    },
-    [roomId, setHandsFreeByRoom]
-  );
-
-  const selectVoiceAgent = useCallback(
-    (userId: string) => {
-      setSelectedAgentByRoom((current) => ({
-        ...current,
-        [roomId]: userId,
-      }));
-    },
-    [roomId, setSelectedAgentByRoom]
-  );
 
   const cancelRecording = useCallback(() => {
     recorderRef.current?.cancel();
@@ -434,50 +405,16 @@ export function useRoomVoiceComposer({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [recording, sendingVoice, cancelRecording]);
 
-  const sendVoiceModeCommand = useCallback(
-    async (mode: HermesVoiceMode) => {
-      if (sendingMode) return;
-      setSendingMode(mode);
-      onError(undefined);
-      try {
-        const owner = await sendPlainTextWithNativeOwner({
-          roomId,
-          body: hermesVoiceModeCommand(mode),
-          msgType: MsgType.Text,
-          mentionUserIds: voiceMentionUserIds.length > 0 ? voiceMentionUserIds : undefined,
-        });
-        if (owner === 'legacy') {
-          throw new Error('Sign in with a native desktop session to change voice mode.');
-        }
-        requestRoomLatestAfterSend(roomId);
-      } catch (error) {
-        onError(
-          error instanceof Error && error.message
-            ? error.message
-            : 'Could not send voice mode command.'
-        );
-      } finally {
-        setSendingMode(undefined);
-      }
-    },
-    [onError, roomId, sendingMode, voiceMentionUserIds]
-  );
-
   return {
     recording,
     sendingVoice,
     elapsedMs,
     levels,
     mentionTargetLabel,
-    handsFreeEnabled,
-    toggleHandsFree,
     roomAgents,
     selectedAgentId,
-    selectVoiceAgent,
-    sendingMode,
     startRecording,
     cancelRecording,
     sendRecording,
-    sendVoiceModeCommand,
   };
 }

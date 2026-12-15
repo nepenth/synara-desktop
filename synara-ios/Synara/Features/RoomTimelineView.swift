@@ -635,6 +635,11 @@ struct RoomTimelineView: View {
     @State private var replyTarget: ComposerRelationTarget?
     @State private var editSession: ComposerEditSession?
     @State private var sendError: String?
+    @ObservedObject private var liveVoice = LiveVoiceService.shared
+    @State private var liveVoiceAutoSpeakSeenIDs: Set<String> = []
+    @State private var liveVoiceAutoSpeakSeeded = false
+    @State private var liveVoiceAutoSpeakBaseline: Date?
+    @State private var liveVoiceConfiguredAgentIDs: [String] = []
     @State private var timelineAvailability = RoomTimelineAvailabilityState()
     /// The availability failure on screen, after `RoomTimelineAvailabilityBannerPolicy`.
     @State private var displayedAvailabilityFailure: TimelineLoadFailure?
@@ -770,6 +775,8 @@ struct RoomTimelineView: View {
                 cryptoLabel: cryptoStatus.observing(loadedTimelineItems).roomHeaderLabel,
                 cryptoSystemImage: cryptoStatus.observing(loadedTimelineItems).roomHeaderSystemImage,
                 showsBackButton: canvasLayout.showsConversationBackButton,
+                liveVoiceRoomID: roomID,
+                onLiveVoiceDelegate: makeLiveVoiceDelegateHandler(),
                 onSearch: { isTimelineSearchPresented = true },
                 onDetails: { isRoomDetailsPresented = true },
                 onBack: {
@@ -812,6 +819,10 @@ struct RoomTimelineView: View {
                     }
                 )
             }
+            LiveVoiceBarView(
+                roomID: roomID,
+                onDelegateTask: makeLiveVoiceDelegateHandler()
+            )
             ComposerView(
                 roomID: roomID,
                 text: $draft,
@@ -840,8 +851,7 @@ struct RoomTimelineView: View {
                 onSendCommandMessage: sendCommandMessage,
                 onSendCommandPoll: sendCommandPoll,
                 isDirectRoom: roomSummary?.kind == .directMessage,
-                onSendVoiceClip: sendVoiceClip,
-                onSendVoiceModeCommand: sendVoiceModeCommand
+                onSendVoiceClip: sendVoiceClip
             )
             .padding(.bottom, canvasLayout == .stacked && !isComposerFocused ? SynaraSpacing.large : 0)
         }
@@ -858,6 +868,15 @@ struct RoomTimelineView: View {
         .environment(\.colorScheme, conversationColorScheme)
         .sheet(item: $viewerResource) { resource in
             MediaViewer(resource: resource)
+        }
+        .onChange(of: liveVoice.state) { _ in
+            syncLiveVoiceAutoSpeakState()
+        }
+        .onChange(of: loadedTimelineItems.count) { _ in
+            processLiveVoiceAutoSpeakItems()
+        }
+        .onChange(of: replyTarget?.threadRootEventID) { nextRoot in
+            liveVoice.setActiveThreadRoot(nextRoot, for: roomID)
         }
         .synaraMentionProfiles($mentionProfile, roomID: roomID, ownUserID: currentUserID)
         .sheet(isPresented: $isRoomDetailsPresented) {
@@ -1331,6 +1350,7 @@ struct RoomTimelineView: View {
                                     onReport: { beginReport(item) },
                                     onForward: { forwardTarget = item },
                                     onSaveToLater: saveToLaterAction(for: item),
+                                    onVoiceSummary: voiceSummaryAction(for: item),
                                     onPollVote: { answerIDs in
                                         await performAction(
                                             .pollVote(answerIDs: answerIDs),
@@ -1702,6 +1722,7 @@ struct RoomTimelineView: View {
                 onReport: { beginReport(eventRow.item) },
                 onForward: { forwardTarget = eventRow.item },
                 onSaveToLater: saveToLaterAction(for: eventRow.item),
+                onVoiceSummary: voiceSummaryAction(for: eventRow.item),
                 onPollVote: { answerIDs in
                     await performAction(
                         .pollVote(answerIDs: answerIDs),
@@ -3255,23 +3276,152 @@ struct RoomTimelineView: View {
         }
     }
 
-    private func sendVoiceModeCommand(_ mode: HermesVoiceMode, mentionUserIDs: [String]) async {
-        let request = MessageSendRequest(
-            roomID: roomID,
-            body: mode.commandText,
-            replyToEventID: nil,
-            editEventID: nil,
-            mentionUserIDs: mentionUserIDs.isEmpty ? nil : mentionUserIDs
-        )
-        do {
-            _ = try await environment.messageSender.send(request)
-            await MainActor.run {
-                sendError = nil
+    private func makeLiveVoiceDelegateHandler() -> @MainActor (LiveVoiceDelegateCall) async -> LiveVoiceDelegateResult {
+        let env = environment
+        let ownUserID = currentUserID
+        return { call in
+            let targetRoomID = call.roomID
+            let threadRootEventID = LiveVoiceService.shared.activeThreadRoot(for: targetRoomID)
+            let body: String
+            switch call.kind {
+            case .cancel:
+                body = "/stop"
+            case .interrupt:
+                let trimmed = call.body.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard trimmed.isEmpty == false else {
+                    return LiveVoiceDelegateResult(accepted: false, summary: String(localized: "Could not send delegated task."))
+                }
+                body = "/steer \(trimmed)"
+            case .task:
+                let trimmed = call.body.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard trimmed.isEmpty == false else {
+                    return LiveVoiceDelegateResult(accepted: false, summary: String(localized: "Could not send delegated task."))
+                }
+                body = trimmed
             }
-        } catch {
-            await MainActor.run {
-                sendError = MessageSendError.failed.localizedDescription
+
+            var mentionUserIDs: [String] = []
+            if call.kind != .cancel,
+               let prefs = try? await env.matrix.agentNotificationPreferences(),
+               prefs.agentUserIDs.isEmpty == false {
+                let members = await env.roomManagement.roomDetails(roomID: targetRoomID)?.members ?? []
+                let joinedMemberIDs = members
+                    .filter { $0.membership == .join }
+                    .map(\.userID)
+                let isDirectRoom = joinedMemberIDs.isEmpty == false && joinedMemberIDs.count <= 2
+                mentionUserIDs = VoiceMessageLogic.resolveMentionUserIDs(
+                    isDirect: isDirectRoom,
+                    roomMemberIDs: joinedMemberIDs,
+                    agentUserIDs: prefs.agentUserIDs,
+                    currentUserID: ownUserID,
+                    selectedAgentID: RoomVoiceCoordinator.shared.selectedAgentByRoom[targetRoomID]
+                )
+            }
+
+            let request = MessageSendRequest(
+                roomID: targetRoomID,
+                body: body,
+                replyToEventID: nil,
+                editEventID: nil,
+                threadRootEventID: threadRootEventID,
+                mentionUserIDs: mentionUserIDs.isEmpty ? nil : mentionUserIDs
+            )
+            do {
+                _ = try await env.messageSender.send(request)
+                SynaraHaptics.trigger(.success)
+                let summary = call.kind == .cancel
+                    ? String(localized: "Sent stop request to room.")
+                    : String(localized: "Sent task to room.")
+                return LiveVoiceDelegateResult(accepted: true, summary: summary)
+            } catch {
                 SynaraHaptics.trigger(.warning)
+                return LiveVoiceDelegateResult(accepted: false, summary: String(localized: "Could not send delegated task."))
+            }
+        }
+    }
+
+    private func voiceSummaryAction(for item: TimelineItem) -> (() -> Void)? {
+        guard LiveVoiceSettings.isConfigured(in: environment.settings),
+              let copyPayload = TimelineMessageCopy.payload(for: item) else {
+            return nil
+        }
+        let senderName = item.senderProfileDisplayName
+        let settings = environment.settings
+        let targetRoomID = roomID
+        return {
+            Task {
+                await LiveVoiceService.shared.summarizeMessage(
+                    copyPayload.plainText,
+                    senderName: senderName,
+                    in: targetRoomID,
+                    settings: settings
+                )
+            }
+        }
+    }
+
+    private var isLiveVoiceAutoSpeakActive: Bool {
+        liveVoice.state == .connected
+            && liveVoice.activeRoomID == roomID
+            && liveVoice.activeMode == .delegation
+            && LiveVoiceSettings.autoSpeakAgentReplies(in: environment.settings)
+    }
+
+    private func syncLiveVoiceAutoSpeakState() {
+        guard isLiveVoiceAutoSpeakActive else {
+            liveVoiceAutoSpeakSeeded = false
+            liveVoiceAutoSpeakBaseline = nil
+            liveVoiceAutoSpeakSeenIDs.removeAll()
+            return
+        }
+        if liveVoiceAutoSpeakSeeded == false {
+            liveVoiceAutoSpeakSeeded = true
+            var latestTs: Date?
+            for item in loadedTimelineItems {
+                liveVoiceAutoSpeakSeenIDs.insert(item.serverEventID ?? item.eventID)
+                if let current = latestTs {
+                    if item.timestamp > current { latestTs = item.timestamp }
+                } else {
+                    latestTs = item.timestamp
+                }
+            }
+            liveVoiceAutoSpeakBaseline = latestTs ?? Date()
+        }
+        let matrix = environment.matrix
+        Task {
+            if let prefs = try? await matrix.agentNotificationPreferences() {
+                await MainActor.run {
+                    liveVoiceConfiguredAgentIDs = prefs.agentUserIDs
+                }
+            }
+        }
+    }
+
+    private func processLiveVoiceAutoSpeakItems() {
+        guard isLiveVoiceAutoSpeakActive else { return }
+        if liveVoiceAutoSpeakSeeded == false {
+            syncLiveVoiceAutoSpeakState()
+            return
+        }
+        let baseline = liveVoiceAutoSpeakBaseline ?? Date()
+        let isDirectRoom = roomSummary?.kind == .directMessage
+        let updates = LiveVoiceAutoSpeakLogic.selectUpdates(
+            items: loadedTimelineItems,
+            seenEventIDs: &liveVoiceAutoSpeakSeenIDs,
+            baselineTimestamp: baseline,
+            ownUserID: currentUserID,
+            configuredAgentIDs: liveVoiceConfiguredAgentIDs,
+            isDirect: isDirectRoom
+        )
+        let targetRoomID = roomID
+        for update in updates {
+            Task {
+                _ = await LiveVoiceService.shared.sendToolUpdate(
+                    roomID: targetRoomID,
+                    kind: update.kind,
+                    text: update.text,
+                    senderName: update.senderName
+                )
             }
         }
     }
@@ -4922,6 +5072,8 @@ private struct TimelineHeader: View {
     let cryptoLabel: String?
     let cryptoSystemImage: String
     var showsBackButton = true
+    var liveVoiceRoomID: String? = nil
+    var onLiveVoiceDelegate: (@MainActor (LiveVoiceDelegateCall) async -> LiveVoiceDelegateResult)? = nil
     let onSearch: () -> Void
     let onDetails: () -> Void
     let onBack: () -> Void
@@ -5001,6 +5153,12 @@ private struct TimelineHeader: View {
             }
 
             HStack(spacing: 0) {
+                if let liveVoiceRoomID, let onLiveVoiceDelegate {
+                    LiveVoiceHeaderButton(
+                        roomID: liveVoiceRoomID,
+                        onDelegateTask: onLiveVoiceDelegate
+                    )
+                }
                 Button(action: onSearch) {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 17, weight: .medium))
@@ -5165,6 +5323,9 @@ struct ThreadTimelineView: View {
     @State private var threadUpdatesTask: Task<Void, Never>?
     @State private var snapshotItems: [TimelineItem] = []
     @State private var pendingReplies: [TimelineItem] = []
+    @State private var threadLiveVoiceSeenIDs: Set<String> = []
+    @State private var threadLiveVoiceBaseline: Date?
+    @State private var threadLiveVoiceAgents: [String] = []
     @State private var isLoadingEarlier = false
     @State private var reachedThreadStart = false
     @State private var hasSettledFocusedReply = false
@@ -5243,15 +5404,53 @@ struct ThreadTimelineView: View {
             await quickReactions.refresh { await matrix.recentEmoji() }
         }
         .task(id: roomID + rootEventID) {
+            LiveVoiceService.shared.setActiveThreadRoot(rootEventID, for: roomID)
             async let status = environment.crypto.roomStatus(roomID: roomID)
             if ThreadComposerFocusRequests.shared.consume(roomID: roomID, rootEventID: rootEventID) {
                 isComposerFocused = true
             }
             await loadThread()
+            threadLiveVoiceBaseline = snapshotItems.map(\.timestamp).max() ?? Date()
+            threadLiveVoiceSeenIDs = Set(snapshotItems.map { $0.serverEventID ?? $0.eventID })
+            if let prefs = try? await environment.matrix.agentNotificationPreferences() {
+                threadLiveVoiceAgents = prefs.agentUserIDs
+            }
             cryptoStatus = await status
             startThreadUpdates()
         }
+        .onChange(of: snapshotItems.count) { _ in
+            let lv = LiveVoiceService.shared
+            guard lv.state == .connected,
+                  lv.activeRoomID == roomID,
+                  lv.activeMode == .delegation,
+                  LiveVoiceSettings.autoSpeakAgentReplies(in: environment.settings),
+                  let baseline = threadLiveVoiceBaseline else {
+                return
+            }
+            let updates = LiveVoiceAutoSpeakLogic.selectUpdates(
+                items: snapshotItems,
+                seenEventIDs: &threadLiveVoiceSeenIDs,
+                baselineTimestamp: baseline,
+                ownUserID: currentUserID,
+                configuredAgentIDs: threadLiveVoiceAgents,
+                isDirect: false
+            )
+            let targetRoom = roomID
+            for update in updates {
+                Task {
+                    _ = await LiveVoiceService.shared.sendToolUpdate(
+                        roomID: targetRoom,
+                        kind: update.kind,
+                        text: update.text,
+                        senderName: update.senderName
+                    )
+                }
+            }
+        }
         .onDisappear {
+            if LiveVoiceService.shared.activeThreadRoot(for: roomID) == rootEventID {
+                LiveVoiceService.shared.setActiveThreadRoot(nil, for: roomID)
+            }
             threadUpdatesTask?.cancel()
             threadUpdatesTask = nil
             environment.timeline.closeThreadTimeline(roomID: roomID, rootEventID: rootEventID)
@@ -8052,6 +8251,8 @@ private struct TimelineRow: View {
     let onForward: () -> Void
     /// Saves the message to Later; nil where it cannot be saved.
     var onSaveToLater: (() -> Void)? = nil
+    /// Speaks a locally sanitized voice summary via Live Voice; nil when unconfigured or non-text.
+    var onVoiceSummary: (() -> Void)? = nil
     let onPollVote: ([String]) async -> Bool
     let onDeclineCall: () async -> Bool
     let onPinToNotes: () -> Void
@@ -8305,6 +8506,10 @@ private struct TimelineRow: View {
                 isSelectingText = true
             }
             .accessibilityIdentifier("TimelineItemSelectText-\(item.eventID)")
+        }
+        if let onVoiceSummary {
+            Button("Voice Summary", systemImage: "waveform", action: onVoiceSummary)
+                .accessibilityIdentifier("TimelineItemVoiceSummary-\(item.eventID)")
         }
         if TimelinePinActionAvailability.forItem(item).canPinToPrivateNotes {
             Button("Pin to Notes", systemImage: "note.text.badge.plus", action: onPinToNotes)
@@ -10625,16 +10830,11 @@ private struct ComposerView: View {
     var onSendCommandPoll: ((SynaraCommandPoll, String) -> Void)?
     var isDirectRoom = false
     var onSendVoiceClip: ((RecordedVoiceClip, [String]) -> Void)? = nil
-    var onSendVoiceModeCommand: ((HermesVoiceMode, [String]) async -> Void)? = nil
     @Environment(\.appEnvironment) private var environment
     @StateObject private var voiceRecorder = VoiceMessageRecorder()
     @ObservedObject private var voiceCoordinator = RoomVoiceCoordinator.shared
-    @State private var isVoiceControlsPresented = false
-    /// The attachment sheet hands over to Voice controls once it is gone.
-    @State private var opensVoiceControlsAfterAttachmentSheet = false
     @State private var configuredAgentUserIDs: [String] = []
     @State private var voiceRoomMembers: [RoomMemberSummary] = []
-    @State private var sendingVoiceMode: HermesVoiceMode?
     @State private var voiceError: String?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -10837,27 +11037,6 @@ private struct ComposerView: View {
         .onDisappear {
             voiceRecorder.cancel()
         }
-        .sheet(isPresented: $isVoiceControlsPresented) {
-            VoiceControlsSheet(
-                roomID: roomID,
-                isDirect: isDirectRoom,
-                roomAgents: voiceRoomAgents,
-                sendingMode: sendingVoiceMode,
-                onSendVoiceMode: { mode in
-                    guard let onSendVoiceModeCommand, sendingVoiceMode == nil else { return }
-                    sendingVoiceMode = mode
-                    Task {
-                        await onSendVoiceModeCommand(mode, voiceMentionUserIDs)
-                        await MainActor.run {
-                            sendingVoiceMode = nil
-                            isVoiceControlsPresented = false
-                        }
-                    }
-                }
-            )
-            .presentationDetents([.medium])
-            .presentationDragIndicator(.visible)
-        }
         .onChange(of: text) { value in
             reconcileExternalText(value)
         }
@@ -10889,9 +11068,6 @@ private struct ComposerView: View {
             if opensGifPickerAfterAttachmentSheet {
                 opensGifPickerAfterAttachmentSheet = false
                 gifPickerRequest = GifPickerRequest()
-            } else if opensVoiceControlsAfterAttachmentSheet {
-                opensVoiceControlsAfterAttachmentSheet = false
-                isVoiceControlsPresented = true
             }
         }) {
             AttachmentOptionsSheet(
@@ -10926,19 +11102,13 @@ private struct ComposerView: View {
                 onGif: canOfferGifPicker ? {
                     opensGifPickerAfterAttachmentSheet = true
                     isAttachmentSheetPresented = false
-                } : nil,
-                onVoiceControls: onSendVoiceModeCommand != nil ? {
-                    opensVoiceControlsAfterAttachmentSheet = true
-                    isAttachmentSheetPresented = false
-                } : nil,
-                isHandsFreeEnabled: voiceCoordinator.isHandsFreeEnabled(in: roomID)
+                } : nil
             )
             .presentationDetents([
                 .height(
                     CGFloat(
                         260
                             + (canOfferGifPicker ? 60 : 0)
-                            + (onSendVoiceModeCommand != nil ? 60 : 0)
                     )
                 ),
             ])
@@ -11048,9 +11218,6 @@ private struct ComposerView: View {
                 HStack(spacing: SynaraSpacing.small) {
                     attachmentButton
                     formattingButton
-                    if onSendVoiceModeCommand != nil, voiceCoordinator.isHandsFreeEnabled(in: roomID) {
-                        voiceControlsButton
-                    }
                     Spacer(minLength: SynaraSpacing.small)
                     sendButton
                 }
@@ -11091,26 +11258,6 @@ private struct ComposerView: View {
             return agent.displayName
         }
         return targetID
-    }
-
-    private var voiceControlsButton: some View {
-        let active = voiceCoordinator.isHandsFreeEnabled(in: roomID)
-        return Button {
-            isVoiceControlsPresented = true
-        } label: {
-            Image(systemName: active ? "headphones.circle.fill" : "headphones")
-                .font(.system(size: 15, weight: .semibold))
-                .frame(width: 28, height: 28)
-                .foregroundStyle(active ? SynaraColor.accent : SynaraColor.secondaryText)
-                .background(active ? SynaraColor.accent.opacity(0.12) : Color.clear)
-                .clipShape(Circle())
-                .frame(width: 38, height: 44)
-        }
-        .buttonStyle(SynaraTactileButtonStyle())
-        .contentShape(Rectangle())
-        .accessibilityLabel(active ? "Voice controls (hands-free playback on)" : "Voice controls")
-        .accessibilityAddTraits(active ? .isSelected : [])
-        .accessibilityIdentifier("ComposerVoiceControlsButton")
     }
 
     private func startVoiceRecording() {
@@ -11243,10 +11390,6 @@ private struct ComposerView: View {
 
             composerField
                 .frame(minHeight: SynaraHitTarget.minimum)
-
-            if showsFormattingToggle, onSendVoiceModeCommand != nil, voiceCoordinator.isHandsFreeEnabled(in: roomID) {
-                voiceControlsButton
-            }
 
             if showsFormattingToggle {
                 formattingButton
@@ -11770,26 +11913,11 @@ private struct AttachmentOptionsSheet: View {
     /// Opens GIF search; `nil` when this build or the user's settings do
     /// not offer it.
     var onGif: (() -> Void)?
-    /// Opens Room Voice Controls; `nil` when voice mode commands are unavailable.
-    var onVoiceControls: (() -> Void)?
-    var isHandsFreeEnabled = false
 
     private var options: [AttachmentOption] {
         var result = Self.mediaOptions
         if onGif != nil {
             result.append(Self.gifOption)
-        }
-        if onVoiceControls != nil {
-            result.append(
-                AttachmentOption(
-                    identifier: "Voice Controls",
-                    title: isHandsFreeEnabled
-                        ? String(localized: "Voice controls (On)")
-                        : String(localized: "Voice controls"),
-                    systemImage: isHandsFreeEnabled ? "headphones.circle.fill" : "headphones",
-                    kind: .voiceControls
-                )
-            )
         }
         return result
     }
@@ -11918,15 +12046,6 @@ private struct AttachmentOptionsSheet: View {
             .accessibilityLabel(Text("Send a GIF"))
             .accessibilityHint(Text("Searches KLIPY for a GIF to send"))
             .accessibilityIdentifier("AttachmentOption-\(option.identifier)")
-        case .voiceControls:
-            Button {
-                onVoiceControls?()
-            } label: {
-                AttachmentOptionLabel(option: option)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(option.title))
-            .accessibilityIdentifier("AttachmentOption-\(option.identifier)")
         }
     }
 }
@@ -11996,7 +12115,6 @@ private struct AttachmentOption: Identifiable {
         case file
         case camera
         case gif
-        case voiceControls
     }
 
     /// Stable English name for the accessibility identifier; `title` is localized.

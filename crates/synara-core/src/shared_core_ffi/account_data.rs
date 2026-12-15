@@ -2,11 +2,49 @@
 
 use super::*;
 use crate::app::account_data::NativeMDirectMutationResult;
+use crate::app::live_voice::{
+    encode_live_voice_synced_settings, parse_live_voice_synced_settings, LiveVoiceSyncedSettings,
+    LIVE_VOICE_ACCOUNT_DATA_TYPE,
+};
+use crate::app::live_voice_token::{LiveVoiceTokenPullOutcome, LiveVoiceTokenSyncState};
 use crate::app::room_directory::NativeRoomDirectoryProtocols;
 use crate::app::room_directory::NativeRoomDirectorySearchResponse;
 use crate::app::room_profile::MatrixRoomDirectoryVisibilityResult;
 use crate::app::room_profile::MatrixRoomDirectoryVisibilityWriteResult;
 use crate::core_api::MatrixStatusOk;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum LiveVoiceTokenPullStatus {
+    Token,
+    Cleared,
+    RemoteEmpty,
+    Unchanged,
+    NeedsKey,
+    UnknownKey,
+    Invalid,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct LiveVoiceTokenPullDto {
+    pub status: LiveVoiceTokenPullStatus,
+    pub token: Option<String>,
+    pub updated_at: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Error)]
+pub enum LiveVoiceSettingsCommandError {
+    Failed { code: String, description: String },
+}
+
+impl std::fmt::Display for LiveVoiceSettingsCommandError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Failed { description, .. } => formatter.write_str(description),
+        }
+    }
+}
+
+impl std::error::Error for LiveVoiceSettingsCommandError {}
 
 pub(super) fn account_data_owner_update_family(
     kind: NativeAccountDataWakeupKind,
@@ -19,6 +57,8 @@ pub(super) fn account_data_owner_update_family(
         // Older iOS waiters ignore unknown families, so this cannot mis-route
         // into the image-pack UI. New iOS refetches history on this family.
         NativeAccountDataWakeupKind::AgentApprovalHistory => Some("agent_approval_history"),
+        NativeAccountDataWakeupKind::LiveVoiceSettings => Some("live_voice_settings"),
+        NativeAccountDataWakeupKind::LiveVoiceToken => Some("live_voice_token"),
     }
 }
 
@@ -1217,5 +1257,138 @@ impl SharedCore {
                 map_directory_search_core_error(ROOM_DIRECTORY_CANCEL_NO_SESSION_CODE, error)
             })?;
         room_directory_search_dto(response)
+    }
+
+    pub async fn live_voice_settings_snapshot(
+        &self,
+    ) -> Result<LiveVoiceSyncedSettings, LiveVoiceSettingsCommandError> {
+        let response = self
+            .core
+            .account_data_get(crate::core_api::NativeAccountDataGetRequest {
+                event_type: LIVE_VOICE_ACCOUNT_DATA_TYPE.to_owned(),
+                room_id: None,
+            })
+            .await
+            .map_err(|error| LiveVoiceSettingsCommandError::Failed {
+                code: error
+                    .diagnostic_id
+                    .unwrap_or_else(|| "live-voice-settings-read-failed".to_owned()),
+                description: "Could not read synced Live Voice settings.".to_owned(),
+            })?;
+        Ok(response
+            .content
+            .as_ref()
+            .map(parse_live_voice_synced_settings)
+            .unwrap_or_default())
+    }
+
+    pub async fn live_voice_settings_set(
+        &self,
+        settings: LiveVoiceSyncedSettings,
+    ) -> Result<LiveVoiceSyncedSettings, LiveVoiceSettingsCommandError> {
+        let content = encode_live_voice_synced_settings(&settings).map_err(|err| {
+            LiveVoiceSettingsCommandError::Failed {
+                code: "live-voice-settings-invalid-url".to_owned(),
+                description: err.user_message().to_owned(),
+            }
+        })?;
+        let response = self
+            .core
+            .account_data_set(crate::core_api::NativeAccountDataSetRequest {
+                event_type: LIVE_VOICE_ACCOUNT_DATA_TYPE.to_owned(),
+                room_id: None,
+                content,
+            })
+            .await
+            .map_err(|error| LiveVoiceSettingsCommandError::Failed {
+                code: error
+                    .diagnostic_id
+                    .unwrap_or_else(|| "live-voice-settings-write-failed".to_owned()),
+                description: "Could not save synced Live Voice settings.".to_owned(),
+            })?;
+        Ok(response
+            .content
+            .as_ref()
+            .map(parse_live_voice_synced_settings)
+            .unwrap_or(settings))
+    }
+
+    pub async fn live_voice_token_save(
+        &self,
+        token: String,
+    ) -> Result<LiveVoiceTokenSyncState, LiveVoiceSettingsCommandError> {
+        self.core
+            .live_voice_token_save(Some(&token))
+            .await
+            .map_err(|error| LiveVoiceSettingsCommandError::Failed {
+                code: error
+                    .diagnostic_id
+                    .unwrap_or_else(|| "live-voice-token-save-failed".to_owned()),
+                description: "Could not sync Live Voice access token.".to_owned(),
+            })
+    }
+
+    pub async fn live_voice_token_clear(
+        &self,
+    ) -> Result<LiveVoiceTokenSyncState, LiveVoiceSettingsCommandError> {
+        self.core
+            .live_voice_token_save(None)
+            .await
+            .map_err(|error| LiveVoiceSettingsCommandError::Failed {
+                code: error
+                    .diagnostic_id
+                    .unwrap_or_else(|| "live-voice-token-clear-failed".to_owned()),
+                description: "Could not clear synced Live Voice access token.".to_owned(),
+            })
+    }
+
+    pub async fn live_voice_token_pull(
+        &self,
+    ) -> Result<LiveVoiceTokenPullDto, LiveVoiceSettingsCommandError> {
+        let outcome = self.core.live_voice_token_pull().await.map_err(|error| {
+            LiveVoiceSettingsCommandError::Failed {
+                code: error
+                    .diagnostic_id
+                    .unwrap_or_else(|| "live-voice-token-pull-failed".to_owned()),
+                description: "Could not read synced Live Voice access token.".to_owned(),
+            }
+        })?;
+        Ok(match outcome {
+            LiveVoiceTokenPullOutcome::Token { token, updated_at } => LiveVoiceTokenPullDto {
+                status: LiveVoiceTokenPullStatus::Token,
+                token: Some(token.to_string()),
+                updated_at,
+            },
+            LiveVoiceTokenPullOutcome::Cleared { updated_at } => LiveVoiceTokenPullDto {
+                status: LiveVoiceTokenPullStatus::Cleared,
+                token: None,
+                updated_at,
+            },
+            LiveVoiceTokenPullOutcome::RemoteEmpty => LiveVoiceTokenPullDto {
+                status: LiveVoiceTokenPullStatus::RemoteEmpty,
+                token: None,
+                updated_at: 0,
+            },
+            LiveVoiceTokenPullOutcome::Unchanged => LiveVoiceTokenPullDto {
+                status: LiveVoiceTokenPullStatus::Unchanged,
+                token: None,
+                updated_at: 0,
+            },
+            LiveVoiceTokenPullOutcome::NeedsKey => LiveVoiceTokenPullDto {
+                status: LiveVoiceTokenPullStatus::NeedsKey,
+                token: None,
+                updated_at: 0,
+            },
+            LiveVoiceTokenPullOutcome::UnknownKey => LiveVoiceTokenPullDto {
+                status: LiveVoiceTokenPullStatus::UnknownKey,
+                token: None,
+                updated_at: 0,
+            },
+            LiveVoiceTokenPullOutcome::Invalid => LiveVoiceTokenPullDto {
+                status: LiveVoiceTokenPullStatus::Invalid,
+                token: None,
+                updated_at: 0,
+            },
+        })
     }
 }
