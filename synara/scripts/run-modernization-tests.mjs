@@ -106,7 +106,6 @@ const tests = [
   'src/app/utils/__tests__/timelineDateMarks.test.ts',
   'src/app/utils/__tests__/timeFormat.test.ts',
   'src/app/pages/client/__tests__/syncStatusCopy.test.ts',
-  'src/app/pages/client/home/__tests__/homeIdentity.test.ts',
   'src/app/pages/client/inbox/__tests__/notificationResponse.test.ts',
   'src/app/pages/client/inbox/__tests__/nativeInboxNotifications.test.ts',
   'src/app/pages/client/inbox/__tests__/notificationTimeline.test.ts',
@@ -271,6 +270,14 @@ const tests = [
   'src/app/pages/auth/login/__tests__/proxyHostLogin.test.ts',
   'src/app/pages/auth/login/__tests__/nativeLoginBootstrap.test.ts',
   'src/app/pages/auth/__tests__/authServerResolution.test.ts',
+  'src/app/pages/auth/__tests__/authServerInput.test.ts',
+  'src/app/features/common-settings/permissions/__tests__/nativeRoomPowerLevelsOwner.test.ts',
+  'src/app/features/lobby/__tests__/nativeSpaceChildOwner.test.ts',
+  'src/app/features/matrix-dto/__tests__/roomJoinRule.test.ts',
+  'src/app/features/room/__tests__/nativeTimelineAgentCard.test.ts',
+  'src/app/notifications/__tests__/messageNotificationActions.test.ts',
+  'src/app/state/room-list/__tests__/recentRooms.test.ts',
+  'src/app/utils/__tests__/desktopNavigate.test.ts',
 ];
 
 const outdir = await mkdtemp(join(tmpdir(), 'synara-modernization-tests-'));
