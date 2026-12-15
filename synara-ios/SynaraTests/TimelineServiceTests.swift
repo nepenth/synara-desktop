@@ -3859,6 +3859,31 @@ final class TimelineServiceTests: XCTestCase {
         XCTAssertEqual(filtered, items)
     }
 
+    func testIdentifiedMatrixSegmentsPreservesDetailsIdentityAcrossLiveEdits() {
+        let initialSegments = MatrixHTMLRenderer.segments(
+            body: "Tool Activity",
+            html: #"<details><summary>Tool Activity (1)</summary><p>Running search</p></details>"#
+        )
+        let updatedSegments = MatrixHTMLRenderer.segments(
+            body: "Tool Activity",
+            html: #"<details><summary>Tool Activity (2)</summary><p>Running search</p><p>Reading file</p></details>"#
+        )
+
+        let initialIDs = identifiedMatrixSegments(initialSegments).map(\.id)
+        let updatedIDs = identifiedMatrixSegments(updatedSegments).map(\.id)
+
+        XCTAssertEqual(initialIDs.count, 1)
+        XCTAssertEqual(initialIDs, updatedIDs)
+
+        let multipleSegments = MatrixHTMLRenderer.segments(
+            body: "Two sections",
+            html: #"<details><summary>First</summary><p>A</p></details><details><summary>Second</summary><p>B</p></details>"#
+        )
+        let multipleIDs = identifiedMatrixSegments(multipleSegments).map(\.id)
+        XCTAssertEqual(multipleIDs.count, 2)
+        XCTAssertNotEqual(multipleIDs[0], multipleIDs[1])
+    }
+
     private func richText(from segment: MatrixHTMLRenderer.Segment?) -> MatrixHTMLRenderer.RichText? {
         guard case let .richText(text) = segment else {
             return nil

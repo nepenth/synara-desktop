@@ -6835,7 +6835,7 @@ private struct MatrixHeadingBlockView: View {
     }
 }
 
-private struct IdentifiedMatrixSegment: Identifiable {
+struct IdentifiedMatrixSegment: Identifiable {
     let id: String
     let segment: MatrixHTMLRenderer.Segment
 }
@@ -6843,7 +6843,7 @@ private struct IdentifiedMatrixSegment: Identifiable {
 /// Content-derived identities preserve disclosure/spoiler state when an
 /// unrelated timeline update reconstructs the message view. The occurrence
 /// suffix keeps duplicate semantic blocks distinct without relying on hashes.
-private func identifiedMatrixSegments(
+func identifiedMatrixSegments(
     _ segments: [MatrixHTMLRenderer.Segment]
 ) -> [IdentifiedMatrixSegment] {
     var occurrences: [String: Int] = [:]
@@ -6872,7 +6872,10 @@ private func matrixSegmentSignature(_ segment: MatrixHTMLRenderer.Segment) -> St
     case let .code(block): return "code:\(block.language ?? "")\u{0}\(block.code)"
     case let .quote(text): return "quote\u{0}\(text.plainText)"
     case let .spoiler(block): return "spoiler:\(block.reason ?? "")\u{0}\(block.content.plainText)"
-    case let .details(block): return "details\u{0}\(block.summary)\u{1}\(block.body)"
+    // Key disclosure blocks by type + occurrence index only (not summary/body)
+    // so live-edited sections (such as streaming Tool Activity) stay expanded
+    // when incoming `m.replace` updates change their summary count or body.
+    case .details: return "details"
     case let .table(block):
         return "table\u{0}" + block.rows.map { $0.cells.map(\.plainText).joined(separator: "\u{2}") }
             .joined(separator: "\u{1}")
