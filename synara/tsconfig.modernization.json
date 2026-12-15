@@ -17,7 +17,6 @@
     "src/app/utils/agentApprovals.ts",
     "src/app/utils/hermes.ts",
     "src/app/utils/polls.ts",
-    "src/app/components/message/content/PollContent.tsx",
     "src/app/components/editor/__tests__/richText.test.ts"
   ]
 }

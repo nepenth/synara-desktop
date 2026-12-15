@@ -2,11 +2,6 @@ import { createVar, keyframes, style, styleVariants } from '@vanilla-extract/css
 import { recipe, RecipeVariants } from '@vanilla-extract/recipes';
 import { DefaultReset, color, config, toRem } from 'folds';
 
-export const StickySection = style({
-  position: 'sticky',
-  top: config.space.S100,
-});
-
 const SpacingVar = createVar();
 const SpacingVariant = styleVariants({
   '0': {
@@ -112,15 +107,6 @@ export const MessageBase = recipe({
 
 export type MessageBaseVariants = RecipeVariants<typeof MessageBase>;
 
-export const CompactHeader = style([
-  DefaultReset,
-  StickySection,
-  {
-    maxWidth: toRem(170),
-    width: '100%',
-  },
-]);
-
 export const AvatarBase = style({
   paddingTop: toRem(4),
   transition: 'transform 200ms cubic-bezier(0, 0.8, 0.67, 0.97)',
@@ -136,33 +122,6 @@ export const AvatarBase = style({
 
 export const ModernBefore = style({
   minWidth: toRem(36),
-});
-
-export const BubbleBefore = style({
-  minWidth: toRem(36),
-});
-
-export const BubbleContent = style({
-  maxWidth: toRem(800),
-  padding: config.space.S200,
-  backgroundColor: color.SurfaceVariant.Container,
-  color: color.SurfaceVariant.OnContainer,
-  borderRadius: config.radii.R500,
-  position: 'relative',
-});
-
-export const BubbleContentArrowLeft = style({
-  borderTopLeftRadius: 0,
-});
-
-export const BubbleLeftArrow = style({
-  width: toRem(9),
-  height: toRem(8),
-
-  position: 'absolute',
-  top: 0,
-  left: toRem(-8),
-  zIndex: 1,
 });
 
 export const Username = style({
