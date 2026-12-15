@@ -36,12 +36,14 @@ pub const PLAYBACK_MAX_BUFFERED_SAMPLES: usize =
 /// Using 3× the 80 ms frame cadence (240 ms) prevents 1–5 ms OS audio callback
 /// jitter from double-sending silence frames alongside live mic frames.
 pub const UPLINK_BACKSTOP_STALL_MS: u64 = AMPHION_FRAME_MS * 3;
-/// Initial playback jitter pre-buffer (240 ms) accumulated when transitioning
-/// from idle/underrun/flush before draining samples to the output device.
-pub const PLAYBACK_PREBUFFER_MS: u64 = 240;
-/// Maximum wall-clock wait before releasing a short utterance (< 240 ms) from
+/// Initial playback jitter pre-buffer (320 ms = 2 × 160 ms Dots.TTS chunks)
+/// accumulated when transitioning from idle/underrun/flush before draining
+/// samples to the output device, absorbing 240–260 ms DiT patch gaps plus
+/// reverse-proxy/network jitter.
+pub const PLAYBACK_PREBUFFER_MS: u64 = 320;
+/// Maximum wall-clock wait before releasing a short utterance (< 320 ms) from
 /// the playback pre-buffer so brief replies ("Yes.", "Done.") never stall.
-pub const PLAYBACK_PREBUFFER_MAX_WAIT_MS: u64 = 280;
+pub const PLAYBACK_PREBUFFER_MAX_WAIT_MS: u64 = 360;
 /// Quiet drain window after BOTH `reply.done` and the most recent downlink
 /// audio chunk before auto-closing a Voice Summary session.
 pub const SUMMARY_QUIET_DRAIN_MS: u64 = 1_200;

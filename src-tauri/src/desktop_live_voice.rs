@@ -1294,7 +1294,7 @@ fn spawn_playback_thread(
                 }
 
                 // Release short (< prebuffer) utterances once the max-wait deadline
-                // elapses so brief replies never stall waiting for 240 ms of audio.
+                // elapses so brief replies never stall waiting for 320 ms of audio.
                 let cur_len = ring.len();
                 if cur_len == 0 || ring.is_primed() {
                     unprimed_since = None;

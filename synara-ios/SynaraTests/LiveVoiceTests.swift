@@ -322,7 +322,7 @@ final class LiveVoiceTests: XCTestCase {
         XCTAssertTrue(LiveVoicePlaybackPolicy.shouldFlushPlaybackOnYield(pttMode: true, pttPressed: true))
         XCTAssertTrue(LiveVoicePlaybackPolicy.shouldFlushPlaybackOnYield(pttMode: false, pttPressed: false))
 
-        // Playback pre-buffer waits until 240 ms buffered or 280 ms max-wait elapsed.
+        // Playback pre-buffer waits until 320 ms buffered or 360 ms max-wait elapsed.
         XCTAssertFalse(
             LiveVoicePlaybackPolicy.shouldStartPrebufferedPlayback(
                 pendingSamples: 3_840,

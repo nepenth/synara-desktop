@@ -16,8 +16,8 @@ private enum LiveVoiceClock {
     static let maxDownlinkSamples = 1_440_000 // 30.0 s @ 48 kHz
     static let playbackTailSeconds: TimeInterval = 0.25
     static let scheduleAheadSamples = 24_000 // 500 ms @ 48 kHz
-    static let prebufferSamples = 11_520 // 240 ms @ 48 kHz
-    static let prebufferMaxWaitSeconds: TimeInterval = 0.28
+    static let prebufferSamples = 15_360 // 320 ms @ 48 kHz (2 x 160 ms Dots.TTS chunks)
+    static let prebufferMaxWaitSeconds: TimeInterval = 0.36
     static let uplinkBackstopStallSeconds: TimeInterval = 0.24
     static let readyTimeoutNanoseconds: UInt64 = 8_000_000_000
     static let sendTimeout: TimeInterval = 8
@@ -1082,7 +1082,7 @@ private final class LiveVoiceAudioPipeline {
     private func silenceTick() {
         guard uplinkEnabled else { return }
         let now = ProcessInfo.processInfo.systemUptime
-        // Release any short (< 240 ms) utterance held in the playback pre-buffer
+        // Release any short (< 320 ms) utterance held in the playback pre-buffer
         // once the max-wait deadline elapses.
         if downlinkPrimed == false && pendingDownlink.isEmpty == false {
             pumpDownlink()
