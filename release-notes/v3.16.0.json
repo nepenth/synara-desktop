@@ -1,0 +1,33 @@
+{
+  "version": "3.16.0",
+  "headline": "OpenAI Realtime, Gemini Live, and smoother Live Voice audio",
+  "items": [
+    {
+      "text": "Connect any OpenAI Realtime or Google Gemini Live endpoint in Settings Voice, including optional model selection.",
+      "platforms": [
+        "desktop",
+        "ios"
+      ]
+    },
+    {
+      "text": "Discover available voices directly from your voice server or enter any voice ID instead of fixed presets.",
+      "platforms": [
+        "desktop",
+        "ios"
+      ]
+    },
+    {
+      "text": "Live Voice playback now buffers smoothly without audio dropouts, clipped replies, or early summary cutoffs.",
+      "platforms": [
+        "desktop",
+        "ios"
+      ]
+    },
+    {
+      "text": "Expanded collapsible sections stay open on iPhone and iPad when a message updates live.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

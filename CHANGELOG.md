@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## [3.16.0] - 2026-12-15
+
+- Standards-based Live Voice & dynamic voice discovery (core, desktop & iOS): replaced the AmphionLive-only wire protocol and hardcoded 5-voice preset allowlist with industry-standard **OpenAI Realtime (`/v1/realtime` — GA, xAI/hybrid, and beta/vLLM dialect auto-detection)** and **Google Gemini Live (`BidiGenerateContent` v1beta)** across `synara-core`, Desktop, and iOS; added a **Protocol** picker, optional **Model** ID, freeform validated **Voice ID** (`""` = Server default), and **Test & refresh voices** in-band WebSocket discovery in **Settings → Voice** (`in.synara.live_voice` v2); enforced origin-bound `(protocol, host:port)` keyring/Keychain secret isolation, host-pinned in-memory Gemini `?key=` auth, strict FIFO PTT/commit ordering, and zero WebView CSP relaxations (`docs/live-voice.md`).
+- Live Voice playback & drain stability (core, desktop & iOS): replaced Desktop's `Mutex<VecDeque<f32>>` playback ring with a safe lock-free `SpscAudioRing`, added a `320 ms` playback jitter pre-buffer (`360 ms` max-wait release), expanded max downlink buffering from `2 s` to `30 s` (`512`-slot Desktop downlink queue, `500 ms` iOS schedule-ahead), waited `1.2 s` quiet after both `response.done` and the final audio delta before closing Voice Summary, and gated server barge-in flushes while Push-to-Talk is released.
+- iOS collapsible `<details>` persistence: keyed `.details` HTML segments in `RoomTimelineView.swift` by type and occurrence index instead of summary/body text so expanded sections (such as streaming Tool Activity) stay open across live `m.replace` edits.
+- Fixture hygiene & support contact: sanitized test/doc/harness placeholder hostnames and Matrix handles and updated the support email to `support@whylandcreative.com`.
+
 ## [3.15.0] - 2026-12-15
 
 - Live Voice & Voice Summary (core, desktop & iOS): added unified AmphionLive (`/ws/amphionlive`) full-duplex voice conversation and one-click spoken Voice Summaries across `synara-core`, Desktop (`src-tauri` + React), and iOS (`LiveVoiceService` + SwiftUI), with a dedicated **Settings → Voice** page, cross-device settings sync (`in.synara.live_voice`), end-to-end encrypted bearer token sync (`in.synara.live_voice.token` backed by Matrix Secret Storage + verified own-device Olm sharing with OS Keyring/iOS Keychain fallback), a zero-clutter room header waveform entry point, an active-only frosted-glass HUD (`Hold to talk` / `Open mic`, contextual `Mute`, `Read replies`, Desktop hover-rail Voice Summary), and iOS VPIO AEC + Bluetooth/CarPlay + `UIBackgroundModes: audio` support.
