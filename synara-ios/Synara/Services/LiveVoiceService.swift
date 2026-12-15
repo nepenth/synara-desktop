@@ -13,21 +13,75 @@ private enum LiveVoiceClock {
     static let frameMilliseconds = 80
     static let frameSamples = 1_280
     static let frameBytes = 2_560
-    static let maxDownlinkSamples = 96_000 // 2.0 s @ 48 kHz
+    static let maxDownlinkSamples = 1_440_000 // 30.0 s @ 48 kHz
     static let playbackTailSeconds: TimeInterval = 0.25
-    static let scheduleAheadSamples = 4_800
+    static let scheduleAheadSamples = 24_000 // 500 ms @ 48 kHz
+    static let prebufferSamples = 11_520 // 240 ms @ 48 kHz
+    static let prebufferMaxWaitSeconds: TimeInterval = 0.28
+    static let uplinkBackstopStallSeconds: TimeInterval = 0.24
     static let readyTimeoutNanoseconds: UInt64 = 8_000_000_000
     static let sendTimeout: TimeInterval = 8
     static let endSendTimeout: TimeInterval = 1.5
     static let routeDebounceNanoseconds: UInt64 = 200_000_000
     static let routeEchoIgnoreSeconds: TimeInterval = 0.75
-    static let summaryDrainMinimum: TimeInterval = 0.15
-    static let summaryDrainTimeout: TimeInterval = 15
+    static let summaryDrainMinimum: TimeInterval = 1.2
+    static let summaryDrainTimeout: TimeInterval = 20
     static let summaryDrainPollNanoseconds: UInt64 = 80_000_000
     static let delegateDedupeWindowMs: UInt64 = 30_000
     static let delegateDedupeCap = 32
     static let preferredIOBufferSeconds: TimeInterval = 0.02
     static let silenceFrame = Data(count: frameBytes)
+}
+
+/// Pure, unit-tested audio stability policies matching `synara-core` and Desktop.
+enum LiveVoicePlaybackPolicy {
+    static let uplinkFrameSeconds: TimeInterval = Double(LiveVoiceClock.frameMilliseconds) / 1_000.0
+    static let uplinkBackstopStallSeconds: TimeInterval = LiveVoiceClock.uplinkBackstopStallSeconds
+    static let prebufferSamples: Int = LiveVoiceClock.prebufferSamples
+    static let prebufferMaxWaitSeconds: TimeInterval = LiveVoiceClock.prebufferMaxWaitSeconds
+    static let summaryQuietDrainSeconds: TimeInterval = LiveVoiceClock.summaryDrainMinimum
+
+    static func shouldEmitUplinkBackstop(
+        captureMicRunning: Bool,
+        micStallElapsed: TimeInterval,
+        sinceLastFrame: TimeInterval
+    ) -> Bool {
+        if captureMicRunning == false {
+            return true
+        }
+        return micStallElapsed >= uplinkBackstopStallSeconds && sinceLastFrame >= uplinkFrameSeconds
+    }
+
+    static func shouldFlushPlaybackOnYield(pttMode: Bool, pttPressed: Bool) -> Bool {
+        !pttMode || pttPressed
+    }
+
+    static func shouldCloseSummaryAfterDrain(
+        queuedSamples: Int,
+        sinceReplyDone: TimeInterval,
+        sinceLastAudio: TimeInterval,
+        maxDrainTimeout: TimeInterval
+    ) -> Bool {
+        if sinceReplyDone >= maxDrainTimeout {
+            return true
+        }
+        return queuedSamples == 0
+            && sinceReplyDone >= summaryQuietDrainSeconds
+            && sinceLastAudio >= summaryQuietDrainSeconds
+    }
+
+    static func shouldStartPrebufferedPlayback(
+        pendingSamples: Int,
+        scheduledSamples: Int,
+        primed: Bool,
+        unprimedWait: TimeInterval
+    ) -> Bool {
+        if primed || scheduledSamples > 0 {
+            return pendingSamples > 0
+        }
+        guard pendingSamples > 0 else { return false }
+        return pendingSamples >= prebufferSamples || unprimedWait >= prebufferMaxWaitSeconds
+    }
 }
 
 // MARK: - State, Errors & Types
@@ -648,6 +702,7 @@ private final class LiveVoiceAudioPipeline {
     private let captureRing = LiveVoiceCaptureRing()
     private var captureDrainScratch: [Float] = []
     private var lastFrameSentUptime: TimeInterval = 0
+    private var lastMicSamplesUptime: TimeInterval = 0
     private var silenceTimer: DispatchSourceTimer?
     private var configObserver: NSObjectProtocol?
     private var routeObserver: NSObjectProtocol?
@@ -667,6 +722,8 @@ private final class LiveVoiceAudioPipeline {
     private var playbackMuteUntil: TimeInterval = 0
     private var pendingDownlink: [Float] = []
     private var scheduledDownlinkSamples = 0
+    private var downlinkPrimed = false
+    private var downlinkUnprimedSince: TimeInterval?
     private var playbackGeneration: UInt64 = 0
     private var ignoreConfigUntil: TimeInterval = 0
     private var lastLevelUptime: TimeInterval = 0
@@ -724,6 +781,9 @@ private final class LiveVoiceAudioPipeline {
             self.muted = false
             self.uplinkEnabled = true
             self.framer.reset()
+            self.lastMicSamplesUptime = ProcessInfo.processInfo.systemUptime
+            self.downlinkPrimed = false
+            self.downlinkUnprimedSince = nil
             do {
                 try self.startGraph(installMic: captureMic && self.interrupted == false)
                 self.ensureSilenceTimer()
@@ -781,6 +841,8 @@ private final class LiveVoiceAudioPipeline {
             self.playerNode.stop()
             self.pendingDownlink.removeAll(keepingCapacity: true)
             self.scheduledDownlinkSamples = 0
+            self.downlinkPrimed = false
+            self.downlinkUnprimedSince = nil
             self.downlinkPlaying = false
             self.playbackMuteUntil = 0
             self.rememberQueueCount()
@@ -878,6 +940,7 @@ private final class LiveVoiceAudioPipeline {
         }
         tapInstalled = true
         captureMicRunning = true
+        lastMicSamplesUptime = ProcessInfo.processInfo.systemUptime
     }
 
     private func removeTap() {
@@ -896,6 +959,8 @@ private final class LiveVoiceAudioPipeline {
         }
         pendingDownlink.removeAll(keepingCapacity: true)
         scheduledDownlinkSamples = 0
+        downlinkPrimed = false
+        downlinkUnprimedSince = nil
         downlinkPlaying = false
         rememberQueueCount()
         if engine.isRunning {
@@ -933,6 +998,7 @@ private final class LiveVoiceAudioPipeline {
         framer.reset()
         captureRing.reset()
         lastFrameSentUptime = 0
+        lastMicSamplesUptime = 0
         hardwareAECActive = false
         playbackMuteUntil = 0
         onDownlinkPlaying?(false)
@@ -1016,9 +1082,24 @@ private final class LiveVoiceAudioPipeline {
     private func silenceTick() {
         guard uplinkEnabled else { return }
         let now = ProcessInfo.processInfo.systemUptime
-        // Always emit an 80 ms zero-PCM frame when the mic tap is not running, OR
-        // as a continuous backstop if capture stalls (e.g. during CarPlay/Bluetooth route changes).
-        if captureMicRunning == false || (now - lastFrameSentUptime) >= Double(LiveVoiceClock.frameMilliseconds) / 1_000.0 {
+        // Release any short (< 240 ms) utterance held in the playback pre-buffer
+        // once the max-wait deadline elapses.
+        if downlinkPrimed == false && pendingDownlink.isEmpty == false {
+            pumpDownlink()
+        }
+        // Emit an 80 ms zero-PCM frame when the mic tap is not running, OR only
+        // on a genuine hardware capture stall (>= 240 ms without mic samples) so
+        // normal OS callback jitter never over-drives the server input queue.
+        let micStall = max(0, now - lastMicSamplesUptime)
+        let sinceLastFrame = max(0, now - lastFrameSentUptime)
+        if LiveVoicePlaybackPolicy.shouldEmitUplinkBackstop(
+            captureMicRunning: captureMicRunning,
+            micStallElapsed: micStall,
+            sinceLastFrame: sinceLastFrame
+        ) {
+            if captureMicRunning {
+                framer.reset()
+            }
             sendSilenceFrame()
         }
     }
@@ -1032,6 +1113,7 @@ private final class LiveVoiceAudioPipeline {
         guard uplinkEnabled, captureMicRunning else { return }
         let sampleRate = captureRing.drain(into: &captureDrainScratch)
         guard sampleRate > 0, captureDrainScratch.isEmpty == false else { return }
+        lastMicSamplesUptime = ProcessInfo.processInfo.systemUptime
         let transmit = transmitMicNow()
         let pcm = resampleToPCM16(captureDrainScratch, sampleRate: sampleRate)
             ?? silenceCovering(captureDrainScratch, sampleRate: sampleRate)
@@ -1159,6 +1241,27 @@ private final class LiveVoiceAudioPipeline {
 
     private func pumpDownlink() {
         guard engine.isRunning, let downlinkFormat else { return }
+        if downlinkPrimed == false && scheduledDownlinkSamples == 0 {
+            guard pendingDownlink.isEmpty == false else {
+                downlinkUnprimedSince = nil
+                return
+            }
+            let now = ProcessInfo.processInfo.systemUptime
+            if downlinkUnprimedSince == nil {
+                downlinkUnprimedSince = now
+            }
+            let wait = max(0, now - (downlinkUnprimedSince ?? now))
+            guard LiveVoicePlaybackPolicy.shouldStartPrebufferedPlayback(
+                pendingSamples: pendingDownlink.count,
+                scheduledSamples: scheduledDownlinkSamples,
+                primed: false,
+                unprimedWait: wait
+            ) else {
+                return
+            }
+            downlinkPrimed = true
+            downlinkUnprimedSince = nil
+        }
         let generation = playbackGeneration
         while scheduledDownlinkSamples < LiveVoiceClock.scheduleAheadSamples && pendingDownlink.isEmpty == false {
             let count = min(3_840, pendingDownlink.count)
@@ -1178,6 +1281,10 @@ private final class LiveVoiceAudioPipeline {
                     guard let self, self.playbackGeneration == generation else { return }
                     self.scheduledDownlinkSamples = max(0, self.scheduledDownlinkSamples - count)
                     self.pumpDownlink()
+                    if self.scheduledDownlinkSamples == 0 && self.pendingDownlink.isEmpty {
+                        self.downlinkPrimed = false
+                        self.downlinkUnprimedSince = nil
+                    }
                     self.rememberQueueCount()
                     self.publishPlaying(naturalCompletion: true)
                 }
@@ -1345,6 +1452,7 @@ final class LiveVoiceService: ObservableObject {
     private var handshakeTimedOut = false
     private var pendingSummaryPrompt: String?
     private var autoCloseAfterReply = false
+    private var lastDownlinkAudioUptime: TimeInterval = 0
     private var audioInterrupted = false
     private var lifecycleTail: Task<Void, Never>?
     private var drainTask: Task<Void, Never>?
@@ -1773,6 +1881,7 @@ final class LiveVoiceService: ObservableObject {
         } catch {
             pendingSummaryPrompt = nil
             autoCloseAfterReply = false
+            lastDownlinkAudioUptime = 0
             let message = (error as? LocalizedError)?.errorDescription ?? String(localized: "Could not connect to Live Voice.")
             errorMessage = message
             await teardownUnlocked(
@@ -1809,6 +1918,7 @@ final class LiveVoiceService: ObservableObject {
             pendingSummaryPrompt = nil
         }
         autoCloseAfterReply = false
+        lastDownlinkAudioUptime = 0
         if readyWaiter != nil {
             failReadyWaiter(LiveVoiceServiceError.message(String(localized: "Live Voice disconnected.")))
         }
@@ -1852,6 +1962,7 @@ final class LiveVoiceService: ObservableObject {
         isDownlinkPlaying = false
         pendingSummaryPrompt = nil
         autoCloseAfterReply = false
+        lastDownlinkAudioUptime = 0
         deduplicator.clear()
     }
 
@@ -1909,6 +2020,7 @@ final class LiveVoiceService: ObservableObject {
         switch message {
         case .data(let data):
             guard readyReceived else { return }
+            lastDownlinkAudioUptime = ProcessInfo.processInfo.systemUptime
             audio.enqueueDownlink(data)
         case .string(let text):
             handleServerText(text, generation: generation)
@@ -1936,7 +2048,10 @@ final class LiveVoiceService: ObservableObject {
             if let finalText, finalText.isEmpty == false {
                 liveCaption = String(finalText.suffix(240))
             }
-            if reason == "yield" {
+            if reason == "yield", LiveVoicePlaybackPolicy.shouldFlushPlaybackOnYield(
+                pttMode: isPushToTalk,
+                pttPressed: isPushToTalkPressed
+            ) {
                 audio.flushDownlink()
                 isDownlinkPlaying = false
             }
@@ -1944,8 +2059,13 @@ final class LiveVoiceService: ObservableObject {
                 armSummaryDrain(generation: generation)
             }
         case .yield:
-            audio.flushDownlink()
-            isDownlinkPlaying = false
+            if LiveVoicePlaybackPolicy.shouldFlushPlaybackOnYield(
+                pttMode: isPushToTalk,
+                pttPressed: isPushToTalkPressed
+            ) {
+                audio.flushDownlink()
+                isDownlinkPlaying = false
+            }
         case .toolCall(let name, let callId, let argumentsJson):
             guard activeMode == .delegation, let roomID = activeRoomID else { return }
             handleDelegateCall(roomID: roomID, name: name, callId: callId, argumentsJson: argumentsJson)
@@ -2066,10 +2186,18 @@ final class LiveVoiceService: ObservableObject {
             while Task.isCancelled == false {
                 try? await Task.sleep(nanoseconds: LiveVoiceClock.summaryDrainPollNanoseconds)
                 guard let self, self.sessionGeneration == generation, self.autoCloseAfterReply else { return }
-                let elapsed = max(0, ProcessInfo.processInfo.systemUptime - startedUptime)
+                let now = ProcessInfo.processInfo.systemUptime
+                let sinceReplyDone = max(0, now - startedUptime)
+                let sinceLastAudio = self.lastDownlinkAudioUptime > 0
+                    ? max(0, now - self.lastDownlinkAudioUptime)
+                    : sinceReplyDone
                 let queued = self.audio.queuedSampleCount()
-                if (queued == 0 && elapsed >= LiveVoiceClock.summaryDrainMinimum)
-                    || elapsed >= LiveVoiceClock.summaryDrainTimeout {
+                if LiveVoicePlaybackPolicy.shouldCloseSummaryAfterDrain(
+                    queuedSamples: queued,
+                    sinceReplyDone: sinceReplyDone,
+                    sinceLastAudio: sinceLastAudio,
+                    maxDrainTimeout: LiveVoiceClock.summaryDrainTimeout
+                ) {
                     self.drainTask = nil
                     self.requestStop()
                     await self.performSerialized {

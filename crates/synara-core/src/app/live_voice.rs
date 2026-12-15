@@ -29,9 +29,24 @@ pub const AMPHION_INPUT_FRAME_SAMPLES: usize = 1_280; // 80 ms @ 16 kHz
 pub const AMPHION_INPUT_FRAME_BYTES: usize = AMPHION_INPUT_FRAME_SAMPLES * 2; // 2,560 bytes
 
 pub const PLAYBACK_TAIL_GUARD_MS: u64 = 250;
-pub const PLAYBACK_MAX_BUFFERED_SECONDS: u32 = 2;
+pub const PLAYBACK_MAX_BUFFERED_SECONDS: u32 = 30;
 pub const PLAYBACK_MAX_BUFFERED_SAMPLES: usize =
     (AMPHION_OUTPUT_SAMPLE_RATE as usize) * (PLAYBACK_MAX_BUFFERED_SECONDS as usize);
+/// Hardware microphone stall threshold before emitting backstop silence frames.
+/// Using 3× the 80 ms frame cadence (240 ms) prevents 1–5 ms OS audio callback
+/// jitter from double-sending silence frames alongside live mic frames.
+pub const UPLINK_BACKSTOP_STALL_MS: u64 = AMPHION_FRAME_MS * 3;
+/// Initial playback jitter pre-buffer (240 ms) accumulated when transitioning
+/// from idle/underrun/flush before draining samples to the output device.
+pub const PLAYBACK_PREBUFFER_MS: u64 = 240;
+/// Maximum wall-clock wait before releasing a short utterance (< 240 ms) from
+/// the playback pre-buffer so brief replies ("Yes.", "Done.") never stall.
+pub const PLAYBACK_PREBUFFER_MAX_WAIT_MS: u64 = 280;
+/// Quiet drain window after BOTH `reply.done` and the most recent downlink
+/// audio chunk before auto-closing a Voice Summary session.
+pub const SUMMARY_QUIET_DRAIN_MS: u64 = 1_200;
+/// Hard safety cap for Voice Summary drain completion.
+pub const SUMMARY_DRAIN_TIMEOUT_MS: u64 = 20_000;
 
 pub const LIVE_VOICE_SUMMARY_MAX_CHARS: usize = 2_000;
 pub const LIVE_VOICE_SPOKEN_MAX_CHARS: usize = 600;
@@ -479,6 +494,54 @@ pub fn compute_playback_mute_until_ms(
     now_mono_ms
         .saturating_add(remaining_ms)
         .saturating_add(tail_guard_ms)
+}
+
+/// Returns `true` only when the hardware microphone has genuinely stalled for
+/// at least `UPLINK_BACKSTOP_STALL_MS` (240 ms) and at least one full 80 ms
+/// frame interval has elapsed since the previous uplink frame.
+///
+/// Prevents normal OS audio callback jitter (1–5 ms) from double-firing
+/// backstop silence frames on top of live mic frames and overflowing the
+/// server's session input backlog.
+pub const fn should_emit_uplink_backstop(
+    mic_stall_elapsed_ms: u64,
+    since_last_frame_ms: u64,
+) -> bool {
+    mic_stall_elapsed_ms >= UPLINK_BACKSTOP_STALL_MS && since_last_frame_ms >= AMPHION_FRAME_MS
+}
+
+/// Returns `true` when a server `yield` event should flush local playback.
+///
+/// In Push-to-Talk mode while PTT is released, the client transmits hard-muted
+/// zero-PCM frames, so any server `yield` cannot be a user barge-in and must
+/// not cut off the active spoken reply.
+pub const fn should_flush_playback_on_yield(ptt_mode: bool, ptt_active: bool) -> bool {
+    !ptt_mode || ptt_active
+}
+
+/// Returns `true` when an auto-closing Voice Summary session has safely
+/// finished playing all trailing TTS audio chunks after `reply.done`.
+///
+/// Because `reply.done` fires when the text thinker finishes while TTS chunks
+/// may still arrive for several hundred milliseconds afterward, closing
+/// requires both an empty playback buffer and `SUMMARY_QUIET_DRAIN_MS` of
+/// silence since BOTH `reply.done` and the most recent downlink audio chunk
+/// (capped by `max_drain_timeout_ms`).
+pub const fn should_close_summary_after_drain(
+    buffered_samples: usize,
+    now_mono_ms: u64,
+    playback_until_mono_ms: u64,
+    since_reply_done_ms: u64,
+    since_last_audio_ms: u64,
+    max_drain_timeout_ms: u64,
+) -> bool {
+    if since_reply_done_ms >= max_drain_timeout_ms {
+        return true;
+    }
+    buffered_samples == 0
+        && now_mono_ms >= playback_until_mono_ms
+        && since_reply_done_ms >= SUMMARY_QUIET_DRAIN_MS
+        && since_last_audio_ms >= SUMMARY_QUIET_DRAIN_MS
 }
 
 /// Stateful 80 ms (`2,560`-byte) 16 kHz mono PCM16 LE uplink framer that ALWAYS
@@ -1577,5 +1640,46 @@ mod tests {
         let frames = framer.push_pcm16(&vec![0x55u8; AMPHION_INPUT_FRAME_BYTES], false);
         assert_eq!(frames.len(), 1);
         assert!(frames[0].iter().all(|&b| b == 0));
+    }
+
+    #[test]
+    fn playback_stability_policies_prevent_uplink_overdrive_and_premature_cutoffs() {
+        assert_eq!(PLAYBACK_MAX_BUFFERED_SECONDS, 30);
+        assert_eq!(PLAYBACK_MAX_BUFFERED_SAMPLES, 48_000 * 30);
+
+        // Normal 1–5 ms OS callback jitter must NEVER trigger backstop silence.
+        assert!(!should_emit_uplink_backstop(12, 84));
+        assert!(!should_emit_uplink_backstop(239, 240));
+        // Genuine hardware mic stall (>= 240 ms) ticks at most once per 80 ms.
+        assert!(should_emit_uplink_backstop(240, 80));
+        assert!(!should_emit_uplink_backstop(320, 40));
+        assert!(should_emit_uplink_backstop(320, 80));
+
+        // Stray server yield must not flush playback when PTT is released.
+        assert!(!should_flush_playback_on_yield(true, false));
+        assert!(should_flush_playback_on_yield(true, true));
+        assert!(should_flush_playback_on_yield(false, false));
+        assert!(should_flush_playback_on_yield(false, true));
+
+        // Voice Summary must wait for both buffer drain and quiet tail after reply.done + last audio.
+        assert!(!should_close_summary_after_drain(
+            4_800, 10_000, 9_000, 1_500, 1_500, 20_000
+        ));
+        assert!(!should_close_summary_after_drain(
+            0, 10_000, 10_100, 1_500, 1_500, 20_000
+        ));
+        assert!(!should_close_summary_after_drain(
+            0, 10_000, 9_500, 200, 1_500, 20_000
+        ));
+        assert!(!should_close_summary_after_drain(
+            0, 10_000, 9_500, 1_500, 400, 20_000
+        ));
+        assert!(should_close_summary_after_drain(
+            0, 10_000, 10_000, 1_200, 1_200, 20_000
+        ));
+        // Hard timeout always closes even if audio state never cleared.
+        assert!(should_close_summary_after_drain(
+            9_600, 30_000, 40_000, 20_000, 100, 20_000
+        ));
     }
 }
