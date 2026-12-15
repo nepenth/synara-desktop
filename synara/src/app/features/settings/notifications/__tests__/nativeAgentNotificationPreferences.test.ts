@@ -40,7 +40,7 @@ test('settings read rejects unavailable native owner without silently fabricatin
 });
 
 test('settings save uses native account-data owner and returns confirmed server state', async () => {
-  const confirmed = { ...preferences, agentUserIds: ['@hermes:example.org', '@forge:example.org'] };
+  const confirmed = { ...preferences, agentUserIds: ['@hermes:example.org', '@agent:example.org'] };
   const saved = await saveAgentNotificationPreferences(preferences, async (command, args) => {
     assert.equal(command, 'matrix_agent_notification_preferences_set');
     assert.deepEqual(args, { preferences });

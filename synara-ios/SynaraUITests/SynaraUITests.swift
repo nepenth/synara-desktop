@@ -1670,7 +1670,7 @@ final class SynaraUITests: XCTestCase {
         tapSettingsElement(app.buttons["SupportSettingsLink"], app: app, timeout: 10)
         XCTAssertTrue(app.collectionViews["SupportSettingsScreen"].waitForExistence(timeout: 5))
         XCTAssertTrue(identifiedElement(in: app, "SupportExternalLink").exists)
-        XCTAssertEqual(identifiedElement(in: app, "SupportExternalLink").label, "synara-support@whyland.com")
+        XCTAssertEqual(identifiedElement(in: app, "SupportExternalLink").label, "support@whylandcreative.com")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(identifiedElement(in: app, "AboutSettingsScreen").waitForExistence(timeout: 5))
         app.navigationBars.buttons.element(boundBy: 0).tap()

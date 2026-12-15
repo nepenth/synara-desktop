@@ -36,7 +36,7 @@ const NOW = Date.now();
 const MIN = 60_000;
 
 const DESIGN_ROOM_ID = '!design-studio:matrix.example';
-const AGENT_OPS_ROOM_ID = '!agent-ops:matrix.example';
+const AGENT_OPS_ROOM_ID = '!ops-room:matrix.example';
 const RELEASE_ROOM_ID = '!release-planning:matrix.example';
 const DESKTOP_ROOM_ID = '!desktop-polish:matrix.example';
 const RUST_CORE_ROOM_ID = '!rust-core:matrix.example';
@@ -102,7 +102,7 @@ const rawRooms: RoomSummary[] = [
     ...baseRoom,
     roomId: AGENT_OPS_ROOM_ID,
     name: 'Agent Ops',
-    canonicalAlias: '#agent-ops:matrix.example',
+    canonicalAlias: '#ops-room:matrix.example',
     isFavorite: true,
     unreadCount: 1,
     highlightCount: 1,
@@ -331,7 +331,7 @@ const designStudioRows: NativeTimelineViewRow[] = [
     senderName: 'Ada Lovelace',
     senderAvatarUrl: AVATARS.ada,
     originServerTs: NOW - 2 * MIN,
-    body: 'Hermes just posted an approval prompt in #agent-ops for the staging cleanup — I will hold the tag until you sign off.',
+    body: 'Hermes just posted an approval prompt in #ops-room for the staging cleanup — I will hold the tag until you sign off.',
     edited: false,
     forwardTransport: 'text',
     capabilities: ROW_CAPABILITIES,

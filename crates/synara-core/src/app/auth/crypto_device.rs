@@ -699,8 +699,8 @@ mod live_tests {
             )
         };
         assert!(
-            !user.starts_with("@chris:"),
-            "dedicated test account required"
+            std::env::var("SYNARA_LIVE_CONFIRM_TEST_ACCOUNT").as_deref() == Ok("1"),
+            "set SYNARA_LIVE_CONFIRM_TEST_ACCOUNT=1 for dedicated test account"
         );
         let identity = AccountIdentity::new(&user, &homeserver).expect("test identity");
         let vault = InMemoryStoreKeyVault::new();

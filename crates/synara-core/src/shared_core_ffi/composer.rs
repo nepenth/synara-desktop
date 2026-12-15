@@ -194,10 +194,10 @@ mod tests {
         assert_eq!(suggestions.len(), 1);
         assert_eq!(suggestions[0].usage, "/upgraderoom <version>");
         let mentions = core.composer_resolve_mentions(
-            "hi @Puck".into(),
+            "hi @Alex".into(),
             vec![MentionCandidate {
-                user_id: "@puck:example.org".into(),
-                display_name: Some("Puck".into()),
+                user_id: "@alex:example.org".into(),
+                display_name: Some("Alex".into()),
             }],
             "@me:example.org".into(),
         );

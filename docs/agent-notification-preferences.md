@@ -5,7 +5,7 @@ Synara stores the complete version 1 preferences object in Matrix global account
 ```json
 {
   "schemaVersion": 1,
-  "agentUserIds": ["@forge:example.org"],
+  "agentUserIds": ["@agent:example.org"],
   "notifyToolActivity": true,
   "notifyCommentary": true,
   "notifyFinalResponses": true

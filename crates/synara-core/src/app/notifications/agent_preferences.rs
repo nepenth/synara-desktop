@@ -292,19 +292,19 @@ mod tests {
     fn explicit_senders_defaults_and_category_controls() {
         let mut p = AgentNotificationPreferences::default();
         let body = "**🛠 Tool activity (7 updates)**\n1. terminal";
-        assert!(!p.suppresses("@forge:example.org", body));
-        p.agent_user_ids.push("@forge:example.org".into());
+        assert!(!p.suppresses("@agent:example.org", body));
+        p.agent_user_ids.push("@agent:example.org".into());
         p.notify_tool_activity = false;
-        assert!(p.suppresses("@forge:example.org", body));
+        assert!(p.suppresses("@agent:example.org", body));
         assert!(!p.suppresses("@human:example.org", body));
-        assert!(!p.suppresses("@forge:example.org", "Final answer"));
+        assert!(!p.suppresses("@agent:example.org", "Final answer"));
         p.notify_final_responses = false;
-        assert!(p.suppresses("@forge:example.org", "Final answer"));
+        assert!(p.suppresses("@agent:example.org", "Final answer"));
     }
     #[test]
     fn every_approval_heading_bypasses_all_disabled_categories() {
         let p = AgentNotificationPreferences {
-            agent_user_ids: vec!["@forge:example.org".into()],
+            agent_user_ids: vec!["@agent:example.org".into()],
             notify_tool_activity: false,
             notify_commentary: false,
             notify_final_responses: false,
@@ -314,7 +314,7 @@ mod tests {
             "Approval Required: Dangerous Command\nCode\nrm file",
             "⚠️ **Dangerous command requires approval**\n```\nrm file\n```",
         ] {
-            assert!(!p.suppresses("@forge:example.org", body));
+            assert!(!p.suppresses("@agent:example.org", body));
         }
     }
     #[test]
@@ -324,9 +324,9 @@ mod tests {
             p.approval_alert_trust("@anyone:example.org"),
             ApprovalAlertTrust::Unconfigured
         );
-        p.agent_user_ids.push("@forge:example.org".into());
+        p.agent_user_ids.push("@agent:example.org".into());
         assert_eq!(
-            p.approval_alert_trust("@forge:example.org"),
+            p.approval_alert_trust("@agent:example.org"),
             ApprovalAlertTrust::ConfiguredAgent
         );
         assert_eq!(

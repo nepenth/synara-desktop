@@ -13,7 +13,7 @@ test('home identity displays only the authenticated homeserver hostname', () => 
 
 test('home identity falls back to Matrix user server and finally Home', () => {
   assert.equal(
-    homeserverDisplayName('not a url', '@chris:matrix.example.org'),
+    homeserverDisplayName('not a url', '@alice:matrix.example.org'),
     'matrix.example.org'
   );
   assert.equal(homeserverDisplayName(undefined, '@invalid'), 'Home');

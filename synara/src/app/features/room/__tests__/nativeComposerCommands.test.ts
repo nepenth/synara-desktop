@@ -52,7 +52,7 @@ test('outcomes, suggestions and mentions pass through', async () => {
     }
     return {
       available: true,
-      value: [{ start: 0, end: 5, userId: '@puck:x', text: '@Puck' }],
+      value: [{ start: 0, end: 5, userId: '@alex:x', text: '@Alex' }],
     };
   });
   assert.deepEqual(await runComposerCommand('!r:x', '/invite @a:x', true), {
@@ -60,8 +60,8 @@ test('outcomes, suggestions and mentions pass through', async () => {
     message: 'Invited @a:x.',
   });
   assert.equal((await composerCommandSuggestions('!r:x', 'ba')).length, 1);
-  const members = [{ userId: '@puck:x', displayName: 'Puck' }];
-  assert.equal((await resolveTypedMentions('@Puck', members, '@me:x')).length, 1);
+  const members = [{ userId: '@alex:x', displayName: 'Alex' }];
+  assert.equal((await resolveTypedMentions('@Alex', members, '@me:x')).length, 1);
   // Nothing to resolve: no round trip.
   assert.deepEqual(await resolveTypedMentions('no mention', members, '@me:x'), []);
 });
