@@ -276,4 +276,118 @@ final class LiveVoiceTests: XCTestCase {
         XCTAssertNil(try tokenStore.loadToken())
         XCTAssertEqual(service.state, .disconnected)
     }
+
+    func testPlaybackStabilityPoliciesPreventBacklogOverdriveAndPrematureCutoffs() {
+        // When mic tap is off (summary / route rebuild), silence clock ticks normally.
+        XCTAssertTrue(
+            LiveVoicePlaybackPolicy.shouldEmitUplinkBackstop(
+                captureMicRunning: false,
+                micStallElapsed: 0.01,
+                sinceLastFrame: 0.01
+            )
+        )
+        // Normal OS callback jitter must never fire a duplicate silence frame.
+        XCTAssertFalse(
+            LiveVoicePlaybackPolicy.shouldEmitUplinkBackstop(
+                captureMicRunning: true,
+                micStallElapsed: 0.015,
+                sinceLastFrame: 0.084
+            )
+        )
+        XCTAssertFalse(
+            LiveVoicePlaybackPolicy.shouldEmitUplinkBackstop(
+                captureMicRunning: true,
+                micStallElapsed: 0.23,
+                sinceLastFrame: 0.23
+            )
+        )
+        // Genuine hardware stall (>= 240 ms) ticks once per 80 ms frame.
+        XCTAssertTrue(
+            LiveVoicePlaybackPolicy.shouldEmitUplinkBackstop(
+                captureMicRunning: true,
+                micStallElapsed: 0.24,
+                sinceLastFrame: 0.08
+            )
+        )
+        XCTAssertFalse(
+            LiveVoicePlaybackPolicy.shouldEmitUplinkBackstop(
+                captureMicRunning: true,
+                micStallElapsed: 0.30,
+                sinceLastFrame: 0.04
+            )
+        )
+
+        // Stray yield during Push-to-Talk idle must not flush playback.
+        XCTAssertFalse(LiveVoicePlaybackPolicy.shouldFlushPlaybackOnYield(pttMode: true, pttPressed: false))
+        XCTAssertTrue(LiveVoicePlaybackPolicy.shouldFlushPlaybackOnYield(pttMode: true, pttPressed: true))
+        XCTAssertTrue(LiveVoicePlaybackPolicy.shouldFlushPlaybackOnYield(pttMode: false, pttPressed: false))
+
+        // Playback pre-buffer waits until 320 ms buffered or 360 ms max-wait elapsed.
+        XCTAssertFalse(
+            LiveVoicePlaybackPolicy.shouldStartPrebufferedPlayback(
+                pendingSamples: 3_840,
+                scheduledSamples: 0,
+                primed: false,
+                unprimedWait: 0.08
+            )
+        )
+        XCTAssertTrue(
+            LiveVoicePlaybackPolicy.shouldStartPrebufferedPlayback(
+                pendingSamples: LiveVoicePlaybackPolicy.prebufferSamples,
+                scheduledSamples: 0,
+                primed: false,
+                unprimedWait: 0.05
+            )
+        )
+        XCTAssertTrue(
+            LiveVoicePlaybackPolicy.shouldStartPrebufferedPlayback(
+                pendingSamples: 2_400,
+                scheduledSamples: 0,
+                primed: false,
+                unprimedWait: LiveVoicePlaybackPolicy.prebufferMaxWaitSeconds
+            )
+        )
+
+        // Voice Summary drain waits for empty queue + 1.2 s quiet after both reply.done and last audio.
+        XCTAssertFalse(
+            LiveVoicePlaybackPolicy.shouldCloseSummaryAfterDrain(
+                queuedSamples: 4_800,
+                sinceReplyDone: 1.5,
+                sinceLastAudio: 1.5,
+                maxDrainTimeout: 20
+            )
+        )
+        XCTAssertFalse(
+            LiveVoicePlaybackPolicy.shouldCloseSummaryAfterDrain(
+                queuedSamples: 0,
+                sinceReplyDone: 0.2,
+                sinceLastAudio: 1.5,
+                maxDrainTimeout: 20
+            )
+        )
+        XCTAssertFalse(
+            LiveVoicePlaybackPolicy.shouldCloseSummaryAfterDrain(
+                queuedSamples: 0,
+                sinceReplyDone: 1.5,
+                sinceLastAudio: 0.4,
+                maxDrainTimeout: 20
+            )
+        )
+        XCTAssertTrue(
+            LiveVoicePlaybackPolicy.shouldCloseSummaryAfterDrain(
+                queuedSamples: 0,
+                sinceReplyDone: 1.2,
+                sinceLastAudio: 1.2,
+                maxDrainTimeout: 20
+            )
+        )
+        XCTAssertTrue(
+            LiveVoicePlaybackPolicy.shouldCloseSummaryAfterDrain(
+                queuedSamples: 9_600,
+                sinceReplyDone: 20.0,
+                sinceLastAudio: 0.1,
+                maxDrainTimeout: 20
+            )
+        )
+    }
 }
