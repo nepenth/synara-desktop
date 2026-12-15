@@ -187,4 +187,35 @@ impl Core {
         owner_drafts(&owner).flush_all().await;
         Ok(())
     }
+
+    /// Encrypt and upload the Live Voice bearer token (or tombstone when `None`)
+    /// into `in.synara.live_voice.token`. Native shells only — never exposed to WebView.
+    pub async fn live_voice_token_save(
+        &self,
+        token: Option<&str>,
+    ) -> Result<crate::app::live_voice_token::LiveVoiceTokenSyncState, MatrixIpcError> {
+        let owner = drafts_owner(&self.state, "live-voice-token-no-session")?;
+        owner
+            .live_voice_token()
+            .save_token(token)
+            .await
+            .map_err(|diagnostic| {
+                MatrixIpcError::new(MatrixIpcErrorCategory::Unknown).with_diagnostic(diagnostic)
+            })
+    }
+
+    /// Read and decrypt the synced Live Voice bearer token envelope.
+    /// Native shells only — never serialized to WebView IPC.
+    pub async fn live_voice_token_pull(
+        &self,
+    ) -> Result<crate::app::live_voice_token::LiveVoiceTokenPullOutcome, MatrixIpcError> {
+        let owner = drafts_owner(&self.state, "live-voice-token-no-session")?;
+        owner
+            .live_voice_token()
+            .pull_token()
+            .await
+            .map_err(|diagnostic| {
+                MatrixIpcError::new(MatrixIpcErrorCategory::Unknown).with_diagnostic(diagnostic)
+            })
+    }
 }

@@ -24,6 +24,8 @@ pub(crate) fn event_name_for_account_data_wakeup(
         }
         NativeAccountDataWakeupKind::ImagePacks => IMAGE_PACKS_UPDATED_EVENT,
         NativeAccountDataWakeupKind::AgentApprovalHistory => AGENT_APPROVAL_HISTORY_UPDATED_EVENT,
+        NativeAccountDataWakeupKind::LiveVoiceSettings => "matrix-live-voice-settings-updated",
+        NativeAccountDataWakeupKind::LiveVoiceToken => "matrix-live-voice-token-updated",
     }
 }
 
@@ -37,6 +39,9 @@ pub fn start(
     NativeImagePackOwner::start(
         client,
         Arc::new(move |signal: NativeImagePackUpdateSignal| {
+            if signal.kind == NativeAccountDataWakeupKind::LiveVoiceToken {
+                crate::desktop_live_voice::trigger_token_sync(&app);
+            }
             let _ = app.emit(event_name_for_account_data_wakeup(signal.kind), signal);
         }),
         Arc::new(move |signal: NativeDraftUpdateSignal| {

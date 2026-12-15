@@ -139,6 +139,10 @@ protocol MatrixClientServicing: PushRuleSettingsServicing {
     func setAgentNotificationPreferences(_ preferences: SynaraAgentNotificationPreferences) async throws -> SynaraAgentNotificationPreferences
     func liveVoiceSettingsSnapshot() async -> LiveVoiceSyncedSettings?
     func setLiveVoiceSettings(_ settings: LiveVoiceSyncedSettings) async throws -> LiveVoiceSyncedSettings
+    func liveVoiceTokenSave(_ token: String) async throws -> LiveVoiceTokenSyncState
+    func liveVoiceTokenClear() async throws -> LiveVoiceTokenSyncState
+    func liveVoiceTokenPull() async -> LiveVoiceTokenPullDto?
+    func liveVoiceAccountDataUpdates() -> AsyncStream<String>
     func threepidEmails() async -> [String]
     func deleteThreepidEmail(_ address: String) async -> Bool
     func requestThreepidEmailToken(_ email: String) async -> Bool
@@ -170,6 +174,25 @@ extension MatrixClientServicing {
 
     func setLiveVoiceSettings(_ settings: LiveVoiceSyncedSettings) async throws -> LiveVoiceSyncedSettings {
         settings
+    }
+
+    func liveVoiceTokenSave(_ token: String) async throws -> LiveVoiceTokenSyncState {
+        _ = token
+        return .localOnly
+    }
+
+    func liveVoiceTokenClear() async throws -> LiveVoiceTokenSyncState {
+        .none
+    }
+
+    func liveVoiceTokenPull() async -> LiveVoiceTokenPullDto? {
+        nil
+    }
+
+    func liveVoiceAccountDataUpdates() -> AsyncStream<String> {
+        AsyncStream { continuation in
+            continuation.finish()
+        }
     }
 
     func setOwnDisplayNameStatus(_ displayName: String) async -> OwnProfileWriteStatus {

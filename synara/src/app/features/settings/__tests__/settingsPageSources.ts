@@ -26,6 +26,7 @@ export const APP_SETTINGS_PAGE_SOURCES: Record<SettingsPages, PageSource[]> = {
   ],
   [SettingsPages.MessagesPage]: [settings('messages/Messages.tsx')],
   [SettingsPages.MediaPage]: [settings('media/MediaLinks.tsx')],
+  [SettingsPages.VoicePage]: [settings('voice/Voice.tsx')],
   [SettingsPages.PrivacyPage]: [
     settings('privacy/Privacy.tsx'),
     settings('account/IgnoredUserList.tsx'),

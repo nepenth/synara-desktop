@@ -1308,6 +1308,7 @@ final class LiveVoiceService: ObservableObject {
     @Published private(set) var isPushToTalkPressed = false
     @Published private(set) var isMuted = false
     @Published private(set) var hasStoredToken = false
+    @Published private(set) var tokenSyncState: LiveVoiceTokenSyncState = .none
     @Published private(set) var activeRoomID: String?
     @Published private(set) var activeMode: LiveVoiceMode?
     @Published private(set) var liveCaption = ""
@@ -1349,12 +1350,14 @@ final class LiveVoiceService: ObservableObject {
     private var drainTask: Task<Void, Never>?
     private var routeRebuildTask: Task<Void, Never>?
     private var rebuildInProgress = false
+    private var tokenSyncTail: Task<Void, Never>?
     private var interruptionObserver: NSObjectProtocol?
 
     init(tokenStore: LiveVoiceTokenStoring = KeychainLiveVoiceTokenStore()) {
         self.tokenStore = tokenStore
         audio = LiveVoiceAudioPipeline(socket: socket)
         hasStoredToken = ((try? tokenStore.loadToken()) ?? "").isEmpty == false
+        tokenSyncState = hasStoredToken ? .localOnly : .none
         bindAudio()
         observeInterruptions()
     }
@@ -1370,6 +1373,11 @@ final class LiveVoiceService: ObservableObject {
 
     func refreshTokenPresence() {
         hasStoredToken = ((try? tokenStore.loadToken()) ?? "").isEmpty == false
+        if hasStoredToken == false {
+            tokenSyncState = .none
+        } else if tokenSyncState == .none {
+            tokenSyncState = .localOnly
+        }
     }
 
     func saveBearerToken(_ raw: String) throws {
@@ -1377,14 +1385,47 @@ final class LiveVoiceService: ObservableObject {
         guard trimmed.isEmpty == false else {
             throw LiveVoiceServiceError.message(String(localized: "Enter a bearer token before saving."))
         }
-        guard trimmed.contains(where: { $0.isNewline }) == false else {
-            throw LiveVoiceServiceError.message(String(localized: "Bearer token cannot contain line breaks."))
+        guard trimmed.utf8.count <= 4096 else {
+            throw LiveVoiceServiceError.message(String(localized: "Bearer token is too long."))
+        }
+        guard trimmed.utf8.allSatisfy({ $0 >= 0x20 && $0 != 0x7f }) else {
+            throw LiveVoiceServiceError.message(String(localized: "Bearer token cannot contain control characters."))
         }
         do {
             try tokenStore.saveToken(trimmed)
             hasStoredToken = true
+            tokenSyncState = .localOnly
         } catch {
             throw LiveVoiceServiceError.message(String(localized: "Could not update Live Voice token in Keychain."))
+        }
+    }
+
+    private func serializeTokenOp<T>(_ body: @escaping @MainActor () async throws -> T) async throws -> T {
+        let previous = tokenSyncTail
+        var result: Result<T, Error>?
+        let next = Task { @MainActor in
+            await previous?.value
+            do {
+                result = .success(try await body())
+            } catch {
+                result = .failure(error)
+            }
+        }
+        tokenSyncTail = next
+        await next.value
+        switch result! {
+        case .success(let value): return value
+        case .failure(let error): throw error
+        }
+    }
+
+    func saveBearerToken(_ raw: String, matrix: MatrixClientServicing) async throws -> LiveVoiceTokenSyncState {
+        try await serializeTokenOp {
+            try self.saveBearerToken(raw)
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            let syncedState = (try? await matrix.liveVoiceTokenSave(trimmed)) ?? .localOnly
+            self.tokenSyncState = syncedState
+            return syncedState
         }
     }
 
@@ -1392,8 +1433,54 @@ final class LiveVoiceService: ObservableObject {
         do {
             try tokenStore.deleteToken()
             hasStoredToken = false
+            tokenSyncState = .none
         } catch {
             throw LiveVoiceServiceError.message(String(localized: "Could not update Live Voice token in Keychain."))
+        }
+    }
+
+    func clearBearerToken(matrix: MatrixClientServicing) async throws {
+        try await serializeTokenOp {
+            try self.clearBearerToken()
+            _ = try? await matrix.liveVoiceTokenClear()
+            self.tokenSyncState = .none
+        }
+    }
+
+    /// Reconcile the app-private Keychain token with the E2EE SSSS envelope in Matrix.
+    /// Serialized FIFO with save/clear so wakeups are never dropped and stale pulls
+    /// can never clobber a newer local save or clear.
+    func syncBearerToken(using matrix: MatrixClientServicing) async {
+        _ = try? await serializeTokenOp {
+            self.refreshTokenPresence()
+            guard let pull = await matrix.liveVoiceTokenPull() else { return }
+            switch pull.status {
+            case .token:
+                if let remoteToken = pull.token, remoteToken.isEmpty == false {
+                    if (try? self.tokenStore.saveToken(remoteToken)) != nil {
+                        self.hasStoredToken = true
+                        self.tokenSyncState = .synced
+                    }
+                }
+            case .cleared:
+                if (try? self.tokenStore.deleteToken()) != nil {
+                    self.hasStoredToken = false
+                    self.tokenSyncState = .none
+                }
+            case .remoteEmpty:
+                if let local = (try? self.tokenStore.loadToken()) ?? nil, local.isEmpty == false {
+                    let state = (try? await matrix.liveVoiceTokenSave(local)) ?? .localOnly
+                    self.hasStoredToken = true
+                    self.tokenSyncState = state
+                } else {
+                    self.hasStoredToken = false
+                    self.tokenSyncState = .none
+                }
+            case .unchanged:
+                break
+            case .needsKey, .unknownKey, .invalid:
+                self.tokenSyncState = self.hasStoredToken ? .localOnly : .none
+            }
         }
     }
 

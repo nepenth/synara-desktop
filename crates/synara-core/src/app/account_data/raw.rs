@@ -25,6 +25,7 @@ const SECRET_BEARING_PREFIXES: &[&str] = &[
     "m.megolm_backup.",
     "org.matrix.msc3814.",
     "m.org.matrix.custom.backup_disabled",
+    "in.synara.live_voice.token",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -204,6 +205,7 @@ mod tests {
             "m.secret_storage.key.abc",
             "m.cross_signing.master",
             "m.megolm_backup.v1",
+            "in.synara.live_voice.token",
         ] {
             assert_eq!(
                 validate_account_data_type(secret),

@@ -324,6 +324,44 @@ export const SETTINGS_INVENTORY: InventoryPage[] = [
     ],
   },
   {
+    page: 'Voice',
+    group: 'Chat',
+    when: 'synaraDesktop',
+    sections: [
+      {
+        title: 'Live voice',
+        was: 'Voice › Live voice',
+        when: 'synaraDesktop',
+        rows: [
+          {
+            title: 'Voice endpoint',
+            stores: [
+              'account data: in.synara.live_voice',
+              'account data (E2EE): in.synara.live_voice.token',
+              'keyring: live-voice bearer token',
+            ],
+            when: 'synaraDesktop',
+          },
+          {
+            title: 'Voice preset',
+            stores: 'account data: in.synara.live_voice',
+            when: 'synaraDesktop',
+          },
+          {
+            title: 'Microphone mode',
+            stores: 'account data: in.synara.live_voice',
+            when: 'synaraDesktop',
+          },
+          {
+            title: 'Read agent replies aloud',
+            stores: 'account data: in.synara.live_voice',
+            when: 'synaraDesktop',
+          },
+        ],
+      },
+    ],
+  },
+  {
     page: 'Privacy',
     group: 'Chat',
     sections: [
@@ -476,12 +514,6 @@ export const SETTINGS_INVENTORY: InventoryPage[] = [
             title: 'Experimental widgets',
             stores: ['settings.experimentalWidgetsEnabled', 'settings.agentWidgetEntries'],
             was: 'General › Widgets',
-            when: 'synaraDesktop',
-          },
-          {
-            title: 'Live voice',
-            stores: ['account data: in.synara.live_voice', 'keyring: live-voice bearer token'],
-            was: 'Advanced › Experimental',
             when: 'synaraDesktop',
           },
           {

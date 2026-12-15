@@ -14,10 +14,12 @@ import {
   getLiveVoiceStatus,
   listenLiveVoiceDelegate,
   listenLiveVoiceLevel,
+  listenLiveVoiceSettingsUpdated,
   listenLiveVoiceState,
   LIVE_VOICE_ACCOUNT_DATA_TYPE,
   loadSyncedLiveVoiceSettings,
   parseSyncedLiveVoiceSettings,
+  syncLiveVoiceToken,
   type DesktopLiveVoiceStatus,
 } from './liveVoiceBridge';
 
@@ -112,6 +114,10 @@ export function LiveVoiceController() {
         if (!disposed && next) {
           updateLiveVoiceStatusSnapshot(next);
         }
+        const afterTokenSync = await syncLiveVoiceToken().catch(() => null);
+        if (!disposed && afterTokenSync) {
+          updateLiveVoiceStatusSnapshot(afterTokenSync);
+        }
       } catch {
         const current = await getLiveVoiceStatus().catch(() => null);
         if (!disposed && current) {
@@ -142,6 +148,9 @@ export function LiveVoiceController() {
 
     const cleanups: Array<() => void> = [];
     void Promise.all([
+      listenLiveVoiceSettingsUpdated(() => {
+        if (!disposed) void hydrateFromAccountData();
+      }),
       listenLiveVoiceState((next) => {
         if (disposed) return;
         if (next.state === 'live' || next.state === 'connecting') {

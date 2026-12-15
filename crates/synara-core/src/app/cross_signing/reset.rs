@@ -312,8 +312,9 @@ impl IdentityResetFlow {
         if !published {
             return Err(IDENTITY_RESET_FAILED);
         }
-        // Drafts sealed under the old identity's key must not follow it.
+        // Drafts and Live Voice token secrets sealed under the old identity's key must not follow it.
         crate::app::drafts::on_identity_reset(client).await;
+        crate::app::live_voice_token::on_identity_reset(client).await;
         Ok(NativeIdentityResetState {
             session_generation: self.session_generation,
             step: NativeIdentityResetStep::Complete,

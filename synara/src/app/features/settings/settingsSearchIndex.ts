@@ -526,6 +526,53 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
     synonyms: ['link', 'url', 'shorten', 'truncate', 'tracking', 'long'],
   },
 
+  // Voice
+  {
+    page: P.VoicePage,
+    section: 'Live voice',
+    title: 'Live voice',
+    description:
+      'Connect an AmphionLive full-duplex voice endpoint for live conversation, room delegation, and one-click Voice Summary.',
+    synonyms: ['amphion', 'amphionlive', 'omni voice', 'voice summary', 'beta'],
+    when: 'synaraDesktop',
+  },
+  {
+    page: P.VoicePage,
+    section: 'Live voice',
+    title: 'Voice endpoint',
+    description:
+      'Your endpoint URL and preferences sync across your Synara devices via Matrix account data. Your access token is encrypted with Matrix Secret Storage (Recovery) and falls back to the local OS keyring if Recovery is locked.',
+    synonyms: ['websocket', 'wss', 'token', 'bearer', 'amphion', 'amphionlive', 'ssss', 'sync'],
+    when: 'synaraDesktop',
+  },
+  {
+    page: P.VoicePage,
+    section: 'Live voice',
+    title: 'Voice preset',
+    description:
+      'Select the packaged reference voice used for live conversation and spoken summaries.',
+    synonyms: ['serena', 'vivian', 'sohee', 'ono anna', 'ryan', 'speaker', 'voice'],
+    when: 'synaraDesktop',
+  },
+  {
+    page: P.VoicePage,
+    section: 'Live voice',
+    title: 'Microphone mode',
+    description:
+      'Choose between Hold to talk (hold the Talk button or Spacebar) and Open mic (mic stays open and auto-mutes while the assistant speaks).',
+    synonyms: ['hold to talk', 'push to talk', 'ptt', 'open mic', 'hands free', 'spacebar'],
+    when: 'synaraDesktop',
+  },
+  {
+    page: P.VoicePage,
+    section: 'Live voice',
+    title: 'Read agent replies aloud',
+    description:
+      'While a Live Voice call is active in a room, automatically speak newly arriving replies and approval prompts from your configured agent accounts.',
+    synonyms: ['auto speak', 'read replies', 'speak replies', 'agent', 'hermes', 'voice summary'],
+    when: 'synaraDesktop',
+  },
+
   // Privacy
   {
     page: P.PrivacyPage,
@@ -781,25 +828,6 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
     description:
       'Default off. This device only — not synced to the account or other devices. Widgets run third-party or local web code as you. Room-state widgets cannot load localhost; agent URLs may use loopback.',
     synonyms: ['widgets', 'integrations', 'apps', 'beta', 'agent widget'],
-    when: 'synaraDesktop',
-  },
-  {
-    page: P.AdvancedPage,
-    section: 'Experimental',
-    title: 'Live voice',
-    description:
-      'Connect a full-duplex AmphionLive WebSocket endpoint for hands-free voice chat, room delegation, and one-click Voice Summary. Non-secret preferences sync via Matrix account data; your bearer token stays device-local in the OS keyring.',
-    synonyms: [
-      'amphion',
-      'amphionlive',
-      'voice summary',
-      'push to talk',
-      'ptt',
-      'full duplex',
-      'hands free',
-      'omni voice',
-      'beta',
-    ],
     when: 'synaraDesktop',
   },
   {

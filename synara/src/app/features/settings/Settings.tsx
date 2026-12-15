@@ -14,6 +14,7 @@ import { Notifications } from './notifications';
 import { Devices, SecurityRecovery } from './devices';
 import { Messages } from './messages/Messages';
 import { MediaLinks } from './media/MediaLinks';
+import { Voice } from './voice';
 import { Privacy } from './privacy/Privacy';
 import { Advanced } from './advanced/Advanced';
 import { Diagnostics } from './diagnostics';
@@ -106,6 +107,25 @@ const useSettingsNavGroups = (): SettingsNavGroup<SettingsPages>[] =>
             icon: Icons.Photo,
             keywords: ['gif', 'images', 'video', 'previews', 'url', 'embeds'],
           },
+          ...(isSynaraDesktop()
+            ? [
+                {
+                  id: SettingsPages.VoicePage,
+                  name: 'Voice',
+                  icon: Icons.Mic,
+                  keywords: [
+                    'live voice',
+                    'amphion',
+                    'amphionlive',
+                    'voice summary',
+                    'microphone',
+                    'hold to talk',
+                    'open mic',
+                    'read replies',
+                  ],
+                },
+              ]
+            : []),
           {
             id: SettingsPages.PrivacyPage,
             name: 'Privacy',
@@ -307,6 +327,7 @@ export function Settings({ initialPage, initialSetting, requestClose }: Settings
       {activePage === SettingsPages.MediaPage && (
         <MediaLinks requestClose={handlePageRequestClose} />
       )}
+      {activePage === SettingsPages.VoicePage && <Voice requestClose={handlePageRequestClose} />}
       {activePage === SettingsPages.PrivacyPage && (
         <Privacy requestClose={handlePageRequestClose} />
       )}

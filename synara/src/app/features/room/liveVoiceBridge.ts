@@ -11,6 +11,7 @@ export const EVENT_LIVE_VOICE_STATE = 'synara://live-voice-state';
 export const EVENT_LIVE_VOICE_LEVEL = 'synara://live-voice-level';
 export const EVENT_LIVE_VOICE_DELEGATE = 'synara://live-voice-delegate';
 export const EVENT_LIVE_VOICE_TRANSCRIPT = 'synara://live-voice-transcript';
+export const EVENT_LIVE_VOICE_SETTINGS_UPDATED = 'matrix-live-voice-settings-updated';
 
 /** Matrix global account-data type for non-secret Live Voice settings sync. */
 export const LIVE_VOICE_ACCOUNT_DATA_TYPE = 'in.synara.live_voice';
@@ -40,9 +41,12 @@ export type DesktopLiveVoiceConfigureInput = {
   autoSpeakAgentReplies: boolean;
 };
 
+export type LiveVoiceTokenSyncState = 'none' | 'local_only' | 'synced';
+
 export type DesktopLiveVoiceStatus = {
   configured: boolean;
   hasToken: boolean;
+  tokenSyncState: LiveVoiceTokenSyncState;
   endpointUrl: string;
   voice: string;
   mode: LiveVoiceMode;
@@ -50,6 +54,7 @@ export type DesktopLiveVoiceStatus = {
   autoSpeakAgentReplies: boolean;
   state: 'idle' | 'connecting' | 'live' | 'error';
   pttActive: boolean;
+  muted: boolean;
   playbackActive: boolean;
   activeRoomId: string | null;
   activeMode: LiveVoiceMode | null;
@@ -328,6 +333,23 @@ export async function setLiveVoicePtt(active: boolean): Promise<DesktopLiveVoice
   return res.available ? (res.value ?? null) : null;
 }
 
+export async function setLiveVoiceMuted(muted: boolean): Promise<DesktopLiveVoiceStatus | null> {
+  if (!isSynaraDesktop()) return null;
+  const res = await invokeDesktopWithAvailability<DesktopLiveVoiceStatus>(
+    'desktop_live_voice_set_muted',
+    { muted }
+  );
+  return res.available ? (res.value ?? null) : null;
+}
+
+export async function syncLiveVoiceToken(): Promise<DesktopLiveVoiceStatus | null> {
+  if (!isSynaraDesktop()) return null;
+  const res = await invokeDesktopWithAvailability<DesktopLiveVoiceStatus>(
+    'desktop_live_voice_sync_token'
+  );
+  return res.available ? (res.value ?? null) : null;
+}
+
 export async function summarizeMessageWithLiveVoice(input: {
   roomId: string;
   text: string;
@@ -382,4 +404,9 @@ export async function listenLiveVoiceTranscript(
   return listen<LiveVoiceTranscriptEvent>(EVENT_LIVE_VOICE_TRANSCRIPT, (evt) =>
     handler(evt.payload)
   );
+}
+
+export async function listenLiveVoiceSettingsUpdated(handler: () => void): Promise<UnlistenFn> {
+  if (!isSynaraDesktop()) return () => {};
+  return listen(EVENT_LIVE_VOICE_SETTINGS_UPDATED, () => handler());
 }

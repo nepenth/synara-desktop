@@ -775,6 +775,8 @@ struct RoomTimelineView: View {
                 cryptoLabel: cryptoStatus.observing(loadedTimelineItems).roomHeaderLabel,
                 cryptoSystemImage: cryptoStatus.observing(loadedTimelineItems).roomHeaderSystemImage,
                 showsBackButton: canvasLayout.showsConversationBackButton,
+                liveVoiceRoomID: roomID,
+                onLiveVoiceDelegate: makeLiveVoiceDelegateHandler(),
                 onSearch: { isTimelineSearchPresented = true },
                 onDetails: { isRoomDetailsPresented = true },
                 onBack: {
@@ -5092,6 +5094,8 @@ private struct TimelineHeader: View {
     let cryptoLabel: String?
     let cryptoSystemImage: String
     var showsBackButton = true
+    var liveVoiceRoomID: String? = nil
+    var onLiveVoiceDelegate: (@MainActor (LiveVoiceDelegateCall) async -> LiveVoiceDelegateResult)? = nil
     let onSearch: () -> Void
     let onDetails: () -> Void
     let onBack: () -> Void
@@ -5171,6 +5175,12 @@ private struct TimelineHeader: View {
             }
 
             HStack(spacing: 0) {
+                if let liveVoiceRoomID, let onLiveVoiceDelegate {
+                    LiveVoiceHeaderButton(
+                        roomID: liveVoiceRoomID,
+                        onDelegateTask: onLiveVoiceDelegate
+                    )
+                }
                 Button(action: onSearch) {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 17, weight: .medium))

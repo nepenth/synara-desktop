@@ -1,10 +1,91 @@
 import SwiftUI
 import SynaraCore
 
-/// Compact room bar for Beta Live Voice (AmphionLive `/ws/amphionlive`).
+private let liveVoiceCyan = Color(red: 0.13, green: 0.83, blue: 0.93)
+private let liveVoiceIndigo = Color(red: 0.51, green: 0.55, blue: 0.97)
+private let liveVoiceTeal = Color(red: 0.18, green: 0.83, blue: 0.75)
+
+/// Compact waveform button embedded in `TimelineHeader` when Live Voice is configured.
+/// Keeps idle rooms completely clear of any persistent top/bottom voice bar.
+struct LiveVoiceHeaderButton: View {
+    let roomID: String
+    let onDelegateTask: @MainActor (LiveVoiceDelegateCall) async -> LiveVoiceDelegateResult
+
+    @Environment(\.appEnvironment) private var environment
+    @ObservedObject private var service = LiveVoiceService.shared
+    @State private var settingsVersion = 0
+
+    private var isConfigured: Bool {
+        _ = settingsVersion
+        return LiveVoiceSettings.isConfigured(in: environment.settings)
+    }
+
+    private var isActiveHere: Bool {
+        service.activeRoomID == roomID && service.state != .disconnected
+    }
+
+    private var isActiveElsewhere: Bool {
+        service.activeRoomID != nil && service.activeRoomID != roomID && service.state != .disconnected
+    }
+
+    var body: some View {
+        Group {
+            if isConfigured || isActiveHere || isActiveElsewhere {
+                Button {
+                    SynaraHaptics.trigger(.lightImpact)
+                    if isActiveHere {
+                        service.endSession()
+                    } else {
+                        Task {
+                            await service.connect(
+                                roomID: roomID,
+                                mode: .delegation,
+                                settings: environment.settings,
+                                onDelegateTask: onDelegateTask
+                            )
+                        }
+                    }
+                } label: {
+                    ZStack(alignment: .topTrailing) {
+                        Image(systemName: "waveform")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(
+                                isActiveHere
+                                    ? liveVoiceCyan
+                                    : (isActiveElsewhere ? SynaraColor.warningText : SynaraColor.primaryText)
+                            )
+                            .frame(width: SynaraHitTarget.minimum, height: SynaraHitTarget.minimum)
+                            .contentShape(Rectangle())
+
+                        if isActiveHere || isActiveElsewhere {
+                            Circle()
+                                .fill(isActiveHere ? liveVoiceCyan : SynaraColor.warningText)
+                                .frame(width: 7, height: 7)
+                                .offset(x: -9, y: 10)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(
+                    isActiveHere
+                        ? String(localized: "End Live Voice")
+                        : (isActiveElsewhere
+                            ? String(localized: "Move Live Voice here")
+                            : String(localized: "Start Live Voice"))
+                )
+                .accessibilityIdentifier("LiveVoiceHeaderButton")
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .synaraSettingsDidChange)) { _ in
+            settingsVersion &+= 1
+        }
+    }
+}
+
+/// Active-only futuristic floating HUD for Live Voice (AmphionLive `/ws/amphionlive`).
 ///
-/// Renders only when a valid Live Voice endpoint is configured in Settings
-/// (or while an active Live Voice session is running).
+/// Renders NOTHING when idle so unengaged rooms stay clean. Surfaces automatically
+/// when connecting, live, reading a Voice Summary, active in another room, or on error.
 struct LiveVoiceBarView: View {
     let roomID: String
     let onDelegateTask: @MainActor (LiveVoiceDelegateCall) async -> LiveVoiceDelegateResult
@@ -19,6 +100,11 @@ struct LiveVoiceBarView: View {
         return LiveVoiceSettings.isConfigured(in: environment.settings)
     }
 
+    private var autoSpeakReplies: Bool {
+        _ = settingsVersion
+        return LiveVoiceSettings.autoSpeakAgentReplies(in: environment.settings)
+    }
+
     private var isActiveInThisRoom: Bool {
         service.activeRoomID == roomID && service.state != .disconnected
     }
@@ -27,20 +113,42 @@ struct LiveVoiceBarView: View {
         service.activeRoomID != nil && service.activeRoomID != roomID && service.state != .disconnected
     }
 
+    private var hasVisibleError: Bool {
+        if case .error = service.state {
+            return (service.errorMessage ?? "").isEmpty == false
+        }
+        return false
+    }
+
+    private var accentColor: Color {
+        if hasVisibleError { return SynaraColor.critical }
+        if isActiveInAnotherRoom { return SynaraColor.warningText }
+        if service.activeMode == .qa { return liveVoiceTeal }
+        if service.isDownlinkPlaying { return liveVoiceIndigo }
+        if service.isPushToTalk == false && service.isMuted { return SynaraColor.secondaryText }
+        return liveVoiceCyan
+    }
+
     var body: some View {
         Group {
-            if isConfigured || isActiveInThisRoom || isActiveInAnotherRoom {
-                VStack(alignment: .leading, spacing: SynaraSpacing.xSmall) {
+            if isActiveInThisRoom || isActiveInAnotherRoom || hasVisibleError {
+                VStack(alignment: .leading, spacing: SynaraSpacing.small) {
                     if isActiveInThisRoom {
                         activeSessionContent
-                    } else {
-                        idleConfiguredBar
+                    } else if isActiveInAnotherRoom {
+                        activeElsewhereBanner
+                    } else if hasVisibleError {
+                        errorBanner
                     }
                 }
                 .padding(.horizontal, SynaraSpacing.medium)
-                .padding(.vertical, SynaraSpacing.small)
-                .background(SynaraColor.secondarySurface)
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .padding(.vertical, SynaraSpacing.small + 2)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .strokeBorder(accentColor.opacity(0.45), lineWidth: 1)
+                )
+                .shadow(color: accentColor.opacity(0.18), radius: 14, y: 4)
                 .padding(.horizontal, SynaraSpacing.medium)
                 .padding(.bottom, SynaraSpacing.xSmall)
                 .accessibilityElement(children: .contain)
@@ -57,56 +165,38 @@ struct LiveVoiceBarView: View {
             }
         }
         .task {
-            if let synced = await environment.matrix.liveVoiceSettingsSnapshot() {
-                await MainActor.run {
-                    LiveVoiceSettings.applySyncedSettings(synced, to: environment.settings)
-                    settingsVersion &+= 1
+            await hydrateSyncedConfigAndToken()
+            for await family in environment.matrix.liveVoiceAccountDataUpdates() {
+                if family == "live_voice_settings" {
+                    if let synced = await environment.matrix.liveVoiceSettingsSnapshot() {
+                        LiveVoiceSettings.applySyncedSettings(synced, to: environment.settings)
+                        settingsVersion &+= 1
+                    }
+                } else if family == "live_voice_token" {
+                    await service.syncBearerToken(using: environment.matrix)
                 }
             }
         }
     }
 
-    private var idleConfiguredBar: some View {
-        HStack(spacing: SynaraSpacing.small) {
-            Image(systemName: "waveform")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(SynaraColor.accent)
-                .accessibilityHidden(true)
+    private func hydrateSyncedConfigAndToken() async {
+        if let synced = await environment.matrix.liveVoiceSettingsSnapshot() {
+            LiveVoiceSettings.applySyncedSettings(synced, to: environment.settings)
+            settingsVersion &+= 1
+        }
+        await service.syncBearerToken(using: environment.matrix)
+    }
 
-            Text(isActiveInAnotherRoom ? String(localized: "Live Voice active elsewhere") : String(localized: "Live Voice"))
+    private var activeElsewhereBanner: some View {
+        HStack(spacing: SynaraSpacing.small) {
+            waveformOrb(animated: false)
+
+            Text("Live Voice active in another room")
                 .font(SynaraTypography.supporting.weight(.semibold))
                 .foregroundStyle(SynaraColor.primaryText)
                 .lineLimit(1)
 
-            if isActiveInAnotherRoom == false {
-                Text("Beta")
-                    .font(SynaraTypography.fineMetaBold)
-                    .foregroundStyle(SynaraColor.accentText)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(SynaraColor.accent.opacity(0.14))
-                    .clipShape(Capsule(style: .continuous))
-            }
-
             Spacer(minLength: 4)
-
-            if isActiveInAnotherRoom {
-                Button {
-                    SynaraHaptics.trigger(.lightImpact)
-                    service.endSession()
-                } label: {
-                    Text("End")
-                        .font(SynaraTypography.chipLabel)
-                        .foregroundStyle(Color.white)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 7)
-                        .background(SynaraColor.critical)
-                        .clipShape(Capsule(style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("End Live Voice")
-                .accessibilityIdentifier("LiveVoiceOtherRoomEndButton")
-            }
 
             if isConfigured {
                 Button {
@@ -120,21 +210,50 @@ struct LiveVoiceBarView: View {
                         )
                     }
                 } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "mic.fill")
-                            .font(.system(size: 12, weight: .semibold))
-                        Text(isActiveInAnotherRoom ? String(localized: "Move here") : String(localized: "Start"))
-                            .font(SynaraTypography.chipLabel)
-                    }
-                    .foregroundStyle(Color.white)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(SynaraColor.accentFill)
-                    .clipShape(Capsule(style: .continuous))
+                    Text("Move here")
+                        .font(SynaraTypography.chipLabel)
+                        .foregroundStyle(Color.black)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 7)
+                        .background(liveVoiceCyan)
+                        .clipShape(Capsule(style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("LiveVoiceStartButton")
             }
+
+            Button {
+                SynaraHaptics.trigger(.lightImpact)
+                service.endSession()
+            } label: {
+                Text("End")
+                    .font(SynaraTypography.chipLabel)
+                    .foregroundStyle(Color.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .background(SynaraColor.critical)
+                    .clipShape(Capsule(style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("End Live Voice")
+            .accessibilityIdentifier("LiveVoiceOtherRoomEndButton")
+        }
+    }
+
+    private var errorBanner: some View {
+        HStack(spacing: SynaraSpacing.small) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(SynaraColor.critical)
+            Text(service.errorMessage ?? String(localized: "Live Voice error"))
+                .font(SynaraTypography.messageMeta)
+                .foregroundStyle(SynaraColor.criticalText)
+                .lineLimit(2)
+            Spacer(minLength: 4)
+            Button("Dismiss") {
+                service.endSession()
+            }
+            .font(SynaraTypography.chipLabel)
+            .foregroundStyle(SynaraColor.primaryText)
         }
     }
 
@@ -143,61 +262,47 @@ struct LiveVoiceBarView: View {
         let isSummarySession = service.activeMode == .qa
 
         HStack(spacing: SynaraSpacing.small) {
-            statusBadge
+            waveformOrb(animated: service.state == .connecting || service.isDownlinkPlaying || isSummarySession)
 
-            if let routeLabel = service.audioRouteLabel {
-                Text(routeLabel)
-                    .font(SynaraTypography.fineMeta)
-                    .foregroundStyle(SynaraColor.secondaryText)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(SynaraColor.surface)
-                    .clipShape(Capsule(style: .continuous))
-            }
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(statusTitle)
+                        .font(SynaraTypography.supporting.weight(.semibold))
+                        .foregroundStyle(SynaraColor.primaryText)
+                        .lineLimit(1)
 
-            if service.hardwareAECActive && isSummarySession == false {
-                Text("AEC")
-                    .font(SynaraTypography.fineMetaBold)
-                    .foregroundStyle(SynaraColor.successText)
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 2)
-                    .background(SynaraColor.success.opacity(0.14))
-                    .clipShape(Capsule(style: .continuous))
-                    .accessibilityLabel("Hardware echo cancellation active")
-            }
-
-            if isSummarySession == false {
-                micLevelMeter
-            }
-
-            Spacer(minLength: 4)
-
-            if isSummarySession == false {
-                Button {
-                    SynaraHaptics.trigger(.selection)
-                    let nextPtt = !service.isPushToTalk
-                    service.setPushToTalk(nextPtt, settings: environment.settings)
-                    Task {
-                        let synced = LiveVoiceSettings.syncedSettings(from: environment.settings)
-                        _ = try? await environment.matrix.setLiveVoiceSettings(synced)
+                    if let routeLabel = service.audioRouteLabel {
+                        Text(routeLabel)
+                            .font(SynaraTypography.fineMeta)
+                            .foregroundStyle(SynaraColor.secondaryText)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(SynaraColor.surface.opacity(0.75))
+                            .clipShape(Capsule(style: .continuous))
                     }
-                } label: {
-                    Text(service.isPushToTalk ? String(localized: "PTT") : String(localized: "Hands-free"))
-                        .font(SynaraTypography.fineMetaBold)
-                        .foregroundStyle(SynaraColor.secondaryText)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
-                        .background(SynaraColor.surface)
-                        .clipShape(Capsule(style: .continuous))
+
+                    if service.hardwareAECActive && isSummarySession == false {
+                        Text("AEC")
+                            .font(SynaraTypography.fineMetaBold)
+                            .foregroundStyle(SynaraColor.successText)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(SynaraColor.success.opacity(0.16))
+                            .clipShape(Capsule(style: .continuous))
+                            .accessibilityLabel("Hardware echo cancellation active")
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(
-                    service.isPushToTalk
-                        ? "Switch Live Voice to hands-free"
-                        : "Switch Live Voice to push-to-talk"
-                )
-                .accessibilityIdentifier("LiveVoiceModeToggleButton")
+
+                if service.liveCaption.isEmpty == false {
+                    Text(service.liveCaption)
+                        .font(SynaraTypography.messageMeta)
+                        .foregroundStyle(SynaraColor.secondaryText)
+                        .lineLimit(2)
+                        .truncationMode(.head)
+                        .accessibilityIdentifier("LiveVoiceCaptionText")
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             Button {
                 SynaraHaptics.trigger(.lightImpact)
@@ -211,8 +316,8 @@ struct LiveVoiceBarView: View {
                         .font(SynaraTypography.chipLabel)
                 }
                 .foregroundStyle(Color.white)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 7)
                 .background(SynaraColor.critical)
                 .clipShape(Capsule(style: .continuous))
             }
@@ -221,18 +326,8 @@ struct LiveVoiceBarView: View {
             .accessibilityIdentifier("LiveVoiceEndButton")
         }
 
-        if service.liveCaption.isEmpty == false {
-            Text(service.liveCaption)
-                .font(SynaraTypography.messageMeta)
-                .foregroundStyle(SynaraColor.secondaryText)
-                .lineLimit(2)
-                .truncationMode(.head)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityIdentifier("LiveVoiceCaptionText")
-        }
-
         if let notice = service.lastDelegateNotice, notice.isEmpty == false {
-            HStack(spacing: 4) {
+            HStack(spacing: 5) {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 12))
                     .foregroundStyle(SynaraColor.success)
@@ -252,208 +347,201 @@ struct LiveVoiceBarView: View {
                     .font(SynaraTypography.messageMeta)
                     .foregroundStyle(SynaraColor.criticalText)
                     .lineLimit(2)
-                Spacer(minLength: 4)
-                Button("Dismiss") {
-                    service.dismissError()
+            }
+            .accessibilityIdentifier("LiveVoiceErrorText")
+        }
+
+        if isSummarySession == false {
+            HStack(spacing: SynaraSpacing.xSmall) {
+                // Segmented Hold to talk / Open mic mode switch
+                HStack(spacing: 2) {
+                    modeSegmentButton(title: String(localized: "Hold to talk"), isSelected: service.isPushToTalk) {
+                        updateMicMode(ptt: true)
+                    }
+                    modeSegmentButton(title: String(localized: "Open mic"), isSelected: service.isPushToTalk == false) {
+                        updateMicMode(ptt: false)
+                    }
                 }
-                .font(SynaraTypography.fineMetaBold)
-                .foregroundStyle(SynaraColor.accentText)
+                .padding(2)
+                .background(SynaraColor.surface.opacity(0.8))
+                .clipShape(Capsule(style: .continuous))
+                .accessibilityIdentifier("LiveVoiceModeToggleButton")
+
+                // Read agent replies aloud toggle pill
+                Button {
+                    SynaraHaptics.trigger(.selection)
+                    let next = !autoSpeakReplies
+                    environment.settings.set(next, for: LiveVoiceSettings.autoSpeakAgentRepliesKey)
+                    settingsVersion &+= 1
+                    Task {
+                        let synced = LiveVoiceSettings.syncedSettings(from: environment.settings)
+                        _ = try? await environment.matrix.setLiveVoiceSettings(synced)
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: autoSpeakReplies ? "speaker.wave.2.fill" : "speaker.slash")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text("Read replies")
+                            .font(SynaraTypography.fineMetaBold)
+                    }
+                    .foregroundStyle(autoSpeakReplies ? liveVoiceCyan : SynaraColor.secondaryText)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 6)
+                    .background(
+                        autoSpeakReplies
+                            ? liveVoiceCyan.opacity(0.16)
+                            : SynaraColor.surface.opacity(0.8)
+                    )
+                    .clipShape(Capsule(style: .continuous))
+                }
                 .buttonStyle(.plain)
-            }
-            .accessibilityIdentifier("LiveVoiceErrorBanner")
-        }
+                .accessibilityLabel("Read agent replies aloud")
+                .accessibilityIdentifier("LiveVoiceReadRepliesButton")
 
-        if service.state == .paused {
-            Button {
-                SynaraHaptics.trigger(.lightImpact)
-                service.resumeAfterInterruption()
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "play.fill")
-                    Text("Resume Live Voice")
-                        .font(SynaraTypography.chipLabel)
+                Spacer(minLength: 2)
+
+                // Contextual primary mic action: Hold to talk OR Mute (never both!)
+                if service.isPushToTalk {
+                    holdToTalkControl
+                } else {
+                    Button {
+                        SynaraHaptics.trigger(.selection)
+                        service.toggleMute()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: service.isMuted ? "mic.slash.fill" : "mic.fill")
+                                .font(.system(size: 12, weight: .semibold))
+                            Text(service.isMuted ? String(localized: "Muted") : String(localized: "Mute"))
+                                .font(SynaraTypography.chipLabel)
+                        }
+                        .foregroundStyle(service.isMuted ? SynaraColor.warningText : SynaraColor.primaryText)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 7)
+                        .background(
+                            service.isMuted
+                                ? SynaraColor.warningText.opacity(0.16)
+                                : SynaraColor.surface.opacity(0.85)
+                        )
+                        .clipShape(Capsule(style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(service.isMuted ? "Unmute microphone" : "Mute microphone")
+                    .accessibilityIdentifier("LiveVoiceMuteButton")
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 9)
-                .foregroundStyle(Color.white)
-                .background(SynaraColor.accentFill)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("LiveVoiceResumeButton")
-        } else if service.state == .connected && isSummarySession == false {
-            if service.isPushToTalk {
-                holdToTalkControl
-            } else {
-                handsFreeControl
             }
         }
     }
 
-    private var statusBadge: some View {
-        HStack(spacing: 5) {
-            Circle()
-                .fill(statusDotColor)
-                .frame(width: 8, height: 8)
-                .accessibilityHidden(true)
-            Text(statusText)
-                .font(SynaraTypography.chipLabel)
-                .foregroundStyle(SynaraColor.primaryText)
+    private func modeSegmentButton(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            SynaraHaptics.trigger(.selection)
+            action()
+        } label: {
+            Text(title)
+                .font(SynaraTypography.fineMetaBold)
+                .foregroundStyle(isSelected ? SynaraColor.primaryText : SynaraColor.secondaryText)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(isSelected ? liveVoiceCyan.opacity(0.22) : Color.clear)
+                .clipShape(Capsule(style: .continuous))
         }
-        .accessibilityIdentifier("LiveVoiceStatusBadge")
+        .buttonStyle(.plain)
     }
 
-    private var statusDotColor: Color {
+    private func updateMicMode(ptt: Bool) {
+        service.setPushToTalk(ptt, settings: environment.settings)
+        if ptt && service.isMuted {
+            service.toggleMute()
+        }
+        Task {
+            let synced = LiveVoiceSettings.syncedSettings(from: environment.settings)
+            _ = try? await environment.matrix.setLiveVoiceSettings(synced)
+        }
+    }
+
+    private var statusTitle: String {
         switch service.state {
         case .disconnected:
-            return SynaraColor.mutedControl
-        case .connecting:
-            return SynaraColor.warning
-        case .connected:
-            if service.isDownlinkPlaying || service.activeMode == .qa {
-                return SynaraColor.accent
-            }
-            if service.isMuted {
-                return SynaraColor.mutedControl
-            }
-            if service.isPushToTalk && service.isPushToTalkPressed == false {
-                return SynaraColor.success
-            }
-            return SynaraColor.critical
-        case .paused:
-            return SynaraColor.warning
-        case .error:
-            return SynaraColor.critical
-        }
-    }
-
-    private var statusText: String {
-        switch service.state {
-        case .disconnected:
-            return String(localized: "Idle")
+            return String(localized: "Live Voice")
         case .connecting:
             return String(localized: "Connecting…")
         case .connected:
             if service.activeMode == .qa {
-                return String(localized: "Summarizing")
+                return service.isDownlinkPlaying
+                    ? String(localized: "Reading summary")
+                    : String(localized: "Summarizing…")
             }
             if service.isDownlinkPlaying {
                 return String(localized: "Speaking")
             }
-            if service.isMuted {
-                return String(localized: "Muted")
-            }
             if service.isPushToTalk {
                 return service.isPushToTalkPressed
                     ? String(localized: "Listening")
-                    : String(localized: "Live")
+                    : String(localized: "Ready — hold to talk")
             }
-            return String(localized: "Listening")
+            return service.isMuted
+                ? String(localized: "Muted")
+                : String(localized: "Listening")
         case .paused:
             return String(localized: "Paused")
         case .error:
-            return String(localized: "Error")
+            return String(localized: "Live Voice error")
         }
     }
 
-    private var micLevelMeter: some View {
-        let weights: [Float] = [0.45, 0.75, 1.0, 0.8, 0.5]
-        return HStack(alignment: .center, spacing: 2) {
-            ForEach(Array(weights.enumerated()), id: \.offset) { _, weight in
-                let activeLevel = max(0.15, min(1.0, service.micLevel * weight))
-                Capsule(style: .continuous)
-                    .fill(service.micLevel > 0.02 ? SynaraColor.accent : SynaraColor.separator)
-                    .frame(width: 3, height: CGFloat(4 + activeLevel * 12))
+    private func waveformOrb(animated: Bool) -> some View {
+        let level = CGFloat(min(1, max(0, service.isMuted ? 0 : service.micLevel)))
+        let weights: [CGFloat] = [0.45, 0.85, 1.0, 0.8, 0.5]
+        return ZStack {
+            Circle()
+                .fill(accentColor.opacity(0.18))
+                .frame(width: 34, height: 34)
+                .overlay(Circle().strokeBorder(accentColor.opacity(0.5), lineWidth: 1))
+
+            HStack(spacing: 2.5) {
+                ForEach(0..<weights.count, id: \.self) { index in
+                    let height: CGFloat = animated
+                        ? (6 + weights[index] * 9)
+                        : max(4, 4 + level * weights[index] * 14)
+                    Capsule(style: .continuous)
+                        .fill(accentColor)
+                        .frame(width: 2.5, height: height)
+                }
             }
         }
-        .frame(height: 16)
         .accessibilityHidden(true)
     }
 
     private var holdToTalkControl: some View {
-        let isBlockedByPlayback = service.isDownlinkPlaying
-        let isPressed = service.isPushToTalkPressed && isBlockedByPlayback == false
-
-        return HStack(spacing: 6) {
-            Image(systemName: isBlockedByPlayback ? "speaker.wave.2.fill" : (isPressed ? "mic.fill" : "hand.tap.fill"))
-                .font(.system(size: 13, weight: .semibold))
-            Text(
-                isBlockedByPlayback
-                    ? String(localized: "Assistant speaking…")
-                    : (isPressed ? String(localized: "Listening… release to stop") : String(localized: "Hold to Talk"))
-            )
-            .font(SynaraTypography.chipLabel)
+        let active = isHoldingPushToTalk || service.isPushToTalkPressed
+        return HStack(spacing: 5) {
+            Image(systemName: active ? "waveform" : "mic.fill")
+                .font(.system(size: 12, weight: .semibold))
+            Text(active ? String(localized: "Talking") : String(localized: "Hold to talk"))
+                .font(SynaraTypography.chipLabel)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
-        .foregroundStyle(isPressed ? Color.white : SynaraColor.primaryText)
-        .background(
-            isBlockedByPlayback
-                ? SynaraColor.surface
-                : (isPressed ? SynaraColor.accentFill : SynaraColor.surface)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .contentShape(Rectangle())
+        .foregroundStyle(active ? Color.black : liveVoiceCyan)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(active ? liveVoiceCyan : liveVoiceCyan.opacity(0.16))
+        .clipShape(Capsule(style: .continuous))
+        .contentShape(Capsule())
         .gesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { _ in
-                    guard isBlockedByPlayback == false else { return }
-                    if isHoldingPushToTalk == false {
-                        isHoldingPushToTalk = true
-                        SynaraHaptics.trigger(.lightImpact)
-                        service.setPushToTalkPressed(true)
-                    }
+                    guard isHoldingPushToTalk == false else { return }
+                    isHoldingPushToTalk = true
+                    SynaraHaptics.trigger(.lightImpact)
+                    service.setPushToTalkPressed(true)
                 }
                 .onEnded { _ in
-                    if isHoldingPushToTalk {
-                        isHoldingPushToTalk = false
-                        service.setPushToTalkPressed(false)
-                    }
+                    isHoldingPushToTalk = false
+                    service.setPushToTalkPressed(false)
                 }
         )
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(active ? "Release to stop talking" : "Hold to talk")
         .accessibilityAddTraits(.isButton)
-        .accessibilityLabel(isPressed ? "Stop talking" : "Hold to Talk")
-        .accessibilityAction {
-            guard isBlockedByPlayback == false else { return }
-            service.setPushToTalkPressed(!service.isPushToTalkPressed)
-        }
-        .accessibilityIdentifier("LiveVoiceHoldToTalkButton")
-    }
-
-    private var handsFreeControl: some View {
-        HStack(spacing: SynaraSpacing.small) {
-            Button {
-                SynaraHaptics.trigger(.selection)
-                service.toggleMute()
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: service.isMuted ? "mic.slash.fill" : "mic.fill")
-                        .font(.system(size: 13, weight: .semibold))
-                    Text(service.isMuted ? String(localized: "Unmute") : String(localized: "Mute"))
-                        .font(SynaraTypography.chipLabel)
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .foregroundStyle(service.isMuted ? SynaraColor.primaryText : Color.white)
-                .background(service.isMuted ? SynaraColor.surface : SynaraColor.accentFill)
-                .clipShape(Capsule(style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("LiveVoiceMuteButton")
-
-            Text(
-                service.isDownlinkPlaying
-                    ? (service.hardwareAECActive
-                        ? String(localized: "Assistant speaking (interruptible)")
-                        : String(localized: "Mic gated while assistant speaks"))
-                    : (service.isMuted ? String(localized: "Microphone muted") : String(localized: "Hands-free live mic"))
-            )
-            .font(SynaraTypography.messageMeta)
-            .foregroundStyle(SynaraColor.secondaryText)
-            .lineLimit(1)
-
-            Spacer(minLength: 0)
-        }
+        .accessibilityIdentifier("LiveVoicePushToTalkButton")
     }
 }

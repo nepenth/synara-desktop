@@ -435,6 +435,12 @@
           "markdownDescription": "Enables the desktop_live_voice_send_tool_update command without any pre-configured scope."
         },
         {
+          "description": "Enables the desktop_live_voice_set_muted command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-desktop-live-voice-set-muted",
+          "markdownDescription": "Enables the desktop_live_voice_set_muted command without any pre-configured scope."
+        },
+        {
           "description": "Enables the desktop_live_voice_set_ptt command without any pre-configured scope.",
           "type": "string",
           "const": "allow-desktop-live-voice-set-ptt",
@@ -463,6 +469,12 @@
           "type": "string",
           "const": "allow-desktop-live-voice-summarize-text",
           "markdownDescription": "Enables the desktop_live_voice_summarize_text command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the desktop_live_voice_sync_token command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-desktop-live-voice-sync-token",
+          "markdownDescription": "Enables the desktop_live_voice_sync_token command without any pre-configured scope."
         },
         {
           "description": "Enables the desktop_log_path command without any pre-configured scope.",
@@ -2265,6 +2277,12 @@
           "markdownDescription": "Denies the desktop_live_voice_send_tool_update command without any pre-configured scope."
         },
         {
+          "description": "Denies the desktop_live_voice_set_muted command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-desktop-live-voice-set-muted",
+          "markdownDescription": "Denies the desktop_live_voice_set_muted command without any pre-configured scope."
+        },
+        {
           "description": "Denies the desktop_live_voice_set_ptt command without any pre-configured scope.",
           "type": "string",
           "const": "deny-desktop-live-voice-set-ptt",
@@ -2293,6 +2311,12 @@
           "type": "string",
           "const": "deny-desktop-live-voice-summarize-text",
           "markdownDescription": "Denies the desktop_live_voice_summarize_text command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the desktop_live_voice_sync_token command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-desktop-live-voice-sync-token",
+          "markdownDescription": "Denies the desktop_live_voice_sync_token command without any pre-configured scope."
         },
         {
           "description": "Denies the desktop_log_path command without any pre-configured scope.",

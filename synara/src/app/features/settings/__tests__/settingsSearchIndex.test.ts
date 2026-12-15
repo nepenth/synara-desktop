@@ -23,6 +23,7 @@ const APP_PAGES: SettingsSearchPage<SettingsPages>[] = [
   { id: SettingsPages.NotificationPage, name: 'Notifications' },
   { id: SettingsPages.MessagesPage, name: 'Messages' },
   { id: SettingsPages.MediaPage, name: 'Media & links' },
+  { id: SettingsPages.VoicePage, name: 'Voice' },
   { id: SettingsPages.PrivacyPage, name: 'Privacy' },
   { id: SettingsPages.AccountPage, name: 'Account' },
   { id: SettingsPages.SecurityPage, name: 'Security & recovery' },

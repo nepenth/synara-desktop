@@ -34,6 +34,8 @@ pub mod link_preview;
 #[cfg(feature = "full-app")]
 pub mod live_voice;
 #[cfg(feature = "full-app")]
+pub mod live_voice_token;
+#[cfg(feature = "full-app")]
 pub mod media;
 #[cfg(feature = "full-app")]
 pub mod media_cache;

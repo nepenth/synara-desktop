@@ -16,7 +16,7 @@ final class SettingsInventoryTests: XCTestCase {
         }
         XCTAssertEqual(root, [
             "App: General · Appearance · Notifications",
-            "Chat: Messages · Media & links · Privacy",
+            "Chat: Messages · Media & links · Voice · Privacy",
             "Account: Security & recovery · Sessions",
             "Advanced: Advanced · Diagnostics · About",
         ])
@@ -76,6 +76,7 @@ final class SettingsInventoryTests: XCTestCase {
             "messages: Drafts [SyncDraftsToggle]",
             "mediaLinks: GIFs [RichLinkGifSearchToggle, RichLinkInlineGifToggle]"
                 + " | Links [RichLinkLinkPreviewsPicker, RichLinkXPostsToggle, RichLinkFacebookVideosToggle, RichLinkShortenLinksToggle]",
+            "voice: Live voice [LiveVoiceEndpointURLField, LiveVoiceBearerTokenField, LiveVoiceSaveTokenButton, LiveVoiceClearTokenButton, LiveVoicePresetPicker, LiveVoicePushToTalkToggle, LiveVoiceAutoSpeakToggle]",
             "privacy: Activity [AppearanceHideActivityToggle]"
                 + " | Blocked users [SettingsBlockedUser-, SettingsIgnoreUserField, SettingsBlockUserButton]",
             "security: Verification [SecurityDeviceVerificationRow, SecurityCrossSigningRow,"
@@ -88,7 +89,6 @@ final class SettingsInventoryTests: XCTestCase {
                 + " SignOutSessionButton-, RefreshSessionsButton]"
                 + " | This session [AccountVerifyThisDeviceButton, AccountRetryVerificationAvailabilityButton]",
             "advanced: Calls [SettingsRtcTransportsDiagnostic, SettingsRtcTransportsRefresh]"
-                + " | Live Voice (Beta) [LiveVoiceEndpointURLField, LiveVoiceBearerTokenField, LiveVoiceSaveTokenButton, LiveVoiceClearTokenButton, LiveVoicePresetPicker, LiveVoicePushToTalkToggle, LiveVoiceAutoSpeakToggle]"
                 + " | Security details [SecuritySessionStorageRow, SecurityMatrixSDKRow]",
             "diagnostics: Delivery [PushRegistrationStatusRow, PushRegistrationButton]"
                 + " | Local delivery diagnostics [NotificationDiagnostic-, RefreshNotificationDiagnosticsButton,"
@@ -224,6 +224,7 @@ final class SettingsInventoryTests: XCTestCase {
         .notifications: "NotificationSettingsView",
         .messages: "MessagesSettingsView",
         .mediaLinks: "RichLinkSettingsView",
+        .voice: "VoiceSettingsView",
         .privacy: "PrivacySettingsView",
         .security: "SecuritySettingsView",
         .advanced: "AdvancedSettingsView",

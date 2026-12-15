@@ -139,6 +139,8 @@ struct SettingsPageView: View {
             MessagesSettingsView()
         case .mediaLinks:
             RichLinkSettingsView()
+        case .voice:
+            VoiceSettingsView()
         case .privacy:
             PrivacySettingsView()
         case .security:
@@ -1004,13 +1006,10 @@ private struct PrivacySettingsView: View {
     }
 }
 
-/// Advanced: status readouts that describe how Synara works rather than a
-/// choice. Calls was on Account; Security details on Security.
-private struct AdvancedSettingsView: View {
+/// Dedicated Settings → Voice page for AmphionLive (`/ws/amphionlive`).
+private struct VoiceSettingsView: View {
     @Environment(\.appEnvironment) private var environment
     @ObservedObject private var liveVoice = LiveVoiceService.shared
-    @State private var rtcTransports: SharedCoreRtcTransportsSnapshot?
-    @State private var isRefreshingRtc = false
     @State private var liveVoiceEndpointDraft = ""
     @State private var liveVoiceTokenDraft = ""
     @State private var liveVoiceTokenNotice: String?
@@ -1025,6 +1024,235 @@ private struct AdvancedSettingsView: View {
         let validation = LiveVoiceSettings.validateEndpointURL(trimmed)
         return validation.valid ? nil : validation.errorMessage
     }
+
+    private var tokenSyncBadgeText: String {
+        guard liveVoice.hasStoredToken else { return String(localized: "Not set") }
+        switch liveVoice.tokenSyncState {
+        case .synced:
+            return String(localized: "Synced via E2EE Recovery")
+        case .localOnly, .none:
+            return String(localized: "Saved on this device")
+        }
+    }
+
+    private var tokenSyncBadgeColor: Color {
+        guard liveVoice.hasStoredToken else { return SynaraColor.secondaryText }
+        switch liveVoice.tokenSyncState {
+        case .synced:
+            return Color(red: 0.13, green: 0.83, blue: 0.93)
+        case .localOnly, .none:
+            return SynaraColor.warningText
+        }
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("wss://voice.example.com/ws/amphionlive", text: $liveVoiceEndpointDraft)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .keyboardType(.URL)
+                    .accessibilityIdentifier("LiveVoiceEndpointURLField")
+                    .onChange(of: liveVoiceEndpointDraft) { value in
+                        guard isHydratingLiveVoice == false else { return }
+                        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+                        environment.settings.setString(
+                            trimmed.isEmpty ? nil : trimmed,
+                            for: LiveVoiceSettings.endpointURLKey
+                        )
+                        syncLiveVoicePreferencesIfValid()
+                    }
+
+                if let validationError = liveVoiceValidationError {
+                    Text(validationError)
+                        .font(SynaraTypography.messageMeta)
+                        .foregroundStyle(SynaraColor.criticalText)
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("Access token")
+                            .font(SynaraTypography.supporting.weight(.medium))
+                        Spacer()
+                        HStack(spacing: 5) {
+                            Circle()
+                                .fill(tokenSyncBadgeColor)
+                                .frame(width: 6, height: 6)
+                            Text(tokenSyncBadgeText)
+                                .font(SynaraTypography.fineMetaBold)
+                                .foregroundStyle(tokenSyncBadgeColor)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(tokenSyncBadgeColor.opacity(0.14))
+                        .clipShape(Capsule(style: .continuous))
+                    }
+
+                    SecureField(
+                        liveVoice.hasStoredToken
+                            ? String(localized: "Enter new token to replace stored token")
+                            : String(localized: "Paste bearer token"),
+                        text: $liveVoiceTokenDraft
+                    )
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .accessibilityIdentifier("LiveVoiceBearerTokenField")
+                }
+
+                HStack {
+                    Button("Save token") {
+                        saveLiveVoiceToken()
+                    }
+                    .disabled(liveVoiceTokenDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityIdentifier("LiveVoiceSaveTokenButton")
+
+                    Spacer()
+
+                    Button("Clear token", role: .destructive) {
+                        clearLiveVoiceToken()
+                    }
+                    .disabled(liveVoice.hasStoredToken == false)
+                    .accessibilityIdentifier("LiveVoiceClearTokenButton")
+                }
+
+                if let liveVoiceTokenNotice {
+                    Text(liveVoiceTokenNotice)
+                        .font(SynaraTypography.messageMeta)
+                        .foregroundStyle(SynaraColor.secondaryText)
+                } else if liveVoice.hasStoredToken && liveVoice.tokenSyncState == .localOnly {
+                    Text("Saved in Keychain on this device. Verify this session or unlock Recovery to encrypt and sync it across your devices.")
+                        .font(SynaraTypography.messageMeta)
+                        .foregroundStyle(SynaraColor.secondaryText)
+                }
+
+                Picker("Voice preset", selection: $liveVoicePreset) {
+                    ForEach(LiveVoicePreset.allCases) { preset in
+                        Text(preset.displayTitle).tag(preset)
+                    }
+                }
+                .accessibilityIdentifier("LiveVoicePresetPicker")
+                .onChange(of: liveVoicePreset) { value in
+                    guard isHydratingLiveVoice == false else { return }
+                    environment.settings.setString(value.rawValue, for: LiveVoiceSettings.voicePresetKey)
+                    syncLiveVoicePreferencesIfValid()
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Microphone mode")
+                        .font(SynaraTypography.supporting)
+                    Picker("Microphone mode", selection: $liveVoicePushToTalk) {
+                        Text("Hold to talk").tag(true)
+                        Text("Open mic").tag(false)
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("LiveVoicePushToTalkToggle")
+                    .onChange(of: liveVoicePushToTalk) { value in
+                        guard isHydratingLiveVoice == false else { return }
+                        environment.settings.set(value, for: LiveVoiceSettings.pushToTalkKey)
+                        liveVoice.setPushToTalk(value)
+                        syncLiveVoicePreferencesIfValid()
+                    }
+                    Text(
+                        liveVoicePushToTalk
+                            ? String(localized: "Hold to speak with playback mic-mute guard.")
+                            : String(localized: "Hands-free open mic with Apple hardware echo cancellation and barge-in.")
+                    )
+                    .font(SynaraTypography.messageMeta)
+                    .foregroundStyle(SynaraColor.secondaryText)
+                }
+                .padding(.vertical, 2)
+
+                Toggle(isOn: $liveVoiceAutoSpeakAgentReplies) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Read agent replies aloud")
+                        Text("While a Live Voice call is active, speak newly arriving replies and approval prompts from your configured agents.")
+                            .font(SynaraTypography.messageMeta)
+                            .foregroundStyle(SynaraColor.secondaryText)
+                    }
+                }
+                .accessibilityIdentifier("LiveVoiceAutoSpeakToggle")
+                .onChange(of: liveVoiceAutoSpeakAgentReplies) { value in
+                    guard isHydratingLiveVoice == false else { return }
+                    environment.settings.set(value, for: LiveVoiceSettings.autoSpeakAgentRepliesKey)
+                    syncLiveVoicePreferencesIfValid()
+                }
+            } header: {
+                Text("Live voice")
+            } footer: {
+                Text("Requires trusted wss:// (or loopback ws://). Leave blank to hide Live Voice controls across rooms. Endpoint settings sync via Matrix account data; access tokens are encrypted via Matrix Secret Storage (Recovery) with local Keychain fallback.")
+            }
+        }
+        .navigationTitle(SettingsPage.voice.title)
+        .synaraSettingsChrome()
+        .accessibilityIdentifier(SettingsPage.voice.screenIdentifier)
+        .task {
+            isHydratingLiveVoice = true
+            liveVoiceEndpointDraft = LiveVoiceSettings.endpointURLString(in: environment.settings)
+            liveVoicePreset = LiveVoiceSettings.voicePreset(in: environment.settings)
+            liveVoicePushToTalk = LiveVoiceSettings.isPushToTalk(in: environment.settings)
+            liveVoiceAutoSpeakAgentReplies = LiveVoiceSettings.autoSpeakAgentReplies(in: environment.settings)
+            liveVoice.refreshTokenPresence()
+            isHydratingLiveVoice = false
+
+            if let synced = await environment.matrix.liveVoiceSettingsSnapshot() {
+                await MainActor.run {
+                    isHydratingLiveVoice = true
+                    LiveVoiceSettings.applySyncedSettings(synced, to: environment.settings)
+                    liveVoiceEndpointDraft = synced.endpointUrl
+                    liveVoicePreset = LiveVoicePreset.normalized(synced.voice)
+                    liveVoicePushToTalk = synced.pttMode
+                    liveVoiceAutoSpeakAgentReplies = synced.autoSpeakAgentReplies
+                    isHydratingLiveVoice = false
+                }
+            }
+            await liveVoice.syncBearerToken(using: environment.matrix)
+        }
+    }
+
+    private func syncLiveVoicePreferencesIfValid() {
+        let trimmed = liveVoiceEndpointDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.isEmpty || LiveVoiceSettings.validateEndpointURL(trimmed).valid else { return }
+        let synced = LiveVoiceSettings.syncedSettings(from: environment.settings)
+        Task {
+            _ = try? await environment.matrix.setLiveVoiceSettings(synced)
+        }
+    }
+
+    private func saveLiveVoiceToken() {
+        let trimmed = liveVoiceTokenDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.isEmpty == false else { return }
+        Task {
+            do {
+                let syncState = try await liveVoice.saveBearerToken(trimmed, matrix: environment.matrix)
+                liveVoiceTokenDraft = ""
+                liveVoiceTokenNotice = syncState == .synced
+                    ? String(localized: "Token encrypted & synced across your verified devices.")
+                    : String(localized: "Token saved to Keychain on this device.")
+            } catch {
+                liveVoiceTokenNotice = error.localizedDescription
+            }
+        }
+    }
+
+    private func clearLiveVoiceToken() {
+        Task {
+            do {
+                try await liveVoice.clearBearerToken(matrix: environment.matrix)
+                liveVoiceTokenDraft = ""
+                liveVoiceTokenNotice = String(localized: "Access token cleared.")
+            } catch {
+                liveVoiceTokenNotice = error.localizedDescription
+            }
+        }
+    }
+}
+
+/// Advanced: status readouts that describe how Synara works rather than a
+/// choice. Calls was on Account; Security details on Security.
+private struct AdvancedSettingsView: View {
+    @Environment(\.appEnvironment) private var environment
+    @State private var rtcTransports: SharedCoreRtcTransportsSnapshot?
+    @State private var isRefreshingRtc = false
 
     var body: some View {
         Form {
@@ -1053,116 +1281,6 @@ private struct AdvancedSettingsView: View {
                 Text("The call service your homeserver offers. Calls start from a room.")
             }
 
-            Section {
-                TextField("wss://voice.example.com/ws/amphionlive", text: $liveVoiceEndpointDraft)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .keyboardType(.URL)
-                    .accessibilityIdentifier("LiveVoiceEndpointURLField")
-                    .onChange(of: liveVoiceEndpointDraft) { value in
-                        guard isHydratingLiveVoice == false else { return }
-                        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-                        environment.settings.setString(
-                            trimmed.isEmpty ? nil : trimmed,
-                            for: LiveVoiceSettings.endpointURLKey
-                        )
-                        syncLiveVoicePreferencesIfValid()
-                    }
-
-                if let validationError = liveVoiceValidationError {
-                    Text(validationError)
-                        .font(SynaraTypography.messageMeta)
-                        .foregroundStyle(SynaraColor.criticalText)
-                }
-
-                SecureField(
-                    liveVoice.hasStoredToken
-                        ? String(localized: "Enter new bearer token to replace")
-                        : String(localized: "Bearer token (optional)"),
-                    text: $liveVoiceTokenDraft
-                )
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .accessibilityIdentifier("LiveVoiceBearerTokenField")
-
-                HStack {
-                    Button("Save token") {
-                        saveLiveVoiceToken()
-                    }
-                    .disabled(liveVoiceTokenDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .accessibilityIdentifier("LiveVoiceSaveTokenButton")
-
-                    Spacer()
-
-                    Button("Clear token", role: .destructive) {
-                        clearLiveVoiceToken()
-                    }
-                    .disabled(liveVoice.hasStoredToken == false)
-                    .accessibilityIdentifier("LiveVoiceClearTokenButton")
-                }
-
-                if let liveVoiceTokenNotice {
-                    Text(liveVoiceTokenNotice)
-                        .font(SynaraTypography.messageMeta)
-                        .foregroundStyle(SynaraColor.secondaryText)
-                } else {
-                    Text(
-                        liveVoice.hasStoredToken
-                            ? String(localized: "Bearer token stored in Keychain (write-only).")
-                            : String(localized: "No bearer token stored.")
-                    )
-                    .font(SynaraTypography.messageMeta)
-                    .foregroundStyle(SynaraColor.secondaryText)
-                }
-
-                Picker("Voice preset", selection: $liveVoicePreset) {
-                    ForEach(LiveVoicePreset.allCases) { preset in
-                        Text(preset.displayTitle).tag(preset)
-                    }
-                }
-                .accessibilityIdentifier("LiveVoicePresetPicker")
-                .onChange(of: liveVoicePreset) { value in
-                    guard isHydratingLiveVoice == false else { return }
-                    environment.settings.setString(value.rawValue, for: LiveVoiceSettings.voicePresetKey)
-                    syncLiveVoicePreferencesIfValid()
-                }
-
-                Toggle(isOn: $liveVoicePushToTalk) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Push-to-Talk")
-                        Text("Hold to speak with playback mic-mute guard. Turn off for hands-free voice chat with Apple hardware echo cancellation.")
-                            .font(SynaraTypography.messageMeta)
-                            .foregroundStyle(SynaraColor.secondaryText)
-                    }
-                }
-                .accessibilityIdentifier("LiveVoicePushToTalkToggle")
-                .onChange(of: liveVoicePushToTalk) { value in
-                    guard isHydratingLiveVoice == false else { return }
-                    environment.settings.set(value, for: LiveVoiceSettings.pushToTalkKey)
-                    liveVoice.setPushToTalk(value)
-                    syncLiveVoicePreferencesIfValid()
-                }
-
-                Toggle(isOn: $liveVoiceAutoSpeakAgentReplies) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Auto-speak incoming agent replies")
-                        Text("While a Live Voice call is active, feed new replies and approval alerts from configured agents into the voice session.")
-                            .font(SynaraTypography.messageMeta)
-                            .foregroundStyle(SynaraColor.secondaryText)
-                    }
-                }
-                .accessibilityIdentifier("LiveVoiceAutoSpeakToggle")
-                .onChange(of: liveVoiceAutoSpeakAgentReplies) { value in
-                    guard isHydratingLiveVoice == false else { return }
-                    environment.settings.set(value, for: LiveVoiceSettings.autoSpeakAgentRepliesKey)
-                    syncLiveVoicePreferencesIfValid()
-                }
-            } header: {
-                Text("Live Voice (Beta)")
-            } footer: {
-                Text("Requires trusted wss:// (or loopback ws://). Non-secret preferences sync via Matrix account data; bearer tokens stay device-local in the app-private Keychain.")
-            }
-
             Section("Security details") {
                 SettingsInfoRow(title: String(localized: "Session storage"), value: String(localized: "Keychain"))
                     .accessibilityIdentifier("SecuritySessionStorageRow")
@@ -1174,61 +1292,10 @@ private struct AdvancedSettingsView: View {
         .synaraSettingsChrome()
         .accessibilityIdentifier(SettingsPage.advanced.screenIdentifier)
         .task {
-            isHydratingLiveVoice = true
-            liveVoiceEndpointDraft = LiveVoiceSettings.endpointURLString(in: environment.settings)
-            liveVoicePreset = LiveVoiceSettings.voicePreset(in: environment.settings)
-            liveVoicePushToTalk = LiveVoiceSettings.isPushToTalk(in: environment.settings)
-            liveVoiceAutoSpeakAgentReplies = LiveVoiceSettings.autoSpeakAgentReplies(in: environment.settings)
-            liveVoice.refreshTokenPresence()
-            isHydratingLiveVoice = false
-
-            if let synced = await environment.matrix.liveVoiceSettingsSnapshot() {
-                await MainActor.run {
-                    isHydratingLiveVoice = true
-                    LiveVoiceSettings.applySyncedSettings(synced, to: environment.settings)
-                    liveVoiceEndpointDraft = synced.endpointUrl
-                    liveVoicePreset = LiveVoicePreset.normalized(synced.voice)
-                    liveVoicePushToTalk = synced.pttMode
-                    liveVoiceAutoSpeakAgentReplies = synced.autoSpeakAgentReplies
-                    isHydratingLiveVoice = false
-                }
-            }
-
             let rtc = await environment.matrix.rtcTransportsSnapshot()
             await MainActor.run {
                 rtcTransports = rtc
             }
-        }
-    }
-
-    private func syncLiveVoicePreferencesIfValid() {
-        let trimmed = liveVoiceEndpointDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.isEmpty || LiveVoiceSettings.validateEndpointURL(trimmed).valid else { return }
-        let synced = LiveVoiceSettings.syncedSettings(from: environment.settings)
-        Task {
-            _ = try? await environment.matrix.setLiveVoiceSettings(synced)
-        }
-    }
-
-    private func saveLiveVoiceToken() {
-        let trimmed = liveVoiceTokenDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.isEmpty == false else { return }
-        do {
-            try liveVoice.saveBearerToken(trimmed)
-            liveVoiceTokenDraft = ""
-            liveVoiceTokenNotice = String(localized: "Bearer token saved to Keychain.")
-        } catch {
-            liveVoiceTokenNotice = error.localizedDescription
-        }
-    }
-
-    private func clearLiveVoiceToken() {
-        do {
-            try liveVoice.clearBearerToken()
-            liveVoiceTokenDraft = ""
-            liveVoiceTokenNotice = String(localized: "Bearer token cleared.")
-        } catch {
-            liveVoiceTokenNotice = error.localizedDescription
         }
     }
 

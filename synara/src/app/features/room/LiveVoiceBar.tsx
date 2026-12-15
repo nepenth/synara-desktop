@@ -1,9 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Badge, Box, Button, Icon, Icons, Text, config } from 'folds';
+import { Box, Icon, Icons, Text, Tooltip, TooltipProvider } from 'folds';
 import { isSynaraDesktop } from '../../utils/desktop';
 import { showToast } from '../../components/toast';
 import {
+  configureLiveVoice,
   listenLiveVoiceTranscript,
+  normalizeVoicePreset,
+  saveSyncedLiveVoiceSettings,
+  setLiveVoiceMuted,
   setLiveVoicePtt,
   startLiveVoice,
   stopLiveVoice,
@@ -11,32 +15,164 @@ import {
 import {
   setLiveVoiceActiveThreadRoot,
   updateLiveVoiceStatusSnapshot,
+  useIsLiveVoiceConfigured,
   useLiveVoiceSnapshot,
 } from './LiveVoiceController';
+import * as css from './LiveVoiceBar.css';
 
 type LiveVoiceBarProps = {
   roomId: string;
   threadRootEventId?: string;
 };
 
-function isEditableElementFocused(): boolean {
+function isSpaceShortcutBlockedByFocus(): boolean {
   const el = document.activeElement as HTMLElement | null;
   if (!el) return false;
+  if (el.dataset.liveVoicePtt === 'true') return false;
   const tag = el.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
-  return Boolean(el.isContentEditable);
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON' || tag === 'A') {
+    return true;
+  }
+  if (el.isContentEditable) return true;
+  const role = el.getAttribute('role');
+  return role === 'button' || role === 'switch' || role === 'menuitem' || role === 'checkbox';
+}
+
+/** Crisp 5-bar Live Voice waveform glyph (used in header button & hover rail). */
+export function LiveVoiceWaveformGlyph({ size = 15 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 18 18"
+      fill="none"
+      aria-hidden="true"
+      style={{ display: 'block', flexShrink: 0 }}
+    >
+      <rect x="1.5" y="7" width="2" height="4" rx="1" fill="currentColor" />
+      <rect x="4.8" y="4" width="2" height="10" rx="1" fill="currentColor" />
+      <rect x="8.1" y="2" width="2" height="14" rx="1" fill="currentColor" />
+      <rect x="11.4" y="4.5" width="2" height="9" rx="1" fill="currentColor" />
+      <rect x="14.7" y="6.5" width="2" height="5" rx="1" fill="currentColor" />
+    </svg>
+  );
+}
+
+const BAR_WEIGHTS = [0.45, 0.85, 1, 0.8, 0.5];
+
+function ReactiveWaveformOrb({
+  level,
+  animated,
+}: {
+  level: number;
+  animated: boolean;
+}) {
+  return (
+    <span className={css.OrbWrap} aria-hidden="true">
+      <span className={css.WaveBars}>
+        {BAR_WEIGHTS.map((weight, idx) => {
+          const scale = animated
+            ? undefined
+            : Math.max(0.22, Math.min(1, 0.24 + level * weight * 1.15));
+          return (
+            <span
+              // eslint-disable-next-line react/no-array-index-key
+              key={idx}
+              className={animated ? `${css.WaveBar} ${css.WaveBarAnimated}` : css.WaveBar}
+              style={
+                animated
+                  ? { animationDelay: `${idx * 120}ms` }
+                  : { transform: `scaleY(${scale?.toFixed(2)})` }
+              }
+            />
+          );
+        })}
+      </span>
+    </span>
+  );
 }
 
 /**
- * Compact docked bar for native full-duplex Live Voice sessions (AmphionLive).
+ * Compact room header entry point for Live Voice.
+ * Visible ONLY when a Live Voice endpoint is configured (or a call is active).
+ * Keeps idle rooms completely free of any persistent top bar.
+ */
+export function LiveVoiceHeaderButton({ roomId }: { roomId: string }) {
+  const configured = useIsLiveVoiceConfigured();
+  const { status } = useLiveVoiceSnapshot();
+  const [busy, setBusy] = useState(false);
+
+  const isLiveHere =
+    (status?.state === 'live' || status?.state === 'connecting') && status.activeRoomId === roomId;
+  const isLiveElsewhere =
+    (status?.state === 'live' || status?.state === 'connecting') &&
+    Boolean(status.activeRoomId) &&
+    status.activeRoomId !== roomId;
+
+  const handleClick = useCallback(async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      if (isLiveHere) {
+        const next = await stopLiveVoice();
+        if (next) updateLiveVoiceStatusSnapshot(next);
+      } else {
+        const next = await startLiveVoice({ roomId, mode: 'delegation' });
+        if (next) updateLiveVoiceStatusSnapshot(next);
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not toggle Live Voice.');
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, isLiveHere, roomId]);
+
+  if (!isSynaraDesktop() || (!configured && !isLiveHere && !isLiveElsewhere)) {
+    return null;
+  }
+
+  const tooltipText = isLiveHere
+    ? 'End Live Voice'
+    : isLiveElsewhere
+      ? 'Move Live Voice to this room'
+      : 'Start Live Voice';
+
+  return (
+    <TooltipProvider
+      position="Bottom"
+      offset={4}
+      tooltip={
+        <Tooltip>
+          <Text>{tooltipText}</Text>
+        </Tooltip>
+      }
+    >
+      {(triggerRef) => (
+        <button
+          ref={triggerRef}
+          type="button"
+          className={css.HeaderEntryButton}
+          data-live={isLiveHere ? 'here' : isLiveElsewhere ? 'elsewhere' : 'idle'}
+          data-testid="room-header-live-voice-button"
+          aria-label={tooltipText}
+          aria-pressed={isLiveHere}
+          disabled={busy}
+          onClick={() => void handleClick()}
+        >
+          <LiveVoiceWaveformGlyph size={14} />
+          {isLiveHere ? <span>Live</span> : null}
+        </button>
+      )}
+    </TooltipProvider>
+  );
+}
+
+/**
+ * Floating active-only Live Voice HUD (AmphionLive `/ws/amphionlive`).
  *
- * Shown only on desktop once a Live Voice endpoint is configured in
- * Settings -> Advanced (or while an active call is running).
- *
- * - Reads `playbackActive` from both state & level updates so the UI never wedges.
- * - Uses pointer capture + window blur/pointerup safety release + Spacebar PTT
- *   so Push-to-Talk can never stick active.
- * - Displays an active-in-another-room banner with Move Here / End Voice controls.
+ * Returns `null` when idle so unengaged rooms have zero persistent chrome.
+ * Surfaces automatically while connecting, live, reading a Voice Summary,
+ * active in another room, or displaying a voice error.
  */
 export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
   const { status, level, playbackActive } = useLiveVoiceSnapshot();
@@ -96,16 +232,20 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
     void setLiveVoicePtt(true).catch(() => {});
   }, []);
 
-  const hasActiveSession = Boolean(status?.activeRoomId);
   const isLiveHere = status?.state === 'live' && status.activeRoomId === roomId;
   const isLiveElsewhere =
-    status?.state === 'live' && Boolean(status.activeRoomId) && status.activeRoomId !== roomId;
-  const isConnecting = status?.state === 'connecting';
+    (status?.state === 'live' || status?.state === 'connecting') &&
+    Boolean(status.activeRoomId) &&
+    status.activeRoomId !== roomId;
+  const isConnectingHere = status?.state === 'connecting' && (!status.activeRoomId || status.activeRoomId === roomId);
+  const isError = status?.state === 'error' && Boolean(status.lastError);
   const pttEnabled = Boolean(status?.pttMode);
+  const muted = Boolean(status?.muted);
+  const isSummarySession = status?.activeMode === 'qa';
 
-  // Release PTT safely on window blur, global pointerup, or Spacebar PTT shortcut.
+  // Release Hold-to-talk safely on window blur, global pointerup, or Spacebar shortcut.
   useEffect(() => {
-    if (!isLiveHere || !pttEnabled) {
+    if (!isLiveHere || !pttEnabled || isSummarySession) {
       releasePtt();
       return undefined;
     }
@@ -113,7 +253,7 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
     const onPointerUp = () => releasePtt();
     const onKeyDown = (evt: KeyboardEvent) => {
       if (evt.code !== 'Space' || evt.repeat || evt.metaKey || evt.ctrlKey || evt.altKey) return;
-      if (isEditableElementFocused()) return;
+      if (isSpaceShortcutBlockedByFocus()) return;
       evt.preventDefault();
       pressPtt();
     };
@@ -132,9 +272,9 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
       window.removeEventListener('keyup', onKeyUp);
       releasePtt();
     };
-  }, [isLiveHere, pttEnabled, pressPtt, releasePtt]);
+  }, [isLiveHere, pttEnabled, isSummarySession, pressPtt, releasePtt]);
 
-  const handleStart = useCallback(async () => {
+  const handleStartHere = useCallback(async () => {
     if (busy) return;
     setBusy(true);
     setCaption('');
@@ -143,8 +283,7 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
       const next = await startLiveVoice({ roomId, mode: 'delegation' });
       if (next) updateLiveVoiceStatusSnapshot(next);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Could not start live voice.';
-      showToast(message);
+      showToast(err instanceof Error ? err.message : 'Could not start Live Voice.');
     } finally {
       setBusy(false);
     }
@@ -159,158 +298,244 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
       if (next) updateLiveVoiceStatusSnapshot(next);
       setCaption('');
     } catch {
-      showToast('Failed to stop live voice session.');
+      showToast('Failed to stop Live Voice session.');
     } finally {
       setBusy(false);
     }
   }, [busy, releasePtt]);
 
-  if (!isSynaraDesktop() || (!status?.configured && !isLiveHere && !isLiveElsewhere)) {
+  const handleUpdateModeOrAutoSpeak = useCallback(
+    async (updates: { pttMode?: boolean; autoSpeakAgentReplies?: boolean }) => {
+      if (!status) return;
+      const nextPtt = updates.pttMode ?? status.pttMode;
+      const nextAutoSpeak = updates.autoSpeakAgentReplies ?? status.autoSpeakAgentReplies;
+      try {
+        const next = await configureLiveVoice({
+          endpointUrl: status.endpointUrl,
+          voice: normalizeVoicePreset(status.voice),
+          pttMode: nextPtt,
+          autoSpeakAgentReplies: nextAutoSpeak,
+        });
+        if (next) updateLiveVoiceStatusSnapshot(next);
+        void saveSyncedLiveVoiceSettings({
+          endpointUrl: status.endpointUrl,
+          voice: normalizeVoicePreset(status.voice),
+          pttMode: nextPtt,
+          autoSpeakAgentReplies: nextAutoSpeak,
+        }).catch(() => {});
+      } catch {
+        showToast('Could not update Live Voice option.');
+      }
+    },
+    [status]
+  );
+
+  const handleToggleMute = useCallback(async () => {
+    try {
+      const next = await setLiveVoiceMuted(!muted);
+      if (next) updateLiveVoiceStatusSnapshot(next);
+    } catch {
+      showToast('Could not toggle microphone mute.');
+    }
+  }, [muted]);
+
+  // Active-only HUD: zero persistent chrome when idle.
+  if (!isSynaraDesktop() || (!isLiveHere && !isLiveElsewhere && !isConnectingHere && !isError)) {
     return null;
   }
 
   const effectivePlayback = playbackActive || Boolean(status?.playbackActive);
-  const statusLabel = isLiveHere
-    ? effectivePlayback
-      ? 'Speaking (mic muted)'
-      : status?.activeMode === 'qa'
-        ? 'Voice summary'
-        : pttEnabled && !status?.pttActive
-          ? 'Live (hold to talk)'
-          : 'Listening'
+
+  const tone = isError
+    ? 'error'
     : isLiveElsewhere
-      ? 'Live in another room'
-      : isConnecting
-        ? 'Connecting...'
-        : status?.state === 'error'
-          ? 'Voice error'
-          : 'Live voice ready';
+      ? 'elsewhere'
+      : isSummarySession
+        ? 'summary'
+        : effectivePlayback
+          ? 'speaking'
+          : !pttEnabled && muted
+            ? 'muted'
+            : 'listening';
+
+  const statusLabel = isError
+    ? 'Live Voice error'
+    : isLiveElsewhere
+      ? 'Live Voice active in another room'
+      : isConnectingHere
+        ? 'Connecting to Live Voice…'
+        : isSummarySession
+          ? effectivePlayback
+            ? 'Reading Voice Summary'
+            : 'Summarizing…'
+          : effectivePlayback
+            ? 'Speaking'
+            : pttEnabled
+              ? status?.pttActive
+                ? 'Listening'
+                : 'Ready — hold to talk'
+              : muted
+                ? 'Microphone muted'
+                : 'Listening';
+
+  const animateOrb = isConnectingHere || effectivePlayback || isSummarySession;
 
   return (
-    <Box
-      alignItems="Center"
-      justifyContent="SpaceBetween"
-      gap="200"
-      style={{
-        padding: `${config.space.S100} ${config.space.S400}`,
-        borderBottom: '1px solid var(--bg-surface-border)',
-      }}
-      data-testid="live-voice-bar"
-    >
-      <Box alignItems="Center" gap="200" style={{ minWidth: 0, flexGrow: 1 }}>
-        <Badge
-          variant={
-            isLiveHere || isLiveElsewhere
-              ? 'Success'
-              : status?.state === 'error'
-                ? 'Critical'
-                : 'Secondary'
-          }
-          fill="Soft"
-          radii="Pill"
-        >
-          <Text as="span" size="L400">
-            {statusLabel}
-          </Text>
-        </Badge>
-        {isLiveHere && (
-          <div
-            aria-label="Microphone level"
-            style={{
-              width: 48,
-              height: 6,
-              borderRadius: 999,
-              background: 'var(--bg-surface-hover)',
-              overflow: 'hidden',
-              flexShrink: 0,
-            }}
-          >
-            <div
-              style={{
-                width: `${Math.round(level * 100)}%`,
-                height: '100%',
-                background: 'var(--bg-primary)',
-                transition: 'width 60ms linear',
-              }}
-            />
+    <div className={css.HudContainer} data-testid="live-voice-bar">
+      <div className={css.HudSurface} data-tone={tone} role="region" aria-label="Live Voice">
+        <Box alignItems="Center" gap="300" style={{ minWidth: 0, flexGrow: 1 }}>
+          <ReactiveWaveformOrb level={muted ? 0 : level} animated={animateOrb} />
+          <div className={css.StatusStack}>
+            <div className={css.StatusHeaderRow}>
+              <span className={css.StatusLabel}>{statusLabel}</span>
+            </div>
+            {caption ? (
+              <Text size="T200" priority="300" truncate>
+                {caption}
+              </Text>
+            ) : isError && status?.lastError ? (
+              <Text size="T200" priority="300" truncate>
+                {status.lastError}
+              </Text>
+            ) : null}
           </div>
-        )}
-        {caption ? (
-          <Text size="T200" priority="300" truncate>
-            {caption}
-          </Text>
-        ) : status?.lastError ? (
-          <Text size="T200" priority="300" truncate>
-            {status.lastError}
-          </Text>
-        ) : null}
-      </Box>
+        </Box>
 
-      <Box alignItems="Center" gap="200" shrink="No">
-        {isLiveHere && pttEnabled && status?.activeMode !== 'qa' && (
-          <Button
-            size="300"
-            radii="300"
-            variant={status?.pttActive && !effectivePlayback ? 'Primary' : 'Secondary'}
-            fill={status?.pttActive && !effectivePlayback ? 'Solid' : 'Soft'}
-            onPointerDown={(evt) => {
-              try {
-                evt.currentTarget.setPointerCapture(evt.pointerId);
-              } catch {
-                // Ignore if synthetic event has no active pointer.
-              }
-              pressPtt();
-            }}
-            onPointerUp={releasePtt}
-            onPointerCancel={releasePtt}
-            onLostPointerCapture={releasePtt}
-          >
-            <Text size="B300">
-              {effectivePlayback
-                ? 'Speaking...'
-                : status?.pttActive
-                  ? 'Release to mute'
-                  : 'Hold to talk (Space)'}
-            </Text>
-          </Button>
-        )}
-        {isLiveElsewhere && (
-          <Button
-            size="300"
-            radii="300"
-            variant="Secondary"
-            fill="Soft"
-            disabled={busy || isConnecting}
-            onClick={handleStart}
-          >
-            <Text size="B300">Move here</Text>
-          </Button>
-        )}
-        {isLiveHere || isLiveElsewhere || hasActiveSession ? (
-          <Button
-            size="300"
-            radii="300"
-            variant="Critical"
-            fill="Soft"
+        <Box alignItems="Center" gap="200" shrink="No">
+          {isLiveHere && !isSummarySession && (
+            <>
+              <div className={css.ModePillGroup} role="group" aria-label="Microphone mode">
+                <button
+                  type="button"
+                  className={css.ModePillButton}
+                  aria-pressed={pttEnabled}
+                  onClick={() => void handleUpdateModeOrAutoSpeak({ pttMode: true })}
+                >
+                  Hold to talk
+                </button>
+                <button
+                  type="button"
+                  className={css.ModePillButton}
+                  aria-pressed={!pttEnabled}
+                  onClick={() => void handleUpdateModeOrAutoSpeak({ pttMode: false })}
+                >
+                  Open mic
+                </button>
+              </div>
+
+              {pttEnabled ? (
+                <button
+                  type="button"
+                  className={css.ActionPill}
+                  data-variant="talk"
+                  data-live-voice-ptt="true"
+                  data-active={Boolean(status?.pttActive)}
+                  onPointerDown={(evt) => {
+                    evt.currentTarget.setPointerCapture?.(evt.pointerId);
+                    pressPtt();
+                  }}
+                  onPointerUp={releasePtt}
+                  onPointerCancel={releasePtt}
+                  onLostPointerCapture={releasePtt}
+                  onKeyDown={(evt) => {
+                    if (evt.key === ' ' || evt.key === 'Enter') {
+                      evt.preventDefault();
+                      pressPtt();
+                    }
+                  }}
+                  onKeyUp={(evt) => {
+                    if (evt.key === ' ' || evt.key === 'Enter') {
+                      evt.preventDefault();
+                      releasePtt();
+                    }
+                  }}
+                >
+                  <Icon size="50" src={Icons.Mic} />
+                  <span>{status?.pttActive ? 'Talking' : 'Hold to talk'}</span>
+                  <span className={css.KeyHint}>Space</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={css.ActionPill}
+                  data-variant="muted"
+                  data-active={muted}
+                  aria-pressed={muted}
+                  onClick={() => void handleToggleMute()}
+                >
+                  <Icon size="50" src={Icons.Mic} />
+                  <span>{muted ? 'Muted' : 'Mute'}</span>
+                </button>
+              )}
+
+              <TooltipProvider
+                position="Bottom"
+                offset={4}
+                tooltip={
+                  <Tooltip>
+                    <Text>Speak new agent replies in this room while Live Voice is active</Text>
+                  </Tooltip>
+                }
+              >
+                {(triggerRef) => (
+                  <button
+                    ref={triggerRef}
+                    type="button"
+                    className={css.ActionPill}
+                    data-active={Boolean(status?.autoSpeakAgentReplies)}
+                    aria-pressed={Boolean(status?.autoSpeakAgentReplies)}
+                    onClick={() =>
+                      void handleUpdateModeOrAutoSpeak({
+                        autoSpeakAgentReplies: !status?.autoSpeakAgentReplies,
+                      })
+                    }
+                  >
+                    <Icon
+                      size="50"
+                      src={status?.autoSpeakAgentReplies ? Icons.VolumeHigh : Icons.VolumeMute}
+                    />
+                    <span>Read replies</span>
+                  </button>
+                )}
+              </TooltipProvider>
+            </>
+          )}
+
+          {isLiveElsewhere && (
+            <button
+              type="button"
+              className={css.ActionPill}
+              data-variant="talk"
+              disabled={busy}
+              onClick={() => void handleStartHere()}
+            >
+              Move here
+            </button>
+          )}
+
+          {isError && (
+            <button
+              type="button"
+              className={css.ActionPill}
+              data-variant="talk"
+              disabled={busy}
+              onClick={() => void handleStartHere()}
+            >
+              Retry
+            </button>
+          )}
+
+          <button
+            type="button"
+            className={css.ActionPill}
+            data-variant="danger"
             disabled={busy}
-            onClick={handleStop}
+            onClick={() => void handleStop()}
           >
-            <Text size="B300">End voice</Text>
-          </Button>
-        ) : (
-          <Button
-            size="300"
-            radii="300"
-            variant="Secondary"
-            fill="Soft"
-            disabled={busy || isConnecting}
-            before={<Icon size="100" src={Icons.Mic} />}
-            onClick={handleStart}
-          >
-            <Text size="B300">{isConnecting ? 'Connecting...' : 'Start live voice'}</Text>
-          </Button>
-        )}
-      </Box>
-    </Box>
+            {isError ? 'Dismiss' : 'End'}
+          </button>
+        </Box>
+      </div>
+    </div>
   );
 }

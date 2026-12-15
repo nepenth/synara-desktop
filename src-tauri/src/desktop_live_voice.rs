@@ -31,7 +31,10 @@ use synara_core::app::live_voice::{
     AMPHION_INPUT_SAMPLE_RATE, AMPHION_OUTPUT_SAMPLE_RATE, DEFAULT_LIVE_VOICE_PRESET,
     PLAYBACK_MAX_BUFFERED_SAMPLES, PLAYBACK_TAIL_GUARD_MS,
 };
-use tauri::{AppHandle, Emitter, State, WebviewWindow};
+use synara_core::app::live_voice_token::{
+    validate_bearer_token, LiveVoiceTokenPullOutcome, LiveVoiceTokenSyncState,
+};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tokio::sync::{mpsc as tokio_mpsc, Mutex as TokioMutex};
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::http::HeaderValue;
@@ -108,6 +111,8 @@ pub struct DesktopLiveVoiceToolUpdateInput {
 pub struct DesktopLiveVoiceStatusDto {
     pub configured: bool,
     pub has_token: bool,
+    /// `"none"` | `"local_only"` | `"synced"` — never reveals raw token material.
+    pub token_sync_state: String,
     pub endpoint_url: String,
     pub voice: String,
     pub mode: String,
@@ -115,6 +120,7 @@ pub struct DesktopLiveVoiceStatusDto {
     pub auto_speak_agent_replies: bool,
     pub state: String,
     pub ptt_active: bool,
+    pub muted: bool,
     pub playback_active: bool,
     pub active_room_id: Option<String>,
     pub active_mode: Option<String>,
@@ -185,6 +191,7 @@ struct ActiveLiveSession {
     stop_flag: Arc<AtomicBool>,
     ptt_mode: Arc<AtomicBool>,
     ptt_active: Arc<AtomicBool>,
+    muted: Arc<AtomicBool>,
     playback_until_mono_ms: Arc<AtomicU64>,
     playback_buffered_samples: Arc<AtomicUsize>,
     ws_handle: Option<tokio::task::JoinHandle<()>>,
@@ -198,6 +205,7 @@ struct InnerState {
     active: Option<ActiveLiveSession>,
     /// Cached token presence so `emit_status` never hits OS Keychain IPC under the Mutex.
     has_token_cached: Option<bool>,
+    token_sync_state: LiveVoiceTokenSyncState,
     #[cfg(test)]
     ephemeral_token: Option<Zeroizing<String>>,
 }
@@ -207,6 +215,9 @@ pub struct DesktopLiveVoiceState {
     /// Serializes `start`, `stop`, `summarize_text`, and exit/logout teardown so
     /// concurrent calls can never race on `max_sessions=1`.
     lifecycle_lock: Arc<TokioMutex<()>>,
+    /// Serializes OS keyring + Matrix E2EE token sync writes so concurrent wakeups
+    /// never interleave stale reads/writes.
+    token_sync_lock: Arc<TokioMutex<()>>,
     next_session_gen: Arc<AtomicU64>,
 }
 
@@ -225,10 +236,12 @@ impl DesktopLiveVoiceState {
                 last_error: None,
                 active: None,
                 has_token_cached: None,
+                token_sync_state: LiveVoiceTokenSyncState::None,
                 #[cfg(test)]
                 ephemeral_token: None,
             })),
             lifecycle_lock: Arc::new(TokioMutex::new(())),
+            token_sync_lock: Arc::new(TokioMutex::new(())),
             next_session_gen: Arc::new(AtomicU64::new(1)),
         }
     }
@@ -257,6 +270,7 @@ impl DesktopLiveVoiceState {
             let mut guard = self.inner.lock().unwrap_or_else(|p| p.into_inner());
             guard.config = LiveVoiceConfig::default();
             guard.has_token_cached = Some(false);
+            guard.token_sync_state = LiveVoiceTokenSyncState::None;
             guard.last_error = None;
             #[cfg(test)]
             {
@@ -361,24 +375,36 @@ async fn ensure_has_token_cached(inner: &Arc<Mutex<InnerState>>) {
         let mut guard = inner.lock().unwrap_or_else(|p| p.into_inner());
         if guard.has_token_cached.is_none() {
             guard.has_token_cached = Some(present);
+            if present && guard.token_sync_state == LiveVoiceTokenSyncState::None {
+                guard.token_sync_state = LiveVoiceTokenSyncState::LocalOnly;
+            }
         }
     }
 }
 
 fn status_dto_from_inner(inner: &InnerState) -> DesktopLiveVoiceStatusDto {
     let has_token = inner.has_token_cached.unwrap_or(false);
-    let (ptt_active, playback_active, active_room_id, active_mode) = match &inner.active {
+    let token_sync_state = if !has_token {
+        LiveVoiceTokenSyncState::None
+    } else if inner.token_sync_state == LiveVoiceTokenSyncState::None {
+        LiveVoiceTokenSyncState::LocalOnly
+    } else {
+        inner.token_sync_state
+    };
+    let (ptt_active, muted, playback_active, active_room_id, active_mode) = match &inner.active {
         Some(session) => (
             session.ptt_active.load(Ordering::Relaxed),
+            session.muted.load(Ordering::Relaxed),
             is_playback_active(session),
             Some(session.room_id.clone()),
             Some(session.mode.as_str().to_owned()),
         ),
-        None => (false, false, None, None),
+        None => (false, false, false, None, None),
     };
     DesktopLiveVoiceStatusDto {
         configured: !inner.config.endpoint_url.is_empty(),
         has_token,
+        token_sync_state: token_sync_state.as_str().to_owned(),
         endpoint_url: inner.config.endpoint_url.clone(),
         voice: inner.config.voice.clone(),
         mode: LiveVoiceMode::Delegation.as_str().to_owned(),
@@ -386,11 +412,104 @@ fn status_dto_from_inner(inner: &InnerState) -> DesktopLiveVoiceStatusDto {
         auto_speak_agent_replies: inner.config.auto_speak_agent_replies,
         state: inner.lifecycle.clone(),
         ptt_active,
+        muted,
         playback_active,
         active_room_id,
         active_mode,
         last_error: inner.last_error.clone(),
     }
+}
+
+/// Native-only E2EE token sync between `synara-core` (`in.synara.live_voice.token`)
+/// and the local OS keyring. Never returns token material to the WebView.
+pub async fn sync_token_from_core(
+    app: &AppHandle,
+    core: &synara_core::Core,
+    state: &DesktopLiveVoiceState,
+) -> DesktopLiveVoiceStatusDto {
+    let _token_guard = state.token_sync_lock.lock().await;
+    ensure_has_token_cached(&state.inner).await;
+    if let Ok(outcome) = core.live_voice_token_pull().await {
+        match outcome {
+            LiveVoiceTokenPullOutcome::Token { token, .. } => {
+                let save_ok = tokio::task::spawn_blocking(move || save_keyring_token(token.as_str()))
+                    .await
+                    .ok()
+                    .and_then(Result::ok)
+                    .is_some();
+                if save_ok {
+                    let mut guard = state.inner.lock().unwrap_or_else(|p| p.into_inner());
+                    guard.has_token_cached = Some(true);
+                    guard.token_sync_state = LiveVoiceTokenSyncState::Synced;
+                }
+            }
+            LiveVoiceTokenPullOutcome::Cleared { .. } => {
+                let clear_ok = tokio::task::spawn_blocking(clear_keyring_token)
+                    .await
+                    .ok()
+                    .and_then(Result::ok)
+                    .is_some();
+                if clear_ok {
+                    let mut guard = state.inner.lock().unwrap_or_else(|p| p.into_inner());
+                    guard.has_token_cached = Some(false);
+                    guard.token_sync_state = LiveVoiceTokenSyncState::None;
+                }
+            }
+            LiveVoiceTokenPullOutcome::RemoteEmpty => {
+                // If this device holds a local fallback token and now has the E2EE sync key,
+                // automatically upgrade it to Synced.
+                let local = tokio::task::spawn_blocking(load_keyring_token)
+                    .await
+                    .ok()
+                    .flatten();
+                if let Some(tok) = local {
+                    if let Ok(sync_state) = core.live_voice_token_save(Some(tok.as_str())).await {
+                        let mut guard = state.inner.lock().unwrap_or_else(|p| p.into_inner());
+                        guard.has_token_cached = Some(true);
+                        guard.token_sync_state = sync_state;
+                    }
+                } else {
+                    let mut guard = state.inner.lock().unwrap_or_else(|p| p.into_inner());
+                    guard.has_token_cached = Some(false);
+                    guard.token_sync_state = LiveVoiceTokenSyncState::None;
+                }
+            }
+            LiveVoiceTokenPullOutcome::Unchanged => {
+                // Remote envelope is already applied or older than our latest write; keep local state.
+            }
+            LiveVoiceTokenPullOutcome::NeedsKey
+            | LiveVoiceTokenPullOutcome::UnknownKey
+            | LiveVoiceTokenPullOutcome::Invalid => {
+                let mut guard = state.inner.lock().unwrap_or_else(|p| p.into_inner());
+                let present = guard.has_token_cached.unwrap_or(false);
+                guard.token_sync_state = if present {
+                    LiveVoiceTokenSyncState::LocalOnly
+                } else {
+                    LiveVoiceTokenSyncState::None
+                };
+            }
+        }
+    }
+    let dto = {
+        let guard = state.inner.lock().unwrap_or_else(|p| p.into_inner());
+        status_dto_from_inner(&guard)
+    };
+    emit_status(app, &state.inner);
+    dto
+}
+
+/// Fire-and-forget wakeup hook invoked by Matrix account-data / SSSS key-epoch updates.
+pub fn trigger_token_sync(app: &AppHandle) {
+    let app_handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let Some(core) = app_handle.try_state::<Arc<synara_core::Core>>() else {
+            return;
+        };
+        let Some(live_voice) = app_handle.try_state::<DesktopLiveVoiceState>() else {
+            return;
+        };
+        let _ = sync_token_from_core(&app_handle, core.inner().as_ref(), live_voice.inner()).await;
+    });
 }
 
 fn emit_status(app: &AppHandle, inner: &Arc<Mutex<InnerState>>) {
@@ -587,6 +706,7 @@ fn spawn_capture_or_silence_thread(
     stop_flag: Arc<AtomicBool>,
     ptt_mode: Arc<AtomicBool>,
     ptt_active: Arc<AtomicBool>,
+    muted: Arc<AtomicBool>,
     playback_until_mono_ms: Arc<AtomicU64>,
     playback_buffered_samples: Arc<AtomicUsize>,
     uplink_tx: tokio_mpsc::Sender<Vec<u8>>,
@@ -719,10 +839,11 @@ fn spawn_capture_or_silence_thread(
                     || playback_buffered_samples.load(Ordering::Relaxed) > 0;
                 let ptt_mode_now = ptt_mode.load(Ordering::Relaxed);
                 let ptt = ptt_active.load(Ordering::Relaxed);
+                let muted_now = muted.load(Ordering::Relaxed);
                 let transmit_mic = should_transmit_live_voice_mic(
                     ptt_mode_now,
                     ptt,
-                    false,
+                    muted_now,
                     pb,
                     false,
                     false,
@@ -1038,6 +1159,7 @@ async fn teardown_active_session(inner: &Arc<Mutex<InnerState>>) {
     let active = {
         let mut guard = inner.lock().unwrap_or_else(|p| p.into_inner());
         guard.lifecycle = "idle".to_owned();
+        guard.last_error = None;
         guard.active.take()
     };
     if let Some(mut session) = active {
@@ -1096,7 +1218,7 @@ async fn start_session_locked(
         let mut guard = state.inner.lock().unwrap_or_else(|p| p.into_inner());
         if guard.config.endpoint_url.is_empty() {
             return Err(
-                "Live voice endpoint is not configured. Configure it in Settings → Advanced."
+                "Live voice endpoint is not configured. Configure it in Settings → Voice."
                     .to_owned(),
             );
         }
@@ -1114,10 +1236,13 @@ async fn start_session_locked(
     };
     emit_status(&app, &state.inner);
 
-    let token = tokio::task::spawn_blocking(load_keyring_token)
-        .await
-        .ok()
-        .flatten();
+    let token = {
+        let _token_guard = state.token_sync_lock.lock().await;
+        tokio::task::spawn_blocking(load_keyring_token)
+            .await
+            .ok()
+            .flatten()
+    };
 
     let ws_req = match build_ws_request(&endpoint_url, token.as_ref()) {
         Ok(req) => req,
@@ -1223,6 +1348,7 @@ async fn start_session_locked(
     let flush_flag = Arc::new(AtomicBool::new(false));
     let ptt_mode_flag = Arc::new(AtomicBool::new(ptt_mode));
     let ptt_active = Arc::new(AtomicBool::new(false));
+    let muted = Arc::new(AtomicBool::new(false));
     let playback_until_mono_ms = Arc::new(AtomicU64::new(0));
     let playback_buffered_samples = Arc::new(AtomicUsize::new(0));
     let (cmd_tx, mut cmd_rx) = tokio_mpsc::unbounded_channel::<SessionCommand>();
@@ -1237,6 +1363,7 @@ async fn start_session_locked(
         Arc::clone(&stop_flag),
         Arc::clone(&ptt_mode_flag),
         Arc::clone(&ptt_active),
+        Arc::clone(&muted),
         Arc::clone(&playback_until_mono_ms),
         Arc::clone(&playback_buffered_samples),
         uplink_tx,
@@ -1509,6 +1636,7 @@ async fn start_session_locked(
             stop_flag,
             ptt_mode: ptt_mode_flag,
             ptt_active,
+            muted,
             playback_until_mono_ms,
             playback_buffered_samples,
             ws_handle: Some(ws_handle),
@@ -1527,6 +1655,7 @@ pub async fn desktop_live_voice_configure(
     app: AppHandle,
     window: WebviewWindow,
     state: State<'_, DesktopLiveVoiceState>,
+    core: State<'_, Arc<synara_core::Core>>,
     input: DesktopLiveVoiceConfigureInput,
 ) -> Result<DesktopLiveVoiceStatusDto, String> {
     ensure_main_window(&window)?;
@@ -1534,16 +1663,31 @@ pub async fn desktop_live_voice_configure(
         validate_live_voice_endpoint(&input.endpoint_url).map_err(|e| e.user_message().to_owned())?;
     let voice = normalize_live_voice_preset(input.voice.as_deref());
 
+    // Hold `token_sync_lock` across both keyring/remote mutation and InnerState
+    // cache update so a concurrent sync wakeup cannot race between them.
+    let _token_guard = state.token_sync_lock.lock().await;
+    let mut next_sync_state: Option<LiveVoiceTokenSyncState> = None;
+
     if input.clear_token {
         tokio::task::spawn_blocking(clear_keyring_token)
             .await
             .map_err(|_| "Keyring task failed.".to_owned())??;
+        let _ = core.live_voice_token_save(None).await;
+        next_sync_state = Some(LiveVoiceTokenSyncState::None);
     } else if let Some(tok) = input.bearer_token.as_deref().map(str::trim).filter(|s| !s.is_empty())
     {
-        let owned = Zeroizing::new(tok.to_owned());
-        tokio::task::spawn_blocking(move || save_keyring_token(owned.as_str()))
+        let validated = validate_bearer_token(tok)
+            .map_err(|_| "Bearer token is invalid or contains control characters.".to_owned())?;
+        let owned = Zeroizing::new(validated.to_owned());
+        let owned_for_keyring = owned.clone();
+        tokio::task::spawn_blocking(move || save_keyring_token(owned_for_keyring.as_str()))
             .await
             .map_err(|_| "Keyring task failed.".to_owned())??;
+        next_sync_state = Some(
+            core.live_voice_token_save(Some(owned.as_str()))
+                .await
+                .unwrap_or(LiveVoiceTokenSyncState::LocalOnly),
+        );
     }
 
     let token_present = if input.clear_token {
@@ -1576,14 +1720,29 @@ pub async fn desktop_live_voice_configure(
             active.ptt_mode.store(input.ptt_mode, Ordering::Relaxed);
             if input.ptt_mode {
                 active.ptt_active.store(false, Ordering::Relaxed);
+                active.muted.store(false, Ordering::Relaxed);
             }
         }
         guard.has_token_cached = Some(token_present);
+        if let Some(sync_state) = next_sync_state {
+            guard.token_sync_state = sync_state;
+        }
         guard.last_error = None;
         status_dto_from_inner(&guard)
     };
     emit_status(&app, &state.inner);
     Ok(dto)
+}
+
+#[tauri::command]
+pub async fn desktop_live_voice_sync_token(
+    app: AppHandle,
+    window: WebviewWindow,
+    state: State<'_, DesktopLiveVoiceState>,
+    core: State<'_, Arc<synara_core::Core>>,
+) -> Result<DesktopLiveVoiceStatusDto, String> {
+    ensure_main_window(&window)?;
+    Ok(sync_token_from_core(&app, core.inner().as_ref(), state.inner()).await)
 }
 
 #[tauri::command]
@@ -1658,6 +1817,31 @@ pub async fn desktop_live_voice_set_ptt(
         let guard = state.inner.lock().unwrap_or_else(|p| p.into_inner());
         if let Some(session) = &guard.active {
             session.ptt_active.store(active, Ordering::Relaxed);
+            if active {
+                session.muted.store(false, Ordering::Relaxed);
+            }
+        }
+        status_dto_from_inner(&guard)
+    };
+    emit_status(&app, &state.inner);
+    Ok(dto)
+}
+
+#[tauri::command]
+pub async fn desktop_live_voice_set_muted(
+    app: AppHandle,
+    window: WebviewWindow,
+    state: State<'_, DesktopLiveVoiceState>,
+    muted: bool,
+) -> Result<DesktopLiveVoiceStatusDto, String> {
+    ensure_main_window(&window)?;
+    let dto = {
+        let guard = state.inner.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(session) = &guard.active {
+            session.muted.store(muted, Ordering::Relaxed);
+            if muted {
+                session.ptt_active.store(false, Ordering::Relaxed);
+            }
         }
         status_dto_from_inner(&guard)
     };

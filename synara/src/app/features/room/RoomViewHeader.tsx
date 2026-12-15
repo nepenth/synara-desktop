@@ -97,6 +97,7 @@ import {
   visibleRoomHeaderTools,
   type RoomHeaderToolId,
 } from './roomHeaderTools';
+import { LiveVoiceHeaderButton } from './LiveVoiceBar';
 
 /** One of the room's tools: a header button when pinned and it fits, and a row in More options. */
 export type RoomHeaderTool = {
@@ -790,7 +791,8 @@ export function RoomViewHeader({
           />
         </Box>
 
-        <Box shrink="No">
+        <Box shrink="No" alignItems="Center">
+          <LiveVoiceHeaderButton roomId={room.roomId} />
           {tools.map((tool) => {
             const shown = shownTools.includes(tool.id);
             return (

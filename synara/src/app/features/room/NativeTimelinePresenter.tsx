@@ -122,6 +122,7 @@ import {
 import { NativeAudioPlayer } from './NativeAudioPlayer';
 import { summarizeMessageWithLiveVoice } from './liveVoiceBridge';
 import { useIsLiveVoiceConfigured } from './LiveVoiceController';
+import { LiveVoiceWaveformGlyph } from './LiveVoiceBar';
 import { useLiveVoiceAutoSpeak } from './useLiveVoiceAutoSpeak';
 import type { RoomEncryptionStatus } from '../matrix-dto/room';
 import { incomingCallLabel } from '../matrix-rtc/liveCallChrome';
@@ -827,7 +828,7 @@ const NativeTimelineRowActions = ({
           void summarizeMessageWithLiveVoice({ roomId, text: body, senderName })
             .then((next) => {
               if (!next) {
-                showToast('Configure Live Voice in Settings → Advanced first');
+                showToast('Configure Live Voice in Settings → Voice first');
               }
             })
             .catch((err: unknown) => {
@@ -1357,6 +1358,7 @@ const NativeTimelineRowActionSurface = ({
   const showActionRail = hasActionMenu && actionsActive;
 
   const { t } = useTranslation();
+  const liveVoiceConfigured = useIsLiveVoiceConfigured();
   // The rail's Forward opens the overflow menu with the picker expanded.
   const [menuInitialForwarding, setMenuInitialForwarding] = useState(false);
   const closeMenu = () => setMenuAnchor(undefined);
@@ -1565,6 +1567,36 @@ const NativeTimelineRowActionSurface = ({
                   <Icon src={Icons.Bookmark} size="100" />
                 </IconButton>
               )}
+              {liveVoiceConfigured &&
+                actionProps.body &&
+                actionProps.body.trim().length > 200 && (
+                  <IconButton
+                    variant={actionsActive ? 'Surface' : 'SurfaceVariant'}
+                    size="300"
+                    radii="300"
+                    title="Voice Summary"
+                    aria-label="Voice Summary"
+                    data-native-timeline-rail-action="voice-summary"
+                    onClick={() => {
+                      void summarizeMessageWithLiveVoice({
+                        roomId: actionProps.roomId,
+                        text: actionProps.body ?? '',
+                        senderName: actionProps.senderName,
+                      })
+                        .then((next) => {
+                          if (!next) {
+                            showToast('Configure Live Voice in Settings → Voice first');
+                          }
+                        })
+                        .catch((err: unknown) => {
+                          const msg = err instanceof Error ? err.message : String(err);
+                          showToast(msg || 'Voice summary failed');
+                        });
+                    }}
+                  >
+                    <LiveVoiceWaveformGlyph size={14} />
+                  </IconButton>
+                )}
               <PopOut
                 anchor={menuAnchor}
                 position="Bottom"

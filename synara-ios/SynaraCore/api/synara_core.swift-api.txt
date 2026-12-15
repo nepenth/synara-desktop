@@ -107,6 +107,9 @@ extension LiveVoiceMode: Sendable
 extension LiveVoiceServerEvent: Sendable
 extension LiveVoiceSettingsCommandError: Sendable
 extension LiveVoiceSyncedSettings: Sendable
+extension LiveVoiceTokenPullDto: Sendable
+extension LiveVoiceTokenPullStatus: Sendable
+extension LiveVoiceTokenSyncState: Sendable
 extension LiveVoiceToolInput: Sendable
 extension LiveVoiceToolInputKind: Sendable
 extension LiveVoiceUrlError: Sendable
@@ -423,6 +426,9 @@ open class SharedCore: SharedCoreProtocol, @unchecked Sendable
   open func linkPreview(url: String) async -> LinkPreviewDto?
   open func liveVoiceSettingsSet(settings: LiveVoiceSyncedSettings) async throws -> LiveVoiceSyncedSettings
   open func liveVoiceSettingsSnapshot() async throws -> LiveVoiceSyncedSettings
+  open func liveVoiceTokenClear() async throws -> LiveVoiceTokenSyncState
+  open func liveVoiceTokenPull() async throws -> LiveVoiceTokenPullDto
+  open func liveVoiceTokenSave(token: String) async throws -> LiveVoiceTokenSyncState
   open func localEchoDiscard(roomId: String, transactionId: String) async throws -> Bool
   open func localEchoRetry(roomId: String, transactionId: String) async throws
   open func loginAccountUserId(user: String, homeserverUrl: String, storeRoot: String, serverName: String?) -> String?
@@ -894,6 +900,18 @@ public enum LiveVoiceServerEvent: Equatable, Hashable
 public enum LiveVoiceSettingsCommandError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError
   case Failed(code: String, description: String)
   public var errorDescription: String?
+public enum LiveVoiceTokenPullStatus: Equatable, Hashable
+  case token
+  case cleared
+  case remoteEmpty
+  case unchanged
+  case needsKey
+  case unknownKey
+  case invalid
+public enum LiveVoiceTokenSyncState: Equatable, Hashable
+  case none
+  case localOnly
+  case synced
 public enum LiveVoiceToolInputKind: Equatable, Hashable
   case progress
   case resultDone
@@ -1353,6 +1371,9 @@ public protocol SharedCoreProtocol: AnyObject, Sendable
   func linkPreview(url: String) async -> LinkPreviewDto?
   func liveVoiceSettingsSet(settings: LiveVoiceSyncedSettings) async throws -> LiveVoiceSyncedSettings
   func liveVoiceSettingsSnapshot() async throws -> LiveVoiceSyncedSettings
+  func liveVoiceTokenClear() async throws -> LiveVoiceTokenSyncState
+  func liveVoiceTokenPull() async throws -> LiveVoiceTokenPullDto
+  func liveVoiceTokenSave(token: String) async throws -> LiveVoiceTokenSyncState
   func localEchoDiscard(roomId: String, transactionId: String) async throws -> Bool
   func localEchoRetry(roomId: String, transactionId: String) async throws
   func loginAccountUserId(user: String, homeserverUrl: String, storeRoot: String, serverName: String?) -> String?
@@ -1808,6 +1829,11 @@ public struct LiveVoiceSyncedSettings: Equatable, Hashable
   public var pttMode: Bool
   public var autoSpeakAgentReplies: Bool
   public init(version: UInt32, endpointUrl: String, voice: String, pttMode: Bool, autoSpeakAgentReplies: Bool)
+public struct LiveVoiceTokenPullDto: Equatable, Hashable
+  public var status: LiveVoiceTokenPullStatus
+  public var token: String?
+  public var updatedAt: UInt64
+  public init(status: LiveVoiceTokenPullStatus, token: String?, updatedAt: UInt64)
 public struct LiveVoiceToolInput: Equatable, Hashable
   public var kind: LiveVoiceToolInputKind
   public var text: String
