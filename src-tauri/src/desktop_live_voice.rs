@@ -339,7 +339,7 @@ fn save_keyring_token(token: &str) -> Result<(), String> {
         entry
             .set_password(trimmed)
             .map_err(|_| "Could not save Live Voice token to OS keyring.".to_owned())?;
-        return Ok(());
+        Ok(())
     }
     #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
     {
