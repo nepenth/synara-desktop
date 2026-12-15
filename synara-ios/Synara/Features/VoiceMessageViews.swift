@@ -180,21 +180,6 @@ struct TimelineAudioPlayerView: View {
         .padding(.horizontal, SynaraSpacing.medium)
         .padding(.vertical, SynaraSpacing.small)
         .synaraCard(fill: SynaraColor.surface)
-        .task(id: "\(roomID)|\(eventID ?? resource.id)|\(coordinator.isHandsFreeEnabled(in: roomID))") {
-            guard roomID.isEmpty == false else { return }
-            coordinator.enqueueHandsFreeIfEligible(
-                roomID: roomID,
-                handleID: resource.id,
-                mimeType: resource.resolvedMimeType,
-                isVoice: resource.isVoiceMessage,
-                eventID: eventID,
-                senderID: senderID,
-                currentUserID: currentUserID,
-                messageTimestamp: messageTimestamp
-            ) {
-                await environment.mediaLoader.loadMediaData(for: resource)
-            }
-        }
     }
 
     @ViewBuilder
@@ -332,102 +317,5 @@ struct VoiceRecorderComposerBar: View {
         .background(SynaraColor.secondarySurface)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .accessibilityIdentifier("VoiceRecorderComposerBar")
-    }
-}
-
-/// Room Voice Controls sheet: hands-free playback toggle, one-tap `/voice`
-/// mode commands, and optional group-room target agent selector.
-struct VoiceControlsSheet: View {
-    let roomID: String
-    let isDirect: Bool
-    let roomAgents: [RoomVoiceAgent]
-    let sendingMode: HermesVoiceMode?
-    let onSendVoiceMode: (HermesVoiceMode) -> Void
-
-    @ObservedObject private var coordinator = RoomVoiceCoordinator.shared
-    @Environment(\.dismiss) private var dismiss
-
-    private var handsFreeBinding: Binding<Bool> {
-        Binding(
-            get: { coordinator.isHandsFreeEnabled(in: roomID) },
-            set: { coordinator.setHandsFreeEnabled($0, in: roomID) }
-        )
-    }
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    Toggle(isOn: handsFreeBinding) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Hands-free playback")
-                                .font(SynaraTypography.body)
-                            Text("Auto-play incoming voice replies in this room.")
-                                .font(SynaraTypography.messageMeta)
-                                .foregroundStyle(SynaraColor.secondaryText)
-                        }
-                    }
-                    .accessibilityIdentifier("HandsFreeVoiceToggle")
-                }
-
-                Section {
-                    LazyVGrid(
-                        columns: [GridItem(.flexible()), GridItem(.flexible())],
-                        spacing: SynaraSpacing.small
-                    ) {
-                        ForEach(HermesVoiceMode.allCases) { mode in
-                            Button {
-                                onSendVoiceMode(mode)
-                            } label: {
-                                Text(sendingMode == mode ? "…" : mode.displayTitle)
-                                    .font(SynaraTypography.supporting.weight(.medium))
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 10)
-                                    .background(SynaraColor.secondarySurface)
-                                    .foregroundStyle(SynaraColor.primaryText)
-                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(sendingMode != nil)
-                            .accessibilityLabel(mode.accessibilityActionLabel)
-                        }
-                    }
-                    .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
-                } header: {
-                    Text("Room voice replies")
-                } footer: {
-                    Text("Send a /voice mode command to voice-capable bots in this room.")
-                }
-
-                if isDirect == false && roomAgents.count > 1 {
-                    Section("Voice mention target") {
-                        ForEach(roomAgents) { agent in
-                            let selectedID = coordinator.selectedAgentByRoom[roomID] ?? roomAgents.first?.userID
-                            let isSelected = selectedID == agent.userID
-                            Button {
-                                coordinator.selectedAgentByRoom[roomID] = agent.userID
-                            } label: {
-                                HStack {
-                                    Text(agent.displayName)
-                                        .foregroundStyle(SynaraColor.primaryText)
-                                    Spacer()
-                                    if isSelected {
-                                        Image(systemName: "checkmark")
-                                            .foregroundStyle(SynaraColor.accent)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            .navigationTitle("Voice controls")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
-        }
     }
 }

@@ -3,50 +3,6 @@ import CoreGraphics
 import Foundation
 import SynaraCore
 
-enum HermesVoiceMode: String, CaseIterable, Identifiable {
-    case off
-    case voiceOnly = "voice_only"
-    case all
-    case status
-
-    var id: String { rawValue }
-
-    var commandText: String {
-        switch self {
-        case .off:
-            return "/voice off"
-        case .voiceOnly:
-            return "/voice on"
-        case .all:
-            return "/voice tts"
-        case .status:
-            return "/voice status"
-        }
-    }
-
-    var displayTitle: String {
-        switch self {
-        case .off:
-            return String(localized: "Off")
-        case .voiceOnly:
-            return String(localized: "Voice only")
-        case .all:
-            return String(localized: "All")
-        case .status:
-            return String(localized: "Status")
-        }
-    }
-
-    var accessibilityActionLabel: String {
-        switch self {
-        case .status:
-            return String(localized: "Check room voice reply status")
-        case .off, .voiceOnly, .all:
-            return "Set room voice replies to \(displayTitle)"
-        }
-    }
-}
-
 struct RecordedVoiceClip: Equatable {
     let data: Data
     let mimeType: String
@@ -185,28 +141,6 @@ enum VoiceMessageLogic {
         return [roomAgents[0]]
     }
 
-    /// Guard for hands-free auto-play: only newly arrived live non-self voice
-    /// messages after the baseline timestamp, never history or already-played rows.
-    static func shouldAutoPlayVoiceMessage(
-        enabled: Bool,
-        enabledAt: Date?,
-        strictAfterBaseline: Bool = false,
-        isVoice: Bool,
-        eventID: String?,
-        senderID: String,
-        currentUserID: String,
-        messageTimestamp: Date,
-        playedEventIDs: Set<String>
-    ) -> Bool {
-        guard enabled, let enabledAt, isVoice else { return false }
-        guard let eventID, eventID.isEmpty == false else { return false }
-        guard playedEventIDs.contains(eventID) == false else { return false }
-        if currentUserID.isEmpty == false && senderID == currentUserID {
-            return false
-        }
-        return strictAfterBaseline ? (messageTimestamp > enabledAt) : (messageTimestamp >= enabledAt)
-    }
-
     /// Convert `AVAudioRecorder` average decibel power (`-160...0 dB`) to linear `0...1`.
     static func normalizedMeterLevel(decibels: Float) -> Float {
         guard decibels.isFinite else { return 0 }
@@ -283,15 +217,6 @@ final class RoomVoiceCoordinator: NSObject, ObservableObject, AVAudioPlayerDeleg
 
     static let playbackSpeeds: [Float] = [1.0, 1.25, 1.5]
 
-    private struct HandsFreeBaseline {
-        let timestamp: Date
-        let strictAfterBaseline: Bool
-    }
-
-    @Published private(set) var handsFreeEnabledAtByRoom: [String: Date] = [:]
-    private var handsFreeBaselineByRoom: [String: HandsFreeBaseline] = [:]
-    private var latestObservedTimestampByRoom: [String: Date] = [:]
-    private var observedVoiceEventIDsByRoom: [String: Set<String>] = [:]
     @Published var selectedAgentByRoom: [String: String] = [:]
     @Published private(set) var activeHandleID: String?
     @Published private(set) var isPlaying = false
@@ -305,62 +230,13 @@ final class RoomVoiceCoordinator: NSObject, ObservableObject, AVAudioPlayerDeleg
         Self.playbackSpeeds[playbackSpeedIndex]
     }
 
-    private struct QueuedVoiceItem {
-        let roomID: String
-        let handleID: String
-        let mimeType: String?
-        let loadData: () async -> Data?
-    }
-
     private var player: AVAudioPlayer?
     private var progressTimer: Timer?
     private var cachedPlayableData: [String: Data] = [:]
-    private var playedHandsFreeEventIDs: Set<String> = []
-    private var autoPlayQueue: [QueuedVoiceItem] = []
     private var activeRoomID: String?
 
     override private init() {
         super.init()
-    }
-
-    func isHandsFreeEnabled(in roomID: String) -> Bool {
-        handsFreeEnabledAtByRoom[roomID] != nil
-    }
-
-    func setHandsFreeEnabled(_ enabled: Bool, in roomID: String) {
-        if enabled {
-            // Seed all voice events already observed in this room so history never
-            // auto-plays, and anchor eligibility to the homeserver's observed
-            // timestamp domain (or a 30s skew grace window for empty rooms).
-            if let observedIDs = observedVoiceEventIDsByRoom[roomID] {
-                playedHandsFreeEventIDs.formUnion(observedIDs)
-            }
-            if let latestServerTS = latestObservedTimestampByRoom[roomID] {
-                handsFreeBaselineByRoom[roomID] = HandsFreeBaseline(
-                    timestamp: latestServerTS,
-                    strictAfterBaseline: true
-                )
-                handsFreeEnabledAtByRoom[roomID] = latestServerTS
-            } else {
-                let graceTimestamp = Date().addingTimeInterval(-30)
-                handsFreeBaselineByRoom[roomID] = HandsFreeBaseline(
-                    timestamp: graceTimestamp,
-                    strictAfterBaseline: false
-                )
-                handsFreeEnabledAtByRoom[roomID] = graceTimestamp
-            }
-        } else {
-            handsFreeEnabledAtByRoom.removeValue(forKey: roomID)
-            handsFreeBaselineByRoom.removeValue(forKey: roomID)
-            clearQueue(for: roomID)
-        }
-    }
-
-    func clearQueue(for roomID: String) {
-        autoPlayQueue.removeAll { $0.roomID == roomID }
-        if activeRoomID == roomID, isPlaying {
-            stopPlayback()
-        }
     }
 
     func cyclePlaybackRate() {
@@ -411,56 +287,6 @@ final class RoomVoiceCoordinator: NSObject, ObservableObject, AVAudioPlayerDeleg
         currentTime = target
     }
 
-    func enqueueHandsFreeIfEligible(
-        roomID: String,
-        handleID: String,
-        mimeType: String?,
-        isVoice: Bool,
-        eventID: String?,
-        senderID: String,
-        currentUserID: String,
-        messageTimestamp: Date,
-        loadData: @escaping () async -> Data?
-    ) {
-        // Track observed server timestamps and voice event IDs before gating so
-        // enabling hands-free uses the homeserver's clock rather than Date().
-        if let existing = latestObservedTimestampByRoom[roomID] {
-            if messageTimestamp > existing {
-                latestObservedTimestampByRoom[roomID] = messageTimestamp
-            }
-        } else {
-            latestObservedTimestampByRoom[roomID] = messageTimestamp
-        }
-        if isVoice, let eventID, eventID.isEmpty == false {
-            var seen = observedVoiceEventIDsByRoom[roomID] ?? []
-            if seen.count >= 256 {
-                seen.removeAll(keepingCapacity: true)
-            }
-            seen.insert(eventID)
-            observedVoiceEventIDsByRoom[roomID] = seen
-        }
-
-        let baseline = handsFreeBaselineByRoom[roomID]
-        let eligible = VoiceMessageLogic.shouldAutoPlayVoiceMessage(
-            enabled: baseline != nil,
-            enabledAt: baseline?.timestamp,
-            strictAfterBaseline: baseline?.strictAfterBaseline ?? false,
-            isVoice: isVoice,
-            eventID: eventID,
-            senderID: senderID,
-            currentUserID: currentUserID,
-            messageTimestamp: messageTimestamp,
-            playedEventIDs: playedHandsFreeEventIDs
-        )
-        guard eligible, let eventID else { return }
-        playedHandsFreeEventIDs.insert(eventID)
-        let queued = QueuedVoiceItem(roomID: roomID, handleID: handleID, mimeType: mimeType, loadData: loadData)
-        autoPlayQueue.append(queued)
-        if isPlaying == false && loadingHandleIDs.isEmpty {
-            advanceAutoPlayQueue()
-        }
-    }
-
     func stopPlayback() {
         stopProgressTimer()
         player?.stop()
@@ -503,7 +329,6 @@ final class RoomVoiceCoordinator: NSObject, ObservableObject, AVAudioPlayerDeleg
 
         guard let playableData else {
             failedHandleIDs.insert(handleID)
-            advanceAutoPlayQueue()
             return
         }
 
@@ -525,33 +350,10 @@ final class RoomVoiceCoordinator: NSObject, ObservableObject, AVAudioPlayerDeleg
             } else {
                 failedHandleIDs.insert(handleID)
                 stopPlayback()
-                advanceAutoPlayQueue()
             }
         } catch {
             failedHandleIDs.insert(handleID)
             stopPlayback()
-            advanceAutoPlayQueue()
-        }
-    }
-
-    private func advanceAutoPlayQueue() {
-        while autoPlayQueue.isEmpty == false {
-            let next = autoPlayQueue.removeFirst()
-            guard isHandsFreeEnabled(in: next.roomID) else { continue }
-            // Mark the handle loading synchronously before spawning the async
-            // Task so a second voice clip arriving in the same render pass stays
-            // queued instead of starting a concurrent playback task that kills
-            // the first clip.
-            loadingHandleIDs.insert(next.handleID)
-            Task {
-                await startPlayback(
-                    roomID: next.roomID,
-                    handleID: next.handleID,
-                    mimeType: next.mimeType,
-                    loadData: next.loadData
-                )
-            }
-            return
         }
     }
 
@@ -588,7 +390,6 @@ final class RoomVoiceCoordinator: NSObject, ObservableObject, AVAudioPlayerDeleg
             self.activeHandleID = nil
             self.activeRoomID = nil
             self.player = nil
-            self.advanceAutoPlayQueue()
         }
     }
 
@@ -598,7 +399,6 @@ final class RoomVoiceCoordinator: NSObject, ObservableObject, AVAudioPlayerDeleg
                 self.failedHandleIDs.insert(handleID)
             }
             self.stopPlayback()
-            self.advanceAutoPlayQueue()
         }
     }
 }

@@ -851,8 +851,7 @@ struct RoomTimelineView: View {
                 onSendCommandMessage: sendCommandMessage,
                 onSendCommandPoll: sendCommandPoll,
                 isDirectRoom: roomSummary?.kind == .directMessage,
-                onSendVoiceClip: sendVoiceClip,
-                onSendVoiceModeCommand: sendVoiceModeCommand
+                onSendVoiceClip: sendVoiceClip
             )
             .padding(.bottom, canvasLayout == .stacked && !isComposerFocused ? SynaraSpacing.large : 0)
         }
@@ -3273,27 +3272,6 @@ struct RoomTimelineView: View {
                     uploadState = result
                 }
                 isSendingMessage = false
-            }
-        }
-    }
-
-    private func sendVoiceModeCommand(_ mode: HermesVoiceMode, mentionUserIDs: [String]) async {
-        let request = MessageSendRequest(
-            roomID: roomID,
-            body: mode.commandText,
-            replyToEventID: nil,
-            editEventID: nil,
-            mentionUserIDs: mentionUserIDs.isEmpty ? nil : mentionUserIDs
-        )
-        do {
-            _ = try await environment.messageSender.send(request)
-            await MainActor.run {
-                sendError = nil
-            }
-        } catch {
-            await MainActor.run {
-                sendError = MessageSendError.failed.localizedDescription
-                SynaraHaptics.trigger(.warning)
             }
         }
     }
@@ -10852,16 +10830,11 @@ private struct ComposerView: View {
     var onSendCommandPoll: ((SynaraCommandPoll, String) -> Void)?
     var isDirectRoom = false
     var onSendVoiceClip: ((RecordedVoiceClip, [String]) -> Void)? = nil
-    var onSendVoiceModeCommand: ((HermesVoiceMode, [String]) async -> Void)? = nil
     @Environment(\.appEnvironment) private var environment
     @StateObject private var voiceRecorder = VoiceMessageRecorder()
     @ObservedObject private var voiceCoordinator = RoomVoiceCoordinator.shared
-    @State private var isVoiceControlsPresented = false
-    /// The attachment sheet hands over to Voice controls once it is gone.
-    @State private var opensVoiceControlsAfterAttachmentSheet = false
     @State private var configuredAgentUserIDs: [String] = []
     @State private var voiceRoomMembers: [RoomMemberSummary] = []
-    @State private var sendingVoiceMode: HermesVoiceMode?
     @State private var voiceError: String?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -11064,27 +11037,6 @@ private struct ComposerView: View {
         .onDisappear {
             voiceRecorder.cancel()
         }
-        .sheet(isPresented: $isVoiceControlsPresented) {
-            VoiceControlsSheet(
-                roomID: roomID,
-                isDirect: isDirectRoom,
-                roomAgents: voiceRoomAgents,
-                sendingMode: sendingVoiceMode,
-                onSendVoiceMode: { mode in
-                    guard let onSendVoiceModeCommand, sendingVoiceMode == nil else { return }
-                    sendingVoiceMode = mode
-                    Task {
-                        await onSendVoiceModeCommand(mode, voiceMentionUserIDs)
-                        await MainActor.run {
-                            sendingVoiceMode = nil
-                            isVoiceControlsPresented = false
-                        }
-                    }
-                }
-            )
-            .presentationDetents([.medium])
-            .presentationDragIndicator(.visible)
-        }
         .onChange(of: text) { value in
             reconcileExternalText(value)
         }
@@ -11116,9 +11068,6 @@ private struct ComposerView: View {
             if opensGifPickerAfterAttachmentSheet {
                 opensGifPickerAfterAttachmentSheet = false
                 gifPickerRequest = GifPickerRequest()
-            } else if opensVoiceControlsAfterAttachmentSheet {
-                opensVoiceControlsAfterAttachmentSheet = false
-                isVoiceControlsPresented = true
             }
         }) {
             AttachmentOptionsSheet(
@@ -11153,19 +11102,13 @@ private struct ComposerView: View {
                 onGif: canOfferGifPicker ? {
                     opensGifPickerAfterAttachmentSheet = true
                     isAttachmentSheetPresented = false
-                } : nil,
-                onVoiceControls: onSendVoiceModeCommand != nil ? {
-                    opensVoiceControlsAfterAttachmentSheet = true
-                    isAttachmentSheetPresented = false
-                } : nil,
-                isHandsFreeEnabled: voiceCoordinator.isHandsFreeEnabled(in: roomID)
+                } : nil
             )
             .presentationDetents([
                 .height(
                     CGFloat(
                         260
                             + (canOfferGifPicker ? 60 : 0)
-                            + (onSendVoiceModeCommand != nil ? 60 : 0)
                     )
                 ),
             ])
@@ -11275,9 +11218,6 @@ private struct ComposerView: View {
                 HStack(spacing: SynaraSpacing.small) {
                     attachmentButton
                     formattingButton
-                    if onSendVoiceModeCommand != nil, voiceCoordinator.isHandsFreeEnabled(in: roomID) {
-                        voiceControlsButton
-                    }
                     Spacer(minLength: SynaraSpacing.small)
                     sendButton
                 }
@@ -11318,26 +11258,6 @@ private struct ComposerView: View {
             return agent.displayName
         }
         return targetID
-    }
-
-    private var voiceControlsButton: some View {
-        let active = voiceCoordinator.isHandsFreeEnabled(in: roomID)
-        return Button {
-            isVoiceControlsPresented = true
-        } label: {
-            Image(systemName: active ? "headphones.circle.fill" : "headphones")
-                .font(.system(size: 15, weight: .semibold))
-                .frame(width: 28, height: 28)
-                .foregroundStyle(active ? SynaraColor.accent : SynaraColor.secondaryText)
-                .background(active ? SynaraColor.accent.opacity(0.12) : Color.clear)
-                .clipShape(Circle())
-                .frame(width: 38, height: 44)
-        }
-        .buttonStyle(SynaraTactileButtonStyle())
-        .contentShape(Rectangle())
-        .accessibilityLabel(active ? "Voice controls (hands-free playback on)" : "Voice controls")
-        .accessibilityAddTraits(active ? .isSelected : [])
-        .accessibilityIdentifier("ComposerVoiceControlsButton")
     }
 
     private func startVoiceRecording() {
@@ -11470,10 +11390,6 @@ private struct ComposerView: View {
 
             composerField
                 .frame(minHeight: SynaraHitTarget.minimum)
-
-            if showsFormattingToggle, onSendVoiceModeCommand != nil, voiceCoordinator.isHandsFreeEnabled(in: roomID) {
-                voiceControlsButton
-            }
 
             if showsFormattingToggle {
                 formattingButton
@@ -11997,26 +11913,11 @@ private struct AttachmentOptionsSheet: View {
     /// Opens GIF search; `nil` when this build or the user's settings do
     /// not offer it.
     var onGif: (() -> Void)?
-    /// Opens Room Voice Controls; `nil` when voice mode commands are unavailable.
-    var onVoiceControls: (() -> Void)?
-    var isHandsFreeEnabled = false
 
     private var options: [AttachmentOption] {
         var result = Self.mediaOptions
         if onGif != nil {
             result.append(Self.gifOption)
-        }
-        if onVoiceControls != nil {
-            result.append(
-                AttachmentOption(
-                    identifier: "Voice Controls",
-                    title: isHandsFreeEnabled
-                        ? String(localized: "Voice controls (On)")
-                        : String(localized: "Voice controls"),
-                    systemImage: isHandsFreeEnabled ? "headphones.circle.fill" : "headphones",
-                    kind: .voiceControls
-                )
-            )
         }
         return result
     }
@@ -12145,15 +12046,6 @@ private struct AttachmentOptionsSheet: View {
             .accessibilityLabel(Text("Send a GIF"))
             .accessibilityHint(Text("Searches KLIPY for a GIF to send"))
             .accessibilityIdentifier("AttachmentOption-\(option.identifier)")
-        case .voiceControls:
-            Button {
-                onVoiceControls?()
-            } label: {
-                AttachmentOptionLabel(option: option)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(option.title))
-            .accessibilityIdentifier("AttachmentOption-\(option.identifier)")
         }
     }
 }
@@ -12223,7 +12115,6 @@ private struct AttachmentOption: Identifiable {
         case file
         case camera
         case gif
-        case voiceControls
     }
 
     /// Stable English name for the accessibility identifier; `title` is localized.

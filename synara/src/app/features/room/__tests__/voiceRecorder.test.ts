@@ -14,7 +14,6 @@ import {
   resolveVoiceMentionUserIds,
   selectVoiceRecorderFormat,
 } from '../voiceRecorder';
-import { hermesVoiceModeCommand, shouldAutoPlayVoiceMessage } from '../voiceRoomState';
 
 test('selectVoiceRecorderFormat prefers Ogg Opus, then WebM Opus, then MP4', () => {
   const ogg = selectVoiceRecorderFormat((mime) => mime === 'audio/ogg;codecs=opus');
@@ -128,103 +127,6 @@ test('resolveVoiceMentionUserIds skips DMs and auto-mentions the active room age
       currentUserId: '@alice:example.org',
     }),
     []
-  );
-});
-
-test('hermesVoiceModeCommand maps room voice modes to slash commands', () => {
-  assert.equal(hermesVoiceModeCommand('off'), '/voice off');
-  assert.equal(hermesVoiceModeCommand('voice_only'), '/voice on');
-  assert.equal(hermesVoiceModeCommand('all'), '/voice tts');
-  assert.equal(hermesVoiceModeCommand('status'), '/voice status');
-});
-
-test('shouldAutoPlayVoiceMessage only allows live non-self unplayed voice notes after enablement', () => {
-  const enabledAtMs = 1_700_000_000_000;
-  const handsFree = { enabled: true, enabledAtMs };
-  const playedEventIds = new Set<string>(['$already-played:example.org']);
-
-  // Live non-self voice note after toggle-on -> auto-play.
-  assert.equal(
-    shouldAutoPlayVoiceMessage({
-      handsFree,
-      isVoice: true,
-      eventId: '$live-voice:example.org',
-      senderId: '@agent:example.org',
-      currentUserId: '@alice:example.org',
-      originServerTs: enabledAtMs + 500,
-      playedEventIds,
-    }),
-    true
-  );
-
-  // Historical voice note before toggle-on -> never auto-play.
-  assert.equal(
-    shouldAutoPlayVoiceMessage({
-      handsFree,
-      isVoice: true,
-      eventId: '$old-voice:example.org',
-      senderId: '@agent:example.org',
-      currentUserId: '@alice:example.org',
-      originServerTs: enabledAtMs - 1,
-      playedEventIds,
-    }),
-    false
-  );
-
-  // Own voice message -> never auto-play.
-  assert.equal(
-    shouldAutoPlayVoiceMessage({
-      handsFree,
-      isVoice: true,
-      eventId: '$own-voice:example.org',
-      senderId: '@alice:example.org',
-      currentUserId: '@alice:example.org',
-      originServerTs: enabledAtMs + 500,
-      playedEventIds,
-    }),
-    false
-  );
-
-  // Non-voice audio briefing -> never auto-play.
-  assert.equal(
-    shouldAutoPlayVoiceMessage({
-      handsFree,
-      isVoice: false,
-      eventId: '$briefing:example.org',
-      senderId: '@agent:example.org',
-      currentUserId: '@alice:example.org',
-      originServerTs: enabledAtMs + 500,
-      playedEventIds,
-    }),
-    false
-  );
-
-  // Already played -> never auto-play again on remount.
-  assert.equal(
-    shouldAutoPlayVoiceMessage({
-      handsFree,
-      isVoice: true,
-      eventId: '$already-played:example.org',
-      senderId: '@agent:example.org',
-      currentUserId: '@alice:example.org',
-      originServerTs: enabledAtMs + 500,
-      playedEventIds,
-    }),
-    false
-  );
-
-  // Hands-free disabled -> never auto-play.
-  assert.equal(
-    shouldAutoPlayVoiceMessage({
-      handsFree: { enabled: false, enabledAtMs },
-      isVoice: true,
-      eventId: '$live-voice:example.org',
-      senderId: '@agent:example.org',
-      currentUserId: '@alice:example.org',
-      originServerTs: enabledAtMs + 500,
-      playedEventIds,
-    }),
-    false
   );
 });
 

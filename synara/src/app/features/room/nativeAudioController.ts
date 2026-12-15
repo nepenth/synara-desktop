@@ -1,28 +1,11 @@
 import { useSyncExternalStore } from 'react';
-import {
-  sessionAutoPlayedVoiceEventIds,
-  shouldAutoPlayVoiceMessage,
-  type RoomHandsFreeVoiceState,
-} from './voiceRoomState';
 
 export const AUDIO_PLAYBACK_SPEEDS = [1, 1.25, 1.5] as const;
-
-const HANDS_FREE_EMPTY_ROOM_GRACE_MS = 30_000;
-const MAX_OBSERVED_EVENTS_PER_ROOM = 256;
-const MAX_AUTO_PLAYED_IDS = 1_024;
 
 export type AudioPlaybackTarget = {
   handleId: string;
   src: string;
   roomId?: string;
-};
-
-export type HandsFreeCandidate = AudioPlaybackTarget & {
-  isVoice?: boolean;
-  eventId?: string;
-  senderId?: string;
-  currentUserId?: string;
-  originServerTs?: number;
 };
 
 export type AudioElementLike = {
@@ -56,23 +39,6 @@ export type NativeAudioController = {
   pauseActive: () => void;
   seek: (target: AudioPlaybackTarget, fraction: number, fallbackDurationMs?: number) => void;
   cycleSpeed: () => void;
-  setRoomHandsFree: (
-    roomId: string,
-    enabled: boolean,
-    now?: () => number
-  ) => RoomHandsFreeVoiceState;
-  noteObservedVoiceMessage: (
-    roomId: string,
-    eventId: string | undefined,
-    originServerTs: number | undefined,
-    isVoice: boolean | undefined
-  ) => void;
-  enqueueHandsFreeIfEligible: (
-    candidate: HandsFreeCandidate,
-    handsFree: RoomHandsFreeVoiceState | undefined
-  ) => void;
-  clearRoomQueue: (roomId: string) => void;
-  getQueuedHandleIds: (roomId: string) => readonly string[];
   resetForTests: () => void;
 };
 
@@ -84,37 +50,23 @@ function defaultCreateAudioElement(): AudioElementLike | null {
 }
 
 /**
- * Room/app-level audio playback and hands-free auto-play coordinator for
- * desktop, mirroring iOS `RoomVoiceCoordinator`.
+ * Room/app-level audio playback coordinator for desktop, mirroring iOS
+ * `RoomVoiceCoordinator`.
  *
  * Owns a single off-DOM `HTMLAudioElement` decoupled from virtualized timeline
  * rows so scrolling a playing voice note out of the virtualizer window never
- * stops playback or wedges the hands-free queue.
- *
- * Queue semantics:
- * - Only natural `ended`, playback `error`, or a rejected `play()` advance the
- *   hands-free queue.
- * - Explicit user `pause` pauses the active clip in place without starting the
- *   next queued clip.
- * - Hands-free eligibility anchors to the room's latest observed homeserver
- *   `origin_server_ts` (and marks currently observed room voice events as seen)
- *   to avoid client/server clock skew.
+ * stops playback.
  */
 export function createNativeAudioController(
-  createAudio: () => AudioElementLike | null = defaultCreateAudioElement,
-  playedEventIds: Set<string> = sessionAutoPlayedVoiceEventIds
+  createAudio: () => AudioElementLike | null = defaultCreateAudioElement
 ): NativeAudioController {
   let audio: AudioElementLike | null = null;
   let activeTarget: AudioPlaybackTarget | undefined;
-  let activeIsHandsFree = false;
   let playing = false;
   let currentTimeSec = 0;
   let speedIndex = 0;
   let loadedDurationByHandle: Record<string, number> = {};
   let errorHandleIds = new Set<string>();
-  const queueByRoom = new Map<string, AudioPlaybackTarget[]>();
-  const latestObservedServerTsByRoom = new Map<string, number>();
-  const observedVoiceEventIdsByRoom = new Map<string, Set<string>>();
   const listeners = new Set<() => void>();
 
   let cachedSnapshot: NativeAudioControllerSnapshot = buildSnapshot();
@@ -127,7 +79,7 @@ export function createNativeAudioController(
       currentTimeSec,
       loadedDurationByHandle,
       speedIndex,
-      playbackRate: AUDIO_PLAYBACK_SPEEDS[speedIndex],
+      playbackRate: AUDIO_PLAYBACK_SPEEDS[speedIndex] ?? 1,
       errorHandleIds,
     };
   }
@@ -137,144 +89,89 @@ export function createNativeAudioController(
     listeners.forEach((listener) => listener());
   }
 
-  function recordLoadedDuration(handleId: string, durationSec: number): void {
-    if (!Number.isFinite(durationSec) || durationSec <= 0) return;
-    if (loadedDurationByHandle[handleId] === durationSec) return;
-    loadedDurationByHandle = { ...loadedDurationByHandle, [handleId]: durationSec };
-  }
-
-  function clearError(handleId: string): void {
-    if (!errorHandleIds.has(handleId)) return;
-    const next = new Set(errorHandleIds);
-    next.delete(handleId);
-    errorHandleIds = next;
-  }
-
-  function markError(handleId: string): void {
-    if (errorHandleIds.has(handleId)) return;
-    const next = new Set(errorHandleIds);
-    next.add(handleId);
-    errorHandleIds = next;
-  }
-
-  function onLoadedMetadata(): void {
-    if (!audio || !activeTarget) return;
-    recordLoadedDuration(activeTarget.handleId, audio.duration);
-    emit();
-  }
-
-  function onTimeUpdate(): void {
-    if (!audio || !activeTarget) return;
-    currentTimeSec = audio.currentTime;
-    emit();
-  }
-
-  function onPlay(): void {
-    if (!activeTarget) return;
-    playing = true;
-    clearError(activeTarget.handleId);
-    emit();
-  }
-
-  function onPause(): void {
-    // Deliberately does NOT advance the hands-free queue: HTML5 fires `pause`
-    // before `ended`, and user pauses should pause in place rather than skip
-    // into the next queued voice note.
-    if (!playing) return;
-    playing = false;
-    emit();
-  }
-
-  function onEnded(): void {
-    const finishedRoomId = activeTarget?.roomId;
-    const wasHandsFree = activeIsHandsFree;
-    playing = false;
-    currentTimeSec = 0;
-    activeTarget = undefined;
-    activeIsHandsFree = false;
-    emit();
-    if (wasHandsFree && finishedRoomId) {
-      advanceRoomQueue(finishedRoomId);
-    }
-  }
-
-  function onError(): void {
-    const failedTarget = activeTarget;
-    const wasHandsFree = activeIsHandsFree;
-    playing = false;
-    if (failedTarget) {
-      markError(failedTarget.handleId);
-    }
-    activeTarget = undefined;
-    activeIsHandsFree = false;
-    emit();
-    if (wasHandsFree && failedTarget?.roomId) {
-      advanceRoomQueue(failedTarget.roomId);
-    }
-  }
-
-  function ensureAudio(): AudioElementLike | null {
+  function ensureAudioElement(): AudioElementLike | null {
     if (audio) return audio;
     const created = createAudio();
     if (!created) return null;
-    created.addEventListener('loadedmetadata', onLoadedMetadata);
-    created.addEventListener('timeupdate', onTimeUpdate);
-    created.addEventListener('play', onPlay);
-    created.addEventListener('pause', onPause);
-    created.addEventListener('ended', onEnded);
-    created.addEventListener('error', onError);
     audio = created;
-    return audio;
-  }
 
-  function startTarget(target: AudioPlaybackTarget, isHandsFree: boolean): void {
-    const el = ensureAudio();
-    if (!el) {
-      markError(target.handleId);
-      emit();
-      return;
-    }
-
-    const isSameHandle = activeTarget?.handleId === target.handleId && el.src === target.src;
-    if (!isSameHandle) {
-      if (!el.paused) {
-        el.pause();
-      }
-      el.src = target.src;
-      el.currentTime = 0;
-      currentTimeSec = 0;
-    }
-
-    activeTarget = target;
-    activeIsHandsFree = isHandsFree;
-    clearError(target.handleId);
-    el.playbackRate = AUDIO_PLAYBACK_SPEEDS[speedIndex];
-    emit();
-
-    const startedHandleId = target.handleId;
-    void el.play().catch(() => {
-      if (activeTarget?.handleId !== startedHandleId) return;
-      playing = false;
-      markError(startedHandleId);
-      const roomId = activeTarget.roomId;
-      activeTarget = undefined;
-      activeIsHandsFree = false;
-      emit();
-      if (isHandsFree && roomId) {
-        advanceRoomQueue(roomId);
+    created.addEventListener('loadedmetadata', () => {
+      const handleId = activeTarget?.handleId;
+      if (handleId && Number.isFinite(created.duration) && created.duration > 0) {
+        loadedDurationByHandle = {
+          ...loadedDurationByHandle,
+          [handleId]: created.duration,
+        };
+        emit();
       }
     });
+
+    created.addEventListener('timeupdate', () => {
+      if (!activeTarget) return;
+      currentTimeSec = created.currentTime || 0;
+      emit();
+    });
+
+    created.addEventListener('play', () => {
+      playing = true;
+      emit();
+    });
+
+    created.addEventListener('pause', () => {
+      playing = false;
+      emit();
+    });
+
+    created.addEventListener('ended', () => {
+      playing = false;
+      currentTimeSec = 0;
+      activeTarget = undefined;
+      emit();
+    });
+
+    created.addEventListener('error', () => {
+      const failedTarget = activeTarget;
+      playing = false;
+      if (failedTarget) {
+        errorHandleIds = new Set(errorHandleIds);
+        errorHandleIds.add(failedTarget.handleId);
+      }
+      activeTarget = undefined;
+      emit();
+    });
+
+    return created;
   }
 
-  function advanceRoomQueue(roomId: string): void {
-    const queue = queueByRoom.get(roomId);
-    if (!queue || queue.length === 0) return;
-    const next = queue.shift();
-    if (queue.length === 0) {
-      queueByRoom.delete(roomId);
+  function startTarget(target: AudioPlaybackTarget): void {
+    const el = ensureAudioElement();
+    if (!el) return;
+    const prevHandleId = activeTarget?.handleId;
+    if (prevHandleId && prevHandleId !== target.handleId && !el.paused) {
+      el.pause();
     }
-    if (!next) return;
-    startTarget(next, true);
+    activeTarget = target;
+    if (errorHandleIds.has(target.handleId)) {
+      errorHandleIds = new Set(errorHandleIds);
+      errorHandleIds.delete(target.handleId);
+    }
+    if (el.src !== target.src) {
+      el.src = target.src;
+      currentTimeSec = 0;
+    }
+    el.playbackRate = AUDIO_PLAYBACK_SPEEDS[speedIndex] ?? 1;
+    emit();
+    const playPromise = el.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {
+        if (activeTarget?.handleId !== target.handleId) return;
+        playing = false;
+        errorHandleIds = new Set(errorHandleIds);
+        errorHandleIds.add(target.handleId);
+        activeTarget = undefined;
+        emit();
+      });
+    }
   }
 
   return {
@@ -288,73 +185,62 @@ export function createNativeAudioController(
     },
 
     togglePlay: (target) => {
-      const el = ensureAudio();
-      if (!el) {
-        markError(target.handleId);
-        emit();
-        return;
-      }
-
+      const el = ensureAudioElement();
+      if (!el) return;
       if (activeTarget?.handleId === target.handleId) {
-        if (playing) {
-          // Pause in place; do NOT advance or start the next queued clip.
-          activeIsHandsFree = false;
+        if (!el.paused) {
           el.pause();
           playing = false;
           emit();
           return;
         }
-        // Resume paused clip.
-        startTarget(target, false);
+        el.playbackRate = AUDIO_PLAYBACK_SPEEDS[speedIndex] ?? 1;
+        const playPromise = el.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(() => {
+            if (activeTarget?.handleId !== target.handleId) return;
+            playing = false;
+            errorHandleIds = new Set(errorHandleIds);
+            errorHandleIds.add(target.handleId);
+            emit();
+          });
+        }
         return;
       }
-
-      // User explicitly chose another clip: drop it from any pending room queue
-      // so it isn't played a second time later.
-      if (target.roomId) {
-        const queue = queueByRoom.get(target.roomId);
-        if (queue) {
-          const filtered = queue.filter((item) => item.handleId !== target.handleId);
-          if (filtered.length === 0) queueByRoom.delete(target.roomId);
-          else queueByRoom.set(target.roomId, filtered);
-        }
-      }
-      startTarget(target, false);
+      startTarget(target);
     },
 
     pauseActive: () => {
       if (audio && !audio.paused) {
-        activeIsHandsFree = false;
         audio.pause();
+      }
+      if (playing) {
         playing = false;
         emit();
       }
     },
 
     seek: (target, fraction, fallbackDurationMs) => {
-      const clamped = Math.min(1, Math.max(0, fraction));
-      const el = ensureAudio();
+      const el = ensureAudioElement();
       if (!el) return;
-
+      const clamped = Math.min(1, Math.max(0, fraction));
       const knownDurationSec =
-        activeTarget?.handleId === target.handleId &&
+        (activeTarget?.handleId === target.handleId &&
         Number.isFinite(el.duration) &&
         el.duration > 0
           ? el.duration
-          : (loadedDurationByHandle[target.handleId] ??
-            (fallbackDurationMs && fallbackDurationMs > 0 ? fallbackDurationMs / 1000 : 0));
-      if (knownDurationSec <= 0) return;
-
-      const nextTime = clamped * knownDurationSec;
+          : loadedDurationByHandle[target.handleId]) ??
+        (fallbackDurationMs && fallbackDurationMs > 0 ? fallbackDurationMs / 1000 : 0);
+      if (!(knownDurationSec > 0)) return;
       if (activeTarget?.handleId !== target.handleId) {
-        if (!el.paused) {
-          el.pause();
-        }
-        el.src = target.src;
+        if (!el.paused) el.pause();
         activeTarget = target;
-        activeIsHandsFree = false;
+        if (el.src !== target.src) {
+          el.src = target.src;
+        }
         playing = false;
       }
+      const nextTime = clamped * knownDurationSec;
       el.currentTime = nextTime;
       currentTimeSec = nextTime;
       emit();
@@ -363,157 +249,26 @@ export function createNativeAudioController(
     cycleSpeed: () => {
       speedIndex = (speedIndex + 1) % AUDIO_PLAYBACK_SPEEDS.length;
       if (audio) {
-        audio.playbackRate = AUDIO_PLAYBACK_SPEEDS[speedIndex];
+        audio.playbackRate = AUDIO_PLAYBACK_SPEEDS[speedIndex] ?? 1;
       }
       emit();
     },
 
-    noteObservedVoiceMessage: (roomId, eventId, originServerTs, isVoice) => {
-      if (originServerTs !== undefined && Number.isFinite(originServerTs)) {
-        const previous = latestObservedServerTsByRoom.get(roomId);
-        if (previous === undefined || originServerTs > previous) {
-          latestObservedServerTsByRoom.set(roomId, originServerTs);
-        }
-      }
-      if (isVoice && eventId) {
-        let observed = observedVoiceEventIdsByRoom.get(roomId);
-        if (!observed) {
-          observed = new Set<string>();
-          observedVoiceEventIdsByRoom.set(roomId, observed);
-        }
-        if (observed.size >= MAX_OBSERVED_EVENTS_PER_ROOM) {
-          observed.clear();
-        }
-        observed.add(eventId);
-      }
-    },
-
-    setRoomHandsFree: (roomId, enabled, now = Date.now) => {
-      if (!enabled) {
-        queueByRoom.delete(roomId);
-        if (activeIsHandsFree && activeTarget?.roomId === roomId) {
-          audio?.pause();
-          playing = false;
-          activeTarget = undefined;
-          activeIsHandsFree = false;
-          currentTimeSec = 0;
-          emit();
-        }
-        return { enabled: false, enabledAtMs: now() };
-      }
-
-      // Seed every voice event already observed in this room so historical
-      // messages never auto-play, and anchor the baseline to the homeserver's
-      // timestamp clock (eliminating client/server clock skew).
-      const observed = observedVoiceEventIdsByRoom.get(roomId);
-      if (observed) {
-        observed.forEach((eventId) => playedEventIds.add(eventId));
-      }
-      const latestServerTs = latestObservedServerTsByRoom.get(roomId);
-      if (latestServerTs !== undefined) {
-        return {
-          enabled: true,
-          enabledAtMs: latestServerTs,
-          strictAfterBaseline: true,
-        };
-      }
-      return {
-        enabled: true,
-        enabledAtMs: now() - HANDS_FREE_EMPTY_ROOM_GRACE_MS,
-        strictAfterBaseline: false,
-      };
-    },
-
-    enqueueHandsFreeIfEligible: (candidate, handsFree) => {
-      if (!candidate.roomId) return;
-      const roomId = candidate.roomId;
-
-      if (candidate.originServerTs !== undefined && Number.isFinite(candidate.originServerTs)) {
-        const prev = latestObservedServerTsByRoom.get(roomId);
-        if (prev === undefined || candidate.originServerTs > prev) {
-          latestObservedServerTsByRoom.set(roomId, candidate.originServerTs);
-        }
-      }
-      if (candidate.isVoice && candidate.eventId) {
-        let observed = observedVoiceEventIdsByRoom.get(roomId);
-        if (!observed) {
-          observed = new Set<string>();
-          observedVoiceEventIdsByRoom.set(roomId, observed);
-        }
-        if (observed.size >= MAX_OBSERVED_EVENTS_PER_ROOM) {
-          observed.clear();
-        }
-        observed.add(candidate.eventId);
-      }
-
-      const eligible = shouldAutoPlayVoiceMessage({
-        handsFree,
-        isVoice: candidate.isVoice,
-        eventId: candidate.eventId,
-        senderId: candidate.senderId,
-        currentUserId: candidate.currentUserId,
-        originServerTs: candidate.originServerTs,
-        playedEventIds,
-      });
-      if (!eligible || !candidate.eventId) return;
-
-      if (playedEventIds.size >= MAX_AUTO_PLAYED_IDS) {
-        playedEventIds.clear();
-      }
-      playedEventIds.add(candidate.eventId);
-
-      const target: AudioPlaybackTarget = {
-        handleId: candidate.handleId,
-        src: candidate.src,
-        roomId,
-      };
-      if (activeTarget?.handleId === target.handleId) return;
-
-      const queue = queueByRoom.get(roomId) ?? [];
-      if (queue.some((item) => item.handleId === target.handleId)) return;
-      queue.push(target);
-      queueByRoom.set(roomId, queue);
-
-      // Start immediately only if nothing is currently playing.
-      if (!playing && !activeTarget) {
-        advanceRoomQueue(roomId);
-      }
-    },
-
-    clearRoomQueue: (roomId) => {
-      queueByRoom.delete(roomId);
-    },
-
-    getQueuedHandleIds: (roomId) => (queueByRoom.get(roomId) ?? []).map((item) => item.handleId),
-
     resetForTests: () => {
-      if (audio) {
-        audio.pause();
-        audio.removeEventListener('loadedmetadata', onLoadedMetadata);
-        audio.removeEventListener('timeupdate', onTimeUpdate);
-        audio.removeEventListener('play', onPlay);
-        audio.removeEventListener('pause', onPause);
-        audio.removeEventListener('ended', onEnded);
-        audio.removeEventListener('error', onError);
-        audio = null;
-      }
+      if (audio && !audio.paused) audio.pause();
+      audio = null;
       activeTarget = undefined;
-      activeIsHandsFree = false;
       playing = false;
       currentTimeSec = 0;
       speedIndex = 0;
       loadedDurationByHandle = {};
       errorHandleIds = new Set<string>();
-      queueByRoom.clear();
-      latestObservedServerTsByRoom.clear();
-      observedVoiceEventIdsByRoom.clear();
-      playedEventIds.clear();
       emit();
     },
   };
 }
 
-export const nativeAudioController = createNativeAudioController();
+export const nativeAudioController: NativeAudioController = createNativeAudioController();
 
 export function useNativeAudioController(): NativeAudioControllerSnapshot {
   return useSyncExternalStore(
