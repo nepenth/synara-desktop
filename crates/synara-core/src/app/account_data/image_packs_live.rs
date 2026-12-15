@@ -447,7 +447,7 @@ pub struct NativeImagePackOwner {
     /// Encrypted `in.synara.draft` sync rides the account-data owner's life.
     drafts: crate::app::drafts::DraftSyncOwner,
     /// Encrypted `in.synara.live_voice.token` sync rides the account-data owner's life.
-    live_voice_token: Arc<crate::app::live_voice_token::LiveVoiceTokenSyncOwner>,
+    live_voice_token: crate::app::live_voice_token::LiveVoiceTokenSyncOwner,
     _account_data: EventHandlerDropGuard,
     _room_account_data: EventHandlerDropGuard,
     _state: EventHandlerDropGuard,
@@ -466,30 +466,26 @@ impl NativeImagePackOwner {
         let drafts =
             crate::app::drafts::DraftSyncOwner::start(client, drafts_emit, session_generation)?;
         let emit_token_wakeup = emit.clone();
-        let live_voice_token = Arc::new(
-            crate::app::live_voice_token::LiveVoiceTokenSyncOwner::start(
-                client,
-                Arc::new(move || {
-                    emit_token_wakeup(NativeImagePackUpdateSignal {
-                        session_generation,
-                        kind: NativeAccountDataWakeupKind::LiveVoiceToken,
-                    });
-                }),
-            )?,
-        );
+        let live_voice_token = crate::app::live_voice_token::LiveVoiceTokenSyncOwner::start(
+            client,
+            Arc::new(move || {
+                emit_token_wakeup(NativeImagePackUpdateSignal {
+                    session_generation,
+                    kind: NativeAccountDataWakeupKind::LiveVoiceToken,
+                });
+            }),
+        )?;
 
         let room_notes_projection = Arc::new(Mutex::new(RoomNotesProjectionState::default()));
         let account_projection = Arc::clone(&room_notes_projection);
         let account_data_types = Arc::new(Mutex::new(AccountDataTypeRegistry::default()));
         let global_types = Arc::clone(&account_data_types);
         let emit_account = emit.clone();
-        let token_owner_for_account = Arc::clone(&live_voice_token);
         let account_handle =
             client.add_event_handler(move |event: AnyGlobalAccountDataEvent, raw: RawEvent| {
                 let emit = emit_account.clone();
                 let projection = Arc::clone(&account_projection);
                 let global_types = Arc::clone(&global_types);
-                let token_owner = Arc::clone(&token_owner_for_account);
                 async move {
                     let event_type = event.event_type().to_string();
                     lock_account_data_types(&global_types).record_global(&event_type);
@@ -497,9 +493,6 @@ impl NativeImagePackOwner {
                         let content = super::room_notes_live::parse_room_notes_sync_event(&raw);
                         lock_room_notes_projection(&projection)
                             .observe_synchronized_event(content, Instant::now());
-                    }
-                    if event_type == crate::app::live_voice_token::LIVE_VOICE_TOKEN_EVENT_TYPE {
-                        token_owner.observe_synced_event();
                     }
                     for kind in account_data_wakeup_kinds(&event_type) {
                         emit(NativeImagePackUpdateSignal {

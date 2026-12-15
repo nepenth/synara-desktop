@@ -1017,6 +1017,7 @@ struct Inner {
 /// Hosted inside `NativeImagePackOwner` so its lifecycle matches the Matrix session.
 pub struct LiveVoiceTokenSyncOwner {
     inner: Arc<Inner>,
+    _account_data: EventHandlerDropGuard,
     _to_device: EventHandlerDropGuard,
     epoch_task: Option<tokio::task::JoinHandle<()>>,
 }
@@ -1047,6 +1048,18 @@ impl LiveVoiceTokenSyncOwner {
             overlay: Mutex::new(None),
             seen_updated_at: Mutex::new(0),
         });
+
+        let account_inner = Arc::clone(&inner);
+        let account_handle = client.add_event_handler(
+            move |event: matrix_sdk::ruma::events::AnyGlobalAccountDataEvent| {
+                let inner = Arc::clone(&account_inner);
+                async move {
+                    if event.event_type().to_string() == LIVE_VOICE_TOKEN_EVENT_TYPE {
+                        *inner.overlay.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                    }
+                }
+            },
+        );
 
         let device_inner = Arc::clone(&inner);
         let to_device_handle = client.add_event_handler(
@@ -1081,15 +1094,10 @@ impl LiveVoiceTokenSyncOwner {
 
         Ok(Self {
             inner,
+            _account_data: client.event_handler_drop_guard(account_handle),
             _to_device: client.event_handler_drop_guard(to_device_handle),
             epoch_task,
         })
-    }
-
-    /// Observe a synced `in.synara.live_voice.token` global account-data event so
-    /// stale local overlays yield to the authoritative server copy.
-    pub fn observe_synced_event(&self) {
-        *self.inner.overlay.lock().unwrap_or_else(|e| e.into_inner()) = None;
     }
 
     /// Encrypt and upload a bearer token (or a `cleared` tombstone when `None`)
