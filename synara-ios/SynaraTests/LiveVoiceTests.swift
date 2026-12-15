@@ -367,4 +367,84 @@ final class LiveVoiceTests: XCTestCase {
         XCTAssertEqual(service.loadTokenForOrigin(openaiOrigin), "legacy-pre-v316-token")
         XCTAssertNil(service.loadTokenForOrigin(geminiOrigin))
     }
+
+    func testPlaybackStabilityPoliciesPreventPrematureCutoffs() {
+        // Stray speech_started/yield during Push-to-Talk idle must not flush playback.
+        XCTAssertFalse(LiveVoicePlaybackPolicy.shouldFlushPlaybackOnYield(pttMode: true, pttPressed: false))
+        XCTAssertTrue(LiveVoicePlaybackPolicy.shouldFlushPlaybackOnYield(pttMode: true, pttPressed: true))
+        XCTAssertTrue(LiveVoicePlaybackPolicy.shouldFlushPlaybackOnYield(pttMode: false, pttPressed: false))
+
+        // Playback pre-buffer waits until 320 ms buffered or 360 ms max-wait elapsed.
+        let prebuf = LiveVoicePlaybackPolicy.prebufferSamples(forSampleRate: 24_000)
+        XCTAssertEqual(prebuf, 7_680)
+        XCTAssertFalse(
+            LiveVoicePlaybackPolicy.shouldStartPrebufferedPlayback(
+                pendingSamples: 3_840,
+                scheduledSamples: 0,
+                primed: false,
+                unprimedWait: 0.08,
+                sampleRate: 24_000
+            )
+        )
+        XCTAssertTrue(
+            LiveVoicePlaybackPolicy.shouldStartPrebufferedPlayback(
+                pendingSamples: prebuf,
+                scheduledSamples: 0,
+                primed: false,
+                unprimedWait: 0.05,
+                sampleRate: 24_000
+            )
+        )
+        XCTAssertTrue(
+            LiveVoicePlaybackPolicy.shouldStartPrebufferedPlayback(
+                pendingSamples: 2_400,
+                scheduledSamples: 0,
+                primed: false,
+                unprimedWait: LiveVoicePlaybackPolicy.prebufferMaxWaitSeconds,
+                sampleRate: 24_000
+            )
+        )
+
+        // Voice Summary drain waits for empty queue + 1.2 s quiet after both response.done and last audio.
+        XCTAssertFalse(
+            LiveVoicePlaybackPolicy.shouldCloseSummaryAfterDrain(
+                queuedSamples: 4_800,
+                sinceReplyDone: 1.5,
+                sinceLastAudio: 1.5,
+                maxDrainTimeout: 20
+            )
+        )
+        XCTAssertFalse(
+            LiveVoicePlaybackPolicy.shouldCloseSummaryAfterDrain(
+                queuedSamples: 0,
+                sinceReplyDone: 0.2,
+                sinceLastAudio: 1.5,
+                maxDrainTimeout: 20
+            )
+        )
+        XCTAssertFalse(
+            LiveVoicePlaybackPolicy.shouldCloseSummaryAfterDrain(
+                queuedSamples: 0,
+                sinceReplyDone: 1.5,
+                sinceLastAudio: 0.4,
+                maxDrainTimeout: 20
+            )
+        )
+        XCTAssertTrue(
+            LiveVoicePlaybackPolicy.shouldCloseSummaryAfterDrain(
+                queuedSamples: 0,
+                sinceReplyDone: 1.2,
+                sinceLastAudio: 1.2,
+                maxDrainTimeout: 20
+            )
+        )
+        XCTAssertTrue(
+            LiveVoicePlaybackPolicy.shouldCloseSummaryAfterDrain(
+                queuedSamples: 9_600,
+                sinceReplyDone: 20.0,
+                sinceLastAudio: 0.1,
+                maxDrainTimeout: 20
+            )
+        )
+    }
 }

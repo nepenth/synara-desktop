@@ -81,7 +81,7 @@ test('endpoint validation enforces wss:// + loopback only and rejects LAN ws:// 
   assert.equal(isValidLiveVoiceEndpointUrl('ws://127.0.0.1:8765/v1/realtime'), true);
   assert.equal(isValidLiveVoiceEndpointUrl('ws://localhost:8765/v1/realtime'), true);
   assert.equal(isValidLiveVoiceEndpointUrl('ws://192.168.1.42:8765/v1/realtime'), false);
-  assert.equal(isValidLiveVoiceEndpointUrl('ws://spark-2.local:8765/v1/realtime'), false);
+  assert.equal(isValidLiveVoiceEndpointUrl('ws://voice.local:8765/v1/realtime'), false);
   assert.equal(
     isValidLiveVoiceEndpointUrl('wss://voice.example.com/v1/realtime?token=secret'),
     false

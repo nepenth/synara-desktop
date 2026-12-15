@@ -9,22 +9,68 @@ import SynaraCore
 
 private enum LiveVoiceClock {
     static let frameMilliseconds = 80
-    static let maxDownlinkSeconds: Double = 2.0
+    static let maxDownlinkSeconds: Double = 30.0
     static let playbackTailSeconds: TimeInterval = 0.25
-    static let scheduleAheadSeconds: Double = 0.12
+    static let scheduleAheadSeconds: Double = 0.50
+    static let prebufferSeconds: Double = 0.32
+    static let prebufferMaxWaitSeconds: TimeInterval = 0.36
     static let readyTimeoutNanoseconds: UInt64 = 12_000_000_000
     static let probeHelloTimeoutNanoseconds: UInt64 = 6_000_000_000
     static let probeCapabilitiesTimeoutNanoseconds: UInt64 = 1_200_000_000
     static let sendTimeout: TimeInterval = 8
     static let routeDebounceNanoseconds: UInt64 = 200_000_000
     static let routeEchoIgnoreSeconds: TimeInterval = 0.75
-    static let summaryDrainMinimum: TimeInterval = 0.15
-    static let summaryDrainTimeout: TimeInterval = 15
+    static let summaryDrainMinimum: TimeInterval = 1.2
+    static let summaryDrainTimeout: TimeInterval = 20
     static let summaryDrainPollNanoseconds: UInt64 = 80_000_000
     static let delegateDedupeWindowMs: UInt64 = 30_000
     static let delegateDedupeCap = 32
     static let preferredIOBufferSeconds: TimeInterval = 0.02
     static let maxMessageBytes = 1_048_576
+}
+
+/// Pure, unit-tested audio stability policies matching `synara-core` and Desktop.
+enum LiveVoicePlaybackPolicy {
+    static let prebufferSeconds: Double = LiveVoiceClock.prebufferSeconds
+    static let prebufferMaxWaitSeconds: TimeInterval = LiveVoiceClock.prebufferMaxWaitSeconds
+    static let summaryQuietDrainSeconds: TimeInterval = LiveVoiceClock.summaryDrainMinimum
+
+    static func prebufferSamples(forSampleRate sampleRate: Double) -> Int {
+        max(1_920, Int(sampleRate * prebufferSeconds))
+    }
+
+    static func shouldFlushPlaybackOnYield(pttMode: Bool, pttPressed: Bool) -> Bool {
+        !pttMode || pttPressed
+    }
+
+    static func shouldCloseSummaryAfterDrain(
+        queuedSamples: Int,
+        sinceReplyDone: TimeInterval,
+        sinceLastAudio: TimeInterval,
+        maxDrainTimeout: TimeInterval
+    ) -> Bool {
+        if sinceReplyDone >= maxDrainTimeout {
+            return true
+        }
+        return queuedSamples == 0
+            && sinceReplyDone >= summaryQuietDrainSeconds
+            && sinceLastAudio >= summaryQuietDrainSeconds
+    }
+
+    static func shouldStartPrebufferedPlayback(
+        pendingSamples: Int,
+        scheduledSamples: Int,
+        primed: Bool,
+        unprimedWait: TimeInterval,
+        sampleRate: Double
+    ) -> Bool {
+        if primed || scheduledSamples > 0 {
+            return pendingSamples > 0
+        }
+        guard pendingSamples > 0 else { return false }
+        return pendingSamples >= prebufferSamples(forSampleRate: sampleRate)
+            || unprimedWait >= prebufferMaxWaitSeconds
+    }
 }
 
 // MARK: - State, Errors & Types
@@ -693,6 +739,8 @@ private final class LiveVoiceAudioPipeline {
     private var playbackMuteUntil: TimeInterval = 0
     private var pendingDownlink: [Float] = []
     private var scheduledDownlinkSamples = 0
+    private var downlinkPrimed = false
+    private var downlinkUnprimedSince: TimeInterval?
     private var playbackGeneration: UInt64 = 0
     private var ignoreConfigUntil: TimeInterval = 0
     private var lastLevelUptime: TimeInterval = 0
@@ -730,6 +778,8 @@ private final class LiveVoiceAudioPipeline {
                     self.playerNode.stop()
                     self.pendingDownlink.removeAll(keepingCapacity: true)
                     self.scheduledDownlinkSamples = 0
+                    self.downlinkPrimed = false
+                    self.downlinkUnprimedSince = nil
                     self.downlinkPlaying = false
                     self.playbackMuteUntil = 0
                     self.rememberQueueCount()
@@ -879,6 +929,8 @@ private final class LiveVoiceAudioPipeline {
             self.playerNode.stop()
             self.pendingDownlink.removeAll(keepingCapacity: true)
             self.scheduledDownlinkSamples = 0
+            self.downlinkPrimed = false
+            self.downlinkUnprimedSince = nil
             self.downlinkPlaying = false
             self.playbackMuteUntil = 0
             self.rememberQueueCount()
@@ -994,6 +1046,8 @@ private final class LiveVoiceAudioPipeline {
         }
         pendingDownlink.removeAll(keepingCapacity: true)
         scheduledDownlinkSamples = 0
+        downlinkPrimed = false
+        downlinkUnprimedSince = nil
         downlinkPlaying = false
         rememberQueueCount()
         if engine.isRunning {
@@ -1232,6 +1286,36 @@ private final class LiveVoiceAudioPipeline {
     private func pumpDownlink() {
         guard engine.isRunning, let downlinkFormat else { return }
         let generation = playbackGeneration
+        if downlinkPrimed == false && scheduledDownlinkSamples == 0 {
+            guard pendingDownlink.isEmpty == false else {
+                downlinkUnprimedSince = nil
+                return
+            }
+            let now = ProcessInfo.processInfo.systemUptime
+            if downlinkUnprimedSince == nil {
+                downlinkUnprimedSince = now
+                // Schedule a one-shot release so short (< 320 ms) replies never stall.
+                audioQueue.asyncAfter(deadline: .now() + LiveVoiceClock.prebufferMaxWaitSeconds + 0.01) { [weak self] in
+                    guard let self, self.playbackGeneration == generation,
+                          self.downlinkPrimed == false, self.pendingDownlink.isEmpty == false else {
+                        return
+                    }
+                    self.pumpDownlink()
+                }
+            }
+            let wait = max(0, now - (downlinkUnprimedSince ?? now))
+            guard LiveVoicePlaybackPolicy.shouldStartPrebufferedPlayback(
+                pendingSamples: pendingDownlink.count,
+                scheduledSamples: scheduledDownlinkSamples,
+                primed: false,
+                unprimedWait: wait,
+                sampleRate: targetOutputRate
+            ) else {
+                return
+            }
+            downlinkPrimed = true
+            downlinkUnprimedSince = nil
+        }
         let scheduleAhead = max(1_920, Int(targetOutputRate * LiveVoiceClock.scheduleAheadSeconds))
         while scheduledDownlinkSamples < scheduleAhead && pendingDownlink.isEmpty == false {
             let count = min(3_840, pendingDownlink.count)
@@ -1251,6 +1335,10 @@ private final class LiveVoiceAudioPipeline {
                     guard let self, self.playbackGeneration == generation else { return }
                     self.scheduledDownlinkSamples = max(0, self.scheduledDownlinkSamples - count)
                     self.pumpDownlink()
+                    if self.scheduledDownlinkSamples == 0 && self.pendingDownlink.isEmpty {
+                        self.downlinkPrimed = false
+                        self.downlinkUnprimedSince = nil
+                    }
                     self.rememberQueueCount()
                     self.publishPlaying(naturalCompletion: true)
                 }
@@ -1391,6 +1479,7 @@ final class LiveVoiceService: ObservableObject {
     private var handshakeTimedOut = false
     private var pendingSummaryPrompt: String?
     private var autoCloseAfterReply = false
+    private var lastDownlinkAudioUptime: TimeInterval = 0
     private var audioInterrupted = false
     private var lifecycleTail: Task<Void, Never>?
     private var drainTask: Task<Void, Never>?
@@ -2111,6 +2200,7 @@ final class LiveVoiceService: ObservableObject {
         } catch {
             pendingSummaryPrompt = nil
             autoCloseAfterReply = false
+            lastDownlinkAudioUptime = 0
             let rawMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "Could not connect to Live Voice.")
             let message = SynaraCore.liveVoiceScrubError(raw: rawMessage, token: activeSecretForScrub)
             errorMessage = message
@@ -2149,6 +2239,7 @@ final class LiveVoiceService: ObservableObject {
             pendingSummaryPrompt = nil
         }
         autoCloseAfterReply = false
+        lastDownlinkAudioUptime = 0
         if readyWaiter != nil {
             failReadyWaiter(LiveVoiceServiceError.message(String(localized: "Live Voice disconnected.")))
         }
@@ -2188,6 +2279,7 @@ final class LiveVoiceService: ObservableObject {
         isDownlinkPlaying = false
         pendingSummaryPrompt = nil
         autoCloseAfterReply = false
+        lastDownlinkAudioUptime = 0
         deduplicator.clear()
     }
 
@@ -2299,10 +2391,16 @@ final class LiveVoiceService: ObservableObject {
                     task.send(.string(SynaraCore.liveVoiceEncodeOpenaiResponseCreate(toolChoiceNone: false))) { _ in }
                 }
             case .speechStarted:
-                audio.flushDownlink()
-                isDownlinkPlaying = false
+                if LiveVoicePlaybackPolicy.shouldFlushPlaybackOnYield(
+                    pttMode: isPushToTalk,
+                    pttPressed: isPushToTalkPressed
+                ) {
+                    audio.flushDownlink()
+                    isDownlinkPlaying = false
+                }
             case .audioDelta(let pcm16Le, let sampleRate):
                 guard readyReceived else { continue }
+                lastDownlinkAudioUptime = ProcessInfo.processInfo.systemUptime
                 audio.enqueueDownlink(pcm16Le, sampleRate: sampleRate)
             case .transcriptDelta(let delta):
                 if delta.isEmpty == false {
@@ -2312,7 +2410,10 @@ final class LiveVoiceService: ObservableObject {
                 }
             case .responseDone(let cancelled, _):
                 captionTurnComplete = true
-                if cancelled {
+                if cancelled, LiveVoicePlaybackPolicy.shouldFlushPlaybackOnYield(
+                    pttMode: isPushToTalk,
+                    pttPressed: isPushToTalkPressed
+                ) {
                     audio.flushDownlink()
                     isDownlinkPlaying = false
                 }
@@ -2521,10 +2622,18 @@ final class LiveVoiceService: ObservableObject {
             while Task.isCancelled == false {
                 try? await Task.sleep(nanoseconds: LiveVoiceClock.summaryDrainPollNanoseconds)
                 guard let self, self.sessionGeneration == generation, self.autoCloseAfterReply else { return }
-                let elapsed = max(0, ProcessInfo.processInfo.systemUptime - startedUptime)
+                let now = ProcessInfo.processInfo.systemUptime
+                let sinceReplyDone = max(0, now - startedUptime)
+                let sinceLastAudio = self.lastDownlinkAudioUptime > 0
+                    ? max(0, now - self.lastDownlinkAudioUptime)
+                    : sinceReplyDone
                 let queued = self.audio.queuedSampleCount()
-                if (queued == 0 && elapsed >= LiveVoiceClock.summaryDrainMinimum)
-                    || elapsed >= LiveVoiceClock.summaryDrainTimeout {
+                if LiveVoicePlaybackPolicy.shouldCloseSummaryAfterDrain(
+                    queuedSamples: queued,
+                    sinceReplyDone: sinceReplyDone,
+                    sinceLastAudio: sinceLastAudio,
+                    maxDrainTimeout: LiveVoiceClock.summaryDrainTimeout
+                ) {
                     self.drainTask = nil
                     self.requestStop()
                     await self.performSerialized {

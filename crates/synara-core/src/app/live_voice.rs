@@ -47,7 +47,19 @@ pub const ALLOWED_LIVE_VOICE_SAMPLE_RATES: [u32; 7] =
     [8_000, 16_000, 22_050, 24_000, 32_000, 44_100, 48_000];
 
 pub const PLAYBACK_TAIL_GUARD_MS: u64 = 250;
-pub const PLAYBACK_MAX_BUFFERED_SECONDS: u32 = 2;
+pub const PLAYBACK_MAX_BUFFERED_SECONDS: u32 = 30;
+/// Initial playback jitter pre-buffer (320 ms) accumulated when transitioning
+/// from idle/underrun/flush before draining samples to the output device,
+/// absorbing bursty TTS arrival and proxy/network jitter.
+pub const PLAYBACK_PREBUFFER_MS: u64 = 320;
+/// Maximum wall-clock wait before releasing a short utterance (< 320 ms) from
+/// the playback pre-buffer so brief replies ("Yes.", "Done.") never stall.
+pub const PLAYBACK_PREBUFFER_MAX_WAIT_MS: u64 = 360;
+/// Quiet drain window after BOTH `response.done` and the most recent downlink
+/// audio chunk before auto-closing a Voice Summary session.
+pub const SUMMARY_QUIET_DRAIN_MS: u64 = 1_200;
+/// Hard safety cap for Voice Summary drain completion.
+pub const SUMMARY_DRAIN_TIMEOUT_MS: u64 = 20_000;
 pub const MAX_WS_MESSAGE_BYTES: usize = 1_048_576; // 1 MiB
 pub const MAX_AUDIO_BASE64_CHARS: usize = 350_000;
 pub const MAX_AUDIO_DECODED_BYTES: usize = 196_608; // 192 KiB
@@ -777,6 +789,40 @@ pub fn compute_playback_mute_until_ms(
     now_mono_ms
         .saturating_add(remaining_ms)
         .saturating_add(tail_guard_ms)
+}
+
+/// Returns `true` when a server barge-in / speech-started / cancelled event
+/// should flush local playback.
+///
+/// In Push-to-Talk mode while PTT is released, the client is not transmitting
+/// microphone audio, so a stray server speech-started / yield event cannot be a
+/// user barge-in and must not cut off the active spoken reply.
+pub const fn should_flush_playback_on_yield(ptt_mode: bool, ptt_active: bool) -> bool {
+    !ptt_mode || ptt_active
+}
+
+/// Returns `true` when an auto-closing Voice Summary session has safely
+/// finished playing all trailing TTS audio chunks after `response.done`.
+///
+/// Because `response.done` can arrive while trailing audio chunks are still
+/// draining, closing requires both an empty playback buffer and
+/// `SUMMARY_QUIET_DRAIN_MS` of quiet since BOTH `response.done` and the most
+/// recent downlink audio chunk (capped by `max_drain_timeout_ms`).
+pub const fn should_close_summary_after_drain(
+    buffered_samples: usize,
+    now_mono_ms: u64,
+    playback_until_mono_ms: u64,
+    since_reply_done_ms: u64,
+    since_last_audio_ms: u64,
+    max_drain_timeout_ms: u64,
+) -> bool {
+    if since_reply_done_ms >= max_drain_timeout_ms {
+        return true;
+    }
+    buffered_samples == 0
+        && now_mono_ms >= playback_until_mono_ms
+        && since_reply_done_ms >= SUMMARY_QUIET_DRAIN_MS
+        && since_last_audio_ms >= SUMMARY_QUIET_DRAIN_MS
 }
 
 /// Compute byte size of one `LIVE_VOICE_FRAME_MS` (80 ms) mono PCM16 LE frame
@@ -3198,5 +3244,37 @@ mod tests {
             e,
             LiveVoiceServerEvent::ToolCall { call_id, .. } if call_id == "fc_cancel"
         )));
+    }
+
+    #[test]
+    fn playback_stability_policies_prevent_premature_cutoffs() {
+        assert_eq!(PLAYBACK_MAX_BUFFERED_SECONDS, 30);
+
+        // Stray server speech_started/yield must not flush playback when PTT is released.
+        assert!(!should_flush_playback_on_yield(true, false));
+        assert!(should_flush_playback_on_yield(true, true));
+        assert!(should_flush_playback_on_yield(false, false));
+        assert!(should_flush_playback_on_yield(false, true));
+
+        // Voice Summary must wait for both buffer drain and quiet tail after response.done + last audio.
+        assert!(!should_close_summary_after_drain(
+            4_800, 10_000, 9_000, 1_500, 1_500, 20_000
+        ));
+        assert!(!should_close_summary_after_drain(
+            0, 10_000, 10_100, 1_500, 1_500, 20_000
+        ));
+        assert!(!should_close_summary_after_drain(
+            0, 10_000, 9_500, 200, 1_500, 20_000
+        ));
+        assert!(!should_close_summary_after_drain(
+            0, 10_000, 9_500, 1_500, 400, 20_000
+        ));
+        assert!(should_close_summary_after_drain(
+            0, 10_000, 10_000, 1_200, 1_200, 20_000
+        ));
+        // Hard timeout always closes even if audio state never cleared.
+        assert!(should_close_summary_after_drain(
+            9_600, 30_000, 40_000, 20_000, 100, 20_000
+        ));
     }
 }

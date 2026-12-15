@@ -35,10 +35,12 @@ use synara_core::app::live_voice::{
     fallback_openai_dialect_for_error_param, format_agent_approval_spoken_prompt,
     format_agent_reply_spoken_prompt, is_allowed_sample_rate, live_voice_endpoint_origin,
     normalize_live_voice_id, normalize_live_voice_model, scrub_live_voice_error,
+    should_close_summary_after_drain, should_flush_playback_on_yield,
     should_transmit_live_voice_mic, validate_live_voice_endpoint, LiveVoiceCapabilities,
     LiveVoiceDelegateDecision, LiveVoiceDelegateDeduplicator, LiveVoiceDelegateKind, LiveVoiceMode,
     LiveVoiceProtocol, LiveVoiceServerEvent, LiveVoiceUplinkFramer, OpenAiRealtimeDialect,
-    MAX_WS_MESSAGE_BYTES, PLAYBACK_MAX_BUFFERED_SECONDS, PLAYBACK_TAIL_GUARD_MS,
+    MAX_WS_MESSAGE_BYTES, PLAYBACK_MAX_BUFFERED_SECONDS, PLAYBACK_PREBUFFER_MAX_WAIT_MS,
+    PLAYBACK_PREBUFFER_MS, PLAYBACK_TAIL_GUARD_MS, SUMMARY_DRAIN_TIMEOUT_MS,
 };
 use synara_core::app::live_voice_token::{
     validate_bearer_token, LiveVoiceTokenPullOutcome, LiveVoiceTokenSyncState,
@@ -62,7 +64,7 @@ const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(15);
 const PROBE_HELLO_TIMEOUT: Duration = Duration::from_secs(6);
 const PROBE_CAPABILITIES_TIMEOUT: Duration = Duration::from_millis(1_200);
 const TEARDOWN_TIMEOUT: Duration = Duration::from_millis(1_500);
-const SUMMARY_DRAIN_TIMEOUT: Duration = Duration::from_secs(15);
+const DOWNLINK_CHANNEL_CAPACITY: usize = 512;
 
 pub const EVENT_LIVE_VOICE_STATE: &str = "synara://live-voice-state";
 pub const EVENT_LIVE_VOICE_LEVEL: &str = "synara://live-voice-level";
@@ -1100,6 +1102,168 @@ fn push_interleaved_ring<T: Sample>(
     }
 }
 
+enum DownlinkMsg {
+    Audio {
+        pcm_bytes: Vec<u8>,
+        sample_rate: u32,
+    },
+    Flush,
+}
+
+/// Safe, zero-`unsafe`, lock-free single-producer / single-consumer audio ring
+/// buffer for the realtime `cpal` playback callback.
+///
+/// Eliminates `Mutex::try_lock()` silence dropouts when the playback thread
+/// pushes decoded TTS chunks concurrently with the OS audio callback, while
+/// enforcing a jitter pre-buffer (`PLAYBACK_PREBUFFER_MS`) so bursty TTS chunks
+/// play smoothly without starving the speaker callback.
+struct SpscAudioRing {
+    slots: Box<[AtomicU32]>,
+    capacity: usize,
+    mask: usize,
+    prebuffer_samples: usize,
+    read_idx: AtomicUsize,
+    write_idx: AtomicUsize,
+    flush_target: AtomicUsize,
+    has_flush_target: AtomicBool,
+    primed: AtomicBool,
+    force_prime: AtomicBool,
+}
+
+impl SpscAudioRing {
+    fn new(min_capacity: usize, prebuffer_samples: usize) -> Self {
+        let capacity = min_capacity.max(16).next_power_of_two();
+        let slots = (0..capacity)
+            .map(|_| AtomicU32::new(0))
+            .collect::<Vec<_>>()
+            .into_boxed_slice();
+        Self {
+            slots,
+            capacity,
+            mask: capacity - 1,
+            prebuffer_samples: prebuffer_samples.min(capacity / 2),
+            read_idx: AtomicUsize::new(0),
+            write_idx: AtomicUsize::new(0),
+            flush_target: AtomicUsize::new(0),
+            has_flush_target: AtomicBool::new(false),
+            primed: AtomicBool::new(false),
+            force_prime: AtomicBool::new(false),
+        }
+    }
+
+    fn len(&self) -> usize {
+        let write = self.write_idx.load(Ordering::Acquire);
+        let read = self.read_idx.load(Ordering::Acquire);
+        write.wrapping_sub(read)
+    }
+
+    fn is_primed(&self) -> bool {
+        self.primed.load(Ordering::Acquire)
+    }
+
+    /// Producer-only: append up to available free capacity without ever touching
+    /// `read_idx` or locking the audio callback. Returns the updated buffered count.
+    fn push_slice(&self, samples: &[f32]) -> usize {
+        let write = self.write_idx.load(Ordering::Relaxed);
+        let read = self.read_idx.load(Ordering::Acquire);
+        let used = write.wrapping_sub(read);
+        let free = self.capacity.saturating_sub(used);
+        let to_write = samples.len().min(free);
+        for (i, &sample) in samples[..to_write].iter().enumerate() {
+            self.slots[write.wrapping_add(i) & self.mask]
+                .store(sample.to_bits(), Ordering::Relaxed);
+        }
+        let new_write = write.wrapping_add(to_write);
+        self.write_idx.store(new_write, Ordering::Release);
+        new_write.wrapping_sub(read)
+    }
+
+    /// Producer-only: mark everything written up to the current write cursor as
+    /// flushed so the consumer drops stale pre-barge-in audio without affecting
+    /// chunks pushed afterward.
+    fn request_flush_up_to_write(&self) {
+        let write = self.write_idx.load(Ordering::Relaxed);
+        self.force_prime.store(false, Ordering::Relaxed);
+        self.flush_target.store(write, Ordering::Release);
+        self.has_flush_target.store(true, Ordering::Release);
+    }
+
+    /// Producer-only: release a short (< prebuffer) utterance so it starts
+    /// playing once the prebuffer max-wait deadline elapses.
+    fn signal_force_prime(&self) {
+        self.force_prime.store(true, Ordering::Release);
+    }
+
+    /// Consumer-only (realtime audio callback): fill `data` without blocking or
+    /// allocating.
+    fn pop_into<T: Sample + FromSample<f32>>(
+        &self,
+        data: &mut [T],
+        channels: usize,
+        buffered_samples: &AtomicUsize,
+    ) {
+        let mut read = self.read_idx.load(Ordering::Relaxed);
+        let flushed = self.has_flush_target.swap(false, Ordering::AcqRel);
+        let target = if flushed {
+            Some(self.flush_target.load(Ordering::Acquire))
+        } else {
+            None
+        };
+        let write = self.write_idx.load(Ordering::Acquire);
+        if let Some(target) = target {
+            if target.wrapping_sub(read) <= write.wrapping_sub(read) {
+                read = target;
+                self.read_idx.store(read, Ordering::Release);
+            }
+            self.primed.store(false, Ordering::Release);
+        }
+
+        let avail = write.wrapping_sub(read);
+        if !self.primed.load(Ordering::Relaxed) {
+            let forced = self.force_prime.load(Ordering::Acquire);
+            if avail >= self.prebuffer_samples || (avail > 0 && forced) {
+                self.primed.store(true, Ordering::Release);
+                if forced {
+                    self.force_prime.store(false, Ordering::Relaxed);
+                }
+            } else {
+                for slot in data.iter_mut() {
+                    *slot = T::from_sample_(0.0f32);
+                }
+                buffered_samples.store(avail, Ordering::Relaxed);
+                return;
+            }
+        }
+
+        let ch = channels.max(1);
+        let mut popped = 0usize;
+        for frame in data.chunks_mut(ch) {
+            let sample = if popped < avail {
+                let bits =
+                    self.slots[read.wrapping_add(popped) & self.mask].load(Ordering::Relaxed);
+                popped += 1;
+                f32::from_bits(bits)
+            } else {
+                0.0f32
+            };
+            let converted = T::from_sample_(sample);
+            for slot in frame.iter_mut() {
+                *slot = converted;
+            }
+        }
+        if popped > 0 {
+            read = read.wrapping_add(popped);
+            self.read_idx.store(read, Ordering::Release);
+        }
+        let remaining = avail.saturating_sub(popped);
+        if remaining == 0 {
+            self.primed.store(false, Ordering::Release);
+            self.force_prime.store(false, Ordering::Relaxed);
+        }
+        buffered_samples.store(remaining, Ordering::Relaxed);
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn spawn_playback_thread(
     app: AppHandle,
@@ -1110,7 +1274,7 @@ fn spawn_playback_thread(
     flush_flag: Arc<AtomicBool>,
     playback_until_mono_ms: Arc<AtomicU64>,
     playback_buffered_samples: Arc<AtomicUsize>,
-    downlink_rx: std::sync::mpsc::Receiver<(Vec<u8>, u32)>,
+    downlink_rx: std::sync::mpsc::Receiver<DownlinkMsg>,
     cmd_tx: tokio_mpsc::UnboundedSender<SessionCommand>,
 ) -> thread::JoinHandle<()> {
     thread::Builder::new()
@@ -1134,11 +1298,12 @@ fn spawn_playback_thread(
             let out_format = supported.sample_format();
             let config: cpal::StreamConfig = supported.into();
 
-            let max_out_samples =
-                ((out_rate as usize) * (PLAYBACK_MAX_BUFFERED_SECONDS as usize)).max(48_000 * 2);
-            let ring = Arc::new(Mutex::new(VecDeque::<f32>::with_capacity(max_out_samples)));
+            let min_out_samples = ((out_rate as usize) * (PLAYBACK_MAX_BUFFERED_SECONDS as usize))
+                .max(48_000 * (PLAYBACK_MAX_BUFFERED_SECONDS as usize));
+            let prebuffer_samples =
+                ((u64::from(out_rate) * PLAYBACK_PREBUFFER_MS) / 1_000) as usize;
+            let ring = Arc::new(SpscAudioRing::new(min_out_samples, prebuffer_samples));
             let ring_cb = Arc::clone(&ring);
-            let flush_cb = Arc::clone(&flush_flag);
             let buffered_cb = Arc::clone(&playback_buffered_samples);
             let output_failed = Arc::new(AtomicBool::new(false));
             let output_failed_cb = Arc::clone(&output_failed);
@@ -1146,9 +1311,7 @@ fn spawn_playback_thread(
             let stream_res = match out_format {
                 SampleFormat::F32 => device.build_output_stream(
                     config,
-                    move |data: &mut [f32], _| {
-                        pop_output_samples(data, out_channels, &ring_cb, &flush_cb, &buffered_cb)
-                    },
+                    move |data: &mut [f32], _| ring_cb.pop_into(data, out_channels, &buffered_cb),
                     move |_| {
                         output_failed_cb.store(true, Ordering::Relaxed);
                     },
@@ -1156,9 +1319,7 @@ fn spawn_playback_thread(
                 ),
                 SampleFormat::I16 => device.build_output_stream(
                     config,
-                    move |data: &mut [i16], _| {
-                        pop_output_samples(data, out_channels, &ring_cb, &flush_cb, &buffered_cb)
-                    },
+                    move |data: &mut [i16], _| ring_cb.pop_into(data, out_channels, &buffered_cb),
                     move |_| {
                         output_failed_cb.store(true, Ordering::Relaxed);
                     },
@@ -1166,9 +1327,7 @@ fn spawn_playback_thread(
                 ),
                 SampleFormat::I32 => device.build_output_stream(
                     config,
-                    move |data: &mut [i32], _| {
-                        pop_output_samples(data, out_channels, &ring_cb, &flush_cb, &buffered_cb)
-                    },
+                    move |data: &mut [i32], _| ring_cb.pop_into(data, out_channels, &buffered_cb),
                     move |_| {
                         output_failed_cb.store(true, Ordering::Relaxed);
                     },
@@ -1176,9 +1335,7 @@ fn spawn_playback_thread(
                 ),
                 SampleFormat::U16 => device.build_output_stream(
                     config,
-                    move |data: &mut [u16], _| {
-                        pop_output_samples(data, out_channels, &ring_cb, &flush_cb, &buffered_cb)
-                    },
+                    move |data: &mut [u16], _| ring_cb.pop_into(data, out_channels, &buffered_cb),
                     move |_| {
                         output_failed_cb.store(true, Ordering::Relaxed);
                     },
@@ -1207,6 +1364,9 @@ fn spawn_playback_thread(
             let mut resampler = MonoPcmResampler::new(initial_output_rate, out_rate);
             let mut mono_in = Vec::with_capacity(8192);
             let mut scratch = Vec::with_capacity(8192);
+            let mut unprimed_since: Option<Instant> = None;
+            let prebuffer_max_wait = Duration::from_millis(PLAYBACK_PREBUFFER_MAX_WAIT_MS);
+
             while !stop_flag.load(Ordering::Relaxed) {
                 if output_failed.load(Ordering::Relaxed) {
                     drop(stream);
@@ -1216,17 +1376,28 @@ fn spawn_playback_thread(
                     return;
                 }
                 if flush_flag.swap(false, Ordering::AcqRel) {
-                    if let Ok(mut guard) = ring.lock() {
-                        guard.clear();
-                    }
+                    // Fallback flush when downlink_tx was full on barge-in: drain stale
+                    // queued chunks and discard everything written so far.
+                    while downlink_rx.try_recv().is_ok() {}
+                    ring.request_flush_up_to_write();
+                    unprimed_since = None;
                     playback_buffered_samples.store(0, Ordering::Relaxed);
                     playback_until_mono_ms.store(0, Ordering::Relaxed);
-                    while downlink_rx.try_recv().is_ok() {}
                     emit_status(&app, &inner);
                 }
 
-                match downlink_rx.recv_timeout(Duration::from_millis(25)) {
-                    Ok((pcm_bytes, chunk_rate)) => {
+                match downlink_rx.recv_timeout(Duration::from_millis(20)) {
+                    Ok(DownlinkMsg::Flush) => {
+                        ring.request_flush_up_to_write();
+                        unprimed_since = None;
+                        playback_buffered_samples.store(0, Ordering::Relaxed);
+                        playback_until_mono_ms.store(0, Ordering::Relaxed);
+                        emit_status(&app, &inner);
+                    }
+                    Ok(DownlinkMsg::Audio {
+                        pcm_bytes,
+                        sample_rate: chunk_rate,
+                    }) => {
                         if pcm_bytes.is_empty() {
                             continue;
                         }
@@ -1238,16 +1409,10 @@ fn spawn_playback_thread(
                         pcm16_le_to_f32_into(&pcm_bytes, &mut mono_in);
                         scratch.clear();
                         resampler.push(&mono_in, &mut scratch);
-                        let new_len = {
-                            let mut guard = ring.lock().unwrap_or_else(|p| p.into_inner());
-                            for &s in &scratch {
-                                if guard.len() >= max_out_samples {
-                                    guard.pop_front();
-                                }
-                                guard.push_back(s);
-                            }
-                            guard.len()
-                        };
+                        let new_len = ring.push_slice(&scratch);
+                        if new_len > 0 && !ring.is_primed() && unprimed_since.is_none() {
+                            unprimed_since = Some(Instant::now());
+                        }
                         playback_buffered_samples.store(new_len, Ordering::Relaxed);
                         let now_mono = elapsed_mono_ms(session_start);
                         let guard_until = compute_playback_mute_until_ms(
@@ -1261,43 +1426,22 @@ fn spawn_playback_thread(
                     Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
                     Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
                 }
+
+                // Release short (< prebuffer) utterances once the max-wait deadline
+                // elapses so brief replies never stall waiting for 320 ms of audio.
+                let cur_len = ring.len();
+                if cur_len == 0 || ring.is_primed() {
+                    unprimed_since = None;
+                } else if unprimed_since
+                    .is_some_and(|started| started.elapsed() >= prebuffer_max_wait)
+                {
+                    ring.signal_force_prime();
+                }
             }
             playback_buffered_samples.store(0, Ordering::Relaxed);
             drop(stream);
         })
         .expect("spawn live voice playback thread")
-}
-
-fn pop_output_samples<T: Sample + FromSample<f32>>(
-    data: &mut [T],
-    channels: usize,
-    ring: &Arc<Mutex<VecDeque<f32>>>,
-    flush_flag: &Arc<AtomicBool>,
-    buffered_samples: &Arc<AtomicUsize>,
-) {
-    let Ok(mut guard) = ring.try_lock() else {
-        for slot in data.iter_mut() {
-            *slot = T::from_sample_(0.0f32);
-        }
-        return;
-    };
-    if flush_flag.load(Ordering::Acquire) {
-        guard.clear();
-        buffered_samples.store(0, Ordering::Relaxed);
-        for slot in data.iter_mut() {
-            *slot = T::from_sample_(0.0f32);
-        }
-        return;
-    }
-    let ch = channels.max(1);
-    for frame in data.chunks_mut(ch) {
-        let sample = guard.pop_front().unwrap_or(0.0f32);
-        let converted = T::from_sample_(sample);
-        for slot in frame.iter_mut() {
-            *slot = converted;
-        }
-    }
-    buffered_samples.store(guard.len(), Ordering::Relaxed);
 }
 
 // MARK: - Session Teardown & Startup
@@ -1763,7 +1907,8 @@ async fn start_session_locked(
     let playback_buffered_samples = Arc::new(AtomicUsize::new(0));
     let (cmd_tx, mut cmd_rx) = tokio_mpsc::unbounded_channel::<SessionCommand>();
     let (uplink_tx, mut uplink_rx) = tokio_mpsc::channel::<UplinkPacket>(64);
-    let (downlink_tx, downlink_rx) = std::sync::mpsc::sync_channel::<(Vec<u8>, u32)>(64);
+    let (downlink_tx, downlink_rx) =
+        std::sync::mpsc::sync_channel::<DownlinkMsg>(DOWNLINK_CHANNEL_CAPACITY);
 
     let capture_handle = spawn_capture_thread(
         app.clone(),
@@ -1800,6 +1945,7 @@ async fn start_session_locked(
     let voice_task = voice.clone();
     let stop_task = Arc::clone(&stop_flag);
     let flush_task = Arc::clone(&flush_flag);
+    let ptt_active_task = Arc::clone(&ptt_active);
     let buffered_task = Arc::clone(&playback_buffered_samples);
     let pb_until_task = Arc::clone(&playback_until_mono_ms);
     let token_for_scrub = token.clone();
@@ -1808,7 +1954,8 @@ async fn start_session_locked(
         let (mut ws_sink, mut ws_rx) = ws_stream.split();
         let mut session_err: Option<String> = None;
         let mut dedupe = LiveVoiceDelegateDeduplicator::new();
-        let mut draining_summary_since: Option<Instant> = None;
+        let mut draining_summary_since_mono_ms: Option<u64> = None;
+        let mut last_audio_rx_mono_ms: u64 = 0;
         let mut drain_interval = tokio::time::interval(Duration::from_millis(80));
         drain_interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
 
@@ -1821,13 +1968,23 @@ async fn start_session_locked(
 
         loop {
             tokio::select! {
-                _ = drain_interval.tick(), if draining_summary_since.is_some() => {
-                    let started_drain = draining_summary_since.unwrap();
-                    let still_playing = buffered_task.load(Ordering::Relaxed) > 0
-                        || elapsed_mono_ms(session_start) < pb_until_task.load(Ordering::Relaxed);
-                    if (!still_playing && started_drain.elapsed() >= Duration::from_millis(150))
-                        || started_drain.elapsed() >= SUMMARY_DRAIN_TIMEOUT
-                    {
+                _ = drain_interval.tick(), if draining_summary_since_mono_ms.is_some() => {
+                    let now_ms = elapsed_mono_ms(session_start);
+                    let started_ms = draining_summary_since_mono_ms.unwrap();
+                    let since_reply_done = now_ms.saturating_sub(started_ms);
+                    let since_last_audio = if last_audio_rx_mono_ms > 0 {
+                        now_ms.saturating_sub(last_audio_rx_mono_ms)
+                    } else {
+                        since_reply_done
+                    };
+                    if should_close_summary_after_drain(
+                        buffered_task.load(Ordering::Relaxed),
+                        now_ms,
+                        pb_until_task.load(Ordering::Relaxed),
+                        since_reply_done,
+                        since_last_audio,
+                        SUMMARY_DRAIN_TIMEOUT_MS,
+                    ) {
                         let _ = ws_sink.close().await;
                         break;
                     }
@@ -1887,22 +2044,24 @@ async fn start_session_locked(
                             let was_playing = buffered_task.load(Ordering::Relaxed) > 0
                                 || elapsed_mono_ms(session_start) < pb_until_task.load(Ordering::Relaxed);
                             if was_playing {
-                                flush_task.store(true, Ordering::Release);
                                 pb_until_task.store(0, Ordering::Relaxed);
+                                if downlink_tx.try_send(DownlinkMsg::Flush).is_err() {
+                                    flush_task.store(true, Ordering::Release);
+                                }
                                 if protocol == LiveVoiceProtocol::OpenaiRealtime {
                                     let _ = ws_sink
                                         .send(WsMessage::Text(encode_openai_response_cancel().into()))
                                         .await;
                                 }
                             }
-                            if protocol == LiveVoiceProtocol::GeminiLive && gemini_vad_disabled {
-                                if ws_sink
+                            if protocol == LiveVoiceProtocol::GeminiLive
+                                && gemini_vad_disabled
+                                && ws_sink
                                     .send(WsMessage::Text(encode_gemini_activity_start().into()))
                                     .await
                                     .is_err()
-                                {
-                                    break;
-                                }
+                            {
+                                break;
                             }
                         }
                         Some(UplinkPacket::AudioFrame(frame)) => {
@@ -1969,11 +2128,22 @@ async fn start_session_locked(
                                         }
                                     }
                                     LiveVoiceServerEvent::SpeechStarted => {
-                                        flush_task.store(true, Ordering::Release);
-                                        pb_until_task.store(0, Ordering::Relaxed);
+                                        if should_flush_playback_on_yield(
+                                            ptt_mode_live,
+                                            ptt_active_task.load(Ordering::Relaxed),
+                                        ) {
+                                            pb_until_task.store(0, Ordering::Relaxed);
+                                            if downlink_tx.try_send(DownlinkMsg::Flush).is_err() {
+                                                flush_task.store(true, Ordering::Release);
+                                            }
+                                        }
                                     }
                                     LiveVoiceServerEvent::AudioDelta { pcm16_le, sample_rate } => {
-                                        let _ = downlink_tx.try_send((pcm16_le, sample_rate));
+                                        last_audio_rx_mono_ms = elapsed_mono_ms(session_start);
+                                        let _ = downlink_tx.try_send(DownlinkMsg::Audio {
+                                            pcm_bytes: pcm16_le,
+                                            sample_rate,
+                                        });
                                     }
                                     LiveVoiceServerEvent::TranscriptDelta { delta } => {
                                         if !delta.is_empty() {
@@ -1991,9 +2161,16 @@ async fn start_session_locked(
                                         }
                                     }
                                     LiveVoiceServerEvent::ResponseDone { cancelled, status } => {
-                                        if cancelled {
-                                            flush_task.store(true, Ordering::Release);
+                                        if cancelled
+                                            && should_flush_playback_on_yield(
+                                                ptt_mode_live,
+                                                ptt_active_task.load(Ordering::Relaxed),
+                                            )
+                                        {
                                             pb_until_task.store(0, Ordering::Relaxed);
+                                            if downlink_tx.try_send(DownlinkMsg::Flush).is_err() {
+                                                flush_task.store(true, Ordering::Release);
+                                            }
                                         }
                                         let _ = app_task.emit_to(
                                             "main",
@@ -2025,8 +2202,11 @@ async fn start_session_locked(
                                                     .await;
                                             }
                                         }
-                                        if auto_close_after_reply && draining_summary_since.is_none() {
-                                            draining_summary_since = Some(Instant::now());
+                                        if auto_close_after_reply
+                                            && draining_summary_since_mono_ms.is_none()
+                                        {
+                                            draining_summary_since_mono_ms =
+                                                Some(elapsed_mono_ms(session_start));
                                         }
                                     }
                                     LiveVoiceServerEvent::ToolCallCancelled { ids } => {
@@ -2919,5 +3099,46 @@ mod tests {
         pcm16_le_to_f32_into(&bytes, &mut back);
         assert_eq!(back.len(), out.len());
         assert!((back[100] - 0.5).abs() < 0.01);
+    }
+
+    #[test]
+    fn spsc_audio_ring_handles_prebuffer_wraparound_force_prime_and_targeted_flush() {
+        let ring = SpscAudioRing::new(16, 4);
+        let buffered = AtomicUsize::new(0);
+        let mut out = [0.0f32; 4];
+
+        // Below prebuffer (3 < 4): outputs silence and retains samples.
+        assert_eq!(ring.push_slice(&[0.1, 0.2, 0.3]), 3);
+        ring.pop_into(&mut out, 1, &buffered);
+        assert_eq!(out, [0.0, 0.0, 0.0, 0.0]);
+        assert_eq!(buffered.load(Ordering::Relaxed), 3);
+        assert!(!ring.is_primed());
+
+        // Reaching prebuffer (4 >= 4): primes and plays all 4 samples.
+        assert_eq!(ring.push_slice(&[0.4]), 4);
+        ring.pop_into(&mut out, 1, &buffered);
+        assert_eq!(out, [0.1, 0.2, 0.3, 0.4]);
+        assert_eq!(buffered.load(Ordering::Relaxed), 0);
+        // Draining completely re-arms the pre-buffer for the next utterance.
+        assert!(!ring.is_primed());
+
+        // Short utterance (< prebuffer) plays once force_prime is signaled.
+        assert_eq!(ring.push_slice(&[0.5, 0.6]), 2);
+        ring.signal_force_prime();
+        let mut stereo = [0.0f32; 6]; // 3 stereo frames
+        ring.pop_into(&mut stereo, 2, &buffered);
+        assert_eq!(stereo, [0.5, 0.5, 0.6, 0.6, 0.0, 0.0]);
+        assert_eq!(buffered.load(Ordering::Relaxed), 0);
+
+        // Targeted flush drops stale samples written before flush while preserving
+        // fresh samples written after flush (including across ring wraparound).
+        let stale: Vec<f32> = (0..10).map(|i| -(i as f32) - 1.0).collect();
+        ring.push_slice(&stale);
+        ring.request_flush_up_to_write();
+        let fresh = [0.25, 0.5, 0.75, 1.0];
+        ring.push_slice(&fresh);
+        ring.pop_into(&mut out, 1, &buffered);
+        assert_eq!(out, fresh);
+        assert_eq!(buffered.load(Ordering::Relaxed), 0);
     }
 }
