@@ -74,7 +74,7 @@ fn message(text: &str) -> ComposerMessage {
 #[test]
 fn typed_command_names_follow_the_desktop_rule() {
     assert_eq!(
-        typed_command_name("/remove @puck:example.org"),
+        typed_command_name("/remove @alex:example.org"),
         Some("remove")
     );
     assert_eq!(typed_command_name("/kick @a:b -r spam"), Some("kick"));
@@ -375,12 +375,12 @@ fn candidate(user_id: &str, name: Option<&str>) -> MentionCandidate {
 #[test]
 fn typed_mentions_resolve_names_ids_and_localparts() {
     let members = [
-        candidate("@puck:example.org", Some("Puck")),
+        candidate("@alex:example.org", Some("Alex")),
         candidate("@sam:example.org", Some("Sam Smith")),
         candidate("@me:example.org", Some("Me")),
     ];
     let found = resolve_typed_mentions(
-        "hi @puck, ask @Sam Smith and @sam:example.org or @me",
+        "hi @alex, ask @Sam Smith and @sam:example.org or @me",
         &members,
         "@me:example.org",
     );
@@ -391,7 +391,7 @@ fn typed_mentions_resolve_names_ids_and_localparts() {
     assert_eq!(
         ids,
         [
-            ("@puck:example.org", "@puck"),
+            ("@alex:example.org", "@alex"),
             ("@sam:example.org", "@Sam Smith"),
             ("@sam:example.org", "@sam:example.org"),
         ]
@@ -684,26 +684,26 @@ fn commands_the_user_may_not_use_are_refused() {
 fn navigation_and_profile_outcomes() {
     let ops = FakeOps {
         members: vec![
-            member("@puck:x", "Puck", "join"),
+            member("@alex:x", "Alex", "join"),
             member("@me:example.org", "Me", "join"),
         ],
         dm: Some("!dm:x".into()),
         ..Default::default()
     };
     assert_eq!(
-        run(&ops, "/whois puck", false),
+        run(&ops, "/whois alex", false),
         Ok(CommandOutcome::OpenProfile {
-            user_id: "@puck:x".into()
+            user_id: "@alex:x".into()
         })
     );
     assert_eq!(
-        run(&ops, "/query @Puck", false),
+        run(&ops, "/query @Alex", false),
         Ok(CommandOutcome::Navigate {
             room_id: "!dm:x".into(),
             event_id: None
         })
     );
-    run(&ops, "/msg Puck hello there", false).unwrap();
+    run(&ops, "/msg Alex hello there", false).unwrap();
     assert!(ops.calls().contains(&"send !dm:x hello there".to_owned()));
     assert_eq!(
         run(&ops, "/jumptodate 2024-03-01", false),
@@ -726,7 +726,7 @@ fn navigation_and_profile_outcomes() {
     run(&ops, "/converttodm", false).unwrap();
     assert!(ops
         .calls()
-        .contains(&"mark_dm !room:example.org @puck:x".to_owned()));
+        .contains(&"mark_dm !room:example.org @alex:x".to_owned()));
 }
 
 #[test]
@@ -742,12 +742,12 @@ fn profile_and_power_commands_write_the_right_state() {
     );
     let ops = FakeOps {
         state,
-        members: vec![member("@puck:x", "Puck", "join")],
+        members: vec![member("@alex:x", "Alex", "join")],
         ..Default::default()
     };
     run(&ops, "/myroomnick New Name", false).unwrap();
-    run(&ops, "/deop Puck", false).unwrap();
-    run(&ops, "/op Puck 100", false).unwrap();
+    run(&ops, "/deop Alex", false).unwrap();
+    run(&ops, "/op Alex 100", false).unwrap();
     run(&ops, "/nick Global", false).unwrap();
     let calls = ops.calls();
     let content: JsonValue = serde_json::from_str(
@@ -762,7 +762,7 @@ fn profile_and_power_commands_write_the_right_state() {
     );
     assert_eq!(
         &calls[1..],
-        ["power @puck:x 5", "power @puck:x 100", "nick Global"]
+        ["power @alex:x 5", "power @alex:x 100", "nick Global"]
     );
     let empty = FakeOps::default();
     assert_eq!(

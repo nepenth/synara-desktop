@@ -506,7 +506,7 @@ enum SettingsInventory {
         ]),
         SettingsInventoryPage(page: .support, placement: .subpage(of: .about), sections: [
             Section(title: "Support", rows: [
-                Row(title: "synara-support@whyland.com", identifier: "SupportExternalLink",
+                Row(title: "support@whylandcreative.com", identifier: "SupportExternalLink",
                     stores: "opens Mail"),
             ]),
             Section(title: "Diagnostics", rows: [

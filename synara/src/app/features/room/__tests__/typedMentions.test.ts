@@ -18,15 +18,15 @@ const mention = (start: number, end: number, userId: string, text: string): Type
 });
 
 test('typed @Name becomes a pill in the HTML and m.mentions', () => {
-  const content = [paragraph({ text: 'hi @Puck, lunch?' })];
+  const content = [paragraph({ text: 'hi @Alex, lunch?' })];
   const source = typedMentionSource(content);
-  assert.equal(source, 'hi @Puck, lunch?');
-  const resolved = applyTypedMentions(content, [mention(3, 8, '@puck:example.org', '@Puck')]);
+  assert.equal(source, 'hi @Alex, lunch?');
+  const resolved = applyTypedMentions(content, [mention(3, 8, '@alex:example.org', '@Alex')]);
   assert.equal(
     toMatrixCustomHTML(resolved, { allowTextFormatting: true }),
-    'hi <a href="https://matrix.to/#/@puck:example.org">@Puck</a>, lunch?<br/>'
+    'hi <a href="https://matrix.to/#/@alex:example.org">@Alex</a>, lunch?<br/>'
   );
-  assert.deepEqual([...getContentMentions(resolved).users], ['@puck:example.org']);
+  assert.deepEqual([...getContentMentions(resolved).users], ['@alex:example.org']);
   // The composer content itself is not changed.
   assert.equal(getContentMentions(content).users.size, 0);
 });

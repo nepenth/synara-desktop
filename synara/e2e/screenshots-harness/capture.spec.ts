@@ -11,7 +11,7 @@ const OUT_DIR = process.env.SYNARA_SCREENSHOTS_DIR
 
 const HARNESS = '/e2e/screenshots-harness/index.html';
 const DESIGN_ROOM = '!design-studio:matrix.example';
-const AGENT_OPS_ROOM = '!agent-ops:matrix.example';
+const AGENT_OPS_ROOM = '!ops-room:matrix.example';
 
 // Fixed wall clock (Dec 9, 2026 2:20 PM EST) so message timestamps and approval
 // countdowns are deterministic across regenerations.

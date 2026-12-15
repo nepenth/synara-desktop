@@ -248,14 +248,14 @@ final class TimelinePolishTests: XCTestCase {
         XCTAssertEqual(label("@mallory:evil.example", ""), "@mallory:evil.example")
         XCTAssertEqual(label("@blank:example.org", "Someone", names), "@blank:example.org")
         // The short form only when the sender wrote exactly that.
-        XCTAssertEqual(label("@puck:example.org", "Puck"), "puck")
-        XCTAssertEqual(label("@puck:example.org", " @puck "), "puck")
-        XCTAssertEqual(label("@puck:example.org", "puck:other.example"), "@puck:example.org")
+        XCTAssertEqual(label("@alex:example.org", "Alex"), "alex")
+        XCTAssertEqual(label("@alex:example.org", " @alex "), "alex")
+        XCTAssertEqual(label("@alex:example.org", "alex:other.example"), "@alex:example.org")
         XCTAssertEqual(
             TimelineMentionPolicy.pillLabel(label("@mallory:evil.example", "@admin:yourserver")),
             "\u{200A}@mallory:evil.example\u{200A}"
         )
-        XCTAssertEqual(TimelineMentionPolicy.pillLabel(label("@puck:example.org", "Puck")), "\u{200A}@puck\u{200A}")
+        XCTAssertEqual(TimelineMentionPolicy.pillLabel(label("@alex:example.org", "Alex")), "\u{200A}@alex\u{200A}")
     }
 
     func testMentionNamesForARowAreOnlyTheUsersItsBodyLinks() {

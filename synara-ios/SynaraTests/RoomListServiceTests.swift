@@ -1003,7 +1003,7 @@ final class RoomListServiceTests: XCTestCase {
                 row("!quiet:example.org", isLowPriority: true),
                 row("!dm:example.org", isDirect: true),
                 row("!room:example.org"),
-                row("!agent-ops:example.org", isAgentRoom: true),
+                row("!ops-room:example.org", isAgentRoom: true),
             ],
             invites: [],
             spaceParents: []
@@ -1014,7 +1014,7 @@ final class RoomListServiceTests: XCTestCase {
         XCTAssertEqual(byID["!room:example.org"]?.kind, .room)
         XCTAssertEqual(byID["!quiet:example.org"]?.isLowPriority, true)
         XCTAssertEqual(byID["!room:example.org"]?.isLowPriority, false)
-        XCTAssertEqual(byID["!agent-ops:example.org"]?.isAgentRoom, true)
+        XCTAssertEqual(byID["!ops-room:example.org"]?.isAgentRoom, true)
         XCTAssertEqual(byID["!room:example.org"]?.isAgentRoom, false)
         XCTAssertEqual(
             RoomListScopeFilter.filteredRooms(
@@ -1023,7 +1023,7 @@ final class RoomListServiceTests: XCTestCase {
                 selectedSpaceID: nil,
                 searchQuery: ""
             ).map(\.id),
-            ["!agent-ops:example.org"],
+            ["!ops-room:example.org"],
             "the Agents filter lists Core's agent rooms"
         )
     }

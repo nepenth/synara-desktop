@@ -15,7 +15,7 @@ const SCHEME_OR_WWW = /^(?:[a-z][a-z0-9+.-]*:|www\.)/i;
 
 /**
  * Text that ends in a Matrix ID's sigil and localpart with its colon:
- * `@puck:`, `#general:`, `!room:`, `$event:`, `+group:`. What follows is the
+ * `@alex:`, `#general:`, `!room:`, `$event:`, `+group:`. What follows is the
  * ID's server name, not a web address.
  */
 const MATRIX_ID_LOCALPART_BEFORE = /(?:^|[^\p{L}\p{N}])[@#!+$][^\s:]+:$/u;
@@ -37,7 +37,7 @@ export type MessageLink = {
  */
 const isIntendedLink = (text: string, start: number, value: string, type: string): boolean => {
   if (type !== 'url') return true;
-  // The server name of a Matrix ID (`@puck:example.org`) is not a link. A
+  // The server name of a Matrix ID (`@alex:example.org`) is not a link. A
   // formatted mention's plain body spells the user ID out, and its server
   // name was linked and given a preview card.
   if (

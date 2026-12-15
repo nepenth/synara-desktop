@@ -417,7 +417,7 @@ enum SynaraPlainTextLinks {
     static let fileLikeBareTLDs: Set<String> = ["md", "py", "rs", "sh", "zip", "mov"]
 
     /// Whether the text before `location` ends in a Matrix ID's sigil and
-    /// localpart with its colon: `@puck:`, `#general:`, `!room:`, `$event:`,
+    /// localpart with its colon: `@alex:`, `#general:`, `!room:`, `$event:`,
     /// `+group:`. What follows is the ID's server name. A formatted mention's
     /// plain body spells the user ID out, and its server name was linked and
     /// given a preview card.
@@ -438,7 +438,7 @@ enum SynaraPlainTextLinks {
     /// longer word, path or file name (`/Users/me/README_SUBMISSION.md` once
     /// linked `SUBMISSION.md`), and not a bare file name with a file-like ending.
     static func isIntendedLink(_ written: String, in text: NSString, at location: Int) -> Bool {
-        // The server name of a Matrix ID (`@puck:example.org`) is not a link.
+        // The server name of a Matrix ID (`@alex:example.org`) is not a link.
         if written.contains("://") == false, followsMatrixIdentifierLocalpart(in: text, at: location) {
             return false
         }

@@ -108,7 +108,7 @@ final class PushServiceTests: XCTestCase {
     func testNotificationsInboxLabelsApprovalPromptsAsApproval() {
         func room(approval: Bool, highlight: Bool, membership: RoomSummary.Membership = .joined) -> RoomSummary {
             RoomSummary(
-                id: "!agent-ops:example.org",
+                id: "!ops-room:example.org",
                 name: "Agent Ops",
                 lastMessagePreview: "Dangerous command requires approval",
                 lastMessageIsAgentApproval: approval,
