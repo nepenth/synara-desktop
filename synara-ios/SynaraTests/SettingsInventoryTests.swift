@@ -76,7 +76,7 @@ final class SettingsInventoryTests: XCTestCase {
             "messages: Drafts [SyncDraftsToggle]",
             "mediaLinks: GIFs [RichLinkGifSearchToggle, RichLinkInlineGifToggle]"
                 + " | Links [RichLinkLinkPreviewsPicker, RichLinkXPostsToggle, RichLinkFacebookVideosToggle, RichLinkShortenLinksToggle]",
-            "voice: Live voice [LiveVoiceEndpointURLField, LiveVoiceBearerTokenField, LiveVoiceSaveTokenButton, LiveVoiceClearTokenButton, LiveVoicePresetPicker, LiveVoicePushToTalkToggle, LiveVoiceAutoSpeakToggle]",
+            "voice: Live voice [LiveVoiceProtocolPicker, LiveVoiceEndpointURLField, LiveVoiceModelField, LiveVoiceBearerTokenField, LiveVoiceSaveTokenButton, LiveVoiceClearTokenButton, LiveVoiceProbeButton, LiveVoiceVoiceIDField, LiveVoicePushToTalkToggle, LiveVoiceAutoSpeakToggle]",
             "privacy: Activity [AppearanceHideActivityToggle]"
                 + " | Blocked users [SettingsBlockedUser-, SettingsIgnoreUserField, SettingsBlockUserButton]",
             "security: Verification [SecurityDeviceVerificationRow, SecurityCrossSigningRow,"
@@ -132,8 +132,10 @@ final class SettingsInventoryTests: XCTestCase {
             "RichLinkShortenLinksToggle": "synara.settings.shortenLinks",
             "AppearanceHideActivityToggle": "synara.settings.hideActivity",
             "SecurityExcludeUnverifiedDevicesToggle": "synara.settings.excludeUnverifiedDevices",
+            "LiveVoiceProtocolPicker": "synara.settings.liveVoiceProtocol",
             "LiveVoiceEndpointURLField": "synara.settings.liveVoiceEndpointURL",
-            "LiveVoicePresetPicker": "synara.settings.liveVoicePreset",
+            "LiveVoiceModelField": "synara.settings.liveVoiceModel",
+            "LiveVoiceVoiceIDField": "synara.settings.liveVoicePreset",
             "LiveVoicePushToTalkToggle": "synara.settings.liveVoicePushToTalk",
             "LiveVoiceAutoSpeakToggle": "synara.settings.liveVoiceAutoSpeakAgentReplies",
         ])
@@ -200,7 +202,9 @@ final class SettingsInventoryTests: XCTestCase {
             SynaraShortLinks.settingKey: "SynaraShortLinks.settingKey",
             SynaraSharedConstants.hideActivityKey: "SynaraSharedConstants.hideActivityKey",
             EncryptionPolicySettings.excludeUnverifiedDevicesKey: "EncryptionPolicySettings.excludeUnverifiedDevicesKey",
+            LiveVoiceSettings.protocolKey: "LiveVoiceSettings.protocolKey",
             LiveVoiceSettings.endpointURLKey: "LiveVoiceSettings.endpointURLKey",
+            LiveVoiceSettings.modelKey: "LiveVoiceSettings.modelKey",
             LiveVoiceSettings.voicePresetKey: "LiveVoiceSettings.voicePresetKey",
             LiveVoiceSettings.pushToTalkKey: "LiveVoiceSettings.pushToTalkKey",
             LiveVoiceSettings.autoSpeakAgentRepliesKey: "LiveVoiceSettings.autoSpeakAgentRepliesKey",

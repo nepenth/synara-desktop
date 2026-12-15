@@ -19,30 +19,65 @@ export const EVENT_LIVE_VOICE_SETTINGS_UPDATED = 'matrix-live-voice-settings-upd
 
 /** Matrix global account-data type for non-secret Live Voice settings sync. */
 export const LIVE_VOICE_ACCOUNT_DATA_TYPE = 'in.synara.live_voice';
-export const LIVE_VOICE_SYNCED_SETTINGS_VERSION = 1;
+export const LIVE_VOICE_SYNCED_SETTINGS_VERSION = 2;
 
-/** Exact five packaged reference voices supported by AmphionLive. */
-export const AMPHION_VOICE_PRESETS = ['serena', 'vivian', 'sohee', 'ono_anna', 'ryan'] as const;
-export type AmphionVoicePreset = (typeof AMPHION_VOICE_PRESETS)[number];
-export const DEFAULT_LIVE_VOICE_PRESET: AmphionVoicePreset = 'serena';
+export type LiveVoiceProtocol = 'openai_realtime' | 'gemini_live';
+export const DEFAULT_LIVE_VOICE_PROTOCOL: LiveVoiceProtocol = 'openai_realtime';
+
+export const GEMINI_LIVE_DEFAULT_ENDPOINT =
+  'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
 
 export type LiveVoiceMode = 'delegation' | 'qa';
 
+export type LiveVoiceOption = {
+  id: string;
+  label: string;
+  description?: string | null;
+};
+
+export type LiveVoiceCapabilities = {
+  dialect?: 'ga' | 'xai' | 'beta' | null;
+  model?: string | null;
+  defaultVoice?: string | null;
+  voices: LiveVoiceOption[];
+  inputSampleRate?: number | null;
+  outputSampleRate?: number | null;
+};
+
 export type LiveVoiceSyncedSettings = {
   version: number;
+  protocol: LiveVoiceProtocol;
   endpointUrl: string;
-  voice: AmphionVoicePreset;
+  model: string;
+  /** Empty string means "Server default". */
+  voice: string;
   pttMode: boolean;
   autoSpeakAgentReplies: boolean;
 };
 
 export type DesktopLiveVoiceConfigureInput = {
+  protocol: LiveVoiceProtocol;
   endpointUrl: string;
+  model?: string;
   bearerToken?: string;
   clearToken?: boolean;
-  voice?: AmphionVoicePreset;
+  voice?: string;
   pttMode: boolean;
   autoSpeakAgentReplies: boolean;
+};
+
+export type DesktopLiveVoiceProbeInput = {
+  protocol?: LiveVoiceProtocol;
+  endpointUrl?: string;
+  model?: string;
+  bearerToken?: string;
+};
+
+export type DesktopLiveVoiceProbeResult = {
+  ok: boolean;
+  protocol: LiveVoiceProtocol;
+  capabilities: LiveVoiceCapabilities;
+  message: string;
 };
 
 export type LiveVoiceTokenSyncState = 'none' | 'local_only' | 'synced';
@@ -51,7 +86,9 @@ export type DesktopLiveVoiceStatus = {
   configured: boolean;
   hasToken: boolean;
   tokenSyncState: LiveVoiceTokenSyncState;
+  protocol: LiveVoiceProtocol;
   endpointUrl: string;
+  model: string;
   voice: string;
   mode: LiveVoiceMode;
   pttMode: boolean;
@@ -63,6 +100,7 @@ export type DesktopLiveVoiceStatus = {
   activeRoomId: string | null;
   activeMode: LiveVoiceMode | null;
   lastError: string | null;
+  discoveredCapabilities?: LiveVoiceCapabilities | null;
 };
 
 export type LiveVoiceLevelEvent = {
@@ -86,14 +124,29 @@ export type LiveVoiceTranscriptEvent = {
   finalText?: string | null;
 };
 
-export function normalizeVoicePreset(raw: unknown): AmphionVoicePreset {
+export function normalizeLiveVoiceProtocol(raw: unknown): LiveVoiceProtocol {
   if (typeof raw === 'string') {
-    const lower = raw.trim().toLowerCase();
-    if ((AMPHION_VOICE_PRESETS as readonly string[]).includes(lower)) {
-      return lower as AmphionVoicePreset;
+    const lower = raw.trim().toLowerCase().replace(/-/g, '_');
+    if (lower === 'gemini_live' || lower === 'gemini' || lower === 'google_live') {
+      return 'gemini_live';
     }
   }
-  return DEFAULT_LIVE_VOICE_PRESET;
+  return 'openai_realtime';
+}
+
+export function normalizeVoiceId(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 64) return '';
+  return /^[A-Za-z0-9._:-]+$/.test(trimmed) ? trimmed : '';
+}
+
+export function normalizeVoiceModel(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 128) return '';
+  if (/^(?:sk-|pk-|AIza|gh[pousr]_|syt_|syd_|syn_|AKIA|eyJ)/i.test(trimmed)) return '';
+  return /^[A-Za-z0-9._:/-]+$/.test(trimmed) ? trimmed : '';
 }
 
 export function isValidLiveVoiceEndpointUrl(raw: string): boolean {
@@ -105,16 +158,19 @@ export function isValidLiveVoiceEndpointUrl(raw: string): boolean {
     const forbidden = new Set([
       'token',
       'access_token',
+      'refresh_token',
+      'id_token',
       'auth',
       'authorization',
       'bearer',
       'api_key',
       'apikey',
       'key',
+      'password',
       'secret',
     ]);
     for (const [k] of parsed.searchParams.entries()) {
-      if (forbidden.has(k.trim().toLowerCase())) return false;
+      if (forbidden.has(k.trim().toLowerCase().replace(/-/g, '_'))) return false;
     }
     if (parsed.protocol === 'wss:') return Boolean(parsed.hostname);
     if (parsed.protocol === 'ws:') {
@@ -130,6 +186,7 @@ export function isValidLiveVoiceEndpointUrl(raw: string): boolean {
 export function parseSyncedLiveVoiceSettings(
   raw: AccountDataObject | null | undefined
 ): LiveVoiceSyncedSettings {
+  const protocol = normalizeLiveVoiceProtocol(raw?.protocol);
   const endpointRaw =
     typeof raw?.endpoint_url === 'string'
       ? raw.endpoint_url.trim()
@@ -137,7 +194,8 @@ export function parseSyncedLiveVoiceSettings(
         ? raw.endpointUrl.trim()
         : '';
   const endpointUrl = isValidLiveVoiceEndpointUrl(endpointRaw) ? endpointRaw : '';
-  const voice = normalizeVoicePreset(raw?.voice);
+  const model = normalizeVoiceModel(raw?.model);
+  const voice = normalizeVoiceId(raw?.voice);
   const pttMode =
     typeof raw?.ptt_mode === 'boolean'
       ? raw.ptt_mode
@@ -152,7 +210,9 @@ export function parseSyncedLiveVoiceSettings(
         : false;
   return {
     version: LIVE_VOICE_SYNCED_SETTINGS_VERSION,
+    protocol,
     endpointUrl,
+    model,
     voice,
     pttMode,
     autoSpeakAgentReplies,
@@ -165,8 +225,10 @@ export function serializeSyncedLiveVoiceSettings(
   const endpointUrl = settings.endpointUrl.trim();
   return {
     version: LIVE_VOICE_SYNCED_SETTINGS_VERSION,
+    protocol: normalizeLiveVoiceProtocol(settings.protocol),
     endpoint_url: isValidLiveVoiceEndpointUrl(endpointUrl) ? endpointUrl : '',
-    voice: normalizeVoicePreset(settings.voice),
+    model: normalizeVoiceModel(settings.model),
+    voice: normalizeVoiceId(settings.voice),
     ptt_mode: Boolean(settings.pttMode),
     auto_speak_agent_replies: Boolean(settings.autoSpeakAgentReplies),
   };
@@ -268,12 +330,7 @@ export function isBlockedDelegationCommand(text: string): boolean {
 }
 
 /**
- * Convert an AmphionLive `delegate` event into a safe Matrix message body for Hermes.
- *
- * - `cancel` always emits the fixed `/stop` command with zero model-controlled suffix.
- * - `interrupt` emits `/steer <text>` only after verifying `<text>` is not a slash/bang command.
- * - `task` emits verbatim `<text>` only after verifying `<text>` is not a slash/bang command.
- * Returns `null` if blocked or empty.
+ * Convert a voice `delegate` tool event into a safe Matrix message body.
  */
 export function formatDelegationMatrixMessage(event: LiveVoiceDelegateEvent): string | null {
   if (event.kind === 'cancel') {
@@ -308,10 +365,21 @@ export async function configureLiveVoice(
   return res.available ? (res.value ?? null) : null;
 }
 
+export async function probeLiveVoiceCapabilities(
+  input: DesktopLiveVoiceProbeInput = {}
+): Promise<DesktopLiveVoiceProbeResult | null> {
+  if (!isSynaraDesktop()) return null;
+  const res = await invokeDesktopWithAvailability<DesktopLiveVoiceProbeResult>(
+    'desktop_live_voice_probe',
+    { input }
+  );
+  return res.available ? (res.value ?? null) : null;
+}
+
 export async function startLiveVoice(input: {
   roomId: string;
   mode?: LiveVoiceMode;
-  voice?: AmphionVoicePreset;
+  voice?: string;
 }): Promise<DesktopLiveVoiceStatus | null> {
   if (!isSynaraDesktop()) return null;
   const res = await invokeDesktopWithAvailability<DesktopLiveVoiceStatus>(

@@ -1006,23 +1006,66 @@ private struct PrivacySettingsView: View {
     }
 }
 
-/// Dedicated Settings → Voice page for AmphionLive (`/ws/amphionlive`).
+/// Dedicated Settings → Voice page for OpenAI Realtime & Gemini Live.
 private struct VoiceSettingsView: View {
     @Environment(\.appEnvironment) private var environment
     @ObservedObject private var liveVoice = LiveVoiceService.shared
+    @State private var liveVoiceProtocol: LiveVoiceProtocol = .openaiRealtime
     @State private var liveVoiceEndpointDraft = ""
+    @State private var liveVoiceModelDraft = ""
     @State private var liveVoiceTokenDraft = ""
     @State private var liveVoiceTokenNotice: String?
-    @State private var liveVoicePreset: LiveVoicePreset = .default
+    @State private var liveVoiceIDDraft = ""
     @State private var liveVoicePushToTalk = true
     @State private var liveVoiceAutoSpeakAgentReplies = false
+    @State private var liveVoiceProbing = false
+    @State private var liveVoiceProbeNotice: String?
+    @State private var liveVoiceProbeGeneration = 0
     @State private var isHydratingLiveVoice = false
+
+    private var currentLiveVoiceOrigin: String? {
+        let trimmed = liveVoiceEndpointDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.isEmpty == false else { return nil }
+        let validation = LiveVoiceSettings.validateEndpointURL(trimmed)
+        guard validation.valid, validation.normalizedUrl.isEmpty == false else { return nil }
+        return SynaraCore.liveVoiceEndpointOriginKey(
+            protocol: liveVoiceProtocol,
+            endpointUrl: validation.normalizedUrl
+        )
+    }
 
     private var liveVoiceValidationError: String? {
         let trimmed = liveVoiceEndpointDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.isEmpty == false else { return nil }
         let validation = LiveVoiceSettings.validateEndpointURL(trimmed)
         return validation.valid ? nil : validation.errorMessage
+    }
+
+    private var endpointPlaceholder: String {
+        switch liveVoiceProtocol {
+        case .openaiRealtime:
+            return "wss://api.openai.com/v1/realtime"
+        case .geminiLive:
+            return LiveVoiceSettings.defaultEndpoint(for: .geminiLive)
+        }
+    }
+
+    private var modelPlaceholder: String {
+        switch liveVoiceProtocol {
+        case .openaiRealtime:
+            return String(localized: "Model (optional, e.g. gpt-realtime)")
+        case .geminiLive:
+            return String(localized: "Model (e.g. gemini-2.5-flash-native-audio-preview)")
+        }
+    }
+
+    private var voiceIDPlaceholder: String {
+        switch liveVoiceProtocol {
+        case .openaiRealtime:
+            return String(localized: "Voice ID (blank = server default, e.g. alloy, marin)")
+        case .geminiLive:
+            return String(localized: "Voice ID (blank = server default, e.g. Puck, Kore)")
+        }
     }
 
     private var tokenSyncBadgeText: String {
@@ -1048,18 +1091,56 @@ private struct VoiceSettingsView: View {
     var body: some View {
         Form {
             Section {
-                TextField("wss://voice.example.com/ws/amphionlive", text: $liveVoiceEndpointDraft)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Protocol")
+                        .font(SynaraTypography.supporting)
+                    Picker("Protocol", selection: $liveVoiceProtocol) {
+                        Text("OpenAI Realtime").tag(LiveVoiceProtocol.openaiRealtime)
+                        Text("Gemini Live").tag(LiveVoiceProtocol.geminiLive)
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("LiveVoiceProtocolPicker")
+                    .onChange(of: liveVoiceProtocol) { next in
+                        guard isHydratingLiveVoice == false else { return }
+                        liveVoiceProbeGeneration &+= 1
+                        liveVoiceProbing = false
+                        environment.settings.setString(next.storageValue, for: LiveVoiceSettings.protocolKey)
+                        liveVoiceIDDraft = ""
+                        environment.settings.setString(nil, for: LiveVoiceSettings.voicePresetKey)
+                        liveVoice.clearDiscoveredCapabilities()
+                        liveVoiceProbeNotice = nil
+                        let defaultGemini = LiveVoiceSettings.defaultEndpoint(for: .geminiLive)
+                        let trimmed = liveVoiceEndpointDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if next == .geminiLive && trimmed.isEmpty {
+                            liveVoiceEndpointDraft = defaultGemini
+                            environment.settings.setString(defaultGemini, for: LiveVoiceSettings.endpointURLKey)
+                        } else if next == .openaiRealtime && trimmed == defaultGemini {
+                            liveVoiceEndpointDraft = ""
+                            environment.settings.setString(nil, for: LiveVoiceSettings.endpointURLKey)
+                        }
+                        liveVoice.refreshTokenPresence(forOrigin: currentLiveVoiceOrigin)
+                        syncLiveVoicePreferencesIfValid()
+                    }
+                }
+                .padding(.vertical, 2)
+
+                TextField(endpointPlaceholder, text: $liveVoiceEndpointDraft)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.URL)
                     .accessibilityIdentifier("LiveVoiceEndpointURLField")
                     .onChange(of: liveVoiceEndpointDraft) { value in
                         guard isHydratingLiveVoice == false else { return }
+                        liveVoiceProbeGeneration &+= 1
+                        liveVoiceProbing = false
                         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
                         environment.settings.setString(
                             trimmed.isEmpty ? nil : trimmed,
                             for: LiveVoiceSettings.endpointURLKey
                         )
+                        liveVoice.clearDiscoveredCapabilities()
+                        liveVoiceProbeNotice = nil
+                        liveVoice.refreshTokenPresence(forOrigin: currentLiveVoiceOrigin)
                         syncLiveVoicePreferencesIfValid()
                     }
 
@@ -1069,9 +1150,23 @@ private struct VoiceSettingsView: View {
                         .foregroundStyle(SynaraColor.criticalText)
                 }
 
+                TextField(modelPlaceholder, text: $liveVoiceModelDraft)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .accessibilityIdentifier("LiveVoiceModelField")
+                    .onChange(of: liveVoiceModelDraft) { value in
+                        guard isHydratingLiveVoice == false else { return }
+                        let normalized = SynaraCore.liveVoiceNormalizeModel(raw: value)
+                        environment.settings.setString(
+                            normalized.isEmpty ? nil : normalized,
+                            for: LiveVoiceSettings.modelKey
+                        )
+                        syncLiveVoicePreferencesIfValid()
+                    }
+
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text("Access token")
+                        Text("Access token / API key")
                             .font(SynaraTypography.supporting.weight(.medium))
                         Spacer()
                         HStack(spacing: 5) {
@@ -1090,8 +1185,8 @@ private struct VoiceSettingsView: View {
 
                     SecureField(
                         liveVoice.hasStoredToken
-                            ? String(localized: "Enter new token to replace stored token")
-                            : String(localized: "Paste bearer token"),
+                            ? String(localized: "Enter new key or token to replace stored secret")
+                            : String(localized: "Paste API key or bearer token"),
                         text: $liveVoiceTokenDraft
                     )
                     .textInputAutocapitalization(.never)
@@ -1125,16 +1220,58 @@ private struct VoiceSettingsView: View {
                         .foregroundStyle(SynaraColor.secondaryText)
                 }
 
-                Picker("Voice preset", selection: $liveVoicePreset) {
-                    ForEach(LiveVoicePreset.allCases) { preset in
-                        Text(preset.displayTitle).tag(preset)
+                Button {
+                    probeLiveVoiceEndpoint()
+                } label: {
+                    HStack {
+                        Text(liveVoiceProbing ? String(localized: "Checking endpoint…") : String(localized: "Test & refresh voices"))
+                        Spacer()
+                        if liveVoiceProbing {
+                            ProgressView()
+                                .controlSize(.small)
+                        }
                     }
                 }
-                .accessibilityIdentifier("LiveVoicePresetPicker")
-                .onChange(of: liveVoicePreset) { value in
-                    guard isHydratingLiveVoice == false else { return }
-                    environment.settings.setString(value.rawValue, for: LiveVoiceSettings.voicePresetKey)
-                    syncLiveVoicePreferencesIfValid()
+                .disabled(liveVoiceProbing || liveVoiceEndpointDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || liveVoiceValidationError != nil)
+                .accessibilityIdentifier("LiveVoiceProbeButton")
+
+                if let voices = liveVoice.discoveredCapabilities?.voices, voices.isEmpty == false {
+                    Picker("Voice", selection: $liveVoiceIDDraft) {
+                        Text("Server default").tag("")
+                        ForEach(voices, id: \.id) { option in
+                            Text(option.label).tag(option.id)
+                        }
+                    }
+                    .accessibilityIdentifier("LiveVoiceDiscoveredPicker")
+                    .onChange(of: liveVoiceIDDraft) { value in
+                        guard isHydratingLiveVoice == false else { return }
+                        let normalized = SynaraCore.liveVoiceNormalizeVoiceId(raw: value)
+                        environment.settings.setString(
+                            normalized.isEmpty ? nil : normalized,
+                            for: LiveVoiceSettings.voicePresetKey
+                        )
+                        syncLiveVoicePreferencesIfValid()
+                    }
+                }
+
+                TextField(voiceIDPlaceholder, text: $liveVoiceIDDraft)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .accessibilityIdentifier("LiveVoiceVoiceIDField")
+                    .onChange(of: liveVoiceIDDraft) { value in
+                        guard isHydratingLiveVoice == false else { return }
+                        let normalized = SynaraCore.liveVoiceNormalizeVoiceId(raw: value)
+                        environment.settings.setString(
+                            normalized.isEmpty ? nil : normalized,
+                            for: LiveVoiceSettings.voicePresetKey
+                        )
+                        syncLiveVoicePreferencesIfValid()
+                    }
+
+                if let liveVoiceProbeNotice {
+                    Text(liveVoiceProbeNotice)
+                        .font(SynaraTypography.messageMeta)
+                        .foregroundStyle(SynaraColor.secondaryText)
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
@@ -1179,7 +1316,7 @@ private struct VoiceSettingsView: View {
             } header: {
                 Text("Live voice")
             } footer: {
-                Text("Requires trusted wss:// (or loopback ws://). Leave blank to hide Live Voice controls across rooms. Endpoint settings sync via Matrix account data; access tokens are encrypted via Matrix Secret Storage (Recovery) with local Keychain fallback.")
+                Text("Connect any OpenAI Realtime or Gemini Live endpoint over trusted wss:// (or loopback ws://). Leave blank to hide Live Voice controls across rooms. Endpoint preferences sync via Matrix account data; API keys and tokens are encrypted via Matrix Secret Storage (Recovery) with local Keychain fallback.")
             }
         }
         .navigationTitle(SettingsPage.voice.title)
@@ -1187,25 +1324,29 @@ private struct VoiceSettingsView: View {
         .accessibilityIdentifier(SettingsPage.voice.screenIdentifier)
         .task {
             isHydratingLiveVoice = true
+            liveVoiceProtocol = LiveVoiceSettings.voiceProtocol(in: environment.settings)
             liveVoiceEndpointDraft = LiveVoiceSettings.endpointURLString(in: environment.settings)
-            liveVoicePreset = LiveVoiceSettings.voicePreset(in: environment.settings)
+            liveVoiceModelDraft = LiveVoiceSettings.modelString(in: environment.settings)
+            liveVoiceIDDraft = LiveVoiceSettings.voiceID(in: environment.settings)
             liveVoicePushToTalk = LiveVoiceSettings.isPushToTalk(in: environment.settings)
             liveVoiceAutoSpeakAgentReplies = LiveVoiceSettings.autoSpeakAgentReplies(in: environment.settings)
-            liveVoice.refreshTokenPresence()
+            liveVoice.refreshTokenPresence(forOrigin: currentLiveVoiceOrigin)
             isHydratingLiveVoice = false
 
             if let synced = await environment.matrix.liveVoiceSettingsSnapshot() {
                 await MainActor.run {
                     isHydratingLiveVoice = true
                     LiveVoiceSettings.applySyncedSettings(synced, to: environment.settings)
+                    liveVoiceProtocol = synced.protocol
                     liveVoiceEndpointDraft = synced.endpointUrl
-                    liveVoicePreset = LiveVoicePreset.normalized(synced.voice)
+                    liveVoiceModelDraft = synced.model
+                    liveVoiceIDDraft = synced.voice
                     liveVoicePushToTalk = synced.pttMode
                     liveVoiceAutoSpeakAgentReplies = synced.autoSpeakAgentReplies
                     isHydratingLiveVoice = false
                 }
             }
-            await liveVoice.syncBearerToken(using: environment.matrix)
+            await liveVoice.syncBearerToken(using: environment.matrix, boundOrigin: currentLiveVoiceOrigin)
         }
     }
 
@@ -1218,16 +1359,57 @@ private struct VoiceSettingsView: View {
         }
     }
 
+    private func probeLiveVoiceEndpoint() {
+        let trimmedURL = liveVoiceEndpointDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmedURL.isEmpty == false else { return }
+        let proto = liveVoiceProtocol
+        let model = liveVoiceModelDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let draftToken = liveVoiceTokenDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        liveVoiceProbeGeneration &+= 1
+        let generation = liveVoiceProbeGeneration
+        liveVoiceProbing = true
+        liveVoiceProbeNotice = nil
+        Task {
+            defer {
+                if liveVoiceProbeGeneration == generation {
+                    liveVoiceProbing = false
+                }
+            }
+            do {
+                let result = try await liveVoice.probeCapabilities(
+                    voiceProtocol: proto,
+                    endpointURL: trimmedURL,
+                    model: model,
+                    tokenOverride: draftToken.isEmpty ? nil : draftToken
+                )
+                guard liveVoiceProbeGeneration == generation else { return }
+                liveVoiceProbeNotice = result.message
+            } catch {
+                guard liveVoiceProbeGeneration == generation else { return }
+                liveVoiceProbeNotice = error.localizedDescription
+            }
+        }
+    }
+
     private func saveLiveVoiceToken() {
         let trimmed = liveVoiceTokenDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.isEmpty == false else { return }
+        let boundOrigin = currentLiveVoiceOrigin
         Task {
             do {
-                let syncState = try await liveVoice.saveBearerToken(trimmed, matrix: environment.matrix)
+                let syncState = try await liveVoice.saveBearerToken(
+                    trimmed,
+                    boundOrigin: boundOrigin,
+                    matrix: environment.matrix
+                )
                 liveVoiceTokenDraft = ""
                 liveVoiceTokenNotice = syncState == .synced
                     ? String(localized: "Token encrypted & synced across your verified devices.")
                     : String(localized: "Token saved to Keychain on this device.")
+                if liveVoiceEndpointDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false,
+                   liveVoiceValidationError == nil {
+                    probeLiveVoiceEndpoint()
+                }
             } catch {
                 liveVoiceTokenNotice = error.localizedDescription
             }

@@ -8,17 +8,14 @@ import SynaraCore
 // MARK: - Constants
 
 private enum LiveVoiceClock {
-    static let inputSampleRate: Double = 16_000
-    static let outputSampleRate: Double = 48_000
     static let frameMilliseconds = 80
-    static let frameSamples = 1_280
-    static let frameBytes = 2_560
-    static let maxDownlinkSamples = 96_000 // 2.0 s @ 48 kHz
+    static let maxDownlinkSeconds: Double = 2.0
     static let playbackTailSeconds: TimeInterval = 0.25
-    static let scheduleAheadSamples = 4_800
-    static let readyTimeoutNanoseconds: UInt64 = 8_000_000_000
+    static let scheduleAheadSeconds: Double = 0.12
+    static let readyTimeoutNanoseconds: UInt64 = 12_000_000_000
+    static let probeHelloTimeoutNanoseconds: UInt64 = 6_000_000_000
+    static let probeCapabilitiesTimeoutNanoseconds: UInt64 = 1_200_000_000
     static let sendTimeout: TimeInterval = 8
-    static let endSendTimeout: TimeInterval = 1.5
     static let routeDebounceNanoseconds: UInt64 = 200_000_000
     static let routeEchoIgnoreSeconds: TimeInterval = 0.75
     static let summaryDrainMinimum: TimeInterval = 0.15
@@ -27,7 +24,7 @@ private enum LiveVoiceClock {
     static let delegateDedupeWindowMs: UInt64 = 30_000
     static let delegateDedupeCap = 32
     static let preferredIOBufferSeconds: TimeInterval = 0.02
-    static let silenceFrame = Data(count: frameBytes)
+    static let maxMessageBytes = 1_048_576
 }
 
 // MARK: - State, Errors & Types
@@ -68,35 +65,43 @@ struct LiveVoiceDelegateResult: Equatable {
     let summary: String
 }
 
-/// Pure preset wrapper backed by the five packaged AmphionLive voices.
-enum LiveVoicePreset: String, CaseIterable, Identifiable, Equatable {
-    case serena
-    case vivian
-    case sohee
-    case onoAnna = "ono_anna"
-    case ryan
+struct LiveVoiceProbeResult: Equatable {
+    let ok: Bool
+    let voiceProtocol: LiveVoiceProtocol
+    let capabilities: LiveVoiceCapabilities
+    let message: String
+}
 
-    static let `default`: LiveVoicePreset = .serena
-
-    var id: String { rawValue }
-
-    var displayTitle: String {
+extension LiveVoiceProtocol {
+    var storageValue: String {
         switch self {
-        case .serena: return "Serena"
-        case .vivian: return "Vivian"
-        case .sohee: return "Sohee"
-        case .onoAnna: return "Ono Anna"
-        case .ryan: return "Ryan"
+        case .openaiRealtime: return "openai_realtime"
+        case .geminiLive: return "gemini_live"
         }
     }
 
-    static func normalized(_ raw: String?) -> LiveVoicePreset {
-        let canonical = SynaraCore.liveVoiceNormalizePreset(raw: raw)
-        return LiveVoicePreset(rawValue: canonical) ?? .default
+    static func fromStorage(_ raw: String?) -> LiveVoiceProtocol {
+        let normalized = raw?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+            .replacingOccurrences(of: "-", with: "_")
+        switch normalized {
+        case "gemini_live", "gemini", "google_live":
+            return .geminiLive
+        default:
+            return .openaiRealtime
+        }
+    }
+
+    var displayTitle: String {
+        switch self {
+        case .openaiRealtime: return String(localized: "OpenAI Realtime")
+        case .geminiLive: return String(localized: "Gemini Live")
+        }
     }
 }
 
-// MARK: - Bearer Token (App-Private Keychain Only)
+// MARK: - Bearer Token / API Key (App-Private Keychain Only)
 
 protocol LiveVoiceTokenStoring: AnyObject {
     func loadToken() throws -> String?
@@ -127,12 +132,13 @@ final class InMemoryLiveVoiceTokenStore: LiveVoiceTokenStoring, @unchecked Senda
     }
 }
 
-/// Stores the AmphionLive bearer token in the app-private Keychain access group
+/// Stores the Live Voice API key / bearer token in the app-private Keychain access group
 /// (`$(AppIdentifierPrefix)com.whylandcreative.synara`), NEVER the shared NSE
-/// Keychain group and NEVER in Matrix account data.
+/// Keychain group and NEVER in unencrypted Matrix account data.
 final class KeychainLiveVoiceTokenStore: LiveVoiceTokenStoring, @unchecked Sendable {
     static let privateAccessGroupInfoKey = "SynaraPrivateKeychainAccessGroup"
     static let service = "com.whylandcreative.synara.live-voice"
+    // Keep existing account key so upgrades seamlessly reuse stored credentials.
     static let account = "amphion-bearer-token"
 
     private let accessGroup: String?
@@ -152,10 +158,6 @@ final class KeychainLiveVoiceTokenStore: LiveVoiceTokenStoring, @unchecked Senda
         return trimmed
     }
 
-    /// Reads strictly from the app-private access group when configured in
-    /// Info.plist (signed app builds). Only uses the process default group when
-    /// `privateAccessGroup(in:)` is `nil` (unsigned unit-test hosts). Never falls
-    /// back into the NSE-shared Keychain group.
     func loadToken() throws -> String? {
         if let accessGroup {
             return try read(accessGroup: accessGroup)
@@ -244,24 +246,35 @@ private enum LiveVoiceKeychainError: Error {
 // MARK: - Settings Mirror & Matrix `in.synara.live_voice` Sync
 
 enum LiveVoiceSettings {
+    static let protocolKey = "synara.settings.liveVoiceProtocol"
     static let endpointURLKey = "synara.settings.liveVoiceEndpointURL"
+    static let modelKey = "synara.settings.liveVoiceModel"
     static let voicePresetKey = "synara.settings.liveVoicePreset"
     static let pushToTalkKey = "synara.settings.liveVoicePushToTalk"
     static let autoSpeakAgentRepliesKey = "synara.settings.liveVoiceAutoSpeakAgentReplies"
     static let accountDataType = "in.synara.live_voice"
-    static let syncedSchemaVersion: UInt32 = 1
+    static let syncedSchemaVersion: UInt32 = 2
 
     static let registeredDefaults: [String: Bool] = [
         pushToTalkKey: true,
         autoSpeakAgentRepliesKey: false,
     ]
 
+    static func voiceProtocol(in store: SettingsStoring) -> LiveVoiceProtocol {
+        LiveVoiceProtocol.fromStorage(store.string(for: protocolKey))
+    }
+
     static func endpointURLString(in store: SettingsStoring) -> String {
         store.string(for: endpointURLKey)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     }
 
-    static func voicePreset(in store: SettingsStoring) -> LiveVoicePreset {
-        LiveVoicePreset.normalized(store.string(for: voicePresetKey))
+    static func modelString(in store: SettingsStoring) -> String {
+        SynaraCore.liveVoiceNormalizeModel(raw: store.string(for: modelKey))
+    }
+
+    /// Returns `""` for Server default, or a validated voice identifier.
+    static func voiceID(in store: SettingsStoring) -> String {
+        SynaraCore.liveVoiceNormalizeVoiceId(raw: store.string(for: voicePresetKey))
     }
 
     static func isPushToTalk(in store: SettingsStoring) -> Bool {
@@ -274,6 +287,10 @@ enum LiveVoiceSettings {
 
     static func validateEndpointURL(_ raw: String) -> LiveVoiceUrlValidationDto {
         SynaraCore.liveVoiceValidateEndpoint(raw: raw)
+    }
+
+    static func defaultEndpoint(for proto: LiveVoiceProtocol) -> String {
+        SynaraCore.liveVoiceDefaultEndpoint(protocol: proto)
     }
 
     static func isConfigured(in store: SettingsStoring) -> Bool {
@@ -289,8 +306,10 @@ enum LiveVoiceSettings {
         let normalizedURL = validation.valid ? validation.normalizedUrl : ""
         return LiveVoiceSyncedSettings(
             version: syncedSchemaVersion,
+            protocol: voiceProtocol(in: store),
             endpointUrl: normalizedURL,
-            voice: voicePreset(in: store).rawValue,
+            model: modelString(in: store),
+            voice: voiceID(in: store),
             pttMode: isPushToTalk(in: store),
             autoSpeakAgentReplies: autoSpeakAgentReplies(in: store)
         )
@@ -299,9 +318,12 @@ enum LiveVoiceSettings {
     static func applySyncedSettings(_ settings: LiveVoiceSyncedSettings, to store: SettingsStoring) {
         let validation = validateEndpointURL(settings.endpointUrl)
         let normalizedURL = validation.valid ? validation.normalizedUrl : ""
-        let normalizedVoice = LiveVoicePreset.normalized(settings.voice).rawValue
+        let normalizedModel = SynaraCore.liveVoiceNormalizeModel(raw: settings.model)
+        let normalizedVoice = SynaraCore.liveVoiceNormalizeVoiceId(raw: settings.voice)
+        store.setString(settings.protocol.storageValue, for: protocolKey)
         store.setString(normalizedURL.isEmpty ? nil : normalizedURL, for: endpointURLKey)
-        store.setString(normalizedVoice, for: voicePresetKey)
+        store.setString(normalizedModel.isEmpty ? nil : normalizedModel, for: modelKey)
+        store.setString(normalizedVoice.isEmpty ? nil : normalizedVoice, for: voicePresetKey)
         store.set(settings.pttMode, for: pushToTalkKey)
         store.set(settings.autoSpeakAgentReplies, for: autoSpeakAgentRepliesKey)
     }
@@ -317,14 +339,6 @@ struct LiveVoiceAutoSpeakUpdate: Equatable {
 }
 
 enum LiveVoiceAutoSpeakLogic {
-    /// Selects newly arrived incoming timeline messages that should be forwarded
-    /// as `role: "tool"` updates during an active Live Voice delegation call.
-    ///
-    /// - Never replays history, backfilled older pages (`timestamp <= baselineTimestamp`),
-    ///   own messages, local echoes, or empty text.
-    /// - When `configuredAgentIDs` is non-empty, restricts strictly to configured
-    ///   agents so silent alert bots in 3-member rooms are never spoken aloud.
-    /// - When `configuredAgentIDs` is empty, only forwards in 1:1 DMs (`isDirect`).
     static func selectUpdates(
         items: [TimelineItem],
         seenEventIDs: inout Set<String>,
@@ -430,14 +444,27 @@ final class LiveVoiceDelegateDeduplicator {
     }
 }
 
-// MARK: - 16 kHz PCM16 LE 80 ms Uplink Framer
+// MARK: - Dynamic-Rate PCM16 LE Uplink Framer (No Silence Clock)
 
 struct LiveVoiceUplinkFramer {
+    private var frameBytes: Int
     private var buffer = Data()
     private var dangling: UInt8?
     private var gateOpen = false
 
+    init(sampleRate: Double = 24_000) {
+        let samples = max(160, Int((sampleRate * Double(LiveVoiceClock.frameMilliseconds)) / 1_000.0))
+        self.frameBytes = samples * 2
+    }
+
+    var chunkBytes: Int { frameBytes }
     var bufferedBytes: Int { buffer.count }
+
+    mutating func configure(sampleRate: Double) {
+        let samples = max(160, Int((sampleRate * Double(LiveVoiceClock.frameMilliseconds)) / 1_000.0))
+        frameBytes = samples * 2
+        reset()
+    }
 
     mutating func reset() {
         buffer.removeAll(keepingCapacity: true)
@@ -445,51 +472,50 @@ struct LiveVoiceUplinkFramer {
         gateOpen = false
     }
 
-    /// Always emits exact 2,560-byte (80 ms @ 16 kHz PCM16 LE) frames.
-    /// Zeroes any partial open-gate mic samples immediately on gate close and
-    /// emits zero-PCM silence frames while gated so AmphionLive's duplex clock
-    /// never stalls.
+    /// Emits PCM16 LE chunks ONLY while `transmitMic` is `true`. Dropping the gate
+    /// clears any partial open-gate mic samples immediately and emits nothing.
     mutating func push(pcm16LE: Data, transmitMic: Bool) -> [Data] {
-        if gateOpen && transmitMic == false {
-            let count = buffer.count
-            buffer.removeAll(keepingCapacity: true)
-            if count > 0 {
-                buffer.append(Data(count: count))
-            }
-            dangling = nil
-        }
-        gateOpen = transmitMic
-        if pcm16LE.isEmpty {
-            return []
-        }
-        if transmitMic {
-            if let carry = dangling {
-                buffer.append(carry)
+        guard transmitMic else {
+            if gateOpen || buffer.isEmpty == false {
+                buffer.removeAll(keepingCapacity: true)
                 dangling = nil
             }
-            buffer.append(pcm16LE)
-            if buffer.count % 2 == 1, buffer.isEmpty == false {
-                dangling = buffer.removeLast()
-            }
-        } else {
+            gateOpen = false
+            return []
+        }
+        gateOpen = true
+        guard pcm16LE.isEmpty == false else { return [] }
+
+        if let carry = dangling {
+            buffer.append(carry)
             dangling = nil
-            let usable = pcm16LE.count & ~1
-            if usable == 0 {
-                return []
-            }
-            buffer.append(Data(count: usable))
+        }
+        buffer.append(pcm16LE)
+        if buffer.count % 2 == 1, buffer.isEmpty == false {
+            dangling = buffer.removeLast()
         }
 
         var frames: [Data] = []
-        while buffer.count >= LiveVoiceClock.frameBytes {
-            if transmitMic {
-                frames.append(Data(buffer.prefix(LiveVoiceClock.frameBytes)))
-            } else {
-                frames.append(LiveVoiceClock.silenceFrame)
-            }
-            buffer.removeFirst(LiveVoiceClock.frameBytes)
+        while buffer.count >= frameBytes {
+            frames.append(Data(buffer.prefix(frameBytes)))
+            buffer.removeFirst(frameBytes)
         }
         return frames
+    }
+
+    /// Drains any remaining even-length buffered samples on PTT release before
+    /// signalling `input_audio_buffer.commit` / `activityEnd`.
+    mutating func flushRemaining() -> Data? {
+        dangling = nil
+        gateOpen = false
+        let even = buffer.count & ~1
+        guard even > 0 else {
+            buffer.removeAll(keepingCapacity: true)
+            return nil
+        }
+        let chunk = Data(buffer.prefix(even))
+        buffer.removeAll(keepingCapacity: true)
+        return chunk
     }
 }
 
@@ -505,16 +531,14 @@ private final class LiveVoiceSocketBox: @unchecked Sendable {
         lock.unlock()
     }
 
-    func sendBinary(_ data: Data) {
+    func sendText(_ text: String) {
         lock.lock()
         let task = self.task
         lock.unlock()
-        task?.send(.data(data)) { _ in }
+        task?.send(.string(text)) { _ in }
     }
 }
 
-/// Pre-allocated fixed-capacity capture ring so the realtime `AVAudioEngine`
-/// input tap callback performs zero heap allocations and never blocks (`trylock`).
 private final class LiveVoiceCaptureRing: @unchecked Sendable {
     private var lock = os_unfair_lock_s()
     private var storage: [Float]
@@ -538,8 +562,6 @@ private final class LiveVoiceCaptureRing: @unchecked Sendable {
         os_unfair_lock_unlock(&lock)
     }
 
-    /// Realtime-safe write called directly from `AVAudioEngine.installTap`.
-    /// Drops the chunk if contended rather than blocking the audio render thread.
     @discardableResult
     func tryWrite(from buffer: AVAudioPCMBuffer) -> Bool {
         let frames = Int(buffer.frameLength)
@@ -638,17 +660,21 @@ private final class LiveVoiceAudioPipeline {
     var onAudioRouteLabel: ((String?) -> Void)?
     var onConfigurationChange: (() -> Void)?
     var onAudioFailed: ((String) -> Void)?
+    var onCommitSent: (() -> Void)?
 
     private let engine = AVAudioEngine()
     private let playerNode = AVAudioPlayerNode()
-    private let downlinkFormat: AVAudioFormat?
+    private var voiceProtocol: LiveVoiceProtocol = .openaiRealtime
+    private var geminiVadDisabled = true
+    private var targetInputRate: Double = 24_000
+    private var targetOutputRate: Double = 24_000
+    private var downlinkFormat: AVAudioFormat?
     private var converter: AVAudioConverter?
     private var converterInputRate: Double = 0
-    private var framer = LiveVoiceUplinkFramer()
+    private var converterOutputRate: Double = 0
+    private var framer = LiveVoiceUplinkFramer(sampleRate: 24_000)
     private let captureRing = LiveVoiceCaptureRing()
     private var captureDrainScratch: [Float] = []
-    private var lastFrameSentUptime: TimeInterval = 0
-    private var silenceTimer: DispatchSourceTimer?
     private var configObserver: NSObjectProtocol?
     private var routeObserver: NSObjectProtocol?
 
@@ -677,7 +703,7 @@ private final class LiveVoiceAudioPipeline {
         self.socket = socket
         downlinkFormat = AVAudioFormat(
             commonFormat: .pcmFormatFloat32,
-            sampleRate: LiveVoiceClock.outputSampleRate,
+            sampleRate: targetOutputRate,
             channels: 1,
             interleaved: false
         )
@@ -694,7 +720,45 @@ private final class LiveVoiceAudioPipeline {
     }
 
     func setPushToTalkPressed(_ pressed: Bool) {
-        audioQueue.async { self.pttPressed = pressed }
+        audioQueue.async {
+            let wasPressed = self.pttPressed
+            self.pttPressed = pressed
+            if self.pttMode && wasPressed == false && pressed {
+                let wasPlaying = self.downlinkPlaying || ProcessInfo.processInfo.systemUptime < self.playbackMuteUntil
+                if wasPlaying {
+                    self.playbackGeneration &+= 1
+                    self.playerNode.stop()
+                    self.pendingDownlink.removeAll(keepingCapacity: true)
+                    self.scheduledDownlinkSamples = 0
+                    self.downlinkPlaying = false
+                    self.playbackMuteUntil = 0
+                    self.rememberQueueCount()
+                    self.onDownlinkPlaying?(false)
+                    if self.engine.isRunning {
+                        self.playerNode.play()
+                    }
+                    if self.voiceProtocol == .openaiRealtime {
+                        self.socket.sendText(SynaraCore.liveVoiceEncodeOpenaiResponseCancel())
+                    }
+                }
+                if self.voiceProtocol == .geminiLive && self.geminiVadDisabled {
+                    self.socket.sendText(SynaraCore.liveVoiceEncodeGeminiActivityStart())
+                }
+            } else if self.pttMode && wasPressed && pressed == false {
+                if let tail = self.framer.flushRemaining() {
+                    self.sendEncodedAudioChunk(tail)
+                }
+                switch self.voiceProtocol {
+                case .openaiRealtime:
+                    self.onCommitSent?()
+                    self.socket.sendText(SynaraCore.liveVoiceEncodeOpenaiAudioCommit())
+                case .geminiLive:
+                    if self.geminiVadDisabled {
+                        self.socket.sendText(SynaraCore.liveVoiceEncodeGeminiActivityEnd())
+                    }
+                }
+            }
+        }
     }
 
     func setMuted(_ muted: Bool) {
@@ -716,18 +780,36 @@ private final class LiveVoiceAudioPipeline {
         }
     }
 
-    func startUplink(captureMic: Bool, pushToTalk: Bool) {
+    func startUplink(
+        voiceProtocol: LiveVoiceProtocol,
+        geminiVadDisabled: Bool,
+        inputSampleRate: UInt32,
+        outputSampleRate: UInt32,
+        captureMic: Bool,
+        pushToTalk: Bool
+    ) {
         audioQueue.async {
+            self.voiceProtocol = voiceProtocol
+            self.geminiVadDisabled = geminiVadDisabled
+            self.targetInputRate = Double(inputSampleRate)
+            self.targetOutputRate = Double(outputSampleRate)
+            self.downlinkFormat = AVAudioFormat(
+                commonFormat: .pcmFormatFloat32,
+                sampleRate: self.targetOutputRate,
+                channels: 1,
+                interleaved: false
+            )
+            self.converter = nil
+            self.converterInputRate = 0
+            self.converterOutputRate = 0
+            self.framer.configure(sampleRate: self.targetInputRate)
             self.captureMicRequested = captureMic
             self.pttMode = pushToTalk
             self.pttPressed = false
             self.muted = false
             self.uplinkEnabled = true
-            self.framer.reset()
             do {
                 try self.startGraph(installMic: captureMic && self.interrupted == false)
-                self.ensureSilenceTimer()
-                self.sendSilenceFrame()
             } catch {
                 self.reportFailure(String(localized: "Audio hardware is unavailable right now."))
             }
@@ -762,11 +844,27 @@ private final class LiveVoiceAudioPipeline {
         }
     }
 
-    func enqueueDownlink(_ data: Data) {
+    func enqueueDownlink(_ data: Data, sampleRate: UInt32) {
         let samples = Self.floatSamples(fromPCM16LE: data)
         guard samples.isEmpty == false else { return }
         audioQueue.async {
             guard self.uplinkEnabled else { return }
+            let incomingRate = Double(sampleRate)
+            if incomingRate > 0 && abs(incomingRate - self.targetOutputRate) > 1 {
+                self.targetOutputRate = incomingRate
+                self.downlinkFormat = AVAudioFormat(
+                    commonFormat: .pcmFormatFloat32,
+                    sampleRate: incomingRate,
+                    channels: 1,
+                    interleaved: false
+                )
+                if self.engine.isRunning, let fmt = self.downlinkFormat, self.playerAttached {
+                    self.playerNode.stop()
+                    self.engine.disconnectNodeOutput(self.playerNode)
+                    self.engine.connect(self.playerNode, to: self.engine.mainMixerNode, format: fmt)
+                    self.playerNode.play()
+                }
+            }
             self.pendingDownlink.append(contentsOf: samples)
             self.trimDownlinkToCap()
             self.pumpDownlink()
@@ -818,7 +916,7 @@ private final class LiveVoiceAudioPipeline {
                 mode: .voiceChat,
                 options: [.allowBluetooth, .allowBluetoothA2DP, .defaultToSpeaker]
             )
-            try? session.setPreferredSampleRate(LiveVoiceClock.outputSampleRate)
+            try? session.setPreferredSampleRate(max(24_000, targetOutputRate))
             try? session.setPreferredIOBufferDuration(LiveVoiceClock.preferredIOBufferSeconds)
             try session.setActive(true)
             sessionConfigured = true
@@ -906,15 +1004,13 @@ private final class LiveVoiceAudioPipeline {
         }
         converter = nil
         converterInputRate = 0
+        converterOutputRate = 0
     }
 
     private func shutdownAudio() {
         uplinkEnabled = false
         captureMicRequested = false
         captureMicRunning = false
-        silenceTimer?.setEventHandler {}
-        silenceTimer?.cancel()
-        silenceTimer = nil
         stopGraph()
         #if os(iOS)
         if sessionConfigured {
@@ -932,7 +1028,6 @@ private final class LiveVoiceAudioPipeline {
         }
         framer.reset()
         captureRing.reset()
-        lastFrameSentUptime = 0
         hardwareAECActive = false
         playbackMuteUntil = 0
         onDownlinkPlaying?(false)
@@ -996,36 +1091,19 @@ private final class LiveVoiceAudioPipeline {
 
     // MARK: Uplink
 
-    private func ensureSilenceTimer() {
-        if silenceTimer != nil {
-            return
+    private func sendEncodedAudioChunk(_ pcm16LE: Data) {
+        guard pcm16LE.isEmpty == false else { return }
+        let frame: String
+        switch voiceProtocol {
+        case .openaiRealtime:
+            frame = SynaraCore.liveVoiceEncodeOpenaiAudioAppend(pcm16Le: pcm16LE)
+        case .geminiLive:
+            frame = SynaraCore.liveVoiceEncodeGeminiAudioChunk(
+                pcm16Le: pcm16LE,
+                inputSampleRate: UInt32(targetInputRate)
+            )
         }
-        let timer = DispatchSource.makeTimerSource(queue: audioQueue)
-        timer.schedule(
-            deadline: .now() + .milliseconds(LiveVoiceClock.frameMilliseconds),
-            repeating: .milliseconds(LiveVoiceClock.frameMilliseconds),
-            leeway: .milliseconds(1)
-        )
-        timer.setEventHandler { [weak self] in
-            self?.silenceTick()
-        }
-        timer.resume()
-        silenceTimer = timer
-    }
-
-    private func silenceTick() {
-        guard uplinkEnabled else { return }
-        let now = ProcessInfo.processInfo.systemUptime
-        // Always emit an 80 ms zero-PCM frame when the mic tap is not running, OR
-        // as a continuous backstop if capture stalls (e.g. during CarPlay/Bluetooth route changes).
-        if captureMicRunning == false || (now - lastFrameSentUptime) >= Double(LiveVoiceClock.frameMilliseconds) / 1_000.0 {
-            sendSilenceFrame()
-        }
-    }
-
-    private func sendSilenceFrame() {
-        lastFrameSentUptime = ProcessInfo.processInfo.systemUptime
-        socket.sendBinary(LiveVoiceClock.silenceFrame)
+        socket.sendText(frame)
     }
 
     private func drainCapturedRing() {
@@ -1033,19 +1111,18 @@ private final class LiveVoiceAudioPipeline {
         let sampleRate = captureRing.drain(into: &captureDrainScratch)
         guard sampleRate > 0, captureDrainScratch.isEmpty == false else { return }
         let transmit = transmitMicNow()
-        let pcm = resampleToPCM16(captureDrainScratch, sampleRate: sampleRate)
-            ?? silenceCovering(captureDrainScratch, sampleRate: sampleRate)
+        guard let pcm = resampleToPCM16(captureDrainScratch, sampleRate: sampleRate) else {
+            return
+        }
         let frames = framer.push(pcm16LE: pcm, transmitMic: transmit)
-        for frame in frames where frame.count == LiveVoiceClock.frameBytes {
-            lastFrameSentUptime = ProcessInfo.processInfo.systemUptime
-            socket.sendBinary(frame)
+        for frame in frames {
+            sendEncodedAudioChunk(frame)
         }
         publishLevel(pcm, transmitting: transmit)
     }
 
     private func transmitMicNow() -> Bool {
         let playing = downlinkPlaying || ProcessInfo.processInfo.systemUptime < playbackMuteUntil
-        // Hands-free iOS/CarPlay calls with active hardware VPIO AEC permit natural barge-in.
         let allowBargeIn = pttMode == false && hardwareAECActive
         return SynaraCore.liveVoiceShouldTransmitMic(
             pttMode: pttMode,
@@ -1068,15 +1145,16 @@ private final class LiveVoiceAudioPipeline {
               ),
               let outputFormat = AVAudioFormat(
                 commonFormat: .pcmFormatInt16,
-                sampleRate: LiveVoiceClock.inputSampleRate,
+                sampleRate: targetInputRate,
                 channels: 1,
                 interleaved: false
               ) else {
             return nil
         }
-        if converter == nil || converterInputRate != sampleRate {
+        if converter == nil || converterInputRate != sampleRate || converterOutputRate != targetInputRate {
             converter = AVAudioConverter(from: inputFormat, to: outputFormat)
             converterInputRate = sampleRate
+            converterOutputRate = targetInputRate
         }
         guard let converter,
               let inputBuffer = AVAudioPCMBuffer(pcmFormat: inputFormat, frameCapacity: AVAudioFrameCount(mono.count)) else {
@@ -1088,7 +1166,7 @@ private final class LiveVoiceAudioPipeline {
                 channel[index] = mono[index]
             }
         }
-        let ratio = LiveVoiceClock.inputSampleRate / sampleRate
+        let ratio = targetInputRate / sampleRate
         let capacity = AVAudioFrameCount(Double(mono.count) * ratio + 64)
         guard let outputBuffer = AVAudioPCMBuffer(pcmFormat: outputFormat, frameCapacity: max(capacity, 1)) else {
             return nil
@@ -1121,12 +1199,6 @@ private final class LiveVoiceAudioPipeline {
         return data
     }
 
-    private func silenceCovering(_ mono: [Float], sampleRate: Double) -> Data {
-        guard sampleRate > 0, mono.isEmpty == false else { return Data() }
-        let samples = Int((Double(mono.count) * LiveVoiceClock.inputSampleRate / sampleRate).rounded())
-        return Data(count: max(0, samples) * 2)
-    }
-
     private func publishLevel(_ pcm: Data, transmitting: Bool) {
         let now = ProcessInfo.processInfo.systemUptime
         guard now - lastLevelUptime >= 0.08 else { return }
@@ -1138,7 +1210,7 @@ private final class LiveVoiceAudioPipeline {
     // MARK: Downlink
 
     private func trimDownlinkToCap() {
-        let maxSamples = LiveVoiceClock.maxDownlinkSamples
+        let maxSamples = max(16_000, Int(targetOutputRate * LiveVoiceClock.maxDownlinkSeconds))
         let total = pendingDownlink.count + scheduledDownlinkSamples
         guard total > maxSamples else { return }
         if pendingDownlink.count > maxSamples {
@@ -1160,7 +1232,8 @@ private final class LiveVoiceAudioPipeline {
     private func pumpDownlink() {
         guard engine.isRunning, let downlinkFormat else { return }
         let generation = playbackGeneration
-        while scheduledDownlinkSamples < LiveVoiceClock.scheduleAheadSamples && pendingDownlink.isEmpty == false {
+        let scheduleAhead = max(1_920, Int(targetOutputRate * LiveVoiceClock.scheduleAheadSeconds))
+        while scheduledDownlinkSamples < scheduleAhead && pendingDownlink.isEmpty == false {
             let count = min(3_840, pendingDownlink.count)
             let chunk = Array(pendingDownlink.prefix(count))
             pendingDownlink.removeFirst(count)
@@ -1214,49 +1287,6 @@ private final class LiveVoiceAudioPipeline {
 
     private func reportFailure(_ message: String) {
         onAudioFailed?(message)
-    }
-
-    private static func copyOwnedMono(_ buffer: AVAudioPCMBuffer) -> [Float]? {
-        let frames = Int(buffer.frameLength)
-        let channels = Int(buffer.format.channelCount)
-        guard frames > 0, frames <= 48_000, channels > 0 else { return nil }
-        var mono = [Float](repeating: 0, count: frames)
-        if let source = buffer.floatChannelData {
-            if channels == 1 {
-                mono.withUnsafeMutableBufferPointer { destination in
-                    destination.baseAddress?.update(from: source[0], count: frames)
-                }
-            } else {
-                let scale = 1 / Float(channels)
-                for index in 0..<frames {
-                    var sum: Float = 0
-                    for channel in 0..<channels {
-                        sum += source[channel][index]
-                    }
-                    mono[index] = sum * scale
-                }
-            }
-            return mono
-        }
-        if let source = buffer.int16ChannelData {
-            let scale = Float(1) / 32_768
-            if channels == 1 {
-                for index in 0..<frames {
-                    mono[index] = Float(source[0][index]) * scale
-                }
-            } else {
-                let channelScale = scale / Float(channels)
-                for index in 0..<frames {
-                    var sum: Float = 0
-                    for channel in 0..<channels {
-                        sum += Float(source[channel][index])
-                    }
-                    mono[index] = sum * channelScale
-                }
-            }
-            return mono
-        }
-        return nil
     }
 
     private static func floatSamples(fromPCM16LE data: Data) -> [Float] {
@@ -1314,6 +1344,7 @@ final class LiveVoiceService: ObservableObject {
     @Published private(set) var liveCaption = ""
     @Published private(set) var lastDelegateNotice: String?
     @Published private(set) var errorMessage: String?
+    @Published private(set) var discoveredCapabilities: LiveVoiceCapabilities?
 
     private var delegateHandler: (@MainActor (LiveVoiceDelegateCall) async -> LiveVoiceDelegateResult)?
     private var activeThreadRootByRoom: [String: String] = [:]
@@ -1338,6 +1369,21 @@ final class LiveVoiceService: ObservableObject {
     private var urlSession: URLSession?
     private var webSocketTask: URLSessionWebSocketTask?
     private var sessionGeneration: UInt64 = 0
+    private var activeProtocol: LiveVoiceProtocol = .openaiRealtime
+    private var activeDialect: OpenAiRealtimeDialect = .ga
+    private var activeEndpointURL = ""
+    private var activeVoiceID = ""
+    private var activeInputRate: UInt32 = 24_000
+    private var activeOutputRate: UInt32 = 24_000
+    private var activeGeminiVadDisabled = true
+    private var activeSecretForScrub: String?
+    private var dialectFlippedOnce = false
+    private let commitLock = NSLock()
+    private var pendingCommitResponse = false
+    private var pendingOpenAIToolOutputs: [String] = []
+    private var cancelledGeminiCallIDs: Set<String> = []
+    private var captionTurnComplete = false
+
     private var intentionalClose = false
     private var readyReceived = false
     private var readyWaiter: CheckedContinuation<Void, Error>?
@@ -1371,8 +1417,12 @@ final class LiveVoiceService: ObservableObject {
 
     // MARK: - Credentials & Settings
 
-    func refreshTokenPresence() {
-        hasStoredToken = ((try? tokenStore.loadToken()) ?? "").isEmpty == false
+    func refreshTokenPresence(forOrigin expectedOrigin: String? = nil) {
+        if let expectedOrigin, expectedOrigin.isEmpty == false {
+            hasStoredToken = loadTokenForOrigin(expectedOrigin) != nil
+        } else {
+            hasStoredToken = ((try? tokenStore.loadToken()) ?? "").isEmpty == false
+        }
         if hasStoredToken == false {
             tokenSyncState = .none
         } else if tokenSyncState == .none {
@@ -1380,19 +1430,77 @@ final class LiveVoiceService: ObservableObject {
         }
     }
 
-    func saveBearerToken(_ raw: String) throws {
+    private func setPendingCommit(_ value: Bool) {
+        commitLock.lock()
+        pendingCommitResponse = value
+        commitLock.unlock()
+    }
+
+    private func takePendingCommit() -> Bool {
+        commitLock.lock()
+        let wasSet = pendingCommitResponse
+        pendingCommitResponse = false
+        commitLock.unlock()
+        return wasSet
+    }
+
+    private struct BoundStoredSecret: Codable {
+        let origin: String
+        let token: String
+    }
+
+    private func encodeBoundSecret(_ token: String, origin: String?) -> String {
+        guard let origin, origin.isEmpty == false,
+              let data = try? JSONEncoder().encode(BoundStoredSecret(origin: origin, token: token)),
+              let encoded = String(data: data, encoding: .utf8) else {
+            return token
+        }
+        return encoded
+    }
+
+    private func decodeBoundSecret(_ raw: String) -> (origin: String?, token: String) {
+        if raw.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("{"),
+           let data = raw.data(using: .utf8),
+           let parsed = try? JSONDecoder().decode(BoundStoredSecret.self, from: data) {
+            let trimmed = parsed.token.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty == false {
+                let origin = parsed.origin.trimmingCharacters(in: .whitespacesAndNewlines)
+                return (origin.isEmpty ? nil : origin, trimmed)
+            }
+        }
+        return (nil, raw.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    func loadTokenForOrigin(_ expectedOrigin: String?) -> String? {
+        guard let expectedOrigin, expectedOrigin.isEmpty == false,
+              let raw = try? tokenStore.loadToken(), raw.isEmpty == false else {
+            return nil
+        }
+        let parsed = decodeBoundSecret(raw)
+        if let bound = parsed.origin {
+            if bound != expectedOrigin {
+                return nil
+            }
+        } else if expectedOrigin.hasPrefix("gemini_live|") {
+            // Unbound legacy secrets predating v3.16 must never be sent to Gemini Live.
+            return nil
+        }
+        return parsed.token.isEmpty ? nil : parsed.token
+    }
+
+    func saveBearerToken(_ raw: String, boundOrigin: String? = nil) throws {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.isEmpty == false else {
-            throw LiveVoiceServiceError.message(String(localized: "Enter a bearer token before saving."))
+            throw LiveVoiceServiceError.message(String(localized: "Enter an API key or access token before saving."))
         }
         guard trimmed.utf8.count <= 4096 else {
-            throw LiveVoiceServiceError.message(String(localized: "Bearer token is too long."))
+            throw LiveVoiceServiceError.message(String(localized: "Access token is too long."))
         }
         guard trimmed.utf8.allSatisfy({ $0 >= 0x20 && $0 != 0x7f }) else {
-            throw LiveVoiceServiceError.message(String(localized: "Bearer token cannot contain control characters."))
+            throw LiveVoiceServiceError.message(String(localized: "Access token cannot contain control characters."))
         }
         do {
-            try tokenStore.saveToken(trimmed)
+            try tokenStore.saveToken(encodeBoundSecret(trimmed, origin: boundOrigin))
             hasStoredToken = true
             tokenSyncState = .localOnly
         } catch {
@@ -1419,9 +1527,9 @@ final class LiveVoiceService: ObservableObject {
         }
     }
 
-    func saveBearerToken(_ raw: String, matrix: MatrixClientServicing) async throws -> LiveVoiceTokenSyncState {
+    func saveBearerToken(_ raw: String, boundOrigin: String? = nil, matrix: MatrixClientServicing) async throws -> LiveVoiceTokenSyncState {
         try await serializeTokenOp {
-            try self.saveBearerToken(raw)
+            try self.saveBearerToken(raw, boundOrigin: boundOrigin)
             let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             let syncedState = (try? await matrix.liveVoiceTokenSave(trimmed)) ?? .localOnly
             self.tokenSyncState = syncedState
@@ -1447,17 +1555,14 @@ final class LiveVoiceService: ObservableObject {
         }
     }
 
-    /// Reconcile the app-private Keychain token with the E2EE SSSS envelope in Matrix.
-    /// Serialized FIFO with save/clear so wakeups are never dropped and stale pulls
-    /// can never clobber a newer local save or clear.
-    func syncBearerToken(using matrix: MatrixClientServicing) async {
+    func syncBearerToken(using matrix: MatrixClientServicing, boundOrigin: String? = nil) async {
         _ = try? await serializeTokenOp {
-            self.refreshTokenPresence()
+            self.refreshTokenPresence(forOrigin: boundOrigin)
             guard let pull = await matrix.liveVoiceTokenPull() else { return }
             switch pull.status {
             case .token:
                 if let remoteToken = pull.token, remoteToken.isEmpty == false {
-                    if (try? self.tokenStore.saveToken(remoteToken)) != nil {
+                    if (try? self.tokenStore.saveToken(self.encodeBoundSecret(remoteToken, origin: boundOrigin))) != nil {
                         self.hasStoredToken = true
                         self.tokenSyncState = .synced
                     }
@@ -1468,10 +1573,14 @@ final class LiveVoiceService: ObservableObject {
                     self.tokenSyncState = .none
                 }
             case .remoteEmpty:
-                if let local = (try? self.tokenStore.loadToken()) ?? nil, local.isEmpty == false {
-                    let state = (try? await matrix.liveVoiceTokenSave(local)) ?? .localOnly
-                    self.hasStoredToken = true
-                    self.tokenSyncState = state
+                if let rawLocal = (try? self.tokenStore.loadToken()) ?? nil, rawLocal.isEmpty == false {
+                    let parsed = self.decodeBoundSecret(rawLocal)
+                    let matchesOrigin = boundOrigin == nil || parsed.origin == nil || parsed.origin == boundOrigin
+                    if matchesOrigin, parsed.token.isEmpty == false {
+                        let state = (try? await matrix.liveVoiceTokenSave(parsed.token)) ?? .localOnly
+                        self.hasStoredToken = true
+                        self.tokenSyncState = state
+                    }
                 } else {
                     self.hasStoredToken = false
                     self.tokenSyncState = .none
@@ -1484,14 +1593,189 @@ final class LiveVoiceService: ObservableObject {
         }
     }
 
+    func clearDiscoveredCapabilities() {
+        discoveredCapabilities = nil
+    }
+
+    /// Ephemeral native WebSocket capability probe (`session.created` + optional
+    /// `capabilities.get` on OpenAI Realtime; `setupComplete` on Gemini Live).
+    func probeCapabilities(
+        voiceProtocol: LiveVoiceProtocol,
+        endpointURL: String,
+        model: String,
+        tokenOverride: String? = nil
+    ) async throws -> LiveVoiceProbeResult {
+        let validation = LiveVoiceSettings.validateEndpointURL(endpointURL)
+        guard validation.valid, validation.normalizedUrl.isEmpty == false else {
+            throw LiveVoiceServiceError.message(
+                validation.errorMessage ?? String(localized: "Enter a Live Voice WebSocket URL.")
+            )
+        }
+        let normalizedURL = validation.normalizedUrl
+        let cleanModel = SynaraCore.liveVoiceNormalizeModel(raw: model)
+        let expectedOrigin = SynaraCore.liveVoiceEndpointOriginKey(protocol: voiceProtocol, endpointUrl: normalizedURL)
+        let rawToken = (tokenOverride?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 }
+            ?? loadTokenForOrigin(expectedOrigin)
+        guard let dial = SynaraCore.liveVoiceBuildDialRequest(
+            protocol: voiceProtocol,
+            endpointUrl: normalizedURL,
+            model: cleanModel,
+            token: rawToken
+        ), let url = URL(string: dial.dialUrl) else {
+            throw LiveVoiceServiceError.message(String(localized: "Enter a valid Live Voice WebSocket URL."))
+        }
+
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        var request = URLRequest(url: url)
+        if let auth = dial.authorizationHeader {
+            request.setValue(auth, forHTTPHeaderField: "Authorization")
+        }
+        let task = session.webSocketTask(with: request)
+        task.maximumMessageSize = LiveVoiceClock.maxMessageBytes
+        task.resume()
+        defer { task.cancel(with: .normalClosure, reason: nil) }
+
+        let defaultOut = SynaraCore.liveVoiceDefaultOutputSampleRate(protocol: voiceProtocol)
+
+        if voiceProtocol == .geminiLive {
+            let setup = SynaraCore.liveVoiceEncodeGeminiProbeSetup(model: cleanModel)
+            guard await send(task, text: setup, timeout: 6) else {
+                let raw = (task.response as? HTTPURLResponse).map { "HTTP \($0.statusCode)" }
+                    ?? String(localized: "Could not connect to Gemini Live endpoint.")
+                throw LiveVoiceServiceError.message(SynaraCore.liveVoiceScrubError(raw: raw, token: rawToken))
+            }
+            let deadline = Date().addingTimeInterval(6)
+            while Date() < deadline {
+                let remaining = max(0.2, deadline.timeIntervalSinceNow)
+                guard let text = await receiveString(task, timeout: remaining) else {
+                    let closeReason = task.closeReason.flatMap { String(data: $0, encoding: .utf8) }
+                    let msg = closeReason?.isEmpty == false
+                        ? closeReason!
+                        : String(localized: "Gemini Live closed before setupComplete (check API key and model).")
+                    throw LiveVoiceServiceError.message(SynaraCore.liveVoiceScrubError(raw: msg, token: rawToken))
+                }
+                for ev in SynaraCore.liveVoiceDecodeProtocolEvents(
+                    protocol: voiceProtocol,
+                    endpointUrl: normalizedURL,
+                    rawJson: text,
+                    defaultOutputRate: defaultOut
+                ) {
+                    switch ev {
+                    case .sessionCreated(_, let caps):
+                        discoveredCapabilities = caps
+                        let message = caps.voices.isEmpty
+                            ? String(localized: "Connected · enter any voice ID or use Server default.")
+                            : String(localized: "Connected · discovered \(caps.voices.count) voices.")
+                        return LiveVoiceProbeResult(ok: true, voiceProtocol: voiceProtocol, capabilities: caps, message: message)
+                    case .error(_, _, let message, _, _):
+                        throw LiveVoiceServiceError.message(SynaraCore.liveVoiceScrubError(raw: message, token: rawToken))
+                    default:
+                        break
+                    }
+                }
+            }
+            throw LiveVoiceServiceError.message(String(localized: "Timed out waiting for Gemini Live setupComplete."))
+        }
+
+        // OpenAI Realtime family: wait for `session.created`, then optionally probe `capabilities.get`.
+        var caps = LiveVoiceCapabilities(
+            dialect: nil,
+            model: nil,
+            defaultVoice: nil,
+            voices: [],
+            inputSampleRate: nil,
+            outputSampleRate: nil
+        )
+        var gotHello = false
+        let helloDeadline = Date().addingTimeInterval(6)
+        while gotHello == false && Date() < helloDeadline {
+            let remaining = max(0.2, helloDeadline.timeIntervalSinceNow)
+            guard let text = await receiveString(task, timeout: remaining) else {
+                let closeReason = task.closeReason.flatMap { String(data: $0, encoding: .utf8) }
+                let msg = closeReason?.isEmpty == false
+                    ? closeReason!
+                    : String(localized: "Endpoint closed before session.created (check credentials or model).")
+                throw LiveVoiceServiceError.message(SynaraCore.liveVoiceScrubError(raw: msg, token: rawToken))
+            }
+            for ev in SynaraCore.liveVoiceDecodeProtocolEvents(
+                protocol: voiceProtocol,
+                endpointUrl: normalizedURL,
+                rawJson: text,
+                defaultOutputRate: defaultOut
+            ) {
+                switch ev {
+                case .sessionCreated(_, let createdCaps):
+                    caps = createdCaps
+                    gotHello = true
+                case .error(_, _, let message, _, _):
+                    throw LiveVoiceServiceError.message(SynaraCore.liveVoiceScrubError(raw: message, token: rawToken))
+                default:
+                    break
+                }
+            }
+        }
+        guard gotHello else {
+            throw LiveVoiceServiceError.message(String(localized: "Timed out waiting for session.created."))
+        }
+
+        if caps.voices.isEmpty {
+            let probeFrame = SynaraCore.liveVoiceEncodeOpenaiCapabilitiesGet()
+            if await send(task, text: probeFrame, timeout: 1.5),
+               let reply = await receiveString(task, timeout: 1.2) {
+                for ev in SynaraCore.liveVoiceDecodeProtocolEvents(
+                    protocol: voiceProtocol,
+                    endpointUrl: normalizedURL,
+                    rawJson: reply,
+                    defaultOutputRate: defaultOut
+                ) {
+                    if case .capabilities(let discovered) = ev {
+                        caps = LiveVoiceCapabilities(
+                            dialect: caps.dialect,
+                            model: caps.model ?? discovered.model,
+                            defaultVoice: caps.defaultVoice ?? discovered.defaultVoice,
+                            voices: discovered.voices.isEmpty ? caps.voices : discovered.voices,
+                            inputSampleRate: caps.inputSampleRate ?? discovered.inputSampleRate,
+                            outputSampleRate: caps.outputSampleRate ?? discovered.outputSampleRate
+                        )
+                    }
+                }
+            }
+        }
+
+        discoveredCapabilities = caps
+        let message = caps.voices.isEmpty
+            ? String(localized: "Connected · enter any voice ID or use Server default.")
+            : String(localized: "Connected · discovered \(caps.voices.count) voices.")
+        return LiveVoiceProbeResult(ok: true, voiceProtocol: voiceProtocol, capabilities: caps, message: message)
+    }
+
     func setPushToTalk(_ enabled: Bool, settings: SettingsStoring? = nil) {
+        settings?.set(enabled, for: LiveVoiceSettings.pushToTalkKey)
+        // Gemini Live freezes `automaticActivityDetection` at initial `setup`,
+        // so keep the live session locked to its negotiated mode until reconnect.
+        if state == .connected && activeProtocol == .geminiLive && enabled != activeGeminiVadDisabled {
+            return
+        }
+        let changed = isPushToTalk != enabled
         isPushToTalk = enabled
         if enabled {
             isPushToTalkPressed = false
             audio.setPushToTalkPressed(false)
         }
         audio.setPushToTalkMode(enabled)
-        settings?.set(enabled, for: LiveVoiceSettings.pushToTalkKey)
+        if changed, state == .connected, activeProtocol == .openaiRealtime,
+           let mode = activeMode, let task = webSocketTask {
+            let update = SynaraCore.liveVoiceEncodeOpenaiSessionUpdate(
+                dialect: activeDialect,
+                mode: mode,
+                voice: activeVoiceID,
+                pttMode: enabled,
+                inputSampleRate: activeInputRate,
+                outputSampleRate: activeOutputRate
+            )
+            task.send(.string(update)) { _ in }
+        }
     }
 
     func setPushToTalkPressed(_ pressed: Bool) {
@@ -1504,8 +1788,13 @@ final class LiveVoiceService: ObservableObject {
     }
 
     func setMuted(_ muted: Bool) {
+        let changed = isMuted != muted
         isMuted = muted
         audio.setMuted(muted)
+        if changed && muted && activeProtocol == .geminiLive && activeGeminiVadDisabled == false && state == .connected,
+           let task = webSocketTask {
+            task.send(.string(SynaraCore.liveVoiceEncodeGeminiAudioStreamEnd())) { _ in }
+        }
     }
 
     func dismissError() {
@@ -1589,26 +1878,30 @@ final class LiveVoiceService: ObservableObject {
               let task = webSocketTask else {
             return false
         }
-        let payload: String
+        let prompt: String
         switch kind {
         case .reply:
-            guard let formatted = SynaraCore.liveVoiceFormatAgentReply(senderName: senderName, rawReply: text) else {
+            guard let formatted = SynaraCore.liveVoiceFormatAgentReplyPrompt(senderName: senderName, rawReply: text) else {
                 return false
             }
-            payload = SynaraCore.liveVoiceEncodeInputToolResult(
-                kind: formatted.kind,
-                detail: formatted.text,
-                spoken: formatted.spoken
-            )
+            prompt = formatted
         case .approval:
-            let formatted = SynaraCore.liveVoiceFormatAgentApproval(rawApprovalBody: text)
-            payload = SynaraCore.liveVoiceEncodeInputToolResult(
-                kind: formatted.kind,
-                detail: formatted.text,
-                spoken: nil
-            )
+            prompt = SynaraCore.liveVoiceFormatAgentApprovalPrompt(rawApprovalBody: text)
         }
-        return await send(task, text: payload, timeout: LiveVoiceClock.sendTimeout)
+        let frames: [String]
+        switch activeProtocol {
+        case .openaiRealtime:
+            frames = SynaraCore.liveVoiceEncodeOpenaiUserTextFrames(text: prompt, toolChoiceNone: true)
+        case .geminiLive:
+            frames = SynaraCore.liveVoiceEncodeGeminiUserText(text: prompt).map { [$0] } ?? []
+        }
+        guard frames.isEmpty == false else { return false }
+        for frame in frames {
+            if await send(task, text: frame, timeout: LiveVoiceClock.sendTimeout) == false {
+                return false
+            }
+        }
+        return true
     }
 
     func endSession() {
@@ -1617,7 +1910,6 @@ final class LiveVoiceService: ObservableObject {
             guard let self else { return }
             await self.performSerialized {
                 await self.teardownUnlocked(
-                    sendEnd: true,
                     clearPrompt: true,
                     releaseSession: true,
                     finalState: .disconnected
@@ -1630,7 +1922,6 @@ final class LiveVoiceService: ObservableObject {
         requestStop()
         await performSerialized {
             await self.teardownUnlocked(
-                sendEnd: true,
                 clearPrompt: true,
                 releaseSession: true,
                 finalState: .disconnected
@@ -1639,6 +1930,7 @@ final class LiveVoiceService: ObservableObject {
             if clearToken {
                 try? self.tokenStore.deleteToken()
                 self.hasStoredToken = ((try? self.tokenStore.loadToken()) ?? "").isEmpty == false
+                self.discoveredCapabilities = nil
             }
         }
     }
@@ -1660,14 +1952,27 @@ final class LiveVoiceService: ObservableObject {
         let hadSession = isSessionActive || state == .paused
         isSessionActive = true
         if hadSession {
-            await teardownUnlocked(sendEnd: true, clearPrompt: true, releaseSession: false, finalState: .disconnected)
+            await teardownUnlocked(clearPrompt: true, releaseSession: false, finalState: .disconnected)
             isSessionActive = true
         }
 
+        let voiceProtocol = LiveVoiceSettings.voiceProtocol(in: settings)
+        let model = LiveVoiceSettings.modelString(in: settings)
         let ptt = LiveVoiceSettings.isPushToTalk(in: settings)
-        let voice = LiveVoiceSettings.voicePreset(in: settings).rawValue
+        let voice = LiveVoiceSettings.voiceID(in: settings)
 
         delegateHandler = onDelegateTask
+        activeProtocol = voiceProtocol
+        activeDialect = .ga
+        activeVoiceID = voice
+        activeInputRate = SynaraCore.liveVoiceDefaultInputSampleRate(protocol: voiceProtocol)
+        activeOutputRate = SynaraCore.liveVoiceDefaultOutputSampleRate(protocol: voiceProtocol)
+        activeGeminiVadDisabled = ptt || mode == .qa
+        dialectFlippedOnce = false
+        setPendingCommit(false)
+        pendingOpenAIToolOutputs.removeAll()
+        cancelledGeminiCallIDs.removeAll()
+        captionTurnComplete = false
         isPushToTalk = ptt
         isPushToTalkPressed = false
         isMuted = false
@@ -1690,7 +1995,7 @@ final class LiveVoiceService: ObservableObject {
         do {
             let rawURL = LiveVoiceSettings.endpointURLString(in: settings)
             let validation = LiveVoiceSettings.validateEndpointURL(rawURL)
-            guard validation.valid, validation.normalizedUrl.isEmpty == false, let url = URL(string: validation.normalizedUrl) else {
+            guard validation.valid, validation.normalizedUrl.isEmpty == false else {
                 let message = validation.errorMessage
                     ?? String(localized: "Enter a Live Voice WebSocket URL.")
                 throw LiveVoiceServiceError.message(
@@ -1699,10 +2004,24 @@ final class LiveVoiceService: ObservableObject {
                         : message
                 )
             }
-            let storedToken = (try? tokenStore.loadToken())?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let normalizedURL = validation.normalizedUrl
+            activeEndpointURL = normalizedURL
+
+            let expectedOrigin = SynaraCore.liveVoiceEndpointOriginKey(protocol: voiceProtocol, endpointUrl: normalizedURL)
+            let storedToken = loadTokenForOrigin(expectedOrigin)
+            activeSecretForScrub = storedToken
             if let storedToken, storedToken.contains(where: { $0.isNewline }) {
-                throw LiveVoiceServiceError.message(String(localized: "Bearer token cannot contain line breaks."))
+                throw LiveVoiceServiceError.message(String(localized: "Access token cannot contain line breaks."))
             }
+            guard let dial = SynaraCore.liveVoiceBuildDialRequest(
+                protocol: voiceProtocol,
+                endpointUrl: normalizedURL,
+                model: model,
+                token: storedToken
+            ), let dialURL = URL(string: dial.dialUrl) else {
+                throw LiveVoiceServiceError.message(String(localized: "Enter a valid Live Voice WebSocket URL."))
+            }
+
             if captureMic {
                 guard VoiceMessageRecorder.isAnyRecorderActive == false else {
                     throw LiveVoiceServiceError.message(
@@ -1730,40 +2049,59 @@ final class LiveVoiceService: ObservableObject {
             defer { handshake.cancel() }
 
             let session = URLSession(configuration: .default)
-            var request = URLRequest(url: url)
-            if let storedToken, storedToken.isEmpty == false {
-                request.setValue("Bearer \(storedToken)", forHTTPHeaderField: "Authorization")
+            var request = URLRequest(url: dialURL)
+            if let auth = dial.authorizationHeader {
+                request.setValue(auth, forHTTPHeaderField: "Authorization")
             }
             let task = session.webSocketTask(with: request)
+            task.maximumMessageSize = LiveVoiceClock.maxMessageBytes
             urlSession = session
             webSocketTask = task
             socket.setTask(task)
             task.resume()
             receiveNext(generation: generation)
 
-            let start = SynaraCore.liveVoiceEncodeSessionStart(mode: mode, voice: voice)
-            guard await send(task, text: start, timeout: LiveVoiceClock.sendTimeout) else {
-                if let handshakeFailure {
-                    throw LiveVoiceServiceError.message(handshakeFailure)
+            if voiceProtocol == .geminiLive {
+                let setup = SynaraCore.liveVoiceEncodeGeminiSetup(
+                    mode: mode,
+                    model: model,
+                    voice: voice,
+                    pttMode: ptt
+                )
+                guard await send(task, text: setup, timeout: LiveVoiceClock.sendTimeout) else {
+                    if let handshakeFailure {
+                        throw LiveVoiceServiceError.message(handshakeFailure)
+                    }
+                    throw LiveVoiceServiceError.message(String(localized: "Could not connect to Live Voice."))
                 }
-                if let http = task.response as? HTTPURLResponse, http.statusCode == 401 || http.statusCode == 403 {
-                    throw LiveVoiceServiceError.message(String(localized: "Authentication failed. Check your Live Voice bearer token."))
-                }
-                throw LiveVoiceServiceError.message(String(localized: "Could not connect to Live Voice."))
             }
+
             try await waitForSessionReady()
             guard sessionGeneration == generation else {
                 throw LiveVoiceServiceError.message(handshakeFailure ?? String(localized: "Live Voice disconnected."))
             }
 
-            audio.startUplink(captureMic: false, pushToTalk: ptt)
+            audio.startUplink(
+                voiceProtocol: voiceProtocol,
+                geminiVadDisabled: activeGeminiVadDisabled,
+                inputSampleRate: activeInputRate,
+                outputSampleRate: activeOutputRate,
+                captureMic: false,
+                pushToTalk: ptt
+            )
             if let prompt = pendingSummaryPrompt {
-                guard let encoded = SynaraCore.liveVoiceEncodeInputUserText(text: prompt) else {
-                    throw LiveVoiceServiceError.message(String(localized: "Nothing to summarize in this message."))
-                }
                 pendingSummaryPrompt = nil
-                guard await send(task, text: encoded, timeout: LiveVoiceClock.sendTimeout) else {
-                    throw LiveVoiceServiceError.message(String(localized: "Could not connect to Live Voice."))
+                let frames: [String]
+                switch voiceProtocol {
+                case .openaiRealtime:
+                    frames = SynaraCore.liveVoiceEncodeOpenaiUserTextFrames(text: prompt, toolChoiceNone: true)
+                case .geminiLive:
+                    frames = SynaraCore.liveVoiceEncodeGeminiUserText(text: prompt).map { [$0] } ?? []
+                }
+                for frame in frames {
+                    guard await send(task, text: frame, timeout: LiveVoiceClock.sendTimeout) else {
+                        throw LiveVoiceServiceError.message(String(localized: "Could not connect to Live Voice."))
+                    }
                 }
             }
             if captureMic && audioInterrupted == false {
@@ -1773,10 +2111,10 @@ final class LiveVoiceService: ObservableObject {
         } catch {
             pendingSummaryPrompt = nil
             autoCloseAfterReply = false
-            let message = (error as? LocalizedError)?.errorDescription ?? String(localized: "Could not connect to Live Voice.")
+            let rawMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "Could not connect to Live Voice.")
+            let message = SynaraCore.liveVoiceScrubError(raw: rawMessage, token: activeSecretForScrub)
             errorMessage = message
             await teardownUnlocked(
-                sendEnd: readyReceived,
                 clearPrompt: true,
                 releaseSession: true,
                 finalState: .error(message)
@@ -1786,7 +2124,6 @@ final class LiveVoiceService: ObservableObject {
     }
 
     private func teardownUnlocked(
-        sendEnd: Bool,
         clearPrompt: Bool,
         releaseSession: Bool,
         finalState: LiveVoiceConnectionState
@@ -1797,7 +2134,6 @@ final class LiveVoiceService: ObservableObject {
         routeRebuildTask = nil
         let task = webSocketTask
         let session = urlSession
-        let shouldEnd = sendEnd && readyReceived && task != nil
         readyReceived = false
         intentionalClose = true
         sessionGeneration &+= 1
@@ -1805,6 +2141,10 @@ final class LiveVoiceService: ObservableObject {
         urlSession = nil
         socket.setTask(nil)
         delegateHandler = nil
+        activeSecretForScrub = nil
+        setPendingCommit(false)
+        pendingOpenAIToolOutputs.removeAll()
+        cancelledGeminiCallIDs.removeAll()
         if clearPrompt {
             pendingSummaryPrompt = nil
         }
@@ -1819,10 +2159,6 @@ final class LiveVoiceService: ObservableObject {
         micLevel = 0
         isPushToTalkPressed = false
         isMuted = false
-        if shouldEnd, let task {
-            let end = SynaraCore.liveVoiceEncodeSessionEnd()
-            _ = await send(task, text: end, timeout: LiveVoiceClock.endSendTimeout)
-        }
         task?.cancel(with: .normalClosure, reason: nil)
         session?.invalidateAndCancel()
         activeRoomID = nil
@@ -1880,7 +2216,8 @@ final class LiveVoiceService: ObservableObject {
 
     private func failReadyWaiter(_ error: Error) {
         if readyReceived == false, handshakeFailure == nil {
-            handshakeFailure = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            let raw = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            handshakeFailure = SynaraCore.liveVoiceScrubError(raw: raw, token: activeSecretForScrub)
         }
         let waiter = readyWaiter
         readyWaiter = nil
@@ -1907,60 +2244,147 @@ final class LiveVoiceService: ObservableObject {
 
     private func handle(_ message: URLSessionWebSocketTask.Message, generation: UInt64) {
         switch message {
-        case .data(let data):
-            guard readyReceived else { return }
-            audio.enqueueDownlink(data)
         case .string(let text):
             handleServerText(text, generation: generation)
+        case .data(let data):
+            if let text = String(data: data, encoding: .utf8) {
+                handleServerText(text, generation: generation)
+            }
         @unknown default:
             break
         }
     }
 
     private func handleServerText(_ text: String, generation: UInt64) {
-        guard let event = SynaraCore.liveVoiceDecodeServerEvent(rawJson: text) else { return }
-        switch event {
-        case .sessionReady:
-            readyReceived = true
-            handshakeFailure = nil
-            let waiter = readyWaiter
-            readyWaiter = nil
-            waiter?.resume()
-        case .replyStarted:
-            liveCaption = ""
-        case .replyText(let delta):
-            if delta.isEmpty == false {
-                liveCaption = String((liveCaption + delta).suffix(240))
-            }
-        case .replyDone(let reason, let finalText):
-            if let finalText, finalText.isEmpty == false {
-                liveCaption = String(finalText.suffix(240))
-            }
-            if reason == "yield" {
+        let events = SynaraCore.liveVoiceDecodeProtocolEvents(
+            protocol: activeProtocol,
+            endpointUrl: activeEndpointURL,
+            rawJson: text,
+            defaultOutputRate: activeOutputRate
+        )
+        for event in events {
+            switch event {
+            case .sessionCreated(let dialect, let capabilities):
+                if let dialect {
+                    activeDialect = dialect
+                }
+                if let inRate = capabilities.inputSampleRate {
+                    activeInputRate = inRate
+                }
+                if let outRate = capabilities.outputSampleRate {
+                    activeOutputRate = outRate
+                }
+                if capabilities.voices.isEmpty == false || capabilities.model != nil {
+                    discoveredCapabilities = capabilities
+                }
+                if activeProtocol == .geminiLive {
+                    markReady()
+                } else if readyReceived == false, let mode = activeMode, let task = webSocketTask {
+                    let update = SynaraCore.liveVoiceEncodeOpenaiSessionUpdate(
+                        dialect: activeDialect,
+                        mode: mode,
+                        voice: activeVoiceID,
+                        pttMode: isPushToTalk,
+                        inputSampleRate: activeInputRate,
+                        outputSampleRate: activeOutputRate
+                    )
+                    task.send(.string(update)) { _ in }
+                }
+            case .sessionUpdated:
+                markReady()
+            case .capabilities(let capabilities):
+                discoveredCapabilities = capabilities
+            case .inputCommitted:
+                if takePendingCommit(), let task = webSocketTask {
+                    task.send(.string(SynaraCore.liveVoiceEncodeOpenaiResponseCreate(toolChoiceNone: false))) { _ in }
+                }
+            case .speechStarted:
                 audio.flushDownlink()
                 isDownlinkPlaying = false
-            }
-            if autoCloseAfterReply {
-                armSummaryDrain(generation: generation)
-            }
-        case .yield:
-            audio.flushDownlink()
-            isDownlinkPlaying = false
-        case .toolCall(let name, let callId, let argumentsJson):
-            guard activeMode == .delegation, let roomID = activeRoomID else { return }
-            handleDelegateCall(roomID: roomID, name: name, callId: callId, argumentsJson: argumentsJson)
-        case .error(let message):
-            errorMessage = message
-            if readyReceived == false {
-                failReadyWaiter(LiveVoiceServiceError.message(message))
-            } else {
-                Task { [weak self] in
-                    await self?.failConnectedSession(generation: generation, message: message)
+            case .audioDelta(let pcm16Le, let sampleRate):
+                guard readyReceived else { continue }
+                audio.enqueueDownlink(pcm16Le, sampleRate: sampleRate)
+            case .transcriptDelta(let delta):
+                if delta.isEmpty == false {
+                    let base = captionTurnComplete ? "" : liveCaption
+                    captionTurnComplete = false
+                    liveCaption = String((base + delta).suffix(240))
+                }
+            case .responseDone(let cancelled, _):
+                captionTurnComplete = true
+                if cancelled {
+                    audio.flushDownlink()
+                    isDownlinkPlaying = false
+                }
+                if activeProtocol == .openaiRealtime,
+                   pendingOpenAIToolOutputs.isEmpty == false,
+                   let task = webSocketTask {
+                    let outputs = pendingOpenAIToolOutputs
+                    pendingOpenAIToolOutputs.removeAll()
+                    for outputFrame in outputs {
+                        task.send(.string(outputFrame)) { _ in }
+                    }
+                    if cancelled == false {
+                        task.send(.string(SynaraCore.liveVoiceEncodeOpenaiResponseCreate(toolChoiceNone: true))) { _ in }
+                    }
+                }
+                if autoCloseAfterReply {
+                    armSummaryDrain(generation: generation)
+                }
+            case .toolCallCancelled(let ids):
+                for id in ids {
+                    cancelledGeminiCallIDs.insert(id)
+                }
+            case .toolCall(let name, let callId, let argumentsJson):
+                if activeProtocol == .geminiLive && cancelledGeminiCallIDs.remove(callId) != nil {
+                    continue
+                }
+                handleDelegateCall(name: name, callId: callId, argumentsJson: argumentsJson)
+            case .error(_, let param, let message, let nonFatal, let commitEmpty):
+                if readyReceived == false,
+                   activeProtocol == .openaiRealtime,
+                   dialectFlippedOnce == false,
+                   let mode = activeMode,
+                   let task = webSocketTask,
+                   let nextDialect = SynaraCore.liveVoiceFallbackOpenaiDialect(current: activeDialect, param: param) {
+                    dialectFlippedOnce = true
+                    activeDialect = nextDialect
+                    let retry = SynaraCore.liveVoiceEncodeOpenaiSessionUpdate(
+                        dialect: activeDialect,
+                        mode: mode,
+                        voice: activeVoiceID,
+                        pttMode: isPushToTalk,
+                        inputSampleRate: activeInputRate,
+                        outputSampleRate: activeOutputRate
+                    )
+                    task.send(.string(retry)) { _ in }
+                    continue
+                }
+                if nonFatal && readyReceived {
+                    if commitEmpty {
+                        setPendingCommit(false)
+                    }
+                    continue
+                }
+                let scrubbed = SynaraCore.liveVoiceScrubError(raw: message, token: activeSecretForScrub)
+                errorMessage = scrubbed
+                if readyReceived == false {
+                    failReadyWaiter(LiveVoiceServiceError.message(scrubbed))
+                } else {
+                    Task { [weak self] in
+                        await self?.failConnectedSession(generation: generation, message: scrubbed)
+                    }
                 }
             }
-        case .stats, .unknown:
-            break
         }
+    }
+
+    private func markReady() {
+        readyReceived = true
+        handshakeFailure = nil
+        let waiter = readyWaiter
+        readyWaiter = nil
+        waiter?.resume()
     }
 
     private func handleSocketClosed(generation: UInt64, task: URLSessionWebSocketTask) {
@@ -1972,58 +2396,98 @@ final class LiveVoiceService: ObservableObject {
         if readyReceived == false {
             let authError: String?
             if let http = task.response as? HTTPURLResponse, http.statusCode == 401 || http.statusCode == 403 {
-                authError = String(localized: "Authentication failed. Check your Live Voice bearer token.")
+                authError = String(localized: "Authentication failed. Check your Live Voice API key or access token.")
             } else {
                 authError = nil
             }
-            let message = handshakeFailure
+            let raw = handshakeFailure
                 ?? nonEmptyCloseReason
                 ?? authError
                 ?? String(localized: "Could not connect to Live Voice.")
+            let message = SynaraCore.liveVoiceScrubError(raw: raw, token: activeSecretForScrub)
             handshakeFailure = message
             failReadyWaiter(LiveVoiceServiceError.message(message))
             return
         }
-        let message = nonEmptyCloseReason ?? String(localized: "Live Voice disconnected.")
+        let raw = nonEmptyCloseReason ?? String(localized: "Live Voice disconnected.")
+        let message = SynaraCore.liveVoiceScrubError(raw: raw, token: activeSecretForScrub)
         errorMessage = message
         Task { [weak self] in
             await self?.failConnectedSession(generation: generation, message: message)
         }
     }
 
-    private func handleDelegateCall(roomID: String, name: String, callId: String?, argumentsJson: String) {
+    private func sendToolResult(callId: String, name: String, status: String, message: String) {
+        guard callId.isEmpty == false else { return }
+        switch activeProtocol {
+        case .openaiRealtime:
+            let output = SynaraCore.liveVoiceEncodeOpenaiFunctionCallOutput(
+                callId: callId,
+                status: status,
+                message: message
+            )
+            pendingOpenAIToolOutputs.append(output)
+        case .geminiLive:
+            if let task = webSocketTask {
+                let response = SynaraCore.liveVoiceEncodeGeminiToolResponse(
+                    callId: callId,
+                    name: name,
+                    status: status,
+                    message: message
+                )
+                task.send(.string(response)) { _ in }
+            }
+        }
+    }
+
+    private func handleDelegateCall(name: String, callId: String, argumentsJson: String) {
+        guard activeMode == .delegation, let roomID = activeRoomID else {
+            sendToolResult(callId: callId, name: name, status: "rejected", message: "Tools are disabled in Voice Summary mode.")
+            return
+        }
         let decision = SynaraCore.liveVoiceEvaluateDelegateCall(
             roomId: roomID,
             name: name,
-            callId: callId,
+            callId: callId.isEmpty ? nil : callId,
             argumentsJson: argumentsJson
         )
         let now = monotonicMilliseconds()
         let call: LiveVoiceDelegateCall
         switch decision {
         case .sendTask(let targetRoom, let text, let resolvedCallID):
-            guard deduplicator.accept(nowMonoMs: now, roomID: targetRoom, kind: .task, text: text) else { return }
+            guard deduplicator.accept(nowMonoMs: now, roomID: targetRoom, kind: .task, text: text) else {
+                sendToolResult(callId: callId, name: name, status: "duplicate", message: "Already sent that request to the room.")
+                return
+            }
             call = LiveVoiceDelegateCall(roomID: targetRoom, kind: .task, body: text, callID: resolvedCallID)
         case .steerTask(let targetRoom, let text, let resolvedCallID):
-            guard deduplicator.accept(nowMonoMs: now, roomID: targetRoom, kind: .interrupt, text: text) else { return }
+            guard deduplicator.accept(nowMonoMs: now, roomID: targetRoom, kind: .interrupt, text: text) else {
+                sendToolResult(callId: callId, name: name, status: "duplicate", message: "Already sent that follow-up to the room.")
+                return
+            }
             call = LiveVoiceDelegateCall(roomID: targetRoom, kind: .interrupt, body: text, callID: resolvedCallID)
         case .cancelTurn(let targetRoom, let resolvedCallID):
-            guard deduplicator.accept(nowMonoMs: now, roomID: targetRoom, kind: .cancel, text: "") else { return }
+            guard deduplicator.accept(nowMonoMs: now, roomID: targetRoom, kind: .cancel, text: "") else {
+                sendToolResult(callId: callId, name: name, status: "duplicate", message: "Cancel request already sent.")
+                return
+            }
             call = LiveVoiceDelegateCall(roomID: targetRoom, kind: .cancel, body: "", callID: resolvedCallID)
         case .blockedCommand:
             lastDelegateNotice = String(localized: "Blocked unsafe voice command.")
-            if let task = webSocketTask {
-                let payload = SynaraCore.liveVoiceEncodeInputToolResult(
-                    kind: .resultFailed,
-                    detail: "Slash and bang commands cannot be sent by voice delegation.",
-                    spoken: "I can't run chat commands by voice. Please confirm or type that command on screen."
-                )
-                task.send(.string(payload)) { _ in }
-            }
+            sendToolResult(
+                callId: callId,
+                name: name,
+                status: "rejected",
+                message: "Slash and bang chat commands cannot be run by voice. Ask the user to confirm or type them on screen."
+            )
             return
         case .ignored:
+            sendToolResult(callId: callId, name: name, status: "ignored", message: "Unsupported tool call.")
             return
         }
+
+        // Acknowledge immediately so the voice model stays unstalled while Matrix dispatches.
+        sendToolResult(callId: callId, name: name, status: "dispatched", message: "Sent to the Matrix room for the agent.")
 
         guard let handler = delegateHandler else { return }
         let generation = sessionGeneration
@@ -2034,14 +2498,6 @@ final class LiveVoiceService: ObservableObject {
                 self.lastDelegateNotice = result.summary
             } else {
                 self.errorMessage = result.summary
-                if let task = self.webSocketTask {
-                    let payload = SynaraCore.liveVoiceEncodeInputToolResult(
-                        kind: .resultFailed,
-                        detail: result.summary,
-                        spoken: result.summary
-                    )
-                    task.send(.string(payload)) { _ in }
-                }
             }
         }
     }
@@ -2051,7 +2507,6 @@ final class LiveVoiceService: ObservableObject {
             guard self.sessionGeneration == generation else { return }
             self.errorMessage = message
             await self.teardownUnlocked(
-                sendEnd: false,
                 clearPrompt: true,
                 releaseSession: true,
                 finalState: .error(message)
@@ -2075,7 +2530,6 @@ final class LiveVoiceService: ObservableObject {
                     await self.performSerialized {
                         guard self.sessionGeneration == generation else { return }
                         await self.teardownUnlocked(
-                            sendEnd: true,
                             clearPrompt: true,
                             releaseSession: true,
                             finalState: .disconnected
@@ -2095,6 +2549,25 @@ final class LiveVoiceService: ObservableObject {
             }
             DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + timeout) {
                 gate.resume(returning: false)
+            }
+        }
+    }
+
+    private func receiveString(_ task: URLSessionWebSocketTask, timeout: TimeInterval) async -> String? {
+        await withCheckedContinuation { (continuation: CheckedContinuation<String?, Never>) in
+            let gate = LiveVoiceOnce(continuation)
+            task.receive { result in
+                switch result {
+                case .success(.string(let text)):
+                    gate.resume(returning: text)
+                case .success(.data(let data)):
+                    gate.resume(returning: String(data: data, encoding: .utf8))
+                default:
+                    gate.resume(returning: nil)
+                }
+            }
+            DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + timeout) {
+                gate.resume(returning: nil)
             }
         }
     }
@@ -2134,6 +2607,9 @@ final class LiveVoiceService: ObservableObject {
                 let generation = self.sessionGeneration
                 await self.failConnectedSession(generation: generation, message: message)
             }
+        }
+        audio.onCommitSent = { [weak self] in
+            self?.setPendingCommit(true)
         }
     }
 

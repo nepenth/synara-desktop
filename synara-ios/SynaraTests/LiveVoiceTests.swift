@@ -5,62 +5,104 @@ import XCTest
 
 final class LiveVoiceTests: XCTestCase {
     func testEndpointValidationEnforcesWssAndLoopbackOnly() {
-        let validWss = LiveVoiceSettings.validateEndpointURL("wss://voice.example.com/ws/amphionlive")
+        let validWss = LiveVoiceSettings.validateEndpointURL("wss://api.openai.com/v1/realtime")
         XCTAssertTrue(validWss.valid)
-        XCTAssertEqual(validWss.normalizedUrl, "wss://voice.example.com/ws/amphionlive")
+        XCTAssertEqual(validWss.normalizedUrl, "wss://api.openai.com/v1/realtime")
 
-        let validLoopback = LiveVoiceSettings.validateEndpointURL("ws://127.0.0.1:8765/ws/amphionlive")
+        let validGemini = LiveVoiceSettings.validateEndpointURL(LiveVoiceSettings.defaultEndpoint(for: .geminiLive))
+        XCTAssertTrue(validGemini.valid)
+
+        let validLoopback = LiveVoiceSettings.validateEndpointURL("ws://127.0.0.1:8765/v1/realtime")
         XCTAssertTrue(validLoopback.valid)
 
-        let validLocalhost = LiveVoiceSettings.validateEndpointURL("ws://localhost:8765/ws/amphionlive")
+        let validLocalhost = LiveVoiceSettings.validateEndpointURL("ws://localhost:8765/v1/realtime")
         XCTAssertTrue(validLocalhost.valid)
 
-        let rejectedLan = LiveVoiceSettings.validateEndpointURL("ws://192.168.1.42:8765/ws/amphionlive")
+        let rejectedLan = LiveVoiceSettings.validateEndpointURL("ws://192.168.1.42:8765/v1/realtime")
         XCTAssertFalse(rejectedLan.valid)
         XCTAssertEqual(rejectedLan.error, .insecureRemoteWsNotAllowed)
 
-        let rejectedEmbeddedCreds = LiveVoiceSettings.validateEndpointURL("wss://user:pass@voice.example.com/ws/amphionlive")
+        let rejectedEmbeddedCreds = LiveVoiceSettings.validateEndpointURL("wss://user:pass@voice.example.com/v1/realtime")
         XCTAssertFalse(rejectedEmbeddedCreds.valid)
         XCTAssertEqual(rejectedEmbeddedCreds.error, .embeddedCredentialsNotAllowed)
 
-        let rejectedQueryToken = LiveVoiceSettings.validateEndpointURL("wss://voice.example.com/ws/amphionlive?token=secret")
+        let rejectedQueryToken = LiveVoiceSettings.validateEndpointURL("wss://voice.example.com/v1/realtime?token=secret")
         XCTAssertFalse(rejectedQueryToken.valid)
         XCTAssertEqual(rejectedQueryToken.error, .querySecretNotAllowed)
 
-        let rejectedQueryValueSecret = LiveVoiceSettings.validateEndpointURL("wss://voice.example.com/ws/amphionlive?x=sk-1234567890abcdef")
-        XCTAssertFalse(rejectedQueryValueSecret.valid)
-        XCTAssertEqual(rejectedQueryValueSecret.error, .querySecretNotAllowed)
+        let rejectedGeminiKey = LiveVoiceSettings.validateEndpointURL("\(LiveVoiceSettings.defaultEndpoint(for: .geminiLive))?key=AIzaSecretKey123456")
+        XCTAssertFalse(rejectedGeminiKey.valid)
+        XCTAssertEqual(rejectedGeminiKey.error, .querySecretNotAllowed)
     }
 
-    func testVoicePresetsMatchExactFiveAmphionVoices() {
+    func testVoiceIDAndModelNormalizationAcceptsAnySafeIdentifier() {
+        XCTAssertEqual(SynaraCore.liveVoiceNormalizeVoiceId(raw: "alloy"), "alloy")
+        XCTAssertEqual(SynaraCore.liveVoiceNormalizeVoiceId(raw: "Puck"), "Puck")
+        XCTAssertEqual(SynaraCore.liveVoiceNormalizeVoiceId(raw: "serena"), "serena")
+        XCTAssertEqual(SynaraCore.liveVoiceNormalizeVoiceId(raw: nil), "")
+        XCTAssertEqual(SynaraCore.liveVoiceNormalizeVoiceId(raw: "invalid voice!"), "")
+
+        XCTAssertEqual(SynaraCore.liveVoiceNormalizeModel(raw: "gpt-realtime"), "gpt-realtime")
         XCTAssertEqual(
-            SynaraCore.liveVoicePresets(),
-            ["serena", "vivian", "sohee", "ono_anna", "ryan"]
+            SynaraCore.liveVoiceNormalizeModel(raw: "models/gemini-2.5-flash-native-audio-preview"),
+            "models/gemini-2.5-flash-native-audio-preview"
         )
-        XCTAssertEqual(LiveVoicePreset.allCases.map(\.rawValue), ["serena", "vivian", "sohee", "ono_anna", "ryan"])
-        XCTAssertEqual(LiveVoicePreset.normalized("alloy"), .serena)
-        XCTAssertEqual(LiveVoicePreset.normalized("ONO_ANNA"), .onoAnna)
-        XCTAssertEqual(LiveVoicePreset.normalized(nil), .serena)
+        XCTAssertEqual(SynaraCore.liveVoiceNormalizeModel(raw: "sk-proj-secret123456"), "")
     }
 
-    func testSyncedSettingsRoundTripAndNeverStoreBearerTokens() {
+    func testDialRequestPinsGeminiQueryKeyToOfficialGoogleHostOnly() {
+        let googleURL = LiveVoiceSettings.defaultEndpoint(for: .geminiLive)
+        let googleDial = SynaraCore.liveVoiceBuildDialRequest(
+            protocol: .geminiLive,
+            endpointUrl: googleURL,
+            model: "gemini-2.5-flash-native-audio-preview",
+            token: "AIzaSyTestKey123456"
+        )
+        XCTAssertNotNil(googleDial)
+        XCTAssertEqual(googleDial?.usesQueryKey, true)
+        XCTAssertNil(googleDial?.authorizationHeader)
+        XCTAssertTrue(googleDial?.dialUrl.contains("?key=AIzaSyTestKey123456") == true)
+
+        let customGeminiDial = SynaraCore.liveVoiceBuildDialRequest(
+            protocol: .geminiLive,
+            endpointUrl: "wss://proxy.example.com/ws/gemini",
+            model: nil,
+            token: "proxy-secret"
+        )
+        XCTAssertEqual(customGeminiDial?.usesQueryKey, false)
+        XCTAssertEqual(customGeminiDial?.authorizationHeader, "Bearer proxy-secret")
+        XCTAssertFalse(customGeminiDial?.dialUrl.contains("key=") == true)
+
+        let scrubbed = SynaraCore.liveVoiceScrubError(
+            raw: "Failed dialing \(googleDial?.dialUrl ?? "")",
+            token: "AIzaSyTestKey123456"
+        )
+        XCTAssertFalse(scrubbed.contains("AIzaSyTestKey123456"))
+        XCTAssertTrue(scrubbed.contains("?key=[redacted]"))
+    }
+
+    func testSyncedSettingsRoundTripSupportsProtocolModelAndVoiceID() {
         let store = InMemorySettingsStore()
+        XCTAssertEqual(LiveVoiceSettings.voiceProtocol(in: store), .openaiRealtime)
         XCTAssertTrue(LiveVoiceSettings.isPushToTalk(in: store))
         XCTAssertFalse(LiveVoiceSettings.autoSpeakAgentReplies(in: store))
         XCTAssertFalse(LiveVoiceSettings.isConfigured(in: store))
 
         let synced = LiveVoiceSyncedSettings(
-            version: 1,
-            endpointUrl: "wss://voice.example.com/ws/amphionlive",
-            voice: "vivian",
+            version: 2,
+            protocol: .geminiLive,
+            endpointUrl: LiveVoiceSettings.defaultEndpoint(for: .geminiLive),
+            model: "gemini-2.5-flash-native-audio-preview",
+            voice: "Kore",
             pttMode: false,
             autoSpeakAgentReplies: true
         )
         LiveVoiceSettings.applySyncedSettings(synced, to: store)
 
         XCTAssertTrue(LiveVoiceSettings.isConfigured(in: store))
-        XCTAssertEqual(LiveVoiceSettings.endpointURLString(in: store), "wss://voice.example.com/ws/amphionlive")
-        XCTAssertEqual(LiveVoiceSettings.voicePreset(in: store), .vivian)
+        XCTAssertEqual(LiveVoiceSettings.voiceProtocol(in: store), .geminiLive)
+        XCTAssertEqual(LiveVoiceSettings.modelString(in: store), "gemini-2.5-flash-native-audio-preview")
+        XCTAssertEqual(LiveVoiceSettings.voiceID(in: store), "Kore")
         XCTAssertFalse(LiveVoiceSettings.isPushToTalk(in: store))
         XCTAssertTrue(LiveVoiceSettings.autoSpeakAgentReplies(in: store))
 
@@ -68,25 +110,22 @@ final class LiveVoiceTests: XCTestCase {
         XCTAssertEqual(exported, synced)
     }
 
-    func testUplinkFramerEmitsContinuous2560ByteFramesAndZeroesOnGateClose() {
-        var framer = LiveVoiceUplinkFramer()
+    func testUplinkFramerEmitsOnlyWhenGateOpenAndFlushesOnRelease() {
+        var framer = LiveVoiceUplinkFramer(sampleRate: 24_000)
+        XCTAssertEqual(framer.chunkBytes, 3_840)
 
-        // Partial open-gate chunk (1,000 bytes) followed by gate close must zero partial mic bytes
-        // and still advance the 80 ms duplex clock with an exact 2,560-byte silence frame.
-        let partialMic = Data(repeating: 0x77, count: 1_000)
-        XCTAssertTrue(framer.push(pcm16LE: partialMic, transmitMic: true).isEmpty)
+        // Closed gate drops partial audio and emits nothing (no silence clock).
+        XCTAssertTrue(framer.push(pcm16LE: Data(repeating: 0x55, count: 4_000), transmitMic: false).isEmpty)
 
-        let gatedFrames = framer.push(pcm16LE: Data(repeating: 0x55, count: 2_560), transmitMic: false)
-        XCTAssertEqual(gatedFrames.count, 1)
-        XCTAssertEqual(gatedFrames[0].count, 2_560)
-        XCTAssertTrue(gatedFrames[0].allSatisfy { $0 == 0 })
+        // Open gate emits exact 3,840-byte chunks and holds tail until flushRemaining().
+        let liveFrames = framer.push(pcm16LE: Data(repeating: 0x22, count: 4_000), transmitMic: true)
+        XCTAssertEqual(liveFrames.count, 1)
+        XCTAssertEqual(liveFrames[0].count, 3_840)
+        XCTAssertEqual(framer.bufferedBytes, 160)
 
-        // Open gate transmits real PCM samples in exact 2,560-byte frames.
-        framer.reset()
-        let liveFrames = framer.push(pcm16LE: Data(repeating: 0x22, count: 5_120), transmitMic: true)
-        XCTAssertEqual(liveFrames.count, 2)
-        XCTAssertEqual(liveFrames[0].count, 2_560)
-        XCTAssertTrue(liveFrames[0].allSatisfy { $0 == 0x22 })
+        let tail = framer.flushRemaining()
+        XCTAssertEqual(tail?.count, 160)
+        XCTAssertEqual(framer.bufferedBytes, 0)
     }
 
     func testDelegationGuardBlocksHostileCommandsAndDeduplicatesWithin30Seconds() {
@@ -124,7 +163,7 @@ final class LiveVoiceTests: XCTestCase {
         XCTAssertTrue(dedupe.accept(nowMonoMs: 31_001, roomID: "!r:x", kind: .task, text: "check disk"))
     }
 
-    func testVoiceSummarySanitizerAndToolCodec() {
+    func testVoiceSummarySanitizerAndProtocolCodecs() {
         let raw = "Summary:\n```bash\ncurl -H 'Authorization: Bearer supersecrettoken12345'\n```\nSee https://example.com/secret and syt_matrixsecrettoken12345"
         let prompt = SynaraCore.liveVoiceSanitizeForSummary(
             raw: raw,
@@ -141,13 +180,31 @@ final class LiveVoiceTests: XCTestCase {
             XCTFail("Expected <message_data> delimiter in summary prompt")
         }
 
-        let toolJson = SynaraCore.liveVoiceEncodeInputToolResult(
-            kind: .progress,
-            detail: "Waiting on screen",
-            spoken: "must not be emitted on progress"
+        let geminiQaSetup = SynaraCore.liveVoiceEncodeGeminiSetup(
+            mode: .qa,
+            model: "gemini-2.5-flash-native-audio-preview",
+            voice: "",
+            pttMode: true
         )
-        XCTAssertTrue(toolJson.contains("\"role\":\"tool\""))
-        XCTAssertFalse(toolJson.contains("\"spoken\""))
+        XCTAssertFalse(geminiQaSetup.contains("speechConfig"))
+        XCTAssertFalse(geminiQaSetup.contains("functionDeclarations"))
+
+        let sparkCreated = #"{"type":"session.created","session":{"voice":"serena","voices":["serena","vivian"],"audio":{"input":{"format":{"type":"audio/pcm","rate":16000}},"output":{"format":{"type":"audio/pcm","rate":48000}}}}}"#
+        let decoded = SynaraCore.liveVoiceDecodeProtocolEvents(
+            protocol: .openaiRealtime,
+            endpointUrl: "wss://voice.example.com/v1/realtime",
+            rawJson: sparkCreated,
+            defaultOutputRate: 24_000
+        )
+        XCTAssertEqual(decoded.count, 1)
+        if case .sessionCreated(let dialect, let caps) = decoded[0] {
+            XCTAssertEqual(dialect, .xai)
+            XCTAssertEqual(caps.inputSampleRate, 16_000)
+            XCTAssertEqual(caps.outputSampleRate, 48_000)
+            XCTAssertEqual(caps.voices.map(\.id), ["serena", "vivian"])
+        } else {
+            XCTFail("Expected sessionCreated event")
+        }
     }
 
     func testAutoSpeakFilterExcludesAlertBotsHistoryAndPaginatedBackfill() {
@@ -244,7 +301,6 @@ final class LiveVoiceTests: XCTestCase {
             LiveVoiceAutoSpeakUpdate(eventID: "$approval", kind: .approval, text: "rm -rf /tmp/foo", senderName: "Hermes"),
         ])
 
-        // Re-running on same items yields no duplicates.
         let second = LiveVoiceAutoSpeakLogic.selectUpdates(
             items: items,
             seenEventIDs: &seen,
@@ -275,5 +331,40 @@ final class LiveVoiceTests: XCTestCase {
         XCTAssertFalse(service.hasStoredToken)
         XCTAssertNil(try tokenStore.loadToken())
         XCTAssertEqual(service.state, .disconnected)
+    }
+
+    @MainActor
+    func testBoundTokenRefusesCrossOriginReuse() throws {
+        let tokenStore = InMemoryLiveVoiceTokenStore()
+        let service = LiveVoiceService(tokenStore: tokenStore)
+
+        let openaiOrigin = SynaraCore.liveVoiceEndpointOriginKey(
+            protocol: .openaiRealtime,
+            endpointUrl: "wss://api.openai.com/v1/realtime"
+        )
+        let otherHostOrigin = SynaraCore.liveVoiceEndpointOriginKey(
+            protocol: .openaiRealtime,
+            endpointUrl: "wss://evil.example/v1/realtime"
+        )
+        let geminiOrigin = SynaraCore.liveVoiceEndpointOriginKey(
+            protocol: .geminiLive,
+            endpointUrl: "wss://api.openai.com/v1/realtime"
+        )
+        XCTAssertEqual(openaiOrigin, "openai_realtime|api.openai.com:443")
+
+        try service.saveBearerToken("sk-openai-only-secret", boundOrigin: openaiOrigin)
+        XCTAssertEqual(service.loadTokenForOrigin(openaiOrigin), "sk-openai-only-secret")
+        XCTAssertNil(service.loadTokenForOrigin(otherHostOrigin))
+        XCTAssertNil(service.loadTokenForOrigin(geminiOrigin))
+
+        service.refreshTokenPresence(forOrigin: otherHostOrigin)
+        XCTAssertFalse(service.hasStoredToken)
+        service.refreshTokenPresence(forOrigin: openaiOrigin)
+        XCTAssertTrue(service.hasStoredToken)
+
+        // Legacy unbound secret predating v3.16 must never be sent to Gemini Live.
+        try tokenStore.saveToken("legacy-pre-v316-token")
+        XCTAssertEqual(service.loadTokenForOrigin(openaiOrigin), "legacy-pre-v316-token")
+        XCTAssertNil(service.loadTokenForOrigin(geminiOrigin))
     }
 }

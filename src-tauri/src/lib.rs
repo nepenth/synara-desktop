@@ -731,6 +731,7 @@ pub fn run() {
             desktop_voice_recorder::desktop_voice_record_stop,
             desktop_voice_recorder::desktop_voice_record_cancel,
             desktop_live_voice::desktop_live_voice_configure,
+            desktop_live_voice::desktop_live_voice_probe,
             desktop_live_voice::desktop_live_voice_sync_token,
             desktop_live_voice::desktop_live_voice_status,
             desktop_live_voice::desktop_live_voice_start,

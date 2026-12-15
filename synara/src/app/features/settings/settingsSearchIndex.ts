@@ -532,8 +532,8 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
     section: 'Live voice',
     title: 'Live voice',
     description:
-      'Connect an AmphionLive full-duplex voice endpoint for live conversation, room delegation, and one-click Voice Summary.',
-    synonyms: ['amphion', 'amphionlive', 'omni voice', 'voice summary', 'beta'],
+      'Connect any OpenAI Realtime or Gemini Live full-duplex omni voice endpoint for live conversation, room delegation, and one-click Voice Summary.',
+    synonyms: ['openai realtime', 'gemini live', 'omni voice', 'voice summary', 'beta'],
     when: 'synaraDesktop',
   },
   {
@@ -541,17 +541,38 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
     section: 'Live voice',
     title: 'Voice endpoint',
     description:
-      'Your endpoint URL and preferences sync across your Synara devices via Matrix account data. Your access token is encrypted with Matrix Secret Storage (Recovery) and falls back to the local OS keyring if Recovery is locked.',
-    synonyms: ['websocket', 'wss', 'token', 'bearer', 'amphion', 'amphionlive', 'ssss', 'sync'],
+      'Your protocol, endpoint URL, model, and preferences sync across your Synara devices via Matrix account data. Your API key / access token is encrypted with Matrix Secret Storage (Recovery) and falls back to the local OS keyring if Recovery is locked.',
+    synonyms: [
+      'websocket',
+      'wss',
+      'token',
+      'api key',
+      'bearer',
+      'openai',
+      'gemini',
+      'grok',
+      'vllm',
+      'ssss',
+      'sync',
+    ],
     when: 'synaraDesktop',
   },
   {
     page: P.VoicePage,
     section: 'Live voice',
-    title: 'Voice preset',
+    title: 'Protocol',
     description:
-      'Select the packaged reference voice used for live conversation and spoken summaries.',
-    synonyms: ['serena', 'vivian', 'sohee', 'ono anna', 'ryan', 'speaker', 'voice'],
+      "OpenAI Realtime works with OpenAI, xAI Grok Voice, vLLM, LiteLLM, and self-hosted Realtime gateways. Gemini Live connects directly to Google's BidiGenerateContent API.",
+    synonyms: ['openai realtime', 'gemini live', 'xai', 'grok', 'vllm', 'protocol'],
+    when: 'synaraDesktop',
+  },
+  {
+    page: P.VoicePage,
+    section: 'Live voice',
+    title: 'Voice',
+    description:
+      "Use the endpoint's default voice, pick a voice discovered from your server, or enter any model-supported voice ID.",
+    synonyms: ['voice id', 'voice preset', 'discover voices', 'speaker', 'alloy', 'puck', 'voice'],
     when: 'synaraDesktop',
   },
   {

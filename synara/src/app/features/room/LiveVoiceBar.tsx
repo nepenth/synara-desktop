@@ -5,7 +5,8 @@ import { showToast } from '../../components/toast';
 import {
   configureLiveVoice,
   listenLiveVoiceTranscript,
-  normalizeVoicePreset,
+  normalizeLiveVoiceProtocol,
+  normalizeVoiceId,
   saveSyncedLiveVoiceSettings,
   setLiveVoiceMuted,
   setLiveVoicePtt,
@@ -168,7 +169,7 @@ export function LiveVoiceHeaderButton({ roomId }: { roomId: string }) {
 }
 
 /**
- * Floating active-only Live Voice HUD (AmphionLive `/ws/amphionlive`).
+ * Floating active-only Live Voice HUD (OpenAI Realtime & Gemini Live).
  *
  * Returns `null` when idle so unengaged rooms have zero persistent chrome.
  * Surfaces automatically while connecting, live, reading a Voice Summary,
@@ -311,16 +312,22 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
       const nextPtt = updates.pttMode ?? status.pttMode;
       const nextAutoSpeak = updates.autoSpeakAgentReplies ?? status.autoSpeakAgentReplies;
       try {
+        const protocol = normalizeLiveVoiceProtocol(status.protocol);
+        const voice = normalizeVoiceId(status.voice);
         const next = await configureLiveVoice({
+          protocol,
           endpointUrl: status.endpointUrl,
-          voice: normalizeVoicePreset(status.voice),
+          model: status.model,
+          voice,
           pttMode: nextPtt,
           autoSpeakAgentReplies: nextAutoSpeak,
         });
         if (next) updateLiveVoiceStatusSnapshot(next);
         void saveSyncedLiveVoiceSettings({
+          protocol,
           endpointUrl: status.endpointUrl,
-          voice: normalizeVoicePreset(status.voice),
+          model: status.model,
+          voice,
           pttMode: nextPtt,
           autoSpeakAgentReplies: nextAutoSpeak,
         }).catch(() => {});

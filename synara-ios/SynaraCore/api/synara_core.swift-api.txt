@@ -101,17 +101,19 @@ extension LeftoverAckStatusDto: Sendable
 extension LeftoverBytesDto: Sendable
 extension LeftoverCommandError: Sendable
 extension LinkPreviewDto: Sendable
+extension LiveVoiceCapabilities: Sendable
 extension LiveVoiceDelegateDecision: Sendable
 extension LiveVoiceDelegateKind: Sendable
+extension LiveVoiceDialRequest: Sendable
 extension LiveVoiceMode: Sendable
+extension LiveVoiceOption: Sendable
+extension LiveVoiceProtocol: Sendable
 extension LiveVoiceServerEvent: Sendable
 extension LiveVoiceSettingsCommandError: Sendable
 extension LiveVoiceSyncedSettings: Sendable
 extension LiveVoiceTokenPullDto: Sendable
 extension LiveVoiceTokenPullStatus: Sendable
 extension LiveVoiceTokenSyncState: Sendable
-extension LiveVoiceToolInput: Sendable
-extension LiveVoiceToolInputKind: Sendable
 extension LiveVoiceUrlError: Sendable
 extension LiveVoiceUrlValidationDto: Sendable
 extension LoginFlowDto: Sendable
@@ -134,6 +136,7 @@ extension MissingSecretDto: Sendable
 extension MutationStatusDto: Sendable
 extension OAuthLoginStartDto: Sendable
 extension OAuthServerSummaryDto: Sendable
+extension OpenAiRealtimeDialect: Sendable
 extension OwnDeviceVerificationDto: Sendable
 extension OwnProfileCommandError: Sendable
 extension OwnProfileDto: Sendable
@@ -887,16 +890,21 @@ public enum LiveVoiceDelegateKind: Equatable, Hashable
 public enum LiveVoiceMode: Equatable, Hashable
   case delegation
   case qa
+public enum LiveVoiceProtocol: Equatable, Hashable
+  case openaiRealtime
+  case geminiLive
 public enum LiveVoiceServerEvent: Equatable, Hashable
-  case sessionReady(sessionId: String?, agentEventQueue: Bool)
-  case replyStarted
-  case replyText(delta: String)
-  case replyDone(reason: String?, text: String?)
-  case yield(frame: UInt64?, prob: Double?)
-  case toolCall(name: String, callId: String?, argumentsJson: String)
-  case stats
-  case error(message: String)
-  case unknown(eventType: String)
+  case sessionCreated(dialect: OpenAiRealtimeDialect?, capabilities: LiveVoiceCapabilities)
+  case sessionUpdated
+  case capabilities(capabilities: LiveVoiceCapabilities)
+  case inputCommitted
+  case speechStarted
+  case audioDelta(pcm16Le: Data, sampleRate: UInt32)
+  case transcriptDelta(delta: String)
+  case responseDone(cancelled: Bool, status: String?)
+  case toolCall(name: String, callId: String, argumentsJson: String)
+  case toolCallCancelled(ids: [String])
+  case error(code: String?, param: String?, message: String, nonFatal: Bool, commitEmpty: Bool)
 public enum LiveVoiceSettingsCommandError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError
   case Failed(code: String, description: String)
   public var errorDescription: String?
@@ -912,11 +920,6 @@ public enum LiveVoiceTokenSyncState: Equatable, Hashable
   case none
   case localOnly
   case synced
-public enum LiveVoiceToolInputKind: Equatable, Hashable
-  case progress
-  case resultDone
-  case resultFailed
-  case resultStopped
 public enum LiveVoiceUrlError: Equatable, Hashable
   case invalidUrl
   case unsupportedScheme
@@ -945,6 +948,10 @@ public enum MutationStatusDto: Equatable, Hashable
   case updated
   case removed
   case skipped
+public enum OpenAiRealtimeDialect: Equatable, Hashable
+  case ga
+  case xai
+  case beta
 public enum OwnDeviceVerificationDto: Equatable, Hashable
   case unknown
   case unverified
@@ -1263,18 +1270,37 @@ public enum VerificationSasError: Swift.Error, Equatable, Hashable, Foundation.L
 public enum WriteAckDto: Equatable, Hashable
   case ok
 public func bindingScaffoldVersion() -> String
-public func liveVoiceDecodeServerEvent(rawJson: String) -> LiveVoiceServerEvent?
-public func liveVoiceEncodeInputToolResult(kind: LiveVoiceToolInputKind, detail: String, spoken: String?) -> String
-public func liveVoiceEncodeInputUserText(text: String) -> String?
-public func liveVoiceEncodeSessionEnd() -> String
-public func liveVoiceEncodeSessionStart(mode: LiveVoiceMode, voice: String) -> String
+public func liveVoiceBuildDialRequest(`protocol`: LiveVoiceProtocol, endpointUrl: String, model: String?, token: String?) -> LiveVoiceDialRequest?
+public func liveVoiceDecodeProtocolEvents(`protocol`: LiveVoiceProtocol, endpointUrl: String, rawJson: String, defaultOutputRate: UInt32) -> [LiveVoiceServerEvent]
+public func liveVoiceDefaultEndpoint(`protocol`: LiveVoiceProtocol) -> String
+public func liveVoiceDefaultInputSampleRate(`protocol`: LiveVoiceProtocol) -> UInt32
+public func liveVoiceDefaultOutputSampleRate(`protocol`: LiveVoiceProtocol) -> UInt32
+public func liveVoiceEncodeGeminiActivityEnd() -> String
+public func liveVoiceEncodeGeminiActivityStart() -> String
+public func liveVoiceEncodeGeminiAudioChunk(pcm16Le: Data, inputSampleRate: UInt32) -> String
+public func liveVoiceEncodeGeminiAudioStreamEnd() -> String
+public func liveVoiceEncodeGeminiProbeSetup(model: String) -> String
+public func liveVoiceEncodeGeminiSetup(mode: LiveVoiceMode, model: String, voice: String, pttMode: Bool) -> String
+public func liveVoiceEncodeGeminiToolResponse(callId: String, name: String, status: String, message: String) -> String
+public func liveVoiceEncodeGeminiUserText(text: String) -> String?
+public func liveVoiceEncodeOpenaiAudioAppend(pcm16Le: Data) -> String
+public func liveVoiceEncodeOpenaiAudioCommit() -> String
+public func liveVoiceEncodeOpenaiCapabilitiesGet() -> String
+public func liveVoiceEncodeOpenaiFunctionCallOutput(callId: String, status: String, message: String) -> String
+public func liveVoiceEncodeOpenaiResponseCancel() -> String
+public func liveVoiceEncodeOpenaiResponseCreate(toolChoiceNone: Bool) -> String
+public func liveVoiceEncodeOpenaiSessionUpdate(dialect: OpenAiRealtimeDialect, mode: LiveVoiceMode, voice: String, pttMode: Bool, inputSampleRate: UInt32, outputSampleRate: UInt32) -> String
+public func liveVoiceEncodeOpenaiUserTextFrames(text: String, toolChoiceNone: Bool) -> [String]
+public func liveVoiceEndpointOriginKey(`protocol`: LiveVoiceProtocol, endpointUrl: String) -> String?
 public func liveVoiceEvaluateDelegateCall(roomId: String, name: String, callId: String?, argumentsJson: String) -> LiveVoiceDelegateDecision
-public func liveVoiceFormatAgentApproval(rawApprovalBody: String) -> LiveVoiceToolInput
-public func liveVoiceFormatAgentReply(senderName: String?, rawReply: String) -> LiveVoiceToolInput?
-public func liveVoiceNormalizePreset(raw: String?) -> String
+public func liveVoiceFallbackOpenaiDialect(current: OpenAiRealtimeDialect, param: String?) -> OpenAiRealtimeDialect?
+public func liveVoiceFormatAgentApprovalPrompt(rawApprovalBody: String) -> String
+public func liveVoiceFormatAgentReplyPrompt(senderName: String?, rawReply: String) -> String?
+public func liveVoiceNormalizeModel(raw: String?) -> String
+public func liveVoiceNormalizeVoiceId(raw: String?) -> String
 public func liveVoicePcm16Rms(pcm16Le: Data) -> Float
-public func liveVoicePresets() -> [String]
 public func liveVoiceSanitizeForSummary(raw: String, senderName: String?) -> String?
+public func liveVoiceScrubError(raw: String, token: String?) -> String
 public func liveVoiceShouldTransmitMic(pttMode: Bool, pttPressed: Bool, muted: Bool, playbackActive: Bool, hardwareAecActive: Bool, allowBargeIn: Bool, interrupted: Bool) -> Bool
 public func liveVoiceValidateEndpoint(raw: String) -> LiveVoiceUrlValidationDto
 public func loginFlows(homeserverUrl: String, appVersion: String) async throws -> [LoginFlowDto]
@@ -1822,23 +1848,38 @@ public struct LinkPreviewDto: Equatable, Hashable
   public var siteName: String?
   public var image: Data?
   public init(url: String, title: String, description: String?, siteName: String?, image: Data?)
+public struct LiveVoiceCapabilities: Equatable, Hashable
+  public var dialect: OpenAiRealtimeDialect?
+  public var model: String?
+  public var defaultVoice: String?
+  public var voices: [LiveVoiceOption]
+  public var inputSampleRate: UInt32?
+  public var outputSampleRate: UInt32?
+  public init(dialect: OpenAiRealtimeDialect?, model: String?, defaultVoice: String?, voices: [LiveVoiceOption], inputSampleRate: UInt32?, outputSampleRate: UInt32?)
+public struct LiveVoiceDialRequest: Equatable, Hashable
+  public var dialUrl: String
+  public var authorizationHeader: String?
+  public var usesQueryKey: Bool
+  public init(dialUrl: String, authorizationHeader: String?, usesQueryKey: Bool)
+public struct LiveVoiceOption: Equatable, Hashable
+  public var id: String
+  public var label: String
+  public var description: String?
+  public init(id: String, label: String, description: String?)
 public struct LiveVoiceSyncedSettings: Equatable, Hashable
   public var version: UInt32
+  public var `protocol`: LiveVoiceProtocol
   public var endpointUrl: String
+  public var model: String
   public var voice: String
   public var pttMode: Bool
   public var autoSpeakAgentReplies: Bool
-  public init(version: UInt32, endpointUrl: String, voice: String, pttMode: Bool, autoSpeakAgentReplies: Bool)
+  public init(version: UInt32, `protocol`: LiveVoiceProtocol, endpointUrl: String, model: String, voice: String, pttMode: Bool, autoSpeakAgentReplies: Bool)
 public struct LiveVoiceTokenPullDto: Equatable, Hashable
   public var status: LiveVoiceTokenPullStatus
   public var token: String?
   public var updatedAt: UInt64
   public init(status: LiveVoiceTokenPullStatus, token: String?, updatedAt: UInt64)
-public struct LiveVoiceToolInput: Equatable, Hashable
-  public var kind: LiveVoiceToolInputKind
-  public var text: String
-  public var spoken: String?
-  public init(kind: LiveVoiceToolInputKind, text: String, spoken: String?)
 public struct LiveVoiceUrlValidationDto: Equatable, Hashable
   public var valid: Bool
   public var normalizedUrl: String

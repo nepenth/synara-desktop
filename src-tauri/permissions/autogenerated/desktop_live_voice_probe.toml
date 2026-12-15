@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-desktop-live-voice-probe"
+description = "Enables the desktop_live_voice_probe command without any pre-configured scope."
+commands.allow = ["desktop_live_voice_probe"]
+
+[[permission]]
+identifier = "deny-desktop-live-voice-probe"
+description = "Denies the desktop_live_voice_probe command without any pre-configured scope."
+commands.deny = ["desktop_live_voice_probe"]
