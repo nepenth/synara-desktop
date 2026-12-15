@@ -130,7 +130,7 @@
 
 ## [3.5.2] - 2026-11-24
 
-- Link previews (desktop and iOS): a message that mentions someone could show a preview card for that person's homeserver ("Synapse is running"). The mention's plain body spells the user ID out, and link detection took the server name of `@puck:example.org` as a web address when the formatted body had no link to preview. A server name that directly follows a Matrix ID's sigil and localpart (`@name:`, `#room:`, `!id:`, `$event:`, `+group:`) is no longer a link, so it is not previewed and not tappable in plain text either.
+- Link previews (desktop and iOS): a message that mentions someone could show a preview card for that person's homeserver ("Synapse is running"). The mention's plain body spells the user ID out, and link detection took the server name of `@alex:example.org` as a web address when the formatted body had no link to preview. A server name that directly follows a Matrix ID's sigil and localpart (`@name:`, `#room:`, `!id:`, `$event:`, `+group:`) is no longer a link, so it is not previewed and not tappable in plain text either.
 
 ## [3.5.1] - 2026-11-24
 
@@ -238,7 +238,7 @@
 - Security: RUSTSEC-2026-0459 (bundled SQLite and crafted -wal files) is recorded as a scoped audit exception until the Matrix SDK release that moves to rusqlite 0.41; see docs/rust-dependency-security.md.
 - iOS: tapping a mention opens that person's member sheet in Synara (the one the room's member list shows), or a short note when they are not in the room, instead of opening matrix.to in Safari. Room and thread timelines both handle it.
 - Slash commands (desktop and iOS): Core now parses, checks and runs every slash command, so both apps offer the same ones. New: `/topic`, `/roomname`, `/nick`, `/myavatar`, `/op`, `/deop`, `/msg`, `/query`, `/whois` (opens the profile), `/upgraderoom`, `/jumptodate`, `/spoiler`, `/plain`, `/html`, `/lenny` and `/help`, with `/j` and `/goto` for `/join` and `/part` for `/leave`. The suggestion list shows each command's usage and only the commands your power level allows here (no `/ban` for someone who can't ban; `/converttodm` only outside direct messages). `/ban`, `/delete` and `/upgraderoom` ask before they run. `/acl` on a room without a server ACL starts from "allow every server" instead of an empty allow list that would shut everyone out. iOS gets slash commands for the first time: a suggestion list in the composer, a confirmation alert, and the profile sheet, room jump or help sheet a command asks for.
-- Mentions (desktop and iOS): typing "@Puck" without picking from the list now sends a real mention (pill and `m.mentions`) when exactly one member of the room is called that; a name two members share, or nobody's, stays text. Full Matrix IDs and their localparts (`@puck`) work too.
+- Mentions (desktop and iOS): typing "@Alex" without picking from the list now sends a real mention (pill and `m.mentions`) when exactly one member of the room is called that; a name two members share, or nobody's, stays text. Full Matrix IDs and their localparts (`@alex`) work too.
 - Desktop (Linux, macOS): an agent-approval notification now closes itself once the approval is decided on any device (for example on your iPhone), settled by Hermes editing the card, removed, or expired, even with the window closed to the tray. Before, it stayed on screen (on Linux, until dismissed by hand) because the approval inbox drops a card Hermes edited to its outcome instead of reporting it decided, and only the window's own timers could close it. The desktop app now checks each approval alert it showed with Core every 10 seconds until it is settled.
 
 ## [2.9.1] - 2026-11-06
@@ -532,7 +532,7 @@
 - Sessions: stop rejected refresh-token recovery loops, present expired-session guidance, and keep homeserver capability checks anonymous.
 - Persistence: track failed credential saves, retry local writes under the active session lease, and retain bounded diagnostics while preserving encrypted history when retiring rejected credentials.
 - iOS: distinguish device verification from decryption failures, connect Retry Decryption to the Core-owned live timeline, and avoid unmeasured session-wide decryption counts.
-- iOS: update the Support address to synara-support@whyland.com, reduce space above Favorites, and join the composer background to the keyboard.
+- iOS: update the Support address to support@whylandcreative.com, reduce space above Favorites, and join the composer background to the keyboard.
 - Dependencies: integrate the reviewed renderer updates and patch Seroval and source-map-js advisories.
 
 ## [2.1.45] - 2026-10-05

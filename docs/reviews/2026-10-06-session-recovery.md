@@ -92,7 +92,7 @@ SDK decryption once when trust changes to verified with placeholders present.
 The subscription is cancelled when the view disappears or changes sessions.
 Security now directs users to room history when no session-wide count exists.
 
-The Support link and mailto target use synara-support@whyland.com. Room lists
+The Support link and mailto target use support@whylandcreative.com. Room lists
 remove the system top content margin beneath the custom filter header. Composer
 backgrounds extend through the keyboard/container safe areas, while controls
 retain keyboard avoidance; focused composing omits the home-indicator padding.

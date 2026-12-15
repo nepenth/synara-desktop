@@ -598,7 +598,7 @@ mod tests {
     #[test]
     fn nse_policy_filters_actual_sender_before_truncation_but_never_approval() {
         let p = crate::app::notifications::AgentNotificationPreferences {
-            agent_user_ids: vec!["@forge:example.org".into()],
+            agent_user_ids: vec!["@agent:example.org".into()],
             notify_tool_activity: false,
             notify_commentary: false,
             notify_final_responses: false,
@@ -606,7 +606,7 @@ mod tests {
         };
         let tools = "**🛠 Tool activity (7 updates)**\n1. terminal";
         assert_eq!(
-            preview_from_status_with_preferences(policy_status("@forge:example.org", tools), &p)
+            preview_from_status_with_preferences(policy_status("@agent:example.org", tools), &p)
                 .unwrap_err()
                 .code(),
             "p4-s11-nse-agent-policy-filtered"
@@ -619,7 +619,7 @@ mod tests {
         .is_ok());
         let approval = preview_from_status_with_preferences(
             policy_status(
-                "@forge:example.org",
+                "@agent:example.org",
                 "Approval Required: Dangerous Command\nReason: cleanup\n```\nrm file\n```",
             ),
             &p,
@@ -644,11 +644,11 @@ mod tests {
             .expect("an unconfigured account keeps approvals");
         assert!(unconfigured.is_agent_approval);
         let p = crate::app::notifications::AgentNotificationPreferences {
-            agent_user_ids: vec!["@forge:example.org".into()],
+            agent_user_ids: vec!["@agent:example.org".into()],
             ..Default::default()
         };
         let listed =
-            preview_from_status_with_preferences(policy_status("@forge:example.org", prompt), &p)
+            preview_from_status_with_preferences(policy_status("@agent:example.org", prompt), &p)
                 .unwrap();
         assert!(listed.is_agent_approval);
         let impostor =

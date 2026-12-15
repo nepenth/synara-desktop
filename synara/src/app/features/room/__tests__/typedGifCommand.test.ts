@@ -17,7 +17,7 @@ test('other text that starts with /gif is sent as a message', () => {
 });
 
 test('any command can be typed out instead of picked from the list', () => {
-  assert.equal(typedCommandName('/remove @puck:example.org'), 'remove');
+  assert.equal(typedCommandName('/remove @alex:example.org'), 'remove');
   assert.equal(typedCommandName('/kick @a:b -r spam'), 'kick');
   assert.equal(typedCommandName('/me waves'), 'me');
   assert.equal(typedCommandName('/leave'), 'leave');

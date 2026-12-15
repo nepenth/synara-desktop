@@ -3572,7 +3572,7 @@ private enum SettingsLink {
         case .privacy:
             return "https://synara.app/privacy"
         case .support:
-            return "synara-support@whyland.com"
+            return "support@whylandcreative.com"
         }
     }
 
@@ -3581,7 +3581,7 @@ private enum SettingsLink {
         case .privacy:
             return URL(string: "https://synara.app/privacy")!
         case .support:
-            return URL(string: "mailto:synara-support@whyland.com")!
+            return URL(string: "mailto:support@whylandcreative.com")!
         }
     }
 }
