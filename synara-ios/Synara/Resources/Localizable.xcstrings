@@ -2094,7 +2094,304 @@
     "the last year": {},
     "this session": {},
     "you": {},
-    "you@example.org": {}
+    "you@example.org": {},
+    "OpenAI Realtime": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenAI Realtime"
+          }
+        }
+      }
+    },
+    "Gemini Live": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemini Live"
+          }
+        }
+      }
+    },
+    "Protocol": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protocol"
+          }
+        }
+      }
+    },
+    "Access token / API key": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Access token / API key"
+          }
+        }
+      }
+    },
+    "Enter new key or token to replace stored secret": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter new key or token to replace stored secret"
+          }
+        }
+      }
+    },
+    "Paste API key or bearer token": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste API key or bearer token"
+          }
+        }
+      }
+    },
+    "Model (optional, e.g. gpt-realtime)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model (optional, e.g. gpt-realtime)"
+          }
+        }
+      }
+    },
+    "Model (e.g. gemini-2.5-flash-native-audio-preview)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model (e.g. gemini-2.5-flash-native-audio-preview)"
+          }
+        }
+      }
+    },
+    "Voice ID (blank = server default, e.g. alloy, marin)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice ID (blank = server default, e.g. alloy, marin)"
+          }
+        }
+      }
+    },
+    "Voice ID (blank = server default, e.g. Puck, Kore)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice ID (blank = server default, e.g. Puck, Kore)"
+          }
+        }
+      }
+    },
+    "Checking endpoint…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking endpoint…"
+          }
+        }
+      }
+    },
+    "Test & refresh voices": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test & refresh voices"
+          }
+        }
+      }
+    },
+    "Server default": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server default"
+          }
+        }
+      }
+    },
+    "Connect any OpenAI Realtime or Gemini Live endpoint over trusted wss:// (or loopback ws://). Leave blank to hide Live Voice controls across rooms. Endpoint preferences sync via Matrix account data; API keys and tokens are encrypted via Matrix Secret Storage (Recovery) with local Keychain fallback.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect any OpenAI Realtime or Gemini Live endpoint over trusted wss:// (or loopback ws://). Leave blank to hide Live Voice controls across rooms. Endpoint preferences sync via Matrix account data; API keys and tokens are encrypted via Matrix Secret Storage (Recovery) with local Keychain fallback."
+          }
+        }
+      }
+    },
+    "Enter an API key or access token before saving.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter an API key or access token before saving."
+          }
+        }
+      }
+    },
+    "Access token is too long.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Access token is too long."
+          }
+        }
+      }
+    },
+    "Access token cannot contain control characters.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Access token cannot contain control characters."
+          }
+        }
+      }
+    },
+    "Access token cannot contain line breaks.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Access token cannot contain line breaks."
+          }
+        }
+      }
+    },
+    "Enter a valid Live Voice WebSocket URL.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a valid Live Voice WebSocket URL."
+          }
+        }
+      }
+    },
+    "Could not connect to Gemini Live endpoint.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not connect to Gemini Live endpoint."
+          }
+        }
+      }
+    },
+    "Gemini Live closed before setupComplete (check API key and model).": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemini Live closed before setupComplete (check API key and model)."
+          }
+        }
+      }
+    },
+    "Timed out waiting for Gemini Live setupComplete.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timed out waiting for Gemini Live setupComplete."
+          }
+        }
+      }
+    },
+    "Endpoint closed before session.created (check credentials or model).": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Endpoint closed before session.created (check credentials or model)."
+          }
+        }
+      }
+    },
+    "Timed out waiting for session.created.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timed out waiting for session.created."
+          }
+        }
+      }
+    },
+    "Connected · enter any voice ID or use Server default.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected · enter any voice ID or use Server default."
+          }
+        }
+      }
+    },
+    "Connected · discovered %lld voices.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected · discovered %lld voices."
+          }
+        }
+      }
+    },
+    "Authentication failed. Check your Live Voice API key or access token.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authentication failed. Check your Live Voice API key or access token."
+          }
+        }
+      }
+    }
   },
   "version": "1.0"
 }

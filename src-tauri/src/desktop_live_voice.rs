@@ -1,4 +1,6 @@
-//! Native desktop full-duplex Live Voice client for AmphionLive (`/ws/amphionlive`).
+//! Native desktop full-duplex Live Voice client supporting industry-standard
+//! OpenAI Realtime (`/v1/realtime` — GA, xAI/hybrid, and beta/vLLM dialects)
+//! and Google Gemini Live (`BidiGenerateContent`) WebSocket protocols.
 //!
 //! Keeps both audio I/O (`cpal`) and the authenticated WebSocket transport
 //! (`tokio-tungstenite` over `rustls` with OS native trust roots) inside native
@@ -6,11 +8,11 @@
 //! relaxations).
 //!
 //! All protocol encoding/decoding, URL validation (`wss://` + loopback `ws://` only),
-//! voice presets, 80 ms silence-clock framing, Voice Summary sanitization, and
-//! slash/bang delegation safety guards are delegated to the shared
-//! `synara_core::app::live_voice` module so Desktop and iOS stay in lockstep.
+//! voice discovery sanitization, Voice Summary sanitization, and slash/bang
+//! delegation safety guards are delegated to the shared `synara_core::app::live_voice`
+//! module so Desktop and iOS stay in lockstep.
 
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -21,17 +23,24 @@ use cpal::{FromSample, Sample, SampleFormat};
 use futures_util::{SinkExt, StreamExt};
 use serde::{Deserialize, Serialize};
 use synara_core::app::live_voice::{
-    build_voice_summary_prompt, compute_playback_mute_until_ms, decode_server_event,
-    encode_input_tool_result, encode_input_user_text, encode_session_end, encode_session_start,
-    evaluate_delegate_tool_call, format_agent_approval_tool_input, format_agent_reply_tool_input,
-    normalize_live_voice_preset, should_close_summary_after_drain, should_emit_uplink_backstop,
-    should_flush_playback_on_yield, should_transmit_live_voice_mic, validate_live_voice_endpoint,
+    build_live_voice_dial_request, build_voice_summary_prompt, compute_playback_mute_until_ms,
+    decode_protocol_server_events, default_live_voice_input_sample_rate,
+    default_live_voice_output_sample_rate, encode_gemini_activity_end,
+    encode_gemini_activity_start, encode_gemini_audio_chunk, encode_gemini_audio_stream_end,
+    encode_gemini_probe_setup, encode_gemini_setup, encode_gemini_tool_response,
+    encode_gemini_user_text, encode_openai_audio_append, encode_openai_audio_commit,
+    encode_openai_capabilities_get, encode_openai_function_call_output,
+    encode_openai_response_cancel, encode_openai_response_create, encode_openai_session_update,
+    encode_openai_user_text_frames, evaluate_delegate_tool_call,
+    fallback_openai_dialect_for_error_param, format_agent_approval_spoken_prompt,
+    format_agent_reply_spoken_prompt, is_allowed_sample_rate, live_voice_endpoint_origin,
+    normalize_live_voice_id, normalize_live_voice_model, scrub_live_voice_error,
+    should_close_summary_after_drain, should_flush_playback_on_yield,
+    should_transmit_live_voice_mic, validate_live_voice_endpoint, LiveVoiceCapabilities,
     LiveVoiceDelegateDecision, LiveVoiceDelegateDeduplicator, LiveVoiceDelegateKind, LiveVoiceMode,
-    LiveVoiceServerEvent, LiveVoiceToolInputKind, LiveVoiceUplinkFramer, AMPHION_FRAME_MS,
-    AMPHION_INPUT_FRAME_BYTES, AMPHION_INPUT_FRAME_SAMPLES, AMPHION_INPUT_SAMPLE_RATE,
-    AMPHION_OUTPUT_SAMPLE_RATE, DEFAULT_LIVE_VOICE_PRESET, PLAYBACK_MAX_BUFFERED_SAMPLES,
-    PLAYBACK_MAX_BUFFERED_SECONDS, PLAYBACK_PREBUFFER_MAX_WAIT_MS, PLAYBACK_PREBUFFER_MS,
-    PLAYBACK_TAIL_GUARD_MS, SUMMARY_DRAIN_TIMEOUT_MS,
+    LiveVoiceProtocol, LiveVoiceServerEvent, LiveVoiceUplinkFramer, OpenAiRealtimeDialect,
+    MAX_WS_MESSAGE_BYTES, PLAYBACK_MAX_BUFFERED_SECONDS, PLAYBACK_PREBUFFER_MAX_WAIT_MS,
+    PLAYBACK_PREBUFFER_MS, PLAYBACK_TAIL_GUARD_MS, SUMMARY_DRAIN_TIMEOUT_MS,
 };
 use synara_core::app::live_voice_token::{
     validate_bearer_token, LiveVoiceTokenPullOutcome, LiveVoiceTokenSyncState,
@@ -40,6 +49,7 @@ use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tokio::sync::{mpsc as tokio_mpsc, Mutex as TokioMutex};
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::http::HeaderValue;
+use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 use tokio_tungstenite::tungstenite::Message as WsMessage;
 use zeroize::Zeroizing;
 
@@ -47,9 +57,12 @@ use zeroize::Zeroizing;
 use keyring::{Entry, Error as KeyringError};
 
 const LIVE_VOICE_KEYRING_SERVICE: &str = "app.synara.desktop.live-voice";
+// Retain existing keyring account key so upgraded desktops seamlessly reuse their stored secret.
 const LIVE_VOICE_KEYRING_ACCOUNT: &str = "amphion-bearer-token";
 const LEVEL_EMIT_INTERVAL: Duration = Duration::from_millis(80);
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(15);
+const PROBE_HELLO_TIMEOUT: Duration = Duration::from_secs(6);
+const PROBE_CAPABILITIES_TIMEOUT: Duration = Duration::from_millis(1_200);
 const TEARDOWN_TIMEOUT: Duration = Duration::from_millis(1_500);
 const DOWNLINK_CHANNEL_CAPACITY: usize = 512;
 
@@ -61,7 +74,11 @@ pub const EVENT_LIVE_VOICE_TRANSCRIPT: &str = "synara://live-voice-transcript";
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DesktopLiveVoiceConfigureInput {
+    #[serde(default)]
+    pub protocol: Option<String>,
     pub endpoint_url: String,
+    #[serde(default)]
+    pub model: Option<String>,
     #[serde(default)]
     pub bearer_token: Option<String>,
     #[serde(default)]
@@ -72,6 +89,28 @@ pub struct DesktopLiveVoiceConfigureInput {
     pub ptt_mode: bool,
     #[serde(default)]
     pub auto_speak_agent_replies: bool,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DesktopLiveVoiceProbeInput {
+    #[serde(default)]
+    pub protocol: Option<String>,
+    #[serde(default)]
+    pub endpoint_url: Option<String>,
+    #[serde(default)]
+    pub model: Option<String>,
+    #[serde(default)]
+    pub bearer_token: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DesktopLiveVoiceProbeDto {
+    pub ok: bool,
+    pub protocol: String,
+    pub capabilities: LiveVoiceCapabilities,
+    pub message: String,
 }
 
 fn default_ptt_mode() -> bool {
@@ -115,7 +154,9 @@ pub struct DesktopLiveVoiceStatusDto {
     pub has_token: bool,
     /// `"none"` | `"local_only"` | `"synced"` — never reveals raw token material.
     pub token_sync_state: String,
+    pub protocol: String,
     pub endpoint_url: String,
+    pub model: String,
     pub voice: String,
     pub mode: String,
     pub ptt_mode: bool,
@@ -127,6 +168,7 @@ pub struct DesktopLiveVoiceStatusDto {
     pub active_room_id: Option<String>,
     pub active_mode: Option<String>,
     pub last_error: Option<String>,
+    pub discovered_capabilities: Option<LiveVoiceCapabilities>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -161,7 +203,9 @@ struct LiveVoiceTranscriptPayload {
 
 #[derive(Debug, Clone)]
 struct LiveVoiceConfig {
+    protocol: LiveVoiceProtocol,
     endpoint_url: String,
+    model: String,
     voice: String,
     ptt_mode: bool,
     auto_speak_agent_replies: bool,
@@ -170,22 +214,33 @@ struct LiveVoiceConfig {
 impl Default for LiveVoiceConfig {
     fn default() -> Self {
         Self {
+            protocol: LiveVoiceProtocol::OpenaiRealtime,
             endpoint_url: String::new(),
-            voice: DEFAULT_LIVE_VOICE_PRESET.to_owned(),
+            model: String::new(),
+            voice: String::new(),
             ptt_mode: true,
             auto_speak_agent_replies: false,
         }
     }
 }
 
+enum UplinkPacket {
+    PttPressed,
+    AudioFrame(Vec<u8>),
+    PttReleased,
+}
+
 enum SessionCommand {
-    RawText(String),
+    RawTextFrames(Vec<String>),
+    MuteChanged(bool),
+    PttModeChanged(bool),
     Fail(String),
     Stop,
 }
 
 struct ActiveLiveSession {
     session_gen: u64,
+    protocol: LiveVoiceProtocol,
     room_id: String,
     mode: LiveVoiceMode,
     session_start: Instant,
@@ -208,17 +263,18 @@ struct InnerState {
     /// Cached token presence so `emit_status` never hits OS Keychain IPC under the Mutex.
     has_token_cached: Option<bool>,
     token_sync_state: LiveVoiceTokenSyncState,
+    /// Last discovered server capabilities for the currently configured endpoint.
+    discovered_capabilities: Option<LiveVoiceCapabilities>,
+    discovered_for_endpoint: String,
     #[cfg(test)]
     ephemeral_token: Option<Zeroizing<String>>,
 }
 
 pub struct DesktopLiveVoiceState {
     inner: Arc<Mutex<InnerState>>,
-    /// Serializes `start`, `stop`, `summarize_text`, and exit/logout teardown so
-    /// concurrent calls can never race on `max_sessions=1`.
+    /// Serializes `start`, `stop`, `summarize_text`, and exit/logout teardown.
     lifecycle_lock: Arc<TokioMutex<()>>,
-    /// Serializes OS keyring + Matrix E2EE token sync writes so concurrent wakeups
-    /// never interleave stale reads/writes.
+    /// Serializes OS keyring + Matrix E2EE token sync writes.
     token_sync_lock: Arc<TokioMutex<()>>,
     next_session_gen: Arc<AtomicU64>,
 }
@@ -239,6 +295,8 @@ impl DesktopLiveVoiceState {
                 active: None,
                 has_token_cached: None,
                 token_sync_state: LiveVoiceTokenSyncState::None,
+                discovered_capabilities: None,
+                discovered_for_endpoint: String::new(),
                 #[cfg(test)]
                 ephemeral_token: None,
             })),
@@ -255,8 +313,7 @@ impl DesktopLiveVoiceState {
         guard.active.is_some() || guard.lifecycle == "connecting"
     }
 
-    /// Bounded teardown invoked on app quit (`RunEvent::ExitRequested`) so
-    /// `amphion-edge`'s `max_sessions=1` slot is released cleanly via `session.end`.
+    /// Bounded teardown invoked on app quit (`RunEvent::ExitRequested`).
     pub async fn teardown_for_exit(&self) {
         let _lifecycle = self.lifecycle_lock.lock().await;
         teardown_active_session(&self.inner).await;
@@ -273,6 +330,8 @@ impl DesktopLiveVoiceState {
             guard.config = LiveVoiceConfig::default();
             guard.has_token_cached = Some(false);
             guard.token_sync_state = LiveVoiceTokenSyncState::None;
+            guard.discovered_capabilities = None;
+            guard.discovered_for_endpoint.clear();
             guard.last_error = None;
             #[cfg(test)]
             {
@@ -294,6 +353,13 @@ fn ensure_rustls_provider() {
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 }
 
+fn bounded_ws_config() -> WebSocketConfig {
+    let mut cfg = WebSocketConfig::default();
+    cfg.max_message_size = Some(MAX_WS_MESSAGE_BYTES);
+    cfg.max_frame_size = Some(MAX_WS_MESSAGE_BYTES);
+    cfg
+}
+
 fn elapsed_mono_ms(start: Instant) -> u64 {
     start.elapsed().as_millis().min(u128::from(u64::MAX)) as u64
 }
@@ -306,22 +372,45 @@ fn is_playback_active(session: &ActiveLiveSession) -> bool {
 
 // MARK: - Keyring Storage (Off-Mutex)
 
-fn probe_keyring_has_token() -> bool {
-    #[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
-    {
-        if let Ok(entry) = Entry::new(LIVE_VOICE_KEYRING_SERVICE, LIVE_VOICE_KEYRING_ACCOUNT) {
-            return matches!(entry.get_password(), Ok(secret) if !secret.trim().is_empty());
-        }
-    }
-    false
+/// Bound keyring secret tying an API key / token to its `(protocol, host:port)` origin
+/// so switching protocol or host never leaks a secret to a different endpoint.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct BoundKeyringSecret {
+    origin: String,
+    token: String,
 }
 
-fn load_keyring_token() -> Option<Zeroizing<String>> {
+fn parse_keyring_secret(raw: String) -> (Option<String>, Zeroizing<String>) {
+    if raw.trim_start().starts_with('{') {
+        if let Ok(parsed) = serde_json::from_str::<BoundKeyringSecret>(&raw) {
+            let trimmed = parsed.token.trim().to_owned();
+            if !trimmed.is_empty() {
+                let origin = parsed.origin.trim().to_owned();
+                return (
+                    (!origin.is_empty()).then_some(origin),
+                    Zeroizing::new(trimmed),
+                );
+            }
+        }
+    }
+    (None, Zeroizing::new(raw))
+}
+
+fn probe_keyring_has_token() -> bool {
+    load_keyring_secret().is_some()
+}
+
+fn load_keyring_secret() -> Option<(Option<String>, Zeroizing<String>)> {
     #[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
     {
         if let Ok(entry) = Entry::new(LIVE_VOICE_KEYRING_SERVICE, LIVE_VOICE_KEYRING_ACCOUNT) {
             match entry.get_password() {
-                Ok(secret) if !secret.trim().is_empty() => return Some(Zeroizing::new(secret)),
+                Ok(secret) if !secret.trim().is_empty() => {
+                    let (origin, tok) = parse_keyring_secret(secret);
+                    if !tok.trim().is_empty() {
+                        return Some((origin, tok));
+                    }
+                }
                 Ok(_) | Err(KeyringError::NoEntry) | Err(_) => {}
             }
         }
@@ -329,23 +418,48 @@ fn load_keyring_token() -> Option<Zeroizing<String>> {
     None
 }
 
-fn save_keyring_token(token: &str) -> Result<(), String> {
+/// Load the stored secret ONLY if its bound origin matches `expected_origin`
+/// (or it is an unbound legacy pre-v3.16 secret on a non-Gemini endpoint).
+fn load_keyring_token_for_origin(expected_origin: Option<&str>) -> Option<Zeroizing<String>> {
+    let expected = expected_origin?;
+    let (bound_origin, token) = load_keyring_secret()?;
+    match bound_origin.as_deref() {
+        Some(bound) if bound == expected => Some(token),
+        Some(_) => None,
+        // Legacy unbound secrets predating v3.16 must never be sent to Gemini Live.
+        None if expected.starts_with("gemini_live|") => None,
+        None => Some(token),
+    }
+}
+
+fn save_keyring_token(token: &str, origin: Option<&str>) -> Result<(), String> {
     let trimmed = token.trim();
     if trimmed.is_empty() {
         return Ok(());
     }
+    let payload = if let Some(orig) = origin.filter(|s| !s.is_empty()) {
+        Zeroizing::new(
+            serde_json::to_string(&BoundKeyringSecret {
+                origin: orig.to_owned(),
+                token: trimmed.to_owned(),
+            })
+            .map_err(|_| "Could not encode Live Voice token.".to_owned())?,
+        )
+    } else {
+        Zeroizing::new(trimmed.to_owned())
+    };
     #[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
     {
         let entry = Entry::new(LIVE_VOICE_KEYRING_SERVICE, LIVE_VOICE_KEYRING_ACCOUNT)
             .map_err(|_| "Could not access OS keyring for Live Voice token.".to_owned())?;
         entry
-            .set_password(trimmed)
+            .set_password(payload.as_str())
             .map_err(|_| "Could not save Live Voice token to OS keyring.".to_owned())?;
         Ok(())
     }
     #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
     {
-        let _ = trimmed;
+        let _ = payload;
         Err("OS keyring is unavailable on this platform.".to_owned())
     }
 }
@@ -403,11 +517,18 @@ fn status_dto_from_inner(inner: &InnerState) -> DesktopLiveVoiceStatusDto {
         ),
         None => (false, false, false, None, None),
     };
+    let discovered_capabilities = if inner.discovered_for_endpoint == inner.config.endpoint_url {
+        inner.discovered_capabilities.clone()
+    } else {
+        None
+    };
     DesktopLiveVoiceStatusDto {
         configured: !inner.config.endpoint_url.is_empty(),
         has_token,
         token_sync_state: token_sync_state.as_str().to_owned(),
+        protocol: inner.config.protocol.as_str().to_owned(),
         endpoint_url: inner.config.endpoint_url.clone(),
+        model: inner.config.model.clone(),
         voice: inner.config.voice.clone(),
         mode: LiveVoiceMode::Delegation.as_str().to_owned(),
         ptt_mode: inner.config.ptt_mode,
@@ -419,6 +540,7 @@ fn status_dto_from_inner(inner: &InnerState) -> DesktopLiveVoiceStatusDto {
         active_room_id,
         active_mode,
         last_error: inner.last_error.clone(),
+        discovered_capabilities,
     }
 }
 
@@ -431,15 +553,21 @@ pub async fn sync_token_from_core(
 ) -> DesktopLiveVoiceStatusDto {
     let _token_guard = state.token_sync_lock.lock().await;
     ensure_has_token_cached(&state.inner).await;
+    let current_origin = {
+        let guard = state.inner.lock().unwrap_or_else(|p| p.into_inner());
+        live_voice_endpoint_origin(guard.config.protocol, &guard.config.endpoint_url)
+    };
     if let Ok(outcome) = core.live_voice_token_pull().await {
         match outcome {
             LiveVoiceTokenPullOutcome::Token { token, .. } => {
-                let save_ok =
-                    tokio::task::spawn_blocking(move || save_keyring_token(token.as_str()))
-                        .await
-                        .ok()
-                        .and_then(Result::ok)
-                        .is_some();
+                let origin_for_save = current_origin.clone();
+                let save_ok = tokio::task::spawn_blocking(move || {
+                    save_keyring_token(token.as_str(), origin_for_save.as_deref())
+                })
+                .await
+                .ok()
+                .and_then(Result::ok)
+                .is_some();
                 if save_ok {
                     let mut guard = state.inner.lock().unwrap_or_else(|p| p.into_inner());
                     guard.has_token_cached = Some(true);
@@ -459,12 +587,13 @@ pub async fn sync_token_from_core(
                 }
             }
             LiveVoiceTokenPullOutcome::RemoteEmpty => {
-                // If this device holds a local fallback token and now has the E2EE sync key,
-                // automatically upgrade it to Synced.
-                let local = tokio::task::spawn_blocking(load_keyring_token)
-                    .await
-                    .ok()
-                    .flatten();
+                let origin_for_load = current_origin.clone();
+                let local = tokio::task::spawn_blocking(move || {
+                    load_keyring_token_for_origin(origin_for_load.as_deref())
+                })
+                .await
+                .ok()
+                .flatten();
                 if let Some(tok) = local {
                     if let Ok(sync_state) = core.live_voice_token_save(Some(tok.as_str())).await {
                         let mut guard = state.inner.lock().unwrap_or_else(|p| p.into_inner());
@@ -477,9 +606,7 @@ pub async fn sync_token_from_core(
                     guard.token_sync_state = LiveVoiceTokenSyncState::None;
                 }
             }
-            LiveVoiceTokenPullOutcome::Unchanged => {
-                // Remote envelope is already applied or older than our latest write; keep local state.
-            }
+            LiveVoiceTokenPullOutcome::Unchanged => {}
             LiveVoiceTokenPullOutcome::NeedsKey
             | LiveVoiceTokenPullOutcome::UnknownKey
             | LiveVoiceTokenPullOutcome::Invalid => {
@@ -533,16 +660,20 @@ fn set_error_state(app: &AppHandle, inner: &Arc<Mutex<InnerState>>, message: Str
 }
 
 fn build_ws_request(
+    protocol: LiveVoiceProtocol,
     endpoint_url: &str,
+    model: &str,
     token: Option<&Zeroizing<String>>,
 ) -> Result<tokio_tungstenite::tungstenite::http::Request<()>, String> {
-    let mut req = endpoint_url
-        .into_client_request()
-        .map_err(|e| format!("Invalid WebSocket request URL: {e}"))?;
-    if let Some(tok) = token {
-        let header_str = format!("Bearer {}", tok.as_str());
-        let header_val = HeaderValue::from_str(&header_str)
-            .map_err(|_| "Bearer token contains invalid HTTP header characters.".to_owned())?;
+    let raw_token = token.map(|t| t.as_str());
+    let dial = build_live_voice_dial_request(protocol, endpoint_url, Some(model), raw_token)
+        .map_err(|e| e.user_message().to_owned())?;
+    let mut req = dial.dial_url.into_client_request().map_err(|e| {
+        scrub_live_voice_error(&format!("Invalid WebSocket request URL: {e}"), raw_token)
+    })?;
+    if let Some(auth) = dial.authorization_header {
+        let header_val = HeaderValue::from_str(&auth)
+            .map_err(|_| "Access token contains invalid HTTP header characters.".to_owned())?;
         req.headers_mut().insert("Authorization", header_val);
     }
     Ok(req)
@@ -550,9 +681,6 @@ fn build_ws_request(
 
 // MARK: - Anti-Aliasing Low-Pass Filter & Resampler
 
-/// 2nd-order Butterworth low-pass biquad used to band-limit capture audio below
-/// the 16 kHz Nyquist limit (`7,200 Hz`) prior to decimation so sibilants and
-/// high-frequency room noise do not alias into Nemotron-ASR.
 pub(crate) struct BiquadLowPass {
     b0: f32,
     b1: f32,
@@ -568,7 +696,7 @@ impl BiquadLowPass {
         let sr = (sample_rate.max(1)) as f64;
         let fc = (f64::from(cutoff_hz)).min(sr * 0.45).max(100.0);
         let k = (std::f64::consts::PI * fc / sr).tan();
-        let q = std::f64::consts::FRAC_1_SQRT_2; // Butterworth Q = 0.7071
+        let q = std::f64::consts::FRAC_1_SQRT_2;
         let norm = 1.0 / (1.0 + k / q + k * k);
         let b0 = k * k * norm;
         let b1 = 2.0 * b0;
@@ -595,8 +723,6 @@ impl BiquadLowPass {
     }
 }
 
-/// Stateful mono PCM resampler with optional Butterworth anti-aliasing LPF
-/// when downsampling.
 pub(crate) struct MonoPcmResampler {
     input_rate: u32,
     output_rate: u32,
@@ -611,7 +737,6 @@ impl MonoPcmResampler {
         let input_rate = input_rate.max(1);
         let output_rate = output_rate.max(1);
         let lpf = if input_rate > output_rate {
-            // Cut off at 0.45 * output_rate (7.2 kHz for 16 kHz uplink).
             Some(BiquadLowPass::new(input_rate, (output_rate as f32) * 0.45))
         } else {
             None
@@ -624,6 +749,10 @@ impl MonoPcmResampler {
             prev: 0.0,
             has_prev: false,
         }
+    }
+
+    pub(crate) fn input_rate(&self) -> u32 {
+        self.input_rate
     }
 
     pub(crate) fn push(&mut self, input: &[f32], out: &mut Vec<f32>) {
@@ -686,7 +815,7 @@ fn pcm16_le_to_f32_into(bytes: &[u8], out: &mut Vec<f32>) {
     }
 }
 
-// MARK: - Audio Threads (Capture / Silence Clock / Playback)
+// MARK: - Audio Threads (Capture & Playback)
 
 struct CaptureRing {
     buf: VecDeque<f32>,
@@ -702,11 +831,34 @@ impl CaptureRing {
     }
 }
 
+fn send_uplink_ordered(
+    tx: &tokio_mpsc::Sender<UplinkPacket>,
+    mut packet: UplinkPacket,
+    stop_flag: &AtomicBool,
+) -> bool {
+    let deadline = Instant::now() + Duration::from_millis(500);
+    while !stop_flag.load(Ordering::Relaxed) {
+        match tx.try_send(packet) {
+            Ok(()) => return true,
+            Err(tokio_mpsc::error::TrySendError::Full(returned)) => {
+                packet = returned;
+                if Instant::now() >= deadline {
+                    return false;
+                }
+                thread::sleep(Duration::from_millis(2));
+            }
+            Err(tokio_mpsc::error::TrySendError::Closed(_)) => return false,
+        }
+    }
+    false
+}
+
 #[allow(clippy::too_many_arguments)]
-fn spawn_capture_or_silence_thread(
+fn spawn_capture_thread(
     app: AppHandle,
     inner: Arc<Mutex<InnerState>>,
     capture_mic: bool,
+    target_input_rate: u32,
     session_start: Instant,
     stop_flag: Arc<AtomicBool>,
     ptt_mode: Arc<AtomicBool>,
@@ -714,22 +866,25 @@ fn spawn_capture_or_silence_thread(
     muted: Arc<AtomicBool>,
     playback_until_mono_ms: Arc<AtomicU64>,
     playback_buffered_samples: Arc<AtomicUsize>,
-    uplink_tx: tokio_mpsc::Sender<Vec<u8>>,
+    uplink_tx: tokio_mpsc::Sender<UplinkPacket>,
     cmd_tx: tokio_mpsc::UnboundedSender<SessionCommand>,
 ) -> thread::JoinHandle<()> {
     thread::Builder::new()
         .name("synara-live-voice-capture".to_owned())
         .spawn(move || {
             if !capture_mic {
-                run_silence_clock(
-                    app,
-                    inner,
-                    session_start,
-                    stop_flag,
-                    playback_until_mono_ms,
-                    playback_buffered_samples,
-                    uplink_tx,
-                );
+                // Mic-free QA / Voice Summary session: only track playback transitions.
+                let mut last_pb_state = false;
+                while !stop_flag.load(Ordering::Relaxed) {
+                    let now_mono = elapsed_mono_ms(session_start);
+                    let pb = now_mono < playback_until_mono_ms.load(Ordering::Relaxed)
+                        || playback_buffered_samples.load(Ordering::Relaxed) > 0;
+                    if pb != last_pb_state {
+                        last_pb_state = pb;
+                        emit_status(&app, &inner);
+                    }
+                    thread::sleep(Duration::from_millis(50));
+                }
                 return;
             }
 
@@ -751,8 +906,6 @@ fn spawn_capture_or_silence_thread(
             let sample_format = supported.sample_format();
             let config: cpal::StreamConfig = supported.into();
 
-            // Pre-allocated bounded capture buffer so the realtime cpal callback
-            // performs zero heap allocations.
             let cap_ring = Arc::new(Mutex::new(CaptureRing::new(sample_rate as usize)));
             let cap_ring_cb = Arc::clone(&cap_ring);
             let peak_bits = Arc::new(AtomicU32::new(0));
@@ -822,15 +975,14 @@ fn spawn_capture_or_silence_thread(
                 return;
             }
 
-            let mut resampler = MonoPcmResampler::new(sample_rate, AMPHION_INPUT_SAMPLE_RATE);
-            let mut framer = LiveVoiceUplinkFramer::new();
+            let mut resampler = MonoPcmResampler::new(sample_rate, target_input_rate);
+            let mut framer = LiveVoiceUplinkFramer::for_sample_rate(target_input_rate);
             let mut drained_in = Vec::with_capacity(4096);
-            let mut resampled = Vec::with_capacity(AMPHION_INPUT_FRAME_SAMPLES * 2);
-            let mut pcm_bytes = Vec::with_capacity(AMPHION_INPUT_FRAME_BYTES * 2);
+            let mut resampled = Vec::with_capacity(4096);
+            let mut pcm_bytes = Vec::with_capacity(8192);
             let mut last_level_emit = Instant::now();
-            let mut last_frame_sent = Instant::now();
-            let mut last_mic_rx = Instant::now();
             let mut last_pb_state = false;
+            let mut prev_ptt_active = false;
 
             while !stop_flag.load(Ordering::Relaxed) {
                 if input_failed.load(Ordering::Relaxed) {
@@ -854,6 +1006,24 @@ fn spawn_capture_or_silence_thread(
                 let ptt_mode_now = ptt_mode.load(Ordering::Relaxed);
                 let ptt = ptt_active.load(Ordering::Relaxed);
                 let muted_now = muted.load(Ordering::Relaxed);
+
+                // Strictly ordered FIFO on one channel:
+                // Rising edge -> PttPressed before any audio;
+                // Falling edge -> flush tail before PttReleased.
+                if ptt_mode_now && !prev_ptt_active && ptt {
+                    let _ = send_uplink_ordered(&uplink_tx, UplinkPacket::PttPressed, &stop_flag);
+                } else if ptt_mode_now && prev_ptt_active && !ptt {
+                    if let Some(tail) = framer.flush_remaining() {
+                        let _ = send_uplink_ordered(
+                            &uplink_tx,
+                            UplinkPacket::AudioFrame(tail),
+                            &stop_flag,
+                        );
+                    }
+                    let _ = send_uplink_ordered(&uplink_tx, UplinkPacket::PttReleased, &stop_flag);
+                }
+                prev_ptt_active = ptt;
+
                 let transmit_mic = should_transmit_live_voice_mic(
                     ptt_mode_now,
                     ptt,
@@ -865,33 +1035,14 @@ fn spawn_capture_or_silence_thread(
                 );
 
                 if !drained_in.is_empty() {
-                    last_mic_rx = Instant::now();
                     resampled.clear();
                     resampler.push(&drained_in, &mut resampled);
                     if !resampled.is_empty() {
                         f32_to_pcm16_le_into(&resampled, &mut pcm_bytes);
                         let frames = framer.push_pcm16(&pcm_bytes, transmit_mic);
                         for frame in frames {
-                            if uplink_tx.try_send(frame).is_ok() {
-                                last_frame_sent = Instant::now();
-                            }
+                            let _ = uplink_tx.try_send(UplinkPacket::AudioFrame(frame));
                         }
-                    }
-                }
-                if should_emit_uplink_backstop(
-                    last_mic_rx.elapsed().as_millis() as u64,
-                    last_frame_sent.elapsed().as_millis() as u64,
-                ) {
-                    // Genuine hardware mic stall (>= 240 ms with no captured samples):
-                    // reset any stale partial frame and emit one 80 ms silence frame per
-                    // 80 ms interval so AmphionLive's duplex clock stays alive without
-                    // over-driving the session input backlog on normal OS callback jitter.
-                    framer.reset();
-                    if uplink_tx
-                        .try_send(LiveVoiceUplinkFramer::silence_frame())
-                        .is_ok()
-                    {
-                        last_frame_sent = Instant::now();
                     }
                 }
 
@@ -951,37 +1102,11 @@ fn push_interleaved_ring<T: Sample>(
     }
 }
 
-fn run_silence_clock(
-    app: AppHandle,
-    inner: Arc<Mutex<InnerState>>,
-    session_start: Instant,
-    stop_flag: Arc<AtomicBool>,
-    playback_until_mono_ms: Arc<AtomicU64>,
-    playback_buffered_samples: Arc<AtomicUsize>,
-    uplink_tx: tokio_mpsc::Sender<Vec<u8>>,
-) {
-    let silence = LiveVoiceUplinkFramer::silence_frame();
-    let mut next_tick = Instant::now();
-    let mut last_pb_state = false;
-    while !stop_flag.load(Ordering::Relaxed) {
-        let _ = uplink_tx.try_send(silence.clone());
-        let now_mono = elapsed_mono_ms(session_start);
-        let pb = now_mono < playback_until_mono_ms.load(Ordering::Relaxed)
-            || playback_buffered_samples.load(Ordering::Relaxed) > 0;
-        if pb != last_pb_state {
-            last_pb_state = pb;
-            emit_status(&app, &inner);
-        }
-        next_tick += Duration::from_millis(AMPHION_FRAME_MS);
-        let sleep_dur = next_tick.saturating_duration_since(Instant::now());
-        if !sleep_dur.is_zero() {
-            thread::sleep(sleep_dur.min(Duration::from_millis(AMPHION_FRAME_MS)));
-        }
-    }
-}
-
 enum DownlinkMsg {
-    Audio(Vec<u8>),
+    Audio {
+        pcm_bytes: Vec<u8>,
+        sample_rate: u32,
+    },
     Flush,
 }
 
@@ -1054,7 +1179,7 @@ impl SpscAudioRing {
     }
 
     /// Producer-only: mark everything written up to the current write cursor as
-    /// flushed so the consumer drops stale pre-yield audio without affecting
+    /// flushed so the consumer drops stale pre-barge-in audio without affecting
     /// chunks pushed afterward.
     fn request_flush_up_to_write(&self) {
         let write = self.write_idx.load(Ordering::Relaxed);
@@ -1143,6 +1268,7 @@ impl SpscAudioRing {
 fn spawn_playback_thread(
     app: AppHandle,
     inner: Arc<Mutex<InnerState>>,
+    initial_output_rate: u32,
     session_start: Instant,
     stop_flag: Arc<AtomicBool>,
     flush_flag: Arc<AtomicBool>,
@@ -1173,7 +1299,7 @@ fn spawn_playback_thread(
             let config: cpal::StreamConfig = supported.into();
 
             let min_out_samples = ((out_rate as usize) * (PLAYBACK_MAX_BUFFERED_SECONDS as usize))
-                .max(PLAYBACK_MAX_BUFFERED_SAMPLES);
+                .max(48_000 * (PLAYBACK_MAX_BUFFERED_SECONDS as usize));
             let prebuffer_samples =
                 ((u64::from(out_rate) * PLAYBACK_PREBUFFER_MS) / 1_000) as usize;
             let ring = Arc::new(SpscAudioRing::new(min_out_samples, prebuffer_samples));
@@ -1235,8 +1361,8 @@ fn spawn_playback_thread(
                 return;
             }
 
-            let mut resampler = MonoPcmResampler::new(AMPHION_OUTPUT_SAMPLE_RATE, out_rate);
-            let mut mono_48k = Vec::with_capacity(8192);
+            let mut resampler = MonoPcmResampler::new(initial_output_rate, out_rate);
+            let mut mono_in = Vec::with_capacity(8192);
             let mut scratch = Vec::with_capacity(8192);
             let mut unprimed_since: Option<Instant> = None;
             let prebuffer_max_wait = Duration::from_millis(PLAYBACK_PREBUFFER_MAX_WAIT_MS);
@@ -1250,7 +1376,7 @@ fn spawn_playback_thread(
                     return;
                 }
                 if flush_flag.swap(false, Ordering::AcqRel) {
-                    // Fallback flush when downlink_tx was full on Yield: drain stale
+                    // Fallback flush when downlink_tx was full on barge-in: drain stale
                     // queued chunks and discard everything written so far.
                     while downlink_rx.try_recv().is_ok() {}
                     ring.request_flush_up_to_write();
@@ -1268,13 +1394,21 @@ fn spawn_playback_thread(
                         playback_until_mono_ms.store(0, Ordering::Relaxed);
                         emit_status(&app, &inner);
                     }
-                    Ok(DownlinkMsg::Audio(pcm_bytes)) => {
+                    Ok(DownlinkMsg::Audio {
+                        pcm_bytes,
+                        sample_rate: chunk_rate,
+                    }) => {
                         if pcm_bytes.is_empty() {
                             continue;
                         }
-                        pcm16_le_to_f32_into(&pcm_bytes, &mut mono_48k);
+                        if is_allowed_sample_rate(chunk_rate)
+                            && chunk_rate != resampler.input_rate()
+                        {
+                            resampler = MonoPcmResampler::new(chunk_rate, out_rate);
+                        }
+                        pcm16_le_to_f32_into(&pcm_bytes, &mut mono_in);
                         scratch.clear();
-                        resampler.push(&mono_48k, &mut scratch);
+                        resampler.push(&mono_in, &mut scratch);
                         let new_len = ring.push_slice(&scratch);
                         if new_len > 0 && !ring.is_primed() && unprimed_since.is_none() {
                             unprimed_since = Some(Instant::now());
@@ -1371,7 +1505,7 @@ async fn start_session_locked(
 
     teardown_active_session(&state.inner).await;
 
-    let (endpoint_url, voice, ptt_mode) = {
+    let (protocol, endpoint_url, model, voice, ptt_mode) = {
         let mut guard = state.inner.lock().unwrap_or_else(|p| p.into_inner());
         if guard.config.endpoint_url.is_empty() {
             return Err(
@@ -1380,28 +1514,33 @@ async fn start_session_locked(
             );
         }
         let resolved_voice = match voice_override {
-            Some(v) => normalize_live_voice_preset(Some(v)),
+            Some(v) => normalize_live_voice_id(Some(v)),
             None => guard.config.voice.clone(),
         };
         guard.lifecycle = "connecting".to_owned();
         guard.last_error = None;
         (
+            guard.config.protocol,
             guard.config.endpoint_url.clone(),
+            guard.config.model.clone(),
             resolved_voice,
             guard.config.ptt_mode,
         )
     };
     emit_status(&app, &state.inner);
 
+    let expected_origin = live_voice_endpoint_origin(protocol, &endpoint_url);
     let token = {
         let _token_guard = state.token_sync_lock.lock().await;
-        tokio::task::spawn_blocking(load_keyring_token)
+        let orig = expected_origin.clone();
+        tokio::task::spawn_blocking(move || load_keyring_token_for_origin(orig.as_deref()))
             .await
             .ok()
             .flatten()
     };
+    let raw_token = token.as_ref().map(|t| t.as_str());
 
-    let ws_req = match build_ws_request(&endpoint_url, token.as_ref()) {
+    let ws_req = match build_ws_request(protocol, &endpoint_url, &model, token.as_ref()) {
         Ok(req) => req,
         Err(err) => {
             set_error_state(&app, &state.inner, err.clone());
@@ -1409,85 +1548,348 @@ async fn start_session_locked(
         }
     };
 
-    let (mut ws_stream, _) =
-        match tokio::time::timeout(HANDSHAKE_TIMEOUT, tokio_tungstenite::connect_async(ws_req))
-            .await
-        {
-            Ok(Ok(conn)) => conn,
-            Ok(Err(e)) => {
-                let msg = format!("Could not connect to live voice endpoint: {e}");
-                set_error_state(&app, &state.inner, msg.clone());
-                return Err(msg);
-            }
-            Err(_) => {
-                let msg = "Timed out connecting to live voice endpoint.".to_owned();
-                set_error_state(&app, &state.inner, msg.clone());
-                return Err(msg);
-            }
-        };
-
-    let start_payload = encode_session_start(mode, &voice);
-    if let Err(e) = ws_stream.send(WsMessage::Text(start_payload.into())).await {
-        let msg = format!("Failed sending session.start: {e}");
-        set_error_state(&app, &state.inner, msg.clone());
-        return Err(msg);
-    }
-
-    // Loop until explicit `session.ready`, answering pings and preserving verbatim server errors.
-    let handshake_deadline = Instant::now() + HANDSHAKE_TIMEOUT;
-    loop {
-        let remaining = handshake_deadline.saturating_duration_since(Instant::now());
-        if remaining.is_zero() {
-            let msg = "Timed out waiting for session.ready.".to_owned();
+    let (mut ws_stream, _) = match tokio::time::timeout(
+        HANDSHAKE_TIMEOUT,
+        tokio_tungstenite::connect_async_with_config(ws_req, Some(bounded_ws_config()), false),
+    )
+    .await
+    {
+        Ok(Ok(conn)) => conn,
+        Ok(Err(e)) => {
+            let msg = scrub_live_voice_error(
+                &format!("Could not connect to live voice endpoint: {e}"),
+                raw_token,
+            );
             set_error_state(&app, &state.inner, msg.clone());
             return Err(msg);
         }
-        match tokio::time::timeout(remaining, ws_stream.next()).await {
-            Ok(Some(Ok(WsMessage::Ping(payload)))) => {
-                let _ = ws_stream.send(WsMessage::Pong(payload)).await;
-            }
-            Ok(Some(Ok(WsMessage::Text(raw)))) => match decode_server_event(&raw) {
-                Some(LiveVoiceServerEvent::SessionReady { .. }) => break,
-                Some(LiveVoiceServerEvent::Error { message }) => {
-                    set_error_state(&app, &state.inner, message.clone());
-                    return Err(message);
+        Err(_) => {
+            let msg = "Timed out connecting to live voice endpoint.".to_owned();
+            set_error_state(&app, &state.inner, msg.clone());
+            return Err(msg);
+        }
+    };
+
+    // Protocol-specific handshake & capability negotiation.
+    let mut active_dialect = OpenAiRealtimeDialect::Ga;
+    let mut input_sample_rate = default_live_voice_input_sample_rate(protocol);
+    let mut output_sample_rate = default_live_voice_output_sample_rate(protocol);
+    let handshake_deadline = Instant::now() + HANDSHAKE_TIMEOUT;
+
+    match protocol {
+        LiveVoiceProtocol::OpenaiRealtime => {
+            // 1. Wait for `session.created` to detect dialect (GA / xAI / Beta) and rates.
+            let mut got_created = false;
+            while !got_created {
+                let remaining = handshake_deadline.saturating_duration_since(Instant::now());
+                if remaining.is_zero() {
+                    let msg = "Timed out waiting for session.created.".to_owned();
+                    set_error_state(&app, &state.inner, msg.clone());
+                    return Err(msg);
                 }
-                _ => {}
-            },
-            Ok(Some(Ok(WsMessage::Close(frame)))) => {
-                let reason = frame
-                    .as_ref()
-                    .map(|f| f.reason.trim())
-                    .filter(|r| !r.is_empty())
-                    .map(ToOwned::to_owned);
-                let msg = reason
-                    .unwrap_or_else(|| "Live voice server closed before session.ready.".to_owned());
+                match tokio::time::timeout(remaining, ws_stream.next()).await {
+                    Ok(Some(Ok(WsMessage::Ping(p)))) => {
+                        let _ = ws_stream.send(WsMessage::Pong(p)).await;
+                    }
+                    Ok(Some(Ok(WsMessage::Text(raw)))) => {
+                        for ev in decode_protocol_server_events(
+                            protocol,
+                            &endpoint_url,
+                            &raw,
+                            output_sample_rate,
+                        ) {
+                            match ev {
+                                LiveVoiceServerEvent::SessionCreated {
+                                    dialect,
+                                    capabilities,
+                                } => {
+                                    if let Some(d) = dialect {
+                                        active_dialect = d;
+                                    }
+                                    if let Some(r) = capabilities.input_sample_rate {
+                                        input_sample_rate = r;
+                                    }
+                                    if let Some(r) = capabilities.output_sample_rate {
+                                        output_sample_rate = r;
+                                    }
+                                    if !capabilities.voices.is_empty()
+                                        || capabilities.model.is_some()
+                                    {
+                                        let mut guard =
+                                            state.inner.lock().unwrap_or_else(|p| p.into_inner());
+                                        guard.discovered_for_endpoint = endpoint_url.clone();
+                                        guard.discovered_capabilities = Some(capabilities);
+                                    }
+                                    got_created = true;
+                                    break;
+                                }
+                                LiveVoiceServerEvent::Error { message, .. } => {
+                                    let msg = scrub_live_voice_error(&message, raw_token);
+                                    set_error_state(&app, &state.inner, msg.clone());
+                                    return Err(msg);
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
+                    Ok(Some(Ok(WsMessage::Close(frame)))) => {
+                        let reason = frame
+                            .as_ref()
+                            .map(|f| f.reason.trim())
+                            .filter(|r| !r.is_empty())
+                            .map(|r| scrub_live_voice_error(r, raw_token))
+                            .unwrap_or_else(|| {
+                                "Live voice server closed before session.created.".to_owned()
+                            });
+                        set_error_state(&app, &state.inner, reason.clone());
+                        return Err(reason);
+                    }
+                    Ok(None) => {
+                        let msg = "Live voice server closed before session.created.".to_owned();
+                        set_error_state(&app, &state.inner, msg.clone());
+                        return Err(msg);
+                    }
+                    Ok(Some(Err(e))) => {
+                        let msg = scrub_live_voice_error(
+                            &format!("Live voice handshake failed: {e}"),
+                            raw_token,
+                        );
+                        set_error_state(&app, &state.inner, msg.clone());
+                        return Err(msg);
+                    }
+                    Err(_) => {
+                        let msg = "Timed out waiting for session.created.".to_owned();
+                        set_error_state(&app, &state.inner, msg.clone());
+                        return Err(msg);
+                    }
+                    Ok(Some(Ok(_))) => {}
+                }
+            }
+
+            // 2. Send `session.update` matching the detected dialect; allow one fallback flip.
+            let mut flipped_once = false;
+            let update_payload = encode_openai_session_update(
+                active_dialect,
+                mode,
+                &voice,
+                ptt_mode,
+                input_sample_rate,
+                output_sample_rate,
+            );
+            if let Err(e) = ws_stream.send(WsMessage::Text(update_payload.into())).await {
+                let msg = scrub_live_voice_error(
+                    &format!("Failed sending session.update: {e}"),
+                    raw_token,
+                );
                 set_error_state(&app, &state.inner, msg.clone());
                 return Err(msg);
             }
-            Ok(None) => {
-                let msg = "Live voice server closed before session.ready.".to_owned();
+
+            loop {
+                let remaining = handshake_deadline.saturating_duration_since(Instant::now());
+                if remaining.is_zero() {
+                    let msg = "Timed out waiting for session.updated.".to_owned();
+                    set_error_state(&app, &state.inner, msg.clone());
+                    return Err(msg);
+                }
+                match tokio::time::timeout(remaining, ws_stream.next()).await {
+                    Ok(Some(Ok(WsMessage::Ping(p)))) => {
+                        let _ = ws_stream.send(WsMessage::Pong(p)).await;
+                    }
+                    Ok(Some(Ok(WsMessage::Text(raw)))) => {
+                        let mut updated = false;
+                        for ev in decode_protocol_server_events(
+                            protocol,
+                            &endpoint_url,
+                            &raw,
+                            output_sample_rate,
+                        ) {
+                            match ev {
+                                LiveVoiceServerEvent::SessionUpdated => {
+                                    updated = true;
+                                    break;
+                                }
+                                LiveVoiceServerEvent::Error { param, message, .. } => {
+                                    if !flipped_once {
+                                        if let Some(next_dialect) =
+                                            fallback_openai_dialect_for_error_param(
+                                                active_dialect,
+                                                param.as_deref(),
+                                            )
+                                        {
+                                            flipped_once = true;
+                                            active_dialect = next_dialect;
+                                            let retry = encode_openai_session_update(
+                                                active_dialect,
+                                                mode,
+                                                &voice,
+                                                ptt_mode,
+                                                input_sample_rate,
+                                                output_sample_rate,
+                                            );
+                                            if let Err(e) =
+                                                ws_stream.send(WsMessage::Text(retry.into())).await
+                                            {
+                                                let msg = scrub_live_voice_error(
+                                                    &format!(
+                                                        "Failed resending session.update: {e}"
+                                                    ),
+                                                    raw_token,
+                                                );
+                                                set_error_state(&app, &state.inner, msg.clone());
+                                                return Err(msg);
+                                            }
+                                            continue;
+                                        }
+                                    }
+                                    let msg = scrub_live_voice_error(&message, raw_token);
+                                    set_error_state(&app, &state.inner, msg.clone());
+                                    return Err(msg);
+                                }
+                                _ => {}
+                            }
+                        }
+                        if updated {
+                            break;
+                        }
+                    }
+                    Ok(Some(Ok(WsMessage::Close(frame)))) => {
+                        let reason = frame
+                            .as_ref()
+                            .map(|f| f.reason.trim())
+                            .filter(|r| !r.is_empty())
+                            .map(|r| scrub_live_voice_error(r, raw_token))
+                            .unwrap_or_else(|| {
+                                "Live voice server closed before session.updated.".to_owned()
+                            });
+                        set_error_state(&app, &state.inner, reason.clone());
+                        return Err(reason);
+                    }
+                    Ok(None) => {
+                        let msg = "Live voice server closed before session.updated.".to_owned();
+                        set_error_state(&app, &state.inner, msg.clone());
+                        return Err(msg);
+                    }
+                    Ok(Some(Err(e))) => {
+                        let msg = scrub_live_voice_error(
+                            &format!("Live voice setup failed: {e}"),
+                            raw_token,
+                        );
+                        set_error_state(&app, &state.inner, msg.clone());
+                        return Err(msg);
+                    }
+                    Err(_) => {
+                        let msg = "Timed out waiting for session.updated.".to_owned();
+                        set_error_state(&app, &state.inner, msg.clone());
+                        return Err(msg);
+                    }
+                    Ok(Some(Ok(_))) => {}
+                }
+            }
+        }
+        LiveVoiceProtocol::GeminiLive => {
+            let setup_payload = encode_gemini_setup(mode, &model, &voice, ptt_mode);
+            if let Err(e) = ws_stream.send(WsMessage::Text(setup_payload.into())).await {
+                let msg = scrub_live_voice_error(
+                    &format!("Failed sending Gemini Live setup: {e}"),
+                    raw_token,
+                );
                 set_error_state(&app, &state.inner, msg.clone());
                 return Err(msg);
             }
-            Ok(Some(Err(e))) => {
-                let msg = format!("Live voice handshake failed: {e}");
-                set_error_state(&app, &state.inner, msg.clone());
-                return Err(msg);
+            loop {
+                let remaining = handshake_deadline.saturating_duration_since(Instant::now());
+                if remaining.is_zero() {
+                    let msg = "Timed out waiting for Gemini Live setupComplete.".to_owned();
+                    set_error_state(&app, &state.inner, msg.clone());
+                    return Err(msg);
+                }
+                match tokio::time::timeout(remaining, ws_stream.next()).await {
+                    Ok(Some(Ok(WsMessage::Ping(p)))) => {
+                        let _ = ws_stream.send(WsMessage::Pong(p)).await;
+                    }
+                    Ok(Some(Ok(WsMessage::Text(raw)))) => {
+                        let mut ready = false;
+                        for ev in decode_protocol_server_events(
+                            protocol,
+                            &endpoint_url,
+                            &raw,
+                            output_sample_rate,
+                        ) {
+                            match ev {
+                                LiveVoiceServerEvent::SessionCreated { capabilities, .. } => {
+                                    if !capabilities.voices.is_empty()
+                                        || capabilities.model.is_some()
+                                    {
+                                        let mut guard =
+                                            state.inner.lock().unwrap_or_else(|p| p.into_inner());
+                                        guard.discovered_for_endpoint = endpoint_url.clone();
+                                        guard.discovered_capabilities = Some(capabilities);
+                                    }
+                                    ready = true;
+                                    break;
+                                }
+                                LiveVoiceServerEvent::Error { message, .. } => {
+                                    let msg = scrub_live_voice_error(&message, raw_token);
+                                    set_error_state(&app, &state.inner, msg.clone());
+                                    return Err(msg);
+                                }
+                                _ => {}
+                            }
+                        }
+                        if ready {
+                            break;
+                        }
+                    }
+                    Ok(Some(Ok(WsMessage::Close(frame)))) => {
+                        let reason = frame
+                            .as_ref()
+                            .map(|f| f.reason.trim())
+                            .filter(|r| !r.is_empty())
+                            .map(|r| scrub_live_voice_error(r, raw_token))
+                            .unwrap_or_else(|| {
+                                "Gemini Live server closed before setupComplete.".to_owned()
+                            });
+                        set_error_state(&app, &state.inner, reason.clone());
+                        return Err(reason);
+                    }
+                    Ok(None) => {
+                        let msg = "Gemini Live server closed before setupComplete.".to_owned();
+                        set_error_state(&app, &state.inner, msg.clone());
+                        return Err(msg);
+                    }
+                    Ok(Some(Err(e))) => {
+                        let msg = scrub_live_voice_error(
+                            &format!("Gemini Live handshake failed: {e}"),
+                            raw_token,
+                        );
+                        set_error_state(&app, &state.inner, msg.clone());
+                        return Err(msg);
+                    }
+                    Err(_) => {
+                        let msg = "Timed out waiting for Gemini Live setupComplete.".to_owned();
+                        set_error_state(&app, &state.inner, msg.clone());
+                        return Err(msg);
+                    }
+                    Ok(Some(Ok(_))) => {}
+                }
             }
-            Err(_) => {
-                let msg = "Timed out waiting for session.ready.".to_owned();
-                set_error_state(&app, &state.inner, msg.clone());
-                return Err(msg);
-            }
-            Ok(Some(Ok(_))) => {}
         }
     }
 
     if let Some(prompt_text) = initial_user_text {
-        if let Some(frame) = encode_input_user_text(&prompt_text) {
+        let frames: Vec<String> = match protocol {
+            LiveVoiceProtocol::OpenaiRealtime => encode_openai_user_text_frames(&prompt_text, true),
+            LiveVoiceProtocol::GeminiLive => {
+                encode_gemini_user_text(&prompt_text).into_iter().collect()
+            }
+        };
+        for frame in frames {
             if let Err(e) = ws_stream.send(WsMessage::Text(frame.into())).await {
-                let msg = format!("Failed sending summary input: {e}");
+                let msg = scrub_live_voice_error(
+                    &format!("Failed sending summary input: {e}"),
+                    raw_token,
+                );
                 set_error_state(&app, &state.inner, msg.clone());
                 return Err(msg);
             }
@@ -1504,14 +1906,15 @@ async fn start_session_locked(
     let playback_until_mono_ms = Arc::new(AtomicU64::new(0));
     let playback_buffered_samples = Arc::new(AtomicUsize::new(0));
     let (cmd_tx, mut cmd_rx) = tokio_mpsc::unbounded_channel::<SessionCommand>();
-    let (uplink_tx, mut uplink_rx) = tokio_mpsc::channel::<Vec<u8>>(32);
+    let (uplink_tx, mut uplink_rx) = tokio_mpsc::channel::<UplinkPacket>(64);
     let (downlink_tx, downlink_rx) =
         std::sync::mpsc::sync_channel::<DownlinkMsg>(DOWNLINK_CHANNEL_CAPACITY);
 
-    let capture_handle = spawn_capture_or_silence_thread(
+    let capture_handle = spawn_capture_thread(
         app.clone(),
         Arc::clone(&state.inner),
         capture_mic,
+        input_sample_rate,
         session_start,
         Arc::clone(&stop_flag),
         Arc::clone(&ptt_mode_flag),
@@ -1525,6 +1928,7 @@ async fn start_session_locked(
     let playback_handle = spawn_playback_thread(
         app.clone(),
         Arc::clone(&state.inner),
+        output_sample_rate,
         session_start,
         Arc::clone(&stop_flag),
         Arc::clone(&flush_flag),
@@ -1537,12 +1941,14 @@ async fn start_session_locked(
     let inner_task = Arc::clone(&state.inner);
     let app_task = app.clone();
     let room_id_task = room_id.clone();
+    let endpoint_url_task = endpoint_url.clone();
+    let voice_task = voice.clone();
     let stop_task = Arc::clone(&stop_flag);
     let flush_task = Arc::clone(&flush_flag);
-    let ptt_mode_task = Arc::clone(&ptt_mode_flag);
     let ptt_active_task = Arc::clone(&ptt_active);
     let buffered_task = Arc::clone(&playback_buffered_samples);
     let pb_until_task = Arc::clone(&playback_until_mono_ms);
+    let token_for_scrub = token.clone();
 
     let ws_handle = tokio::spawn(async move {
         let (mut ws_sink, mut ws_rx) = ws_stream.split();
@@ -1552,6 +1958,13 @@ async fn start_session_locked(
         let mut last_audio_rx_mono_ms: u64 = 0;
         let mut drain_interval = tokio::time::interval(Duration::from_millis(80));
         drain_interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+
+        let mut pending_commit_response = false;
+        let mut pending_openai_tool_outputs: Vec<String> = Vec::new();
+        let mut cancelled_gemini_call_ids: HashSet<String> = HashSet::new();
+        let mut ptt_mode_live = ptt_mode;
+        // Gemini Live fixes automaticActivityDetection in the initial `setup` frame.
+        let gemini_vad_disabled = ptt_mode || mode == LiveVoiceMode::Qa;
 
         loop {
             tokio::select! {
@@ -1572,36 +1985,118 @@ async fn start_session_locked(
                         since_last_audio,
                         SUMMARY_DRAIN_TIMEOUT_MS,
                     ) {
-                        let _ = ws_sink.send(WsMessage::Text(encode_session_end().into())).await;
                         let _ = ws_sink.close().await;
                         break;
                     }
                 }
                 cmd = cmd_rx.recv() => {
                     match cmd {
-                        Some(SessionCommand::RawText(payload)) => {
-                            if ws_sink.send(WsMessage::Text(payload.into())).await.is_err() {
+                        Some(SessionCommand::RawTextFrames(frames)) => {
+                            let mut failed = false;
+                            for payload in frames {
+                                if ws_sink.send(WsMessage::Text(payload.into())).await.is_err() {
+                                    failed = true;
+                                    break;
+                                }
+                            }
+                            if failed {
                                 break;
+                            }
+                        }
+                        Some(SessionCommand::MuteChanged(now_muted)) => {
+                            if now_muted
+                                && protocol == LiveVoiceProtocol::GeminiLive
+                                && !gemini_vad_disabled
+                            {
+                                let _ = ws_sink
+                                    .send(WsMessage::Text(encode_gemini_audio_stream_end().into()))
+                                    .await;
+                            }
+                        }
+                        Some(SessionCommand::PttModeChanged(next_ptt_mode)) => {
+                            ptt_mode_live = next_ptt_mode;
+                            if protocol == LiveVoiceProtocol::OpenaiRealtime {
+                                let update = encode_openai_session_update(
+                                    active_dialect,
+                                    mode,
+                                    &voice_task,
+                                    ptt_mode_live,
+                                    input_sample_rate,
+                                    output_sample_rate,
+                                );
+                                let _ = ws_sink.send(WsMessage::Text(update.into())).await;
                             }
                         }
                         Some(SessionCommand::Fail(msg)) => {
                             session_err = Some(msg);
-                            let _ = ws_sink.send(WsMessage::Text(encode_session_end().into())).await;
                             let _ = ws_sink.close().await;
                             break;
                         }
                         Some(SessionCommand::Stop) | None => {
-                            let _ = ws_sink.send(WsMessage::Text(encode_session_end().into())).await;
                             let _ = ws_sink.close().await;
                             break;
                         }
                     }
                 }
-                maybe_pcm = uplink_rx.recv() => {
-                    match maybe_pcm {
-                        Some(frame) => {
-                            if ws_sink.send(WsMessage::Binary(frame.into())).await.is_err() {
+                maybe_pkt = uplink_rx.recv() => {
+                    match maybe_pkt {
+                        Some(UplinkPacket::PttPressed) => {
+                            let was_playing = buffered_task.load(Ordering::Relaxed) > 0
+                                || elapsed_mono_ms(session_start) < pb_until_task.load(Ordering::Relaxed);
+                            if was_playing {
+                                pb_until_task.store(0, Ordering::Relaxed);
+                                if downlink_tx.try_send(DownlinkMsg::Flush).is_err() {
+                                    flush_task.store(true, Ordering::Release);
+                                }
+                                if protocol == LiveVoiceProtocol::OpenaiRealtime {
+                                    let _ = ws_sink
+                                        .send(WsMessage::Text(encode_openai_response_cancel().into()))
+                                        .await;
+                                }
+                            }
+                            if protocol == LiveVoiceProtocol::GeminiLive
+                                && gemini_vad_disabled
+                                && ws_sink
+                                    .send(WsMessage::Text(encode_gemini_activity_start().into()))
+                                    .await
+                                    .is_err()
+                            {
                                 break;
+                            }
+                        }
+                        Some(UplinkPacket::AudioFrame(frame)) => {
+                            let text_frame = match protocol {
+                                LiveVoiceProtocol::OpenaiRealtime => encode_openai_audio_append(&frame),
+                                LiveVoiceProtocol::GeminiLive => encode_gemini_audio_chunk(&frame, input_sample_rate),
+                            };
+                            if ws_sink.send(WsMessage::Text(text_frame.into())).await.is_err() {
+                                break;
+                            }
+                        }
+                        Some(UplinkPacket::PttReleased) => {
+                            match protocol {
+                                LiveVoiceProtocol::OpenaiRealtime => {
+                                    if ptt_mode_live {
+                                        pending_commit_response = true;
+                                        if ws_sink
+                                            .send(WsMessage::Text(encode_openai_audio_commit().into()))
+                                            .await
+                                            .is_err()
+                                        {
+                                            break;
+                                        }
+                                    }
+                                }
+                                LiveVoiceProtocol::GeminiLive => {
+                                    if gemini_vad_disabled
+                                        && ws_sink
+                                            .send(WsMessage::Text(encode_gemini_activity_end().into()))
+                                            .await
+                                            .is_err()
+                                    {
+                                        break;
+                                    }
+                                }
                             }
                         }
                         None => break,
@@ -1609,19 +2104,32 @@ async fn start_session_locked(
                 }
                 incoming = ws_rx.next() => {
                     match incoming {
-                        Some(Ok(WsMessage::Binary(audio))) => {
-                            last_audio_rx_mono_ms = elapsed_mono_ms(session_start);
-                            let _ = downlink_tx.try_send(DownlinkMsg::Audio(audio.to_vec()));
-                        }
                         Some(Ok(WsMessage::Ping(payload))) => {
                             let _ = ws_sink.send(WsMessage::Pong(payload)).await;
                         }
                         Some(Ok(WsMessage::Text(raw))) => {
-                            if let Some(event) = decode_server_event(&raw) {
+                            let events = decode_protocol_server_events(
+                                protocol,
+                                &endpoint_url_task,
+                                &raw,
+                                output_sample_rate,
+                            );
+                            let mut fatal_break = false;
+                            for event in events {
                                 match event {
-                                    LiveVoiceServerEvent::Yield { .. } => {
+                                    LiveVoiceServerEvent::InputCommitted => {
+                                        if pending_commit_response {
+                                            pending_commit_response = false;
+                                            let _ = ws_sink
+                                                .send(WsMessage::Text(
+                                                    encode_openai_response_create(false).into(),
+                                                ))
+                                                .await;
+                                        }
+                                    }
+                                    LiveVoiceServerEvent::SpeechStarted => {
                                         if should_flush_playback_on_yield(
-                                            ptt_mode_task.load(Ordering::Relaxed),
+                                            ptt_mode_live,
                                             ptt_active_task.load(Ordering::Relaxed),
                                         ) {
                                             pb_until_task.store(0, Ordering::Relaxed);
@@ -1630,7 +2138,14 @@ async fn start_session_locked(
                                             }
                                         }
                                     }
-                                    LiveVoiceServerEvent::ReplyText { delta } => {
+                                    LiveVoiceServerEvent::AudioDelta { pcm16_le, sample_rate } => {
+                                        last_audio_rx_mono_ms = elapsed_mono_ms(session_start);
+                                        let _ = downlink_tx.try_send(DownlinkMsg::Audio {
+                                            pcm_bytes: pcm16_le,
+                                            sample_rate,
+                                        });
+                                    }
+                                    LiveVoiceServerEvent::TranscriptDelta { delta } => {
                                         if !delta.is_empty() {
                                             let _ = app_task.emit_to(
                                                 "main",
@@ -1645,10 +2160,10 @@ async fn start_session_locked(
                                             );
                                         }
                                     }
-                                    LiveVoiceServerEvent::ReplyDone { reason, text } => {
-                                        if reason.as_deref() == Some("yield")
+                                    LiveVoiceServerEvent::ResponseDone { cancelled, status } => {
+                                        if cancelled
                                             && should_flush_playback_on_yield(
-                                                ptt_mode_task.load(Ordering::Relaxed),
+                                                ptt_mode_live,
                                                 ptt_active_task.load(Ordering::Relaxed),
                                             )
                                         {
@@ -1664,10 +2179,29 @@ async fn start_session_locked(
                                                 room_id: room_id_task.clone(),
                                                 delta: String::new(),
                                                 done: true,
-                                                reason,
-                                                final_text: text,
+                                                reason: status,
+                                                final_text: None,
                                             },
                                         );
+                                        // Flush any queued OpenAI function_call_outputs AFTER response.done.
+                                        // Skip `response.create` when `cancelled` so we do not talk over barge-in.
+                                        if protocol == LiveVoiceProtocol::OpenaiRealtime
+                                            && !pending_openai_tool_outputs.is_empty()
+                                        {
+                                            let outputs = std::mem::take(&mut pending_openai_tool_outputs);
+                                            for output_frame in outputs {
+                                                let _ = ws_sink
+                                                    .send(WsMessage::Text(output_frame.into()))
+                                                    .await;
+                                            }
+                                            if !cancelled {
+                                                let _ = ws_sink
+                                                    .send(WsMessage::Text(
+                                                        encode_openai_response_create(true).into(),
+                                                    ))
+                                                    .await;
+                                            }
+                                        }
                                         if auto_close_after_reply
                                             && draining_summary_since_mono_ms.is_none()
                                         {
@@ -1675,17 +2209,29 @@ async fn start_session_locked(
                                                 Some(elapsed_mono_ms(session_start));
                                         }
                                     }
+                                    LiveVoiceServerEvent::ToolCallCancelled { ids } => {
+                                        for id in ids {
+                                            cancelled_gemini_call_ids.insert(id);
+                                        }
+                                    }
                                     LiveVoiceServerEvent::ToolCall { name, call_id, arguments_json } => {
-                                        if mode == LiveVoiceMode::Delegation {
+                                        if protocol == LiveVoiceProtocol::GeminiLive
+                                            && cancelled_gemini_call_ids.remove(&call_id)
+                                        {
+                                            continue;
+                                        }
+                                        let (status_str, msg_str) = if mode != LiveVoiceMode::Delegation {
+                                            ("rejected", "Tools are disabled in Voice Summary mode.")
+                                        } else {
                                             let decision = evaluate_delegate_tool_call(
                                                 &room_id_task,
                                                 &name,
-                                                call_id.as_deref(),
+                                                Some(call_id.as_str()).filter(|s| !s.is_empty()),
                                                 &arguments_json,
                                             );
                                             let now_ms = elapsed_mono_ms(session_start);
                                             match decision {
-                                                LiveVoiceDelegateDecision::SendTask { room_id, text, call_id } => {
+                                                LiveVoiceDelegateDecision::SendTask { room_id, text, call_id: cid } => {
                                                     if dedupe.accept(now_ms, &room_id, LiveVoiceDelegateKind::Task, &text) {
                                                         let _ = app_task.emit_to(
                                                             "main",
@@ -1694,12 +2240,15 @@ async fn start_session_locked(
                                                                 room_id,
                                                                 kind: "task".to_owned(),
                                                                 text,
-                                                                call_id,
+                                                                call_id: cid,
                                                             },
                                                         );
+                                                        ("dispatched", "Sent to the Matrix room for the agent.")
+                                                    } else {
+                                                        ("duplicate", "Already sent that request to the room.")
                                                     }
                                                 }
-                                                LiveVoiceDelegateDecision::SteerTask { room_id, text, call_id } => {
+                                                LiveVoiceDelegateDecision::SteerTask { room_id, text, call_id: cid } => {
                                                     if dedupe.accept(now_ms, &room_id, LiveVoiceDelegateKind::Interrupt, &text) {
                                                         let _ = app_task.emit_to(
                                                             "main",
@@ -1708,12 +2257,15 @@ async fn start_session_locked(
                                                                 room_id,
                                                                 kind: "interrupt".to_owned(),
                                                                 text,
-                                                                call_id,
+                                                                call_id: cid,
                                                             },
                                                         );
+                                                        ("dispatched", "Sent follow-up instruction to the Matrix room.")
+                                                    } else {
+                                                        ("duplicate", "Already sent that follow-up to the room.")
                                                     }
                                                 }
-                                                LiveVoiceDelegateDecision::CancelTurn { room_id, call_id } => {
+                                                LiveVoiceDelegateDecision::CancelTurn { room_id, call_id: cid } => {
                                                     if dedupe.accept(now_ms, &room_id, LiveVoiceDelegateKind::Cancel, "") {
                                                         let _ = app_task.emit_to(
                                                             "main",
@@ -1722,32 +2274,74 @@ async fn start_session_locked(
                                                                 room_id,
                                                                 kind: "cancel".to_owned(),
                                                                 text: String::new(),
-                                                                call_id,
+                                                                call_id: cid,
                                                             },
                                                         );
+                                                        ("dispatched", "Sent cancel request to the Matrix room.")
+                                                    } else {
+                                                        ("duplicate", "Cancel request already sent.")
                                                     }
                                                 }
                                                 LiveVoiceDelegateDecision::BlockedCommand { .. } => {
-                                                    let feedback = encode_input_tool_result(
-                                                        LiveVoiceToolInputKind::ResultFailed,
-                                                        "Slash and bang commands cannot be sent by voice delegation.",
-                                                        Some("I can't run chat commands by voice. Please confirm or type that command on screen."),
-                                                    );
-                                                    let _ = ws_sink.send(WsMessage::Text(feedback.into())).await;
+                                                    ("rejected", "Slash and bang chat commands cannot be run by voice. Ask the user to confirm or type them on screen.")
                                                 }
-                                                LiveVoiceDelegateDecision::Ignored => {}
+                                                LiveVoiceDelegateDecision::Ignored => {
+                                                    ("ignored", "Unsupported tool call.")
+                                                }
+                                            }
+                                        };
+
+                                        if !call_id.is_empty() {
+                                            match protocol {
+                                                LiveVoiceProtocol::OpenaiRealtime => {
+                                                    pending_openai_tool_outputs.push(
+                                                        encode_openai_function_call_output(
+                                                            &call_id,
+                                                            status_str,
+                                                            msg_str,
+                                                        ),
+                                                    );
+                                                }
+                                                LiveVoiceProtocol::GeminiLive => {
+                                                    let resp = encode_gemini_tool_response(
+                                                        &call_id,
+                                                        &name,
+                                                        status_str,
+                                                        msg_str,
+                                                    );
+                                                    let _ = ws_sink
+                                                        .send(WsMessage::Text(resp.into()))
+                                                        .await;
+                                                }
                                             }
                                         }
                                     }
-                                    LiveVoiceServerEvent::Error { message } => {
-                                        session_err = Some(message);
-                                        break;
+                                    LiveVoiceServerEvent::Error {
+                                        message,
+                                        non_fatal,
+                                        commit_empty,
+                                        ..
+                                    } => {
+                                        if non_fatal {
+                                            if commit_empty {
+                                                pending_commit_response = false;
+                                            }
+                                        } else {
+                                            session_err = Some(scrub_live_voice_error(
+                                                &message,
+                                                token_for_scrub.as_ref().map(|t| t.as_str()),
+                                            ));
+                                            fatal_break = true;
+                                            break;
+                                        }
                                     }
-                                    LiveVoiceServerEvent::SessionReady { .. }
-                                    | LiveVoiceServerEvent::ReplyStarted
-                                    | LiveVoiceServerEvent::Stats
-                                    | LiveVoiceServerEvent::Unknown { .. } => {}
+                                    LiveVoiceServerEvent::SessionCreated { .. }
+                                    | LiveVoiceServerEvent::SessionUpdated
+                                    | LiveVoiceServerEvent::Capabilities { .. } => {}
                                 }
+                            }
+                            if fatal_break {
+                                break;
                             }
                         }
                         Some(Ok(WsMessage::Close(frame))) => {
@@ -1757,7 +2351,10 @@ async fn start_session_locked(
                                     .map(|f| f.reason.trim())
                                     .filter(|r| !r.is_empty())
                                 {
-                                    session_err = Some(reason.to_owned());
+                                    session_err = Some(scrub_live_voice_error(
+                                        reason,
+                                        token_for_scrub.as_ref().map(|t| t.as_str()),
+                                    ));
                                 }
                             }
                             break;
@@ -1765,7 +2362,10 @@ async fn start_session_locked(
                         None => break,
                         Some(Err(err)) => {
                             if !stop_task.load(Ordering::Relaxed) && session_err.is_none() {
-                                session_err = Some(format!("Live voice connection lost: {err}"));
+                                session_err = Some(scrub_live_voice_error(
+                                    &format!("Live voice connection lost: {err}"),
+                                    token_for_scrub.as_ref().map(|t| t.as_str()),
+                                ));
                             }
                             break;
                         }
@@ -1778,7 +2378,6 @@ async fn start_session_locked(
         stop_task.store(true, Ordering::Relaxed);
         let orphaned_handles = {
             let mut guard = inner_task.lock().unwrap_or_else(|p| p.into_inner());
-            // Generation check: never clobber a newer session!
             if guard
                 .active
                 .as_ref()
@@ -1813,6 +2412,7 @@ async fn start_session_locked(
         guard.last_error = None;
         guard.active = Some(ActiveLiveSession {
             session_gen,
+            protocol,
             room_id,
             mode,
             session_start,
@@ -1843,72 +2443,112 @@ pub async fn desktop_live_voice_configure(
     input: DesktopLiveVoiceConfigureInput,
 ) -> Result<DesktopLiveVoiceStatusDto, String> {
     ensure_main_window(&window)?;
-    let validated_url = validate_live_voice_endpoint(&input.endpoint_url)
-        .map_err(|e| e.user_message().to_owned())?;
-    let voice = normalize_live_voice_preset(input.voice.as_deref());
-
-    // Hold `token_sync_lock` across both keyring/remote mutation and InnerState
-    // cache update so a concurrent sync wakeup cannot race between them.
     let _token_guard = state.token_sync_lock.lock().await;
-    let mut next_sync_state: Option<LiveVoiceTokenSyncState> = None;
 
+    // Allow clearing a stored secret even if the URL field currently holds an invalid draft.
     if input.clear_token {
         tokio::task::spawn_blocking(clear_keyring_token)
             .await
             .map_err(|_| "Keyring task failed.".to_owned())??;
         let _ = core.live_voice_token_save(None).await;
-        next_sync_state = Some(LiveVoiceTokenSyncState::None);
-    } else if let Some(tok) = input
+        let dto = {
+            let mut guard = state.inner.lock().unwrap_or_else(|p| p.into_inner());
+            guard.has_token_cached = Some(false);
+            guard.token_sync_state = LiveVoiceTokenSyncState::None;
+            guard.last_error = None;
+            status_dto_from_inner(&guard)
+        };
+        emit_status(&app, &state.inner);
+        return Ok(dto);
+    }
+
+    let protocol = LiveVoiceProtocol::parse(input.protocol.as_deref());
+    let validated_url = validate_live_voice_endpoint(&input.endpoint_url)
+        .map_err(|e| e.user_message().to_owned())?;
+    let model = normalize_live_voice_model(input.model.as_deref());
+    let voice = normalize_live_voice_id(input.voice.as_deref());
+    let next_origin = live_voice_endpoint_origin(protocol, &validated_url);
+
+    let prev_origin = {
+        let guard = state.inner.lock().unwrap_or_else(|p| p.into_inner());
+        live_voice_endpoint_origin(guard.config.protocol, &guard.config.endpoint_url)
+    };
+    let origin_changed = prev_origin != next_origin;
+    let supplied_token = input
         .bearer_token
         .as_deref()
         .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
+        .filter(|s| !s.is_empty());
+
+    let mut next_sync_state: Option<LiveVoiceTokenSyncState> = None;
+
+    if let Some(tok) = supplied_token {
         let validated = validate_bearer_token(tok)
-            .map_err(|_| "Bearer token is invalid or contains control characters.".to_owned())?;
+            .map_err(|_| "Access token is invalid or contains control characters.".to_owned())?;
         let owned = Zeroizing::new(validated.to_owned());
         let owned_for_keyring = owned.clone();
-        tokio::task::spawn_blocking(move || save_keyring_token(owned_for_keyring.as_str()))
-            .await
-            .map_err(|_| "Keyring task failed.".to_owned())??;
+        let origin_for_save = next_origin.clone();
+        tokio::task::spawn_blocking(move || {
+            save_keyring_token(owned_for_keyring.as_str(), origin_for_save.as_deref())
+        })
+        .await
+        .map_err(|_| "Keyring task failed.".to_owned())??;
         next_sync_state = Some(
             core.live_voice_token_save(Some(owned.as_str()))
                 .await
                 .unwrap_or(LiveVoiceTokenSyncState::LocalOnly),
         );
+    } else if origin_changed && prev_origin.is_some() {
+        // Security: never carry an API key / token across a protocol or host change.
+        let _ = tokio::task::spawn_blocking(clear_keyring_token).await;
+        let _ = core.live_voice_token_save(None).await;
+        next_sync_state = Some(LiveVoiceTokenSyncState::None);
     }
 
-    let token_present = if input.clear_token {
-        false
-    } else if input
-        .bearer_token
-        .as_deref()
-        .is_some_and(|s| !s.trim().is_empty())
-    {
+    let token_present = if supplied_token.is_some() {
         true
+    } else if origin_changed && prev_origin.is_some() {
+        false
     } else {
-        ensure_has_token_cached(&state.inner).await;
-        state
-            .inner
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .has_token_cached
-            .unwrap_or(false)
+        let orig = next_origin.clone();
+        tokio::task::spawn_blocking(move || {
+            load_keyring_token_for_origin(orig.as_deref()).is_some()
+        })
+        .await
+        .unwrap_or(false)
     };
 
     let dto = {
         let mut guard = state.inner.lock().unwrap_or_else(|p| p.into_inner());
+        let endpoint_changed =
+            guard.config.endpoint_url != validated_url || guard.config.protocol != protocol;
+        let ptt_changed = guard.config.ptt_mode != input.ptt_mode;
         guard.config = LiveVoiceConfig {
+            protocol,
             endpoint_url: validated_url,
+            model,
             voice,
             ptt_mode: input.ptt_mode,
             auto_speak_agent_replies: input.auto_speak_agent_replies,
         };
+        if endpoint_changed {
+            guard.discovered_capabilities = None;
+            guard.discovered_for_endpoint.clear();
+        }
         if let Some(active) = &guard.active {
-            active.ptt_mode.store(input.ptt_mode, Ordering::Relaxed);
-            if input.ptt_mode {
-                active.ptt_active.store(false, Ordering::Relaxed);
-                active.muted.store(false, Ordering::Relaxed);
+            // Gemini Live freezes `automaticActivityDetection` at initial `setup`,
+            // so keep an active Gemini session locked to its negotiated PTT mode until reconnect.
+            if active.protocol != LiveVoiceProtocol::GeminiLive {
+                active.ptt_mode.store(input.ptt_mode, Ordering::Relaxed);
+                if input.ptt_mode {
+                    active.ptt_active.store(false, Ordering::Relaxed);
+                    active.muted.store(false, Ordering::Relaxed);
+                }
+                if ptt_changed {
+                    let _ = active
+                        .cmd_tx
+                        .send(SessionCommand::PttModeChanged(input.ptt_mode));
+                }
             }
         }
         guard.has_token_cached = Some(token_present);
@@ -1920,6 +2560,307 @@ pub async fn desktop_live_voice_configure(
     };
     emit_status(&app, &state.inner);
     Ok(dto)
+}
+
+#[tauri::command]
+pub async fn desktop_live_voice_probe(
+    app: AppHandle,
+    window: WebviewWindow,
+    state: State<'_, DesktopLiveVoiceState>,
+    input: DesktopLiveVoiceProbeInput,
+) -> Result<DesktopLiveVoiceProbeDto, String> {
+    ensure_main_window(&window)?;
+    ensure_rustls_provider();
+
+    let (protocol, endpoint_url, model) = {
+        let guard = state.inner.lock().unwrap_or_else(|p| p.into_inner());
+        let proto = input
+            .protocol
+            .as_deref()
+            .map(|p| LiveVoiceProtocol::parse(Some(p)))
+            .unwrap_or(guard.config.protocol);
+        let raw_url = input
+            .endpoint_url
+            .as_deref()
+            .unwrap_or(&guard.config.endpoint_url);
+        let url = validate_live_voice_endpoint(raw_url).map_err(|e| e.user_message().to_owned())?;
+        let mdl = input
+            .model
+            .as_deref()
+            .map(|m| normalize_live_voice_model(Some(m)))
+            .unwrap_or_else(|| guard.config.model.clone());
+        (proto, url, mdl)
+    };
+
+    if endpoint_url.is_empty() {
+        return Err("Enter a WebSocket endpoint URL before testing.".to_owned());
+    }
+
+    let probe_origin = live_voice_endpoint_origin(protocol, &endpoint_url);
+    let token = if let Some(tok) = input
+        .bearer_token
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        let validated = validate_bearer_token(tok)
+            .map_err(|_| "Access token is invalid or contains control characters.".to_owned())?;
+        Some(Zeroizing::new(validated.to_owned()))
+    } else {
+        let _token_guard = state.token_sync_lock.lock().await;
+        let orig = probe_origin.clone();
+        tokio::task::spawn_blocking(move || load_keyring_token_for_origin(orig.as_deref()))
+            .await
+            .ok()
+            .flatten()
+    };
+    let raw_token = token.as_ref().map(|t| t.as_str());
+
+    let ws_req = build_ws_request(protocol, &endpoint_url, &model, token.as_ref())?;
+    let (mut ws_stream, _) = tokio::time::timeout(
+        PROBE_HELLO_TIMEOUT,
+        tokio_tungstenite::connect_async_with_config(ws_req, Some(bounded_ws_config()), false),
+    )
+    .await
+    .map_err(|_| "Timed out connecting to voice endpoint.".to_owned())?
+    .map_err(|e| {
+        scrub_live_voice_error(
+            &format!("Could not connect to voice endpoint: {e}"),
+            raw_token,
+        )
+    })?;
+
+    let default_out_rate = default_live_voice_output_sample_rate(protocol);
+    let mut caps = LiveVoiceCapabilities::default();
+
+    match protocol {
+        LiveVoiceProtocol::OpenaiRealtime => {
+            let hello_deadline = Instant::now() + PROBE_HELLO_TIMEOUT;
+            let mut got_hello = false;
+            while !got_hello {
+                let rem = hello_deadline.saturating_duration_since(Instant::now());
+                if rem.is_zero() {
+                    let _ = ws_stream.close(None).await;
+                    return Err("Timed out waiting for session.created.".to_owned());
+                }
+                match tokio::time::timeout(rem, ws_stream.next()).await {
+                    Ok(Some(Ok(WsMessage::Ping(p)))) => {
+                        let _ = ws_stream.send(WsMessage::Pong(p)).await;
+                    }
+                    Ok(Some(Ok(WsMessage::Text(raw)))) => {
+                        for ev in decode_protocol_server_events(
+                            protocol,
+                            &endpoint_url,
+                            &raw,
+                            default_out_rate,
+                        ) {
+                            match ev {
+                                LiveVoiceServerEvent::SessionCreated { capabilities, .. } => {
+                                    caps = capabilities;
+                                    got_hello = true;
+                                    break;
+                                }
+                                LiveVoiceServerEvent::Error { message, .. } => {
+                                    let _ = ws_stream.close(None).await;
+                                    return Err(scrub_live_voice_error(&message, raw_token));
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
+                    Ok(Some(Ok(WsMessage::Close(frame)))) => {
+                        let reason = frame
+                            .as_ref()
+                            .map(|f| f.reason.trim())
+                            .filter(|r| !r.is_empty())
+                            .map(|r| scrub_live_voice_error(r, raw_token))
+                            .unwrap_or_else(|| {
+                                "Endpoint closed before session.created (check credentials or model)."
+                                    .to_owned()
+                            });
+                        return Err(reason);
+                    }
+                    Ok(None) => {
+                        return Err("Endpoint closed before session.created.".to_owned());
+                    }
+                    Ok(Some(Err(e))) => {
+                        return Err(scrub_live_voice_error(
+                            &format!("Connection error during probe: {e}"),
+                            raw_token,
+                        ));
+                    }
+                    Err(_) => {
+                        let _ = ws_stream.close(None).await;
+                        return Err("Timed out waiting for session.created.".to_owned());
+                    }
+                    Ok(Some(Ok(_))) => {}
+                }
+            }
+
+            // If `session.created` did not already advertise voices, try optional `capabilities.get`.
+            if caps.voices.is_empty()
+                && ws_stream
+                    .send(WsMessage::Text(encode_openai_capabilities_get().into()))
+                    .await
+                    .is_ok()
+            {
+                let cap_deadline = Instant::now() + PROBE_CAPABILITIES_TIMEOUT;
+                loop {
+                    let rem = cap_deadline.saturating_duration_since(Instant::now());
+                    if rem.is_zero() {
+                        break;
+                    }
+                    match tokio::time::timeout(rem, ws_stream.next()).await {
+                        Ok(Some(Ok(WsMessage::Text(raw)))) => {
+                            let mut done = false;
+                            for ev in decode_protocol_server_events(
+                                protocol,
+                                &endpoint_url,
+                                &raw,
+                                default_out_rate,
+                            ) {
+                                match ev {
+                                    LiveVoiceServerEvent::Capabilities { capabilities } => {
+                                        if !capabilities.voices.is_empty() {
+                                            caps.voices = capabilities.voices;
+                                        }
+                                        if caps.model.is_none() {
+                                            caps.model = capabilities.model;
+                                        }
+                                        if caps.default_voice.is_none() {
+                                            caps.default_voice = capabilities.default_voice;
+                                        }
+                                        if caps.input_sample_rate.is_none() {
+                                            caps.input_sample_rate = capabilities.input_sample_rate;
+                                        }
+                                        if caps.output_sample_rate.is_none() {
+                                            caps.output_sample_rate =
+                                                capabilities.output_sample_rate;
+                                        }
+                                        done = true;
+                                        break;
+                                    }
+                                    // Stock OpenAI/xAI/vLLM return unknown_event error; treat as no catalog.
+                                    LiveVoiceServerEvent::Error { .. } => {
+                                        done = true;
+                                        break;
+                                    }
+                                    _ => {}
+                                }
+                            }
+                            if done {
+                                break;
+                            }
+                        }
+                        _ => break,
+                    }
+                }
+            }
+            let _ = ws_stream.close(None).await;
+        }
+        LiveVoiceProtocol::GeminiLive => {
+            let probe_setup = encode_gemini_probe_setup(&model);
+            ws_stream
+                .send(WsMessage::Text(probe_setup.into()))
+                .await
+                .map_err(|e| {
+                    scrub_live_voice_error(
+                        &format!("Failed sending Gemini Live setup: {e}"),
+                        raw_token,
+                    )
+                })?;
+
+            let hello_deadline = Instant::now() + PROBE_HELLO_TIMEOUT;
+            loop {
+                let rem = hello_deadline.saturating_duration_since(Instant::now());
+                if rem.is_zero() {
+                    let _ = ws_stream.close(None).await;
+                    return Err("Timed out waiting for Gemini Live setupComplete.".to_owned());
+                }
+                match tokio::time::timeout(rem, ws_stream.next()).await {
+                    Ok(Some(Ok(WsMessage::Ping(p)))) => {
+                        let _ = ws_stream.send(WsMessage::Pong(p)).await;
+                    }
+                    Ok(Some(Ok(WsMessage::Text(raw)))) => {
+                        let mut ready = false;
+                        for ev in decode_protocol_server_events(
+                            protocol,
+                            &endpoint_url,
+                            &raw,
+                            default_out_rate,
+                        ) {
+                            match ev {
+                                LiveVoiceServerEvent::SessionCreated { capabilities, .. } => {
+                                    caps = capabilities;
+                                    ready = true;
+                                    break;
+                                }
+                                LiveVoiceServerEvent::Error { message, .. } => {
+                                    let _ = ws_stream.close(None).await;
+                                    return Err(scrub_live_voice_error(&message, raw_token));
+                                }
+                                _ => {}
+                            }
+                        }
+                        if ready {
+                            break;
+                        }
+                    }
+                    Ok(Some(Ok(WsMessage::Close(frame)))) => {
+                        let reason = frame
+                            .as_ref()
+                            .map(|f| f.reason.trim())
+                            .filter(|r| !r.is_empty())
+                            .map(|r| scrub_live_voice_error(r, raw_token))
+                            .unwrap_or_else(|| {
+                                "Gemini Live closed before setupComplete (check API key and model)."
+                                    .to_owned()
+                            });
+                        return Err(reason);
+                    }
+                    Ok(None) => {
+                        return Err("Gemini Live closed before setupComplete.".to_owned());
+                    }
+                    Ok(Some(Err(e))) => {
+                        return Err(scrub_live_voice_error(
+                            &format!("Gemini Live probe failed: {e}"),
+                            raw_token,
+                        ));
+                    }
+                    Err(_) => {
+                        let _ = ws_stream.close(None).await;
+                        return Err("Timed out waiting for Gemini Live setupComplete.".to_owned());
+                    }
+                    Ok(Some(Ok(_))) => {}
+                }
+            }
+            let _ = ws_stream.close(None).await;
+        }
+    }
+
+    {
+        let mut guard = state.inner.lock().unwrap_or_else(|p| p.into_inner());
+        guard.discovered_for_endpoint = endpoint_url.clone();
+        guard.discovered_capabilities = Some(caps.clone());
+    }
+    emit_status(&app, &state.inner);
+
+    let message = if !caps.voices.is_empty() {
+        format!(
+            "Connected · discovered {} voice{}.",
+            caps.voices.len(),
+            if caps.voices.len() == 1 { "" } else { "s" }
+        )
+    } else {
+        "Connected · endpoint did not publish a voice list (enter any voice ID or use Server default).".to_owned()
+    };
+
+    Ok(DesktopLiveVoiceProbeDto {
+        ok: true,
+        protocol: protocol.as_str().to_owned(),
+        capabilities: caps,
+        message,
+    })
 }
 
 #[tauri::command]
@@ -2026,9 +2967,12 @@ pub async fn desktop_live_voice_set_muted(
     let dto = {
         let guard = state.inner.lock().unwrap_or_else(|p| p.into_inner());
         if let Some(session) = &guard.active {
-            session.muted.store(muted, Ordering::Relaxed);
+            let prev = session.muted.swap(muted, Ordering::Relaxed);
             if muted {
                 session.ptt_active.store(false, Ordering::Relaxed);
+            }
+            if prev != muted {
+                let _ = session.cmd_tx.send(SessionCommand::MuteChanged(muted));
             }
         }
         status_dto_from_inner(&guard)
@@ -2056,8 +3000,6 @@ pub async fn desktop_live_voice_summarize_text(
     {
         let guard = state.inner.lock().unwrap_or_else(|p| p.into_inner());
         if let Some(active) = &guard.active {
-            // Security invariant: never inject untrusted timeline text into an active
-            // `"delegation"` session where the `delegate` tool is enabled.
             if active.mode == LiveVoiceMode::Delegation {
                 return Err(
                     "End the active Live Voice call before playing a Voice Summary.".to_owned(),
@@ -2066,7 +3008,6 @@ pub async fn desktop_live_voice_summarize_text(
         }
     }
 
-    // Dedicated mic-free `"qa"` session (tools=None) that auto-closes after reply.done + drain.
     start_session_locked(
         app,
         state.inner(),
@@ -2087,7 +3028,7 @@ pub async fn desktop_live_voice_send_tool_update(
     input: DesktopLiveVoiceToolUpdateInput,
 ) -> Result<bool, String> {
     ensure_main_window(&window)?;
-    let tx = {
+    let (protocol, tx) = {
         let guard = state.inner.lock().unwrap_or_else(|p| p.into_inner());
         let Some(active) = &guard.active else {
             return Ok(false);
@@ -2095,42 +3036,33 @@ pub async fn desktop_live_voice_send_tool_update(
         if active.mode != LiveVoiceMode::Delegation || active.room_id != input.room_id.trim() {
             return Ok(false);
         }
-        active.cmd_tx.clone()
+        (active.protocol, active.cmd_tx.clone())
     };
 
-    let payload = match input.kind.trim() {
+    let prompt = match input.kind.trim() {
         "reply" => {
-            let Some(formatted) =
-                format_agent_reply_tool_input(input.sender_name.as_deref(), &input.text)
+            let Some(p) =
+                format_agent_reply_spoken_prompt(input.sender_name.as_deref(), &input.text)
             else {
                 return Ok(false);
             };
-            encode_input_tool_result(
-                formatted.kind,
-                formatted
-                    .text
-                    .strip_prefix(&format!("{}\n", formatted.kind.prefix()))
-                    .unwrap_or(&formatted.text),
-                formatted.spoken.as_deref(),
-            )
+            p
         }
-        "approval" => {
-            let formatted = format_agent_approval_tool_input(&input.text);
-            encode_input_tool_result(
-                formatted.kind,
-                formatted
-                    .text
-                    .strip_prefix(&format!("{}\n", formatted.kind.prefix()))
-                    .unwrap_or(&formatted.text),
-                None,
-            )
-        }
+        "approval" => format_agent_approval_spoken_prompt(&input.text),
         _ => {
             return Err("Unsupported tool update kind; expected 'reply' or 'approval'.".to_owned())
         }
     };
 
-    tx.send(SessionCommand::RawText(payload))
+    let frames: Vec<String> = match protocol {
+        LiveVoiceProtocol::OpenaiRealtime => encode_openai_user_text_frames(&prompt, true),
+        LiveVoiceProtocol::GeminiLive => encode_gemini_user_text(&prompt).into_iter().collect(),
+    };
+    if frames.is_empty() {
+        return Ok(false);
+    }
+
+    tx.send(SessionCommand::RawTextFrames(frames))
         .map_err(|_| "Active live voice session is no longer accepting updates.".to_owned())?;
     Ok(true)
 }
@@ -2141,7 +3073,6 @@ mod tests {
 
     #[test]
     fn biquad_lowpass_attenuates_high_frequency_energy_before_decimation() {
-        // 48 kHz -> 16 kHz has Nyquist = 8 kHz; a 16 kHz sine wave must be strongly attenuated.
         let mut lpf = BiquadLowPass::new(48_000, 7_200.0);
         let mut out_energy = 0.0f64;
         for i in 0..480 {
@@ -2158,7 +3089,7 @@ mod tests {
     #[test]
     fn mono_resampler_preserves_ratio_and_pcm16_roundtrip() {
         let mut r = MonoPcmResampler::new(48_000, 16_000);
-        let input = vec![0.5f32; 4_800]; // 100 ms @ 48 kHz
+        let input = vec![0.5f32; 4_800];
         let mut out = Vec::new();
         r.push(&input, &mut out);
         assert!((out.len() as isize - 1_600).abs() <= 2);
@@ -2167,7 +3098,6 @@ mod tests {
         let mut back = Vec::new();
         pcm16_le_to_f32_into(&bytes, &mut back);
         assert_eq!(back.len(), out.len());
-        // After LPF settling, DC level converges to ~0.5.
         assert!((back[100] - 0.5).abs() < 0.01);
     }
 

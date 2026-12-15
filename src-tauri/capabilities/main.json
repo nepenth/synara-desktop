@@ -37,6 +37,7 @@
     "allow-desktop-voice-record-stop",
     "allow-desktop-voice-record-cancel",
     "allow-desktop-live-voice-configure",
+    "allow-desktop-live-voice-probe",
     "allow-desktop-live-voice-sync-token",
     "allow-desktop-live-voice-status",
     "allow-desktop-live-voice-start",

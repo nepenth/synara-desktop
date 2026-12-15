@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  AMPHION_VOICE_PRESETS,
   formatDelegationMatrixMessage,
+  GEMINI_LIVE_DEFAULT_ENDPOINT,
   isBlockedDelegationCommand,
   isValidLiveVoiceEndpointUrl,
-  normalizeVoicePreset,
+  normalizeLiveVoiceProtocol,
+  normalizeVoiceId,
+  normalizeVoiceModel,
   parseSyncedLiveVoiceSettings,
   serializeSyncedLiveVoiceSettings,
 } from '../liveVoiceBridge';
@@ -74,42 +76,68 @@ test('formatDelegationMatrixMessage maps cancel to /stop and interrupt to /steer
 });
 
 test('endpoint validation enforces wss:// + loopback only and rejects LAN ws:// and query secrets', () => {
-  assert.equal(isValidLiveVoiceEndpointUrl('wss://voice.example.com/ws/amphionlive'), true);
-  assert.equal(isValidLiveVoiceEndpointUrl('ws://127.0.0.1:8765/ws/amphionlive'), true);
-  assert.equal(isValidLiveVoiceEndpointUrl('ws://localhost:8765/ws/amphionlive'), true);
-  assert.equal(isValidLiveVoiceEndpointUrl('ws://192.168.1.42:8765/ws/amphionlive'), false);
-  assert.equal(isValidLiveVoiceEndpointUrl('ws://voice.local:8765/ws/amphionlive'), false);
+  assert.equal(isValidLiveVoiceEndpointUrl('wss://api.openai.com/v1/realtime'), true);
+  assert.equal(isValidLiveVoiceEndpointUrl(GEMINI_LIVE_DEFAULT_ENDPOINT), true);
+  assert.equal(isValidLiveVoiceEndpointUrl('ws://127.0.0.1:8765/v1/realtime'), true);
+  assert.equal(isValidLiveVoiceEndpointUrl('ws://localhost:8765/v1/realtime'), true);
+  assert.equal(isValidLiveVoiceEndpointUrl('ws://192.168.1.42:8765/v1/realtime'), false);
+  assert.equal(isValidLiveVoiceEndpointUrl('ws://voice.local:8765/v1/realtime'), false);
   assert.equal(
-    isValidLiveVoiceEndpointUrl('wss://voice.example.com/ws/amphionlive?token=secret'),
+    isValidLiveVoiceEndpointUrl('wss://voice.example.com/v1/realtime?token=secret'),
     false
   );
   assert.equal(
-    isValidLiveVoiceEndpointUrl('wss://user:pass@voice.example.com/ws/amphionlive'),
+    isValidLiveVoiceEndpointUrl(`${GEMINI_LIVE_DEFAULT_ENDPOINT}?key=AIzaSecret`),
     false
   );
+  assert.equal(isValidLiveVoiceEndpointUrl('wss://user:pass@voice.example.com/v1/realtime'), false);
 });
 
-test('synced Live Voice settings codec normalizes AmphionLive voices and strips secrets', () => {
-  assert.deepEqual([...AMPHION_VOICE_PRESETS], ['serena', 'vivian', 'sohee', 'ono_anna', 'ryan']);
-  assert.equal(normalizeVoicePreset('alloy'), 'serena');
-  assert.equal(normalizeVoicePreset('VIVIAN'), 'vivian');
+test('synced Live Voice settings codec supports OpenAI Realtime, Gemini Live, freeform voice IDs, and v1 compat', () => {
+  assert.equal(normalizeLiveVoiceProtocol('gemini_live'), 'gemini_live');
+  assert.equal(normalizeLiveVoiceProtocol('openai_realtime'), 'openai_realtime');
+  assert.equal(normalizeLiveVoiceProtocol(undefined), 'openai_realtime');
 
-  const parsed = parseSyncedLiveVoiceSettings({
+  assert.equal(normalizeVoiceId('alloy'), 'alloy');
+  assert.equal(normalizeVoiceId('Puck'), 'Puck');
+  assert.equal(normalizeVoiceId('serena'), 'serena');
+  assert.equal(normalizeVoiceId(''), '');
+  assert.equal(normalizeVoiceId('bad voice!'), '');
+
+  assert.equal(normalizeVoiceModel('gpt-realtime'), 'gpt-realtime');
+  assert.equal(
+    normalizeVoiceModel('models/gemini-2.5-flash-native-audio-preview'),
+    'models/gemini-2.5-flash-native-audio-preview'
+  );
+  assert.equal(normalizeVoiceModel('sk-proj-secret123456'), '');
+
+  const parsedV1 = parseSyncedLiveVoiceSettings({
     version: 1,
-    endpoint_url: 'wss://voice.example.com/ws/amphionlive',
-    voice: 'sohee',
+    endpoint_url: 'wss://voice.example.com/v1/realtime',
+    voice: 'serena',
     ptt_mode: false,
     auto_speak_agent_replies: true,
     bearer_token: 'NEVER_READ_THIS',
   });
-  assert.equal(parsed.endpointUrl, 'wss://voice.example.com/ws/amphionlive');
-  assert.equal(parsed.voice, 'sohee');
-  assert.equal(parsed.pttMode, false);
-  assert.equal(parsed.autoSpeakAgentReplies, true);
+  assert.equal(parsedV1.protocol, 'openai_realtime');
+  assert.equal(parsedV1.endpointUrl, 'wss://voice.example.com/v1/realtime');
+  assert.equal(parsedV1.model, '');
+  assert.equal(parsedV1.voice, 'serena');
+  assert.equal(parsedV1.pttMode, false);
+  assert.equal(parsedV1.autoSpeakAgentReplies, true);
 
-  const wire = serializeSyncedLiveVoiceSettings(parsed);
+  const wire = serializeSyncedLiveVoiceSettings({
+    protocol: 'gemini_live',
+    endpointUrl: GEMINI_LIVE_DEFAULT_ENDPOINT,
+    model: 'gemini-2.5-flash-native-audio-preview',
+    voice: 'Kore',
+    pttMode: true,
+    autoSpeakAgentReplies: false,
+  });
   assert.equal('bearer_token' in wire, false);
-  assert.equal(wire.endpoint_url, 'wss://voice.example.com/ws/amphionlive');
+  assert.equal(wire.protocol, 'gemini_live');
+  assert.equal(wire.model, 'gemini-2.5-flash-native-audio-preview');
+  assert.equal(wire.voice, 'Kore');
 });
 
 test('selectLiveVoiceAutoSpeakUpdates ignores alert bots, history, and backfilled pages, and forwards live agent replies and approvals', () => {
@@ -196,7 +224,6 @@ test('selectLiveVoiceAutoSpeakUpdates ignores alert bots, history, and backfille
     },
   ]);
 
-  // Second pass with same rows yields nothing because seenEventIds tracked them.
   const second = selectLiveVoiceAutoSpeakUpdates({
     rows: [
       {
