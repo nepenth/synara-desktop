@@ -1,0 +1,7 @@
+Synara 3.16.0 upgrades Live Voice to standard OpenAI Realtime (/v1/realtime) and Google Gemini Live (BidiGenerateContent) protocols with dynamic voice discovery, improves Live Voice audio playback stability, and keeps expanded collapsible blocks open across live message edits.
+
+What to test:
+- Open Settings › Voice, switch between OpenAI Realtime and Gemini Live, configure an endpoint, optional model, and API key/token, and tap Test & refresh voices to verify dynamic voice discovery and Server default / custom Voice ID selection.
+- Start a Live Voice session and Voice Summary to verify smooth playback without audio dropouts, clipped longer replies, or premature summary cutoffs in both Hold to talk and Open mic modes.
+- Expand a live-updating Tool Activity (<details>) block in a room and confirm it stays expanded as incoming edits update the summary count and body.
+- Check Settings › About › Support to verify the updated support@whylandcreative.com link.
