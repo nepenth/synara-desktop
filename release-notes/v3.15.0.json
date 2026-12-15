@@ -1,0 +1,34 @@
+{
+  "version": "3.15.0",
+  "headline": "Live Voice, Voice Summary, and unified Voice settings",
+  "items": [
+    {
+      "text": "Start a full-duplex Live Voice session from the room header once you connect a voice endpoint in Settings.",
+      "platforms": [
+        "desktop",
+        "ios"
+      ]
+    },
+    {
+      "text": "Configure your voice endpoint, preset, Hold to talk or Open mic mode, and Read replies toggle in Settings Voice.",
+      "platforms": [
+        "desktop",
+        "ios"
+      ]
+    },
+    {
+      "text": "Voice access tokens sync end-to-end encrypted across your verified devices, with automatic local storage fallback.",
+      "platforms": [
+        "desktop",
+        "ios"
+      ]
+    },
+    {
+      "text": "Play a spoken Voice Summary of any long message from the message menu or hover rail; legacy voice mode toggles were removed.",
+      "platforms": [
+        "desktop",
+        "ios"
+      ]
+    }
+  ]
+}
