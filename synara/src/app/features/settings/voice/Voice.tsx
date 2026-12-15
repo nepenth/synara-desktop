@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Badge, Box, Button, Input, Switch, Text } from 'folds';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SettingTile } from '../../../components/setting-tile';
@@ -7,28 +7,24 @@ import { showToast } from '../../../components/toast';
 import { isSynaraDesktop } from '../../../utils/desktop';
 import { SequenceCardStyle, SettingsQuietControl } from '../styles.css';
 import {
-  AMPHION_VOICE_PRESETS,
   configureLiveVoice,
-  DEFAULT_LIVE_VOICE_PRESET,
+  DEFAULT_LIVE_VOICE_PROTOCOL,
+  GEMINI_LIVE_DEFAULT_ENDPOINT,
   getLiveVoiceStatus,
   isValidLiveVoiceEndpointUrl,
   loadSyncedLiveVoiceSettings,
-  normalizeVoicePreset,
+  normalizeLiveVoiceProtocol,
+  normalizeVoiceId,
+  normalizeVoiceModel,
+  probeLiveVoiceCapabilities,
   saveSyncedLiveVoiceSettings,
   syncLiveVoiceToken,
-  type AmphionVoicePreset,
+  type LiveVoiceCapabilities,
+  type LiveVoiceProtocol,
   type LiveVoiceTokenSyncState,
 } from '../../room/liveVoiceBridge';
 import { updateLiveVoiceStatusSnapshot } from '../../room/LiveVoiceController';
 import * as css from './Voice.css';
-
-const VOICE_PRESET_LABELS: Record<AmphionVoicePreset, string> = {
-  serena: 'Serena',
-  vivian: 'Vivian',
-  sohee: 'Sohee',
-  ono_anna: 'Ono Anna',
-  ryan: 'Ryan',
-};
 
 function tokenSyncBadgeCopy(state: LiveVoiceTokenSyncState, hasToken: boolean): string {
   if (!hasToken) return 'Not set';
@@ -36,19 +32,45 @@ function tokenSyncBadgeCopy(state: LiveVoiceTokenSyncState, hasToken: boolean): 
   return 'Saved on this device';
 }
 
+function protocolEndpointPlaceholder(protocol: LiveVoiceProtocol): string {
+  return protocol === 'gemini_live'
+    ? GEMINI_LIVE_DEFAULT_ENDPOINT
+    : 'wss://api.openai.com/v1/realtime';
+}
+
+function protocolModelPlaceholder(protocol: LiveVoiceProtocol): string {
+  return protocol === 'gemini_live'
+    ? 'gemini-2.5-flash-native-audio-preview'
+    : 'gpt-realtime (or leave blank for server default)';
+}
+
+function protocolVoicePlaceholder(protocol: LiveVoiceProtocol): string {
+  return protocol === 'gemini_live'
+    ? 'Server default (e.g. Puck, Kore, Aoede)'
+    : 'Server default (e.g. alloy, marin, cedar)';
+}
+
 function LiveVoiceConnectionSection() {
   const endpointId = useId();
+  const modelId = useId();
   const tokenId = useId();
+  const voiceInputId = useId();
 
+  const [protocol, setProtocol] = useState<LiveVoiceProtocol>(DEFAULT_LIVE_VOICE_PROTOCOL);
   const [endpointUrl, setEndpointUrl] = useState('');
+  const [model, setModel] = useState('');
   const [bearerToken, setBearerToken] = useState('');
   const [hasToken, setHasToken] = useState(false);
   const [tokenSyncState, setTokenSyncState] = useState<LiveVoiceTokenSyncState>('none');
-  const [voice, setVoice] = useState<AmphionVoicePreset>(DEFAULT_LIVE_VOICE_PRESET);
+  const [voice, setVoice] = useState('');
   const [pttMode, setPttMode] = useState(true);
   const [autoSpeakAgentReplies, setAutoSpeakAgentReplies] = useState(false);
+  const [capabilities, setCapabilities] = useState<LiveVoiceCapabilities | null>(null);
+  const [probeMessage, setProbeMessage] = useState<string | null>(null);
+  const [probing, setProbing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const probeGenRef = useRef(0);
 
   useEffect(() => {
     if (!isSynaraDesktop()) return undefined;
@@ -59,19 +81,26 @@ function LiveVoiceConnectionSection() {
     ]).then(([synced, status]) => {
       if (cancelled) return;
       if (synced) {
+        setProtocol(synced.protocol);
         setEndpointUrl(synced.endpointUrl);
+        setModel(synced.model);
         setVoice(synced.voice);
         setPttMode(synced.pttMode);
         setAutoSpeakAgentReplies(synced.autoSpeakAgentReplies);
       } else if (status) {
+        setProtocol(normalizeLiveVoiceProtocol(status.protocol));
         setEndpointUrl(status.endpointUrl);
-        setVoice(normalizeVoicePreset(status.voice));
+        setModel(normalizeVoiceModel(status.model));
+        setVoice(normalizeVoiceId(status.voice));
         setPttMode(status.pttMode);
         setAutoSpeakAgentReplies(status.autoSpeakAgentReplies);
       }
       if (status) {
         setHasToken(status.hasToken);
         setTokenSyncState(status.tokenSyncState);
+        if (status.discoveredCapabilities) {
+          setCapabilities(status.discoveredCapabilities);
+        }
         updateLiveVoiceStatusSnapshot(status);
       }
     });
@@ -84,38 +113,161 @@ function LiveVoiceConnectionSection() {
 
   const trimmedUrl = endpointUrl.trim();
   const urlValid = isValidLiveVoiceEndpointUrl(trimmedUrl);
+  const trimmedModel = model.trim();
+  const modelValid = !trimmedModel || normalizeVoiceModel(trimmedModel) === trimmedModel;
+  const trimmedVoice = voice.trim();
+  const voiceValid = !trimmedVoice || normalizeVoiceId(trimmedVoice) === trimmedVoice;
+  const discoveredVoices = capabilities?.voices ?? [];
+
+  const handleProtocolSwitch = (nextProtocol: LiveVoiceProtocol) => {
+    if (nextProtocol === protocol) return;
+    probeGenRef.current += 1;
+    setProbing(false);
+    setProtocol(nextProtocol);
+    setVoice('');
+    setCapabilities(null);
+    setProbeMessage(null);
+    setError(null);
+    if (nextProtocol === 'gemini_live' && !trimmedUrl) {
+      setEndpointUrl(GEMINI_LIVE_DEFAULT_ENDPOINT);
+    } else if (nextProtocol === 'openai_realtime' && trimmedUrl === GEMINI_LIVE_DEFAULT_ENDPOINT) {
+      setEndpointUrl('');
+    }
+  };
+
+  const runProbe = async (overrides?: {
+    protocol: LiveVoiceProtocol;
+    endpointUrl: string;
+    model: string;
+    bearerToken?: string;
+  }) => {
+    const targetProtocol = overrides?.protocol ?? protocol;
+    const targetUrl = (overrides?.endpointUrl ?? trimmedUrl).trim();
+    const targetModel = (overrides?.model ?? trimmedModel).trim();
+    const targetToken = overrides?.bearerToken ?? (bearerToken.trim() || undefined);
+    if (!targetUrl || !isValidLiveVoiceEndpointUrl(targetUrl)) {
+      return;
+    }
+    const gen = ++probeGenRef.current;
+    setProbing(true);
+    setError(null);
+    try {
+      const result = await probeLiveVoiceCapabilities({
+        protocol: targetProtocol,
+        endpointUrl: targetUrl,
+        model: targetModel,
+        bearerToken: targetToken,
+      });
+      if (probeGenRef.current !== gen) return;
+      if (result) {
+        setCapabilities(result.capabilities);
+        setProbeMessage(result.message);
+      }
+    } catch (err: unknown) {
+      if (probeGenRef.current !== gen) return;
+      const msg = err instanceof Error ? err.message : String(err);
+      setProbeMessage(null);
+      setError(msg || 'Could not reach voice endpoint.');
+    } finally {
+      if (probeGenRef.current === gen) {
+        setProbing(false);
+      }
+    }
+  };
 
   const handleSave = async (clearToken = false) => {
     setError(null);
+    setProbeMessage(null);
+    if (clearToken) {
+      probeGenRef.current += 1;
+      setProbing(false);
+      setSaving(true);
+      try {
+        const next = await configureLiveVoice({
+          protocol,
+          endpointUrl: trimmedUrl,
+          model: normalizeVoiceModel(trimmedModel),
+          bearerToken: undefined,
+          clearToken: true,
+          voice: normalizeVoiceId(trimmedVoice),
+          pttMode,
+          autoSpeakAgentReplies,
+        });
+        if (next) {
+          setHasToken(next.hasToken);
+          setTokenSyncState(next.tokenSyncState);
+          updateLiveVoiceStatusSnapshot(next);
+        } else {
+          setHasToken(false);
+          setTokenSyncState('none');
+        }
+        setBearerToken('');
+        showToast('Live voice token cleared');
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        setError(msg || 'Failed to clear Live voice token');
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
     if (!urlValid) {
       setError(
         'Endpoint must use wss:// (or ws:// on localhost / 127.0.0.1 / [::1]) with no credentials or query tokens.'
       );
       return;
     }
+    if (!modelValid) {
+      setError(
+        'Model ID may contain letters, numbers, dots, underscores, colons, slashes, and hyphens only.'
+      );
+      return;
+    }
+    if (!voiceValid) {
+      setError(
+        'Voice ID may contain letters, numbers, dots, underscores, colons, and hyphens only.'
+      );
+      return;
+    }
     setSaving(true);
     try {
+      const normalizedModel = normalizeVoiceModel(trimmedModel);
+      const normalizedVoice = normalizeVoiceId(trimmedVoice);
       const next = await configureLiveVoice({
+        protocol,
         endpointUrl: trimmedUrl,
+        model: normalizedModel,
         bearerToken: clearToken ? undefined : bearerToken.trim() || undefined,
         clearToken,
-        voice,
+        voice: normalizedVoice,
         pttMode,
         autoSpeakAgentReplies,
       });
       await saveSyncedLiveVoiceSettings({
+        protocol,
         endpointUrl: trimmedUrl,
-        voice,
+        model: normalizedModel,
+        voice: normalizedVoice,
         pttMode,
         autoSpeakAgentReplies,
       });
+      const tokenPresentAfter =
+        next?.hasToken ?? (!clearToken && (hasToken || Boolean(bearerToken.trim())));
       if (next) {
         setHasToken(next.hasToken);
         setTokenSyncState(next.tokenSyncState);
+        setCapabilities(next.discoveredCapabilities ?? null);
         updateLiveVoiceStatusSnapshot(next);
       }
       setBearerToken('');
       showToast(clearToken ? 'Live voice token cleared' : 'Voice settings saved');
+      if (!clearToken && trimmedUrl && tokenPresentAfter) {
+        void runProbe({
+          protocol,
+          endpointUrl: trimmedUrl,
+          model: normalizedModel,
+        });
+      }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       setError(msg || 'Failed to save Live voice settings');
@@ -127,7 +279,7 @@ function LiveVoiceConnectionSection() {
   return (
     <SettingsSection
       title="Live voice"
-      description="Connect an AmphionLive full-duplex voice endpoint for live conversation, room delegation, and one-click Voice Summary."
+      description="Connect any OpenAI Realtime or Gemini Live full-duplex omni voice endpoint for live conversation, room delegation, and one-click Voice Summary."
     >
       <SequenceCard
         className={SequenceCardStyle}
@@ -137,13 +289,38 @@ function LiveVoiceConnectionSection() {
       >
         <SettingTile
           title="Voice endpoint"
-          description="Your endpoint URL and preferences sync across your Synara devices via Matrix account data. Your access token is encrypted with Matrix Secret Storage (Recovery) and falls back to the local OS keyring if Recovery is locked."
+          description="Your protocol, endpoint URL, model, and preferences sync across your Synara devices via Matrix account data. Your API key / access token is encrypted with Matrix Secret Storage (Recovery) and falls back to the local OS keyring if Recovery is locked."
           after={
             <Badge variant="Secondary" fill="Soft" radii="Pill" outlined>
               <Text as="span" size="L400">
                 Beta
               </Text>
             </Badge>
+          }
+        />
+
+        <SettingTile
+          title="Protocol"
+          description="OpenAI Realtime works with OpenAI, xAI Grok Voice, vLLM, LiteLLM, and self-hosted Realtime gateways. Gemini Live connects directly to Google's BidiGenerateContent API."
+          after={
+            <div className={css.SegmentedControl} role="group" aria-label="Voice protocol">
+              <button
+                type="button"
+                className={css.SegmentButton}
+                aria-pressed={protocol === 'openai_realtime'}
+                onClick={() => handleProtocolSwitch('openai_realtime')}
+              >
+                OpenAI Realtime
+              </button>
+              <button
+                type="button"
+                className={css.SegmentButton}
+                aria-pressed={protocol === 'gemini_live'}
+                onClick={() => handleProtocolSwitch('gemini_live')}
+              >
+                Gemini Live
+              </button>
+            </div>
           }
         />
 
@@ -156,9 +333,13 @@ function LiveVoiceConnectionSection() {
               id={endpointId}
               variant="Background"
               size="400"
-              placeholder="wss://voice.example.com/ws/amphionlive"
+              placeholder={protocolEndpointPlaceholder(protocol)}
               value={endpointUrl}
               onChange={(evt) => {
+                probeGenRef.current += 1;
+                setProbing(false);
+                setCapabilities(null);
+                setProbeMessage(null);
                 setEndpointUrl(evt.currentTarget.value);
                 setError(null);
               }}
@@ -170,9 +351,31 @@ function LiveVoiceConnectionSection() {
           </Box>
 
           <Box direction="Column" gap="100">
+            <Text as="label" size="L400" priority="300" htmlFor={modelId}>
+              Model (optional)
+            </Text>
+            <Input
+              id={modelId}
+              variant="Background"
+              size="400"
+              placeholder={protocolModelPlaceholder(protocol)}
+              value={model}
+              onChange={(evt) => {
+                setModel(evt.currentTarget.value);
+                setError(null);
+              }}
+            />
+            <Text size="T200" priority="300">
+              {protocol === 'gemini_live'
+                ? 'Sent in the Gemini Live setup message (models/ is added automatically if omitted).'
+                : 'Appended as ?model= when connecting. Leave blank for single-model local servers.'}
+            </Text>
+          </Box>
+
+          <Box direction="Column" gap="100">
             <Box justifyContent="SpaceBetween" alignItems="Center" gap="200">
               <Text as="label" size="L400" priority="300" htmlFor={tokenId}>
-                Access token
+                {protocol === 'gemini_live' ? 'API key / Access token' : 'Access token / API key'}
               </Text>
               <span
                 className={css.SyncStatusPill}
@@ -189,7 +392,9 @@ function LiveVoiceConnectionSection() {
               variant="Background"
               size="400"
               placeholder={
-                hasToken ? 'Enter a new token to replace stored token' : 'Paste bearer token'
+                hasToken
+                  ? 'Enter a new key or token to replace stored secret'
+                  : 'Paste API key or bearer token'
               }
               value={bearerToken}
               onChange={(evt) => setBearerToken(evt.currentTarget.value)}
@@ -211,23 +416,70 @@ function LiveVoiceConnectionSection() {
         gap="400"
       >
         <SettingTile
-          title="Voice preset"
-          description="Select the packaged reference voice used for live conversation and spoken summaries."
+          title="Voice"
+          description="Use the endpoint's default voice, pick a voice discovered from your server, or enter any model-supported voice ID."
+          after={
+            <Button
+              className={SettingsQuietControl}
+              size="300"
+              variant="Secondary"
+              fill="Soft"
+              disabled={probing || !trimmedUrl || !urlValid}
+              onClick={() => void runProbe()}
+            >
+              <Text size="B300">{probing ? 'Checking…' : 'Test & refresh voices'}</Text>
+            </Button>
+          }
         />
-        <div className={css.PresetRow} role="group" aria-label="Voice preset">
-          {AMPHION_VOICE_PRESETS.map((preset) => (
+
+        {discoveredVoices.length > 0 && (
+          <div className={css.PresetRow} role="group" aria-label="Discovered voices">
             <button
-              key={preset}
               type="button"
               className={css.PresetChip}
-              aria-pressed={voice === preset}
-              onClick={() => setVoice(preset)}
+              aria-pressed={trimmedVoice === ''}
+              onClick={() => setVoice('')}
             >
               <span className={css.PresetDot} aria-hidden="true" />
-              {VOICE_PRESET_LABELS[preset]}
+              Server default
             </button>
-          ))}
-        </div>
+            {discoveredVoices.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className={css.PresetChip}
+                aria-pressed={trimmedVoice === opt.id}
+                title={opt.description ?? opt.id}
+                onClick={() => setVoice(opt.id)}
+              >
+                <span className={css.PresetDot} aria-hidden="true" />
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <Box direction="Column" gap="100">
+          <Text as="label" size="L400" priority="300" htmlFor={voiceInputId}>
+            Voice ID (leave blank for server default)
+          </Text>
+          <Input
+            id={voiceInputId}
+            variant="Background"
+            size="400"
+            placeholder={protocolVoicePlaceholder(protocol)}
+            value={voice}
+            onChange={(evt) => {
+              setVoice(evt.currentTarget.value);
+              setError(null);
+            }}
+          />
+          {probeMessage && (
+            <Text size="T200" priority="300">
+              {probeMessage}
+            </Text>
+          )}
+        </Box>
       </SequenceCard>
 
       <SequenceCard
@@ -286,7 +538,7 @@ function LiveVoiceConnectionSection() {
             size="300"
             variant="Primary"
             fill="Solid"
-            disabled={saving || !urlValid}
+            disabled={saving || !urlValid || !modelValid || !voiceValid}
             onClick={() => void handleSave(false)}
           >
             <Text size="B300">{saving ? 'Saving…' : 'Save voice settings'}</Text>

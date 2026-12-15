@@ -173,10 +173,20 @@ struct LiveVoiceBarView: View {
                         settingsVersion &+= 1
                     }
                 } else if family == "live_voice_token" {
-                    await service.syncBearerToken(using: environment.matrix)
+                    await service.syncBearerToken(using: environment.matrix, boundOrigin: configuredOriginKey())
                 }
             }
         }
+    }
+
+    private func configuredOriginKey() -> String? {
+        let url = LiveVoiceSettings.endpointURLString(in: environment.settings)
+        let validation = LiveVoiceSettings.validateEndpointURL(url)
+        guard validation.valid, validation.normalizedUrl.isEmpty == false else { return nil }
+        return SynaraCore.liveVoiceEndpointOriginKey(
+            protocol: LiveVoiceSettings.voiceProtocol(in: environment.settings),
+            endpointUrl: validation.normalizedUrl
+        )
     }
 
     private func hydrateSyncedConfigAndToken() async {
@@ -184,7 +194,7 @@ struct LiveVoiceBarView: View {
             LiveVoiceSettings.applySyncedSettings(synced, to: environment.settings)
             settingsVersion &+= 1
         }
-        await service.syncBearerToken(using: environment.matrix)
+        await service.syncBearerToken(using: environment.matrix, boundOrigin: configuredOriginKey())
     }
 
     private var activeElsewhereBanner: some View {

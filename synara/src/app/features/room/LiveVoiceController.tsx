@@ -91,7 +91,7 @@ export function useIsLiveVoiceConfigured(): boolean {
  * - Hydrates native Rust Live Voice config from Matrix account data (`in.synara.live_voice`)
  *   and re-syncs whenever another device updates it (never touching device-local keyring tokens).
  * - Owns the `synara://live-voice-delegate` listener so switching rooms never drops
- *   an in-flight delegation from AmphionLive.
+ *   an in-flight voice delegation.
  * - Resolves group-room agent `@mention`s (e.g. 3-member rooms with a silent alert bot)
  *   and pins delegations to the active thread root when in a thread.
  * - Pauses MSC3245 hands-free audio playback whenever a Live Voice session is live.
@@ -106,7 +106,9 @@ export function LiveVoiceController() {
         const synced = await loadSyncedLiveVoiceSettings();
         if (disposed) return;
         const next = await configureLiveVoice({
+          protocol: synced.protocol,
           endpointUrl: synced.endpointUrl,
+          model: synced.model,
           voice: synced.voice,
           pttMode: synced.pttMode,
           autoSpeakAgentReplies: synced.autoSpeakAgentReplies,
@@ -133,7 +135,9 @@ export function LiveVoiceController() {
       if (cached === undefined) return;
       const synced = parseSyncedLiveVoiceSettings(cached);
       void configureLiveVoice({
+        protocol: synced.protocol,
         endpointUrl: synced.endpointUrl,
+        model: synced.model,
         voice: synced.voice,
         pttMode: synced.pttMode,
         autoSpeakAgentReplies: synced.autoSpeakAgentReplies,

@@ -429,6 +429,12 @@
           "markdownDescription": "Enables the desktop_live_voice_configure command without any pre-configured scope."
         },
         {
+          "description": "Enables the desktop_live_voice_probe command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-desktop-live-voice-probe",
+          "markdownDescription": "Enables the desktop_live_voice_probe command without any pre-configured scope."
+        },
+        {
           "description": "Enables the desktop_live_voice_send_tool_update command without any pre-configured scope.",
           "type": "string",
           "const": "allow-desktop-live-voice-send-tool-update",
@@ -2269,6 +2275,12 @@
           "type": "string",
           "const": "deny-desktop-live-voice-configure",
           "markdownDescription": "Denies the desktop_live_voice_configure command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the desktop_live_voice_probe command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-desktop-live-voice-probe",
+          "markdownDescription": "Denies the desktop_live_voice_probe command without any pre-configured scope."
         },
         {
           "description": "Denies the desktop_live_voice_send_tool_update command without any pre-configured scope.",

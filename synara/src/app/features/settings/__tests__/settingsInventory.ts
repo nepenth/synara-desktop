@@ -343,7 +343,12 @@ export const SETTINGS_INVENTORY: InventoryPage[] = [
             when: 'synaraDesktop',
           },
           {
-            title: 'Voice preset',
+            title: 'Protocol',
+            stores: 'account data: in.synara.live_voice',
+            when: 'synaraDesktop',
+          },
+          {
+            title: 'Voice',
             stores: 'account data: in.synara.live_voice',
             when: 'synaraDesktop',
           },
