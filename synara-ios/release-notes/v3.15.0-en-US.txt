@@ -1,0 +1,7 @@
+Synara 3.15.0 adds Live Voice, spoken Voice Summaries, a unified Voice settings page with E2EE token sync, and removes legacy room voice mode toggles.
+
+What to test:
+- Open Settings › Voice, configure a wss:// AmphionLive endpoint and access token, and confirm the sync status badge updates across verified devices.
+- Tap the waveform button in a room header to start a Live Voice call, switch between Hold to talk and Open mic, and test Read replies and background/Bluetooth audio.
+- Long-press a long message and choose Voice Summary to verify one-shot spoken playback and clean session close.
+- Confirm standard composer microphone voice-note recording and inline playback still work while the legacy Voice controls sheet is removed.

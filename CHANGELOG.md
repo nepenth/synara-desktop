@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## [3.15.0] - 2026-12-15
+
+- Live Voice & Voice Summary (core, desktop & iOS): added unified AmphionLive (`/ws/amphionlive`) full-duplex voice conversation and one-click spoken Voice Summaries across `synara-core`, Desktop (`src-tauri` + React), and iOS (`LiveVoiceService` + SwiftUI), with a dedicated **Settings → Voice** page, cross-device settings sync (`in.synara.live_voice`), end-to-end encrypted bearer token sync (`in.synara.live_voice.token` backed by Matrix Secret Storage + verified own-device Olm sharing with OS Keyring/iOS Keychain fallback), a zero-clutter room header waveform entry point, an active-only frosted-glass HUD (`Hold to talk` / `Open mic`, contextual `Mute`, `Read replies`, Desktop hover-rail Voice Summary), and iOS VPIO AEC + Bluetooth/CarPlay + `UIBackgroundModes: audio` support.
+- Legacy voice controls cleanup (desktop & iOS): removed the superseded Hermes `/voice off|on|tts|status` mode switcher UI (`VoiceControlsPopoverContent`, `VoiceControlsSheet`) and hands-free `.ogg` auto-play queues while keeping standard async `.ogg` voice-note recording and inline timeline playback intact.
+
 ## [3.14.1] - 2026-12-14
 
 - GIF picker dismissal (desktop): forwarded `GifPicker`'s container `ref` and `tabIndex` into a stable `FocusTrap` wrapper in `RoomInput.tsx` and allowed Escape to dismiss even while focus is in the auto-focused search input (respecting active IME composition), so `/gif` popouts now cancel cleanly with Escape (returning focus to the composer) or clicking outside, and clear stale `/gif` queries when opened from the `+` menu.
