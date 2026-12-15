@@ -53,6 +53,7 @@ export type NativeAudioController = {
   getSnapshot: () => NativeAudioControllerSnapshot;
   subscribe: (listener: () => void) => () => void;
   togglePlay: (target: AudioPlaybackTarget) => void;
+  pauseActive: () => void;
   seek: (target: AudioPlaybackTarget, fraction: number, fallbackDurationMs?: number) => void;
   cycleSpeed: () => void;
   setRoomHandsFree: (
@@ -319,6 +320,15 @@ export function createNativeAudioController(
         }
       }
       startTarget(target, false);
+    },
+
+    pauseActive: () => {
+      if (audio && !audio.paused) {
+        activeIsHandsFree = false;
+        audio.pause();
+        playing = false;
+        emit();
+      }
     },
 
     seek: (target, fraction, fallbackDurationMs) => {

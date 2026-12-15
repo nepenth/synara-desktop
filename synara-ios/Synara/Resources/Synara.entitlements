@@ -12,6 +12,7 @@
 	</array>
 	<key>keychain-access-groups</key>
 	<array>
+		<string>$(AppIdentifierPrefix)com.whylandcreative.synara</string>
 		<string>$(AppIdentifierPrefix)com.whylandcreative.synara.shared</string>
 	</array>
 </dict>

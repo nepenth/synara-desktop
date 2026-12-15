@@ -1399,6 +1399,11 @@ pub async fn matrix_logout(
     // account's banners and zero the badge and tray even when no renderer
     // is left to do it.
     crate::desktop_notifications::clear_signed_out_surfaces(&app).await;
+    if let Some(live_voice) = app.try_state::<crate::desktop_live_voice::DesktopLiveVoiceState>() {
+        live_voice
+            .teardown_for_logout(&app, intent == LogoutIntent::UserConfirmedWipe)
+            .await;
+    }
     Ok(MatrixSessionSnapshot::LoggedOut)
 }
 

@@ -18,6 +18,7 @@ mod desktop_facebook_embed;
 mod desktop_file_transfer;
 mod desktop_integration;
 mod desktop_link_preview;
+mod desktop_live_voice;
 mod desktop_logging;
 mod desktop_media_permissions;
 mod desktop_navigation;
@@ -661,6 +662,7 @@ pub fn run() {
         .manage(matrix::auth::MatrixAuthState::new())
         .manage(Arc::new(matrix::timeline::TimelineViewChannels::default()))
         .manage(desktop_voice_recorder::DesktopVoiceRecorderState::new())
+        .manage(desktop_live_voice::DesktopLiveVoiceState::new())
         .plugin({
             // macOS and Windows keep every default flag, including decorations.
             // Linux must not restore DECORATIONS: the saved file still says
@@ -728,6 +730,13 @@ pub fn run() {
             desktop_voice_recorder::desktop_voice_record_start,
             desktop_voice_recorder::desktop_voice_record_stop,
             desktop_voice_recorder::desktop_voice_record_cancel,
+            desktop_live_voice::desktop_live_voice_configure,
+            desktop_live_voice::desktop_live_voice_status,
+            desktop_live_voice::desktop_live_voice_start,
+            desktop_live_voice::desktop_live_voice_stop,
+            desktop_live_voice::desktop_live_voice_set_ptt,
+            desktop_live_voice::desktop_live_voice_summarize_text,
+            desktop_live_voice::desktop_live_voice_send_tool_update,
             desktop_agent_actions::desktop_agent_action,
             desktop_updater_macos::desktop_updater_install,
             desktop_updater_macos::desktop_updater_relaunch,
@@ -1243,6 +1252,11 @@ pub fn run() {
                     let app = app.clone();
                     let code = code.unwrap_or(0);
                     tauri::async_runtime::spawn(async move {
+                        if let Some(live_voice) =
+                            app.try_state::<desktop_live_voice::DesktopLiveVoiceState>()
+                        {
+                            live_voice.teardown_for_exit().await;
+                        }
                         if let Some(state) = app.try_state::<matrix::auth::MatrixAuthState>() {
                             let _ = state.stop_sync_for_exit(EXIT_SYNC_STOP_BOUND).await;
                         }

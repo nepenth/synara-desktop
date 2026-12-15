@@ -142,6 +142,7 @@ struct AppLocalWipeService: LocalWiping {
         drafts.clearAll()
         outgoingSends?.queue.clear()
         LocalUploadPreviewStore.shared.removeAll()
+        await LiveVoiceService.shared.teardownForLogout(clearToken: true)
         await MainActor.run {
             router.resetNavigationPathsForAccountChange()
         }

@@ -1,0 +1,385 @@
+import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desktop';
+import {
+  getCachedAccountData,
+  loadNativeAccountData,
+  setNativeAccountData,
+  type AccountDataObject,
+} from '../../native/nativeAccountData';
+
+export const EVENT_LIVE_VOICE_STATE = 'synara://live-voice-state';
+export const EVENT_LIVE_VOICE_LEVEL = 'synara://live-voice-level';
+export const EVENT_LIVE_VOICE_DELEGATE = 'synara://live-voice-delegate';
+export const EVENT_LIVE_VOICE_TRANSCRIPT = 'synara://live-voice-transcript';
+
+/** Matrix global account-data type for non-secret Live Voice settings sync. */
+export const LIVE_VOICE_ACCOUNT_DATA_TYPE = 'in.synara.live_voice';
+export const LIVE_VOICE_SYNCED_SETTINGS_VERSION = 1;
+
+/** Exact five packaged reference voices supported by AmphionLive. */
+export const AMPHION_VOICE_PRESETS = ['serena', 'vivian', 'sohee', 'ono_anna', 'ryan'] as const;
+export type AmphionVoicePreset = (typeof AMPHION_VOICE_PRESETS)[number];
+export const DEFAULT_LIVE_VOICE_PRESET: AmphionVoicePreset = 'serena';
+
+export type LiveVoiceMode = 'delegation' | 'qa';
+
+export type LiveVoiceSyncedSettings = {
+  version: number;
+  endpointUrl: string;
+  voice: AmphionVoicePreset;
+  pttMode: boolean;
+  autoSpeakAgentReplies: boolean;
+};
+
+export type DesktopLiveVoiceConfigureInput = {
+  endpointUrl: string;
+  bearerToken?: string;
+  clearToken?: boolean;
+  voice?: AmphionVoicePreset;
+  pttMode: boolean;
+  autoSpeakAgentReplies: boolean;
+};
+
+export type DesktopLiveVoiceStatus = {
+  configured: boolean;
+  hasToken: boolean;
+  endpointUrl: string;
+  voice: string;
+  mode: LiveVoiceMode;
+  pttMode: boolean;
+  autoSpeakAgentReplies: boolean;
+  state: 'idle' | 'connecting' | 'live' | 'error';
+  pttActive: boolean;
+  playbackActive: boolean;
+  activeRoomId: string | null;
+  activeMode: LiveVoiceMode | null;
+  lastError: string | null;
+};
+
+export type LiveVoiceLevelEvent = {
+  level: number;
+  pttActive: boolean;
+  playbackActive: boolean;
+};
+
+export type LiveVoiceDelegateEvent = {
+  roomId: string;
+  kind: 'task' | 'interrupt' | 'cancel';
+  text: string;
+  callId?: string | null;
+};
+
+export type LiveVoiceTranscriptEvent = {
+  roomId: string;
+  delta: string;
+  done: boolean;
+  reason?: string | null;
+  finalText?: string | null;
+};
+
+export function normalizeVoicePreset(raw: unknown): AmphionVoicePreset {
+  if (typeof raw === 'string') {
+    const lower = raw.trim().toLowerCase();
+    if ((AMPHION_VOICE_PRESETS as readonly string[]).includes(lower)) {
+      return lower as AmphionVoicePreset;
+    }
+  }
+  return DEFAULT_LIVE_VOICE_PRESET;
+}
+
+export function isValidLiveVoiceEndpointUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return true;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.username || parsed.password) return false;
+    const forbidden = new Set([
+      'token',
+      'access_token',
+      'auth',
+      'authorization',
+      'bearer',
+      'api_key',
+      'apikey',
+      'key',
+      'secret',
+    ]);
+    for (const [k] of parsed.searchParams.entries()) {
+      if (forbidden.has(k.trim().toLowerCase())) return false;
+    }
+    if (parsed.protocol === 'wss:') return Boolean(parsed.hostname);
+    if (parsed.protocol === 'ws:') {
+      const host = parsed.hostname.replace(/\.$/, '').toLowerCase();
+      return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export function parseSyncedLiveVoiceSettings(
+  raw: AccountDataObject | null | undefined
+): LiveVoiceSyncedSettings {
+  const endpointRaw =
+    typeof raw?.endpoint_url === 'string'
+      ? raw.endpoint_url.trim()
+      : typeof raw?.endpointUrl === 'string'
+        ? raw.endpointUrl.trim()
+        : '';
+  const endpointUrl = isValidLiveVoiceEndpointUrl(endpointRaw) ? endpointRaw : '';
+  const voice = normalizeVoicePreset(raw?.voice);
+  const pttMode =
+    typeof raw?.ptt_mode === 'boolean'
+      ? raw.ptt_mode
+      : typeof raw?.pttMode === 'boolean'
+        ? raw.pttMode
+        : true;
+  const autoSpeakAgentReplies =
+    typeof raw?.auto_speak_agent_replies === 'boolean'
+      ? raw.auto_speak_agent_replies
+      : typeof raw?.autoSpeakAgentReplies === 'boolean'
+        ? raw.autoSpeakAgentReplies
+        : false;
+  return {
+    version: LIVE_VOICE_SYNCED_SETTINGS_VERSION,
+    endpointUrl,
+    voice,
+    pttMode,
+    autoSpeakAgentReplies,
+  };
+}
+
+export function serializeSyncedLiveVoiceSettings(
+  settings: Omit<LiveVoiceSyncedSettings, 'version'>
+): AccountDataObject {
+  const endpointUrl = settings.endpointUrl.trim();
+  return {
+    version: LIVE_VOICE_SYNCED_SETTINGS_VERSION,
+    endpoint_url: isValidLiveVoiceEndpointUrl(endpointUrl) ? endpointUrl : '',
+    voice: normalizeVoicePreset(settings.voice),
+    ptt_mode: Boolean(settings.pttMode),
+    auto_speak_agent_replies: Boolean(settings.autoSpeakAgentReplies),
+  };
+}
+
+export async function loadSyncedLiveVoiceSettings(): Promise<LiveVoiceSyncedSettings> {
+  const content = await loadNativeAccountData(LIVE_VOICE_ACCOUNT_DATA_TYPE);
+  return parseSyncedLiveVoiceSettings(content);
+}
+
+export function getCachedSyncedLiveVoiceSettings(): LiveVoiceSyncedSettings {
+  return parseSyncedLiveVoiceSettings(getCachedAccountData(LIVE_VOICE_ACCOUNT_DATA_TYPE));
+}
+
+export async function saveSyncedLiveVoiceSettings(
+  settings: Omit<LiveVoiceSyncedSettings, 'version'>
+): Promise<void> {
+  await setNativeAccountData(
+    LIVE_VOICE_ACCOUNT_DATA_TYPE,
+    serializeSyncedLiveVoiceSettings(settings)
+  );
+}
+
+function isIgnorableOrWrapperChar(ch: string): boolean {
+  const code = ch.charCodeAt(0);
+  if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) return true;
+  if (
+    code === 0x00ad ||
+    code === 0x061c ||
+    code === 0x180e ||
+    (code >= 0x200b && code <= 0x200f) ||
+    (code >= 0x202a && code <= 0x202e) ||
+    (code >= 0x2060 && code <= 0x2069) ||
+    code === 0xfeff
+  ) {
+    return true;
+  }
+  return /^[\s>`"'*([{\u201C\u2018]$/.test(ch);
+}
+
+function isPythonLineBreakCode(code: number): boolean {
+  return (
+    code === 0x0a || // LF
+    code === 0x0d || // CR
+    code === 0x0b || // VT
+    code === 0x0c || // FF
+    code === 0x1c || // FS
+    code === 0x1d || // GS
+    code === 0x1e || // RS
+    code === 0x85 || // NEL
+    code === 0x2028 || // LS
+    code === 0x2029 // PS
+  );
+}
+
+function splitPythonLines(text: string): string[] {
+  const lines: string[] = [];
+  let start = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (isPythonLineBreakCode(code)) {
+      lines.push(text.slice(start, i));
+      if (code === 0x0d && text.charCodeAt(i + 1) === 0x0a) {
+        i += 1;
+      }
+      start = i + 1;
+    }
+  }
+  lines.push(text.slice(start));
+  return lines;
+}
+
+/**
+ * Strip leading whitespace, invisible/bidi/control characters, and markdown/quote
+ * wrappers, and normalize Unicode confusable `/` and `!` before checking every
+ * line (splitting on the full Python `splitlines()` boundary set) for Hermes
+ * slash/bang commands.
+ */
+export function isBlockedDelegationCommand(text: string): boolean {
+  const isCmdLine = (line: string): boolean => {
+    let idx = 0;
+    while (idx < line.length && isIgnorableOrWrapperChar(line[idx])) {
+      idx += 1;
+    }
+    const first = line[idx];
+    if (!first) return false;
+    return (
+      first === '/' ||
+      first === '!' ||
+      first === '\uFF0F' ||
+      first === '\u2044' ||
+      first === '\u2215' ||
+      first === '\u29F8' ||
+      first === '\uFF01' ||
+      first === '\u01C3'
+    );
+  };
+  return splitPythonLines(text).some(isCmdLine);
+}
+
+/**
+ * Convert an AmphionLive `delegate` event into a safe Matrix message body for Hermes.
+ *
+ * - `cancel` always emits the fixed `/stop` command with zero model-controlled suffix.
+ * - `interrupt` emits `/steer <text>` only after verifying `<text>` is not a slash/bang command.
+ * - `task` emits verbatim `<text>` only after verifying `<text>` is not a slash/bang command.
+ * Returns `null` if blocked or empty.
+ */
+export function formatDelegationMatrixMessage(event: LiveVoiceDelegateEvent): string | null {
+  if (event.kind === 'cancel') {
+    return '/stop';
+  }
+  const trimmed = event.text.trim();
+  if (!trimmed || isBlockedDelegationCommand(trimmed)) {
+    return null;
+  }
+  if (event.kind === 'interrupt') {
+    return `/steer ${trimmed}`;
+  }
+  return trimmed;
+}
+
+export async function getLiveVoiceStatus(): Promise<DesktopLiveVoiceStatus | null> {
+  if (!isSynaraDesktop()) return null;
+  const res = await invokeDesktopWithAvailability<DesktopLiveVoiceStatus>(
+    'desktop_live_voice_status'
+  );
+  return res.available ? (res.value ?? null) : null;
+}
+
+export async function configureLiveVoice(
+  input: DesktopLiveVoiceConfigureInput
+): Promise<DesktopLiveVoiceStatus | null> {
+  if (!isSynaraDesktop()) return null;
+  const res = await invokeDesktopWithAvailability<DesktopLiveVoiceStatus>(
+    'desktop_live_voice_configure',
+    { input }
+  );
+  return res.available ? (res.value ?? null) : null;
+}
+
+export async function startLiveVoice(input: {
+  roomId: string;
+  mode?: LiveVoiceMode;
+  voice?: AmphionVoicePreset;
+}): Promise<DesktopLiveVoiceStatus | null> {
+  if (!isSynaraDesktop()) return null;
+  const res = await invokeDesktopWithAvailability<DesktopLiveVoiceStatus>(
+    'desktop_live_voice_start',
+    { input }
+  );
+  return res.available ? (res.value ?? null) : null;
+}
+
+export async function stopLiveVoice(): Promise<DesktopLiveVoiceStatus | null> {
+  if (!isSynaraDesktop()) return null;
+  const res =
+    await invokeDesktopWithAvailability<DesktopLiveVoiceStatus>('desktop_live_voice_stop');
+  return res.available ? (res.value ?? null) : null;
+}
+
+export async function setLiveVoicePtt(active: boolean): Promise<DesktopLiveVoiceStatus | null> {
+  if (!isSynaraDesktop()) return null;
+  const res = await invokeDesktopWithAvailability<DesktopLiveVoiceStatus>(
+    'desktop_live_voice_set_ptt',
+    { active }
+  );
+  return res.available ? (res.value ?? null) : null;
+}
+
+export async function summarizeMessageWithLiveVoice(input: {
+  roomId: string;
+  text: string;
+  senderName?: string;
+}): Promise<DesktopLiveVoiceStatus | null> {
+  if (!isSynaraDesktop()) return null;
+  const res = await invokeDesktopWithAvailability<DesktopLiveVoiceStatus>(
+    'desktop_live_voice_summarize_text',
+    { input }
+  );
+  return res.available ? (res.value ?? null) : null;
+}
+
+export async function sendLiveVoiceToolUpdate(input: {
+  roomId: string;
+  kind: 'reply' | 'approval';
+  text: string;
+  senderName?: string;
+}): Promise<boolean> {
+  if (!isSynaraDesktop()) return false;
+  const res = await invokeDesktopWithAvailability<boolean>('desktop_live_voice_send_tool_update', {
+    input,
+  });
+  return res.available ? Boolean(res.value) : false;
+}
+
+export async function listenLiveVoiceState(
+  handler: (status: DesktopLiveVoiceStatus) => void
+): Promise<UnlistenFn> {
+  if (!isSynaraDesktop()) return () => {};
+  return listen<DesktopLiveVoiceStatus>(EVENT_LIVE_VOICE_STATE, (evt) => handler(evt.payload));
+}
+
+export async function listenLiveVoiceLevel(
+  handler: (level: LiveVoiceLevelEvent) => void
+): Promise<UnlistenFn> {
+  if (!isSynaraDesktop()) return () => {};
+  return listen<LiveVoiceLevelEvent>(EVENT_LIVE_VOICE_LEVEL, (evt) => handler(evt.payload));
+}
+
+export async function listenLiveVoiceDelegate(
+  handler: (event: LiveVoiceDelegateEvent) => void
+): Promise<UnlistenFn> {
+  if (!isSynaraDesktop()) return () => {};
+  return listen<LiveVoiceDelegateEvent>(EVENT_LIVE_VOICE_DELEGATE, (evt) => handler(evt.payload));
+}
+
+export async function listenLiveVoiceTranscript(
+  handler: (event: LiveVoiceTranscriptEvent) => void
+): Promise<UnlistenFn> {
+  if (!isSynaraDesktop()) return () => {};
+  return listen<LiveVoiceTranscriptEvent>(EVENT_LIVE_VOICE_TRANSCRIPT, (evt) =>
+    handler(evt.payload)
+  );
+}

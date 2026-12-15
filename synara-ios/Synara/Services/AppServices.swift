@@ -137,6 +137,8 @@ protocol MatrixClientServicing: PushRuleSettingsServicing {
     func agentNotificationEventAllowed(roomID: String, eventID: String, session: AuthenticatedSession) async -> Bool
     func agentNotificationPreferenceUpdates() -> AsyncStream<Void>
     func setAgentNotificationPreferences(_ preferences: SynaraAgentNotificationPreferences) async throws -> SynaraAgentNotificationPreferences
+    func liveVoiceSettingsSnapshot() async -> LiveVoiceSyncedSettings?
+    func setLiveVoiceSettings(_ settings: LiveVoiceSyncedSettings) async throws -> LiveVoiceSyncedSettings
     func threepidEmails() async -> [String]
     func deleteThreepidEmail(_ address: String) async -> Bool
     func requestThreepidEmailToken(_ email: String) async -> Bool
@@ -162,6 +164,14 @@ struct SynaraPushRulesSnapshot: Equatable {
 }
 
 extension MatrixClientServicing {
+    func liveVoiceSettingsSnapshot() async -> LiveVoiceSyncedSettings? {
+        nil
+    }
+
+    func setLiveVoiceSettings(_ settings: LiveVoiceSyncedSettings) async throws -> LiveVoiceSyncedSettings {
+        settings
+    }
+
     func setOwnDisplayNameStatus(_ displayName: String) async -> OwnProfileWriteStatus {
         await setOwnDisplayName(displayName) ? .updated : .failed
     }
@@ -1839,6 +1849,7 @@ final class UserDefaultsSettingsStore: SettingsStoring {
         self.defaults = defaults
         defaults.register(defaults: SynaraSharedConstants.registeredUserDefaults)
         defaults.register(defaults: RichLinkSettings.registeredDefaults)
+        defaults.register(defaults: LiveVoiceSettings.registeredDefaults)
     }
 
     func bool(for key: String) -> Bool {
@@ -1869,7 +1880,10 @@ final class InMemorySettingsStore: SettingsStoring {
     private var strings: [String: String] = [:]
 
     func bool(for key: String) -> Bool {
-        values[key] ?? RichLinkSettings.registeredDefaults[key] ?? false
+        values[key]
+            ?? RichLinkSettings.registeredDefaults[key]
+            ?? LiveVoiceSettings.registeredDefaults[key]
+            ?? false
     }
 
     func set(_ value: Bool, for key: String) {

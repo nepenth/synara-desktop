@@ -1291,6 +1291,14 @@ final class SharedCoreMatrixClientService: MatrixClientServicing {
         try await SharedCoreAgentNotificationPreferences.set(core: host.core, preferences: preferences)
     }
 
+    func liveVoiceSettingsSnapshot() async -> LiveVoiceSyncedSettings? {
+        try? await host.core.liveVoiceSettingsSnapshot()
+    }
+
+    func setLiveVoiceSettings(_ settings: LiveVoiceSyncedSettings) async throws -> LiveVoiceSyncedSettings {
+        try await host.core.liveVoiceSettingsSet(settings: settings)
+    }
+
     func setPushRuleDefault(encrypted: Bool, oneToOne: Bool, mode: String) async -> Bool {
         do {
             try await SharedCoreAccountSettings.pushRulesSetDefault(

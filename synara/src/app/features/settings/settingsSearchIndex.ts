@@ -786,6 +786,25 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
   {
     page: P.AdvancedPage,
     section: 'Experimental',
+    title: 'Live voice',
+    description:
+      'Connect a full-duplex AmphionLive WebSocket endpoint for hands-free voice chat, room delegation, and one-click Voice Summary. Non-secret preferences sync via Matrix account data; your bearer token stays device-local in the OS keyring.',
+    synonyms: [
+      'amphion',
+      'amphionlive',
+      'voice summary',
+      'push to talk',
+      'ptt',
+      'full duplex',
+      'hands free',
+      'omni voice',
+      'beta',
+    ],
+    when: 'synaraDesktop',
+  },
+  {
+    page: P.AdvancedPage,
+    section: 'Experimental',
     title: 'Encrypted state events (experimental)',
     description:
       'MSC4362. Older clients will not see room name, topic, or avatar. This cannot be turned off for rooms that already opted in; this device will still decrypt those rooms.',

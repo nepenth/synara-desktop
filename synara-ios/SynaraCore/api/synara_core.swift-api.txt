@@ -101,6 +101,16 @@ extension LeftoverAckStatusDto: Sendable
 extension LeftoverBytesDto: Sendable
 extension LeftoverCommandError: Sendable
 extension LinkPreviewDto: Sendable
+extension LiveVoiceDelegateDecision: Sendable
+extension LiveVoiceDelegateKind: Sendable
+extension LiveVoiceMode: Sendable
+extension LiveVoiceServerEvent: Sendable
+extension LiveVoiceSettingsCommandError: Sendable
+extension LiveVoiceSyncedSettings: Sendable
+extension LiveVoiceToolInput: Sendable
+extension LiveVoiceToolInputKind: Sendable
+extension LiveVoiceUrlError: Sendable
+extension LiveVoiceUrlValidationDto: Sendable
 extension LoginFlowDto: Sendable
 extension LoginFlowsError: Sendable
 extension MDirectCommandError: Sendable
@@ -411,6 +421,8 @@ open class SharedCore: SharedCoreProtocol, @unchecked Sendable
   open func laterSnooze(itemId: String, dueTs: Double) async throws -> LaterSnapshotDto
   open func laterUpsert(item: LaterItemDto) async throws -> LaterSnapshotDto
   open func linkPreview(url: String) async -> LinkPreviewDto?
+  open func liveVoiceSettingsSet(settings: LiveVoiceSyncedSettings) async throws -> LiveVoiceSyncedSettings
+  open func liveVoiceSettingsSnapshot() async throws -> LiveVoiceSyncedSettings
   open func localEchoDiscard(roomId: String, transactionId: String) async throws -> Bool
   open func localEchoRetry(roomId: String, transactionId: String) async throws
   open func loginAccountUserId(user: String, homeserverUrl: String, storeRoot: String, serverName: String?) -> String?
@@ -856,6 +868,44 @@ public enum LeftoverAckStatusDto: Equatable, Hashable
 public enum LeftoverCommandError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError
   case Failed(kind: CoreErrorKind, code: String, description: String)
   public var errorDescription: String?
+public enum LiveVoiceDelegateDecision: Equatable, Hashable
+  case sendTask(roomId: String, text: String, callId: String?)
+  case steerTask(roomId: String, text: String, callId: String?)
+  case cancelTurn(roomId: String, callId: String?)
+  case blockedCommand(roomId: String, callId: String?)
+  case ignored
+public enum LiveVoiceDelegateKind: Equatable, Hashable
+  case task
+  case interrupt
+  case cancel
+public enum LiveVoiceMode: Equatable, Hashable
+  case delegation
+  case qa
+public enum LiveVoiceServerEvent: Equatable, Hashable
+  case sessionReady(sessionId: String?, agentEventQueue: Bool)
+  case replyStarted
+  case replyText(delta: String)
+  case replyDone(reason: String?, text: String?)
+  case yield(frame: UInt64?, prob: Double?)
+  case toolCall(name: String, callId: String?, argumentsJson: String)
+  case stats
+  case error(message: String)
+  case unknown(eventType: String)
+public enum LiveVoiceSettingsCommandError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError
+  case Failed(code: String, description: String)
+  public var errorDescription: String?
+public enum LiveVoiceToolInputKind: Equatable, Hashable
+  case progress
+  case resultDone
+  case resultFailed
+  case resultStopped
+public enum LiveVoiceUrlError: Equatable, Hashable
+  case invalidUrl
+  case unsupportedScheme
+  case missingHost
+  case embeddedCredentialsNotAllowed
+  case querySecretNotAllowed
+  case insecureRemoteWsNotAllowed
 public enum LoginFlowsError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError
   case ProbeFailed(category: String, code: String, description: String)
   public var errorDescription: String?
@@ -1195,6 +1245,20 @@ public enum VerificationSasError: Swift.Error, Equatable, Hashable, Foundation.L
 public enum WriteAckDto: Equatable, Hashable
   case ok
 public func bindingScaffoldVersion() -> String
+public func liveVoiceDecodeServerEvent(rawJson: String) -> LiveVoiceServerEvent?
+public func liveVoiceEncodeInputToolResult(kind: LiveVoiceToolInputKind, detail: String, spoken: String?) -> String
+public func liveVoiceEncodeInputUserText(text: String) -> String?
+public func liveVoiceEncodeSessionEnd() -> String
+public func liveVoiceEncodeSessionStart(mode: LiveVoiceMode, voice: String) -> String
+public func liveVoiceEvaluateDelegateCall(roomId: String, name: String, callId: String?, argumentsJson: String) -> LiveVoiceDelegateDecision
+public func liveVoiceFormatAgentApproval(rawApprovalBody: String) -> LiveVoiceToolInput
+public func liveVoiceFormatAgentReply(senderName: String?, rawReply: String) -> LiveVoiceToolInput?
+public func liveVoiceNormalizePreset(raw: String?) -> String
+public func liveVoicePcm16Rms(pcm16Le: Data) -> Float
+public func liveVoicePresets() -> [String]
+public func liveVoiceSanitizeForSummary(raw: String, senderName: String?) -> String?
+public func liveVoiceShouldTransmitMic(pttMode: Bool, pttPressed: Bool, muted: Bool, playbackActive: Bool, hardwareAecActive: Bool, allowBargeIn: Bool, interrupted: Bool) -> Bool
+public func liveVoiceValidateEndpoint(raw: String) -> LiveVoiceUrlValidationDto
 public func loginFlows(homeserverUrl: String, appVersion: String) async throws -> [LoginFlowDto]
 public func markdownToHtml(body: String) -> String?
 public func orderRoomIds(rooms: [RoomOrderInput], order: RoomListOrder) -> [String]
@@ -1287,6 +1351,8 @@ public protocol SharedCoreProtocol: AnyObject, Sendable
   func laterSnooze(itemId: String, dueTs: Double) async throws -> LaterSnapshotDto
   func laterUpsert(item: LaterItemDto) async throws -> LaterSnapshotDto
   func linkPreview(url: String) async -> LinkPreviewDto?
+  func liveVoiceSettingsSet(settings: LiveVoiceSyncedSettings) async throws -> LiveVoiceSyncedSettings
+  func liveVoiceSettingsSnapshot() async throws -> LiveVoiceSyncedSettings
   func localEchoDiscard(roomId: String, transactionId: String) async throws -> Bool
   func localEchoRetry(roomId: String, transactionId: String) async throws
   func loginAccountUserId(user: String, homeserverUrl: String, storeRoot: String, serverName: String?) -> String?
@@ -1735,6 +1801,24 @@ public struct LinkPreviewDto: Equatable, Hashable
   public var siteName: String?
   public var image: Data?
   public init(url: String, title: String, description: String?, siteName: String?, image: Data?)
+public struct LiveVoiceSyncedSettings: Equatable, Hashable
+  public var version: UInt32
+  public var endpointUrl: String
+  public var voice: String
+  public var pttMode: Bool
+  public var autoSpeakAgentReplies: Bool
+  public init(version: UInt32, endpointUrl: String, voice: String, pttMode: Bool, autoSpeakAgentReplies: Bool)
+public struct LiveVoiceToolInput: Equatable, Hashable
+  public var kind: LiveVoiceToolInputKind
+  public var text: String
+  public var spoken: String?
+  public init(kind: LiveVoiceToolInputKind, text: String, spoken: String?)
+public struct LiveVoiceUrlValidationDto: Equatable, Hashable
+  public var valid: Bool
+  public var normalizedUrl: String
+  public var error: LiveVoiceUrlError?
+  public var errorMessage: String?
+  public init(valid: Bool, normalizedUrl: String, error: LiveVoiceUrlError?, errorMessage: String?)
 public struct LoginFlowDto: Equatable, Hashable
   public var kind: String
   public var matrixType: String

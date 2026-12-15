@@ -120,6 +120,9 @@ import {
   type NativeTimelineShieldPresentation,
 } from './nativeTimelineShield';
 import { NativeAudioPlayer } from './NativeAudioPlayer';
+import { summarizeMessageWithLiveVoice } from './liveVoiceBridge';
+import { useIsLiveVoiceConfigured } from './LiveVoiceController';
+import { useLiveVoiceAutoSpeak } from './useLiveVoiceAutoSpeak';
 import type { RoomEncryptionStatus } from '../matrix-dto/room';
 import { incomingCallLabel } from '../matrix-rtc/liveCallChrome';
 import { useNativeRoomListSnapshot, useNativeRoomSummary } from '../../state/room-list/roomList';
@@ -702,6 +705,7 @@ type NativeTimelineRowActionsProps = {
   eventId?: string;
   body?: string;
   formattedBody?: string;
+  senderName?: string;
   forwardTransport?: 'text' | 'media';
   capabilities?: NativeTimelineRowCapabilities;
   pinned?: boolean;
@@ -727,6 +731,7 @@ const NativeTimelineRowActions = ({
   eventId,
   body,
   formattedBody,
+  senderName,
   forwardTransport,
   capabilities,
   pinned,
@@ -742,6 +747,7 @@ const NativeTimelineRowActions = ({
   initialForwarding = false,
 }: NativeTimelineRowActionsProps) => {
   const roomList = useNativeRoomListSnapshot();
+  const liveVoiceConfigured = useIsLiveVoiceConfigured();
   const [reporting, setReporting] = useState(false);
   const [reportReason, setReportReason] = useState('');
   const [forwarding, setForwarding] = useState(initialForwarding);
@@ -803,6 +809,34 @@ const NativeTimelineRowActions = ({
         }}
       >
         Copy Message
+      </MenuItem>
+    );
+  }
+  if (body && liveVoiceConfigured) {
+    buttons.push(
+      <MenuItem
+        role="menuitem"
+        key="voice-summary"
+        className={depthCss.quietInteractiveSurface}
+        variant="Surface"
+        size="300"
+        fill="None"
+        radii="300"
+        onClick={() => {
+          closeAfterOneShotAction();
+          void summarizeMessageWithLiveVoice({ roomId, text: body, senderName })
+            .then((next) => {
+              if (!next) {
+                showToast('Configure Live Voice in Settings → Advanced first');
+              }
+            })
+            .catch((err: unknown) => {
+              const msg = err instanceof Error ? err.message : String(err);
+              showToast(msg || 'Voice summary failed');
+            });
+        }}
+      >
+        Voice Summary
       </MenuItem>
     );
   }
@@ -2673,6 +2707,7 @@ const NativeTimelineRowImpl = ({
             eventId,
             body: row.body,
             formattedBody: row.formattedBody,
+            senderName: displayNameForRow(row),
             forwardTransport: row.forwardTransport,
             capabilities: genericReactionCapabilities,
             pinned,
@@ -3324,6 +3359,11 @@ export function NativeTimelinePresenter({
       document.hasFocus()
   );
   const ownUserId = getMyUserId() ?? undefined;
+  useLiveVoiceAutoSpeak({
+    roomId,
+    rows: readyState?.snapshot.rows,
+    ownUserId,
+  });
   // Who reacted, by name, for the pill tooltips and the reactions list.
   const memberSnapshot = useRoomMembers(roomId, true);
   const reactionSenderNames = useMemo(

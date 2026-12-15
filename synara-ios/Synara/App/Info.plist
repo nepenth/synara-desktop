@@ -37,7 +37,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Synara needs camera access to capture photos and videos for messages.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Synara needs microphone access to record voice messages.</string>
+	<string>Synara needs microphone access to record voice messages and participate in Live Voice conversations.</string>
 	<key>SynaraCriticalAlertsEnabled</key>
 	<string>$(SYNARA_CRITICAL_ALERTS_ENABLED)</string>
 	<key>SynaraKeychainAccessGroup</key>
@@ -46,6 +46,8 @@
 	<string>$(SYNARA_KLIPY_API_KEY)</string>
 	<key>SynaraNotificationFilteringEnabled</key>
 	<string>$(SYNARA_NOTIFICATION_FILTERING_ENABLED)</string>
+	<key>SynaraPrivateKeychainAccessGroup</key>
+	<string>$(AppIdentifierPrefix)com.whylandcreative.synara</string>
 	<key>SynaraPushGatewayURL</key>
 	<string>$(SYNARA_PUSH_GATEWAY_URL)</string>
 	<key>UIApplicationSceneManifest</key>
@@ -56,6 +58,7 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>
+		<string>audio</string>
 	</array>
 	<key>UILaunchScreen</key>
 	<dict/>

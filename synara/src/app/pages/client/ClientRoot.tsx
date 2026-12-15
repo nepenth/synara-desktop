@@ -68,6 +68,7 @@ import { getSettings } from '../../state/settings';
 
 import { nativeSession } from '../../native/nativeSession';
 import { composerErrorMessage } from '../../features/room/composerSendError';
+import { LiveVoiceController } from '../../features/room/LiveVoiceController';
 function ClientRootLoading({ status }: { status: string }) {
   return (
     <SplashScreen>
@@ -655,6 +656,7 @@ export function ClientRoot({ children }: ClientRootProps) {
             <CapabilitiesProvider value={serverConfigs.capabilities ?? {}}>
               <MediaConfigProvider value={serverConfigs.mediaConfig ?? {}}>
                 <AuthMetadataProvider value={serverConfigs.authMetadata}>
+                  <LiveVoiceController />
                   {children}
                 </AuthMetadataProvider>
               </MediaConfigProvider>

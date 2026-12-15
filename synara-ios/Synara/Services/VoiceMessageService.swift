@@ -377,6 +377,10 @@ final class RoomVoiceCoordinator: NSObject, ObservableObject, AVAudioPlayerDeleg
         mimeType: String?,
         loadData: @escaping () async -> Data?
     ) {
+        if LiveVoiceService.shared.isSessionActive {
+            stopPlayback()
+            return
+        }
         if activeHandleID == handleID, let player {
             if player.isPlaying {
                 player.pause()
@@ -474,6 +478,10 @@ final class RoomVoiceCoordinator: NSObject, ObservableObject, AVAudioPlayerDeleg
         mimeType: String?,
         loadData: @escaping () async -> Data?
     ) async {
+        guard LiveVoiceService.shared.isSessionActive == false else {
+            stopPlayback()
+            return
+        }
         stopPlayback()
         failedHandleIDs.remove(handleID)
         loadingHandleIDs.insert(handleID)
@@ -548,6 +556,7 @@ final class RoomVoiceCoordinator: NSObject, ObservableObject, AVAudioPlayerDeleg
     }
 
     private func configurePlaybackAudioSession() {
+        guard LiveVoiceService.shared.isSessionActive == false else { return }
         #if os(iOS)
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .spokenAudio, options: [])
@@ -618,6 +627,9 @@ final class VoiceMessageRecorder: NSObject, ObservableObject {
         }
     }
 
+    private static var activeRecorderCount = 0
+    static var isAnyRecorderActive: Bool { activeRecorderCount > 0 }
+
     @Published private(set) var isRecording = false
     @Published private(set) var elapsedMilliseconds: UInt64 = 0
     @Published private(set) var liveLevels: [Float] = []
@@ -632,6 +644,9 @@ final class VoiceMessageRecorder: NSObject, ObservableObject {
 
     func start() async throws {
         guard isRecording == false else { return }
+        guard LiveVoiceService.shared.isSessionActive == false else {
+            throw RecordingError.unavailable
+        }
 
         #if os(iOS)
         let granted = await requestMicrophonePermission()
@@ -703,6 +718,7 @@ final class VoiceMessageRecorder: NSObject, ObservableObject {
         liveLevels = []
         allLevels = []
         isRecording = true
+        Self.activeRecorderCount += 1
 
         meterTimer = Timer.scheduledTimer(withTimeInterval: 0.06, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
@@ -728,6 +744,9 @@ final class VoiceMessageRecorder: NSObject, ObservableObject {
         recorder?.stop()
         recorder = nil
         cleanupTempFile()
+        if isRecording {
+            Self.activeRecorderCount = max(0, Self.activeRecorderCount - 1)
+        }
         isRecording = false
         elapsedMilliseconds = 0
         liveLevels = []
@@ -749,6 +768,9 @@ final class VoiceMessageRecorder: NSObject, ObservableObject {
         let mimeFallback = fallbackMimeType
         let nameFallback = fallbackFilename
 
+        if isRecording {
+            Self.activeRecorderCount = max(0, Self.activeRecorderCount - 1)
+        }
         isRecording = false
         elapsedMilliseconds = 0
         liveLevels = []

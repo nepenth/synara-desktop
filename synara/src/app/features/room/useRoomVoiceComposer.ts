@@ -13,6 +13,7 @@ import { requestRoomLatestAfterSend } from './nativeTimelineNavigation';
 import { sendComposerAttachmentWithNativeOwner } from './nativeSendAttachment';
 import { sendPlainTextWithNativeOwner } from './nativeSendText';
 import { nativeAudioController } from './nativeAudioController';
+import { setLiveVoiceSelectedAgent } from './LiveVoiceController';
 import {
   getRoomAgentUserIds,
   resolveVoiceMentionUserIds,
@@ -244,6 +245,9 @@ export function useRoomVoiceComposer({
   }, [roomMemberIds, configuredAgents, currentUserId, joinedMembers]);
 
   const selectedAgentId = selectedAgentByRoom[roomId];
+  useEffect(() => {
+    setLiveVoiceSelectedAgent(roomId, selectedAgentId);
+  }, [roomId, selectedAgentId]);
   const voiceMentionUserIds = useMemo(
     () =>
       resolveVoiceMentionUserIds({
