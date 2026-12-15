@@ -1310,7 +1310,7 @@ mod tests {
             Err(LiveVoiceUrlError::InsecureRemoteWsNotAllowed)
         );
         assert_eq!(
-            validate_live_voice_endpoint("ws://spark-2.local:8765/ws/amphionlive"),
+            validate_live_voice_endpoint("ws://voice.local:8765/ws/amphionlive"),
             Err(LiveVoiceUrlError::InsecureRemoteWsNotAllowed)
         );
         assert_eq!(
@@ -1365,7 +1365,7 @@ mod tests {
         assert!(encoded.get("bearer_token").is_none());
         assert_eq!(encoded["voice"], "vivian");
 
-        let bad_url = json!({ "endpoint_url": "ws://10.0.10.22:8765/ws/amphionlive" });
+        let bad_url = json!({ "endpoint_url": "ws://192.0.2.10:8765/ws/amphionlive" });
         assert_eq!(parse_live_voice_synced_settings(&bad_url).endpoint_url, "");
     }
 
