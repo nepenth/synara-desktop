@@ -7,6 +7,7 @@ import {
   PageHeader,
   PageHero,
   PageHeroSection,
+  useHasCollapsibleRoomList,
 } from '../../../components/page';
 import { ScreenSize, useScreenSizeContext } from '../../../hooks/useScreenSize';
 import { BackRouteHandler } from '../../../components/BackRouteHandler';
@@ -16,13 +17,14 @@ import { ShowRoomListHeader } from '../../../features/room-list-pane/RoomListTog
 
 export function HomeCreateRoom() {
   const screenSize = useScreenSizeContext();
+  const showMobileBack = screenSize === ScreenSize.Mobile && !useHasCollapsibleRoomList();
 
   const { navigateRoom } = useRoomNavigate();
 
   return (
     <Page>
       <ShowRoomListHeader />
-      {screenSize === ScreenSize.Mobile && (
+      {showMobileBack && (
         <PageHeader balance outlined={false}>
           <Box grow="Yes" alignItems="Center" gap="200">
             <BackRouteHandler>

@@ -2,7 +2,7 @@ import React, { RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Button, Chip, Icon, Icons, Input, Scroll, Spinner, Text, config } from 'folds';
 import { SynaraButton, SynaraSegmentedControl } from '../../components/ui';
 import { quietInteractiveSurface } from '../../styles/Depth.css';
-import { Page, PageHeader } from '../../components/page';
+import { Page, PageHeader, useHasCollapsibleRoomList } from '../../components/page';
 import { AgentApprovalCard } from '../../components/agent-approval/AgentApprovalCard';
 import { formatCoreAgentApprovalPrompt } from '../../utils/agentApprovals';
 import { useRoomNavigate } from '../../hooks/useRoomNavigate';
@@ -350,12 +350,13 @@ export function ApprovalsView({
 export function Approvals() {
   const { navigateRoom } = useRoomNavigate();
   const screenSize = useScreenSizeContext();
+  const showMobileBack = screenSize === ScreenSize.Mobile && !useHasCollapsibleRoomList();
   const headingRef = useRef<HTMLHeadingElement>(null);
   return (
     <Page>
       <PageHeader>
         <Box alignItems="Center" gap="300" grow="Yes">
-          {screenSize === ScreenSize.Mobile && (
+          {showMobileBack && (
             <BackRouteHandler>
               {(goBack) => (
                 <Button

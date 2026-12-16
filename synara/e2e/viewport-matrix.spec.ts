@@ -13,8 +13,8 @@ import {
 // L1: the real app (router, list column, bottom bar, room header, settings,
 // Approvals, Activity, Explore) at every matrix width. No horizontal page
 // scroll, and the controls that get you around stay visible and inside the
-// window. Mobile (<= 750px) shows one pane at a time: the list with its bar,
-// or a page with a Back button.
+// window. Narrow windows (<= 750px) auto-hide the room list just like "Hide
+// room list" and open it as a slide-over drawer via "Show room list".
 const HARNESS = '/e2e/settings-harness/index.html';
 const ROOM = '!review:example.test';
 const roomPath = `#/home/${encodeURIComponent(ROOM)}/`;
@@ -24,6 +24,12 @@ const open = async (page: Page, hash: string, query = '?rooms=60') => {
   await hideDevtools(page);
 };
 const bar = (page: Page) => page.getByTestId('nav-bottom-bar');
+const roomListToggle = (page: Page) => page.locator('#synara-room-list-toggle');
+const openNarrowListIfHidden = async (page: Page, mobile: boolean) => {
+  if (!mobile) return;
+  await expectInsideViewport(roomListToggle(page));
+  await roomListToggle(page).click();
+};
 const barItems = ['home', 'activity', 'approvals', 'account'];
 const roomRow = (page: Page) =>
   page.locator(`a[data-room-nav-link][data-room-nav-id="${ROOM}"]`).first();
@@ -36,16 +42,18 @@ for (const width of VIEWPORT_WIDTHS) {
 
     test('Home: the list, its header and the bottom bar fit', async ({ page }) => {
       await open(page, '#/home/');
+      await openNarrowListIfHidden(page, mobile);
       await expect(page.getByTestId('nav-search-field')).toBeVisible();
       await expectInsideViewport(page.getByTestId('space-switcher-trigger'));
       for (const id of barItems) await expectInsideViewport(page.getByTestId(`nav-bar-${id}`));
-      // Labels under the icons on Mobile, where the column fills the window.
-      if (mobile) await expect(bar(page)).toContainText('Activity');
       await expectNoHorizontalOverflow(page);
     });
 
-    test('a room: header controls fit; on Mobile, Back returns to the list', async ({ page }) => {
+    test('a room: header controls fit; narrow windows hide the list with Show room list', async ({
+      page,
+    }) => {
       await open(page, '#/home/');
+      await openNarrowListIfHidden(page, mobile);
       await roomRow(page).click();
       const header = page.locator('header[data-tauri-drag-region]').filter({
         has: page.getByRole('heading', { name: 'Design review', level: 1 }),
@@ -64,16 +72,15 @@ for (const width of VIEWPORT_WIDTHS) {
       }
       await expectNoHorizontalOverflow(page);
 
-      const back = header.getByRole('button', { name: 'Back' });
+      await expect(header.getByRole('button', { name: 'Back' })).toHaveCount(0);
       if (mobile) {
-        // One pane: the room alone, without the list or the bar.
-        await expect(bar(page)).toHaveCount(0);
-        await expectInsideViewport(back);
-        await back.click();
+        // Auto-hidden like "Hide room list": Show room list opens the drawer.
+        await expectInsideViewport(roomListToggle(page));
+        await roomListToggle(page).click();
         await expect(page.getByTestId('nav-search-field')).toBeVisible();
         await expectInsideViewport(page.getByTestId('nav-bar-home'));
       } else {
-        await expect(back).toHaveCount(0);
+        await expect(roomListToggle(page)).toHaveCount(0);
         await expect(bar(page)).toBeVisible();
       }
     });
@@ -99,7 +106,7 @@ for (const width of VIEWPORT_WIDTHS) {
       await expect(page.getByRole('heading', { name: 'Approvals', level: 1 })).toBeVisible();
       await expectInsideViewport(page.getByRole('searchbox', { name: 'Search approval requests' }));
       await expectInsideViewport(page.getByRole('button', { name: 'Refresh approval requests' }));
-      if (mobile) await expectInsideViewport(page.getByRole('button', { name: 'Back' }));
+      if (mobile) await expectInsideViewport(roomListToggle(page));
       await expectNoHorizontalOverflow(page);
 
       await open(page, '#/inbox/notifications/');
@@ -114,6 +121,7 @@ for (const width of VIEWPORT_WIDTHS) {
 
     test('a space: the header mark stays a small avatar', async ({ page }) => {
       await open(page, `#/${encodeURIComponent('!studio:example.test')}/`, '?space&rooms=10');
+      await openNarrowListIfHidden(page, mobile);
       const trigger = page.getByTestId('space-switcher-trigger');
       await expectInsideViewport(trigger);
       const mark = await trigger.locator('span').first().boundingBox();
@@ -130,6 +138,7 @@ test.describe('the smallest window, 380x480', () => {
 
   test('the space switcher and Manage spaces fit', async ({ page }) => {
     await open(page, '#/home/', '?rooms=60&space');
+    await openNarrowListIfHidden(page, true);
     await page.getByTestId('space-switcher-trigger').click();
     const switcher = page.getByTestId('space-switcher');
     await expectInsideViewport(switcher);
@@ -142,6 +151,7 @@ test.describe('the smallest window, 380x480', () => {
 
   test('the shortcut help sheet and search fit and close', async ({ page }) => {
     await open(page, '#/home/');
+    await openNarrowListIfHidden(page, true);
     await expect(page.getByTestId('nav-search-field')).toBeVisible();
     await page.keyboard.press('Control+/');
     const help = page.locator('[data-shortcut-help]');
@@ -158,9 +168,10 @@ test.describe('the smallest window, 380x480', () => {
 
   test('create room: the form fits and its button is reachable', async ({ page }) => {
     await open(page, '#/home/');
+    await openNarrowListIfHidden(page, true);
     await page.getByRole('button', { name: 'Add room' }).click();
     await page.getByRole('button', { name: 'Create room' }).first().click();
-    await expectInsideViewport(page.getByRole('button', { name: 'Back' }));
+    await expectInsideViewport(roomListToggle(page));
     await expectInsideViewport(page.getByRole('button', { name: 'Create', exact: true }), {
       scroll: true,
     });
@@ -176,7 +187,7 @@ test.describe('the smallest window, 380x480', () => {
     await expectInsideViewport(leave, { scroll: true });
     await page.keyboard.press('Escape');
 
-    await page.getByRole('button', { name: 'Back' }).click();
+    await roomListToggle(page).click();
     // The avatar's menu fits, and opens Settings: the page list first, with
     // Log out at its foot.
     await accountAvatar(page).click();

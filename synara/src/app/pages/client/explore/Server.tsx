@@ -31,7 +31,13 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import FocusTrap from '../../../components/FocusTrap';
 import { useAtomValue } from 'jotai';
 import { useQuery } from '@tanstack/react-query';
-import { Page, PageContent, PageContentCenter, PageHeader } from '../../../components/page';
+import {
+  Page,
+  PageContent,
+  PageContentCenter,
+  PageHeader,
+  useHasCollapsibleRoomList,
+} from '../../../components/page';
 import { RoomTopicViewer } from '../../../components/room-topic-viewer';
 import { RoomCard, RoomCardBase, RoomCardGrid } from '../../../components/room-card';
 import { ExploreServerPathSearchParams } from '../../paths';
@@ -403,6 +409,7 @@ export function PublicRooms() {
   const allRooms = useAtomValue(allRoomsAtom);
   const { navigateSpace, navigateRoom } = useRoomNavigate();
   const screenSize = useScreenSizeContext();
+  const showMobileBack = screenSize === ScreenSize.Mobile && !useHasCollapsibleRoomList();
 
   const [searchParams] = useSearchParams();
   const serverSearchParams = useServerSearchParams(searchParams);
@@ -566,7 +573,7 @@ export function PublicRooms() {
         ) : (
           <>
             <Box grow="Yes" basis="No">
-              {screenSize === ScreenSize.Mobile && (
+              {showMobileBack && (
                 <BackRouteHandler>
                   {(onBack) => (
                     <IconButton

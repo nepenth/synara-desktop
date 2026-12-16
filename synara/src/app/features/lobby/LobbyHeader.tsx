@@ -17,7 +17,7 @@ import {
   toRem,
 } from 'folds';
 import FocusTrap from '../../components/FocusTrap';
-import { PageHeader } from '../../components/page';
+import { PageHeader, useHasCollapsibleRoomList } from '../../components/page';
 import { useSetSetting } from '../../state/hooks/settings';
 import { settingsAtom } from '../../state/settings';
 import { useRoomAvatar, useRoomName } from '../../hooks/useRoomMeta';
@@ -146,6 +146,7 @@ export function LobbyHeader({ showProfile, powerLevels }: LobbyHeaderProps) {
   const setPeopleDrawer = useSetSetting(settingsAtom, 'isPeopleDrawer');
   const [menuAnchor, setMenuAnchor] = useState<RectCords>();
   const screenSize = useScreenSizeContext();
+  const showMobileBack = screenSize === ScreenSize.Mobile && !useHasCollapsibleRoomList();
 
   const name = useRoomName(space);
   const avatarMxc = useRoomAvatar(space);
@@ -160,7 +161,7 @@ export function LobbyHeader({ showProfile, powerLevels }: LobbyHeaderProps) {
   return (
     <PageHeader className={showProfile ? undefined : css.Header} balance>
       <Box grow="Yes" alignItems="Center" gap="200">
-        {screenSize === ScreenSize.Mobile ? (
+        {showMobileBack ? (
           <>
             <Box shrink="No">
               <BackRouteHandler>
@@ -205,8 +206,8 @@ export function LobbyHeader({ showProfile, powerLevels }: LobbyHeaderProps) {
         )}
         <Box
           shrink="No"
-          grow={screenSize === ScreenSize.Mobile ? 'No' : 'Yes'}
-          basis={screenSize === ScreenSize.Mobile ? 'Yes' : 'No'}
+          grow={showMobileBack ? 'No' : 'Yes'}
+          basis={showMobileBack ? 'Yes' : 'No'}
           justifyContent="End"
         >
           {screenSize !== ScreenSize.Mobile && (

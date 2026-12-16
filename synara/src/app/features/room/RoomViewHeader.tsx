@@ -32,7 +32,7 @@ import {
   Spinner,
 } from 'folds';
 import { useNavigate } from 'react-router-dom';
-import { PageHeader } from '../../components/page';
+import { PageHeader, useHasCollapsibleRoomList } from '../../components/page';
 import { UseStateProvider } from '../../components/UseStateProvider';
 import { RoomTopicViewer } from '../../components/room-topic-viewer';
 import { useRoom } from '../../hooks/useRoom';
@@ -508,6 +508,7 @@ export function RoomViewHeader({
 }: RoomViewHeaderProps) {
   const navigate = useNavigate();
   const screenSize = useScreenSizeContext();
+  const showMobileBack = screenSize === ScreenSize.Mobile && !useHasCollapsibleRoomList();
   const room = useRoom();
   const space = useSpaceOptionally();
   const [menuAnchor, setMenuAnchor] = useState<RectCords>();
@@ -713,10 +714,10 @@ export function RoomViewHeader({
       ref={headerRef}
       data-tauri-drag-region
       className={ContainerColor({ variant: 'SurfaceVariant' })}
-      balance={screenSize === ScreenSize.Mobile}
+      balance={showMobileBack}
     >
       <Box grow="Yes" gap="300">
-        {screenSize === ScreenSize.Mobile && (
+        {showMobileBack && (
           <BackRouteHandler>
             {(onBack) => (
               <Box shrink="No" alignItems="Center">
@@ -734,7 +735,7 @@ export function RoomViewHeader({
         )}
         <ShowRoomListButton />
         <Box grow="Yes" alignItems="Center" gap="300" style={{ minWidth: 0 }}>
-          {screenSize !== ScreenSize.Mobile &&
+          {!showMobileBack &&
             (glyph.kind === 'person' ? (
               <PersonGlyph className={css.RoomPersonGlyph} glyph={glyph} />
             ) : (

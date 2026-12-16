@@ -1,25 +1,36 @@
 import React, {
   ComponentProps,
   KeyboardEventHandler,
+  MouseEventHandler,
   MutableRefObject,
   PointerEventHandler,
   ReactNode,
   createContext,
   useContext,
+  useEffect,
   useRef,
   useState,
 } from 'react';
 import { Box, Header, Line, Scroll, Text, as } from 'folds';
 import classNames from 'classnames';
+import { useInRouterContext, useLocation } from 'react-router-dom';
 import { ContainerColor } from '../../styles/ContainerColor.css';
 import * as css from './style.css';
 import { ScreenSize, useScreenSizeContext } from '../../hooks/useScreenSize';
-import { useRoomListHidden } from '../../features/room-list-pane/useRoomListPane';
+import {
+  useDismissNarrowRoomList,
+  useNarrowRoomListMode,
+  useRoomListHidden,
+} from '../../features/room-list-pane/useRoomListPane';
 import { ROOM_LIST_PANE_ID } from '../../features/room-list-pane/roomListPane';
+import { portalOpen } from '../../features/desktop-keyboard/appShortcutHandlers';
 import { WindowControlsCluster } from '../../features/desktop-titlebar/DesktopTitleBar';
 
 /** Set by a `PageRoot` whose pane can collapse: whether it is collapsed now. */
 const PageNavCollapsedContext = createContext<boolean | undefined>(undefined);
+
+/** True when a collapsible `PageRoot` is narrow (<= 750px) and slides the list as an overlay. */
+const PageNavOverlayContext = createContext<boolean>(false);
 
 /**
  * The same value for the page beside the pane, so its header can offer
@@ -27,37 +38,90 @@ const PageNavCollapsedContext = createContext<boolean | undefined>(undefined);
  */
 const PageContentNavCollapsedContext = createContext<boolean | undefined>(undefined);
 
-/** Inside a pane: `undefined` unless it can collapse (desktop), else whether it is hidden. */
+/** Inside a pane: `undefined` unless it can collapse, else whether it is hidden. */
 export const usePageNavCollapsed = (): boolean | undefined => useContext(PageNavCollapsedContext);
 
-/** True on a page whose collapsible room list is hidden right now (desktop only). */
+/** True when the page sits inside a `PageRoot` whose room list can show/hide. */
+export const useHasCollapsibleRoomList = (): boolean =>
+  useContext(PageContentNavCollapsedContext) !== undefined;
+
+/** True on a page whose collapsible room list is hidden right now. */
 export const useRoomListHiddenBesidePage = (): boolean =>
   useContext(PageContentNavCollapsedContext) === true;
 
 /**
  * The list column's width in pixels, or `undefined` when the column fills
- * the window (Mobile). Lets the column's header and bottom bar adapt.
+ * the window (non-collapsible Mobile). Lets the column's header and bottom bar adapt.
  */
 const PageNavWidthContext = createContext<number | undefined>(undefined);
 export const usePageNavWidth = (): number | undefined => useContext(PageNavWidthContext);
 
+function NarrowRoomListController({ narrow }: { narrow: boolean }) {
+  useNarrowRoomListMode(narrow);
+  return null;
+}
+
+function NarrowNavRouteDismiss({ onDismiss }: { onDismiss: () => void }) {
+  const { pathname } = useLocation();
+  const initialPathnameRef = useRef(pathname);
+  useEffect(() => {
+    if (pathname !== initialPathnameRef.current) {
+      onDismiss();
+    }
+  }, [onDismiss, pathname]);
+  return null;
+}
+
+function NarrowNavOverlayDismiss({ onDismiss }: { onDismiss: () => void }) {
+  const inRouter = useInRouterContext();
+  useEffect(() => {
+    const onKeyDown = (evt: KeyboardEvent) => {
+      if (evt.key !== 'Escape' || evt.defaultPrevented || portalOpen()) return;
+      evt.preventDefault();
+      onDismiss();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onDismiss]);
+  return inRouter ? <NarrowNavRouteDismiss onDismiss={onDismiss} /> : null;
+}
+
 type PageRootProps = {
   nav: ReactNode;
   children: ReactNode;
-  /** The client's room list pane, which the show/hide button and ⌘⇧D hide on desktop. */
+  /** The client's room list pane, which the show/hide button and ⌘⇧D hide. */
   collapsibleNav?: boolean;
 };
 
 export function PageRoot({ nav, children, collapsibleNav }: PageRootProps) {
   const screenSize = useScreenSizeContext();
-  const roomListCollapsed = useRoomListHidden();
-  const desktop = screenSize !== ScreenSize.Mobile;
-  const collapsed = collapsibleNav && desktop ? roomListCollapsed : undefined;
+  const isMobile = screenSize === ScreenSize.Mobile;
+  const overlay = Boolean(collapsibleNav) && isMobile;
+  const roomListCollapsed = useRoomListHidden(collapsibleNav ? overlay : undefined);
+  const dismissNarrowRoomList = useDismissNarrowRoomList();
+  const collapsed = collapsibleNav ? roomListCollapsed : undefined;
+  const overlayOpen = overlay && !collapsed;
 
   return (
-    <Box grow="Yes" className={ContainerColor({ variant: 'Background' })}>
-      <PageNavCollapsedContext.Provider value={collapsed}>{nav}</PageNavCollapsedContext.Provider>
-      {desktop && (
+    <Box grow="Yes" className={classNames(ContainerColor({ variant: 'Background' }), css.PageRoot)}>
+      {collapsibleNav && <NarrowRoomListController narrow={overlay} />}
+      {overlayOpen && (
+        <>
+          <NarrowNavOverlayDismiss onDismiss={dismissNarrowRoomList} />
+          <button
+            type="button"
+            className={css.PageNavBackdrop}
+            tabIndex={-1}
+            aria-label="Hide room list"
+            data-testid="room-list-backdrop"
+            onClick={dismissNarrowRoomList}
+          />
+        </>
+      )}
+      <PageNavOverlayContext.Provider value={overlay}>
+        <PageNavCollapsedContext.Provider value={collapsed}>{nav}</PageNavCollapsedContext.Provider>
+      </PageNavOverlayContext.Provider>
+      {!isMobile && (
         <Line
           className={css.PageRootLine}
           data-collapsed={collapsed || undefined}
@@ -122,7 +186,26 @@ export function PageNav({
   const dragStartRef = useRef<{ pointerX: number; width: number } | undefined>(undefined);
   const [resizing, setResizing] = useState(false);
   const collapsed = useContext(PageNavCollapsedContext);
-  const collapsible = !isMobile && collapsed !== undefined;
+  const overlay = useContext(PageNavOverlayContext);
+  const collapsible = collapsed !== undefined;
+  const dismissNarrowRoomList = useDismissNarrowRoomList();
+
+  const handleOverlayClick: MouseEventHandler<HTMLElement> = (event) => {
+    if (
+      !overlay ||
+      collapsed ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest('a[data-room-nav-link]')) {
+      dismissNarrowRoomList();
+    }
+  };
 
   const updateNavWidth = (width: number) => {
     const nextWidth = clampPageNavWidth(width);
@@ -178,7 +261,7 @@ export function PageNav({
 
   // Header and footer stay put; only the list between them scrolls.
   const frame = (
-    <PageNavWidthContext.Provider value={isMobile ? undefined : navWidth}>
+    <PageNavWidthContext.Provider value={isMobile && !collapsible ? undefined : navWidth}>
       {header}
       <Box grow="Yes" direction="Column" className={css.PageNavBody}>
         {children}
@@ -188,6 +271,8 @@ export function PageNav({
   );
 
   if (collapsible) {
+    const expandedWidth = overlay ? `min(${navWidth}px, calc(100% - 40px))` : navWidth;
+    const slideWidth = overlay ? `min(${navWidth}px, calc(100vw - 40px))` : navWidth;
     // Stays mounted while hidden, so scroll position, search and sections survive.
     return (
       <Box
@@ -196,23 +281,26 @@ export function PageNav({
         aria-label={label}
         className={classNames(
           ContainerColor({ variant: 'Surface' }),
-          css.PageNav({ size, resizable: true }),
-          css.PageNavCollapsible
+          css.PageNav({ size, resizable: !overlay }),
+          css.PageNavCollapsible,
+          overlay && css.PageNavOverlay
         )}
         shrink="No"
-        style={{ width: collapsed ? 0 : navWidth }}
+        style={{ width: collapsed ? 0 : expandedWidth }}
         data-compact={navWidth < 232 ? 'true' : undefined}
         data-collapsed={collapsed || undefined}
+        data-overlay={overlay ? 'true' : undefined}
         data-resizing={resizing || undefined}
         inert={collapsed}
         aria-hidden={collapsed || undefined}
+        onClick={overlay ? handleOverlayClick : undefined}
       >
         <div className={css.PageNavClip}>
-          <div className={css.PageNavSlide} style={{ width: navWidth }}>
+          <div className={css.PageNavSlide} style={{ width: slideWidth }}>
             {frame}
           </div>
         </div>
-        {divider}
+        {!overlay && divider}
       </Box>
     );
   }

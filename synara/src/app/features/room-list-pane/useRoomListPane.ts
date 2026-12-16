@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { atom, useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useSetting } from '../../state/hooks/settings';
 import { desktopPlatformSettingsAtom } from '../../state/settings';
@@ -6,6 +6,7 @@ import {
   ROOM_LIST_CURRENT_ROW,
   ROOM_LIST_PANE_ID,
   ROOM_LIST_TOGGLE_ID,
+  isRoomListHidden,
   roomListFocusTarget,
 } from './roomListPane';
 
@@ -20,11 +21,37 @@ export const useRoomListCollapsed = () =>
  */
 const roomListAutoHiddenAtom = atom(false);
 
-/** Hidden by the user's choice or, for now, by the app. */
-export const useRoomListHidden = (): boolean => {
-  const [collapsed] = useRoomListCollapsed();
+/** Whether the active collapsible `PageRoot` is currently narrow (<= 750px). */
+const roomListNarrowModeAtom = atom(false);
+
+/**
+ * On narrow windows (<= 750px), the room list auto-hides just like clicking
+ * "Hide room list" and opens as an ephemeral slide-over drawer when shown.
+ */
+const roomListNarrowHiddenAtom = atom(true);
+
+/** Hidden by the user's choice, by Tablet auto-hide, or by narrow window width. */
+export const useRoomListHidden = (narrowOverride?: boolean): boolean => {
+  const [savedCollapsed] = useRoomListCollapsed();
   const autoHidden = useAtomValue(roomListAutoHiddenAtom);
-  return collapsed || autoHidden;
+  const narrowAtom = useAtomValue(roomListNarrowModeAtom);
+  const narrowHidden = useAtomValue(roomListNarrowHiddenAtom);
+  const narrow = narrowOverride ?? narrowAtom;
+  return isRoomListHidden({ savedCollapsed, autoHidden, narrow, narrowHidden });
+};
+
+/**
+ * Tracks whether the active collapsible `PageRoot` is narrow (<= 750px).
+ * Entering narrow width automatically hides the room list without overwriting
+ * the user's persisted desktop/tablet collapse preference.
+ */
+export const useNarrowRoomListMode = (narrow: boolean) => {
+  const setNarrowMode = useSetAtom(roomListNarrowModeAtom);
+  const setNarrowHidden = useSetAtom(roomListNarrowHiddenAtom);
+  useLayoutEffect(() => {
+    setNarrowMode(narrow);
+    if (narrow) setNarrowHidden(true);
+  }, [narrow, setNarrowHidden, setNarrowMode]);
 };
 
 /**
@@ -48,6 +75,24 @@ const isEditable = (element: Element | null): boolean =>
   element instanceof HTMLElement &&
   (element.isContentEditable || element.tagName === 'INPUT' || element.tagName === 'TEXTAREA');
 
+const focusRoomListToggle = (framesLeft = 10) =>
+  requestAnimationFrame(() => {
+    const toggle = document.getElementById(ROOM_LIST_TOGGLE_ID);
+    if (toggle) toggle.focus();
+    else if (framesLeft > 0) focusRoomListToggle(framesLeft - 1);
+  });
+
+/** Close the narrow slide-over room list drawer without changing the saved preference. */
+export const useDismissNarrowRoomList = () => {
+  const setNarrowHidden = useSetAtom(roomListNarrowHiddenAtom);
+  return useCallback(() => {
+    const pane = document.getElementById(ROOM_LIST_PANE_ID);
+    const focusWasInPane = !!pane?.contains(document.activeElement);
+    setNarrowHidden(true);
+    if (focusWasInPane) focusRoomListToggle();
+  }, [setNarrowHidden]);
+};
+
 /**
  * Hide or show the room list. `revealFocus` (the shortcut) moves focus into
  * the list it shows, unless the user is typing: the composer keeps it.
@@ -55,7 +100,9 @@ const isEditable = (element: Element | null): boolean =>
 export const useToggleRoomList = () => {
   const [savedCollapsed, setCollapsed] = useRoomListCollapsed();
   const [autoHidden, setAutoHidden] = useAtom(roomListAutoHiddenAtom);
-  const collapsed = savedCollapsed || autoHidden;
+  const narrow = useAtomValue(roomListNarrowModeAtom);
+  const [narrowHidden, setNarrowHidden] = useAtom(roomListNarrowHiddenAtom);
+  const collapsed = isRoomListHidden({ savedCollapsed, autoHidden, narrow, narrowHidden });
 
   return useCallback(
     (options: { revealFocus?: boolean } = {}) => {
@@ -65,21 +112,19 @@ export const useToggleRoomList = () => {
         // to the page header's "Show room list" button, which mounts with the
         // hidden state.
         const focusWasInPane = !!pane?.contains(document.activeElement);
-        setCollapsed(true);
-        if (focusWasInPane) {
-          const focusToggle = (framesLeft: number) =>
-            requestAnimationFrame(() => {
-              const toggle = document.getElementById(ROOM_LIST_TOGGLE_ID);
-              if (toggle) toggle.focus();
-              else if (framesLeft > 0) focusToggle(framesLeft - 1);
-            });
-          focusToggle(10);
-        }
+        if (narrow) setNarrowHidden(true);
+        else setCollapsed(true);
+        if (focusWasInPane) focusRoomListToggle();
         return;
       }
-      // Showing it is the user's choice, also over an automatic hide.
-      setAutoHidden(false);
-      setCollapsed(false);
+      // Showing it on narrow windows opens the ephemeral drawer; on wider
+      // windows it is the user's saved choice, also over an automatic hide.
+      if (narrow) {
+        setNarrowHidden(false);
+      } else {
+        setAutoHidden(false);
+        setCollapsed(false);
+      }
       if (!options.revealFocus || !pane || isEditable(document.activeElement)) return;
       // Focus once React has dropped `inert` (an inert element ignores
       // focus) and the open room's row is back: at zero width the list's
@@ -96,6 +141,6 @@ export const useToggleRoomList = () => {
         });
       focusWhenShown(20);
     },
-    [collapsed, setAutoHidden, setCollapsed]
+    [collapsed, narrow, setAutoHidden, setCollapsed, setNarrowHidden]
   );
 };
