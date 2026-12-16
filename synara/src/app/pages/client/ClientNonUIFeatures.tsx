@@ -794,8 +794,12 @@ function AgentApprovalNotifications() {
         }
         return;
       }
-      // Undefined: a repeat of an action that already ran.
-      if (!decided) return;
+      // Undefined: a repeat of an action that already ran. Still withdraw any
+      // lingering banner for this event.
+      if (!decided) {
+        dismissDesktopNotifications([`event:${eventId}`]).catch(() => undefined);
+        return;
+      }
       reportBannerAction(
         decided.status === 'applied'
           ? { status: 'applied' }

@@ -199,13 +199,22 @@ pub async fn matrix_timeline_reaction_toggle(
     event_id: String,
     key: String,
 ) -> Result<NativeReactionMutationResult, MatrixAuthCommandError> {
-    crate::bridge::timeline_reactions::reaction_toggle(
+    let outcome = crate::bridge::timeline_reactions::reaction_toggle(
         core.inner().as_ref(),
         room_id,
         event_id,
         key,
     )
-    .await
+    .await;
+    if let Ok(result) = &outcome {
+        crate::desktop_notifications::dismiss_approval_reaction_if_tracked(
+            &result.target_event_id,
+            &result.key,
+            result.mutation,
+        )
+        .await;
+    }
+    outcome
 }
 
 #[tauri::command]
@@ -215,13 +224,22 @@ pub async fn matrix_reaction_ensure(
     event_id: String,
     key: String,
 ) -> Result<NativeReactionMutationResult, MatrixAuthCommandError> {
-    crate::bridge::timeline_reactions::reaction_ensure(
+    let outcome = crate::bridge::timeline_reactions::reaction_ensure(
         core.inner().as_ref(),
         room_id,
         event_id,
         key,
     )
-    .await
+    .await;
+    if let Ok(result) = &outcome {
+        crate::desktop_notifications::dismiss_approval_reaction_if_tracked(
+            &result.target_event_id,
+            &result.key,
+            result.mutation,
+        )
+        .await;
+    }
+    outcome
 }
 
 #[tauri::command]
@@ -245,6 +263,7 @@ pub async fn matrix_agent_approval_decide(
     action_id: String,
     notification_session_generation: Option<u64>,
 ) -> Result<NativeAgentApprovalDecisionResult, MatrixAuthCommandError> {
+    let target_event_id = event_id.clone();
     let outcome = if let Some(generation) = notification_session_generation {
         let core = core.inner().clone();
         // This task owns the admission gate through the SDK mutation even if
@@ -287,8 +306,18 @@ pub async fn matrix_agent_approval_decide(
         )
         .await
     };
-    if let Ok(result) = &outcome {
-        crate::desktop_notifications::dismiss_approval_event(&result.event_id).await;
+    match &outcome {
+        Ok(result) => {
+            crate::desktop_notifications::dismiss_approval_event(&result.event_id).await;
+        }
+        Err(error)
+            if crate::desktop_notifications::should_dismiss_approval_decision_error(
+                &error.diagnostic_id,
+            ) =>
+        {
+            crate::desktop_notifications::dismiss_approval_event(&target_event_id).await;
+        }
+        Err(_) => {}
     }
     outcome
 }
