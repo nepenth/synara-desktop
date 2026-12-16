@@ -191,16 +191,8 @@ export function PageNav({
   const dismissNarrowRoomList = useDismissNarrowRoomList();
 
   const handleOverlayClick: MouseEventHandler<HTMLElement> = (event) => {
-    if (
-      !overlay ||
-      collapsed ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    ) {
-      return;
-    }
+    const hasModifier = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+    if (!overlay || collapsed || hasModifier) return;
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest('a[data-room-nav-link]')) {
       dismissNarrowRoomList();
