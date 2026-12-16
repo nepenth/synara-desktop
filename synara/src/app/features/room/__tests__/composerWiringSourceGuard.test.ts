@@ -4,6 +4,7 @@ import test from 'node:test';
 
 const read = (path: string) => readFileSync(path, 'utf8');
 const roomInput = read('src/app/features/room/RoomInput.tsx');
+const roomComposerCss = read('src/app/features/room/RoomComposer.css.ts');
 const editor = read('src/app/components/editor/Editor.tsx');
 const presenter = read('src/app/features/room/NativeTimelinePresenter.tsx');
 const uploadBoard = read('src/app/components/upload-board/UploadBoard.tsx');
@@ -101,4 +102,31 @@ test('upload cards and the board report real state and never reject silently', (
   // D85: no renderer upload path, so no Retry that could only fail again.
   assert.doesNotMatch(uploadCard, /startUpload|Retry Upload/);
   assert.doesNotMatch(compactCard, /startUpload|isSynaraDesktop/);
+});
+
+test('command notices use themed ComposerNotice styling instead of Critical error styling', () => {
+  const noticeBlock = roomInput.slice(
+    roomInput.indexOf('{commandNotice && ('),
+    roomInput.indexOf('{commandConfirmation && (')
+  );
+  assert.match(noticeBlock, /className=\{css\.ComposerNotice\}/);
+  assert.doesNotMatch(noticeBlock, /css\.ComposerError/);
+  assert.match(noticeBlock, /role="status"/);
+  assert.match(noticeBlock, /aria-live="polite"/);
+  assert.match(noticeBlock, /data-testid="composer-command-notice"/);
+  assert.match(noticeBlock, /className=\{css\.ComposerNoticeIcon\}/);
+  assert.match(noticeBlock, /className=\{css\.ComposerAction\}/);
+  assert.match(roomInput, /COMMAND_NOTICE_AUTO_DISMISS_MS/);
+  assert.match(roomInput, /setCommandNoticePaused\(true\)/);
+
+  const noticeCss = roomComposerCss.slice(
+    roomComposerCss.indexOf('export const ComposerNotice ='),
+    roomComposerCss.indexOf('export const ComposerAction =')
+  );
+  assert.doesNotMatch(noticeCss, /Critical/);
+  assert.match(noticeCss, /--synara-card-background/);
+  assert.match(noticeCss, /--synara-content-primary/);
+  assert.match(noticeCss, /color\.Primary\.Main/);
+  assert.match(noticeCss, /raisedShadow/);
+  assert.match(noticeCss, /prefers-contrast: more/);
 });
