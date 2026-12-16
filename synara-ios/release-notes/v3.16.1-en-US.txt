@@ -1,0 +1,5 @@
+Synara 3.16.1 brings desktop UX and notification fixes — theming composer command confirmation notices, auto-hiding the room list cleanly on narrow windows, and automatically dismissing Linux approval pop-ups once resolved.
+
+What to test:
+- Confirm the iOS app installs and opens normally on build 3.16.1 alongside the desktop release.
+- Check Settings › About › What's New shows the 3.16.1 release summary.
