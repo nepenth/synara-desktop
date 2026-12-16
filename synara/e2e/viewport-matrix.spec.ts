@@ -115,7 +115,7 @@ for (const width of VIEWPORT_WIDTHS) {
       await expectNoHorizontalOverflow(page);
 
       await open(page, '#/explore/');
-      await expect(page.getByText('Featured by Client')).toBeVisible();
+      await expect(page.getByText('Featured by Client', { exact: true })).toBeVisible();
       await expectNoHorizontalOverflow(page);
     });
 

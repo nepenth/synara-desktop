@@ -17,7 +17,8 @@ import { ShowRoomListHeader } from '../../../features/room-list-pane/RoomListTog
 
 export function HomeCreateRoom() {
   const screenSize = useScreenSizeContext();
-  const showMobileBack = screenSize === ScreenSize.Mobile && !useHasCollapsibleRoomList();
+  const hasCollapsibleRoomList = useHasCollapsibleRoomList();
+  const showMobileBack = screenSize === ScreenSize.Mobile && !hasCollapsibleRoomList;
 
   const { navigateRoom } = useRoomNavigate();
 

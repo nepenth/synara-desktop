@@ -508,7 +508,8 @@ export function RoomViewHeader({
 }: RoomViewHeaderProps) {
   const navigate = useNavigate();
   const screenSize = useScreenSizeContext();
-  const showMobileBack = screenSize === ScreenSize.Mobile && !useHasCollapsibleRoomList();
+  const hasCollapsibleRoomList = useHasCollapsibleRoomList();
+  const showMobileBack = screenSize === ScreenSize.Mobile && !hasCollapsibleRoomList;
   const room = useRoom();
   const space = useSpaceOptionally();
   const [menuAnchor, setMenuAnchor] = useState<RectCords>();

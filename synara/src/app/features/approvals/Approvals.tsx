@@ -350,7 +350,8 @@ export function ApprovalsView({
 export function Approvals() {
   const { navigateRoom } = useRoomNavigate();
   const screenSize = useScreenSizeContext();
-  const showMobileBack = screenSize === ScreenSize.Mobile && !useHasCollapsibleRoomList();
+  const hasCollapsibleRoomList = useHasCollapsibleRoomList();
+  const showMobileBack = screenSize === ScreenSize.Mobile && !hasCollapsibleRoomList;
   const headingRef = useRef<HTMLHeadingElement>(null);
   return (
     <Page>

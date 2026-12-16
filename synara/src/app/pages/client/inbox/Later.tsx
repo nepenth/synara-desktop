@@ -291,7 +291,8 @@ function LaterItemCard({ item }: LaterItemCardProps) {
 export function Later() {
   const { t } = useTranslation();
   const screenSize = useScreenSizeContext();
-  const showMobileBack = screenSize === ScreenSize.Mobile && !useHasCollapsibleRoomList();
+  const hasCollapsibleRoomList = useHasCollapsibleRoomList();
+  const showMobileBack = screenSize === ScreenSize.Mobile && !hasCollapsibleRoomList;
   const scrollRef = useRef<HTMLDivElement>(null);
   const [showDone, setShowDone] = useState(false);
   const laterContent = useAtomValue(laterContentAtom);

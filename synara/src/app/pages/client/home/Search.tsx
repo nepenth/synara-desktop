@@ -17,7 +17,8 @@ export function HomeSearch() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const rooms = useHomeRooms();
   const screenSize = useScreenSizeContext();
-  const showMobileBack = screenSize === ScreenSize.Mobile && !useHasCollapsibleRoomList();
+  const hasCollapsibleRoomList = useHasCollapsibleRoomList();
+  const showMobileBack = screenSize === ScreenSize.Mobile && !hasCollapsibleRoomList;
 
   return (
     <Page>

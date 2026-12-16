@@ -158,9 +158,10 @@ test('narrow collapsible windows show the room-list toggle instead of a Mobile b
   assert.match(page, /data-overlay=\{overlay \? 'true' : undefined\}/);
   assert.match(page, /data-testid="room-list-backdrop"/);
   assert.match(mobileFriendly, /if \(collapsed !== undefined\)/);
+  assert.match(roomHeader, /const hasCollapsibleRoomList = useHasCollapsibleRoomList\(\);/);
   assert.match(
     roomHeader,
-    /const showMobileBack = screenSize === ScreenSize\.Mobile && !useHasCollapsibleRoomList\(\);/
+    /const showMobileBack = screenSize === ScreenSize\.Mobile && !hasCollapsibleRoomList;/
   );
   assert.match(roomHeader, /\{showMobileBack && \(\s*<BackRouteHandler>/);
 });

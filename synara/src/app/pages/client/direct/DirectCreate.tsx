@@ -21,7 +21,8 @@ import { ShowRoomListHeader } from '../../../features/room-list-pane/RoomListTog
 
 export function DirectCreate() {
   const screenSize = useScreenSizeContext();
-  const showMobileBack = screenSize === ScreenSize.Mobile && !useHasCollapsibleRoomList();
+  const hasCollapsibleRoomList = useHasCollapsibleRoomList();
+  const showMobileBack = screenSize === ScreenSize.Mobile && !hasCollapsibleRoomList;
 
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
