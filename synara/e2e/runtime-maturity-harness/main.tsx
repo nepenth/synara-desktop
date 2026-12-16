@@ -1,11 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import FocusTrap from 'focus-trap-react';
 import SafeFocusTrap from '../../src/app/components/FocusTrap';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { domToReact } from 'html-react-parser';
 import { CDATA, Document, Element, Text } from 'domhandler';
-import { useForceUpdate } from '../../src/app/hooks/useForceUpdate';
 import {
   usePdfPageLoader,
   usePdfDocumentLoader,
@@ -95,6 +94,13 @@ function PdfRenderLifecycle() {
     </section>
   );
 }
+
+const incrementCount = (prevCount: number): number => prevCount + 1;
+
+const useForceUpdate = (): [number, () => void] => {
+  const [state, dispatch] = useReducer(incrementCount, 0);
+  return [state, dispatch];
+};
 
 function MaturityHarness() {
   const [count, update] = useForceUpdate();

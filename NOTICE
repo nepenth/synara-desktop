@@ -1,9 +1,14 @@
 Synara
 Copyright © 2026 Whyland Creative LLC
+Modified by Whyland Creative LLC, 2026.
 
-Synara is a native-first Matrix client for macOS, Linux, and iOS. It is a
-derivative work of Cinny (https://github.com/cinnyapp/cinny), Copyright (c)
-the original Cinny authors.
+Synara is a native-first Matrix client for macOS, Linux, and iOS. Portions of
+its embedded desktop React runtime (under synara/) are a derivative work of
+Cinny (https://github.com/cinnyapp/cinny), Copyright (c) the original Cinny
+authors. The desktop shell originally started from cinny-desktop
+(https://github.com/cinnyapp/cinny-desktop) before being rewritten in 2026
+alongside Synara's shared Rust application core (crates/) and SwiftUI iOS
+client (synara-ios/).
 
 This project is licensed under the GNU Affero General Public License v3.0
 (SPDX: AGPL-3.0-only). See LICENSE.
@@ -13,12 +18,20 @@ derives from their work. Synara has been substantially rewritten, notably
 replacing the historical matrix-js-sdk runtime with a native
 matrix-rust-sdk core; see docs/matrix-rust-sdk/ for the full migration record.
 
-Current notable third-party components retain their copyrights and licenses:
-  - matrix-rust-sdk — dual Apache-2.0 / MIT
-  - folds — UI component library (Cinny authors)
+Current notable third-party components and assets retain their copyrights and
+licenses:
+  - matrix-rust-sdk — dual Apache-2.0 / MIT, The Matrix.org Foundation C.I.C
+    and contributors
+  - folds — UI component library, Apache-2.0 (Cinny authors)
   - Inter typeface (latin and latin-ext subsets, synara/public/font/) — SIL Open
     Font License 1.1, Copyright 2016 The Inter Project Authors; see
     synara/public/font/Inter-OFL.txt
+  - twemoji-colr font (synara/public/font/Twemoji.Mozilla.v15.1.0.{ttf,woff2})
+    — Apache-2.0, Copyright © Mozilla Foundation
+  - Twemoji emoji artwork — CC-BY-4.0, Copyright © Twitter, Inc and other
+    contributors
+  - Material sound resources (synara/public/sound/{invite,notification}.ogg) —
+    CC-BY-4.0, Copyright © Google
 
 Historical dependencies and derived portions retain their applicable notices
 and licenses, including matrix-js-sdk under Apache-2.0.
