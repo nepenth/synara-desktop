@@ -62,6 +62,29 @@ export const roomListToggleLabel = (collapsed: boolean, badge: RoomListToggleBad
  */
 export const ROOM_LIST_CURRENT_ROW = 'a[aria-current="page"]';
 
+export type RoomListCollapseState = {
+  /** User's persisted desktop/tablet collapse choice. */
+  savedCollapsed: boolean;
+  /** Temporary Tablet auto-hide (e.g. while a thread side pane is open). */
+  autoHidden: boolean;
+  /** Window is narrower than the side-by-side breakpoint (<= 750px). */
+  narrow: boolean;
+  /** Whether the narrow slide-over room list drawer is currently hidden. */
+  narrowHidden: boolean;
+};
+
+/**
+ * Whether the room list is hidden right now. Narrow windows manage their own
+ * ephemeral slide-over state so shrinking and widening a window never
+ * overwrites the user's persisted desktop/tablet `roomListCollapsed` choice.
+ */
+export const isRoomListHidden = ({
+  savedCollapsed,
+  autoHidden,
+  narrow,
+  narrowHidden,
+}: RoomListCollapseState): boolean => (narrow ? narrowHidden : savedCollapsed || autoHidden);
+
 /**
  * Where focus goes when the shortcut reveals the list: the open room's row
  * (the row Alt+↑/↓ steps from), else the pane's search field.

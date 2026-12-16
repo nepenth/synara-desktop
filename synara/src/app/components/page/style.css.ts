@@ -2,6 +2,11 @@ import { style } from '@vanilla-extract/css';
 import { recipe, RecipeVariants } from '@vanilla-extract/recipes';
 import { DefaultReset, color, config, toRem } from 'folds';
 
+export const PageRoot = style({
+  position: 'relative',
+  minWidth: 0,
+});
+
 export const PageNav = recipe({
   base: {
     position: 'relative',
@@ -91,6 +96,38 @@ export const PageRootLine = style({
       display: 'none',
     },
   },
+});
+
+/**
+ * On narrow windows (<= 750px), the collapsible room list opens as a slide-over
+ * drawer over the left edge instead of squeezing the active room beside it.
+ */
+export const PageNavOverlay = style({
+  position: 'absolute',
+  top: 0,
+  left: 0,
+  bottom: 0,
+  zIndex: 4,
+  maxWidth: `calc(100% - ${toRem(40)})`,
+  borderRight: `${config.borderWidth.B300} solid ${color.Background.ContainerLine}`,
+  boxShadow: `0 0 ${toRem(24)} rgba(0, 0, 0, 0.24)`,
+  selectors: {
+    '&[data-collapsed]': {
+      borderRightColor: 'transparent',
+      boxShadow: 'none',
+    },
+  },
+});
+
+export const PageNavBackdrop = style({
+  position: 'absolute',
+  inset: 0,
+  zIndex: 3,
+  border: 0,
+  padding: 0,
+  margin: 0,
+  backgroundColor: 'rgba(0, 0, 0, 0.28)',
+  cursor: 'default',
 });
 
 export const PageNavDivider = style([

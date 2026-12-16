@@ -58,7 +58,6 @@ import { Room } from '../features/room';
 import { Lobby } from '../features/lobby';
 import { WelcomePage } from './client/WelcomePage';
 import { PageRoot } from '../components/page';
-import { ScreenSize } from '../hooks/useScreenSize';
 import { MobileFriendlyPageNav } from './MobileFriendly';
 import { ClientInitStorageAtom } from './client/ClientInitStorageAtom';
 import { ClientNonUIFeatures } from './client/ClientNonUIFeatures';
@@ -127,9 +126,8 @@ function SettingsRoute() {
   );
 }
 
-export const createRouter = (clientConfig: ClientConfig, screenSize: ScreenSize) => {
+export const createRouter = (clientConfig: ClientConfig) => {
   const { hashRouter } = clientConfig;
-  const mobile = screenSize === ScreenSize.Mobile;
 
   const routes = createRoutesFromElements(
     <Route errorElement={<RouteError />}>
@@ -230,17 +228,15 @@ export const createRouter = (clientConfig: ClientConfig, screenSize: ScreenSize)
           }
         >
           <Route path={HOME_PATH}>
-            {mobile ? null : (
-              <Route
-                index
-                loader={lastRoomLoader(
-                  'home',
-                  [HOME_PATH, DIRECT_PATH],
-                  [_CREATE_PATH, _JOIN_PATH, _SEARCH_PATH]
-                )}
-                element={<WelcomePage />}
-              />
-            )}
+            <Route
+              index
+              loader={lastRoomLoader(
+                'home',
+                [HOME_PATH, DIRECT_PATH],
+                [_CREATE_PATH, _JOIN_PATH, _SEARCH_PATH]
+              )}
+              element={<WelcomePage />}
+            />
             <Route path={_CREATE_PATH} element={<HomeCreateRoom />} />
             <Route path={_JOIN_PATH} element={<HomeJoin />} />
             <Route path={_SEARCH_PATH} element={<HomeSearch />} />
@@ -262,13 +258,11 @@ export const createRouter = (clientConfig: ClientConfig, screenSize: ScreenSize)
             />
           </Route>
           <Route path={DIRECT_PATH}>
-            {mobile ? null : (
-              <Route
-                index
-                loader={lastRoomLoader('direct', DIRECT_PATH, [_CREATE_PATH])}
-                element={<WelcomePage />}
-              />
-            )}
+            <Route
+              index
+              loader={lastRoomLoader('direct', DIRECT_PATH, [_CREATE_PATH])}
+              element={<WelcomePage />}
+            />
             <Route path={_CREATE_PATH} element={<DirectCreate />} />
             <Route
               path={_ROOM_THREAD_PATH}
@@ -305,19 +299,17 @@ export const createRouter = (clientConfig: ClientConfig, screenSize: ScreenSize)
             </RouteSpaceProvider>
           }
         >
-          {mobile ? null : (
-            <Route
-              index
-              loader={({ params }) => {
-                const { spaceIdOrAlias } = params;
-                if (spaceIdOrAlias) {
-                  return redirect(getSpaceLobbyPath(spaceIdOrAlias));
-                }
-                return null;
-              }}
-              element={<WelcomePage />}
-            />
-          )}
+          <Route
+            index
+            loader={({ params }) => {
+              const { spaceIdOrAlias } = params;
+              if (spaceIdOrAlias) {
+                return redirect(getSpaceLobbyPath(spaceIdOrAlias));
+              }
+              return null;
+            }}
+            element={<WelcomePage />}
+          />
           <Route path={_LOBBY_PATH} element={<Lobby />} />
           <Route path={_SEARCH_PATH} element={<SpaceSearch />} />
           <Route
@@ -352,13 +344,11 @@ export const createRouter = (clientConfig: ClientConfig, screenSize: ScreenSize)
             </PageRoot>
           }
         >
-          {mobile ? null : (
-            <Route
-              index
-              loader={() => redirect(getExploreFeaturedPath())}
-              element={<WelcomePage />}
-            />
-          )}
+          <Route
+            index
+            loader={() => redirect(getExploreFeaturedPath())}
+            element={<WelcomePage />}
+          />
           <Route path={_FEATURED_PATH} element={<FeaturedRooms />} />
           <Route path={_SERVER_PATH} element={<PublicRooms />} />
         </Route>
@@ -412,13 +402,11 @@ export const createRouter = (clientConfig: ClientConfig, screenSize: ScreenSize)
             </PageRoot>
           }
         >
-          {mobile ? null : (
-            <Route
-              index
-              loader={() => redirect(getInboxNotificationsPath())}
-              element={<WelcomePage />}
-            />
-          )}
+          <Route
+            index
+            loader={() => redirect(getInboxNotificationsPath())}
+            element={<WelcomePage />}
+          />
           <Route path={_NOTIFICATIONS_PATH} element={<Notifications />} />
           <Route path={_INVITES_PATH} element={<Invites />} />
           <Route path={_LATER_PATH} element={<Later />} />

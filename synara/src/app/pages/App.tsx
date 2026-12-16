@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Provider as JotaiProvider } from 'jotai';
 import { OverlayContainerProvider, PopOutContainerProvider, TooltipContainerProvider } from 'folds';
 import { RouterProvider } from 'react-router-dom';
@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 
 import { ClientConfigLoader } from '../components/ClientConfigLoader';
-import { ClientConfigProvider } from '../hooks/useClientConfig';
+import { ClientConfig, ClientConfigProvider } from '../hooks/useClientConfig';
 import { ConfigConfigError, ConfigConfigLoading } from './ConfigConfig';
 import { createRouter } from './Router';
 import { DesktopTitleBar } from '../features/desktop-titlebar/DesktopTitleBar';
@@ -24,6 +24,11 @@ import '../styles/FocusRing.css';
 import '../styles/motion.css';
 
 const queryClient = new QueryClient();
+
+function AppRouter({ clientConfig }: { clientConfig: ClientConfig }) {
+  const router = useMemo(() => createRouter(clientConfig), [clientConfig]);
+  return <RouterProvider router={router} />;
+}
 
 function App() {
   const screenSize = useScreenSize();
@@ -61,7 +66,7 @@ function App() {
                 {(clientConfig) => (
                   <ClientConfigProvider value={clientConfig}>
                     <QueryClientProvider client={queryClient}>
-                      <RouterProvider router={createRouter(clientConfig, screenSize)} />
+                      <AppRouter clientConfig={clientConfig} />
                       <ReactQueryDevtools initialIsOpen={false} />
                     </QueryClientProvider>
                   </ClientConfigProvider>

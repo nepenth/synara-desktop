@@ -236,9 +236,6 @@ function ContentPage() {
   const location = useLocation();
   const [, rerender] = useState(0);
   const [threadOpen, setThreadOpen] = useState(false);
-  const mobile = useScreenSizeContext() === ScreenSize.Mobile;
-  // As in the app: on Mobile the list's own route shows the list alone.
-  if (followViewport && mobile && location.pathname === '/home/') return null;
   const control = (label: string, action: () => void) => (
     <button
       type="button"

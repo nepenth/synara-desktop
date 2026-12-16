@@ -23,7 +23,13 @@ import {
   completeLaterWithNativeOwner,
   snoozeLaterWithNativeOwner,
 } from '../../../features/room/nativeLaterOwner';
-import { Page, PageContent, PageContentCenter, PageHeader } from '../../../components/page';
+import {
+  Page,
+  PageContent,
+  PageContentCenter,
+  PageHeader,
+  useHasCollapsibleRoomList,
+} from '../../../components/page';
 import { ScreenSize, useScreenSizeContext } from '../../../hooks/useScreenSize';
 import { BackRouteHandler } from '../../../components/BackRouteHandler';
 import { useRoomNavigate } from '../../../hooks/useRoomNavigate';
@@ -285,6 +291,8 @@ function LaterItemCard({ item }: LaterItemCardProps) {
 export function Later() {
   const { t } = useTranslation();
   const screenSize = useScreenSizeContext();
+  const hasCollapsibleRoomList = useHasCollapsibleRoomList();
+  const showMobileBack = screenSize === ScreenSize.Mobile && !hasCollapsibleRoomList;
   const scrollRef = useRef<HTMLDivElement>(null);
   const [showDone, setShowDone] = useState(false);
   const laterContent = useAtomValue(laterContentAtom);
@@ -313,7 +321,7 @@ export function Later() {
       <PageHeader balance>
         <Box grow="Yes" gap="200">
           <Box grow="Yes" basis="No">
-            {screenSize === ScreenSize.Mobile && (
+            {showMobileBack && (
               <BackRouteHandler>
                 {(onBack) => (
                   <IconButton onClick={onBack} aria-label="Back">

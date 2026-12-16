@@ -3,7 +3,7 @@ import { Box, Icon, IconButton, Icons, Scroll, Text, toRem } from 'folds';
 import { useAtomValue } from 'jotai';
 import { RoomCard } from '../../components/room-card';
 import { RoomTopicViewer } from '../../components/room-topic-viewer';
-import { Page, PageHeader } from '../../components/page';
+import { Page, PageHeader, useHasCollapsibleRoomList } from '../../components/page';
 import { RoomSummaryLoader } from '../../components/RoomSummaryLoader';
 import { useRoomNavigate } from '../../hooks/useRoomNavigate';
 import { allRoomsAtom } from '../../state/room-list/roomList';
@@ -27,6 +27,8 @@ export function JoinBeforeNavigate({
   const allRooms = useAtomValue(allRoomsAtom);
   const { navigateRoom, navigateSpace, navigateThread } = useRoomNavigate();
   const screenSize = useScreenSizeContext();
+  const hasCollapsibleRoomList = useHasCollapsibleRoomList();
+  const showMobileBack = screenSize === ScreenSize.Mobile && !hasCollapsibleRoomList;
 
   const handleView = (roomId: string) => {
     if (getNativeRoom(roomId)?.isSpaceRoom()) {
@@ -45,7 +47,7 @@ export function JoinBeforeNavigate({
       <PageHeader balance>
         <Box grow="Yes" gap="200">
           <Box shrink="No">
-            {screenSize === ScreenSize.Mobile && (
+            {showMobileBack && (
               <BackRouteHandler>
                 {(onBack) => (
                   <IconButton onClick={onBack} aria-label="Back">

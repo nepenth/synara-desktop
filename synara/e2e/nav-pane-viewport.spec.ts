@@ -27,13 +27,16 @@ for (const viewport of [
 
     test('the bar and the space switcher fit the window', async ({ page }) => {
       await open(page);
+      // Narrow (<= 750px): the room list auto-hides just like "Hide room list",
+      // and "Show room list" opens it as a slide-over drawer.
+      if (isMobileWidth(viewport.width)) {
+        await expect(pane(page)).toHaveAttribute('data-collapsed', 'true');
+        await expectInsideViewport(page.locator('#synara-room-list-toggle'));
+        await page.locator('#synara-room-list-toggle').click();
+        await expect(pane(page)).not.toHaveAttribute('data-collapsed', 'true');
+      }
       for (const id of ['home', 'activity', 'approvals', 'account']) {
         await expectInsideViewport(page.getByTestId(`nav-bar-${id}`));
-      }
-      // Mobile: the list fills the window, alone, with labels in the bar.
-      if (isMobileWidth(viewport.width)) {
-        await expect(page.getByTestId('current-route')).toHaveCount(0);
-        await expect(page.getByTestId('nav-bottom-bar')).toContainText('Approvals');
       }
       await trigger(page).click();
       await expectInsideViewport(switcher(page));

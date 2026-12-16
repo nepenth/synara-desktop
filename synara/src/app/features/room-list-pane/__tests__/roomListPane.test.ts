@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
+  isRoomListHidden,
   roomListFocusTarget,
   roomListShortcut,
   roomListToggleBadge,
@@ -84,4 +85,83 @@ test('every client pane can collapse; the list header hides it, page headers sho
     'utf8'
   );
   assert.ok(shortcuts.includes("case 'toggle-room-list':"));
+});
+
+test('narrow windows auto-hide the room list independently of the saved desktop preference', () => {
+  // Desktop / Tablet: saved preference and Tablet thread auto-hide govern visibility.
+  assert.equal(
+    isRoomListHidden({
+      savedCollapsed: false,
+      autoHidden: false,
+      narrow: false,
+      narrowHidden: true,
+    }),
+    false
+  );
+  assert.equal(
+    isRoomListHidden({
+      savedCollapsed: true,
+      autoHidden: false,
+      narrow: false,
+      narrowHidden: false,
+    }),
+    true
+  );
+  assert.equal(
+    isRoomListHidden({
+      savedCollapsed: false,
+      autoHidden: true,
+      narrow: false,
+      narrowHidden: false,
+    }),
+    true
+  );
+
+  // Narrow (<= 750px): starts hidden, toggles via the ephemeral overlay state without
+  // overwriting savedCollapsed.
+  assert.equal(
+    isRoomListHidden({
+      savedCollapsed: false,
+      autoHidden: false,
+      narrow: true,
+      narrowHidden: true,
+    }),
+    true
+  );
+  assert.equal(
+    isRoomListHidden({
+      savedCollapsed: false,
+      autoHidden: false,
+      narrow: true,
+      narrowHidden: false,
+    }),
+    false
+  );
+  assert.equal(
+    isRoomListHidden({
+      savedCollapsed: true,
+      autoHidden: false,
+      narrow: true,
+      narrowHidden: false,
+    }),
+    false
+  );
+});
+
+test('narrow collapsible windows show the room-list toggle instead of a Mobile back arrow', () => {
+  const page = readFileSync('src/app/components/page/Page.tsx', 'utf8');
+  const roomHeader = readFileSync('src/app/features/room/RoomViewHeader.tsx', 'utf8');
+  const mobileFriendly = readFileSync('src/app/pages/MobileFriendly.tsx', 'utf8');
+
+  assert.match(page, /export const useHasCollapsibleRoomList/);
+  assert.match(page, /const collapsed = collapsibleNav \? roomListCollapsed : undefined;/);
+  assert.match(page, /data-overlay=\{overlay \? 'true' : undefined\}/);
+  assert.match(page, /data-testid="room-list-backdrop"/);
+  assert.match(mobileFriendly, /if \(collapsed !== undefined\)/);
+  assert.match(roomHeader, /const hasCollapsibleRoomList = useHasCollapsibleRoomList\(\);/);
+  assert.match(
+    roomHeader,
+    /const showMobileBack = screenSize === ScreenSize\.Mobile && !hasCollapsibleRoomList;/
+  );
+  assert.match(roomHeader, /\{showMobileBack && \(\s*<BackRouteHandler>/);
 });

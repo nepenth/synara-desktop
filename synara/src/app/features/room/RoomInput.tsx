@@ -222,6 +222,9 @@ import {
 /** The composer opens its GIF picker for /gif itself; Core runs every other command. */
 const GIF_COMMAND = 'gif';
 
+/** How long a command confirmation banner stays visible before auto-dismissing. */
+const COMMAND_NOTICE_AUTO_DISMISS_MS = 5000;
+
 const WIRE_MSGTYPE = {
   text: MsgType.Text,
   emote: MsgType.Emote,
@@ -570,7 +573,25 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
     const { navigateRoom } = useRoomNavigate();
     const openUserProfile = useOpenUserRoomProfile();
     const space = useSpaceOptionally();
-    const [commandNotice, setCommandNotice] = useState<string>();
+    const [commandNotice, setCommandNotice] = useState<{ id: number; message: string }>();
+    const [commandNoticePaused, setCommandNoticePaused] = useState(false);
+    const commandNoticeIdRef = useRef(0);
+    const showCommandNotice = useCallback((message: string) => {
+      commandNoticeIdRef.current += 1;
+      setCommandNoticePaused(false);
+      setCommandNotice({ id: commandNoticeIdRef.current, message });
+    }, []);
+    const clearCommandNotice = useCallback(() => {
+      setCommandNotice(undefined);
+      setCommandNoticePaused(false);
+    }, []);
+    useEffect(() => {
+      if (!commandNotice || commandNoticePaused) return undefined;
+      const timer = window.setTimeout(() => {
+        setCommandNotice((current) => (current?.id === commandNotice.id ? undefined : current));
+      }, COMMAND_NOTICE_AUTO_DISMISS_MS);
+      return () => window.clearTimeout(timer);
+    }, [commandNotice, commandNoticePaused]);
     const [commandConfirmation, setCommandConfirmation] = useState<
       ComposerCommandRun & { title: string; message: string; confirmLabel: string }
     >();
@@ -735,12 +756,13 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
     const mountedDraftKey = useRef<string | undefined>(draftKey);
     useEffect(() => {
       mountedDraftKey.current = draftKey;
+      clearCommandNotice();
       const stashedError = takeComposerSendError(draftKey);
       if (stashedError) setSendError(stashedError);
       return () => {
         mountedDraftKey.current = undefined;
       };
-    }, [draftKey]);
+    }, [clearCommandNotice, draftKey]);
 
     // A safety-net remount brings the draft it held, for this draft only.
     const restoreRef = useRef(restore ? { draftKey, restore } : undefined);
@@ -1168,7 +1190,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
         const outcome = await runComposerCommand(roomId, run.text, confirmed);
         switch (outcome.kind) {
           case 'done':
-            setCommandNotice(outcome.message);
+            showCommandNotice(outcome.message);
             return;
           case 'needs_confirmation':
             setCommandConfirmation({
@@ -1208,7 +1230,15 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
           default:
         }
       },
-      [navigateRoom, openUserProfile, roomId, sendCommandMessage, sendSlashPoll, space]
+      [
+        navigateRoom,
+        openUserProfile,
+        roomId,
+        sendCommandMessage,
+        sendSlashPoll,
+        showCommandNotice,
+        space,
+      ]
     );
 
     /** Queue `run`; a failure puts its text back in the composer with Core's copy. */
@@ -1243,7 +1273,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
         const commandName = filesOnly
           ? undefined
           : (getBeginCommand(editor) ?? typedCommandName(fullText));
-        setCommandNotice(undefined);
+        clearCommandNotice();
 
         if (commandName === GIF_COMMAND) {
           if (!gifPickerAvailable && !gifOnboardingVisible) {
@@ -1400,6 +1430,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
         coreReplyDraft,
         sendTypingStatus,
         clearReplyDraftAfterSend,
+        clearCommandNotice,
         isMarkdown,
         enqueueCommand,
         sendQueue,
@@ -1717,18 +1748,30 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
         )}
         {commandNotice && (
           <Box
-            className={css.ComposerError}
+            className={css.ComposerNotice}
             gap="200"
             alignItems="Center"
             role="status"
+            aria-live="polite"
             data-testid="composer-command-notice"
+            onMouseEnter={() => setCommandNoticePaused(true)}
+            onMouseLeave={() => setCommandNoticePaused(false)}
+            onFocus={() => setCommandNoticePaused(true)}
+            onBlur={(evt: React.FocusEvent<Element>) => {
+              if (!evt.currentTarget.contains(evt.relatedTarget as Node | null)) {
+                setCommandNoticePaused(false);
+              }
+            }}
           >
-            <Icon src={Icons.Check} size="100" />
-            <Box grow="Yes">
-              <Text size="T200">{commandNotice}</Text>
+            <span className={css.ComposerNoticeIcon} aria-hidden="true">
+              <Icon src={Icons.Check} size="50" />
+            </span>
+            <Box grow="Yes" className={css.ComposerNoticeText}>
+              <Text size="T200">{commandNotice.message}</Text>
             </Box>
             <IconButton
-              onClick={() => setCommandNotice(undefined)}
+              className={css.ComposerAction}
+              onClick={clearCommandNotice}
               variant="Surface"
               fill="None"
               size="300"

@@ -12,6 +12,7 @@ import {
   PageHeader,
   PageHero,
   PageHeroSection,
+  useHasCollapsibleRoomList,
 } from '../../../components/page';
 import { RoomTopicViewer } from '../../../components/room-topic-viewer';
 import * as css from './style.css';
@@ -26,12 +27,14 @@ export function FeaturedRooms() {
   const { rooms, spaces } = featuredCommunities ?? {};
   const allRooms = useAtomValue(allRoomsAtom);
   const screenSize = useScreenSizeContext();
+  const hasCollapsibleRoomList = useHasCollapsibleRoomList();
+  const showMobileBack = screenSize === ScreenSize.Mobile && !hasCollapsibleRoomList;
   const { navigateSpace, navigateRoom } = useRoomNavigate();
 
   return (
     <Page>
       <ShowRoomListHeader />
-      {screenSize === ScreenSize.Mobile && (
+      {showMobileBack && (
         <PageHeader>
           <Box shrink="No">
             <BackRouteHandler>
