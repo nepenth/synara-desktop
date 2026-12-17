@@ -112,6 +112,7 @@ test("hashCommit tracks committed iOS inputs and ignores everything else", () =>
     for (const [file, text] of [
       ["synara-ios/project.yml", "name: Synara 2\n"],
       ["Cargo.lock", "# lock 2\n"],
+      [".cargo/config.toml", "[build]\n"],
       ["crates/synara-core/src/lib.rs", "pub fn f() {}\n"],
       ["scripts/generate-synara-core-swift.sh", "#!/bin/sh\n"],
       [".github/workflows/ci.yml", workflow.replace("ci-build.sh", "ci-build.sh --verbose")],
@@ -139,8 +140,14 @@ test("files the iOS app bundles from outside synara-ios are hash inputs", () => 
   }
 });
 
+// Optional directories that git does not materialize when empty (for example,
+// `.cargo` has no checked-in files while no Cargo overrides or audit ignores
+// exist), but stay listed so adding a file under them invalidates the hash.
+const OPTIONAL_INPUT_PATHS = new Set([".cargo"]);
+
 test("every input path exists in this repository", () => {
   for (const input of IOS_TEST_INPUT_PATHS) {
+    if (OPTIONAL_INPUT_PATHS.has(input)) continue;
     assert.ok(existsSync(path.join(root, input)), `${input} is listed but missing`);
   }
 });
