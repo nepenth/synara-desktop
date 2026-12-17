@@ -25,6 +25,7 @@ import {
   cancelIdentityReset,
   continueIdentityReset,
   IDENTITY_RESET_COPY,
+  IDENTITY_RESET_FAILED,
   identityResetApprovalUrl,
   identityResetMayLeaveRecoveryOff,
   NativeIdentityResetState,
@@ -62,17 +63,30 @@ export function IdentityResetDialog({ onClose }: { onClose: () => void }) {
     }
   }, [step, approvalUrl]);
 
-  const run = async (operation: () => Promise<NativeIdentityResetState>) => {
+  const run = async (
+    operation: () => Promise<NativeIdentityResetState>,
+    mayModifyRecovery: boolean
+  ) => {
     setWorking(true);
     setError(undefined);
     try {
       const state = await operation();
-      setApprovalUrl(identityResetApprovalUrl(state));
+      const url = identityResetApprovalUrl(state);
+      if (state.step === 'approval_required' && !url) {
+        await cancelIdentityReset();
+        setApprovalUrl(undefined);
+        setError(IDENTITY_RESET_FAILED);
+        return;
+      }
+      setApprovalUrl(url);
       setStep(nextStep(state));
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : undefined;
       setError(message);
-      if (message === undefined || identityResetMayLeaveRecoveryOff(message)) {
+      if (
+        mayModifyRecovery &&
+        (message === undefined || identityResetMayLeaveRecoveryOff(message))
+      ) {
         setRecoveryMayBeOff(true);
       }
     } finally {
@@ -99,7 +113,7 @@ export function IdentityResetDialog({ onClose }: { onClose: () => void }) {
     const input = event.currentTarget.elements.namedItem('password') as HTMLInputElement | null;
     const password = input?.value ?? '';
     if (!password) return;
-    void run(() => authenticateIdentityReset(password)).finally(() => {
+    void run(() => authenticateIdentityReset(password), true).finally(() => {
       if (input) input.value = '';
     });
   };
@@ -178,7 +192,7 @@ export function IdentityResetDialog({ onClose }: { onClose: () => void }) {
                       variant="Critical"
                       disabled={working}
                       before={working && <Spinner size="200" variant="Critical" fill="Solid" />}
-                      onClick={() => void run(startIdentityReset)}
+                      onClick={() => void run(startIdentityReset, false)}
                     >
                       <Text size="B400">{IDENTITY_RESET_COPY.title}</Text>
                     </Button>
@@ -242,7 +256,7 @@ export function IdentityResetDialog({ onClose }: { onClose: () => void }) {
                       variant="Critical"
                       disabled={working}
                       before={working && <Spinner size="200" variant="Critical" fill="Solid" />}
-                      onClick={() => void run(continueIdentityReset)}
+                      onClick={() => void run(continueIdentityReset, true)}
                     >
                       <Text size="B400">Continue</Text>
                     </Button>

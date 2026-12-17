@@ -481,11 +481,21 @@ final class IdentityResetFlowTests: XCTestCase {
         XCTAssertTrue(flow.isFinished)
         XCTAssertTrue(IdentityResetCopy.cancelled.contains("Your identity, key backup, and recovery key were not changed."))
 
-        let failing = IdentityResetFlow()
-        await failing.start(crypto: crypto)
-        XCTAssertEqual(failing.phase, .warning)
-        XCTAssertEqual(failing.errorMessage, "offline")
-        XCTAssertTrue(failing.recoveryMayBeOff, "a network or generic failure may have occurred after auth committed")
+        let failingStart = IdentityResetFlow()
+        await failingStart.start(crypto: crypto)
+        XCTAssertEqual(failingStart.phase, .warning)
+        XCTAssertEqual(failingStart.errorMessage, "offline")
+        XCTAssertFalse(failingStart.recoveryMayBeOff, "a pre-auth start failure never removed recovery")
+
+        let postAuthCrypto = ScriptedIdentityResetService(
+            start: [.passwordRequired],
+            authentication: [.failed("offline")]
+        )
+        let failingAuth = IdentityResetFlow()
+        await failingAuth.start(crypto: postAuthCrypto)
+        await failingAuth.authenticate(password: "pw", crypto: postAuthCrypto)
+        XCTAssertEqual(failingAuth.errorMessage, "offline")
+        XCTAssertTrue(failingAuth.recoveryMayBeOff, "a network or generic failure during auth may have occurred after commit")
     }
 
     func testRejectedPasswordOrPendingApprovalDoNotClaimRecoveryIsOff() async {

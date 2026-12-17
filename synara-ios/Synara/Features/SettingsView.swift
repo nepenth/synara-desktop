@@ -3069,7 +3069,7 @@ final class IdentityResetFlow: ObservableObject {
 
     func start(crypto: CryptoStatusServicing) async {
         guard phase == .warning, isWorking == false else { return }
-        await run { await crypto.startIdentityReset() }
+        await run(mayModifyRecovery: false) { await crypto.startIdentityReset() }
     }
 
     func authenticate(password: String, crypto: CryptoStatusServicing) async {
@@ -3078,12 +3078,12 @@ final class IdentityResetFlow: ObservableObject {
             errorMessage = String(localized: "Enter your account password.")
             return
         }
-        await run { await crypto.authenticateIdentityReset(password: password) }
+        await run(mayModifyRecovery: true) { await crypto.authenticateIdentityReset(password: password) }
     }
 
     func continueAfterApproval(crypto: CryptoStatusServicing) async {
         guard case .approvalRequired = phase, isWorking == false else { return }
-        await run { await crypto.continueIdentityReset() }
+        await run(mayModifyRecovery: true) { await crypto.continueIdentityReset() }
     }
 
     /// Cancel a pending reset in Core and say what that left behind. With
@@ -3098,7 +3098,7 @@ final class IdentityResetFlow: ObservableObject {
         phase = .cancelled
     }
 
-    private func run(_ step: () async -> IdentityResetResult) async {
+    private func run(mayModifyRecovery: Bool, _ step: () async -> IdentityResetResult) async {
         isWorking = true
         errorMessage = nil
         let result = await step()
@@ -3117,7 +3117,8 @@ final class IdentityResetFlow: ObservableObject {
             errorMessage = IdentityResetCopy.approvalPending
         case .failed(let message):
             errorMessage = message
-            if message != IdentityResetCopy.authUnsupported
+            if mayModifyRecovery
+                && message != IdentityResetCopy.authUnsupported
                 && message != IdentityResetCopy.requiresSession
             {
                 recoveryMayBeOff = true

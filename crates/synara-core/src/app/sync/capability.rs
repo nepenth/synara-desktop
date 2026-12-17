@@ -20,10 +20,10 @@ use matrix_sdk::sliding_sync::{
 use matrix_sdk::Client;
 use tokio::time::timeout;
 
-/// Best-effort probe of whether the configured homeserver supports the
-/// sliding syncs required by `SyncService`. When a supported version is
-/// discovered (stable preferred, unstable fallback), updates the client's
-/// selected sliding sync version without blocking offline `ClientBuilder::build`.
+/// Best-effort read-only probe of whether the configured homeserver supports
+/// the sliding syncs required by `SyncService`. Version selection happens
+/// before `SyncService::builder` (in `require_native_sliding_sync` and
+/// `build_sync_service_with_heartbeat`).
 ///
 /// Returns `None` when the probe itself cannot complete (network/parse/timeout
 /// before a verdict) — the product should then proceed and report sync errors
@@ -35,13 +35,10 @@ pub async fn probe_sliding_sync(client: &Client) -> Option<bool> {
     )
     .await;
     let response = probe.ok()?.ok()?;
-    let supported = SupportedVersions::from_parts(&response.versions, &response.unstable_features);
-    if let Some(version) = discovered_sliding_sync_version(&supported) {
-        client.set_sliding_sync_version(version);
-        Some(true)
-    } else {
-        Some(false)
-    }
+    Some(server_supports_sliding_sync(
+        &response.versions,
+        &response.unstable_features,
+    ))
 }
 
 /// Pure decision on raw `/versions` parts; see [`supports_native_sliding_sync`].

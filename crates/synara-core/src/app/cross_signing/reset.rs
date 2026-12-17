@@ -68,6 +68,9 @@ pub struct NativeIdentityResetState {
     pub approval_url: Option<String>,
 }
 
+type InFlightResetTask =
+    Arc<tokio::sync::Mutex<Option<tokio::task::JoinHandle<Result<(), RecoveryError>>>>>;
+
 enum PendingAuth {
     Password {
         auth_session: Option<String>,
@@ -75,15 +78,18 @@ enum PendingAuth {
     Approval {
         approval_url: String,
         auth_data: AuthData,
+        /// Single in-flight `handle.reset(auth_data)` task so a short UI wait
+        /// never drops the SDK future mid-commit or invokes `reset()` twice
+        /// (which would return `Ok(false) -> Ok(())` without deleting backup).
+        in_flight: InFlightResetTask,
     },
 }
 
 struct PendingReset {
     handle: Arc<IdentityResetHandle>,
     auth: PendingAuth,
-    /// Master signing key published before this reset began, so `complete()`
-    /// can prove a new identity actually committed rather than observing the
-    /// pre-existing complete identity after an SDK `Ok(false)` -> `Ok(())`.
+    /// Master signing key published before this reset began (read fallibly so
+    /// a store error fails closed rather than disabling the change check).
     prior_master_key: Option<String>,
 }
 
@@ -130,7 +136,9 @@ impl IdentityResetFlow {
     }
 
     async fn begin(&self, client: &Client) -> Result<NativeIdentityResetState, &'static str> {
-        let prior_master_key = published_master_key(client).await;
+        // Fail closed if the crypto store cannot be read (e.g. iOS NSE lock),
+        // so we never disable the master-key change guard on an existing key.
+        let prior_master_key = published_master_key(client).await?;
         let handle = match client.encryption().recovery().reset_identity().await {
             Ok(Some(handle)) => handle,
             Ok(None) => return self.complete(client, prior_master_key.as_deref()).await,
@@ -140,6 +148,7 @@ impl IdentityResetFlow {
             CrossSigningResetAuthType::OAuth(info) => PendingAuth::Approval {
                 approval_url: info.approval_url.to_string(),
                 auth_data: info.as_auth_data(),
+                in_flight: Arc::new(tokio::sync::Mutex::new(None)),
             },
             CrossSigningResetAuthType::Uiaa(info) => {
                 match supported_authentication(info.auth_info()) {
@@ -155,7 +164,13 @@ impl IdentityResetFlow {
                         {
                             Ok(Ok(())) => self.complete(client, prior_master_key.as_deref()).await,
                             Ok(Err(error)) => Err(map_reset_error(&error)),
-                            Err(_) => Err(IDENTITY_RESET_FAILED),
+                            Err(_) => {
+                                if identity_changed_since(client, prior_master_key.as_deref()).await
+                                {
+                                    wipe_identity_bound_secrets(client).await;
+                                }
+                                Err(IDENTITY_RESET_FAILED)
+                            }
                         };
                     }
                     Some(SupportedBootstrapAuthentication::Password) => PendingAuth::Password {
@@ -230,6 +245,7 @@ impl IdentityResetFlow {
             Err(_) => {
                 if identity_changed_since(client, prior_master_key.as_deref()).await {
                     self.clear_if_same(&handle);
+                    wipe_identity_bound_secrets(client).await;
                     Err(IDENTITY_RESET_FAILED)
                 } else {
                     Err(IDENTITY_RESET_PASSWORD_REJECTED)
@@ -239,12 +255,13 @@ impl IdentityResetFlow {
     }
 
     /// Continue after the user approved the reset on the account page. Not
-    /// approved yet keeps the reset pending.
+    /// approved yet keeps the reset pending without dropping the in-flight SDK
+    /// reset future mid-commit.
     pub async fn continue_after_approval(
         &self,
         client: &Client,
     ) -> Result<NativeIdentityResetState, &'static str> {
-        let (handle, auth_data, prior_master_key) = {
+        let (handle, auth_data, in_flight, prior_master_key) = {
             let pending = self
                 .pending
                 .lock()
@@ -252,48 +269,81 @@ impl IdentityResetFlow {
             match pending.as_ref() {
                 Some(PendingReset {
                     handle,
-                    auth: PendingAuth::Approval { auth_data, .. },
+                    auth:
+                        PendingAuth::Approval {
+                            auth_data,
+                            in_flight,
+                            ..
+                        },
                     prior_master_key,
                 }) => (
                     Arc::clone(handle),
                     auth_data.clone(),
+                    Arc::clone(in_flight),
                     prior_master_key.clone(),
                 ),
                 _ => return Err(IDENTITY_RESET_NOT_PENDING),
             }
         };
-        match tokio::time::timeout(self.wait, handle.reset(auth_data)).await {
-            Ok(Ok(())) => {
+
+        let mut task_guard = in_flight.lock().await;
+        if task_guard.is_none() {
+            let reset_handle = Arc::clone(&handle);
+            *task_guard = Some(tokio::spawn(
+                async move { reset_handle.reset(auth_data).await },
+            ));
+        }
+        let task = task_guard.as_mut().expect("in-flight reset task");
+        match tokio::time::timeout(self.wait, task).await {
+            Ok(Ok(Ok(()))) => {
+                *task_guard = None;
+                drop(task_guard);
                 self.finish(client, &handle, prior_master_key.as_deref())
                     .await
             }
-            Ok(Err(RecoveryError::Sdk(matrix_sdk::Error::Timeout))) | Err(_) => {
-                // If approval succeeded inside the window and the timeout
-                // interrupted the post-auth tail (signature upload / backup
-                // deletion), drop the consumed handle and fail terminally so a
-                // retry cannot falsely succeed on `Ok(false)` -> `Ok(())`.
-                if identity_changed_since(client, prior_master_key.as_deref()).await {
-                    self.clear_if_same(&handle);
-                    Err(IDENTITY_RESET_FAILED)
-                } else {
-                    Err(IDENTITY_RESET_APPROVAL_PENDING)
-                }
+            Ok(Ok(Err(RecoveryError::Sdk(matrix_sdk::Error::Timeout)))) => {
+                *task_guard = None;
+                drop(task_guard);
+                Err(IDENTITY_RESET_APPROVAL_PENDING)
             }
-            Ok(Err(error)) => Err(map_reset_error(&error)),
+            Ok(Ok(Err(error))) => {
+                *task_guard = None;
+                drop(task_guard);
+                Err(map_reset_error(&error))
+            }
+            Ok(Err(_join_error)) => {
+                *task_guard = None;
+                drop(task_guard);
+                self.clear_if_same(&handle);
+                Err(IDENTITY_RESET_FAILED)
+            }
+            // Still polling 401 (or finishing post-auth commit): keep the
+            // single JoinHandle running so we never drop `handle.reset()` or
+            // invoke it a second time.
+            Err(_elapsed) => Err(IDENTITY_RESET_APPROVAL_PENDING),
         }
     }
 
     /// Drop the pending reset. A Continue that is still polling stops, and
     /// any pending handle is cancelled without altering the published identity.
     pub async fn cancel(&self, client: &Client) {
-        if self.abandon().await {
+        if let Some(prior_master_key) = self.abandon_returning_prior_key().await {
             resync_published_identity(client).await;
+            // If cancel raced right after signing-key upload already committed,
+            // do not leave old identity-bound secrets behind.
+            if identity_changed_since(client, prior_master_key.as_deref()).await {
+                wipe_identity_bound_secrets(client).await;
+            }
         }
     }
 
     /// Drop the pending reset without touching the homeserver (sign-out).
     /// Returns whether one was pending.
     pub async fn abandon(&self) -> bool {
+        self.abandon_returning_prior_key().await.is_some()
+    }
+
+    async fn abandon_returning_prior_key(&self) -> Option<Option<String>> {
         let pending = self
             .pending
             .lock()
@@ -302,9 +352,9 @@ impl IdentityResetFlow {
         match pending {
             Some(pending) => {
                 pending.handle.cancel().await;
-                true
+                Some(pending.prior_master_key)
             }
-            None => false,
+            None => None,
         }
     }
 
@@ -372,6 +422,9 @@ impl IdentityResetFlow {
             }
         };
         if !was_pending {
+            if identity_changed_since(client, prior_master_key).await {
+                wipe_identity_bound_secrets(client).await;
+            }
             return Err(IDENTITY_RESET_CANCELLED);
         }
         self.complete(client, prior_master_key).await
@@ -395,9 +448,7 @@ impl IdentityResetFlow {
         if prior_master_key.is_some() && !identity_changed_since(client, prior_master_key).await {
             return Err(IDENTITY_RESET_FAILED);
         }
-        // Drafts and Live Voice token secrets sealed under the old identity's key must not follow it.
-        crate::app::drafts::on_identity_reset(client).await;
-        crate::app::live_voice_token::on_identity_reset(client).await;
+        wipe_identity_bound_secrets(client).await;
         Ok(NativeIdentityResetState {
             session_generation: self.session_generation,
             step: NativeIdentityResetStep::Complete,
@@ -435,15 +486,20 @@ impl Drop for IdentityResetFlow {
     }
 }
 
-async fn published_master_key(client: &Client) -> Option<String> {
-    let user_id = client.user_id()?;
+/// Drafts and Live Voice token secrets sealed under the old identity's key must not follow it.
+async fn wipe_identity_bound_secrets(client: &Client) {
+    crate::app::drafts::on_identity_reset(client).await;
+    crate::app::live_voice_token::on_identity_reset(client).await;
+}
+
+async fn published_master_key(client: &Client) -> Result<Option<String>, &'static str> {
+    let user_id = client.user_id().ok_or(IDENTITY_RESET_USER_MISSING)?;
     let identity = client
         .encryption()
         .get_user_identity(user_id)
         .await
-        .ok()
-        .flatten()?;
-    identity.master_key().get_first_key().map(|k| k.to_base64())
+        .map_err(|_| IDENTITY_RESET_FAILED)?;
+    Ok(identity.and_then(|id| id.master_key().get_first_key().map(|k| k.to_base64())))
 }
 
 async fn identity_changed_since(client: &Client, prior_master_key: Option<&str>) -> bool {
@@ -452,6 +508,8 @@ async fn identity_changed_since(client: &Client, prior_master_key: Option<&str>)
     };
     published_master_key(client)
         .await
+        .ok()
+        .flatten()
         .is_some_and(|current| current != prior)
 }
 

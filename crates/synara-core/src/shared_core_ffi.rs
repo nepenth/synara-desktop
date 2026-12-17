@@ -403,7 +403,6 @@ const REPORT_USER_NO_SESSION_CODE: &str = "p2-report-user-no-session";
 const REPORT_USER_NO_SESSION_DESCRIPTION: &str = "No active Matrix session is available.";
 const REPORT_USER_FAILED_CODE: &str = "p4-s9-report-user-failed";
 const REPORT_USER_FAILED_DESCRIPTION: &str = "The user report could not be submitted.";
-const REPORT_USER_OWNER_DESCRIPTION: &str = "The user report request is not available.";
 const USER_DIRECTORY_SEARCH_NO_SESSION_CODE: &str = "p2-user-directory-search-no-session";
 const USER_DIRECTORY_SEARCH_NO_SESSION_DESCRIPTION: &str =
     "No user-directory session is available.";

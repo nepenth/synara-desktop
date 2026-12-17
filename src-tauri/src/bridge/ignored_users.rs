@@ -59,18 +59,34 @@ fn map_report_user_core_error(error: MatrixIpcError) -> MatrixAuthCommandError {
         MatrixIpcErrorCategory::Forbidden => MatrixAuthCommandError::new(
             "Forbidden",
             "No native Matrix session is active.",
-            "d0.4-send-requires-session",
+            if diagnostic == "v-profile.report-no-session" {
+                diagnostic
+            } else {
+                "p2-report-user-no-session"
+            },
         ),
         MatrixIpcErrorCategory::SdkInvariant => MatrixAuthCommandError::new(
             "InvalidRequest",
             "The native user report request is invalid.",
             diagnostic,
         ),
-        _ => MatrixAuthCommandError::new(
-            "Unknown",
-            "The native user report could not be submitted.",
-            diagnostic,
-        ),
+        _ => match diagnostic {
+            "v-profile.report-rate-limited" => MatrixAuthCommandError::new(
+                "RateLimited",
+                "Your homeserver is limiting how fast you can submit reports. Try again later.",
+                diagnostic,
+            ),
+            "v-profile.report-not-found" => MatrixAuthCommandError::new(
+                "NotFound",
+                "That user could not be found on your homeserver.",
+                diagnostic,
+            ),
+            _ => MatrixAuthCommandError::new(
+                "Unknown",
+                "The native user report could not be submitted.",
+                diagnostic,
+            ),
+        },
     }
 }
 

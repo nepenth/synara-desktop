@@ -229,11 +229,30 @@ pub(super) fn report_user_failed(code: &str, description: &'static str) -> Repor
 
 pub(super) fn map_report_user_core_error(error: MatrixIpcError) -> ReportUserCommandError {
     match error.diagnostic_id.as_deref() {
-        Some(code) if code == REPORT_USER_NO_SESSION_CODE => {
+        Some(code)
+            if code == REPORT_USER_NO_SESSION_CODE || code == "v-profile.report-no-session" =>
+        {
             report_user_failed(code, REPORT_USER_NO_SESSION_DESCRIPTION)
         }
+        Some(code @ "v-profile.report-rate-limited") => report_user_failed(
+            code,
+            "Your homeserver is limiting how fast you can submit reports. Try again later.",
+        ),
+        Some(code @ "v-profile.report-not-found") => {
+            report_user_failed(code, "That user could not be found on your homeserver.")
+        }
+        Some(code)
+            if matches!(
+                code,
+                "v-profile.report-invalid-user-id"
+                    | "v-profile.report-self"
+                    | "v-profile.report-invalid-reason"
+            ) =>
+        {
+            report_user_failed(code, "The user report request is invalid.")
+        }
         Some(code) if code.starts_with("v-profile.report-") => {
-            report_user_failed(code, REPORT_USER_OWNER_DESCRIPTION)
+            report_user_failed(code, REPORT_USER_FAILED_DESCRIPTION)
         }
         _ => report_user_failed(REPORT_USER_FAILED_CODE, REPORT_USER_FAILED_DESCRIPTION),
     }

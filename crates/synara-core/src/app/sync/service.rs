@@ -488,6 +488,18 @@ pub(crate) async fn build_sync_service_with_heartbeat(
         });
     }
 
+    // Select Stable vs Unstable sliding sync from cached (or quickly fetched)
+    // `/versions` BEFORE `SyncService::builder` snapshots
+    // `client.sliding_sync_version()`. Bounded so offline cold restarts fall
+    // back to the default promptly without blocking.
+    if let Ok(Ok(supported)) =
+        tokio::time::timeout(Duration::from_secs(1), client.supported_versions()).await
+    {
+        if let Some(version) = super::capability::discovered_sliding_sync_version(&supported) {
+            client.set_sliding_sync_version(version);
+        }
+    }
+
     // SDK 0.19 offline mode hides the typed error and probes authenticated
     // /versions every 100 ms after a rejected refresh. Keep the typed error;
     // the native owner recovers only non-terminal failures with bounded delay.

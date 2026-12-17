@@ -930,6 +930,10 @@ pub struct NativeTimelineRegistry {
     next_view_stream_id: u64,
     /// See [`NativeTimelineOwner::with_unclaimed_stream_ttl`].
     unclaimed_stream_ttl: Option<Duration>,
+    /// Last successfully deserialized raw `m.fully_read` marker per room, so
+    /// transient SQLite / NSE lock errors during open or live updates do not
+    /// collapse unread restoration to `LiveBottom`.
+    fully_read_markers: Arc<Mutex<HashMap<String, String>>>,
     utd_index: UtdIndex,
     utd_recovery: UtdRecoveryCoordinator,
 }
@@ -3048,6 +3052,7 @@ impl NativeTimelineRegistry {
             view_update_tasks: HashMap::new(),
             next_view_stream_id: 0,
             unclaimed_stream_ttl: None,
+            fully_read_markers: Arc::new(Mutex::new(HashMap::new())),
             utd_index: UtdIndex::new(session_generation),
             utd_recovery: UtdRecoveryCoordinator::new(session_generation),
         }
@@ -3259,6 +3264,7 @@ impl NativeTimelineRegistry {
                     annotations,
                     timeline,
                     hydrate_sender_profiles,
+                    fully_read_markers: Arc::clone(&self.fully_read_markers),
                 },
                 updates,
             ),
@@ -4041,6 +4047,9 @@ async fn open_view(
     // does not wait for an SDK page that is already in flight: that page
     // only adds older events the view would load anyway.
     let approval_history = approval_history.room(&room_id_string)?.protect();
+    let fully_read_markers = slots
+        .with(|registry| Arc::clone(&registry.fully_read_markers))
+        .await;
     let requested_position = request.position;
     let mut focus_route = None;
     let (timeline, view_position, pagination) = match &requested_position {
@@ -4054,7 +4063,7 @@ async fn open_view(
                 || room.num_unread_mentions() > 0;
             let (live, _) = slots.live(client, &room_id_string).await?;
             let current_live_tail = live_tail_event_id(&live).await;
-            let unread_plan = unread_open_plan(client, &live).await;
+            let unread_plan = unread_open_plan(client, &live, &fully_read_markers).await;
             let unread_frontier = match &unread_plan {
                 LastReadOpenPlan::InLive { event_id }
                 | LastReadOpenPlan::Unavailable { event_id } => Some(event_id.clone()),
@@ -4116,7 +4125,7 @@ async fn open_view(
                 return Err("v-timeline-unread-open-no-unread");
             }
             let (live, _) = slots.live(client, &room_id_string).await?;
-            match unread_open_plan(client, &live).await {
+            match unread_open_plan(client, &live, &fully_read_markers).await {
                 LastReadOpenPlan::InLive { event_id } => {
                     let pagination = live_pagination_state(&live).await;
                     (
@@ -4195,8 +4204,15 @@ async fn open_view(
     enrich_view_rows(timeline.room(), &mut rows).await;
     let mut annotations = KnownAnnotationIds::default();
     annotations.remember_rows(&rows);
-    let read_state =
-        project_live_read_state(&timeline, &view_position, own_user_id.as_deref()).await;
+    let initial_fully_read =
+        read_and_cache_raw_fully_read_marker(&timeline, &fully_read_markers).await;
+    let read_state = project_live_read_state_with_fully_read(
+        &timeline,
+        &view_position,
+        own_user_id.as_deref(),
+        initial_fully_read,
+    )
+    .await;
     let (view, settle_requests) = PublishedView::new(PublishedViewInit {
         session_generation,
         room_id: room_id_string.clone(),
@@ -4415,9 +4431,15 @@ async fn live_event_ids(live: &Timeline) -> Vec<String> {
         .collect()
 }
 
-async fn unread_open_plan(client: &Client, live: &Timeline) -> LastReadOpenPlan {
+async fn unread_open_plan(
+    client: &Client,
+    live: &Timeline,
+    fully_read_markers: &Mutex<HashMap<String, String>>,
+) -> LastReadOpenPlan {
     let live_ids = live_event_ids(live).await;
-    let (raw, anchor) = navigation_read_state(live, client.user_id()).await;
+    let fully_read = read_and_cache_raw_fully_read_marker(live, fully_read_markers).await;
+    let (raw, anchor) =
+        navigation_read_state_with_fully_read(live, client.user_id(), fully_read).await;
     let target = anchor.or(raw);
     plan_unread_open(&live_ids, target.as_deref())
 }
@@ -5106,6 +5128,45 @@ async fn own_unthreaded_and_main_receipt_event_ids(room: &Room, user: &UserId) -
     ids
 }
 
+async fn read_and_cache_raw_fully_read_marker(
+    timeline: &Timeline,
+    cache: &Mutex<HashMap<String, String>>,
+) -> Option<String> {
+    let room_id = timeline.room().room_id().to_string();
+    match timeline
+        .room()
+        .account_data_static::<matrix_sdk::ruma::events::fully_read::FullyReadEventContent>()
+        .await
+    {
+        Ok(Some(raw)) => {
+            if let Ok(event) = raw.deserialize() {
+                let id = event.content.event_id.to_string();
+                if let Ok(mut guard) = cache.lock() {
+                    guard.insert(room_id, id.clone());
+                }
+                Some(id)
+            } else {
+                cache
+                    .lock()
+                    .ok()
+                    .and_then(|guard| guard.get(&room_id).cloned())
+            }
+        }
+        Ok(None) => {
+            if let Ok(mut guard) = cache.lock() {
+                guard.remove(&room_id);
+            }
+            None
+        }
+        // Preserve the last known raw `m.fully_read` marker on transient
+        // SQLite/NSE cross-process lock errors instead of collapsing to None.
+        Err(_) => cache
+            .lock()
+            .ok()
+            .and_then(|guard| guard.get(&room_id).cloned()),
+    }
+}
+
 async fn read_raw_fully_read_marker(
     timeline: &Timeline,
     cached_fallback: Option<&str>,
@@ -5119,24 +5180,10 @@ async fn read_raw_fully_read_marker(
             .deserialize()
             .ok()
             .map(|event| event.content.event_id.to_string())
-            .or_else(|| cached_fallback.map(ToOwned::to_owned))
-            .or_else(|| timeline.fully_read_event_id().map(|id| id.to_string())),
+            .or_else(|| cached_fallback.map(ToOwned::to_owned)),
         Ok(None) => None,
-        // Preserve the last known raw marker (or timeline's in-memory resolved
-        // marker) on transient SQLite/NSE lock errors instead of collapsing the
-        // unread frontier to the live bottom.
-        Err(_) => cached_fallback
-            .map(ToOwned::to_owned)
-            .or_else(|| timeline.fully_read_event_id().map(|id| id.to_string())),
+        Err(_) => cached_fallback.map(ToOwned::to_owned),
     }
-}
-
-async fn navigation_read_state(
-    timeline: &Timeline,
-    own_user_id: Option<&UserId>,
-) -> (Option<String>, Option<String>) {
-    let fully_read = read_raw_fully_read_marker(timeline, None).await;
-    navigation_read_state_with_fully_read(timeline, own_user_id, fully_read).await
 }
 
 async fn navigation_read_state_with_fully_read(
@@ -5288,6 +5335,7 @@ struct ViewUpdateOwnerInput {
     annotations: KnownAnnotationIds,
     timeline: Arc<Timeline>,
     hydrate_sender_profiles: bool,
+    fully_read_markers: Arc<Mutex<HashMap<String, String>>>,
 }
 
 /// Re-project a stream's whole window, for a room-authority change. The
@@ -5330,6 +5378,7 @@ fn spawn_view_update_owner(
         mut annotations,
         timeline,
         hydrate_sender_profiles,
+        fully_read_markers,
     } = input;
     let client = timeline.room().client();
     // Room-scoped and typed: only this room's power-level changes reach the
@@ -5355,7 +5404,8 @@ fn spawn_view_update_owner(
         // the timeline's own fully-read subscriber for cross-device updates
         // and cache the last raw marker so transient store errors never drop it.
         let mut fully_read_updates = timeline.subscribe_fully_read_event_id();
-        let mut cached_fully_read = read_raw_fully_read_marker(&timeline, None).await;
+        let mut cached_fully_read =
+            read_and_cache_raw_fully_read_marker(&timeline, &fully_read_markers).await;
         let live_focus = view.focus() == ViewFocus::Live;
         let mut pagination_updates: std::pin::Pin<
             Box<dyn futures_util::Stream<Item = PaginationStatus> + Send>,
@@ -5451,7 +5501,7 @@ fn spawn_view_update_owner(
                 Some(()) = reply_details.next_done(), if reply_details.is_busy() => {}
                 Some(_) = room_info.next() => {
                     cached_fully_read =
-                        read_raw_fully_read_marker(&timeline, cached_fully_read.as_deref()).await;
+                        read_and_cache_raw_fully_read_marker(&timeline, &fully_read_markers).await;
                     let position = view.position();
                     let read_state = project_live_read_state_with_fully_read(
                         &timeline,
@@ -5535,12 +5585,9 @@ fn spawn_view_update_owner(
                         ..ViewChange::default()
                     });
                 }
-                Some(timeline_fully_read) = fully_read_updates.next() => {
-                    let fallback = timeline_fully_read
-                        .as_deref()
-                        .map(|id| id.as_str())
-                        .or(cached_fully_read.as_deref());
-                    cached_fully_read = read_raw_fully_read_marker(&timeline, fallback).await;
+                Some(_) = fully_read_updates.next() => {
+                    cached_fully_read =
+                        read_and_cache_raw_fully_read_marker(&timeline, &fully_read_markers).await;
                     let position = view.position();
                     let read_state = project_live_read_state_with_fully_read(
                         &timeline,
