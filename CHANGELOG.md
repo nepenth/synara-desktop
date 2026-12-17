@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## [3.17.0] - 2026-12-17
+
+- Matrix Rust SDK 0.21.0 & workspace dependency updates (core, desktop & iOS): upgraded `matrix-sdk` (`0.19.1` → `0.21.0`), `ruma` (`0.18.0`), `rusqlite` (`0.43.0`), `tantivy` (`0.27.0`), `vodozemac` (`0.12.0`), and incorporated unblocked Rust updates (`uniffi 0.33.0`, `base64 0.23.1`, `tokio-tungstenite 0.30.0`, `rustls 0.23.49`, `tokio 1.54.2`, and Tauri plugin updates); removed `.cargo/audit.toml` with zero remaining RustSec vulnerability exceptions; kept `unstable-msc3814` gated under `full-app` to preserve `synara-nse-core` isolation.
+- Identity reset, sync, presence & timeline alignments (core, desktop & iOS): aligned identity-reset state machine and Desktop/iOS copy with SDK `0.21` recovery preservation (fail-closed crypto-store checks on `begin()`, single in-flight approval reset task, scoped `recoveryMayBeOff` warnings, and clean cancellation on rejected approval URLs); adopted `SlidingSyncVersionBuilder::Discover` prior to `SyncService::builder`, `Client::fetch_presence()`, `eligible_local_authority` own-device exclusion, `UtdCause::Malformed` handling, `Timeline::subscribe_fully_read_event_id()` with room-level raw `m.fully_read` caching, zero-reply `ThreadSummary` hiding, `SendHandle::transaction_id()`, `Client::retention_configuration()`, and one-time zero-network local desktop search reindexing (`synara.search_index.reindexed.v021`).
+- New SDK 0.21.0 capabilities (core, desktop & iOS): wired `Client::report_user()` end-to-end across `synara-core`, `SharedCore` UniFFI (`report_user`), and Tauri (`matrix_report_user`); wired `RoomSendQueue::edit_with_attachment()` (`matrix_edit_attachment`); and exposed `NotificationItem::can_send_message` on `NseEventPreview` / `NsePreviewDto` with updated Swift API snapshots.
+
 ## [3.16.1] - 2026-12-16
 
 - Composer command confirmations (desktop): styled command confirmation banners (such as `Invited @username`) with Synara's theme tokens (`ComposerNotice`) instead of the red error style, with an accent check badge, `role="status"`, and a 5-second auto-dismiss that pauses on hover or focus.

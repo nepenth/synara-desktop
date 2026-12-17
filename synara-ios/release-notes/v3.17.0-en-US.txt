@@ -1,0 +1,7 @@
+Synara 3.17.0 upgrades the Matrix Rust SDK to 0.21.0 across Core and iOS, updates identity reset behavior to preserve recovery backups, improves sync discovery and unread marker accuracy, handles malformed encrypted events cleanly, and adds user-reporting and NSE quick-reply eligibility support in SharedCore.
+
+What to test:
+- Sign in or resume an existing encrypted session and confirm rooms sync smoothly, unread markers match read state across rooms, and zero-reply thread badges do not appear.
+- Open Settings › Encryption & Backup › Reset Identity and confirm the warning text explains that recovery backup is preserved unless authentication is interrupted (no need to complete the reset unless testing on a disposable account).
+- Verify incoming encrypted push notifications render previews normally via the Notification Service Extension.
+- Confirm encrypted messages, reactions, and media send and decrypt normally across rooms.

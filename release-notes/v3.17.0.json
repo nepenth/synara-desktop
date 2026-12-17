@@ -1,0 +1,22 @@
+{
+  "version": "3.17.0",
+  "headline": "Safer identity resets, smoother sync, and core updates",
+  "items": [
+    {
+      "text": "Resetting your encryption identity now keeps your recovery backup intact instead of disabling it.",
+      "platforms": ["desktop", "ios"]
+    },
+    {
+      "text": "Rooms stay in sync more reliably across homeservers, with more accurate unread markers and thread reply counts.",
+      "platforms": ["desktop", "ios"]
+    },
+    {
+      "text": "Local message search and core security libraries are upgraded, with automatic one-time reindexing on desktop.",
+      "platforms": ["desktop"]
+    },
+    {
+      "text": "Push notification previews now know when a room allows quick replies and handle malformed encrypted events cleanly.",
+      "platforms": ["ios"]
+    }
+  ]
+}
