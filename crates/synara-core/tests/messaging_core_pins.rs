@@ -23,31 +23,30 @@ use matrix_sdk::ruma::{
 use matrix_sdk::test_utils::mocks::{
     MatrixMockServer, RoomMessagesResponseTemplate, RoomRelationsResponseTemplate,
 };
-use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, BOB};
+use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, User};
 use synara_core::app::timeline::{NativeTimelineOwner, PINNED_EVENTS_SCHEMA_VERSION};
 
 #[tokio::test]
 async fn pin_panel_keeps_remaining_reactions_after_unpin() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!pins-core:example.org");
     let pin_a = event_id!("$pinned-a");
     let pin_b = event_id!("$pinned-b");
     let react_a = event_id!("$react-a");
     let react_b = event_id!("$react-b");
-    let f = EventFactory::new().room(room_id).sender(*BOB);
+    let f = EventFactory::new().room(room_id).sender(User::Bob);
     let own_user_id = client.user_id().unwrap().to_owned();
-    let mut pin_power = BTreeMap::from([(own_user_id.clone(), 100.into())]);
+    let pin_power = BTreeMap::from([(own_user_id.clone(), 100i32)]);
 
     let event_a = f
         .text_msg("pinned one")
-        .sender(*BOB)
+        .sender(User::Bob)
         .event_id(pin_a)
         .into_event();
     let event_b = f
         .text_msg("pinned two")
-        .sender(*BOB)
+        .sender(User::Bob)
         .event_id(pin_b)
         .into_event();
 
@@ -56,14 +55,14 @@ async fn pin_panel_keeps_remaining_reactions_after_unpin() {
             &client,
             JoinedRoomBuilder::new(room_id)
                 .add_state_event(f.create(&own_user_id, RoomVersionId::V11))
-                .add_state_event(f.power_levels(&mut pin_power).state_key(""))
+                .add_state_event(f.power_levels().set_users(pin_power).state_key(""))
                 .add_state_bulk(vec![f
                     .room_pinned_events(vec![pin_a.to_owned(), pin_b.to_owned()])
                     .into()])
-                .add_timeline_event(f.text_msg("pinned one").sender(*BOB).event_id(pin_a))
-                .add_timeline_event(f.reaction(pin_a, "👍").sender(*BOB).event_id(react_a))
-                .add_timeline_event(f.text_msg("pinned two").sender(*BOB).event_id(pin_b))
-                .add_timeline_event(f.reaction(pin_b, "🔥").sender(*BOB).event_id(react_b)),
+                .add_timeline_event(f.text_msg("pinned one").sender(User::Bob).event_id(pin_a))
+                .add_timeline_event(f.reaction(pin_a, "👍").sender(User::Bob).event_id(react_a))
+                .add_timeline_event(f.text_msg("pinned two").sender(User::Bob).event_id(pin_b))
+                .add_timeline_event(f.reaction(pin_b, "🔥").sender(User::Bob).event_id(react_b)),
         )
         .await;
     server.mock_room_state_encryption().plain().mount().await;
@@ -93,7 +92,7 @@ async fn pin_panel_keeps_remaining_reactions_after_unpin() {
         ))
         .ok(RoomRelationsResponseTemplate::default().events(vec![f
             .reaction(pin_a, "👍")
-            .sender(*BOB)
+            .sender(User::Bob)
             .event_id(react_a)
             .into_raw_timeline()]))
         .mount()
@@ -107,7 +106,7 @@ async fn pin_panel_keeps_remaining_reactions_after_unpin() {
         ))
         .ok(RoomRelationsResponseTemplate::default().events(vec![f
             .reaction(pin_b, "🔥")
-            .sender(*BOB)
+            .sender(User::Bob)
             .event_id(react_b)
             .into_raw_timeline()]))
         .mount()
@@ -175,7 +174,6 @@ async fn pin_panel_keeps_remaining_reactions_after_unpin() {
 async fn mixed_thread_and_unthreaded_receipts_follow_main_unread() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!receipts-mixed:example.org");
     let own_user_id = client.user_id().unwrap().to_owned();
     let thread_root = event_id!("$thread-root");
@@ -188,14 +186,18 @@ async fn mixed_thread_and_unthreaded_receipts_follow_main_unread() {
             &client,
             JoinedRoomBuilder::new(room_id)
                 .add_state_event(f.create(&own_user_id, RoomVersionId::V11))
-                .add_timeline_event(f.text_msg("root").sender(*BOB).event_id(thread_root))
+                .add_timeline_event(f.text_msg("root").sender(User::Bob).event_id(thread_root))
                 .add_timeline_event(
                     f.text_msg("in thread")
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .event_id(thread_reply)
                         .in_thread(thread_root, thread_root),
                 )
-                .add_timeline_event(f.text_msg("later main").sender(*BOB).event_id(main_later)),
+                .add_timeline_event(
+                    f.text_msg("later main")
+                        .sender(User::Bob)
+                        .event_id(main_later),
+                ),
         )
         .await;
 
@@ -249,7 +251,6 @@ async fn product_event_cache_backfills_an_empty_last_message_preview() {
         .on_builder(synara_core::app::client_builder::apply_event_cache_policy)
         .build()
         .await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!idle-preview:example.org");
     let own_user_id = client.user_id().unwrap().to_owned();
     let hidden = event_id!("$behind-gap");
@@ -260,7 +261,7 @@ async fn product_event_cache_backfills_an_empty_last_message_preview() {
         .match_from("idle-prev")
         .ok(RoomMessagesResponseTemplate::default().events(vec![f
             .text_msg("hello from history")
-            .sender(*BOB)
+            .sender(User::Bob)
             .event_id(hidden)]))
         .mount()
         .await;
@@ -276,7 +277,7 @@ async fn product_event_cache_backfills_an_empty_last_message_preview() {
         .await;
 
     let room = client.get_room(room_id).expect("idle room");
-    let latest_events = client.latest_events().await;
+    let latest_events = client.latest_events().await.expect("latest events");
     latest_events
         .listen_to_room(room_id)
         .await
@@ -312,12 +313,6 @@ fn pin_and_pagination_source_uses_sdk_owners() {
         "/src/app/client_builder/open.rs"
     ));
     assert!(open.contains("with_enable_automatic_back_pagination(true)"));
-
-    let live = include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/src/app/timeline/live.rs"
-    ));
-    assert!(live.contains("client.event_cache().subscribe()"));
 
     let history = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),

@@ -22,17 +22,16 @@ export const IDENTITY_RESET_COPY = {
     'People you talk to will see that your identity changed.',
     'You will need to verify your other devices and contacts again.',
     'Messages that only your old keys can read may be lost, unless another device still has them.',
-    'Starting the reset removes your key backup and recovery key right away, even if you cancel before it finishes.',
+    'Confirming the reset removes your key backup and recovery key. Cancelling before you confirm leaves them unchanged.',
   ],
   password: 'Enter your account password to confirm the reset.',
   approval:
     'Your homeserver asks you to approve the reset on your account page. Approve it in your browser, then select Continue.',
   openAccountPage: 'Open account page',
   recovery: 'Your identity was reset. Set up recovery now to get a new recovery key.',
-  cancelled:
-    'Reset cancelled. Your key backup and recovery key were removed when it started. Set up recovery in Settings once this device is verified, or reset your identity to finish.',
+  cancelled: 'Reset cancelled. Your identity, key backup, and recovery key were not changed.',
   recoveryMayBeOff:
-    'Your key backup and recovery key may already be removed. Set up recovery in Settings once this device is verified, or reset your identity to finish.',
+    'If authentication already went through, your key backup and recovery key may have been removed. Check Recovery in Settings once this device is verified, or reset your identity to finish.',
 } as const;
 
 export const VERIFY_DEVICE_PROMPT_COPY = {
@@ -55,15 +54,18 @@ const PASSWORD_REJECTED =
 const APPROVAL_PENDING =
   'Synara has not seen your approval yet. Approve the reset in your browser, then select Continue.';
 
+const AUTH_UNSUPPORTED =
+  'This homeserver asks for a sign-in step Synara cannot complete for an identity reset.';
+const REQUIRES_SESSION =
+  'Synara is not signed in to your Matrix account. Sign in again, then try again.';
+
 const IDENTITY_RESET_ERRORS: Record<string, string> = {
   'v-crypto.2-identity-reset-password-rejected': PASSWORD_REJECTED,
   'v-crypto.2-identity-reset-approval-pending': APPROVAL_PENDING,
   'v-crypto.2-identity-reset-network':
     'Synara could not reach your homeserver. Check your connection and try again.',
-  'v-crypto.2-identity-reset-auth-unsupported':
-    'This homeserver asks for a sign-in step Synara cannot complete for an identity reset.',
-  'v-crypto.2-identity-reset-requires-session':
-    'Synara is not signed in to your Matrix account. Sign in again, then try again.',
+  'v-crypto.2-identity-reset-auth-unsupported': AUTH_UNSUPPORTED,
+  'v-crypto.2-identity-reset-requires-session': REQUIRES_SESSION,
 };
 
 /** User copy for a failed reset step; never the native message. */
@@ -74,11 +76,16 @@ export const identityResetErrorMessage = (error: unknown): string => {
 
 /**
  * Whether a failed step may have left the account without key backup and
- * recovery: the SDK removes both before it asks for authentication. A wrong
- * password or a missing approval keeps the reset pending instead.
+ * recovery. Since matrix-sdk 0.21, backup and recovery are only deleted after
+ * authentication succeeds (or immediately when no authentication is required),
+ * so pre-auth rejections, unsupported auth, and missing sessions leave them
+ * intact; network or generic failures may have happened after auth committed.
  */
 export const identityResetMayLeaveRecoveryOff = (message: string): boolean =>
-  message !== PASSWORD_REJECTED && message !== APPROVAL_PENDING;
+  message !== PASSWORD_REJECTED &&
+  message !== APPROVAL_PENDING &&
+  message !== AUTH_UNSUPPORTED &&
+  message !== REQUIRES_SESSION;
 
 const invokeIdentityReset = async <T>(
   command: string,

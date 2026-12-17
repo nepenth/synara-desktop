@@ -220,10 +220,6 @@ fn synchronized_room_reopens_from_sqlite_after_cold_restart_with_server_offline(
             .await
             .expect("restore first session");
         first_client
-            .event_cache()
-            .subscribe()
-            .expect("subscribe authoritative event cache");
-        first_client
             .sync_once(SyncSettings::default())
             .await
             .expect("process known event through real sync");
@@ -232,7 +228,12 @@ fn synchronized_room_reopens_from_sqlite_after_cold_restart_with_server_offline(
             loop {
                 let room = first_client.get_room(&proof_room_id);
                 if let Some(room) = room {
-                    let (cache, _handles) = room.event_cache().await.expect("proof room cache");
+                    let (cache, _handles) = first_client
+                        .event_cache()
+                        .expect("event cache")
+                        .room(room.room_id())
+                        .await
+                        .expect("proof room cache");
                     let events = cache.events().await.expect("read proof room cache");
                     if events.iter().any(|event| {
                         event
@@ -278,10 +279,6 @@ fn synchronized_room_reopens_from_sqlite_after_cold_restart_with_server_offline(
         restore_session_onto_client(&restored_client, &identity, &session)
             .await
             .expect("restore fresh session while server is offline");
-        restored_client
-            .event_cache()
-            .subscribe()
-            .expect("restore production event-cache subscription owner");
         let owner = NativeTimelineOwner::new(&restored_client, Arc::new(|_| {}), 2);
         let opened = tokio::time::timeout(
             Duration::from_secs(2),

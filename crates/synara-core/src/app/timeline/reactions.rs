@@ -464,7 +464,11 @@ pub async fn recover_annotation_ids_in_memory(
     if targets.is_empty() {
         return recovered;
     }
-    let Ok((cache, _handles)) = room.event_cache().await else {
+    let client = room.client();
+    let Some(event_cache) = client.event_cache() else {
+        return recovered;
+    };
+    let Ok((cache, _handles)) = event_cache.room(room.room_id()).await else {
         return recovered;
     };
     let mut visited = 0usize;
@@ -495,7 +499,11 @@ pub async fn recover_annotation_ids_from_room_cache(
     target: &EventId,
 ) -> AnnotationIdMap {
     let mut recovered = AnnotationIdMap::new();
-    let Ok((cache, _handles)) = room.event_cache().await else {
+    let client = room.client();
+    let Some(event_cache) = client.event_cache() else {
+        return recovered;
+    };
+    let Ok((cache, _handles)) = event_cache.room(room.room_id()).await else {
         return recovered;
     };
     let Ok(related) = cache

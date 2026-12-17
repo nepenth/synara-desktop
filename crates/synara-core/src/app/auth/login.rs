@@ -262,7 +262,8 @@ pub async fn require_native_sliding_sync(client: &Client) -> Result<(), AuthErro
         .supported_versions()
         .await
         .map_err(|error| map_login_sdk_error(error.into()))?;
-    if crate::app::sync::supports_native_sliding_sync(&supported) {
+    if let Some(version) = crate::app::sync::discovered_sliding_sync_version(&supported) {
+        client.set_sliding_sync_version(version);
         Ok(())
     } else {
         Err(AuthError::UnsupportedCapability {

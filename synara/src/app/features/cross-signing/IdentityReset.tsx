@@ -25,6 +25,7 @@ import {
   cancelIdentityReset,
   continueIdentityReset,
   IDENTITY_RESET_COPY,
+  IDENTITY_RESET_FAILED,
   identityResetApprovalUrl,
   identityResetMayLeaveRecoveryOff,
   NativeIdentityResetState,
@@ -42,8 +43,8 @@ const nextStep = (state: NativeIdentityResetState): ResetStep => {
 /**
  * "Reset Identity": the honest warning, then the password or browser
  * approval the homeserver asks for, then recovery setup for a new key.
- * Cancelling or failing after Start points back to recovery setup: the SDK
- * has already removed key backup and recovery by then.
+ * Cancelling before authentication succeeds leaves the existing identity,
+ * key backup, and recovery intact (matrix-sdk 0.21+).
  */
 export function IdentityResetDialog({ onClose }: { onClose: () => void }) {
   const [step, setStep] = useState<ResetStep>('warning');
@@ -62,17 +63,30 @@ export function IdentityResetDialog({ onClose }: { onClose: () => void }) {
     }
   }, [step, approvalUrl]);
 
-  const run = async (operation: () => Promise<NativeIdentityResetState>) => {
+  const run = async (
+    operation: () => Promise<NativeIdentityResetState>,
+    mayModifyRecovery: boolean
+  ) => {
     setWorking(true);
     setError(undefined);
     try {
       const state = await operation();
-      setApprovalUrl(identityResetApprovalUrl(state));
+      const url = identityResetApprovalUrl(state);
+      if (state.step === 'approval_required' && !url) {
+        await cancelIdentityReset();
+        setApprovalUrl(undefined);
+        setError(IDENTITY_RESET_FAILED);
+        return;
+      }
+      setApprovalUrl(url);
       setStep(nextStep(state));
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : undefined;
       setError(message);
-      if (message === undefined || identityResetMayLeaveRecoveryOff(message)) {
+      if (
+        mayModifyRecovery &&
+        (message === undefined || identityResetMayLeaveRecoveryOff(message))
+      ) {
         setRecoveryMayBeOff(true);
       }
     } finally {
@@ -99,7 +113,7 @@ export function IdentityResetDialog({ onClose }: { onClose: () => void }) {
     const input = event.currentTarget.elements.namedItem('password') as HTMLInputElement | null;
     const password = input?.value ?? '';
     if (!password) return;
-    void run(() => authenticateIdentityReset(password)).finally(() => {
+    void run(() => authenticateIdentityReset(password), true).finally(() => {
       if (input) input.value = '';
     });
   };
@@ -117,9 +131,8 @@ export function IdentityResetDialog({ onClose }: { onClose: () => void }) {
         <FocusTrap
           focusTrapOptions={{
             initialFocus: false,
-            // Escape and clicking outside behave like the close X: cancel (which
-            // points back to recovery setup once the reset has started), never
-            // while a step is running.
+            // Escape and clicking outside behave like the close X: cancel any
+            // pending reset cleanly, never while a step is running.
             onDeactivate: close,
             clickOutsideDeactivates: () => !working,
             escapeDeactivates: (evt) => (working ? false : stopPropagation(evt)),
@@ -179,7 +192,7 @@ export function IdentityResetDialog({ onClose }: { onClose: () => void }) {
                       variant="Critical"
                       disabled={working}
                       before={working && <Spinner size="200" variant="Critical" fill="Solid" />}
-                      onClick={() => void run(startIdentityReset)}
+                      onClick={() => void run(startIdentityReset, false)}
                     >
                       <Text size="B400">{IDENTITY_RESET_COPY.title}</Text>
                     </Button>
@@ -243,7 +256,7 @@ export function IdentityResetDialog({ onClose }: { onClose: () => void }) {
                       variant="Critical"
                       disabled={working}
                       before={working && <Spinner size="200" variant="Critical" fill="Solid" />}
-                      onClick={() => void run(continueIdentityReset)}
+                      onClick={() => void run(continueIdentityReset, true)}
                     >
                       <Text size="B400">Continue</Text>
                     </Button>

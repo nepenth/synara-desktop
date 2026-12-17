@@ -25,6 +25,7 @@ default = ["full-uniffi"]
 full-app = [
   "matrix-sdk/markdown",
   "matrix-sdk/qrcode",
+  "matrix-sdk/unstable-msc3814",
   "matrix-sdk/unstable-msc4426",
   "matrix-sdk/experimental-widgets",
   "dep:reqwest",

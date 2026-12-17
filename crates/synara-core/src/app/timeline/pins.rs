@@ -62,13 +62,11 @@ pub async fn snapshot_pinned_events(
     room: &Room,
     media: &mut TimelineMediaRegistry,
 ) -> Result<PinnedEventsSnapshot, &'static str> {
-    room.client()
+    let client = room.client();
+    let event_cache = client
         .event_cache()
-        .subscribe()
-        .map_err(|_| "v-timeline-pinned-cache-unavailable")?;
-    let (cache, _handles) = room
-        .client()
-        .event_cache()
+        .ok_or("v-timeline-pinned-cache-unavailable")?;
+    let (cache, _handles) = event_cache
         .pinned_events(room.room_id())
         .await
         .map_err(|_| "v-timeline-pinned-cache-unavailable")?;

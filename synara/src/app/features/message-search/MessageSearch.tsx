@@ -107,7 +107,7 @@ export function MessageSearch({
 
     return {
       term: requestedTerm,
-      order: nativeSession ? 'rank' : (searchPathSearchParams.order ?? 'recent'),
+      order: nativeSession ? 'recent' : (searchPathSearchParams.order ?? 'recent'),
       rooms: searchParamRooms ?? defaultRooms,
       senders: searchParamsSenders ?? senders,
     };
@@ -348,7 +348,7 @@ export function MessageSearch({
           onGlobalChange={handleGlobalChange}
           order={msgSearchParams.order}
           onOrderChange={handleOrderChange}
-          relevanceOnly={nativeSession}
+          recentOnly={nativeSession}
           type={searchPathSearchParams.type}
           onTypeChange={handleTypeChange}
           senders={searchParamsSenders}

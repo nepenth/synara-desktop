@@ -42,11 +42,11 @@ async fn walks_history_page_by_page_until_the_range_start() {
         .ok(RoomMessagesResponseTemplate::default()
             .events(vec![
                 f.text_msg("docs moved to https://docs.example/guide.")
-                    .event_id(&id("$older:localhost"))
+                    .event_id(id("$older:localhost"))
                     .server_ts(from_ts + 1_000)
                     .into_raw_timeline(),
                 f.text_msg("https://before.example")
-                    .event_id(&id("$before:localhost"))
+                    .event_id(id("$before:localhost"))
                     .server_ts(from_ts - 1_000)
                     .into_raw_timeline(),
             ])
@@ -59,11 +59,11 @@ async fn walks_history_page_by_page_until_the_range_start() {
         .ok(RoomMessagesResponseTemplate::default()
             .events(vec![
                 f.text_msg("build is at https://ci.example/run/42 now")
-                    .event_id(&id("$newest:localhost"))
+                    .event_id(id("$newest:localhost"))
                     .server_ts(from_ts + 5_000)
                     .into_raw_timeline(),
                 f.text_msg("no link here")
-                    .event_id(&id("$plain:localhost"))
+                    .event_id(id("$plain:localhost"))
                     .server_ts(from_ts + 4_000)
                     .into_raw_timeline(),
             ])
@@ -120,7 +120,7 @@ async fn hands_back_a_token_when_history_goes_on_and_resumes_from_it() {
         .match_from("resume")
         .ok(RoomMessagesResponseTemplate::default().events(vec![f
             .text_msg("https://resumed.example")
-            .event_id(&EventId::parse("$resumed:localhost").expect("event id"))
+            .event_id(EventId::parse("$resumed:localhost").expect("event id"))
             .server_ts(ts)
             .into_raw_timeline()]))
         .mount()
@@ -198,11 +198,11 @@ async fn an_image_row_gets_an_opaque_handle_the_owner_resolves() {
                 "board.png".to_owned(),
                 mxc_uri!("mxc://localhost/board").to_owned(),
             )
-            .event_id(&EventId::parse("$image:localhost").expect("event id"))
+            .event_id(EventId::parse("$image:localhost").expect("event id"))
             .server_ts(1_700_000_000_000_u64)
             .into_raw_timeline(),
             f.text_msg("https://docs.example/a")
-                .event_id(&EventId::parse("$link:localhost").expect("event id"))
+                .event_id(EventId::parse("$link:localhost").expect("event id"))
                 .server_ts(1_699_999_000_000_u64)
                 .into_raw_timeline(),
         ]))

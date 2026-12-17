@@ -3031,9 +3031,9 @@ extension SynaraCryptoCrossSigningStatus {
 /// Reset Identity, in desktop's order: the warning, then the password or the
 /// browser approval the homeserver asks for, then recovery setup.
 ///
-/// Leaving the password or approval step cancels the reset in Core; the SDK
-/// has already deleted key backup and disabled recovery by then, so the
-/// cancelled state and terminal failures point back to recovery setup.
+/// Since matrix-sdk 0.21, backup and recovery are only deleted once
+/// authentication succeeds (or immediately when no authentication is required),
+/// so cancelling before confirming leaves identity, backup, and recovery intact.
 @MainActor
 final class IdentityResetFlow: ObservableObject {
     enum Phase: Equatable {
@@ -3048,8 +3048,8 @@ final class IdentityResetFlow: ObservableObject {
     @Published private(set) var phase: Phase = .warning
     @Published private(set) var isWorking = false
     @Published private(set) var errorMessage: String?
-    /// A step failed after Start in a way that may have left the account
-    /// without key backup and recovery.
+    /// A step failed after authentication may have committed in a way that
+    /// could leave the account without key backup and recovery.
     @Published private(set) var recoveryMayBeOff = false
 
     /// A reset is waiting on the password or the approval.
@@ -3069,7 +3069,7 @@ final class IdentityResetFlow: ObservableObject {
 
     func start(crypto: CryptoStatusServicing) async {
         guard phase == .warning, isWorking == false else { return }
-        await run { await crypto.startIdentityReset() }
+        await run(mayModifyRecovery: false) { await crypto.startIdentityReset() }
     }
 
     func authenticate(password: String, crypto: CryptoStatusServicing) async {
@@ -3078,12 +3078,12 @@ final class IdentityResetFlow: ObservableObject {
             errorMessage = String(localized: "Enter your account password.")
             return
         }
-        await run { await crypto.authenticateIdentityReset(password: password) }
+        await run(mayModifyRecovery: true) { await crypto.authenticateIdentityReset(password: password) }
     }
 
     func continueAfterApproval(crypto: CryptoStatusServicing) async {
         guard case .approvalRequired = phase, isWorking == false else { return }
-        await run { await crypto.continueIdentityReset() }
+        await run(mayModifyRecovery: true) { await crypto.continueIdentityReset() }
     }
 
     /// Cancel a pending reset in Core and say what that left behind. With
@@ -3098,7 +3098,7 @@ final class IdentityResetFlow: ObservableObject {
         phase = .cancelled
     }
 
-    private func run(_ step: () async -> IdentityResetResult) async {
+    private func run(mayModifyRecovery: Bool, _ step: () async -> IdentityResetResult) async {
         isWorking = true
         errorMessage = nil
         let result = await step()
@@ -3117,7 +3117,12 @@ final class IdentityResetFlow: ObservableObject {
             errorMessage = IdentityResetCopy.approvalPending
         case .failed(let message):
             errorMessage = message
-            recoveryMayBeOff = true
+            if mayModifyRecovery
+                && message != IdentityResetCopy.authUnsupported
+                && message != IdentityResetCopy.requiresSession
+            {
+                recoveryMayBeOff = true
+            }
         }
     }
 }

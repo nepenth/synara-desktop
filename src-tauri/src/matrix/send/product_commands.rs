@@ -346,6 +346,170 @@ pub async fn matrix_send_attachment(
     })
 }
 
+/// Replace the attachment of an own message (or attach media to a text message)
+/// through the SDK `RoomSendQueue::edit_with_attachment` path.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn matrix_edit_attachment(
+    state: State<'_, MatrixAuthState>,
+    room_id: String,
+    event_id: String,
+    filename: String,
+    mime_type: String,
+    staged_id: String,
+    caption: Option<String>,
+    formatted_caption: Option<String>,
+    transaction_id: Option<String>,
+    mention_user_ids: Option<Vec<String>>,
+    mention_room: Option<bool>,
+    is_voice: Option<bool>,
+    voice_duration_ms: Option<u64>,
+    voice_waveform: Option<Vec<f32>>,
+) -> Result<MatrixSendAttachmentResult, MatrixAuthCommandError> {
+    let room_id = parse_send_room_id(&room_id)?;
+    let edited_event_id =
+        synara_core::app::send::parse_edit_event_id(&event_id).map_err(map_attachment_error)?;
+    let transaction_id = parse_transaction_id(transaction_id)?;
+    crate::matrix::send::attachment_caption(caption.clone(), formatted_caption.clone())
+        .map_err(map_attachment_error)?;
+    synara_core::app::send::validated_mentions(
+        mention_user_ids.clone(),
+        mention_room.unwrap_or(false),
+    )
+    .map_err(map_attachment_error)?;
+    let filename = validate_attachment_filename(&filename)?;
+    let mime_type = validate_attachment_mime(&mime_type)?;
+    let bytes = take_staged_attachment(&staged_id)?;
+    if bytes.is_empty() {
+        return Err(map_attachment_error("v-send.1-attachment-empty"));
+    }
+    if bytes.len() > MAX_ATTACHMENT_IPC_BYTES {
+        return Err(map_attachment_error("v-send.1-attachment-too-large"));
+    }
+    let size_bytes = bytes.len() as u64;
+    let kind = attachment_kind_for_mime(&mime_type);
+    let media_handle_id = format!("native-staged:{filename}");
+    let enqueue = AttachmentEnqueue {
+        room_id: room_id.to_string(),
+        kind,
+        media_handle_id,
+        file_name: Some(filename.clone()),
+        caption: caption.clone(),
+        mime_type: Some(mime_type.to_string()),
+        size_bytes: Some(size_bytes),
+    };
+
+    let (room, session_generation) = {
+        let mut session = state.session.lock().await;
+        let active = require_send_session_mut(session.as_mut())?;
+        let room = active.client.get_room(&room_id).ok_or_else(|| {
+            MatrixAuthCommandError::new(
+                "NotFound",
+                "The native Matrix room is not available.",
+                "v-send.1-attachment-room-not-found",
+            )
+        })?;
+        if active.attachments.active_count() >= synara_core::app::send::MAX_ACTIVE_ATTACHMENTS {
+            return Err(map_attachment_error("p7.4-active-attachment-cap"));
+        }
+        (room, active.attachments.session_generation())
+    };
+
+    let config = match synara_core::app::send::attachment_config(
+        caption,
+        formatted_caption,
+        None,
+        None,
+        transaction_id,
+        mention_user_ids,
+        mention_room.unwrap_or(false),
+    ) {
+        Ok(config) => {
+            let voice =
+                is_voice
+                    .unwrap_or(false)
+                    .then_some(synara_core::app::send::VoiceAttachmentInfo {
+                        duration_ms: voice_duration_ms,
+                        waveform: voice_waveform,
+                    });
+            synara_core::app::send::with_voice_info(config, size_bytes, voice)
+        }
+        Err(diagnostic) => {
+            return Err(map_attachment_error(diagnostic));
+        }
+    };
+
+    let mut queued = match synara_core::app::send::enqueue_edit_attachment_via_room_queue(
+        &room,
+        &edited_event_id,
+        &filename,
+        mime_type.clone(),
+        bytes,
+        config,
+    )
+    .await
+    {
+        Ok(session) => session,
+        Err(error) => {
+            return Err(map_attachment_error(error.diagnostic_id));
+        }
+    };
+    let local_txn_id = queued.transaction_id.clone();
+    {
+        let mut session = state.session.lock().await;
+        if let Some(active) = session.as_mut() {
+            if active.attachments.session_generation() == session_generation {
+                let _ = active
+                    .attachments
+                    .enqueue_with_txn(enqueue, local_txn_id.clone());
+            }
+        }
+    }
+
+    let send_result = synara_core::app::send::wait_for_queued_send(&mut queued).await;
+
+    let mut session = state.session.lock().await;
+    if let Some(active) = session.as_mut() {
+        if active.attachments.session_generation() == session_generation {
+            match &send_result {
+                Ok(_) => {
+                    let _ = active.attachments.mark_sent(&local_txn_id);
+                }
+                Err(error) if error.wedged => {
+                    let _ = active
+                        .attachments
+                        .mark_wedged(&local_txn_id, error.diagnostic_id);
+                }
+                Err(error) if error.cancelled => {
+                    let _ = active.attachments.cancel(&local_txn_id);
+                }
+                Err(error) if error.still_queued => {}
+                Err(error) => {
+                    let _ = active
+                        .attachments
+                        .mark_failed(&local_txn_id, error.diagnostic_id);
+                }
+            }
+        }
+    }
+    drop(session);
+
+    let outcome = synara_core::app::send::queued_send_outcome(send_result).map_err(|error| {
+        let mapped = map_attachment_error(error.diagnostic_id);
+        if error.wedged {
+            mapped.with_transaction_id(local_txn_id.clone())
+        } else {
+            mapped
+        }
+    })?;
+    Ok(MatrixSendAttachmentResult {
+        room_id: room_id.to_string(),
+        event_id: outcome.event_id(),
+        local_txn_id,
+        status: outcome.send_status(),
+    })
+}
+
 /// V-SEND.3 sole poll-start owner (composer board + `/poll` command).
 #[tauri::command]
 pub async fn matrix_send_poll(

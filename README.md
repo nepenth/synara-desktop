@@ -42,7 +42,7 @@ Windows Credential Manager. Details are in
 
 | In this release                                                                                                                                   | Not in this release              |
 | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| End-to-end encrypted messaging, rooms, spaces, threads, reactions, read receipts, and presence on the shared Rust core (`matrix-rust-sdk` 0.19.1) | Voice and video calls            |
+| End-to-end encrypted messaging, rooms, spaces, threads, reactions, read receipts, and presence on the shared Rust core (`matrix-rust-sdk` 0.21.0) | Voice and video calls            |
 | Device verification, secret storage and recovery, and identity reset through the Rust core                                                        | Android and a standalone web app |
 | Klipy GIF search with `/gif`, inline GIF links, and X post previews with video, on desktop and iOS                                                | An ARM Linux package             |
 | Desktop: password change                                                                                                                          |                                  |

@@ -2,7 +2,7 @@
 //! diffs. Only its homeserver HTTP transport is deterministic test data.
 
 use matrix_sdk::test_utils::mocks::{MatrixMockServer, RoomMessagesResponseTemplate};
-use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, LeftRoomBuilder, BOB};
+use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, LeftRoomBuilder, User};
 use ruma::{event_id, room_id, RoomVersionId};
 use std::{sync::Arc, time::Duration};
 use synara_core::app::timeline::{
@@ -51,7 +51,6 @@ async fn wait_for_list(
 async fn discovers_unopened_rooms_and_tracks_own_reactions_and_redactions() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let own_user = client.user_id().unwrap().to_owned();
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -73,17 +72,17 @@ async fn discovers_unopened_rooms_and_tracks_own_reactions_and_redactions() {
                     .add_state_event(f.create(&own_user, RoomVersionId::V11))
                     .add_timeline_event(
                         f.text_msg("earlier conversation")
-                            .sender(*BOB)
+                            .sender(User::Bob)
                             .event_id(older)
                             .server_ts(now - 360_000),
                     )
                     .add_timeline_event(
                         f.text_msg(PROMPT)
-                            .sender(*BOB)
+                            .sender(User::Bob)
                             .event_id(prompt)
                             .server_ts(now),
                     )
-                    .add_timeline_event(f.reaction(prompt, "✅").sender(*BOB).server_ts(now)),
+                    .add_timeline_event(f.reaction(prompt, "✅").sender(User::Bob).server_ts(now)),
             )
             .await;
     }
@@ -163,7 +162,6 @@ async fn discovers_unopened_rooms_and_tracks_own_reactions_and_redactions() {
 async fn discovers_cached_approvals_beyond_the_sdk_initial_twenty_item_window() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!approval-long:example.org");
     let f = EventFactory::new().room(room_id);
     let now = std::time::SystemTime::now()
@@ -174,19 +172,19 @@ async fn discovers_cached_approvals_beyond_the_sdk_initial_twenty_item_window() 
         .add_state_event(f.create(client.user_id().unwrap(), RoomVersionId::V11))
         .add_timeline_event(
             f.text_msg("before the approval window")
-                .sender(*BOB)
+                .sender(User::Bob)
                 .server_ts(now - 360_000),
         )
         .add_timeline_event(
             f.text_msg(PROMPT)
-                .sender(*BOB)
+                .sender(User::Bob)
                 .event_id(event_id!("$outside-initial-tail"))
                 .server_ts(now - 60_000),
         );
     for index in 0..80 {
         joined = joined.add_timeline_event(
             f.text_msg(format!("later message {index}"))
-                .sender(*BOB)
+                .sender(User::Bob)
                 .server_ts(now),
         );
     }
@@ -206,7 +204,6 @@ async fn discovers_cached_approvals_beyond_the_sdk_initial_twenty_item_window() 
 async fn limited_sync_gap_invalidates_coverage_until_recent_history_is_recovered() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_a = room_id!("!approval-gap:example.org");
     let room_b = room_id!("!approval-gap-b:example.org");
     let own_user = client.user_id().unwrap().to_owned();
@@ -226,13 +223,13 @@ async fn limited_sync_gap_invalidates_coverage_until_recent_history_is_recovered
                 .add_state_event(f_a.create(&own_user, RoomVersionId::V11))
                 .add_timeline_event(
                     f_a.text_msg("before the window")
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .event_id(older)
                         .server_ts(now - 360_000),
                 )
                 .add_timeline_event(
                     f_a.text_msg(PROMPT)
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .event_id(prompt)
                         .server_ts(now - 60_000),
                 ),
@@ -245,7 +242,7 @@ async fn limited_sync_gap_invalidates_coverage_until_recent_history_is_recovered
                 .add_state_event(f_b.create(&own_user, RoomVersionId::V11))
                 .add_timeline_event(
                     f_b.text_msg(PROMPT)
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .event_id(prompt_b)
                         .server_ts(now - 60_000),
                 ),
@@ -263,20 +260,19 @@ async fn limited_sync_gap_invalidates_coverage_until_recent_history_is_recovered
     .await;
     server
         .mock_room_messages()
-        .ok(RoomMessagesResponseTemplate::default()
-            .events(vec![
-                f_a.text_msg(PROMPT)
-                    .sender(*BOB)
-                    .event_id(prompt)
-                    .server_ts(now - 60_000)
-                    .into_raw_timeline(),
-                f_a.text_msg("before the window")
-                    .sender(*BOB)
-                    .event_id(older)
-                    .server_ts(now - 360_000)
-                    .into_raw_timeline(),
-            ])
-            .with_delay(Duration::from_millis(300)))
+        .with_delay(Duration::from_millis(300))
+        .ok(RoomMessagesResponseTemplate::default().events(vec![
+            f_a.text_msg(PROMPT)
+                .sender(User::Bob)
+                .event_id(prompt)
+                .server_ts(now - 60_000)
+                .into_raw_timeline(),
+            f_a.text_msg("before the window")
+                .sender(User::Bob)
+                .event_id(older)
+                .server_ts(now - 360_000)
+                .into_raw_timeline(),
+        ]))
         .mount()
         .await;
     server
@@ -285,7 +281,11 @@ async fn limited_sync_gap_invalidates_coverage_until_recent_history_is_recovered
             JoinedRoomBuilder::new(room_a)
                 .set_timeline_limited()
                 .set_timeline_prev_batch("gap-to-recover")
-                .add_timeline_event(f_a.text_msg("after a sync gap").sender(*BOB).server_ts(now)),
+                .add_timeline_event(
+                    f_a.text_msg("after a sync gap")
+                        .sender(User::Bob)
+                        .server_ts(now),
+                ),
         )
         .await;
     let gap = wait_for(&owner, |s| {
@@ -330,7 +330,6 @@ async fn limited_sync_gap_invalidates_coverage_until_recent_history_is_recovered
 async fn delayed_history_retry_does_not_delay_live_redaction() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!approval-concurrent:example.org");
     let f = EventFactory::new().room(room_id);
     let now = std::time::SystemTime::now()
@@ -346,7 +345,7 @@ async fn delayed_history_retry_does_not_delay_live_redaction() {
                 .add_state_event(f.create(client.user_id().unwrap(), RoomVersionId::V11))
                 .add_timeline_event(
                     f.text_msg("before the window")
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .event_id(older)
                         .server_ts(now - 360_000),
                 ),
@@ -356,14 +355,13 @@ async fn delayed_history_retry_does_not_delay_live_redaction() {
     wait_for(&owner, |s| !s.loading && !s.incomplete).await;
     server
         .mock_room_messages()
-        .ok(RoomMessagesResponseTemplate::default()
-            .events(vec![f
-                .text_msg("before the window")
-                .sender(*BOB)
-                .event_id(older)
-                .server_ts(now - 360_000)
-                .into_raw_timeline()])
-            .with_delay(Duration::from_secs(2)))
+        .with_delay(Duration::from_secs(2))
+        .ok(RoomMessagesResponseTemplate::default().events(vec![f
+            .text_msg("before the window")
+            .sender(User::Bob)
+            .event_id(older)
+            .server_ts(now - 360_000)
+            .into_raw_timeline()]))
         .mount()
         .await;
     server
@@ -374,7 +372,7 @@ async fn delayed_history_retry_does_not_delay_live_redaction() {
                 .set_timeline_prev_batch("slow-gap")
                 .add_timeline_event(
                     f.text_msg(PROMPT)
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .event_id(latest)
                         .server_ts(now),
                 ),
@@ -425,7 +423,6 @@ async fn delayed_history_retry_does_not_delay_live_redaction() {
 async fn incomplete_initial_bootstrap_immediately_continues_past_three_hundred_rows() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!approval-busy:example.org");
     let f = EventFactory::new().room(room_id);
     let now = std::time::SystemTime::now()
@@ -436,19 +433,19 @@ async fn incomplete_initial_bootstrap_immediately_continues_past_three_hundred_r
         .add_state_event(f.create(client.user_id().unwrap(), RoomVersionId::V11))
         .add_timeline_event(
             f.text_msg("before the approval window")
-                .sender(*BOB)
+                .sender(User::Bob)
                 .server_ts(now - 360_000),
         )
         .add_timeline_event(
             f.text_msg(PROMPT)
-                .sender(*BOB)
+                .sender(User::Bob)
                 .event_id(event_id!("$outside-first-backfill"))
                 .server_ts(now - 60_000),
         );
     for index in 0..400 {
         joined = joined.add_timeline_event(
             f.text_msg(format!("later busy-room message {index}"))
-                .sender(*BOB)
+                .sender(User::Bob)
                 .server_ts(now),
         );
     }
@@ -486,14 +483,13 @@ async fn encrypted_prompt_is_incomplete_until_native_key_arrival_then_uses_room_
     use synara_core::dto::NotificationKind;
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().logged_in_with_oauth().build().await;
-    client.event_cache().subscribe().unwrap();
     let own_user = client.user_id().unwrap().to_owned();
     let room_id = room_id!("!encrypted-approval:example.org");
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_millis() as u64;
-    let sender = OlmMachine::new(*BOB, device_id!("HERMES")).await;
+    let sender = OlmMachine::new(User::Bob.into(), device_id!("HERMES")).await;
     sender
         .share_room_key(
             room_id,
@@ -526,12 +522,12 @@ async fn encrypted_prompt_is_incomplete_until_native_key_arrival_then_uses_room_
                 )
                 .add_timeline_event(
                     f.text_msg("covered boundary")
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .server_ts(now - 360_000),
                 )
                 .add_timeline_event(
                     f.event(content)
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .event_id(event_id!("$encrypted-approval"))
                         .server_ts(now),
                 ),
@@ -671,14 +667,13 @@ async fn encrypted_latest_event_appears_on_idle_list_after_native_key_arrival() 
     };
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().logged_in_with_oauth().build().await;
-    client.event_cache().subscribe().unwrap();
     let own_user = client.user_id().unwrap().to_owned();
     let room_id = room_id!("!encrypted-idle-approval:example.org");
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_millis() as u64;
-    let sender = OlmMachine::new(*BOB, device_id!("HERMES")).await;
+    let sender = OlmMachine::new(User::Bob.into(), device_id!("HERMES")).await;
     sender
         .share_room_key(
             room_id,
@@ -711,12 +706,12 @@ async fn encrypted_latest_event_appears_on_idle_list_after_native_key_arrival() 
                 )
                 .add_timeline_event(
                     f.text_msg("covered boundary")
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .server_ts(now - 360_000),
                 )
                 .add_timeline_event(
                     f.event(content)
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .event_id(event_id!("$encrypted-idle-approval"))
                         .server_ts(now),
                 ),

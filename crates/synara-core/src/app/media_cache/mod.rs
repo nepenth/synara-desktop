@@ -13,6 +13,8 @@ mod policy;
 
 pub use error::MediaCacheError;
 pub use index::{CacheEntry, MediaCacheIndex, MAX_CACHE_ENTRIES, MAX_ID_CHARS, MAX_TOTAL_BYTES};
+#[cfg(feature = "search-index")]
+pub use live::reindex_cached_events_once;
 pub use live::{
     joined_room_max_lifetimes, shortest_joined_room_max_lifetime, NativeMediaRetentionOwner,
 };

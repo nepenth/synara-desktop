@@ -45,6 +45,15 @@ pub struct MatrixIgnoredUsersUserRequest {
     pub user_id: String,
 }
 
+/// Exact React/Tauri envelope payload for `matrix_report_user`.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MatrixReportUserRequest {
+    pub user_id: String,
+    #[serde(default)]
+    pub reason: Option<String>,
+}
+
 /// Exact React/Tauri envelope payload for `matrix_user_directory_search`.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -390,6 +399,44 @@ pub(super) fn matrix_ignored_users_unignore(
         let response = ignored_users_unignore(&state, payload).await?;
         serde_json::to_value(response)
             .map_err(|_| core_state_error("p2-ignored-users-unignore-serialization-failed"))
+    })
+}
+
+pub(super) fn report_user_owner_error(diagnostic_id: &'static str) -> MatrixIpcError {
+    let category = match diagnostic_id {
+        "v-profile.report-invalid-user-id"
+        | "v-profile.report-self"
+        | "v-profile.report-invalid-reason" => MatrixIpcErrorCategory::SdkInvariant,
+        "v-profile.report-no-session" => MatrixIpcErrorCategory::Forbidden,
+        _ => MatrixIpcErrorCategory::Unknown,
+    };
+    MatrixIpcError::new(category).with_diagnostic(diagnostic_id)
+}
+
+/// Typed `matrix_report_user`.
+pub(super) async fn report_user(
+    state: &Arc<CoreState>,
+    payload: MatrixReportUserRequest,
+) -> Result<MatrixReportUserWriteResult, MatrixIpcError> {
+    let owner = state.image_pack_owner()?.ok_or_else(|| {
+        MatrixIpcError::new(MatrixIpcErrorCategory::Forbidden)
+            .with_diagnostic("p2-report-user-no-session")
+    })?;
+    let result: MatrixReportUserWriteResult = owner
+        .report_user(&payload.user_id, payload.reason.as_deref())
+        .await
+        .map_err(report_user_owner_error)?;
+    Ok(result)
+}
+
+#[cfg(test)]
+pub(super) fn matrix_report_user(state: Arc<CoreState>, request: CommandEnvelope) -> CommandFuture {
+    Box::pin(async move {
+        let payload: MatrixReportUserRequest = serde_json::from_value(request.payload)
+            .map_err(|_| core_state_error("p2-report-user-invalid-payload"))?;
+        let response = report_user(&state, payload).await?;
+        serde_json::to_value(response)
+            .map_err(|_| core_state_error("p2-report-user-serialization-failed"))
     })
 }
 
@@ -745,6 +792,9 @@ pub(super) fn register_commands(registry: &mut CommandRegistry) {
             matrix_ignored_users_unignore,
         )
         .expect("built-in matrix_ignored_users_unignore must remain in the command census");
+    registry
+        .register("matrix_report_user", matrix_report_user)
+        .expect("built-in matrix_report_user must remain in the command census");
     registry
         .register("matrix_user_directory_search", matrix_user_directory_search)
         .expect("built-in matrix_user_directory_search must remain in the command census");

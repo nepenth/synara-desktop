@@ -91,8 +91,8 @@ pub fn parse_message_search_offset(next_token: Option<&str>) -> Result<usize, &'
     }
 }
 
-/// Local index is relevance-only. Omitted, `rank`, and `recent` are accepted as
-/// rank so leftover UI that still sends Recent does not fail closed.
+/// SDK 0.20+ local search is ordered newest-first by event timestamp. Omitted,
+/// `rank`, and `recent` are all accepted so older callers do not fail closed.
 pub fn parse_message_search_order(order: Option<&str>) -> Result<(), &'static str> {
     match order.map(str::trim).filter(|value| !value.is_empty()) {
         None | Some("rank") | Some("recent") => Ok(()),

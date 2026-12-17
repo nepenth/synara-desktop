@@ -18,10 +18,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use futures_util::StreamExt;
 use matrix_sdk::{
     event_handler::EventHandlerDropGuard,
-    ruma::{
-        api::client::presence::get_presence, events::presence::PresenceEvent,
-        presence::PresenceState as RumaPresenceState, UserId,
-    },
+    ruma::{events::presence::PresenceEvent, presence::PresenceState as RumaPresenceState, UserId},
     Client,
 };
 use tokio::sync::Mutex;
@@ -185,7 +182,7 @@ async fn fetch_presence(
     user_id: &UserId,
 ) -> Result<PresenceSnapshot, &'static str> {
     let response = client
-        .send(get_presence::v3::Request::new(user_id.to_owned()))
+        .fetch_presence(user_id)
         .await
         .map_err(|_| "v-presence-fetch-failed")?;
     let state = project_presence_state(&response.presence)?;

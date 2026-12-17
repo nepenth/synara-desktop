@@ -477,21 +477,36 @@ final class IdentityResetFlowTests: XCTestCase {
         await flow.start(crypto: crypto)
         await flow.cancel(crypto: crypto)
         XCTAssertEqual(crypto.cancels, 1)
-        XCTAssertEqual(flow.phase, .cancelled, "the cancelled state points back to recovery setup")
+        XCTAssertEqual(flow.phase, .cancelled, "cancelling before confirming leaves identity and recovery intact")
         XCTAssertTrue(flow.isFinished)
-        XCTAssertTrue(IdentityResetCopy.cancelled.contains("Set up recovery in Settings once this device is verified"))
+        XCTAssertTrue(IdentityResetCopy.cancelled.contains("Your identity, key backup, and recovery key were not changed."))
 
-        let failing = IdentityResetFlow()
-        await failing.start(crypto: crypto)
-        XCTAssertEqual(failing.phase, .warning)
-        XCTAssertEqual(failing.errorMessage, "offline")
-        XCTAssertTrue(failing.recoveryMayBeOff, "a failure after Start may have removed recovery")
+        let failingStart = IdentityResetFlow()
+        await failingStart.start(crypto: crypto)
+        XCTAssertEqual(failingStart.phase, .warning)
+        XCTAssertEqual(failingStart.errorMessage, "offline")
+        XCTAssertFalse(failingStart.recoveryMayBeOff, "a pre-auth start failure never removed recovery")
+
+        let postAuthCrypto = ScriptedIdentityResetService(
+            start: [.passwordRequired],
+            authentication: [.failed("offline")]
+        )
+        let failingAuth = IdentityResetFlow()
+        await failingAuth.start(crypto: postAuthCrypto)
+        await failingAuth.authenticate(password: "pw", crypto: postAuthCrypto)
+        XCTAssertEqual(failingAuth.errorMessage, "offline")
+        XCTAssertTrue(failingAuth.recoveryMayBeOff, "a network or generic failure during auth may have occurred after commit")
     }
 
     func testRejectedPasswordOrPendingApprovalDoNotClaimRecoveryIsOff() async {
         let url = URL(string: "https://account.example.org/reset")!
         let crypto = ScriptedIdentityResetService(
-            start: [.passwordRequired, .approvalRequired(url)],
+            start: [
+                .passwordRequired,
+                .approvalRequired(url),
+                .failed(IdentityResetCopy.authUnsupported),
+                .failed(IdentityResetCopy.requiresSession),
+            ],
             authentication: [.passwordRejected],
             continuation: [.approvalPending]
         )
@@ -503,6 +518,12 @@ final class IdentityResetFlowTests: XCTestCase {
         await approval.start(crypto: crypto)
         await approval.continueAfterApproval(crypto: crypto)
         XCTAssertFalse(approval.recoveryMayBeOff)
+        let unsupported = IdentityResetFlow()
+        await unsupported.start(crypto: crypto)
+        XCTAssertFalse(unsupported.recoveryMayBeOff)
+        let signedOut = IdentityResetFlow()
+        await signedOut.start(crypto: crypto)
+        XCTAssertFalse(signedOut.recoveryMayBeOff)
     }
 
     func testVerifyWithAnotherDeviceStartsOnlyAfterThePromptIsGone() async {
@@ -562,6 +583,14 @@ final class IdentityResetFlowTests: XCTestCase {
             .failed(IdentityResetCopy.network)
         )
         XCTAssertEqual(
+            SharedCoreCryptoStatusService.identityResetFailure(failure("p2-identity-reset-no-session")),
+            .failed(IdentityResetCopy.requiresSession)
+        )
+        XCTAssertEqual(
+            SharedCoreCryptoStatusService.identityResetFailure(failure("v-crypto.2-cross-signing-user-missing")),
+            .failed(IdentityResetCopy.requiresSession)
+        )
+        XCTAssertEqual(
             SharedCoreCryptoStatusService.identityResetFailure(failure("anything-else")),
             .failed(IdentityResetCopy.failed)
         )
@@ -582,7 +611,7 @@ final class IdentityResetFlowTests: XCTestCase {
             "People you talk to will see that your identity changed.",
             "You will need to verify your other devices and contacts again.",
             "Messages that only your old keys can read may be lost, unless another device still has them.",
-            "Starting the reset removes your key backup and recovery key right away, even if you cancel before it finishes.",
+            "Confirming the reset removes your key backup and recovery key. Cancelling before you confirm leaves them unchanged.",
         ])
     }
 

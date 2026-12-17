@@ -207,11 +207,6 @@ async fn build_client(
     .expect("password login");
 
     client
-        .event_cache()
-        .subscribe()
-        .expect("subscribe event cache");
-
-    client
         .sync_once(SyncSettings::default().timeout(Duration::from_secs(3)))
         .await
         .expect("initial sync");

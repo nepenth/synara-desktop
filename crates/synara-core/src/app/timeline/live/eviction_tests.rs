@@ -30,7 +30,6 @@ async fn joined_rooms(server: &MatrixMockServer, client: &Client, count: usize) 
 async fn opening_past_the_cap_evicts_the_least_recently_used_room() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let rooms = joined_rooms(&server, &client, MAX_LIVE_TIMELINES + 2).await;
     let mut registry = NativeTimelineRegistry::new(1);
 
@@ -64,7 +63,6 @@ async fn opening_past_the_cap_evicts_the_least_recently_used_room() {
 async fn room_list_mark_read_timeline_is_the_first_eviction_candidate() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let rooms = joined_rooms(&server, &client, MAX_LIVE_TIMELINES + 1).await;
     let mut registry = NativeTimelineRegistry::new(1);
 
@@ -97,7 +95,6 @@ async fn room_list_mark_read_timeline_is_the_first_eviction_candidate() {
 async fn mark_read_keeps_a_room_the_user_already_opened_in_use() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let rooms = joined_rooms(&server, &client, MAX_LIVE_TIMELINES + 1).await;
     let mut registry = NativeTimelineRegistry::new(1);
 

@@ -291,7 +291,7 @@ async fn room_upgrade_requires_tombstone_power_and_returns_the_replacement() {
     let admin_room = room_id!("!admin:example.org");
     let member_room = room_id!("!member:example.org");
     let factory = EventFactory::new().sender(&me);
-    let mut admin = BTreeMap::from([(me.clone(), Int::from(100))]);
+    let admin = BTreeMap::from([(me.clone(), Int::from(100))]);
 
     server
         .mock_sync()
@@ -300,7 +300,7 @@ async fn room_upgrade_requires_tombstone_power_and_returns_the_replacement() {
                 .add_joined_room(
                     JoinedRoomBuilder::new(admin_room)
                         .add_state_event(factory.create(&me, RoomVersionId::V10).room(admin_room))
-                        .add_state_event(factory.power_levels(&mut admin).room(admin_room)),
+                        .add_state_event(factory.power_levels().set_users(admin).room(admin_room)),
                 )
                 .add_joined_room(
                     JoinedRoomBuilder::new(member_room)
@@ -312,7 +312,7 @@ async fn room_upgrade_requires_tombstone_power_and_returns_the_replacement() {
                         )
                         .add_state_event(
                             factory
-                                .default_power_levels()
+                                .power_levels()
                                 .sender(user_id!("@other:example.org"))
                                 .room(member_room),
                         ),

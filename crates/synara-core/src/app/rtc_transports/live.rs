@@ -105,8 +105,15 @@ mod tests {
     #[tokio::test]
     async fn dropping_rtc_owner_aborts_inflight_sdk_warmup() {
         let server = MatrixMockServer::new().await;
+        server
+            .mock_versions()
+            .with_feature("org.matrix.msc4143.stable", true)
+            .ok()
+            .mount()
+            .await;
         let client = server
             .client_builder()
+            .no_server_versions()
             .on_builder(|builder| builder.request_config(RequestConfig::new().disable_retry()))
             .build()
             .await;

@@ -1176,7 +1176,7 @@ mod tests {
     async fn sdk_resolved_approval_route_rejects_forgery_expiry_and_ignores_renderer_title() {
         use matrix_sdk::ruma::{room_id, RoomVersionId};
         use matrix_sdk::{config::RequestConfig, test_utils::mocks::MatrixMockServer};
-        use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, BOB};
+        use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, User};
         use wiremock::{
             matchers::{method, path_regex},
             Mock, ResponseTemplate,
@@ -1187,7 +1187,6 @@ mod tests {
             .on_builder(|builder| builder.request_config(RequestConfig::new().disable_retry()))
             .build()
             .await;
-        client.event_cache().subscribe().unwrap();
         let room_id = room_id!("!notification-test:example.org");
         let f = EventFactory::new().room(room_id);
         server
@@ -1208,7 +1207,7 @@ mod tests {
             ("fresh", "Approval Required: Dangerous Command", now),
         ] {
             Mock::given(method("GET")).and(path_regex(format!(r".*/event/.*{id}$")))
-                .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({ "type": "m.room.message", "room_id": room_id, "event_id": format!("${id}"), "sender": *BOB, "origin_server_ts": timestamp, "content": { "msgtype": "m.text", "body": body } })))
+                .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({ "type": "m.room.message", "room_id": room_id, "event_id": format!("${id}"), "sender": User::Bob, "origin_server_ts": timestamp, "content": { "msgtype": "m.text", "body": body } })))
                 .mount(server.server()).await;
         }
         let owner = NativeNotificationDecisionOwner::new(&client, 8).unwrap();
@@ -1250,7 +1249,7 @@ mod tests {
             ruma::{room_id, RoomVersionId},
             test_utils::mocks::MatrixMockServer,
         };
-        use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, BOB};
+        use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, User};
         use std::sync::{
             atomic::{AtomicBool, Ordering},
             Arc,
@@ -1265,7 +1264,6 @@ mod tests {
             .on_builder(|builder| builder.request_config(RequestConfig::new().disable_retry()))
             .build()
             .await;
-        client.event_cache().subscribe().unwrap();
         let room_id = room_id!("!notification-race:example.org");
         let f = EventFactory::new().room(room_id);
         server
@@ -1283,7 +1281,7 @@ mod tests {
                 let ready = phase.load(Ordering::Acquire);
                 let content = if ready { serde_json::json!({"msgtype": "m.text", "body": "Approval Required: Dangerous Command\necho hello"}) }
                     else { serde_json::json!({"algorithm": "m.megolm.v1.aes-sha2", "ciphertext": "AwgAE...", "sender_key": "abc", "session_id": "def", "device_id": "DEV"}) };
-                ResponseTemplate::new(200).set_body_json(serde_json::json!({"type": if ready { "m.room.message" } else { "m.room.encrypted" }, "room_id": room_id, "event_id": "$late-approval", "sender": *BOB, "origin_server_ts": at, "content": content}))
+                ResponseTemplate::new(200).set_body_json(serde_json::json!({"type": if ready { "m.room.message" } else { "m.room.encrypted" }, "room_id": room_id, "event_id": "$late-approval", "sender": User::Bob, "origin_server_ts": at, "content": content}))
             }).mount(server.server()).await;
         let owner = Arc::new(NativeNotificationDecisionOwner::new(&client, 8).unwrap());
         owner.set_focused_room(Some(room_id.as_str())).unwrap();
@@ -1337,7 +1335,7 @@ mod tests {
                 ResponseTemplate::new(200)
                     .set_delay(Duration::from_millis(100))
                     .set_body_json(serde_json::json!({ "type": "m.room.message", "room_id": room_id,
-                        "event_id": "$retiring", "sender": *BOB, "origin_server_ts": at,
+                        "event_id": "$retiring", "sender": User::Bob, "origin_server_ts": at,
                         "content": { "msgtype": "m.text", "body": "Approval Required: Dangerous Command\necho hello" } }))
             }).mount(server.server()).await;
         let mut delayed = request();

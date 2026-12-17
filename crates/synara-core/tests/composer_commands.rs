@@ -179,7 +179,7 @@ async fn composer_commands_follow_the_rooms_power_levels() {
     let admin_room = room_id!("!admin:example.org");
     let member_room = room_id!("!member:example.org");
     let factory = EventFactory::new().sender(&me);
-    let mut admin_levels = BTreeMap::from([(me.clone(), Int::from(100))]);
+    let admin_levels = BTreeMap::from([(me.clone(), Int::from(100))]);
 
     server
         .mock_sync()
@@ -188,7 +188,12 @@ async fn composer_commands_follow_the_rooms_power_levels() {
                 .add_joined_room(
                     JoinedRoomBuilder::new(admin_room)
                         .add_state_event(factory.create(&me, RoomVersionId::V10).room(admin_room))
-                        .add_state_event(factory.power_levels(&mut admin_levels).room(admin_room))
+                        .add_state_event(
+                            factory
+                                .power_levels()
+                                .set_users(admin_levels)
+                                .room(admin_room),
+                        )
                         .add_state_event(factory.member(&me).display_name("Old").room(admin_room))
                         .add_state_event(
                             factory
@@ -206,12 +211,7 @@ async fn composer_commands_follow_the_rooms_power_levels() {
                                 .sender(other)
                                 .room(member_room),
                         )
-                        .add_state_event(
-                            factory
-                                .default_power_levels()
-                                .sender(other)
-                                .room(member_room),
-                        ),
+                        .add_state_event(factory.power_levels().sender(other).room(member_room)),
                 );
         })
         .await;

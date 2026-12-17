@@ -1250,7 +1250,11 @@ async fn last_message_preview(room: &Room) -> Option<String> {
 /// room's event cache.
 async fn has_newer_undecryptable_event(room: &Room, latest_event_id: Option<&str>) -> bool {
     use matrix_sdk::deserialized_responses::TimelineEventKind;
-    let Ok((cache, _drop_handles)) = room.event_cache().await else {
+    let client = room.client();
+    let Some(event_cache) = client.event_cache() else {
+        return false;
+    };
+    let Ok((cache, _drop_handles)) = event_cache.room(room.room_id()).await else {
         return false;
     };
     cache
@@ -2041,7 +2045,7 @@ mod room_list_cost_tests {
     use crate::app::sync::{build_sync_service, SyncServiceConfig, ROOM_LIST_TIMELINE_LIMIT};
     use matrix_sdk::ruma::{event_id, room_id, user_id};
     use matrix_sdk::test_utils::mocks::MatrixMockServer;
-    use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, BOB};
+    use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, User};
     use serde_json::json;
     use wiremock::matchers::{body_partial_json, method, path, path_regex};
     use wiremock::{Mock, ResponseTemplate};
@@ -2192,7 +2196,6 @@ mod room_list_cost_tests {
             .await;
         // Session start subscribes the event cache before the first sync
         // (`NativeTimelineOwner::new`), which is what arms the SDK backfill.
-        client.event_cache().subscribe().unwrap();
         mount_homeserver(&server).await;
         Mock::given(method("POST"))
             .and(path(SLIDING_SYNC))
@@ -2331,7 +2334,6 @@ mod room_list_cost_tests {
             .on_builder(apply_event_cache_policy)
             .build()
             .await;
-        client.event_cache().subscribe().unwrap();
         let room_id = room_id!("!b5-agent:example.org");
         // Mounted before the catch-all in `mount_homeserver`: the page before
         // the window holds the message the edits belong to.
@@ -2369,6 +2371,7 @@ mod room_list_cost_tests {
         client
             .latest_events()
             .await
+            .expect("latest events")
             .listen_to_room(room_id)
             .await
             .expect("listen to the latest event");
@@ -2433,12 +2436,11 @@ mod room_list_cost_tests {
     async fn encrypted_badges_ignore_server_counted_reactions() {
         let server = MatrixMockServer::new().await;
         let client = server.client_builder().build().await;
-        client.event_cache().subscribe().unwrap();
         mount_homeserver(&server).await;
         let encrypted = room_id!("!b5-encrypted:example.org");
         let plain = room_id!("!b5-plain:example.org");
         for (room_id, is_encrypted) in [(encrypted, true), (plain, false)] {
-            let f = EventFactory::new().room(room_id).sender(*BOB);
+            let f = EventFactory::new().room(room_id).sender(User::Bob);
             let mut builder = JoinedRoomBuilder::new(room_id)
                 .add_timeline_event(f.text_msg("read already").event_id(event_id!("$read")))
                 .add_timeline_event(f.reaction(event_id!("$read"), "+1"))
@@ -2492,7 +2494,6 @@ mod room_list_cost_tests {
     async fn own_join_previews_as_you_unless_newer_events_are_undecryptable() {
         let server = MatrixMockServer::new().await;
         let client = server.client_builder().build().await;
-        client.event_cache().subscribe().unwrap();
         mount_homeserver(&server).await;
         let own = user_id!("@example:localhost");
         let joined_only = room_id!("!b5-joined-only:example.org");
@@ -2500,18 +2501,19 @@ mod room_list_cost_tests {
         for room_id in [joined_only, locked] {
             let f = EventFactory::new().room(room_id);
             let mut builder = JoinedRoomBuilder::new(room_id)
-                .add_state_event(f.room_encryption().sender(*BOB))
+                .add_state_event(f.room_encryption().sender(User::Bob))
                 .add_timeline_event(f.member(own).display_name("Ada Lovelace"));
             if room_id == locked {
                 builder = builder.add_timeline_event(
                     f.encrypted("ciphertext", "sender-key", "DEVICE", "missing-session")
-                        .sender(*BOB),
+                        .sender(User::Bob),
                 );
             }
             server.sync_room(&client, builder).await;
             client
                 .latest_events()
                 .await
+                .expect("latest events")
                 .listen_to_room(room_id)
                 .await
                 .expect("listen to the latest event");
@@ -2637,10 +2639,9 @@ mod room_list_cost_tests {
     async fn server_highlights_raise_mentions_until_the_room_is_read() {
         let server = MatrixMockServer::new().await;
         let client = server.client_builder().build().await;
-        client.event_cache().subscribe().unwrap();
         mount_homeserver(&server).await;
         let room_id = room_id!("!b5-old-mention:example.org");
-        let f = EventFactory::new().room(room_id).sender(*BOB);
+        let f = EventFactory::new().room(room_id).sender(User::Bob);
         server
             .sync_room(
                 &client,
@@ -2699,7 +2700,6 @@ mod room_list_cost_tests {
     async fn agent_rooms_are_listed_agents_or_agent_content() {
         let server = MatrixMockServer::new().await;
         let client = server.client_builder().build().await;
-        client.event_cache().subscribe().unwrap();
         mount_homeserver(&server).await;
         let hermes = user_id!("@hermes:example.org");
         let with_agent = room_id!("!b5-with-agent:example.org");
@@ -2714,7 +2714,7 @@ mod room_list_cost_tests {
                     .add_timeline_event(f.text_msg("hello").sender(hermes)),
             )
             .await;
-        let f = EventFactory::new().room(approval).sender(*BOB);
+        let f = EventFactory::new().room(approval).sender(User::Bob);
         server
             .sync_room(
                 &client,
@@ -2723,7 +2723,7 @@ mod room_list_cost_tests {
                 )),
             )
             .await;
-        let f = EventFactory::new().room(plain).sender(*BOB);
+        let f = EventFactory::new().room(plain).sender(User::Bob);
         server
             .sync_room(
                 &client,
@@ -2734,6 +2734,7 @@ mod room_list_cost_tests {
             client
                 .latest_events()
                 .await
+                .expect("latest events")
                 .listen_to_room(room_id)
                 .await
                 .expect("listen to the latest event");

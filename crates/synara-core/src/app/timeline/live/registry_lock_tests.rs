@@ -8,7 +8,7 @@ use super::*;
 use crate::app::timeline::TimelineViewRow;
 use matrix_sdk::ruma::{mxc_uri, room_id, OwnedRoomId, RoomVersionId};
 use matrix_sdk::test_utils::mocks::{MatrixMockServer, RoomMessagesResponseTemplate};
-use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, BOB};
+use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, User};
 use ruma::event_id;
 use serde_json::json;
 use wiremock::matchers::{method, path_regex};
@@ -54,10 +54,10 @@ async fn sync_cached_room(server: &MatrixMockServer, client: &Client, id: &RoomI
                         "cat.png".to_owned(),
                         mxc_uri!("mxc://example.org/cat").to_owned(),
                     )
-                    .sender(*BOB),
+                    .sender(User::Bob),
                 )
-                .add_timeline_event(f.text_msg("one").sender(*BOB))
-                .add_timeline_event(f.text_msg("two").sender(*BOB)),
+                .add_timeline_event(f.text_msg("one").sender(User::Bob))
+                .add_timeline_event(f.text_msg("two").sender(User::Bob)),
         )
         .await;
 }
@@ -73,7 +73,6 @@ fn live_bottom(room_id: &RoomId) -> NativeTimelineOpenRequest {
 async fn a_slow_back_page_does_not_block_media_snapshots_or_another_room() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let paging_room = room_id!("!slow-page:example.org");
     let other_room = room_id!("!other-room:example.org");
     sync_cached_room(&server, &client, paging_room).await;
@@ -81,7 +80,8 @@ async fn a_slow_back_page_does_not_block_media_snapshots_or_another_room() {
     server.mock_room_state_encryption().plain().mount().await;
     server
         .mock_room_messages()
-        .ok(RoomMessagesResponseTemplate::default().with_delay(SLOW))
+        .with_delay(SLOW)
+        .ok(RoomMessagesResponseTemplate::default())
         .mount()
         .await;
 
@@ -144,7 +144,6 @@ async fn a_slow_back_page_does_not_block_media_snapshots_or_another_room() {
 async fn a_slow_context_build_holds_no_registry_lock_and_is_bounded() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let focused_room = room_id!("!slow-context:example.org");
     let other_room = room_id!("!other-context:example.org");
     let target = event_id!("$older-than-the-live-window");
@@ -164,7 +163,7 @@ async fn a_slow_context_build_holds_no_registry_lock_and_is_bounded() {
         .ok(EventFactory::new()
             .room(focused_room)
             .text_msg("older")
-            .sender(*BOB)
+            .sender(User::Bob)
             .event_id(target)
             .into_event())
         .mount()
@@ -257,7 +256,6 @@ async fn a_slow_context_build_holds_no_registry_lock_and_is_bounded() {
 async fn concurrent_opens_of_one_room_share_one_live_timeline() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let id = room_id!("!opened-twice:example.org");
     let f = EventFactory::new().room(id);
     // A sparse cache, so building the live timeline pages the network.
@@ -267,13 +265,14 @@ async fn concurrent_opens_of_one_room_share_one_live_timeline() {
             JoinedRoomBuilder::new(id)
                 .set_timeline_prev_batch("earlier")
                 .add_state_event(f.create(client.user_id().unwrap(), RoomVersionId::V11))
-                .add_timeline_event(f.text_msg("sparse cached tail").sender(*BOB)),
+                .add_timeline_event(f.text_msg("sparse cached tail").sender(User::Bob)),
         )
         .await;
     server.mock_room_state_encryption().plain().mount().await;
     server
         .mock_room_messages()
-        .ok(RoomMessagesResponseTemplate::default().with_delay(Duration::from_millis(500)))
+        .with_delay(Duration::from_millis(500))
+        .ok(RoomMessagesResponseTemplate::default())
         .mount()
         .await;
 
@@ -313,7 +312,6 @@ async fn concurrent_opens_of_one_room_share_one_live_timeline() {
 async fn the_live_pagination_latch_follows_the_sdk_after_a_gappy_sync() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let id: OwnedRoomId = room_id!("!gappy:example.org").to_owned();
     sync_cached_room(&server, &client, &id).await;
     server.mock_room_state_encryption().plain().mount().await;
@@ -368,7 +366,7 @@ async fn the_live_pagination_latch_follows_the_sdk_after_a_gappy_sync() {
             JoinedRoomBuilder::new(&id)
                 .set_timeline_limited()
                 .set_timeline_prev_batch("gap")
-                .add_timeline_event(f.text_msg("after the gap").sender(*BOB)),
+                .add_timeline_event(f.text_msg("after the gap").sender(User::Bob)),
         )
         .await;
     timeout(Duration::from_secs(5), async {

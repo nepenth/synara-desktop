@@ -9,7 +9,7 @@
 
 use matrix_sdk::test_utils::mocks::MatrixMockServer;
 use matrix_sdk::Client;
-use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, BOB, CAROL};
+use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, User};
 use ruma::push::{
     Action, EventMatchConditionData, NewConditionalPushRule, NewPushRule, NewSimplePushRule,
     PushCondition, Ruleset,
@@ -45,7 +45,6 @@ fn push_rules_account_data(rules: &Ruleset) -> serde_json::Value {
 async fn synced_group_room() -> (MatrixMockServer, Client, EventFactory, OwnedUserId) {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!push-rules:example.org");
     let own_user_id = client.user_id().unwrap().to_owned();
     let f = EventFactory::new().room(room_id);
@@ -58,16 +57,16 @@ async fn synced_group_room() -> (MatrixMockServer, Client, EventFactory, OwnedUs
             JoinedRoomBuilder::new(room_id)
                 .add_state_event(f.create(&own_user_id, RoomVersionId::V11))
                 .add_state_event(f.member(&own_user_id).display_name("Me"))
-                .add_state_event(f.member(*BOB).display_name("Bob"))
-                .add_state_event(f.member(*CAROL).display_name("Carol"))
+                .add_state_event(f.member(User::Bob).display_name("Bob"))
+                .add_state_event(f.member(User::Carol).display_name("Carol"))
                 .add_timeline_event(
                     f.text_msg("hello everyone")
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .event_id(event_id!("$plain")),
                 )
                 .add_timeline_event(
                     f.text_msg("hello me")
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .mentions(Mentions::with_user_ids([own_user_id.clone()]))
                         .event_id(event_id!("$mention")),
                 )
@@ -151,12 +150,12 @@ async fn account_push_rules_own_mentions_only_and_mute_semantics() {
                 JoinedRoomBuilder::new(&room_id)
                     .add_timeline_event(
                         f.text_msg("quiet update")
-                            .sender(*BOB)
+                            .sender(User::Bob)
                             .event_id(event_id!("$plain-mentions-only")),
                     )
                     .add_timeline_event(
                         f.text_msg("hey me")
-                            .sender(*BOB)
+                            .sender(User::Bob)
                             .mentions(Mentions::with_user_ids([own_user_id.clone()]))
                             .event_id(event_id!("$mention-mentions-only")),
                     ),
@@ -206,7 +205,7 @@ async fn account_push_rules_own_mentions_only_and_mute_semantics() {
             builder.add_joined_room(
                 JoinedRoomBuilder::new(&room_id).add_timeline_event(
                     f.text_msg("hey me again")
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .mentions(Mentions::with_user_ids([own_user_id.clone()]))
                         .event_id(event_id!("$mention-muted")),
                 ),
@@ -244,7 +243,7 @@ async fn account_push_rules_own_mentions_only_and_mute_semantics() {
             builder.add_joined_room(
                 JoinedRoomBuilder::new(&room_id).add_timeline_event(
                     f.text_msg("all messages again")
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .event_id(event_id!("$plain-all")),
                 ),
             );
@@ -295,7 +294,7 @@ async fn observations_outside_the_synced_state_fail_closed_or_fetch_once() {
         .match_event_id()
         .ok(f
             .text_msg("fetched mention")
-            .sender(*BOB)
+            .sender(User::Bob)
             .mentions(Mentions::with_user_ids([own_user_id.clone()]))
             .event_id(fetched_id)
             .into_event())
@@ -325,7 +324,6 @@ async fn observations_outside_the_synced_state_fail_closed_or_fetch_once() {
 async fn unresolved_encrypted_events_fail_closed_without_consuming_notification_state() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!encrypted:example.org");
     let own_user_id = client.user_id().unwrap().to_owned();
     let f = EventFactory::new().room(room_id);
@@ -339,8 +337,8 @@ async fn unresolved_encrypted_events_fail_closed_without_consuming_notification_
                 .add_state_event(f.create(&own_user_id, RoomVersionId::V11))
                 .add_state_event(f.room_encryption().sender(&own_user_id))
                 .add_state_event(f.member(&own_user_id).display_name("Me"))
-                .add_state_event(f.member(*BOB).display_name("Bob"))
-                .add_state_event(f.member(*CAROL).display_name("Carol"))
+                .add_state_event(f.member(User::Bob).display_name("Bob"))
+                .add_state_event(f.member(User::Carol).display_name("Carol"))
                 .add_timeline_event(
                     f.encrypted(
                         "AwgAEnACgAkLmt6qF84IK++J7UDH2Za1YVchHyprqTqsg",
@@ -348,7 +346,7 @@ async fn unresolved_encrypted_events_fail_closed_without_consuming_notification_
                         "BOBDEVICE",
                         "session-1",
                     )
-                    .sender(*BOB)
+                    .sender(User::Bob)
                     .event_id(event_id!("$utd")),
                 )
                 .add_timeline_event(
@@ -395,7 +393,6 @@ async fn real_late_room_keys_allow_same_event_push_rules_without_sticky_cipherte
 
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().logged_in_with_oauth().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!late-encrypted:example.org");
     let own_user = client.user_id().unwrap().to_owned();
     let f = EventFactory::new().room(room_id);
@@ -406,8 +403,8 @@ async fn real_late_room_keys_allow_same_event_push_rules_without_sticky_cipherte
                 .add_state_event(f.create(&own_user, RoomVersionId::V11))
                 .add_state_event(f.room_encryption().sender(&own_user))
                 .add_state_event(f.member(&own_user).display_name("Me"))
-                .add_state_event(f.member(*BOB).display_name("Bob"))
-                .add_state_event(f.member(*CAROL).display_name("Carol")),
+                .add_state_event(f.member(User::Bob).display_name("Bob"))
+                .add_state_event(f.member(User::Carol).display_name("Carol")),
         )
         .await;
     server
@@ -415,7 +412,7 @@ async fn real_late_room_keys_allow_same_event_push_rules_without_sticky_cipherte
         .encrypted()
         .mount()
         .await;
-    let sender = OlmMachine::new(*BOB, device_id!("BOBDEVICE")).await;
+    let sender = OlmMachine::new(User::Bob.into(), device_id!("BOBDEVICE")).await;
     sender
         .share_room_key(
             room_id,
@@ -443,7 +440,7 @@ async fn real_late_room_keys_allow_same_event_push_rules_without_sticky_cipherte
             .mock_room_event()
             .room(room_id)
             .match_event_id()
-            .ok(f.event(content).sender(*BOB).event_id(id).into_event())
+            .ok(f.event(content).sender(User::Bob).event_id(id).into_event())
             .mount()
             .await;
     }
@@ -586,7 +583,6 @@ async fn synced_messages_reach_the_observation_stream_and_then_the_decision_owne
 
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!push-rules:example.org");
     let own_user_id = client.user_id().unwrap().to_owned();
     let f = EventFactory::new().room(room_id);
@@ -611,17 +607,17 @@ async fn synced_messages_reach_the_observation_stream_and_then_the_decision_owne
             JoinedRoomBuilder::new(room_id)
                 .add_state_event(f.create(&own_user_id, RoomVersionId::V11))
                 .add_state_event(f.member(&own_user_id).display_name("Me"))
-                .add_state_event(f.member(*BOB).display_name("Bob"))
-                .add_state_event(f.member(*CAROL).display_name("Carol"))
+                .add_state_event(f.member(User::Bob).display_name("Bob"))
+                .add_state_event(f.member(User::Carol).display_name("Carol"))
                 .add_timeline_event(
                     f.text_msg("replayed history")
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .server_ts(now_ms - NOTIFICATION_OBSERVATION_WINDOW_MS - 60_000)
                         .event_id(event_id!("$history")),
                 )
                 .add_timeline_event(
                     f.text_msg("hello everyone")
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .server_ts(now_ms)
                         .event_id(event_id!("$live")),
                 )
@@ -633,7 +629,7 @@ async fn synced_messages_reach_the_observation_stream_and_then_the_decision_owne
                 )
                 .add_timeline_event(
                     f.text_msg("* edited")
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .server_ts(now_ms)
                         .edit(
                             event_id!("$live"),
@@ -658,7 +654,7 @@ async fn synced_messages_reach_the_observation_stream_and_then_the_decision_owne
     assert_eq!(live.session_generation, 7);
     assert_eq!(live.room_id, ROOM_ID);
     assert_eq!(live.event_id, "$live");
-    assert_eq!(live.sender, BOB.as_str());
+    assert_eq!(live.sender, User::Bob.as_str());
     assert_eq!(live.event_type, "m.room.message");
     assert!(
         live.agent_approval.is_none(),
@@ -686,7 +682,7 @@ async fn synced_messages_reach_the_observation_stream_and_then_the_decision_owne
             &client,
             JoinedRoomBuilder::new(room_id).add_timeline_event(
                 f.text_msg("after logout")
-                    .sender(*BOB)
+                    .sender(User::Bob)
                     .server_ts(now_ms)
                     .event_id(event_id!("$after")),
             ),
@@ -707,7 +703,7 @@ async fn agent_policy_uses_sdk_sender_and_synced_account_preferences() {
         .unwrap()
         .as_millis() as u64;
     let preferences = AgentNotificationPreferences {
-        agent_user_ids: vec![BOB.to_string()],
+        agent_user_ids: vec![User::Bob.as_str().to_owned()],
         notify_tool_activity: false,
         notify_commentary: false,
         ..Default::default()
@@ -715,11 +711,11 @@ async fn agent_policy_uses_sdk_sender_and_synced_account_preferences() {
     server.mock_sync().ok_and_run(&client, |builder| {
         builder.add_custom_global_account_data(serde_json::json!({"type":AGENT_NOTIFICATION_PREFERENCES_EVENT_TYPE,"content":preferences}));
         builder.add_joined_room(JoinedRoomBuilder::new(room_id!("!push-rules:example.org"))
-            .add_timeline_event(f.text_msg("**🛠 Tool activity (7 updates)**\n\n1. terminal").sender(*BOB).event_id(event_id!("$agent-tools")))
-            .add_timeline_event(f.text_msg("🛠 Tool activity (1 update)\n💻 terminal").sender(*BOB).event_id(event_id!("$agent-tools-raw")))
-            .add_timeline_event(f.text_msg("**💬 Commentary (1 update)**\n\n1. Checking").sender(*BOB).event_id(event_id!("$agent-commentary")))
-            .add_timeline_event(f.text_msg("**🛠 Tool activity (7 updates)**\n\n1. terminal").sender(*CAROL).event_id(event_id!("$human-tools")))
-            .add_timeline_event(f.text_msg("Yes. The vLLM answers are saved.").sender(*BOB).event_id(event_id!("$agent-final"))));
+            .add_timeline_event(f.text_msg("**🛠 Tool activity (7 updates)**\n\n1. terminal").sender(User::Bob).event_id(event_id!("$agent-tools")))
+            .add_timeline_event(f.text_msg("🛠 Tool activity (1 update)\n💻 terminal").sender(User::Bob).event_id(event_id!("$agent-tools-raw")))
+            .add_timeline_event(f.text_msg("**💬 Commentary (1 update)**\n\n1. Checking").sender(User::Bob).event_id(event_id!("$agent-commentary")))
+            .add_timeline_event(f.text_msg("**🛠 Tool activity (7 updates)**\n\n1. terminal").sender(User::Carol).event_id(event_id!("$human-tools")))
+            .add_timeline_event(f.text_msg("Yes. The vLLM answers are saved.").sender(User::Bob).event_id(event_id!("$agent-final"))));
     }).await;
     assert!(!owner
         .agent_notification_event_allowed(ROOM_ID, "$agent-tools")
@@ -753,7 +749,7 @@ async fn agent_policy_uses_sdk_sender_and_synced_account_preferences() {
     }
 
     let disabled = AgentNotificationPreferences {
-        agent_user_ids: vec![BOB.to_string()],
+        agent_user_ids: vec![User::Bob.as_str().to_owned()],
         notify_tool_activity: false,
         notify_commentary: false,
         notify_final_responses: false,
@@ -761,7 +757,7 @@ async fn agent_policy_uses_sdk_sender_and_synced_account_preferences() {
     };
     server.mock_sync().ok_and_run(&client, |builder| {
         builder.add_custom_global_account_data(serde_json::json!({"type":AGENT_NOTIFICATION_PREFERENCES_EVENT_TYPE,"content":disabled}));
-        builder.add_joined_room(JoinedRoomBuilder::new(room_id!("!push-rules:example.org")).add_timeline_event(f.text_msg("Approval Required: Dangerous Command\necho hello").sender(*BOB).server_ts(now).event_id(event_id!("$approval-all-categories-off"))));
+        builder.add_joined_room(JoinedRoomBuilder::new(room_id!("!push-rules:example.org")).add_timeline_event(f.text_msg("Approval Required: Dangerous Command\necho hello").sender(User::Bob).server_ts(now).event_id(event_id!("$approval-all-categories-off"))));
     }).await;
     assert!(owner
         .agent_notification_event_allowed(ROOM_ID, "$approval-all-categories-off")
@@ -790,7 +786,7 @@ async fn confirmed_save_applies_before_sync_and_same_value_remote_reset_wins() {
     let (server, client, f, _) = synced_group_room().await;
     let owner = NativeNotificationDecisionOwner::new(&client, 7).unwrap();
     let preferences = AgentNotificationPreferences {
-        agent_user_ids: vec![BOB.to_string()],
+        agent_user_ids: vec![User::Bob.as_str().to_owned()],
         notify_tool_activity: false,
         ..Default::default()
     };
@@ -822,7 +818,7 @@ async fn confirmed_save_applies_before_sync_and_same_value_remote_reset_wins() {
             builder.add_joined_room(
                 JoinedRoomBuilder::new(room_id!("!push-rules:example.org")).add_timeline_event(
                     f.text_msg("🛠 Tool activity (1 update)\nterminal")
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .event_id(event_id!("$before-pref-sync")),
                 ),
             );
@@ -840,7 +836,7 @@ async fn confirmed_save_applies_before_sync_and_same_value_remote_reset_wins() {
     // Another device resets to absent-settings defaults: same as the original cache.
     server.mock_sync().ok_and_run(&client, |builder| {
         builder.add_custom_global_account_data(serde_json::json!({"type":AGENT_NOTIFICATION_PREFERENCES_EVENT_TYPE,"content":AgentNotificationPreferences::default()}));
-        builder.add_joined_room(JoinedRoomBuilder::new(room_id!("!push-rules:example.org")).add_timeline_event(f.text_msg("🛠 Tool activity (1 update)\nterminal").sender(*BOB).event_id(event_id!("$after-remote-reset"))));
+        builder.add_joined_room(JoinedRoomBuilder::new(room_id!("!push-rules:example.org")).add_timeline_event(f.text_msg("🛠 Tool activity (1 update)\nterminal").sender(User::Bob).event_id(event_id!("$after-remote-reset"))));
     }).await;
     assert_eq!(
         owner
@@ -868,12 +864,12 @@ async fn snapshot_refetches_when_sync_overlaps_an_older_server_response() {
     let (server, client, _, _) = synced_group_room().await;
     let owner = Arc::new(NativeNotificationDecisionOwner::new(&client, 7).unwrap());
     let old = AgentNotificationPreferences {
-        agent_user_ids: vec![BOB.to_string()],
+        agent_user_ids: vec![User::Bob.as_str().to_owned()],
         notify_tool_activity: false,
         ..Default::default()
     };
     let newer = AgentNotificationPreferences {
-        agent_user_ids: vec![BOB.to_string()],
+        agent_user_ids: vec![User::Bob.as_str().to_owned()],
         notify_commentary: false,
         ..Default::default()
     };
@@ -960,7 +956,7 @@ async fn approvals_without_an_agent_list_follow_push_rules_and_name_the_room() {
             builder.add_joined_room(
                 JoinedRoomBuilder::new(room_id!("!push-rules:example.org")).add_timeline_event(
                     f.text_msg("Approval Required: Dangerous Command\necho hello")
-                        .sender(*CAROL)
+                        .sender(User::Carol)
                         .server_ts(now)
                         .event_id(event_id!("$approval-loud")),
                 ),
@@ -995,7 +991,7 @@ async fn approvals_without_an_agent_list_follow_push_rules_and_name_the_room() {
             builder.add_joined_room(
                 JoinedRoomBuilder::new(room_id!("!push-rules:example.org")).add_timeline_event(
                     f.text_msg("Approval Required: Dangerous Command\necho hello")
-                        .sender(*CAROL)
+                        .sender(User::Carol)
                         .server_ts(now)
                         .event_id(event_id!("$approval-muted")),
                 ),
@@ -1019,14 +1015,14 @@ async fn a_configured_agent_list_gates_approval_senders_and_may_bypass_mute() {
     let owner = NativeNotificationDecisionOwner::new(&client, 7).unwrap();
     let now = now_ms();
     let preferences = AgentNotificationPreferences {
-        agent_user_ids: vec![BOB.to_string()],
+        agent_user_ids: vec![User::Bob.as_str().to_owned()],
         ..Default::default()
     };
     server.mock_sync().ok_and_run(&client, |builder| {
         builder.add_custom_global_account_data(serde_json::json!({"type":AGENT_NOTIFICATION_PREFERENCES_EVENT_TYPE,"content":preferences}));
         builder.add_joined_room(JoinedRoomBuilder::new(room_id!("!push-rules:example.org"))
-            .add_timeline_event(f.text_msg("Approval Required: Dangerous Command\nrm -rf /").sender(*CAROL).server_ts(now).event_id(event_id!("$impostor")))
-            .add_timeline_event(f.text_msg("Approval Required: Dangerous Command\necho ok").sender(*BOB).server_ts(now).event_id(event_id!("$agent"))));
+            .add_timeline_event(f.text_msg("Approval Required: Dangerous Command\nrm -rf /").sender(User::Carol).server_ts(now).event_id(event_id!("$impostor")))
+            .add_timeline_event(f.text_msg("Approval Required: Dangerous Command\necho ok").sender(User::Bob).server_ts(now).event_id(event_id!("$agent"))));
     }).await;
 
     // Someone off the list gets an ordinary, push-rule-governed message with
@@ -1061,13 +1057,13 @@ async fn a_configured_agent_list_gates_approval_senders_and_may_bypass_mute() {
                 JoinedRoomBuilder::new(room_id!("!push-rules:example.org"))
                     .add_timeline_event(
                         f.text_msg("Approval Required: Dangerous Command\nrm -rf /")
-                            .sender(*CAROL)
+                            .sender(User::Carol)
                             .server_ts(now)
                             .event_id(event_id!("$impostor-muted")),
                     )
                     .add_timeline_event(
                         f.text_msg("Approval Required: Dangerous Command\necho ok")
-                            .sender(*BOB)
+                            .sender(User::Bob)
                             .server_ts(now)
                             .event_id(event_id!("$agent-muted")),
                     ),
@@ -1110,7 +1106,7 @@ async fn urgent_approval_alerts_are_rate_limited_per_room() {
             for id in &ids {
                 room = room.add_timeline_event(
                     f.text_msg("Approval Required: Dangerous Command\necho hello")
-                        .sender(*CAROL)
+                        .sender(User::Carol)
                         .server_ts(now)
                         .event_id(id),
                 );

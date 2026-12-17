@@ -321,7 +321,7 @@ mod tests {
             snapshot.contains("authority_gate.is_none_or(OwnKeysQueryGate::try_begin)"),
             "owner reads must not repeat the authority /keys/query on every call"
         );
-        assert!(snapshot.contains("eligible_local_authority(Some(devices))"));
+        assert!(snapshot.contains("eligible_local_authority(Some(devices), current_device_id)"));
         assert!(snapshot.contains("Err(matrix_sdk::Error::NoOlmMachine) | Err(_) => None"));
         assert!(!snapshot.contains("device-verification-state-failed"));
     }

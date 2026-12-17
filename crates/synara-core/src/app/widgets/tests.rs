@@ -129,6 +129,8 @@ fn capability_filter_denies_send_without_grant_and_never_grants_rtc() {
         send_delayed_event: true,
         download_file: true,
         rtc_transports: true,
+        rtc_livekit_delegate_delayed_leave: true,
+        rtc_livekit_get_token: true,
     };
 
     let denied = filter_requested_capabilities(
@@ -141,6 +143,8 @@ fn capability_filter_denies_send_without_grant_and_never_grants_rtc() {
     assert!(denied.send.is_empty());
     assert_eq!(denied.read.len(), 1);
     assert!(!denied.rtc_transports);
+    assert!(!denied.rtc_livekit_delegate_delayed_leave);
+    assert!(!denied.rtc_livekit_get_token);
     assert!(!denied.download_file);
     assert!(!denied.update_delayed_event);
     assert!(!denied.send_delayed_event);
@@ -154,6 +158,8 @@ fn capability_filter_denies_send_without_grant_and_never_grants_rtc() {
     );
     assert_eq!(granted.send.len(), 1);
     assert!(!granted.rtc_transports);
+    assert!(!granted.rtc_livekit_delegate_delayed_leave);
+    assert!(!granted.rtc_livekit_get_token);
     assert!(!granted.download_file);
 }
 
@@ -167,6 +173,8 @@ fn capability_filter_clears_read_when_receive_is_denied() {
         send_delayed_event: false,
         download_file: false,
         rtc_transports: false,
+        rtc_livekit_delegate_delayed_leave: false,
+        rtc_livekit_get_token: false,
     };
     let denied = filter_requested_capabilities(requested, &WidgetGrantPolicy::default());
     assert!(denied.read.is_empty());

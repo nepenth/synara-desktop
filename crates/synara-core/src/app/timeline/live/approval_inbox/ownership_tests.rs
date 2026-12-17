@@ -1,7 +1,7 @@
 use super::*;
 use matrix_sdk::ruma::{event_id, room_id, RoomVersionId};
 use matrix_sdk::test_utils::mocks::{MatrixMockServer, RoomMessagesResponseTemplate};
-use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, BOB};
+use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, User};
 
 async fn until(mut condition: impl FnMut() -> bool) {
     timeout(Duration::from_secs(5), async {
@@ -28,7 +28,6 @@ async fn borrowed_covered_and_uncovered_windows_are_read_only_until_view_release
     for (tail, network) in [(0, false), (80, false), (3, true)] {
         let server = MatrixMockServer::new().await;
         let client = server.client_builder().build().await;
-        client.event_cache().subscribe().unwrap();
         let id = room_id!("!borrowed:example.org");
         let user = client.user_id().unwrap().to_owned();
         let f = EventFactory::new().room(id);
@@ -39,34 +38,40 @@ async fn borrowed_covered_and_uncovered_windows_are_read_only_until_view_release
             joined = joined.set_timeline_prev_batch("earlier");
             server
                 .mock_room_messages()
-                .ok(RoomMessagesResponseTemplate::default()
-                    .events(vec![
-                        f.text_msg("Approval required: dangerous command\nrequest")
-                            .sender(*BOB)
-                            .event_id(event_id!("$borrowed-prompt"))
-                            .server_ts(now)
-                            .into_raw_timeline(),
-                        f.text_msg("boundary")
-                            .sender(*BOB)
-                            .server_ts(now - 360_000)
-                            .into_raw_timeline(),
-                    ])
-                    .with_delay(Duration::from_millis(100)))
+                .with_delay(Duration::from_millis(100))
+                .ok(RoomMessagesResponseTemplate::default().events(vec![
+                    f.text_msg("Approval required: dangerous command\nrequest")
+                        .sender(User::Bob)
+                        .event_id(event_id!("$borrowed-prompt"))
+                        .server_ts(now)
+                        .into_raw_timeline(),
+                    f.text_msg("boundary")
+                        .sender(User::Bob)
+                        .server_ts(now - 360_000)
+                        .into_raw_timeline(),
+                ]))
                 .mount()
                 .await;
         } else {
             joined = joined
-                .add_timeline_event(f.text_msg("boundary").sender(*BOB).server_ts(now - 360_000))
+                .add_timeline_event(
+                    f.text_msg("boundary")
+                        .sender(User::Bob)
+                        .server_ts(now - 360_000),
+                )
                 .add_timeline_event(
                     f.text_msg("Approval required: dangerous command\nrequest")
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .event_id(event_id!("$borrowed-prompt"))
                         .server_ts(now),
                 );
         }
         for i in 0..tail {
-            joined = joined
-                .add_timeline_event(f.text_msg(format!("newer {i}")).sender(*BOB).server_ts(now));
+            joined = joined.add_timeline_event(
+                f.text_msg(format!("newer {i}"))
+                    .sender(User::Bob)
+                    .server_ts(now),
+            );
         }
         let room = server.sync_room(&client, joined).await;
         let borrowed = Arc::new(TimelineBuilder::new(&room).build().await.unwrap());
@@ -154,7 +159,6 @@ async fn borrowed_covered_and_uncovered_windows_are_read_only_until_view_release
 async fn sdk_independent_timelines_share_pagination_status_and_history() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let id = room_id!("!shared-cache:example.org");
     let f = EventFactory::new().room(id);
     let room = server
@@ -163,12 +167,13 @@ async fn sdk_independent_timelines_share_pagination_status_and_history() {
             JoinedRoomBuilder::new(id)
                 .add_state_event(f.create(client.user_id().unwrap(), RoomVersionId::V11))
                 .set_timeline_prev_batch("earlier")
-                .add_timeline_event(f.text_msg("recent").sender(*BOB)),
+                .add_timeline_event(f.text_msg("recent").sender(User::Bob)),
         )
         .await;
     server
         .mock_room_messages()
-        .ok(RoomMessagesResponseTemplate::default().with_delay(Duration::from_millis(300)))
+        .with_delay(Duration::from_millis(300))
+        .ok(RoomMessagesResponseTemplate::default())
         .mount()
         .await;
     let view = TimelineBuilder::new(&room).build().await.unwrap();
@@ -194,7 +199,6 @@ async fn sdk_independent_timelines_share_pagination_status_and_history() {
 async fn view_open_does_not_wait_for_detached_sdk_pagination_and_failed_open_releases_protection() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let id = room_id!("!open-during-discovery:example.org");
     let f = EventFactory::new().room(id);
     let now = agent_approval_now_ms().unwrap();
@@ -204,20 +208,19 @@ async fn view_open_does_not_wait_for_detached_sdk_pagination_and_failed_open_rel
     for i in 0..3 {
         joined = joined.add_timeline_event(
             f.text_msg(format!("recent {i}"))
-                .sender(*BOB)
+                .sender(User::Bob)
                 .server_ts(now),
         );
     }
     let room = server.sync_room(&client, joined).await;
     server
         .mock_room_messages()
-        .ok(RoomMessagesResponseTemplate::default()
-            .events(vec![f
-                .text_msg("older boundary")
-                .sender(*BOB)
-                .server_ts(now - 360_000)
-                .into_raw_timeline()])
-            .with_delay(Duration::from_millis(700)))
+        .with_delay(Duration::from_millis(700))
+        .ok(RoomMessagesResponseTemplate::default().events(vec![f
+            .text_msg("older boundary")
+            .sender(User::Bob)
+            .server_ts(now - 360_000)
+            .into_raw_timeline()]))
         .mount()
         .await;
     let owner = Arc::new(NativeTimelineOwner::new(&client, Arc::new(|_| {}), 11));
@@ -250,7 +253,13 @@ async fn view_open_does_not_wait_for_detached_sdk_pagination_and_failed_open_rel
         .unwrap();
     // Once the detached page settles, the protected room takes no more
     // inbox pages.
-    let (cache, _subscription) = room.event_cache().await.unwrap();
+    let (cache, _subscription) = room
+        .client()
+        .event_cache()
+        .unwrap()
+        .room(room.room_id())
+        .await
+        .unwrap();
     let mut status = cache.pagination().status();
     timeout(Duration::from_secs(3), async {
         while matches!(status.next_now(), PaginationStatus::Paginating) {
@@ -294,7 +303,6 @@ async fn view_open_does_not_wait_for_detached_sdk_pagination_and_failed_open_rel
 async fn view_open_does_not_wait_for_a_stuck_discovery_page() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let id = room_id!("!open-after-pagination-timeout:example.org");
     let f = EventFactory::new().room(id);
     let now = agent_approval_now_ms().unwrap();
@@ -304,20 +312,19 @@ async fn view_open_does_not_wait_for_a_stuck_discovery_page() {
     for i in 0..3 {
         joined = joined.add_timeline_event(
             f.text_msg(format!("recent {i}"))
-                .sender(*BOB)
+                .sender(User::Bob)
                 .server_ts(now),
         );
     }
     let room = server.sync_room(&client, joined).await;
     server
         .mock_room_messages()
-        .ok(RoomMessagesResponseTemplate::default()
-            .events(vec![f
-                .text_msg("older boundary")
-                .sender(*BOB)
-                .server_ts(now - 360_000)
-                .into_raw_timeline()])
-            .with_delay(Duration::from_secs(30)))
+        .with_delay(Duration::from_secs(30))
+        .ok(RoomMessagesResponseTemplate::default().events(vec![f
+            .text_msg("older boundary")
+            .sender(User::Bob)
+            .server_ts(now - 360_000)
+            .into_raw_timeline()]))
         .mount()
         .await;
     let owner = Arc::new(NativeTimelineOwner::new(&client, Arc::new(|_| {}), 12));
@@ -349,7 +356,13 @@ async fn view_open_does_not_wait_for_a_stuck_discovery_page() {
         .expect("open task")
         .expect("open_at");
     assert_eq!(opened.snapshot.room_id, id.as_str());
-    let (cache, _subscription) = room.event_cache().await.unwrap();
+    let (cache, _subscription) = room
+        .client()
+        .event_cache()
+        .unwrap()
+        .room(room.room_id())
+        .await
+        .unwrap();
     assert!(
         matches!(
             cache.pagination().status().get(),
@@ -421,7 +434,6 @@ async fn cached_coverage_and_permissions_survive_pause_then_update_from_native_s
     use matrix_sdk::ruma::events::room::power_levels::RoomPowerLevelsEventContent;
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let id = room_id!("!cached-permission:example.org");
     let user = client.user_id().unwrap().to_owned();
     let f = EventFactory::new().room(id);
@@ -438,7 +450,11 @@ async fn cached_coverage_and_permissions_survive_pause_then_update_from_native_s
             JoinedRoomBuilder::new(id)
                 .add_state_event(f.create(&user, RoomVersionId::V11))
                 .add_state_event(f.event(levels(0)).sender(&user).state_key(""))
-                .add_timeline_event(f.text_msg("covered").sender(*BOB).server_ts(now - 360_000)),
+                .add_timeline_event(
+                    f.text_msg("covered")
+                        .sender(User::Bob)
+                        .server_ts(now - 360_000),
+                ),
         )
         .await;
     let mut inbox = ApprovalInboxOwner::new(27);
@@ -496,7 +512,6 @@ async fn cached_coverage_and_permissions_survive_pause_then_update_from_native_s
 async fn idle_list_does_not_keep_a_discovery_gap_as_a_rail_alarm() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let id = room_id!("!idle-gap-alarm:example.org");
     let user = client.user_id().unwrap().to_owned();
     let f = EventFactory::new().room(id);
@@ -507,7 +522,7 @@ async fn idle_list_does_not_keep_a_discovery_gap_as_a_rail_alarm() {
             JoinedRoomBuilder::new(id)
                 .set_timeline_prev_batch("earlier")
                 .add_state_event(f.create(&user, RoomVersionId::V11))
-                .add_timeline_event(f.text_msg("recent only").sender(*BOB).server_ts(now)),
+                .add_timeline_event(f.text_msg("recent only").sender(User::Bob).server_ts(now)),
         )
         .await;
     server.mock_room_messages().error500().mount().await;
@@ -549,7 +564,6 @@ async fn idle_list_does_not_keep_a_discovery_gap_as_a_rail_alarm() {
 async fn borrowed_boundary_loss_is_neutral_until_owned_discovery_resumes() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let id = room_id!("!deferred-gap:example.org");
     let f = EventFactory::new().room(id);
     let now = agent_approval_now_ms().unwrap();
@@ -562,13 +576,13 @@ async fn borrowed_boundary_loss_is_neutral_until_owned_discovery_resumes() {
                 .add_state_event(f.create(client.user_id().unwrap(), RoomVersionId::V11))
                 .add_timeline_event(
                     f.text_msg("boundary")
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .event_id(boundary)
                         .server_ts(now - 360_000),
                 )
                 .add_timeline_event(
                     f.text_msg("Approval required: dangerous command\nrequest")
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .event_id(prompt)
                         .server_ts(now),
                 ),
@@ -608,20 +622,19 @@ async fn borrowed_boundary_loss_is_neutral_until_owned_discovery_resumes() {
     assert_eq!(message_requests(&server).await, 0);
     server
         .mock_room_messages()
-        .ok(RoomMessagesResponseTemplate::default()
-            .events(vec![
-                f.text_msg("Approval required: dangerous command\nrequest")
-                    .sender(*BOB)
-                    .event_id(prompt)
-                    .server_ts(now)
-                    .into_raw_timeline(),
-                f.text_msg("boundary")
-                    .sender(*BOB)
-                    .event_id(boundary)
-                    .server_ts(now - 360_000)
-                    .into_raw_timeline(),
-            ])
-            .with_delay(Duration::from_millis(100)))
+        .with_delay(Duration::from_millis(100))
+        .ok(RoomMessagesResponseTemplate::default().events(vec![
+            f.text_msg("Approval required: dangerous command\nrequest")
+                .sender(User::Bob)
+                .event_id(prompt)
+                .server_ts(now)
+                .into_raw_timeline(),
+            f.text_msg("boundary")
+                .sender(User::Bob)
+                .event_id(boundary)
+                .server_ts(now - 360_000)
+                .into_raw_timeline(),
+        ]))
         .mount()
         .await;
     server
@@ -630,7 +643,11 @@ async fn borrowed_boundary_loss_is_neutral_until_owned_discovery_resumes() {
             JoinedRoomBuilder::new(id)
                 .set_timeline_limited()
                 .set_timeline_prev_batch("recover-after-close")
-                .add_timeline_event(f.text_msg("after reset").sender(*BOB).server_ts(now + 1)),
+                .add_timeline_event(
+                    f.text_msg("after reset")
+                        .sender(User::Bob)
+                        .server_ts(now + 1),
+                ),
         )
         .await;
     until(|| state.lock().unwrap().deferred).await;

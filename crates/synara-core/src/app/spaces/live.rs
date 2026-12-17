@@ -567,7 +567,8 @@ mod parent_tests {
                     .add_state_event(s.member(carol))
                     .add_state_event(s.member(own))
                     .add_state_event(
-                        s.power_levels(&mut BTreeMap::from([(bob.to_owned(), Int::from(100))]))
+                        s.power_levels()
+                            .set_users([(bob.to_owned(), Int::from(100))])
                             .sender(bob),
                     )
                     .add_state_event(raw_state(serde_json::json!({

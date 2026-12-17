@@ -130,6 +130,7 @@ async fn password_reset_after_a_wrong_password_publishes_a_new_identity_then_rec
     let creations_before = backup_creations(&server).await;
 
     let client = alice(&server, device_id!("NEWDEVICE")).await;
+    server.mock_sync().ok_and_run(&client, |_| {}).await;
     let outcome = bootstrap_after_login(&client, PASSWORD).await;
     assert_eq!(outcome, LoginCrossSigningOutcome::AlreadyConfigured);
     let core = signed_in_core(&client, device_id!("NEWDEVICE"), 6).await;
@@ -183,6 +184,7 @@ async fn approval_reset_returns_the_account_page_and_waits_for_approval() {
     account_with_lost_identity(&server).await;
     let approved = require_account_page_approval(&server).await;
     let client = alice(&server, device_id!("NEWDEVICE")).await;
+    server.mock_sync().ok_and_run(&client, |_| {}).await;
     let flow = IdentityResetFlow::with_wait(3, Duration::from_millis(1200));
 
     let started = flow.start(&client).await.unwrap();
@@ -315,12 +317,12 @@ async fn verify_prompt_shows_once_for_a_new_device_of_an_existing_identity() {
 }
 
 /// Settings' reset on a device that holds the account's identity, cancelled
-/// at the password step. The published identity is unchanged, but the SDK
-/// already removed key backup and recovery and replaced this device's private
-/// keys, so recovery setup is offered yet must wait for verification; it
-/// never stores the unpublished keys.
+/// at the password step. In SDK 0.21+, cross-signing is reset before backup
+/// and recovery are deleted and unpublished keys are not committed on cancel,
+/// so cancelling leaves the published identity, local private keys, and
+/// existing recovery intact.
 #[tokio::test]
-async fn cancelling_after_start_points_back_to_recovery_setup_without_unpublished_keys() {
+async fn cancelling_after_start_preserves_identity_and_recovery_without_unpublished_keys() {
     let server = keys_server().await;
     require_password_for_uploads(&server).await;
     mount_recovery_homeserver(&server).await;
@@ -346,19 +348,17 @@ async fn cancelling_after_start_points_back_to_recovery_setup_without_unpublishe
     let after = core.secret_storage_status().await.unwrap();
     assert_eq!(
         after.action,
-        MatrixSecretStorageActionResponse::BootstrapRequired,
-        "recovery is off after the cancelled reset and Set Up Recovery is offered"
+        MatrixSecretStorageActionResponse::None,
+        "cancelling before auth preserves existing key backup and recovery"
     );
     assert!(
-        !after.bootstrap_ready,
-        "the unpublished keys were dropped, so setup waits for verification"
-    );
-    assert_eq!(
-        core.secret_storage_bootstrap("replacement passphrase")
+        client
+            .encryption()
+            .cross_signing_status()
             .await
-            .err()
-            .and_then(|error| error.diagnostic_id),
-        Some("v-crypto.4-bootstrap-cross-signing-required".to_owned())
+            .unwrap()
+            .is_complete(),
+        "cancelling leaves the device's existing cross-signing keys intact"
     );
     // The homeserver still has the old identity.
     let user = matrix_sdk::ruma::user_id!("@alice:example.org");

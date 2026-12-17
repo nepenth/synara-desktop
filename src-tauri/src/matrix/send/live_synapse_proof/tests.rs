@@ -244,11 +244,6 @@ async fn live_native_attachment_send_against_disposable_synapse_when_configured(
     .expect("password login");
 
     client
-        .event_cache()
-        .subscribe()
-        .expect("subscribe event cache for native attachment proof");
-
-    client
         .sync_once(SyncSettings::default().timeout(Duration::from_secs(3)))
         .await
         .expect("initial sync");
@@ -396,11 +391,6 @@ async fn live_native_poll_send_and_respond_against_disposable_synapse_when_confi
     )
     .await
     .expect("password login");
-
-    client
-        .event_cache()
-        .subscribe()
-        .expect("subscribe event cache for native poll proof");
 
     client
         .sync_once(SyncSettings::default().timeout(Duration::from_secs(3)))

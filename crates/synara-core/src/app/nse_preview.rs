@@ -70,6 +70,10 @@ pub struct NseEventPreview {
     pub approval_reason: Option<String>,
     pub approval_command: Option<String>,
     pub origin_server_ts: u64,
+    /// Whether the current user has permission to send messages in this room
+    /// (SDK 0.21 `NotificationItem::can_send_message`), for future quick-reply
+    /// notification actions.
+    pub can_send_message: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -519,6 +523,7 @@ fn preview_from_status_with_preferences(
         approval_reason: approval_summary.reason,
         approval_command: approval_summary.command,
         origin_server_ts: original.origin_server_ts.get().into(),
+        can_send_message: item.can_send_message,
     })
 }
 
@@ -567,7 +572,11 @@ mod tests {
         }
     }
 
-    fn policy_status(sender: &str, body: &str) -> NotificationStatus {
+    fn policy_status_with_send(
+        sender: &str,
+        body: &str,
+        can_send_message: bool,
+    ) -> NotificationStatus {
         use matrix_sdk::ruma::serde::Raw;
         use matrix_sdk_ui::notification_client::{NotificationItem, RawNotificationEvent};
         let raw: Raw<AnySyncTimelineEvent> = Raw::from_json(serde_json::value::to_raw_value(&serde_json::json!({"type":"m.room.message","event_id":"$event","sender":sender,"origin_server_ts":1000,"content":{"msgtype":"m.text","body":body}})).unwrap());
@@ -593,7 +602,27 @@ mod tests {
             thread_id: None,
             actions: None,
             room_is_dm: false,
+            can_send_message,
         }))
+    }
+
+    fn policy_status(sender: &str, body: &str) -> NotificationStatus {
+        policy_status_with_send(sender, body, true)
+    }
+
+    #[test]
+    fn nse_preview_preserves_can_send_message_flag() {
+        let allowed =
+            preview_from_status(policy_status_with_send("@alice:example.org", "hello", true))
+                .expect("allowed preview");
+        assert!(allowed.can_send_message);
+        let readonly = preview_from_status(policy_status_with_send(
+            "@alice:example.org",
+            "hello",
+            false,
+        ))
+        .expect("readonly preview");
+        assert!(!readonly.can_send_message);
     }
     #[test]
     fn nse_policy_filters_actual_sender_before_truncation_but_never_approval() {

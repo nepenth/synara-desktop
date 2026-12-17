@@ -380,6 +380,7 @@ async fn default_registry_dispatches_matrix_session_snapshot() {
             "matrix_reaction_ensure",
             "matrix_reaction_redact",
             "matrix_register_flows",
+            "matrix_report_user",
             "matrix_restricted_join_reparent",
             "matrix_room_alias_check",
             "matrix_room_alias_create",

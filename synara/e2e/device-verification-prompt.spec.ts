@@ -36,7 +36,7 @@ test('the prompt offers verification, the recovery key and a reset', async ({ pa
     'Messages that only your old keys can read may be lost, unless another device still has them.'
   );
   await expect(reset).toContainText(
-    'Starting the reset removes your key backup and recovery key right away, even if you cancel before it finishes.'
+    'Confirming the reset removes your key backup and recovery key. Cancelling before you confirm leaves them unchanged.'
   );
   await shot(page, 'reset-identity-warning');
 
@@ -44,8 +44,10 @@ test('the prompt offers verification, the recovery key and a reset', async ({ pa
   const password = page.getByRole('dialog', { name: 'Reset identity' });
   await expect(password.getByText('Account password', { exact: true })).toBeVisible();
   await password.getByRole('button', { name: 'Cancel', exact: true }).click();
-  // Cancelling after Start points back to recovery setup.
-  await expect(password).toContainText('Set up recovery in Settings once this device is verified');
+  // Cancelling before confirming leaves identity, backup, and recovery intact.
+  await expect(password).toContainText(
+    'Your identity, key backup, and recovery key were not changed.'
+  );
   await password.getByRole('button', { name: 'Close', exact: true }).last().click();
   await expect(password).toBeHidden();
 });

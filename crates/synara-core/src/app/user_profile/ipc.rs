@@ -36,6 +36,13 @@ pub struct MatrixIgnoredUsersWriteResult {
     pub status: WriteAck,
 }
 
+/// Result of reporting a user to the homeserver (`Client::report_user`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MatrixReportUserWriteResult {
+    pub status: WriteAck,
+}
+
 /// Homeserver-attached email addresses. Addresses only — no tokens, no
 /// `client_secret`, no session ids.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

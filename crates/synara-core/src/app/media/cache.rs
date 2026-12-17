@@ -567,7 +567,7 @@ mod tests {
             .await;
 
         let client = mock.client_builder().build().await;
-        let room = mock.sync_joined_room(&client, &DEFAULT_TEST_ROOM_ID).await;
+        let room = mock.sync_joined_room(&client, *DEFAULT_TEST_ROOM_ID).await;
         mock.mock_room_state_encryption().encrypted().mount().await;
         let (_, mut updates) = room.send_queue().subscribe().await.expect("subscribe");
 

@@ -26,4 +26,5 @@ public struct NsePreviewDto: Equatable, Hashable
   public var approvalReason: String?
   public var approvalCommand: String?
   public var originServerTs: UInt64
-  public init(eventType: String, senderId: String?, body: String?, messageType: String?, isAgentApproval: Bool, approvalReason: String?, approvalCommand: String?, originServerTs: UInt64)
+  public var canSendMessage: Bool
+  public init(eventType: String, senderId: String?, body: String?, messageType: String?, isAgentApproval: Bool, approvalReason: String?, approvalCommand: String?, originServerTs: UInt64, canSendMessage: Bool)

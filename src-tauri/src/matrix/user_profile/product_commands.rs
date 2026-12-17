@@ -77,6 +77,15 @@ pub async fn matrix_ignored_users_unignore(
 }
 
 #[tauri::command]
+pub async fn matrix_report_user(
+    core: State<'_, Arc<synara_core::Core>>,
+    user_id: String,
+    reason: Option<String>,
+) -> Result<synara_core::app::user_profile::MatrixReportUserWriteResult, MatrixAuthCommandError> {
+    crate::bridge::ignored_users::report_user(core.inner().as_ref(), user_id, reason).await
+}
+
+#[tauri::command]
 pub async fn matrix_user_directory_search(
     core: State<'_, Arc<synara_core::Core>>,
     term: String,

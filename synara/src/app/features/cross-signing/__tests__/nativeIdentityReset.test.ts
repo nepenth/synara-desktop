@@ -53,7 +53,10 @@ test('the warning names every consequence before anything is reset', () => {
   assert.match(text, /identity changed/);
   assert.match(text, /verify .* again/);
   assert.match(text, /may be lost, unless another device still has them/);
-  assert.match(text, /removes your key backup and recovery key right away, even if you cancel/);
+  assert.match(
+    text,
+    /Confirming the reset removes your key backup and recovery key\. Cancelling before you confirm leaves them unchanged\./
+  );
 });
 
 test('only failures that may have removed recovery point back to recovery setup', () => {
@@ -68,16 +71,21 @@ test('only failures that may have removed recovery point back to recovery setup'
   );
   assert.equal(
     identityResetMayLeaveRecoveryOff(copy('v-crypto.2-identity-reset-auth-unsupported')),
-    true
+    false
   );
+  assert.equal(
+    identityResetMayLeaveRecoveryOff(copy('v-crypto.2-identity-reset-requires-session')),
+    false
+  );
+  assert.equal(identityResetMayLeaveRecoveryOff(copy('v-crypto.2-identity-reset-network')), true);
   assert.equal(identityResetMayLeaveRecoveryOff(IDENTITY_RESET_FAILED), true);
   assert.match(
     IDENTITY_RESET_COPY.cancelled,
-    /Set up recovery in Settings once this device is verified/
+    /Your identity, key backup, and recovery key were not changed\./
   );
   assert.match(
     IDENTITY_RESET_COPY.recoveryMayBeOff,
-    /Set up recovery in Settings once this device is verified/
+    /Check Recovery in Settings once this device is verified/
   );
 });
 

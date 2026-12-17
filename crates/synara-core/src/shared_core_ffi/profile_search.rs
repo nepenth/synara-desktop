@@ -6,6 +6,7 @@ use crate::app::user_profile::MatrixIgnoredUsersSnapshot;
 use crate::app::user_profile::MatrixIgnoredUsersWriteResult;
 use crate::app::user_profile::MatrixOwnProfile;
 use crate::app::user_profile::MatrixProfileWriteResult;
+use crate::app::user_profile::MatrixReportUserWriteResult;
 use crate::app::user_profile::MatrixThreepidAddResult;
 use crate::app::user_profile::MatrixThreepidEmailTokenResult;
 use crate::app::user_profile::MatrixThreepidSnapshot;
@@ -195,6 +196,90 @@ pub(super) fn ignored_users_write_dto(
         ignored_users_failed(IGNORED_USERS_FAILED_CODE, IGNORED_USERS_FAILED_DESCRIPTION)
     })?;
     Ok(IgnoredUsersWriteDto {
+        status: status.into(),
+    })
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ReportUserWriteDto {
+    pub status: WriteAckDto,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Error)]
+pub enum ReportUserCommandError {
+    Failed { code: String, description: String },
+}
+
+impl std::fmt::Display for ReportUserCommandError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Failed { description, .. } => formatter.write_str(description),
+        }
+    }
+}
+
+impl std::error::Error for ReportUserCommandError {}
+
+pub(super) fn report_user_failed(code: &str, description: &'static str) -> ReportUserCommandError {
+    ReportUserCommandError::Failed {
+        code: code.to_owned(),
+        description: description.to_owned(),
+    }
+}
+
+pub(super) fn map_report_user_core_error(error: MatrixIpcError) -> ReportUserCommandError {
+    match error.diagnostic_id.as_deref() {
+        Some(code)
+            if code == REPORT_USER_NO_SESSION_CODE || code == "v-profile.report-no-session" =>
+        {
+            report_user_failed(code, REPORT_USER_NO_SESSION_DESCRIPTION)
+        }
+        Some(code @ "v-profile.report-rate-limited") => report_user_failed(
+            code,
+            "Your homeserver is limiting how fast you can submit reports. Try again later.",
+        ),
+        Some(code @ "v-profile.report-not-found") => {
+            report_user_failed(code, "That user could not be found on your homeserver.")
+        }
+        Some(code)
+            if matches!(
+                code,
+                "v-profile.report-invalid-user-id"
+                    | "v-profile.report-self"
+                    | "v-profile.report-invalid-reason"
+            ) =>
+        {
+            report_user_failed(code, "The user report request is invalid.")
+        }
+        Some(code) if code.starts_with("v-profile.report-") => {
+            report_user_failed(code, REPORT_USER_FAILED_DESCRIPTION)
+        }
+        _ => report_user_failed(REPORT_USER_FAILED_CODE, REPORT_USER_FAILED_DESCRIPTION),
+    }
+}
+
+pub(super) fn report_user_envelope_payload(
+    payload: serde_json::Value,
+) -> Result<serde_json::Value, ReportUserCommandError> {
+    let size = serde_json::to_vec(&payload)
+        .map(|bytes| bytes.len())
+        .unwrap_or(usize::MAX);
+    if size > MAX_ENVELOPE_PAYLOAD_JSON_BYTES {
+        return Err(report_user_failed(
+            REPORT_USER_FAILED_CODE,
+            REPORT_USER_FAILED_DESCRIPTION,
+        ));
+    }
+    Ok(payload)
+}
+
+pub(super) fn report_user_write_dto(
+    payload: MatrixReportUserWriteResult,
+) -> Result<ReportUserWriteDto, ReportUserCommandError> {
+    let status = Some(payload.status).ok_or_else(|| {
+        report_user_failed(REPORT_USER_FAILED_CODE, REPORT_USER_FAILED_DESCRIPTION)
+    })?;
+    Ok(ReportUserWriteDto {
         status: status.into(),
     })
 }
@@ -678,6 +763,23 @@ impl SharedCore {
         )
         .await
         .and_then(ignored_users_write_dto)
+    }
+
+    pub async fn report_user(
+        &self,
+        user_id: String,
+        reason: Option<String>,
+    ) -> Result<ReportUserWriteDto, ReportUserCommandError> {
+        report_user_envelope_payload(serde_json::json!({
+            "userId": user_id,
+            "reason": reason,
+        }))?;
+        let response = self
+            .core
+            .report_user(crate::core_api::MatrixReportUserRequest { user_id, reason })
+            .await
+            .map_err(map_report_user_core_error)?;
+        report_user_write_dto(response)
     }
 
     pub async fn user_directory_search(

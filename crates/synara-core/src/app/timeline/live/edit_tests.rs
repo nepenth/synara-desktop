@@ -5,7 +5,7 @@
 use super::*;
 use matrix_sdk::ruma::{room_id, RoomVersionId};
 use matrix_sdk::test_utils::mocks::{MatrixMockServer, RoomMessagesResponseTemplate};
-use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, BOB};
+use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, User};
 use ruma::event_id;
 
 async fn sent_bodies(server: &MatrixMockServer) -> Vec<serde_json::Value> {
@@ -26,7 +26,6 @@ async fn sent_bodies(server: &MatrixMockServer) -> Vec<serde_json::Value> {
 async fn editing_a_queued_message_replaces_it_before_it_is_sent() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!s16-local:example.org");
     let f = EventFactory::new().room(room_id);
     server
@@ -98,7 +97,6 @@ async fn editing_a_queued_message_replaces_it_before_it_is_sent() {
 async fn editing_an_unknown_queued_message_without_an_event_id_fails() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!s16-missing:example.org");
     server.sync_joined_room(&client, room_id).await;
     server.mock_room_state_encryption().plain().mount().await;
@@ -133,7 +131,6 @@ async fn editing_an_unknown_queued_message_without_an_event_id_fails() {
 async fn editing_a_sent_message_uses_the_sdk_replacement_and_notifies_new_mentions_once() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!s16-remote:example.org");
     let original_id = event_id!("$s16-original");
     let own = client.user_id().unwrap().to_owned();
@@ -147,7 +144,7 @@ async fn editing_a_sent_message_uses_the_sdk_replacement_and_notifies_new_mentio
                     f.text_msg("hi bob")
                         .sender(&own)
                         .event_id(original_id)
-                        .mentions(Mentions::with_user_ids([BOB.to_owned()])),
+                        .mentions(Mentions::with_user_ids([User::Bob.into()])),
                 ),
         )
         .await;
@@ -168,7 +165,10 @@ async fn editing_a_sent_message_uses_the_sdk_replacement_and_notifies_new_mentio
             "hi bob and carol".to_owned(),
             Some("m.notice".to_owned()),
             None,
-            Some(vec![BOB.to_string(), "@carol:example.org".to_owned()]),
+            Some(vec![
+                User::Bob.as_str().to_owned(),
+                "@carol:example.org".to_owned(),
+            ]),
             None,
             None,
             None,
@@ -189,7 +189,7 @@ async fn editing_a_sent_message_uses_the_sdk_replacement_and_notifies_new_mentio
     assert_eq!(edit["m.new_content"]["body"], "hi bob and carol");
     assert_eq!(
         edit["m.new_content"]["m.mentions"]["user_ids"],
-        serde_json::json!([BOB.as_str(), "@carol:example.org"])
+        serde_json::json!([User::Bob.as_str(), "@carol:example.org"])
     );
     // Bob was already mentioned; only Carol is notified by the edit.
     assert_eq!(
@@ -202,7 +202,6 @@ async fn editing_a_sent_message_uses_the_sdk_replacement_and_notifies_new_mentio
 async fn editing_someone_elses_message_is_refused() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!s16-not-own:example.org");
     let theirs = event_id!("$s16-theirs");
     let f = EventFactory::new().room(room_id);
@@ -211,7 +210,7 @@ async fn editing_someone_elses_message_is_refused() {
             &client,
             JoinedRoomBuilder::new(room_id)
                 .add_state_event(f.create(client.user_id().unwrap(), RoomVersionId::V11))
-                .add_timeline_event(f.text_msg("bob's").sender(*BOB).event_id(theirs)),
+                .add_timeline_event(f.text_msg("bob's").sender(User::Bob).event_id(theirs)),
         )
         .await;
     server.mock_room_send().ok(theirs).expect(0).mount().await;

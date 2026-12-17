@@ -14,7 +14,6 @@ use synara_core::app::search::list_room_attachments;
 async fn lists_media_in_range_and_skips_text_and_files() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
 
     let room_id = room_id!("!media:localhost");
     let f = EventFactory::new()
@@ -54,7 +53,7 @@ async fn lists_media_in_range_and_skips_text_and_files() {
                         "old.png".to_owned(),
                         mxc_uri!("mxc://localhost/old").to_owned(),
                     )
-                    .event_id(&EventId::parse("$old:localhost").expect("event id"))
+                    .event_id(EventId::parse("$old:localhost").expect("event id"))
                     .server_ts(too_old),
                 ),
         )
@@ -87,7 +86,6 @@ async fn lists_media_in_range_and_skips_text_and_files() {
 async fn lists_files_without_media() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
 
     let room_id = room_id!("!files:localhost");
     let f = EventFactory::new()
@@ -115,7 +113,7 @@ async fn lists_files_without_media() {
                         "pic.png".to_owned(),
                         mxc_uri!("mxc://localhost/img").to_owned(),
                     )
-                    .event_id(&EventId::parse("$img:localhost").expect("event id"))
+                    .event_id(EventId::parse("$img:localhost").expect("event id"))
                     .server_ts(ts),
                 ),
         )

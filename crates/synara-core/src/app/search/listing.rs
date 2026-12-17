@@ -61,7 +61,6 @@ pub async fn list_room_attachments(
     let room = client
         .get_room(room_id.as_ref())
         .ok_or("v-search.invalid-room")?;
-    let _ = client.event_cache().subscribe();
 
     let mut seen = HashSet::new();
     let mut matches = Vec::new();
@@ -145,7 +144,11 @@ pub async fn list_room_attachments(
 }
 
 async fn collect_cached_events(room: &matrix_sdk::Room, cap: usize) -> Vec<TimelineEvent> {
-    let Ok((cache, _handles)) = room.event_cache().await else {
+    let client = room.client();
+    let Some(event_cache) = client.event_cache() else {
+        return Vec::new();
+    };
+    let Ok((cache, _handles)) = event_cache.room(room.room_id()).await else {
         return Vec::new();
     };
     let mut events = Vec::new();

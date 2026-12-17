@@ -1061,7 +1061,7 @@ impl NativeRoomJoinRuleOwner {
             .get_room(&room_id)
             .ok_or("v-send.r-room-profile-retention-room-not-found")?;
         // SDK maps unimplemented retention-config to `Ok(None)` (unknown, not forever).
-        let (max_lifetime, min_lifetime) = match room.effective_retention().await {
+        let (max_lifetime, min_lifetime) = match room.effective_retention(true).await {
             Ok(Some(policy)) => (policy.max_lifetime(), policy.min_lifetime()),
             Ok(None) => (None, None),
             Err(_) => return Err("v-send.r-room-profile-retention-sdk-failed"),

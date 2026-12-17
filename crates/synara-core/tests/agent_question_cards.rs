@@ -5,7 +5,7 @@
 use std::{sync::Arc, time::Duration};
 
 use matrix_sdk::test_utils::mocks::{MatrixMockServer, RoomMessagesResponseTemplate};
-use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, BOB};
+use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, User};
 use ruma::{event_id, room_id, serde::Raw, RoomVersionId};
 use serde_json::{json, Value};
 use synara_core::app::agent_questions::{
@@ -46,7 +46,7 @@ fn card_event(event_id: &str, ts: u64, payload: Value) -> Raw<ruma::events::AnyS
     raw_event(json!({
         "type": "m.room.message",
         "event_id": event_id,
-        "sender": BOB.as_str(),
+        "sender": User::Bob.as_str(),
         "origin_server_ts": ts,
         "content": {
             "msgtype": "m.text",
@@ -88,7 +88,6 @@ async fn wait_for_rows(
 async fn question_cards_project_answer_and_settle_through_the_sdk_timeline() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!question-cards:example.org");
     let own_user = client.user_id().unwrap().to_owned();
     let now = std::time::SystemTime::now()
@@ -112,7 +111,7 @@ async fn question_cards_project_answer_and_settle_through_the_sdk_timeline() {
                 ))
                 .add_timeline_event(
                     f.text_msg(FALLBACK)
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .event_id(fallback)
                         .server_ts(now - 2_000),
                 )
@@ -249,7 +248,7 @@ async fn question_cards_project_answer_and_settle_through_the_sdk_timeline() {
             JoinedRoomBuilder::new(room_id).add_timeline_event(raw_event(json!({
                 "type": "m.room.message",
                 "event_id": "$structured-settled",
-                "sender": BOB.as_str(),
+                "sender": User::Bob.as_str(),
                 "origin_server_ts": now,
                 "content": {
                     "msgtype": "m.text",
