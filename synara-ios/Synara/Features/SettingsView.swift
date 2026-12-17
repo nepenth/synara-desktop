@@ -3031,9 +3031,9 @@ extension SynaraCryptoCrossSigningStatus {
 /// Reset Identity, in desktop's order: the warning, then the password or the
 /// browser approval the homeserver asks for, then recovery setup.
 ///
-/// Leaving the password or approval step cancels the reset in Core; the SDK
-/// has already deleted key backup and disabled recovery by then, so the
-/// cancelled state and terminal failures point back to recovery setup.
+/// Since matrix-sdk 0.21, backup and recovery are only deleted once
+/// authentication succeeds (or immediately when no authentication is required),
+/// so cancelling before confirming leaves identity, backup, and recovery intact.
 @MainActor
 final class IdentityResetFlow: ObservableObject {
     enum Phase: Equatable {
@@ -3117,7 +3117,9 @@ final class IdentityResetFlow: ObservableObject {
             errorMessage = IdentityResetCopy.approvalPending
         case .failed(let message):
             errorMessage = message
-            if message != IdentityResetCopy.authUnsupported {
+            if message != IdentityResetCopy.authUnsupported
+                && message != IdentityResetCopy.requiresSession
+            {
                 recoveryMayBeOff = true
             }
         }

@@ -3103,7 +3103,14 @@ final class SharedCoreCryptoStatusService: CryptoStatusServicing {
 
     func startIdentityReset() async -> IdentityResetResult {
         do {
-            return Self.identityResetResult(try await SharedCoreBackupRestore.identityResetStart(core: host.core))
+            let dto = try await SharedCoreBackupRestore.identityResetStart(core: host.core)
+            let result = Self.identityResetResult(dto)
+            // If Core created a pending OAuth handle whose approval URL we
+            // refuse to open, cancel it right away so it does not linger.
+            if dto.step == .approvalRequired, case .failed = result {
+                try? await SharedCoreBackupRestore.identityResetCancel(core: host.core)
+            }
+            return result
         } catch {
             return Self.identityResetFailure(error)
         }
@@ -3165,6 +3172,10 @@ final class SharedCoreCryptoStatusService: CryptoStatusServicing {
             return .failed(IdentityResetCopy.network)
         case "v-crypto.2-identity-reset-auth-unsupported":
             return .failed(IdentityResetCopy.authUnsupported)
+        case "p2-identity-reset-no-session",
+             "v-crypto.2-identity-reset-requires-session",
+             "v-crypto.2-cross-signing-user-missing":
+            return .failed(IdentityResetCopy.requiresSession)
         default:
             return .failed(IdentityResetCopy.failed)
         }

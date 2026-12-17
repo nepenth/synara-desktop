@@ -644,6 +644,14 @@ impl Core {
         ignored_users_unignore(&self.state, request).await
     }
 
+    /// Typed `matrix_report_user`.
+    pub async fn report_user(
+        &self,
+        request: MatrixReportUserRequest,
+    ) -> Result<MatrixReportUserWriteResult, MatrixIpcError> {
+        report_user(&self.state, request).await
+    }
+
     /// Typed `matrix_user_directory_search`.
     pub async fn user_directory_search(
         &self,

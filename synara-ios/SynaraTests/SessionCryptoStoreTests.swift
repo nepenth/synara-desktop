@@ -491,7 +491,12 @@ final class IdentityResetFlowTests: XCTestCase {
     func testRejectedPasswordOrPendingApprovalDoNotClaimRecoveryIsOff() async {
         let url = URL(string: "https://account.example.org/reset")!
         let crypto = ScriptedIdentityResetService(
-            start: [.passwordRequired, .approvalRequired(url), .failed(IdentityResetCopy.authUnsupported)],
+            start: [
+                .passwordRequired,
+                .approvalRequired(url),
+                .failed(IdentityResetCopy.authUnsupported),
+                .failed(IdentityResetCopy.requiresSession),
+            ],
             authentication: [.passwordRejected],
             continuation: [.approvalPending]
         )
@@ -506,6 +511,9 @@ final class IdentityResetFlowTests: XCTestCase {
         let unsupported = IdentityResetFlow()
         await unsupported.start(crypto: crypto)
         XCTAssertFalse(unsupported.recoveryMayBeOff)
+        let signedOut = IdentityResetFlow()
+        await signedOut.start(crypto: crypto)
+        XCTAssertFalse(signedOut.recoveryMayBeOff)
     }
 
     func testVerifyWithAnotherDeviceStartsOnlyAfterThePromptIsGone() async {
@@ -563,6 +571,14 @@ final class IdentityResetFlowTests: XCTestCase {
         XCTAssertEqual(
             SharedCoreCryptoStatusService.identityResetFailure(failure("v-crypto.2-identity-reset-network")),
             .failed(IdentityResetCopy.network)
+        )
+        XCTAssertEqual(
+            SharedCoreCryptoStatusService.identityResetFailure(failure("p2-identity-reset-no-session")),
+            .failed(IdentityResetCopy.requiresSession)
+        )
+        XCTAssertEqual(
+            SharedCoreCryptoStatusService.identityResetFailure(failure("v-crypto.2-cross-signing-user-missing")),
+            .failed(IdentityResetCopy.requiresSession)
         )
         XCTAssertEqual(
             SharedCoreCryptoStatusService.identityResetFailure(failure("anything-else")),

@@ -14,10 +14,13 @@ use mime::Mime;
 
 use super::{
     MatrixIgnoredUsersSnapshot, MatrixIgnoredUsersWriteResult, MatrixOwnProfile,
-    MatrixProfileWriteResult, MatrixThreepidAddResult, MatrixThreepidEmail,
-    MatrixThreepidEmailTokenResult, MatrixThreepidSnapshot, MatrixThreepidWriteResult,
-    MatrixUploadAvatarResult, MatrixUserDirectoryHit, MatrixUserDirectorySearchResult,
+    MatrixProfileWriteResult, MatrixReportUserWriteResult, MatrixThreepidAddResult,
+    MatrixThreepidEmail, MatrixThreepidEmailTokenResult, MatrixThreepidSnapshot,
+    MatrixThreepidWriteResult, MatrixUploadAvatarResult, MatrixUserDirectoryHit,
+    MatrixUserDirectorySearchResult,
 };
+
+pub const MAX_REPORT_USER_REASON_CHARS: usize = 512;
 
 pub const MAX_AVATAR_UPLOAD_BYTES: usize = 8 * 1024 * 1024;
 
@@ -260,6 +263,50 @@ pub async fn unignore_user(
         .await
         .map_err(|_| "v-profile.unignore-sdk-failed")?;
     Ok(MatrixIgnoredUsersWriteResult {
+        status: crate::dto::WriteAck::Ok,
+    })
+}
+
+fn parse_report_user_reason(reason: Option<&str>) -> Result<Option<String>, &'static str> {
+    let Some(raw) = reason else {
+        return Ok(None);
+    };
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    if trimmed.chars().count() > MAX_REPORT_USER_REASON_CHARS
+        || trimmed.chars().any(|ch| ch.is_control() && ch != '\n')
+    {
+        return Err("v-profile.report-invalid-reason");
+    }
+    Ok(Some(trimmed.to_owned()))
+}
+
+/// Report a user to the homeserver administrators via SDK `Client::report_user`.
+pub async fn report_user(
+    client: &Client,
+    user_id: &str,
+    reason: Option<&str>,
+) -> Result<MatrixReportUserWriteResult, &'static str> {
+    let own = client.user_id().ok_or("v-profile.report-no-session")?;
+    let parsed = parse_ignored_user_id(user_id).map_err(|_| "v-profile.report-invalid-user-id")?;
+    if parsed.as_str() == own.as_str() {
+        return Err("v-profile.report-self");
+    }
+    let reason = parse_report_user_reason(reason)?.unwrap_or_default();
+    client.report_user(&parsed, reason).await.map_err(|error| {
+        if let Some(status) = error.as_client_api_error().map(|api| api.status_code) {
+            match status.as_u16() {
+                404 => "v-profile.report-not-found",
+                429 => "v-profile.report-rate-limited",
+                _ => "v-profile.report-sdk-failed",
+            }
+        } else {
+            "v-profile.report-sdk-failed"
+        }
+    })?;
+    Ok(MatrixReportUserWriteResult {
         status: crate::dto::WriteAck::Ok,
     })
 }
@@ -584,4 +631,58 @@ pub async fn upload_avatar(
     let mxc = response.content_uri.to_string();
     parse_own_avatar_mxc(&mxc)?;
     Ok(MatrixUploadAvatarResult { mxc })
+}
+
+#[cfg(test)]
+mod report_user_tests {
+    use super::*;
+    use matrix_sdk::test_utils::mocks::MatrixMockServer;
+
+    #[test]
+    fn report_user_reason_validates_length_and_control_chars() {
+        assert_eq!(parse_report_user_reason(None), Ok(None));
+        assert_eq!(parse_report_user_reason(Some("   ")), Ok(None));
+        assert_eq!(
+            parse_report_user_reason(Some("  spam account  ")),
+            Ok(Some("spam account".to_owned()))
+        );
+        let over = "x".repeat(MAX_REPORT_USER_REASON_CHARS + 1);
+        assert_eq!(
+            parse_report_user_reason(Some(&over)),
+            Err("v-profile.report-invalid-reason")
+        );
+        assert_eq!(
+            parse_report_user_reason(Some("bad\0char")),
+            Err("v-profile.report-invalid-reason")
+        );
+    }
+
+    #[tokio::test]
+    async fn report_user_validates_target_and_calls_sdk_endpoint() {
+        let server = MatrixMockServer::new().await;
+        let client = server.client_builder().build().await;
+        let own = client.user_id().expect("user_id").to_string();
+
+        assert_eq!(
+            report_user(&client, &own, Some("self")).await,
+            Err("v-profile.report-self")
+        );
+        assert_eq!(
+            report_user(&client, "not-a-mxid", None).await,
+            Err("v-profile.report-invalid-user-id")
+        );
+
+        server
+            .mock_report_user()
+            .match_unstable_path()
+            .with_reason("unsolicited spam")
+            .ok()
+            .expect(1)
+            .mount()
+            .await;
+        let ack = report_user(&client, "@spammer:example.org", Some("unsolicited spam"))
+            .await
+            .expect("report user succeeds");
+        assert_eq!(ack.status, crate::dto::WriteAck::Ok);
+    }
 }

@@ -1807,6 +1807,7 @@
     "Synara fetches the page from this device to show its title and image in every room; the site can see your IP address.": {},
     "Synara fetches the page from this device to show its title and image; the site can see your IP address.": {},
     "Synara has not seen your approval yet. Approve the reset in your browser, then select Continue.": {},
+    "Synara is not signed in to your Matrix account. Sign in again, then try again.": {},
     "Synara will create and securely store your cross-signing identity on this device. Enter your account password to continue.": {},
     "Sync drafts across devices": {},
     "Synced via E2EE Recovery": {

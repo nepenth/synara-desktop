@@ -777,6 +777,8 @@ enum IdentityResetCopy {
     static let network = String(localized: "Synara could not reach your homeserver. Check your connection and try again.")
     static let authUnsupported =
         String(localized: "This homeserver asks for a sign-in step Synara cannot complete for an identity reset.")
+    static let requiresSession =
+        String(localized: "Synara is not signed in to your Matrix account. Sign in again, then try again.")
 }
 
 /// Desktop's "Verify this device" prompt wording.

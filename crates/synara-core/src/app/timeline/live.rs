@@ -5106,9 +5106,43 @@ async fn own_unthreaded_and_main_receipt_event_ids(room: &Room, user: &UserId) -
     ids
 }
 
+async fn read_raw_fully_read_marker(
+    timeline: &Timeline,
+    cached_fallback: Option<&str>,
+) -> Option<String> {
+    match timeline
+        .room()
+        .account_data_static::<matrix_sdk::ruma::events::fully_read::FullyReadEventContent>()
+        .await
+    {
+        Ok(Some(raw)) => raw
+            .deserialize()
+            .ok()
+            .map(|event| event.content.event_id.to_string())
+            .or_else(|| cached_fallback.map(ToOwned::to_owned))
+            .or_else(|| timeline.fully_read_event_id().map(|id| id.to_string())),
+        Ok(None) => None,
+        // Preserve the last known raw marker (or timeline's in-memory resolved
+        // marker) on transient SQLite/NSE lock errors instead of collapsing the
+        // unread frontier to the live bottom.
+        Err(_) => cached_fallback
+            .map(ToOwned::to_owned)
+            .or_else(|| timeline.fully_read_event_id().map(|id| id.to_string())),
+    }
+}
+
 async fn navigation_read_state(
     timeline: &Timeline,
     own_user_id: Option<&UserId>,
+) -> (Option<String>, Option<String>) {
+    let fully_read = read_raw_fully_read_marker(timeline, None).await;
+    navigation_read_state_with_fully_read(timeline, own_user_id, fully_read).await
+}
+
+async fn navigation_read_state_with_fully_read(
+    timeline: &Timeline,
+    own_user_id: Option<&UserId>,
+    fully_read: Option<String>,
 ) -> (Option<String>, Option<String>) {
     let visible_ids: Vec<String> = timeline
         .items()
@@ -5141,14 +5175,6 @@ async fn navigation_read_state(
     if raw_ids.is_empty() {
         raw_ids.clone_from(&visible_ids);
     }
-    let fully_read = timeline
-        .room()
-        .account_data_static::<matrix_sdk::ruma::events::fully_read::FullyReadEventContent>()
-        .await
-        .ok()
-        .flatten()
-        .and_then(|raw| raw.deserialize().ok())
-        .map(|event| event.content.event_id.to_string());
     let (receipt_ids, timeline_receipt, receipt_anchor) = match own_user_id {
         Some(user) => {
             let receipt_ids =
@@ -5326,8 +5352,10 @@ fn spawn_view_update_owner(
         let mut room_info = room.subscribe_info();
         let mut read_receipts = timeline.subscribe_own_user_read_receipts_changed().await;
         // SDK 0.20 removed `RoomInfoNotableUpdateReasons::FULLY_READ`; watch
-        // the timeline's own fully-read subscriber for cross-device updates.
+        // the timeline's own fully-read subscriber for cross-device updates
+        // and cache the last raw marker so transient store errors never drop it.
         let mut fully_read_updates = timeline.subscribe_fully_read_event_id();
+        let mut cached_fully_read = read_raw_fully_read_marker(&timeline, None).await;
         let live_focus = view.focus() == ViewFocus::Live;
         let mut pagination_updates: std::pin::Pin<
             Box<dyn futures_util::Stream<Item = PaginationStatus> + Send>,
@@ -5401,7 +5429,13 @@ fn spawn_view_update_owner(
                     enrich_view_delta_ops(room, &mut ops).await;
                     annotations.remember_ops(&ops);
                     let position = view.position();
-                    let read_state = project_live_read_state(&timeline, &position, own_user_id).await;
+                    let read_state = project_live_read_state_with_fully_read(
+                        &timeline,
+                        &position,
+                        own_user_id,
+                        cached_fully_read.clone(),
+                    )
+                    .await;
                     view.publish(ViewChange {
                         ops,
                         read_state: Some(read_state),
@@ -5416,8 +5450,16 @@ fn spawn_view_update_owner(
                 // A fetched parent arrives through `updates` as a `Set`.
                 Some(()) = reply_details.next_done(), if reply_details.is_busy() => {}
                 Some(_) = room_info.next() => {
+                    cached_fully_read =
+                        read_raw_fully_read_marker(&timeline, cached_fully_read.as_deref()).await;
                     let position = view.position();
-                    let read_state = project_live_read_state(&timeline, &position, own_user_id).await;
+                    let read_state = project_live_read_state_with_fully_read(
+                        &timeline,
+                        &position,
+                        own_user_id,
+                        cached_fully_read.clone(),
+                    )
+                    .await;
                     let pinned_event_ids = project_pinned_event_ids(room);
                     let action_authority = known_room_action_authority(room, own_user_id)
                         .await
@@ -5477,7 +5519,13 @@ fn spawn_view_update_owner(
                 }
                 Some(()) = read_receipts.next() => {
                     let position = view.position();
-                    let read_state = project_live_read_state(&timeline, &position, own_user_id).await;
+                    let read_state = project_live_read_state_with_fully_read(
+                        &timeline,
+                        &position,
+                        own_user_id,
+                        cached_fully_read.clone(),
+                    )
+                    .await;
                     if read_state == view.read_state() {
                         continue;
                     }
@@ -5487,9 +5535,20 @@ fn spawn_view_update_owner(
                         ..ViewChange::default()
                     });
                 }
-                Some(_) = fully_read_updates.next() => {
+                Some(timeline_fully_read) = fully_read_updates.next() => {
+                    let fallback = timeline_fully_read
+                        .as_deref()
+                        .map(|id| id.as_str())
+                        .or(cached_fully_read.as_deref());
+                    cached_fully_read = read_raw_fully_read_marker(&timeline, fallback).await;
                     let position = view.position();
-                    let read_state = project_live_read_state(&timeline, &position, own_user_id).await;
+                    let read_state = project_live_read_state_with_fully_read(
+                        &timeline,
+                        &position,
+                        own_user_id,
+                        cached_fully_read.clone(),
+                    )
+                    .await;
                     if read_state == view.read_state() {
                         continue;
                     }
@@ -5545,7 +5604,18 @@ async fn project_live_read_state(
     position: &TimelineViewPosition,
     own_user_id: Option<&UserId>,
 ) -> TimelineReadState {
-    let (own_read_event_id, visible_anchor) = navigation_read_state(timeline, own_user_id).await;
+    let fully_read = read_raw_fully_read_marker(timeline, None).await;
+    project_live_read_state_with_fully_read(timeline, position, own_user_id, fully_read).await
+}
+
+async fn project_live_read_state_with_fully_read(
+    timeline: &Timeline,
+    position: &TimelineViewPosition,
+    own_user_id: Option<&UserId>,
+    fully_read: Option<String>,
+) -> TimelineReadState {
+    let (own_read_event_id, visible_anchor) =
+        navigation_read_state_with_fully_read(timeline, own_user_id, fully_read).await;
     let unread_anchor_event_id = visible_anchor.or_else(|| match position {
         TimelineViewPosition::Unread { anchor_event_id } => Some(anchor_event_id.clone()),
         _ => own_read_event_id.clone(),

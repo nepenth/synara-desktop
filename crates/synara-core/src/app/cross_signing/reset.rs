@@ -35,11 +35,16 @@ pub const IDENTITY_RESET_FAILED: &str = "v-crypto.2-identity-reset-failed";
 const IDENTITY_RESET_STATE_POISONED: &str = "v-crypto.2-identity-reset-state-poisoned";
 const IDENTITY_RESET_USER_MISSING: &str = "v-crypto.2-cross-signing-user-missing";
 
-/// How long one authentication step waits for the homeserver to accept the
+/// How long an OAuth approval poll waits for the homeserver to accept the
 /// upload. The SDK keeps polling for two minutes while the server answers
 /// 401; the user approves before pressing Continue, so a short wait answers
 /// quickly when they have not, and Continue can be pressed again.
 pub const IDENTITY_RESET_AUTH_WAIT: Duration = Duration::from_secs(10);
+
+/// Generous bound for non-polling commit steps (password UIA, dummy UIA) where
+/// a wrong password returns immediately and the remaining work is signature
+/// upload, device-key upload, and `reset_backup_and_recovery`.
+const IDENTITY_RESET_COMMIT_WAIT: Duration = Duration::from_secs(60);
 
 #[cfg_attr(feature = "ts-export", derive(ts_rs::TS), ts(export))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -76,6 +81,10 @@ enum PendingAuth {
 struct PendingReset {
     handle: Arc<IdentityResetHandle>,
     auth: PendingAuth,
+    /// Master signing key published before this reset began, so `complete()`
+    /// can prove a new identity actually committed rather than observing the
+    /// pre-existing complete identity after an SDK `Ok(false)` -> `Ok(())`.
+    prior_master_key: Option<String>,
 }
 
 /// The session's one pending identity reset, between Start and the password
@@ -121,9 +130,10 @@ impl IdentityResetFlow {
     }
 
     async fn begin(&self, client: &Client) -> Result<NativeIdentityResetState, &'static str> {
+        let prior_master_key = published_master_key(client).await;
         let handle = match client.encryption().recovery().reset_identity().await {
             Ok(Some(handle)) => handle,
-            Ok(None) => return self.complete(client).await,
+            Ok(None) => return self.complete(client, prior_master_key.as_deref()).await,
             Err(error) => return Err(map_reset_error(&error)),
         };
         let auth = match handle.auth_type() {
@@ -136,13 +146,14 @@ impl IdentityResetFlow {
                     Some(SupportedBootstrapAuthentication::Dummy) => {
                         let mut dummy = Dummy::new();
                         dummy.session = Some(info.session().to_owned());
+                        let commit_wait = self.wait.max(IDENTITY_RESET_COMMIT_WAIT);
                         return match tokio::time::timeout(
-                            self.wait,
+                            commit_wait,
                             handle.reset(AuthData::Dummy(dummy)),
                         )
                         .await
                         {
-                            Ok(Ok(())) => self.complete(client).await,
+                            Ok(Ok(())) => self.complete(client, prior_master_key.as_deref()).await,
                             Ok(Err(error)) => Err(map_reset_error(&error)),
                             Err(_) => Err(IDENTITY_RESET_FAILED),
                         };
@@ -161,6 +172,7 @@ impl IdentityResetFlow {
             .map_err(|_| IDENTITY_RESET_STATE_POISONED)? = Some(PendingReset {
             handle: Arc::new(handle),
             auth,
+            prior_master_key,
         });
         Ok(state)
     }
@@ -175,7 +187,7 @@ impl IdentityResetFlow {
         if password.is_empty() {
             return Err(IDENTITY_RESET_PASSWORD_EMPTY);
         }
-        let (handle, auth_session) = {
+        let (handle, auth_session, prior_master_key) = {
             let pending = self
                 .pending
                 .lock()
@@ -184,15 +196,27 @@ impl IdentityResetFlow {
                 Some(PendingReset {
                     handle,
                     auth: PendingAuth::Password { auth_session },
-                }) => (Arc::clone(handle), auth_session.clone()),
+                    prior_master_key,
+                }) => (
+                    Arc::clone(handle),
+                    auth_session.clone(),
+                    prior_master_key.clone(),
+                ),
                 _ => return Err(IDENTITY_RESET_NOT_PENDING),
             }
         };
         let user_id = client.user_id().ok_or(IDENTITY_RESET_USER_MISSING)?;
         let mut auth = password_auth(user_id, password);
         auth.session = auth_session;
-        match tokio::time::timeout(self.wait, handle.reset(AuthData::Password(auth))).await {
-            Ok(Ok(())) => self.finish(client, &handle).await,
+        // Password UIA returns immediately on `M_FORBIDDEN` (`auth_error`);
+        // give the post-auth signature upload and `reset_backup_and_recovery`
+        // tail enough room to finish without being cancelled mid-commit.
+        let commit_wait = self.wait.max(IDENTITY_RESET_COMMIT_WAIT);
+        match tokio::time::timeout(commit_wait, handle.reset(AuthData::Password(auth))).await {
+            Ok(Ok(())) => {
+                self.finish(client, &handle, prior_master_key.as_deref())
+                    .await
+            }
             Ok(Err(error)) => match uiaa_session(&error) {
                 Some(next_session) => {
                     self.rearm_password_session(&handle, next_session)?;
@@ -200,8 +224,17 @@ impl IdentityResetFlow {
                 }
                 None => Err(map_reset_error(&error)),
             },
-            // The homeserver kept asking for authentication.
-            Err(_) => Err(IDENTITY_RESET_PASSWORD_REJECTED),
+            // If the timeout fired after signing keys already committed, never
+            // leave the consumed handle retryable (which would return Ok(false)
+            // -> Ok(()) without deleting backup).
+            Err(_) => {
+                if identity_changed_since(client, prior_master_key.as_deref()).await {
+                    self.clear_if_same(&handle);
+                    Err(IDENTITY_RESET_FAILED)
+                } else {
+                    Err(IDENTITY_RESET_PASSWORD_REJECTED)
+                }
+            }
         }
     }
 
@@ -211,7 +244,7 @@ impl IdentityResetFlow {
         &self,
         client: &Client,
     ) -> Result<NativeIdentityResetState, &'static str> {
-        let (handle, auth_data) = {
+        let (handle, auth_data, prior_master_key) = {
             let pending = self
                 .pending
                 .lock()
@@ -220,14 +253,31 @@ impl IdentityResetFlow {
                 Some(PendingReset {
                     handle,
                     auth: PendingAuth::Approval { auth_data, .. },
-                }) => (Arc::clone(handle), auth_data.clone()),
+                    prior_master_key,
+                }) => (
+                    Arc::clone(handle),
+                    auth_data.clone(),
+                    prior_master_key.clone(),
+                ),
                 _ => return Err(IDENTITY_RESET_NOT_PENDING),
             }
         };
         match tokio::time::timeout(self.wait, handle.reset(auth_data)).await {
-            Ok(Ok(())) => self.finish(client, &handle).await,
+            Ok(Ok(())) => {
+                self.finish(client, &handle, prior_master_key.as_deref())
+                    .await
+            }
             Ok(Err(RecoveryError::Sdk(matrix_sdk::Error::Timeout))) | Err(_) => {
-                Err(IDENTITY_RESET_APPROVAL_PENDING)
+                // If approval succeeded inside the window and the timeout
+                // interrupted the post-auth tail (signature upload / backup
+                // deletion), drop the consumed handle and fail terminally so a
+                // retry cannot falsely succeed on `Ok(false)` -> `Ok(())`.
+                if identity_changed_since(client, prior_master_key.as_deref()).await {
+                    self.clear_if_same(&handle);
+                    Err(IDENTITY_RESET_FAILED)
+                } else {
+                    Err(IDENTITY_RESET_APPROVAL_PENDING)
+                }
             }
             Ok(Err(error)) => Err(map_reset_error(&error)),
         }
@@ -279,6 +329,7 @@ impl IdentityResetFlow {
         if let Some(PendingReset {
             handle: current,
             auth: PendingAuth::Password { auth_session },
+            prior_master_key: _,
         }) = pending.as_mut()
         {
             if Arc::ptr_eq(current, handle) && next_session.is_some() {
@@ -288,12 +339,24 @@ impl IdentityResetFlow {
         Ok(())
     }
 
+    fn clear_if_same(&self, handle: &Arc<IdentityResetHandle>) {
+        if let Ok(mut pending) = self.pending.lock() {
+            if pending
+                .as_ref()
+                .is_some_and(|current| Arc::ptr_eq(&current.handle, handle))
+            {
+                *pending = None;
+            }
+        }
+    }
+
     /// The upload went through, unless a cancel stopped it: the SDK then
     /// returns success without uploading.
     async fn finish(
         &self,
         client: &Client,
         handle: &Arc<IdentityResetHandle>,
+        prior_master_key: Option<&str>,
     ) -> Result<NativeIdentityResetState, &'static str> {
         let was_pending = {
             let mut pending = self
@@ -311,16 +374,25 @@ impl IdentityResetFlow {
         if !was_pending {
             return Err(IDENTITY_RESET_CANCELLED);
         }
-        self.complete(client).await
+        self.complete(client, prior_master_key).await
     }
 
-    async fn complete(&self, client: &Client) -> Result<NativeIdentityResetState, &'static str> {
+    async fn complete(
+        &self,
+        client: &Client,
+        prior_master_key: Option<&str>,
+    ) -> Result<NativeIdentityResetState, &'static str> {
         let published = client
             .encryption()
             .cross_signing_status()
             .await
             .is_some_and(|status| status.is_complete());
         if !published {
+            return Err(IDENTITY_RESET_FAILED);
+        }
+        // If an existing master key was known before the reset started, prove
+        // the published identity actually changed before wiping local secrets.
+        if prior_master_key.is_some() && !identity_changed_since(client, prior_master_key).await {
             return Err(IDENTITY_RESET_FAILED);
         }
         // Drafts and Live Voice token secrets sealed under the old identity's key must not follow it.
@@ -361,6 +433,26 @@ impl Drop for IdentityResetFlow {
             runtime.spawn(async move { pending.handle.cancel().await });
         }
     }
+}
+
+async fn published_master_key(client: &Client) -> Option<String> {
+    let user_id = client.user_id()?;
+    let identity = client
+        .encryption()
+        .get_user_identity(user_id)
+        .await
+        .ok()
+        .flatten()?;
+    identity.master_key().get_first_key().map(|k| k.to_base64())
+}
+
+async fn identity_changed_since(client: &Client, prior_master_key: Option<&str>) -> bool {
+    let Some(prior) = prior_master_key else {
+        return false;
+    };
+    published_master_key(client)
+        .await
+        .is_some_and(|current| current != prior)
 }
 
 /// Refresh the own-user identity from the homeserver after a cancel or failed

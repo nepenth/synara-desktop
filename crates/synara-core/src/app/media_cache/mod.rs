@@ -14,7 +14,8 @@ mod policy;
 pub use error::MediaCacheError;
 pub use index::{CacheEntry, MediaCacheIndex, MAX_CACHE_ENTRIES, MAX_ID_CHARS, MAX_TOTAL_BYTES};
 pub use live::{
-    joined_room_max_lifetimes, shortest_joined_room_max_lifetime, NativeMediaRetentionOwner,
+    joined_room_max_lifetimes, shortest_joined_room_max_lifetime, sweep_expired_events,
+    ExpiredEventSweepSummary, NativeMediaRetentionOwner,
 };
 pub use policy::{
     build_media_retention_policy_spec, shortest_joined_max_lifetime, MediaRetentionPolicySpec,

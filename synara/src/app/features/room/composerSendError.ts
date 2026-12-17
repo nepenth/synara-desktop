@@ -41,6 +41,7 @@ const SEND_DIAGNOSTIC_MESSAGES: Record<string, string> = {
   'd0.4-send-sdk-auth-required': NOT_SIGNED_IN,
   'd0.4-send-sdk-http-auth-failed':
     'Your Matrix session has expired. Sign in again, then send your message.',
+  [`${WEDGED}-auth`]: 'Your Matrix session has expired. Sign in again, then send your message.',
   'd0.4-send-room-not-found': ROOM_UNAVAILABLE,
   'v-send.1-attachment-room-not-found': ROOM_UNAVAILABLE,
   'd0.4-send-sdk-wrong-room-state':

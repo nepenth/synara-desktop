@@ -82,9 +82,9 @@ use crate::app::timeline::{
 use crate::app::typing::{NativeTypingOwner, NativeTypingSnapshot};
 use crate::app::user_profile::{
     MatrixIgnoredUsersSnapshot, MatrixIgnoredUsersWriteResult, MatrixOwnProfile,
-    MatrixProfileWriteResult, MatrixThreepidAddResult, MatrixThreepidEmailTokenResult,
-    MatrixThreepidSnapshot, MatrixThreepidWriteResult, MatrixUploadAvatarResult,
-    MatrixUserDirectorySearchResult,
+    MatrixProfileWriteResult, MatrixReportUserWriteResult, MatrixThreepidAddResult,
+    MatrixThreepidEmailTokenResult, MatrixThreepidSnapshot, MatrixThreepidWriteResult,
+    MatrixUploadAvatarResult, MatrixUserDirectorySearchResult,
 };
 use crate::app::user_status::{
     NativeUserStatusOwner, NativeUserStatusSnapshot, NativeUserStatusWriteResult,

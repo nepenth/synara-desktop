@@ -14,12 +14,16 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use matrix_sdk::ruma::api::SupportedVersions;
-use matrix_sdk::sliding_sync::VersionBuilder as SlidingSyncVersionBuilder;
+use matrix_sdk::sliding_sync::{
+    Version as SlidingSyncVersion, VersionBuilder as SlidingSyncVersionBuilder,
+};
 use matrix_sdk::Client;
 use tokio::time::timeout;
 
 /// Best-effort probe of whether the configured homeserver supports the
-/// sliding syncs required by `SyncService`.
+/// sliding syncs required by `SyncService`. When a supported version is
+/// discovered (stable preferred, unstable fallback), updates the client's
+/// selected sliding sync version without blocking offline `ClientBuilder::build`.
 ///
 /// Returns `None` when the probe itself cannot complete (network/parse/timeout
 /// before a verdict) — the product should then proceed and report sync errors
@@ -31,10 +35,13 @@ pub async fn probe_sliding_sync(client: &Client) -> Option<bool> {
     )
     .await;
     let response = probe.ok()?.ok()?;
-    Some(server_supports_sliding_sync(
-        &response.versions,
-        &response.unstable_features,
-    ))
+    let supported = SupportedVersions::from_parts(&response.versions, &response.unstable_features);
+    if let Some(version) = discovered_sliding_sync_version(&supported) {
+        client.set_sliding_sync_version(version);
+        Some(true)
+    } else {
+        Some(false)
+    }
 }
 
 /// Pure decision on raw `/versions` parts; see [`supports_native_sliding_sync`].
@@ -45,14 +52,22 @@ pub fn server_supports_sliding_sync(
     supports_native_sliding_sync(&SupportedVersions::from_parts(versions, unstable_features))
 }
 
-/// Whether the SDK would select native simplified sliding sync (MSC4186) for
-/// this server. This is the SDK's own `DiscoverUnstable` rule: `/versions` must
-/// enable `org.matrix.simplified_msc3575` in `unstable_features`. Proxy and
-/// alias markers do not count because the SDK never syncs with them.
-pub fn supports_native_sliding_sync(supported: &SupportedVersions) -> bool {
-    SlidingSyncVersionBuilder::DiscoverUnstable
+/// Select the SDK's native simplified sliding sync version (MSC4186) using
+/// `VersionBuilder::Discover`: prefers `org.matrix.simplified_msc3575.stable`
+/// when advertised and falls back to `org.matrix.simplified_msc3575`.
+pub fn discovered_sliding_sync_version(
+    supported: &SupportedVersions,
+) -> Option<SlidingSyncVersion> {
+    SlidingSyncVersionBuilder::Discover
         .build(Some(supported))
-        .is_ok()
+        .ok()
+}
+
+/// Whether the SDK would select native simplified sliding sync (MSC4186) for
+/// this server. Proxy and alias markers do not count because the SDK never
+/// syncs with them.
+pub fn supports_native_sliding_sync(supported: &SupportedVersions) -> bool {
+    discovered_sliding_sync_version(supported).is_some()
 }
 
 #[cfg(test)]
@@ -73,11 +88,34 @@ mod tests {
 
     #[test]
     fn only_the_sdk_native_marker_enables_support() {
-        // matrix-sdk 0.19's native SyncService uses
-        // /unstable/org.matrix.simplified_msc3575/sync (MSC4186).
+        // SDK 0.21 VersionBuilder::Discover accepts stable MSC4186 first and
+        // falls back to unstable org.matrix.simplified_msc3575.
         assert!(server_supports_sliding_sync(
             &versions(&["v1.11"]),
             &unstable(&[("org.matrix.simplified_msc3575", true)])
+        ));
+        assert!(server_supports_sliding_sync(
+            &versions(&["v1.11"]),
+            &unstable(&[("org.matrix.simplified_msc3575.stable", true)])
+        ));
+        let both = SupportedVersions::from_parts(
+            &versions(&["v1.11"]),
+            &unstable(&[
+                ("org.matrix.simplified_msc3575", true),
+                ("org.matrix.simplified_msc3575.stable", true),
+            ]),
+        );
+        assert!(matches!(
+            discovered_sliding_sync_version(&both),
+            Some(SlidingSyncVersion::Stable)
+        ));
+        let unstable_only = SupportedVersions::from_parts(
+            &versions(&["v1.11"]),
+            &unstable(&[("org.matrix.simplified_msc3575", true)]),
+        );
+        assert!(matches!(
+            discovered_sliding_sync_version(&unstable_only),
+            Some(SlidingSyncVersion::Unstable)
         ));
         // Markers the SDK does not use would report "capable" for a server
         // whose sync endpoint then 404s.

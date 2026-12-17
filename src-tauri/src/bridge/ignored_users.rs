@@ -1,6 +1,8 @@
 //! Desktop bridges for the ignored-user list through `Core::command`.
 
-use synara_core::app::user_profile::{MatrixIgnoredUsersSnapshot, MatrixIgnoredUsersWriteResult};
+use synara_core::app::user_profile::{
+    MatrixIgnoredUsersSnapshot, MatrixIgnoredUsersWriteResult, MatrixReportUserWriteResult,
+};
 use synara_core::transport::{MatrixIpcError, MatrixIpcErrorCategory};
 use synara_core::Core;
 
@@ -36,6 +38,40 @@ pub(crate) async fn ignored_users_unignore(
         .await
         .map_err(map_ignored_core_error)?;
     Ok(payload)
+}
+
+pub(crate) async fn report_user(
+    core: &Core,
+    user_id: String,
+    reason: Option<String>,
+) -> Result<MatrixReportUserWriteResult, MatrixAuthCommandError> {
+    core.report_user(synara_core::core_api::MatrixReportUserRequest { user_id, reason })
+        .await
+        .map_err(map_report_user_core_error)
+}
+
+fn map_report_user_core_error(error: MatrixIpcError) -> MatrixAuthCommandError {
+    let diagnostic = error
+        .diagnostic_id
+        .as_deref()
+        .unwrap_or("v-profile.report-sdk-failed");
+    match error.category {
+        MatrixIpcErrorCategory::Forbidden => MatrixAuthCommandError::new(
+            "Forbidden",
+            "No native Matrix session is active.",
+            "d0.4-send-requires-session",
+        ),
+        MatrixIpcErrorCategory::SdkInvariant => MatrixAuthCommandError::new(
+            "InvalidRequest",
+            "The native user report request is invalid.",
+            diagnostic,
+        ),
+        _ => MatrixAuthCommandError::new(
+            "Unknown",
+            "The native user report could not be submitted.",
+            diagnostic,
+        ),
+    }
 }
 
 fn map_ignored_core_error(error: MatrixIpcError) -> MatrixAuthCommandError {

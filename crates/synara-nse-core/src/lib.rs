@@ -52,6 +52,7 @@ pub struct NsePreviewDto {
     pub approval_reason: Option<String>,
     pub approval_command: Option<String>,
     pub origin_server_ts: u64,
+    pub can_send_message: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Error)]
@@ -195,6 +196,7 @@ impl NsePreviewRequest {
                 approval_reason: preview.approval_reason,
                 approval_command: preview.approval_command,
                 origin_server_ts: preview.origin_server_ts,
+                can_send_message: preview.can_send_message,
             })
         })
         .await;

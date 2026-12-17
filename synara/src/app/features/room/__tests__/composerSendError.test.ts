@@ -51,6 +51,10 @@ test('a wedged send names its cause, and unknown causes read as the generic refu
   assert.match(forbidden, /permission/);
   assert.notEqual(tooLarge, forbidden, 'a 413 must read differently from a 403');
   assert.equal(
+    composerSendErrorMessage(coreRejection('d0.4-send-queue-wedged-auth')),
+    composerSendErrorMessage(coreRejection('d0.4-send-sdk-http-auth-failed'))
+  );
+  assert.equal(
     composerSendErrorMessage(coreRejection('d0.4-send-queue-wedged-media')),
     composerSendErrorMessage(coreRejection('d0.4-send-queue-wedged'))
   );

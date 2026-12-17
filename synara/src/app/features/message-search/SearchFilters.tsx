@@ -54,11 +54,11 @@ import { getNativeRoom, getNativeRooms, getNativeRoomSummary } from '../../nativ
 type OrderButtonProps = {
   order?: string;
   onChange: (order?: string) => void;
-  relevanceOnly?: boolean;
+  recentOnly?: boolean;
 };
-function OrderButton({ order, onChange, relevanceOnly }: OrderButtonProps) {
+function OrderButton({ order, onChange, recentOnly }: OrderButtonProps) {
   const [menuAnchor, setMenuAnchor] = useState<RectCords>();
-  const rankOrder = order === 'rank' || relevanceOnly;
+  const rankOrder = !recentOnly && order === 'rank';
 
   const setOrder = (o?: string) => {
     setMenuAnchor(undefined);
@@ -88,28 +88,28 @@ function OrderButton({ order, onChange, relevanceOnly }: OrderButtonProps) {
             </Header>
             <Line variant="Surface" size="300" />
             <div style={{ padding: config.space.S100 }}>
-              {!relevanceOnly && (
-                <MenuItem
-                  className={depthCss.quietInteractiveSurface}
-                  onClick={() => setOrder()}
-                  variant="Surface"
-                  size="300"
-                  radii="300"
-                  aria-pressed={!rankOrder}
-                >
-                  <Text size="T300">Recent</Text>
-                </MenuItem>
-              )}
               <MenuItem
                 className={depthCss.quietInteractiveSurface}
-                onClick={() => setOrder('rank')}
+                onClick={() => setOrder()}
                 variant="Surface"
                 size="300"
                 radii="300"
-                aria-pressed={rankOrder}
+                aria-pressed={!rankOrder}
               >
-                <Text size="T300">Relevance</Text>
+                <Text size="T300">Recent</Text>
               </MenuItem>
+              {!recentOnly && (
+                <MenuItem
+                  className={depthCss.quietInteractiveSurface}
+                  onClick={() => setOrder('rank')}
+                  variant="Surface"
+                  size="300"
+                  radii="300"
+                  aria-pressed={rankOrder}
+                >
+                  <Text size="T300">Relevance</Text>
+                </MenuItem>
+              )}
             </div>
           </Menu>
         </FocusTrap>
@@ -375,7 +375,7 @@ type SearchFiltersProps = {
   fromDate?: string;
   toDate?: string;
   onDateRangeChange: (fromDate?: string, toDate?: string) => void;
-  relevanceOnly?: boolean;
+  recentOnly?: boolean;
 };
 export function SearchFilters({
   defaultRoomsFilterName,
@@ -394,7 +394,7 @@ export function SearchFilters({
   onTypeChange,
   onSendersChange,
   onDateRangeChange,
-  relevanceOnly,
+  recentOnly,
 }: SearchFiltersProps) {
   const { t } = useTranslation();
   const senderListId = useId();
@@ -531,7 +531,7 @@ export function SearchFilters({
             </Chip>
           );
         })}
-        <OrderButton order={order} onChange={onOrderChange} relevanceOnly={relevanceOnly} />
+        <OrderButton order={order} onChange={onOrderChange} recentOnly={recentOnly} />
       </Box>
       <Box gap="200" wrap="Wrap" alignItems="End">
         <Box as="form" onSubmit={handleSenderSubmit} gap="100" alignItems="End">

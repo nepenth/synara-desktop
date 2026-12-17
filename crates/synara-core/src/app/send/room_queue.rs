@@ -295,6 +295,59 @@ pub async fn send_event_via_room_queue(
     wait_for_queued_send(&mut session).await
 }
 
+/// Enqueue an attachment replacement edit on `RoomSendQueue` (SDK 0.20+
+/// `RoomSendQueue::edit_with_attachment`). Never sets `extra_content`.
+pub async fn enqueue_edit_attachment_via_room_queue(
+    room: &Room,
+    edited_event_id: &EventId,
+    filename: &str,
+    mime_type: Mime,
+    payload: Vec<u8>,
+    config: AttachmentConfig,
+) -> Result<QueuedSendSession, QueuedSendError> {
+    if config.extra_content.is_some() {
+        return Err(QueuedSendError::failed(
+            "d0.4-send-extra-content-forbidden",
+            None,
+        ));
+    }
+    let queue = room.send_queue();
+    let (_echoes, updates) = queue
+        .subscribe()
+        .await
+        .map_err(|_| QueuedSendError::failed("d0.4-send-queue-subscribe-failed", None))?;
+    let handle = queue
+        .edit_with_attachment(edited_event_id, filename, mime_type, payload, config)
+        .await
+        .map_err(map_queue_error)?;
+    let transaction_id = handle.transaction_id().to_string();
+    Ok(QueuedSendSession {
+        updates,
+        transaction_id,
+    })
+}
+
+/// Enqueue an attachment replacement edit and wait for the replacement event id.
+pub async fn edit_attachment_via_room_queue(
+    room: &Room,
+    edited_event_id: &EventId,
+    filename: &str,
+    mime_type: Mime,
+    payload: Vec<u8>,
+    config: AttachmentConfig,
+) -> Result<QueuedSendAck, QueuedSendError> {
+    let mut session = enqueue_edit_attachment_via_room_queue(
+        room,
+        edited_event_id,
+        filename,
+        mime_type,
+        payload,
+        config,
+    )
+    .await?;
+    wait_for_queued_send(&mut session).await
+}
+
 /// Enqueue an attachment and wait for the media event id.
 pub async fn send_attachment_via_room_queue(
     room: &Room,
@@ -500,5 +553,75 @@ mod tests {
             "abort must run before the queue is re-enabled"
         );
         assert!(body.contains("if aborted {"));
+    }
+
+    #[tokio::test]
+    async fn edit_attachment_rejects_extra_content_and_replaces_own_message() {
+        use matrix_sdk::attachment::AttachmentConfig;
+        use matrix_sdk::ruma::{event_id, room_id, serde::JsonObject};
+        use matrix_sdk::test_utils::mocks::MatrixMockServer;
+        use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder};
+
+        let server = MatrixMockServer::new().await;
+        let client = server.client_builder().build().await;
+        server
+            .mock_authenticated_media_config()
+            .ok_default()
+            .mount()
+            .await;
+        server.mock_room_state_encryption().plain().mount().await;
+        let room_id = room_id!("!edit_attach:example.org");
+        let own_user = client.user_id().expect("user_id").to_owned();
+        let original_event_id = event_id!("$orig_msg:example.org");
+        let replacement_event_id = event_id!("$edited_attach:example.org");
+
+        let f = EventFactory::new().room(room_id).sender(&own_user);
+        server
+            .sync_room(
+                &client,
+                JoinedRoomBuilder::new(room_id)
+                    .add_timeline_event(f.text_msg("original").event_id(original_event_id)),
+            )
+            .await;
+
+        let room = client.get_room(room_id).expect("joined room");
+        let extra = AttachmentConfig::new().extra_content(Some(JsonObject::new()));
+        let rejected = super::enqueue_edit_attachment_via_room_queue(
+            &room,
+            original_event_id,
+            "file.txt",
+            mime::TEXT_PLAIN,
+            b"hello".to_vec(),
+            extra,
+        )
+        .await;
+        assert_eq!(
+            rejected.err().map(|err| err.diagnostic_id),
+            Some("d0.4-send-extra-content-forbidden")
+        );
+
+        server
+            .mock_upload()
+            .ok(matrix_sdk::ruma::mxc_uri!("mxc://example.org/edited_media"))
+            .mount()
+            .await;
+        server
+            .mock_room_send()
+            .ok(replacement_event_id)
+            .mount()
+            .await;
+
+        let ack = super::edit_attachment_via_room_queue(
+            &room,
+            original_event_id,
+            "replacement.txt",
+            mime::TEXT_PLAIN,
+            b"updated file body".to_vec(),
+            AttachmentConfig::new(),
+        )
+        .await
+        .expect("edit attachment succeeds");
+        assert_eq!(ack.event_id, replacement_event_id.as_str());
+        assert!(!ack.transaction_id.is_empty());
     }
 }

@@ -411,6 +411,16 @@ fn wedge_causes_are_closed_codes_and_survive_a_relaunch() {
         wedged_send_diagnostic("too_large"),
         "d0.4-send-queue-wedged-too-large"
     );
+    assert_eq!(
+        wedged_send_diagnostic("auth"),
+        "d0.4-send-queue-wedged-auth"
+    );
+    assert_eq!(
+        send_failure_cause(&matrix_sdk::Error::SendQueueWedgeError(Box::new(
+            QueueWedgeError::ExpiredAccessToken
+        ))),
+        "auth"
+    );
     assert_ne!(
         wedged_send_diagnostic("too_large"),
         wedged_send_diagnostic("forbidden")

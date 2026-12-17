@@ -975,6 +975,12 @@
           "markdownDescription": "Enables the matrix_drafts_status command without any pre-configured scope."
         },
         {
+          "description": "Enables the matrix_edit_attachment command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-matrix-edit-attachment",
+          "markdownDescription": "Enables the matrix_edit_attachment command without any pre-configured scope."
+        },
+        {
           "description": "Enables the matrix_edit_message command without any pre-configured scope.",
           "type": "string",
           "const": "allow-matrix-edit-message",
@@ -1351,6 +1357,12 @@
           "type": "string",
           "const": "allow-matrix-register-request-email-token",
           "markdownDescription": "Enables the matrix_register_request_email_token command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the matrix_report_user command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-matrix-report-user",
+          "markdownDescription": "Enables the matrix_report_user command without any pre-configured scope."
         },
         {
           "description": "Enables the matrix_resolve_homeserver command without any pre-configured scope.",
@@ -2823,6 +2835,12 @@
           "markdownDescription": "Denies the matrix_drafts_status command without any pre-configured scope."
         },
         {
+          "description": "Denies the matrix_edit_attachment command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-matrix-edit-attachment",
+          "markdownDescription": "Denies the matrix_edit_attachment command without any pre-configured scope."
+        },
+        {
           "description": "Denies the matrix_edit_message command without any pre-configured scope.",
           "type": "string",
           "const": "deny-matrix-edit-message",
@@ -3199,6 +3217,12 @@
           "type": "string",
           "const": "deny-matrix-register-request-email-token",
           "markdownDescription": "Denies the matrix_register_request_email_token command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the matrix_report_user command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-matrix-report-user",
+          "markdownDescription": "Denies the matrix_report_user command without any pre-configured scope."
         },
         {
           "description": "Denies the matrix_resolve_homeserver command without any pre-configured scope.",

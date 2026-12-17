@@ -932,6 +932,14 @@ impl NativeImagePackOwner {
         crate::app::user_profile::unignore_user(&self.client, user_id).await
     }
 
+    pub async fn report_user(
+        &self,
+        user_id: &str,
+        reason: Option<&str>,
+    ) -> Result<crate::app::user_profile::MatrixReportUserWriteResult, &'static str> {
+        crate::app::user_profile::report_user(&self.client, user_id, reason).await
+    }
+
     pub async fn search_user_directory(
         &self,
         term: &str,

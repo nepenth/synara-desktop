@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-matrix-report-user"
+description = "Enables the matrix_report_user command without any pre-configured scope."
+commands.allow = ["matrix_report_user"]
+
+[[permission]]
+identifier = "deny-matrix-report-user"
+description = "Denies the matrix_report_user command without any pre-configured scope."
+commands.deny = ["matrix_report_user"]

@@ -505,8 +505,9 @@ impl NativeDeviceOwner {
         }
     }
 
-    /// Start an identity reset (S5). The SDK deletes key backup and disables
-    /// secret storage before it asks for authentication.
+    /// Start an identity reset (S5). Since SDK 0.21, the SDK authenticates the
+    /// cross-signing reset before deleting key backup and disabling secret
+    /// storage.
     pub async fn identity_reset_start(
         &self,
     ) -> Result<crate::app::cross_signing::NativeIdentityResetState, &'static str> {
@@ -532,9 +533,12 @@ impl NativeDeviceOwner {
     }
 
     /// Continue the pending identity reset after account-page approval.
+    /// Acquires `identity_lock` because SDK 0.21 runs `reset_backup_and_recovery`
+    /// inside this call once OAuth approval commits.
     pub async fn identity_reset_continue(
         &self,
     ) -> Result<crate::app::cross_signing::NativeIdentityResetState, &'static str> {
+        let _identity = self.identity_lock.lock().await;
         let result = self
             .identity_reset
             .continue_after_approval(&self.client)
@@ -874,15 +878,18 @@ fn trust_when_crypto_device_absent(crypto_store_loaded: bool) -> NativeDeviceTru
     }
 }
 
-/// Mirror of the SDK's `has_devices_to_verify_against` predicate over an
-/// already-fetched local device set: signed by the owner's cross-signing key,
-/// Olm-capable, and not dehydrated. Used when the authority `/keys/query`
-/// fails, times out or already ran this generation; after one successful
-/// query the SDK keeps this local set current from sync.
-fn eligible_local_authority(devices: Option<&UserDevices>) -> bool {
+/// Mirror of `matrix_sdk_crypto::UserDevices::has_other_devices_to_verify_against`
+/// over `matrix_sdk::encryption::identities::UserDevices` (which does not yet
+/// forward that helper): whether there is at least one *other* device signed by
+/// the owner's cross-signing key that is Olm-capable and not dehydrated.
+fn eligible_local_authority(
+    devices: Option<&UserDevices>,
+    current_device_id: &matrix_sdk::ruma::DeviceId,
+) -> bool {
     devices.is_some_and(|devices| {
         devices.devices().any(|device| {
-            device.is_cross_signed_by_owner()
+            device.device_id() != current_device_id
+                && device.is_cross_signed_by_owner()
                 && device.curve25519_key().is_some()
                 && !device.is_dehydrated()
         })
@@ -999,7 +1006,7 @@ async fn snapshot_with_gate(
         // the local set itself failed to load, keep `None` so presenters show
         // Retry rather than a false "no eligible session".
         Some(Ok(Err(_))) | Some(Err(_)) | None => match crypto_devices.as_ref() {
-            Ok(devices) => Some(eligible_local_authority(Some(devices))),
+            Ok(devices) => Some(eligible_local_authority(Some(devices), current_device_id)),
             Err(matrix_sdk::Error::NoOlmMachine) | Err(_) => None,
         },
     };
@@ -1557,6 +1564,32 @@ mod tests {
         assert!(
             snapshot.contains("trust_when_crypto_device_absent(crypto_store_loaded)"),
             "a failed crypto fetch must not collapse every homeserver session to NoEncryption"
+        );
+    }
+
+    #[tokio::test]
+    async fn eligible_local_authority_excludes_own_verified_device() {
+        let server = matrix_sdk::test_utils::mocks::MatrixMockServer::new().await;
+        server.mock_crypto_endpoints_preset().await;
+        let user_id = matrix_sdk::ruma::user_id!("@alice:example.org");
+        let device_id = matrix_sdk::ruma::device_id!("ALICE1");
+        let client = server
+            .client_builder_for_crypto_end_to_end(user_id, device_id)
+            .build()
+            .await;
+        client
+            .encryption()
+            .bootstrap_cross_signing(None)
+            .await
+            .expect("bootstrap");
+        let devices = client
+            .encryption()
+            .get_user_devices(user_id)
+            .await
+            .expect("user devices");
+        assert!(
+            !super::eligible_local_authority(Some(&devices), device_id),
+            "a single verified own device must not count as another device to verify against"
         );
     }
 }

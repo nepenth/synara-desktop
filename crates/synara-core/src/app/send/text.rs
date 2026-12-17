@@ -308,6 +308,7 @@ pub fn wedged_send_diagnostic(cause: &str) -> &'static str {
         "verification_required" => "d0.4-send-queue-wedged-verification-required",
         "media" => "d0.4-send-queue-wedged-media",
         "not_joined" => "d0.4-send-queue-wedged-not-joined",
+        "auth" => "d0.4-send-queue-wedged-auth",
         _ => WEDGED_SEND_DIAGNOSTIC,
     }
 }
