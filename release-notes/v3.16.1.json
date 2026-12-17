@@ -1,0 +1,30 @@
+{
+  "version": "3.16.1",
+  "headline": "Cleaner desktop polish and automatic approval dismissal",
+  "items": [
+    {
+      "text": "Inviting someone in a room now shows a themed confirmation banner that fades away on its own instead of an error bar.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "Shrinking the desktop window now auto-hides the room list with the Show room list toggle instead of a Back arrow.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "Linux approval pop-ups now dismiss automatically once you approve, deny, or settle a pending request.",
+      "platforms": [
+        "desktop"
+      ]
+    },
+    {
+      "text": "iOS builds stay aligned with the 3.16.1 release alongside desktop room-list, invite notice, and Linux notification fixes.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}
