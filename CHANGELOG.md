@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## [3.16.1] - 2026-12-16
+
+- Composer command confirmations (desktop): styled command confirmation banners (such as `Invited @username`) with Synara's theme tokens (`ComposerNotice`) instead of the red error style, with an accent check badge, `role="status"`, and a 5-second auto-dismiss that pauses on hover or focus.
+- Narrow-window room list auto-hide (desktop): kept the collapsible room list active below `750px` so shrinking the window horizontally auto-hides the room list with the **Show room list** button and slide-over drawer overlay (dismissible via backdrop, Escape, or room selection) instead of showing a top-left Back arrow.
+- Linux approval notification dismissal (desktop): updated `close_linux_notification_handle` to abort the concurrent `wait_for_action_async` waiter first and send `org.freedesktop.Notifications.CloseNotification(id)` directly over async `zbus` (falling back to `handle.close_async()`), eliminated the Linux waiter vs `approval_alerts::track_posted` race, dismissed immediately on settled/expired decision errors and direct terminal approval reaction toggles (`✅`, `♾️`, `❌`), and reconciled `desktop_approval_alerts.rs` against Core's live `agent_approvals_list` every 3 seconds so chat-resolved/Hermes-edited and remote approvals dismiss reliably even when the room isn't open.
+- Maintenance & legal: aligned AGPL provenance, `NOTICE`, and About credits, removed dead legacy Cinny modules/assets/dependency, and fixed pre-squash traceability test handling.
+
 ## [3.16.0] - 2026-12-15
 
 - Standards-based Live Voice & dynamic voice discovery (core, desktop & iOS): replaced the AmphionLive-only wire protocol and hardcoded 5-voice preset allowlist with industry-standard **OpenAI Realtime (`/v1/realtime` — GA, xAI/hybrid, and beta/vLLM dialect auto-detection)** and **Google Gemini Live (`BidiGenerateContent` v1beta)** across `synara-core`, Desktop, and iOS; added a **Protocol** picker, optional **Model** ID, freeform validated **Voice ID** (`""` = Server default), and **Test & refresh voices** in-band WebSocket discovery in **Settings → Voice** (`in.synara.live_voice` v2); enforced origin-bound `(protocol, host:port)` keyring/Keychain secret isolation, host-pinned in-memory Gemini `?key=` auth, strict FIFO PTT/commit ordering, and zero WebView CSP relaxations (`docs/live-voice.md`).

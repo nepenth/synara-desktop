@@ -27,6 +27,7 @@ import {
   PageHero,
   PageHeroEmpty,
   PageHeroSection,
+  useHasCollapsibleRoomList,
 } from '../../../components/page';
 import {
   NativeInvite,
@@ -736,6 +737,8 @@ export function Invites() {
     useCallback((width) => setCompact(width <= COMPACT_CARD_WIDTH), [])
   );
   const screenSize = useScreenSizeContext();
+  const hasCollapsibleRoomList = useHasCollapsibleRoomList();
+  const showMobileBack = screenSize === ScreenSize.Mobile && !hasCollapsibleRoomList;
 
   const [hour24Clock] = useSetting(settingsAtom, 'hour24Clock');
   const [dateFormatString] = useSetting(settingsAtom, 'dateFormatString');
@@ -756,7 +759,7 @@ export function Invites() {
       <PageHeader balance>
         <Box grow="Yes" gap="200">
           <Box grow="Yes" basis="No">
-            {screenSize === ScreenSize.Mobile && (
+            {showMobileBack && (
               <BackRouteHandler>
                 {(onBack) => (
                   <IconButton onClick={onBack} aria-label="Back">

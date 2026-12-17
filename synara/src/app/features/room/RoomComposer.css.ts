@@ -1,7 +1,7 @@
 import { globalStyle, style } from '@vanilla-extract/css';
 import { color, config, DefaultReset, toRem } from 'folds';
 import * as editorCss from '../../components/editor/Editor.css';
-import { quietActionButton } from '../../styles/Depth.css';
+import { quietActionButton, raisedShadow } from '../../styles/Depth.css';
 
 export const RoomComposer = style([
   DefaultReset,
@@ -68,6 +68,51 @@ export const ComposerError = style({
   borderRadius: config.radii.R300,
   background: color.Critical.Container,
   color: color.Critical.OnContainer,
+});
+
+/**
+ * Confirmation banner above the composer for completed slash commands
+ * (`/invite`, `/topic`, `/nick`, ...). Rests on Synara's Whisper elevated card
+ * plane with a subtle theme-accent hairline and check badge so it feels native
+ * to the active theme rather than looking like an error.
+ */
+export const ComposerNotice = style({
+  margin: `0 0 ${config.space.S200}`,
+  padding: `${config.space.S200} ${config.space.S300}`,
+  borderRadius: toRem(10),
+  backgroundColor: `var(--synara-card-background, ${color.Surface.Container})`,
+  color: `var(--synara-content-primary, ${color.Surface.OnContainer})`,
+  border: `${config.borderWidth.B300} solid color-mix(in srgb, ${color.Primary.Main} 28%, var(--synara-card-border, ${color.Surface.ContainerLine}))`,
+  boxShadow: raisedShadow,
+  '@media': {
+    '(prefers-contrast: more)': {
+      boxShadow: 'none',
+      borderColor: `var(--synara-depth-contrast-strong-edge, ${color.Surface.OnContainer})`,
+    },
+  },
+});
+
+export const ComposerNoticeIcon = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  flexShrink: 0,
+  width: toRem(20),
+  height: toRem(20),
+  borderRadius: config.radii.Pill,
+  backgroundColor: `color-mix(in srgb, ${color.Primary.Main} 14%, transparent)`,
+  color: color.Primary.Main,
+  '@media': {
+    '(prefers-contrast: more)': {
+      backgroundColor: 'transparent',
+      outline: `${config.borderWidth.B300} solid ${color.Primary.Main}`,
+    },
+  },
+});
+
+export const ComposerNoticeText = style({
+  minWidth: 0,
+  overflowWrap: 'anywhere',
 });
 
 /** One shared surface with a faint edge and soft contact shadow on hover. */

@@ -691,9 +691,78 @@ fn linux_wait_disposition(
 }
 
 #[cfg(target_os = "linux")]
+const FREEDESKTOP_NOTIFICATIONS_DESTINATION: &str = "org.freedesktop.Notifications";
+#[cfg(target_os = "linux")]
+const FREEDESKTOP_NOTIFICATIONS_PATH: &str = "/org/freedesktop/Notifications";
+#[cfg(target_os = "linux")]
+const FREEDESKTOP_NOTIFICATIONS_INTERFACE: &str = "org.freedesktop.Notifications";
+
+#[cfg(any(target_os = "linux", test))]
+fn effective_dismiss_keys(
+    dismiss_keys: Option<&[String]>,
+    action_context: Option<&DesktopNotificationActionContext>,
+) -> Vec<String> {
+    let mut keys: Vec<String> = dismiss_keys.unwrap_or(&[]).to_vec();
+    if is_time_sensitive_agent_approval(action_context) {
+        if let Some(event_id) = action_context.and_then(|context| context.event_id.as_deref()) {
+            if let Some(event_key) = sanitize_dismiss_key(&format!("event:{event_id}")) {
+                if !keys.iter().any(|existing| existing == &event_key) {
+                    keys.push(event_key);
+                }
+            }
+        }
+    }
+    keys
+}
+
+#[cfg(target_os = "linux")]
+async fn close_linux_notification_via_zbus(id: u32) -> Result<(), String> {
+    let connection = zbus::Connection::session()
+        .await
+        .map_err(|error| format!("session D-Bus connection failed: {error}"))?;
+    connection
+        .call_method(
+            Some(FREEDESKTOP_NOTIFICATIONS_DESTINATION),
+            FREEDESKTOP_NOTIFICATIONS_PATH,
+            Some(FREEDESKTOP_NOTIFICATIONS_INTERFACE),
+            "CloseNotification",
+            &(id,),
+        )
+        .await
+        .map(|_| ())
+        .map_err(|error| format!("CloseNotification({id}) failed: {error}"))
+}
+
+#[cfg(target_os = "linux")]
 async fn close_linux_notification_handle(id: u32, handle: Arc<notify_rust::NotificationHandle>) {
-    let _ = tokio::time::timeout(LINUX_NOTIFICATION_CLOSE_TIMEOUT, handle.close_async()).await;
+    // Stop the action waiter first so it cannot contend on the handle's D-Bus
+    // connection or race while withdrawing the banner.
     abort_linux_waiter(id);
+    // Call `org.freedesktop.Notifications.CloseNotification(id)` directly over
+    // zbus first so we observe an explicit D-Bus reply/error instead of relying
+    // solely on notify-rust's fire-and-forget `close_async()`.
+    match tokio::time::timeout(
+        LINUX_NOTIFICATION_CLOSE_TIMEOUT,
+        close_linux_notification_via_zbus(id),
+    )
+    .await
+    {
+        Ok(Ok(())) => return,
+        Ok(Err(error)) => {
+            eprintln!("[synara] direct Linux notification close failed: {error}");
+        }
+        Err(_) => {
+            eprintln!("[synara] direct Linux notification close timed out for id {id}");
+        }
+    }
+    // Fall back to notify-rust's originating handle in case a notification
+    // server expects CloseNotification on the connection that called Notify.
+    if tokio::time::timeout(LINUX_NOTIFICATION_CLOSE_TIMEOUT, handle.close_async())
+        .await
+        .is_err()
+    {
+        eprintln!("[synara] fallback Linux notification handle close timed out for id {id}");
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -864,7 +933,7 @@ async fn show_notification_with_route_click_handler<R: Runtime>(
     let actions = notification.actions.as_deref().unwrap_or(&[]);
     let action_context = notification.action_context.as_ref();
     let critical = is_critical_notification(action_context, actions);
-    let dismiss_keys = notification.dismiss_keys.as_deref().unwrap_or(&[]);
+    let dismiss_keys = effective_dismiss_keys(notification.dismiss_keys.as_deref(), action_context);
 
     use notify_rust::{Notification, Urgency};
     let notification_payload_sound = notification.sound;
@@ -917,7 +986,7 @@ async fn show_notification_with_route_click_handler<R: Runtime>(
             .map_err(|error| error.to_string())?,
     );
     let id = handle.id();
-    register_linux_notification(id, dismiss_keys, handle.clone());
+    register_linux_notification(id, &dismiss_keys, handle.clone());
     let app = app.clone();
     let route = route.map(str::to_owned);
     let action_context = action_context.cloned();
@@ -929,10 +998,9 @@ async fn show_notification_with_route_click_handler<R: Runtime>(
         .collect::<Vec<_>>();
 
     let waiter_app = app.clone();
-    let tracked_event_id = action_context
-        .as_ref()
-        .filter(|context| is_time_sensitive_agent_approval(Some(context)))
-        .and_then(|context| context.event_id.clone());
+    let is_approval_banner = action_context.as_ref().is_some_and(|context| {
+        is_time_sensitive_agent_approval(Some(context)) && context.event_id.is_some()
+    });
     let waiter = tauri::async_runtime::spawn(async move {
         let deadline = tokio::time::Instant::now() + LINUX_NOTIFICATION_WAIT_MAX;
         let mut actions_seen = 0_usize;
@@ -996,10 +1064,11 @@ async fn show_notification_with_route_click_handler<R: Runtime>(
                     &format!("notification {id} waiter timed out without a close signal"),
                 );
             }
-            let tracked = tracked_event_id
-                .as_deref()
-                .is_some_and(approval_alerts::tracks_event);
-            match linux_wait_disposition(event, actions_seen, tracked) {
+            // Approval banners always keep their handle registered if the
+            // waiter stops early (disconnect, timeout, or action cap), avoiding
+            // a race with `approval_alerts::track_posted`; explicit
+            // `NotificationClosed` or `dismiss_linux_notifications` cleans up.
+            match linux_wait_disposition(event, actions_seen, is_approval_banner) {
                 LinuxWaitDisposition::Continue => continue,
                 LinuxWaitDisposition::KeepHandleAndStopWaiting => {
                     lock_mutex(linux_notification_waiters()).remove(&id);
@@ -1011,6 +1080,9 @@ async fn show_notification_with_route_click_handler<R: Runtime>(
         unregister_linux_notification(id);
     });
     lock_mutex(linux_notification_waiters()).insert(id, waiter);
+    if !lock_mutex(linux_notification_handles()).contains_key(&id) {
+        abort_linux_waiter(id);
+    }
 
     Ok(())
 }
@@ -1679,6 +1751,41 @@ pub(crate) async fn dismiss_approval_event(event_id: &str) {
     approval_alerts::forget_event(event_id);
     if let Some(key) = sanitize_dismiss_key(&format!("event:{event_id}")) {
         dismiss_notifications_now(&[key]).await;
+    }
+}
+
+/// Whether an approval decision error proves the prompt is permanently settled
+/// (expired or edited/redacted away) so its banner should be withdrawn.
+pub(crate) fn should_dismiss_approval_decision_error(diagnostic_id: &str) -> bool {
+    matches!(
+        diagnostic_id,
+        "agent-approval-expired" | "agent-approval-prompt-invalid"
+    )
+}
+
+/// Whether a direct reaction mutation resolves a tracked approval prompt.
+pub(crate) fn is_terminal_approval_reaction_mutation(
+    key: &str,
+    mutation: synara_core::app::timeline::NativeReactionMutation,
+) -> bool {
+    matches!(
+        mutation,
+        synara_core::app::timeline::NativeReactionMutation::Added
+            | synara_core::app::timeline::NativeReactionMutation::AlreadyPresent
+    ) && synara_core::app::agent_approvals::AGENT_APPROVAL_TERMINAL_REACTIONS.contains(&key)
+}
+
+/// Dismiss a tracked approval banner when the user decides directly via a
+/// timeline reaction pill (`✅`, `♾️`, `❌`) instead of the approval card.
+pub(crate) async fn dismiss_approval_reaction_if_tracked(
+    target_event_id: &str,
+    key: &str,
+    mutation: synara_core::app::timeline::NativeReactionMutation,
+) {
+    if is_terminal_approval_reaction_mutation(key, mutation)
+        && approval_alerts::tracks_event(target_event_id)
+    {
+        dismiss_approval_event(target_event_id).await;
     }
 }
 
@@ -2392,5 +2499,97 @@ mod tests {
         assert!(source.contains(".show_async()"));
         assert!(source.contains("linux_wait_disposition("));
         assert!(source.contains("close_linux_notification_handle("));
+        assert!(source.contains("close_linux_notification_via_zbus("));
+        assert!(source.contains("\"CloseNotification\""));
+        assert!(source.contains("effective_dismiss_keys("));
+        // Aborting the waiter must happen before calling CloseNotification.
+        let close_fn = source
+            .split("async fn close_linux_notification_handle(")
+            .nth(1)
+            .and_then(|rest| {
+                rest.split("\n#[cfg(target_os = \"linux\")]\nfn abort_linux_waiter")
+                    .next()
+            })
+            .expect("close_linux_notification_handle body");
+        let abort_pos = close_fn
+            .find("abort_linux_waiter(id);")
+            .expect("abort_linux_waiter");
+        let zbus_pos = close_fn
+            .find("close_linux_notification_via_zbus(id)")
+            .expect("close_linux_notification_via_zbus");
+        let handle_pos = close_fn
+            .find("handle.close_async()")
+            .expect("handle.close_async");
+        assert!(abort_pos < zbus_pos);
+        assert!(zbus_pos < handle_pos);
+    }
+
+    #[test]
+    fn approval_banners_always_include_their_event_dismiss_key() {
+        let context = DesktopNotificationActionContext {
+            kind: "agent-approval".to_owned(),
+            room_id: Some("!room:example.org".to_owned()),
+            event_id: Some("$approval-1".to_owned()),
+        };
+        assert_eq!(
+            effective_dismiss_keys(None, Some(&context)),
+            vec!["event:$approval-1".to_owned()]
+        );
+        assert_eq!(
+            effective_dismiss_keys(
+                Some(&[
+                    "event:$approval-1".to_owned(),
+                    "candidate:notif-1-1".to_owned()
+                ]),
+                Some(&context)
+            ),
+            vec![
+                "event:$approval-1".to_owned(),
+                "candidate:notif-1-1".to_owned()
+            ]
+        );
+        let message_context = DesktopNotificationActionContext {
+            kind: "message".to_owned(),
+            room_id: Some("!room:example.org".to_owned()),
+            event_id: Some("$msg-1".to_owned()),
+        };
+        assert_eq!(
+            effective_dismiss_keys(None, Some(&message_context)),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn terminal_approval_reactions_and_settled_errors_trigger_dismissal() {
+        use synara_core::app::timeline::NativeReactionMutation;
+        assert!(should_dismiss_approval_decision_error(
+            "agent-approval-expired"
+        ));
+        assert!(should_dismiss_approval_decision_error(
+            "agent-approval-prompt-invalid"
+        ));
+        assert!(!should_dismiss_approval_decision_error(
+            "agent-approval-stale-notification-session"
+        ));
+        assert!(is_terminal_approval_reaction_mutation(
+            "✅",
+            NativeReactionMutation::Added
+        ));
+        assert!(is_terminal_approval_reaction_mutation(
+            "❌",
+            NativeReactionMutation::AlreadyPresent
+        ));
+        assert!(is_terminal_approval_reaction_mutation(
+            "♾️",
+            NativeReactionMutation::Added
+        ));
+        assert!(!is_terminal_approval_reaction_mutation(
+            "✅",
+            NativeReactionMutation::Removed
+        ));
+        assert!(!is_terminal_approval_reaction_mutation(
+            "👍",
+            NativeReactionMutation::Added
+        ));
     }
 }

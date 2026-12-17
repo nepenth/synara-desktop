@@ -214,11 +214,14 @@ for (const viewport of layouts) {
     if (viewport.width === 380)
       await shot(page, `whats-new-card-${viewport.width}x${viewport.height}`);
 
-    // The list on its own (Mobile) or beside the room: the bar stays clear.
-    // In-app navigation; a reload would record the card as seen.
-    await page.evaluate(() => {
-      window.location.hash = '#/home/';
-    });
+    // The list opened as a drawer (narrow) or beside the room: the bar stays clear.
+    if (isMobileWidth(viewport.width)) {
+      await page.locator('#synara-room-list-toggle').click();
+    } else {
+      await page.evaluate(() => {
+        window.location.hash = '#/home/';
+      });
+    }
     await expect(page.getByTestId('nav-bottom-bar')).toBeVisible();
     await expect(card(page)).toBeVisible();
     await expectInsideViewport(card(page));

@@ -13,6 +13,7 @@ import {
   PageHeader,
   PageHero,
   PageHeroSection,
+  useHasCollapsibleRoomList,
 } from '../../../components/page';
 import { BackRouteHandler } from '../../../components/BackRouteHandler';
 import { CreateChat } from '../../../features/create-chat';
@@ -20,6 +21,8 @@ import { ShowRoomListHeader } from '../../../features/room-list-pane/RoomListTog
 
 export function DirectCreate() {
   const screenSize = useScreenSizeContext();
+  const hasCollapsibleRoomList = useHasCollapsibleRoomList();
+  const showMobileBack = screenSize === ScreenSize.Mobile && !hasCollapsibleRoomList;
 
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -39,7 +42,7 @@ export function DirectCreate() {
   return (
     <Page>
       <ShowRoomListHeader />
-      {screenSize === ScreenSize.Mobile && (
+      {showMobileBack && (
         <PageHeader balance outlined={false}>
           <Box grow="Yes" alignItems="Center" gap="200">
             <BackRouteHandler>

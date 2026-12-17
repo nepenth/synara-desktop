@@ -161,6 +161,35 @@ export function About({ requestClose }: AboutProps) {
           >
             <li>
               <Text size="T300">
+                Synara is © 2026 Whyland Creative LLC and licensed under{' '}
+                <a
+                  href={`${SYNARA_SOURCE_CODE_URL}/blob/main/LICENSE`}
+                  rel="noreferrer noopener"
+                  target="_blank"
+                >
+                  AGPL-3.0-only
+                </a>
+                , without warranty. Portions of the desktop UI derive from{' '}
+                <a
+                  href="https://github.com/cinnyapp/cinny"
+                  rel="noreferrer noopener"
+                  target="_blank"
+                >
+                  Cinny
+                </a>
+                ; see{' '}
+                <a
+                  href={`${SYNARA_SOURCE_CODE_URL}/blob/main/NOTICE`}
+                  rel="noreferrer noopener"
+                  target="_blank"
+                >
+                  NOTICE
+                </a>{' '}
+                for full attribution.
+              </Text>
+            </li>
+            <li>
+              <Text size="T300">
                 The{' '}
                 <a
                   href="https://github.com/matrix-org/matrix-rust-sdk"
@@ -188,6 +217,39 @@ export function About({ requestClose }: AboutProps) {
                   target="_blank"
                 >
                   MIT
+                </a>
+                .
+              </Text>
+            </li>
+            <li>
+              <Text size="T300">
+                <a
+                  href="https://github.com/cinnyapp/folds"
+                  rel="noreferrer noopener"
+                  target="_blank"
+                >
+                  folds
+                </a>{' '}
+                is © the Cinny authors, used under the terms of{' '}
+                <a
+                  href="https://www.apache.org/licenses/LICENSE-2.0"
+                  rel="noreferrer noopener"
+                  target="_blank"
+                >
+                  Apache 2.0
+                </a>
+                .
+              </Text>
+            </li>
+            <li>
+              <Text size="T300">
+                The{' '}
+                <a href="https://rsms.me/inter/" rel="noreferrer noopener" target="_blank">
+                  Inter
+                </a>{' '}
+                typeface is © 2016 The Inter Project Authors, used under the{' '}
+                <a href="https://openfontlicense.org/" rel="noreferrer noopener" target="_blank">
+                  SIL Open Font License 1.1
                 </a>
                 .
               </Text>
