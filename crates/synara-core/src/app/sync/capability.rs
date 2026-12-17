@@ -46,11 +46,11 @@ pub fn server_supports_sliding_sync(
 }
 
 /// Whether the SDK would select native simplified sliding sync (MSC4186) for
-/// this server. This is the SDK's own `DiscoverNative` rule: `/versions` must
+/// this server. This is the SDK's own `DiscoverUnstable` rule: `/versions` must
 /// enable `org.matrix.simplified_msc3575` in `unstable_features`. Proxy and
 /// alias markers do not count because the SDK never syncs with them.
 pub fn supports_native_sliding_sync(supported: &SupportedVersions) -> bool {
-    SlidingSyncVersionBuilder::DiscoverNative
+    SlidingSyncVersionBuilder::DiscoverUnstable
         .build(Some(supported))
         .is_ok()
 }

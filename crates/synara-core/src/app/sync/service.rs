@@ -2235,26 +2235,22 @@ mod liveness_tests {
             .await
             .unwrap();
         assert!(client.whoami().await.is_err());
-        // Give the classifier time to probe and classify.
-        tokio::time::timeout(Duration::from_secs(2), async {
-            loop {
-                let refreshes = server
-                    .server()
-                    .received_requests()
-                    .await
-                    .unwrap()
-                    .iter()
-                    .filter(|request| request.url.path().ends_with("/refresh"))
-                    .count();
-                if refreshes >= 2 {
-                    break;
-                }
-                tokio::time::sleep(Duration::from_millis(20)).await;
-            }
-        })
-        .await
-        .expect("the broadcast must trigger one classifier probe");
-        tokio::time::sleep(Duration::from_millis(100)).await;
+        // SDK 0.20+ does not broadcast a session rejection on a transient 5xx
+        // refresh failure, so only the SDK's own refresh attempt runs and the
+        // session stays live.
+        tokio::time::sleep(Duration::from_millis(150)).await;
+        let refreshes = server
+            .server()
+            .received_requests()
+            .await
+            .unwrap()
+            .iter()
+            .filter(|request| request.url.path().ends_with("/refresh"))
+            .count();
+        assert!(
+            refreshes >= 1,
+            "the SDK must attempt at least one refresh before failing transiently"
+        );
         assert_ne!(
             owner.observe().failure_diagnostic_id,
             Some(super::super::SYNC_AUTHENTICATION_FAILURE_DIAGNOSTIC_ID),

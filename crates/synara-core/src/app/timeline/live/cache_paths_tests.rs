@@ -12,7 +12,7 @@ use matrix_sdk::ruma::{event_id, mxc_uri, room_id, OwnedEventId, RoomVersionId};
 use matrix_sdk::test_utils::mocks::{
     MatrixMockServer, RoomContextResponseTemplate, RoomMessagesResponseTemplate,
 };
-use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, BOB};
+use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, User};
 
 const WAIT: Duration = Duration::from_secs(8);
 
@@ -52,8 +52,8 @@ async fn cached_room(server: &MatrixMockServer, client: &Client, room_id: &RoomI
     for index in 0..count {
         room = room.add_timeline_event(
             f.text_msg(format!("message {index}"))
-                .sender(*BOB)
-                .event_id(&message_event_id(index)),
+                .sender(User::Bob)
+                .event_id(message_event_id(index)),
         );
     }
     server.sync_room(client, room).await;
@@ -84,7 +84,6 @@ async fn requests_to(server: &MatrixMockServer, segment: &str) -> Vec<wiremock::
 async fn readback_of_a_loaded_row_outside_the_skip_window_builds_no_permalink_window() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!cache-readback:example.org");
     cached_room(&server, &client, room_id, 30).await;
     mount_quiet_history(&server).await;
@@ -138,7 +137,6 @@ async fn readback_of_a_loaded_row_outside_the_skip_window_builds_no_permalink_wi
 async fn readbacks_build_the_one_permalink_window_and_closing_its_stream_drops_it() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!cache-permalink:example.org");
     let target = event_id!("$cache-permalink-target");
     let before = event_id!("$cache-permalink-before");
@@ -151,7 +149,7 @@ async fn readbacks_build_the_one_permalink_window_and_closing_its_stream_drops_i
         .match_event_id()
         .ok(f
             .text_msg("target")
-            .sender(*BOB)
+            .sender(User::Bob)
             .event_id(target)
             .into_event())
         .mount()
@@ -161,18 +159,18 @@ async fn readbacks_build_the_one_permalink_window_and_closing_its_stream_drops_i
         .room(room_id)
         .ok(RoomContextResponseTemplate::new(
             f.text_msg("target")
-                .sender(*BOB)
+                .sender(User::Bob)
                 .event_id(target)
                 .into_event(),
         )
         .events_before(vec![f
             .text_msg("before")
-            .sender(*BOB)
+            .sender(User::Bob)
             .event_id(before)
             .into_event()])
         .events_after(vec![f
             .text_msg("after")
-            .sender(*BOB)
+            .sender(User::Bob)
             .event_id(after)
             .into_event()])
         .start("cache-permalink-prev")
@@ -242,7 +240,6 @@ async fn readbacks_build_the_one_permalink_window_and_closing_its_stream_drops_i
 async fn closing_a_stream_lets_its_reply_parent_fetches_finish() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!cache-reply-cancel:example.org");
     let parent = event_id!("$cache-reply-cancel-parent");
     let reply = event_id!("$cache-reply-cancel");
@@ -252,11 +249,11 @@ async fn closing_a_stream_lets_its_reply_parent_fetches_finish() {
             &client,
             JoinedRoomBuilder::new(room_id)
                 .add_state_event(f.create(client.user_id().unwrap(), RoomVersionId::V11))
-                .add_timeline_event(f.text_msg("first").sender(*BOB))
+                .add_timeline_event(f.text_msg("first").sender(User::Bob))
                 .add_timeline_event(
                     f.text_msg("answering an old message")
                         .reply_to(parent)
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .event_id(reply),
                 ),
         )
@@ -264,17 +261,14 @@ async fn closing_a_stream_lets_its_reply_parent_fetches_finish() {
     mount_quiet_history(&server).await;
     let parent_event = f
         .text_msg("the old question")
-        .sender(*BOB)
+        .sender(User::Bob)
         .event_id(parent)
-        .into_raw_timeline();
+        .into_event();
     server
         .mock_room_event()
         .match_event_id()
-        .ok_with_template(
-            wiremock::ResponseTemplate::new(200)
-                .set_body_json(parent_event.json())
-                .set_delay(Duration::from_millis(300)),
-        )
+        .with_delay(Duration::from_millis(300))
+        .ok(parent_event)
         .mount()
         .await;
     let timeline = Arc::new(
@@ -336,7 +330,6 @@ async fn closing_a_stream_lets_its_reply_parent_fetches_finish() {
 async fn a_reply_to_a_parent_outside_the_window_resolves_its_preview() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!cache-reply:example.org");
     let parent = event_id!("$cache-reply-parent");
     let reply = event_id!("$cache-reply");
@@ -347,11 +340,11 @@ async fn a_reply_to_a_parent_outside_the_window_resolves_its_preview() {
             JoinedRoomBuilder::new(room_id)
                 .set_timeline_prev_batch("earlier")
                 .add_state_event(f.create(client.user_id().unwrap(), RoomVersionId::V11))
-                .add_timeline_event(f.text_msg("first").sender(*BOB))
+                .add_timeline_event(f.text_msg("first").sender(User::Bob))
                 .add_timeline_event(
                     f.text_msg("answering an old message")
                         .reply_to(parent)
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .event_id(reply),
                 ),
         )
@@ -362,7 +355,7 @@ async fn a_reply_to_a_parent_outside_the_window_resolves_its_preview() {
         .match_event_id()
         .ok(f
             .text_msg("the old question")
-            .sender(*BOB)
+            .sender(User::Bob)
             .event_id(parent)
             .into_event())
         .expect(1)
@@ -407,16 +400,15 @@ async fn a_reply_to_a_parent_outside_the_window_resolves_its_preview() {
 async fn pin_panel_media_resolves_and_a_refresh_sends_no_relations_requests() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!cache-pins:example.org");
     let pinned = event_id!("$cache-pinned-image");
-    let f = EventFactory::new().room(room_id).sender(*BOB);
+    let f = EventFactory::new().room(room_id).sender(User::Bob);
     let image = || {
         f.image(
             "cat.png".to_owned(),
             mxc_uri!("mxc://example.org/cat").to_owned(),
         )
-        .sender(*BOB)
+        .sender(User::Bob)
         .event_id(pinned)
     };
     server
@@ -480,7 +472,6 @@ async fn pin_panel_media_resolves_and_a_refresh_sends_no_relations_requests() {
 async fn thread_list_counts_only_the_newest_threads() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!cache-threads:example.org");
     let f = EventFactory::new().room(room_id);
     server
@@ -494,8 +485,8 @@ async fn thread_list_counts_only_the_newest_threads() {
     let roots = (0..total)
         .map(|index| {
             f.text_msg(format!("root {index}"))
-                .sender(*BOB)
-                .event_id(&OwnedEventId::try_from(format!("$cache-root-{index}")).unwrap())
+                .sender(User::Bob)
+                .event_id(OwnedEventId::try_from(format!("$cache-root-{index}")).unwrap())
                 .server_ts(1_700_000_000_000_u64 + index as u64)
                 .into_raw()
         })
@@ -526,7 +517,6 @@ async fn thread_list_counts_only_the_newest_threads() {
 async fn thread_list_services_are_bounded_per_room() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let f = EventFactory::new();
     let rooms: Vec<OwnedRoomId> = (0..=MAX_THREAD_LIST_ROOMS)
         .map(|index| OwnedRoomId::try_from(format!("!cache-list-{index}:example.org")).unwrap())
@@ -564,7 +554,6 @@ async fn thread_list_services_are_bounded_per_room() {
 async fn an_open_waits_for_sync_to_bring_in_an_unknown_room() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let owner = quiet_owner(&client, 67);
     let missing = room_id!("!cache-never:example.org");
     assert_eq!(
@@ -599,7 +588,6 @@ async fn an_open_waits_for_sync_to_bring_in_an_unknown_room() {
 async fn jump_to_latest_keeps_a_live_stream_and_the_probe_copies_no_rows() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!cache-jump:example.org");
     cached_room(&server, &client, room_id, 3).await;
     mount_quiet_history(&server).await;
@@ -638,7 +626,8 @@ async fn jump_to_latest_keeps_a_live_stream_and_the_probe_copies_no_rows() {
     server
         .sync_room(
             &client,
-            JoinedRoomBuilder::new(room_id).add_timeline_event(f.text_msg("newer").sender(*BOB)),
+            JoinedRoomBuilder::new(room_id)
+                .add_timeline_event(f.text_msg("newer").sender(User::Bob)),
         )
         .await;
     let newer = timeout(WAIT, async {
@@ -662,7 +651,6 @@ async fn jump_to_latest_keeps_a_live_stream_and_the_probe_copies_no_rows() {
 async fn resume_drops_idle_windows_and_restarts_the_unclaimed_clock() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let shown = room_id!("!cache-resume-shown:example.org");
     let idle = room_id!("!cache-resume-idle:example.org");
     cached_room(&server, &client, shown, 2).await;

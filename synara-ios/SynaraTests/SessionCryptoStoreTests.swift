@@ -477,21 +477,21 @@ final class IdentityResetFlowTests: XCTestCase {
         await flow.start(crypto: crypto)
         await flow.cancel(crypto: crypto)
         XCTAssertEqual(crypto.cancels, 1)
-        XCTAssertEqual(flow.phase, .cancelled, "the cancelled state points back to recovery setup")
+        XCTAssertEqual(flow.phase, .cancelled, "cancelling before confirming leaves identity and recovery intact")
         XCTAssertTrue(flow.isFinished)
-        XCTAssertTrue(IdentityResetCopy.cancelled.contains("Set up recovery in Settings once this device is verified"))
+        XCTAssertTrue(IdentityResetCopy.cancelled.contains("Your identity, key backup, and recovery key were not changed."))
 
         let failing = IdentityResetFlow()
         await failing.start(crypto: crypto)
         XCTAssertEqual(failing.phase, .warning)
         XCTAssertEqual(failing.errorMessage, "offline")
-        XCTAssertTrue(failing.recoveryMayBeOff, "a failure after Start may have removed recovery")
+        XCTAssertTrue(failing.recoveryMayBeOff, "a network or generic failure may have occurred after auth committed")
     }
 
     func testRejectedPasswordOrPendingApprovalDoNotClaimRecoveryIsOff() async {
         let url = URL(string: "https://account.example.org/reset")!
         let crypto = ScriptedIdentityResetService(
-            start: [.passwordRequired, .approvalRequired(url)],
+            start: [.passwordRequired, .approvalRequired(url), .failed(IdentityResetCopy.authUnsupported)],
             authentication: [.passwordRejected],
             continuation: [.approvalPending]
         )
@@ -503,6 +503,9 @@ final class IdentityResetFlowTests: XCTestCase {
         await approval.start(crypto: crypto)
         await approval.continueAfterApproval(crypto: crypto)
         XCTAssertFalse(approval.recoveryMayBeOff)
+        let unsupported = IdentityResetFlow()
+        await unsupported.start(crypto: crypto)
+        XCTAssertFalse(unsupported.recoveryMayBeOff)
     }
 
     func testVerifyWithAnotherDeviceStartsOnlyAfterThePromptIsGone() async {
@@ -582,7 +585,7 @@ final class IdentityResetFlowTests: XCTestCase {
             "People you talk to will see that your identity changed.",
             "You will need to verify your other devices and contacts again.",
             "Messages that only your old keys can read may be lost, unless another device still has them.",
-            "Starting the reset removes your key backup and recovery key right away, even if you cancel before it finishes.",
+            "Confirming the reset removes your key backup and recovery key. Cancelling before you confirm leaves them unchanged.",
         ])
     }
 

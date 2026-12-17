@@ -282,12 +282,6 @@ async fn live_native_reaction_paths_against_disposable_synapse_when_configured()
     .await
     .expect("password login");
 
-    // Subscribe before sync so timeline-linked chunks observe room traffic.
-    client
-        .event_cache()
-        .subscribe()
-        .expect("subscribe event cache for native reaction proof");
-
     client
         .sync_once(SyncSettings::default().timeout(Duration::from_secs(3)))
         .await

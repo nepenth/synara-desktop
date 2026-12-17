@@ -3048,8 +3048,8 @@ final class IdentityResetFlow: ObservableObject {
     @Published private(set) var phase: Phase = .warning
     @Published private(set) var isWorking = false
     @Published private(set) var errorMessage: String?
-    /// A step failed after Start in a way that may have left the account
-    /// without key backup and recovery.
+    /// A step failed after authentication may have committed in a way that
+    /// could leave the account without key backup and recovery.
     @Published private(set) var recoveryMayBeOff = false
 
     /// A reset is waiting on the password or the approval.
@@ -3117,7 +3117,9 @@ final class IdentityResetFlow: ObservableObject {
             errorMessage = IdentityResetCopy.approvalPending
         case .failed(let message):
             errorMessage = message
-            recoveryMayBeOff = true
+            if message != IdentityResetCopy.authUnsupported {
+                recoveryMayBeOff = true
+            }
         }
     }
 }

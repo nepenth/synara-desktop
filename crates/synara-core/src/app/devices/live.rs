@@ -1349,9 +1349,22 @@ mod tests {
         use std::{sync::Arc, time::Duration};
 
         let server = MatrixMockServer::new().await;
-        let client = server.client_builder().build().await;
+        server.mock_crypto_endpoints_preset().await;
+        let client = server
+            .client_builder_for_crypto_end_to_end(
+                matrix_sdk::ruma::user_id!("@alice:example.org"),
+                matrix_sdk::ruma::device_id!("OWNERSTART"),
+            )
+            .build()
+            .await;
         // Let the SDK's own start-up transitions (verification leaves
-        // `Unknown`) happen first; those are real changes.
+        // `Unknown` once an identity exists) happen first; those are real changes.
+        server.mock_sync().ok_and_run(&client, |_| {}).await;
+        client
+            .encryption()
+            .bootstrap_cross_signing(None)
+            .await
+            .unwrap();
         client
             .encryption()
             .wait_for_e2ee_initialization_tasks()

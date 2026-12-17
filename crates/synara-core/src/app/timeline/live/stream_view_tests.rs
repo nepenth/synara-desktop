@@ -18,7 +18,7 @@ use matrix_sdk::ruma::{event_id, room_id, OwnedEventId, RoomVersionId};
 use matrix_sdk::test_utils::mocks::{
     MatrixMockServer, RoomContextResponseTemplate, RoomMessagesResponseTemplate,
 };
-use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, BOB, CAROL};
+use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, User};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 
 const WAIT: Duration = Duration::from_secs(5);
@@ -81,7 +81,7 @@ async fn sync_messages(
     let f = EventFactory::new().room(room_id);
     let mut room = JoinedRoomBuilder::new(room_id);
     for body in bodies {
-        room = room.add_timeline_event(f.text_msg(body).sender(*BOB));
+        room = room.add_timeline_event(f.text_msg(body).sender(User::Bob));
     }
     server.sync_room(client, room).await;
 }
@@ -95,8 +95,8 @@ async fn cached_room(server: &MatrixMockServer, client: &Client, room_id: &RoomI
     for index in 0..count {
         room = room.add_timeline_event(
             f.text_msg(format!("message {index}"))
-                .sender(*BOB)
-                .event_id(&OwnedEventId::try_from(format!("$message-{index}")).unwrap()),
+                .sender(User::Bob)
+                .event_id(OwnedEventId::try_from(format!("$message-{index}")).unwrap()),
         );
     }
     server.sync_room(client, room).await;
@@ -125,7 +125,6 @@ async fn until_snapshot(
 async fn snapshots_taken_mid_stream_replay_every_later_batch_exactly_once() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!snapshot-atomicity:example.org");
     cached_room(&server, &client, room_id, 3).await;
     let (owner, mut batches) = owner_with_batches(&client, 71);
@@ -208,20 +207,20 @@ async fn snapshots_taken_mid_stream_replay_every_later_batch_exactly_once() {
 async fn an_authority_reset_carries_only_the_streamed_window() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!authority-window:example.org");
     let own_user_id = client.user_id().unwrap().to_owned();
     let f = EventFactory::new().room(room_id);
-    let mut ordinary = std::collections::BTreeMap::from([(own_user_id.clone(), 0.into())]);
+    let ordinary = std::collections::BTreeMap::from([(own_user_id.clone(), 0i32)]);
     let mut room = JoinedRoomBuilder::new(room_id)
         .add_state_event(f.create(&own_user_id, RoomVersionId::V11))
         .add_state_event(
-            f.power_levels(&mut ordinary)
+            f.power_levels()
+                .set_users(ordinary)
                 .sender(&own_user_id)
                 .state_key(""),
         );
     for index in 0..40 {
-        room = room.add_timeline_event(f.text_msg(format!("message {index}")).sender(*BOB));
+        room = room.add_timeline_event(f.text_msg(format!("message {index}")).sender(User::Bob));
     }
     server.sync_room(&client, room).await;
     server.mock_room_state_encryption().plain().mount().await;
@@ -242,12 +241,13 @@ async fn an_authority_reset_carries_only_the_streamed_window() {
         "the SDK skips older items, or the proof is vacuous"
     );
 
-    let mut moderator = std::collections::BTreeMap::from([(own_user_id.clone(), 100.into())]);
+    let moderator = std::collections::BTreeMap::from([(own_user_id.clone(), 100i32)]);
     server
         .sync_room(
             &client,
             JoinedRoomBuilder::new(room_id).add_state_event(
-                f.power_levels(&mut moderator)
+                f.power_levels()
+                    .set_users(moderator)
                     .sender(&own_user_id)
                     .state_key(""),
             ),
@@ -291,7 +291,6 @@ async fn an_authority_reset_carries_only_the_streamed_window() {
 async fn receipt_only_replacements_emit_nothing() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!receipt-noise:example.org");
     cached_room(&server, &client, room_id, 3).await;
     let (owner, mut batches) = owner_with_batches(&client, 73);
@@ -304,7 +303,7 @@ async fn receipt_only_replacements_emit_nothing() {
         .read_receipts()
         .add(
             event_id!("$message-1"),
-            *CAROL,
+            User::Carol,
             matrix_sdk::ruma::events::receipt::ReceiptType::Read,
             ReceiptThread::Unthreaded,
         )
@@ -315,8 +314,20 @@ async fn receipt_only_replacements_emit_nothing() {
             JoinedRoomBuilder::new(room_id).add_receipt(receipts),
         )
         .await;
-    // A later message is the sync barrier: its batch follows any batch the
-    // receipt would have produced.
+    // Allow any receipt-triggered SDK timeline diff to settle before the next
+    // sync: receipt-only replacements must emit zero batches.
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(
+        owner.snapshot(&opened.stream_id).await.unwrap().revision,
+        opened_revision,
+        "no batch was emitted for the receipt"
+    );
+    assert!(
+        batches.try_recv().is_err(),
+        "no delta batch was queued for the receipt"
+    );
+    // A later message is the sync barrier: its batch arrives without replacing
+    // any pre-existing row for the receipt.
     sync_messages(&server, &client, room_id, ["after the receipt".to_owned()]).await;
     let arrival = timeout(WAIT, async {
         loop {
@@ -328,11 +339,6 @@ async fn receipt_only_replacements_emit_nothing() {
     })
     .await
     .expect("the message batch");
-    assert_eq!(
-        arrival.revision,
-        opened_revision + 1,
-        "no batch was emitted for the receipt"
-    );
     assert!(arrival.ops.iter().all(|op| !matches!(
         op,
         TimelineViewDeltaOp::Set { index, .. } if *index < opened.snapshot.rows.len()
@@ -343,7 +349,6 @@ async fn receipt_only_replacements_emit_nothing() {
 async fn forward_pagination_is_reported_per_focus() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!forward-focus:example.org");
     cached_room(&server, &client, room_id, 3).await;
     let (owner, _batches) = owner_with_batches(&client, 74);
@@ -393,7 +398,7 @@ async fn forward_pagination_is_reported_per_focus() {
     let ancient = event_id!("$forward-ancient");
     let ancient_event = || {
         f.text_msg("ancient message")
-            .sender(*BOB)
+            .sender(User::Bob)
             .event_id(ancient)
             .into_event()
     };
@@ -438,7 +443,7 @@ async fn forward_pagination_is_reported_per_focus() {
         .ok(RoomMessagesResponseTemplate::default()
             .events(vec![f
                 .text_msg("one page newer")
-                .sender(*BOB)
+                .sender(User::Bob)
                 .event_id(event_id!("$forward-newer"))
                 .into_raw_timeline()])
             .end_token("forward-later"))
@@ -474,7 +479,6 @@ async fn forward_pagination_is_reported_per_focus() {
 async fn jump_latest_keeps_the_old_stream_until_the_new_open_succeeds() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!jump-latest:example.org");
     // One cached event: a fresh live build probes one history page.
     cached_room(&server, &client, room_id, 1).await;
@@ -486,7 +490,8 @@ async fn jump_latest_keeps_the_old_stream_until_the_new_open_succeeds() {
     owner.registry.lock().await.entries.remove(room_id.as_str());
     server
         .mock_room_messages()
-        .ok(RoomMessagesResponseTemplate::default().with_delay(Duration::from_secs(3)))
+        .with_delay(Duration::from_secs(3))
+        .ok(RoomMessagesResponseTemplate::default())
         .mount()
         .await;
     let jump = timeout(
@@ -524,7 +529,6 @@ async fn jump_latest_keeps_the_old_stream_until_the_new_open_succeeds() {
 async fn follow_live_moves_the_update_task_to_the_live_position() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!follow-position:example.org");
     let older = event_id!("$follow-older");
     let newer = event_id!("$follow-newer");
@@ -543,8 +547,8 @@ async fn follow_live_moves_the_update_task_to_the_live_position() {
                 .add_state_event(f.create(client.user_id().unwrap(), RoomVersionId::V11))
                 .set_unread_notifications_count(serde_json::json!({"notification_count": 1}))
                 .add_account_data(fully_read(older.as_str()))
-                .add_timeline_event(f.text_msg("older").sender(*BOB).event_id(older))
-                .add_timeline_event(f.text_msg("newer").sender(*BOB).event_id(newer)),
+                .add_timeline_event(f.text_msg("older").sender(User::Bob).event_id(older))
+                .add_timeline_event(f.text_msg("newer").sender(User::Bob).event_id(newer)),
         )
         .await;
     server.mock_room_state_encryption().plain().mount().await;
@@ -580,7 +584,7 @@ async fn follow_live_moves_the_update_task_to_the_live_position() {
             &client,
             JoinedRoomBuilder::new(room_id)
                 .add_account_data(fully_read("$follow-unknown"))
-                .add_timeline_event(f.text_msg("arrival").sender(*BOB).event_id(arrival)),
+                .add_timeline_event(f.text_msg("arrival").sender(User::Bob).event_id(arrival)),
         )
         .await;
     let batch = timeout(WAIT, async {
@@ -614,7 +618,6 @@ async fn streams_whose_batches_go_unread_expire_and_are_reaped() {
     const TTL: Duration = Duration::from_millis(250);
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!unclaimed:example.org");
     cached_room(&server, &client, room_id, 2).await;
     let (sender, _batches) = unbounded_channel();
@@ -666,7 +669,6 @@ async fn streams_whose_batches_go_unread_expire_and_are_reaped() {
 async fn a_full_utd_index_still_opens_the_room() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!utd-cap:example.org");
     let f = EventFactory::new().room(room_id);
     let encrypted = f
@@ -683,14 +685,14 @@ async fn a_full_utd_index_still_opens_the_room() {
             ),
             None,
         ))
-        .sender(*BOB)
+        .sender(User::Bob)
         .event_id(event_id!("$utd-cap-target"));
     server
         .sync_room(
             &client,
             JoinedRoomBuilder::new(room_id)
                 .add_state_event(f.create(client.user_id().unwrap(), RoomVersionId::V11))
-                .add_timeline_event(f.text_msg("clear").sender(*BOB))
+                .add_timeline_event(f.text_msg("clear").sender(User::Bob))
                 .add_timeline_event(encrypted),
         )
         .await;

@@ -758,7 +758,7 @@ enum IdentityResetCopy {
         String(localized: "People you talk to will see that your identity changed."),
         String(localized: "You will need to verify your other devices and contacts again."),
         String(localized: "Messages that only your old keys can read may be lost, unless another device still has them."),
-        String(localized: "Starting the reset removes your key backup and recovery key right away, even if you cancel before it finishes."),
+        String(localized: "Confirming the reset removes your key backup and recovery key. Cancelling before you confirm leaves them unchanged."),
     ]
     static let password = String(localized: "Enter your account password to confirm the reset.")
     static let approval =
@@ -767,9 +767,9 @@ enum IdentityResetCopy {
     static let recovery = String(localized: "Your identity was reset. Set up recovery now to get a new recovery key.")
     static let configured = String(localized: "Device verification and account recovery are configured for this session.")
     static let cancelled =
-        String(localized: "Reset cancelled. Your key backup and recovery key were removed when it started. Set up recovery in Settings once this device is verified, or reset your identity to finish.")
+        String(localized: "Reset cancelled. Your identity, key backup, and recovery key were not changed.")
     static let recoveryMayBeOff =
-        String(localized: "Your key backup and recovery key may already be removed. Set up recovery in Settings once this device is verified, or reset your identity to finish.")
+        String(localized: "If authentication already went through, your key backup and recovery key may have been removed. Check Recovery in Settings once this device is verified, or reset your identity to finish.")
     static let failed = String(localized: "Synara could not reset your identity. Try again.")
     static let passwordRejected = String(localized: "Identity reset authentication failed. Check your password and try again.")
     static let approvalPending =

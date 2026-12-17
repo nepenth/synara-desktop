@@ -1,67 +1,34 @@
 # Rust dependency security dispositions
 
-Reviewed against the consolidated production workspace lockfile on 2026-09-30.
+Reviewed against the consolidated production workspace lockfile on 2026-12-17.
 The dependency owner is the Synara maintainer responsible for Cargo and SDK
-updates. `cargo audit` runs without an advisory ignore list, apart from the
-one-time [zstd exception](#one-time-zstd-exception-for-240) and the
-[SQLite exception for 2.9.2](#sqlite-exception-for-292) in
-`.cargo/audit.toml`; informational warnings remain visible in CI. Reassess the
+updates. `cargo audit` runs without an advisory ignore list (`.cargo/audit.toml`
+was removed after Matrix SDK 0.21.0 resolved both the zstd and SQLite
+exceptions); informational warnings remain visible in CI. Reassess the
 source evidence below whenever Matrix SDK, Tantivy, Tauri, GTK/WebKit, or their
 lockfile entries change.
 
-## One-time zstd exception for 2.4.0
+## Retired exceptions (resolved in Matrix SDK 0.21.0)
 
-Approved by the maintainer on 2026-10-27 for the 2.4.0 release.
-`.cargo/audit.toml` ignores three vulnerability advisories that have no
-semver-compatible fix:
-
-- [RUSTSEC-2026-0391](https://rustsec.org/advisories/RUSTSEC-2026-0391.html),
-  zstd 0.13.3: `stream::raw::Encoder::with_context` and
-  `Decoder::with_context` carry an abandoned stream's data into the next one.
-- [RUSTSEC-2026-0398](https://rustsec.org/advisories/RUSTSEC-2026-0398.html),
-  zstd-safe 7.3.0: `Seekable::decompress` and `AdvancedSeekable::decompress`.
-- [RUSTSEC-2026-0403](https://rustsec.org/advisories/RUSTSEC-2026-0403.html),
-  zstd-safe 7.3.0: `DCtx::decompress_stream` on a failed legacy frame.
-
-The fixes are in zstd 0.14.3 and zstd-safe 8.2.0. Both crates reach the
-workspace only through Matrix SDK search 0.19.1 → Tantivy 0.26.2, and Tantivy
-requires `zstd ^0.13`. Tantivy 0.26.2 (`src/store/compression_zstd_block.rs`)
-and tantivy-sstable 0.7.0 (`src/block_reader.rs`, `src/delta.rs`) call only
-`zstd::bulk` (`compress_to_buffer`, `decompress_to_buffer`, `Compressor`,
-`Decompressor`) and `zstd_safe::compress_bound`, never the affected stream or
-seekable functions, and the `seekable` feature is not enabled. The Apple
-graphs exclude search, so iOS and the NSE do not contain zstd. This is
-specific non-applicability in the pinned use, not a claim that the crates
-are fixed.
-
-The same release updated ctutils to 0.4.6 (RUSTSEC-2026-0385) and zstd-sys
-to 2.1.2 (RUSTSEC-2026-0410), which needed no exception.
-
-Exit condition: remove all three ignores, and `.cargo/audit.toml` with them,
-when Matrix SDK search admits a Tantivy that uses zstd >=0.14.3. Reassess
-immediately if another crate starts depending on zstd or Tantivy's zstd calls
-change. The exception does not carry over to any new advisory.
-
-## SQLite exception for 2.9.2
-
-RUSTSEC-2026-0459 (CVE-2026-119375, published 2026-10-30): SQLite before
-3.54.0 can return uninitialized page-cache memory when it opens a database
-file together with a sibling `-wal` file whose page size differs. The desktop
-and iOS builds bundle SQLite 3.53.2 through libsqlite3-sys 0.38.2, which
-reaches Synara through rusqlite 0.40.2, required (`^0.40.2`) by
-matrix-sdk-sqlite 0.19.1, the latest Matrix SDK release. The fix is
-libsqlite3-sys >=0.39.0 via rusqlite 0.41.
-
-Exposure is narrow: the attacker must place a crafted database and `-wal`
-pair where Synara opens them. Synara opens only the stores it creates in its
-own app data directory (and the iOS app group container), which other users'
-processes cannot write. Upstream moved matrix-sdk-sqlite to rusqlite 0.41.1
-on main on 2026-11-06 (matrix-org/matrix-rust-sdk `18757f7e0`); it is not in
-a crates.io release yet.
-
-Exit condition: remove the ignore with the Matrix SDK release that requires
-rusqlite >=0.41, and pin rusqlite to that line in the workspace. The exception
-does not carry over to any new advisory.
+- **zstd (`RUSTSEC-2026-0391`, `RUSTSEC-2026-0398`, `RUSTSEC-2026-0403`)**:
+  Matrix SDK search 0.21.0 upgraded Tantivy from 0.26.2 to 0.27.0, moving
+  `zstd` to 0.14.5 and `zstd-safe` to 8.4.0. All three ignores and
+  `.cargo/audit.toml` were removed.
+- **SQLite (`RUSTSEC-2026-0459`)**: Matrix SDK 0.21.0's `matrix-sdk-sqlite`
+  requires `rusqlite 0.43.0` (`libsqlite3-sys 0.40.0`), above the 0.41 / 0.39.0
+  fix floor. The workspace pins `rusqlite = "=0.43.0"` and the ignore was
+  removed.
+- **`lru` (`RUSTSEC-2026-0253`)**: Tantivy 0.27.0 updated `lru` from 0.16.4 to
+  0.18.5 (>=0.18.2), resolving the prior informational unsoundness warning.
+- **Yanked crates**: `async-executor` 1.14.0 -> 1.14.1 and `clipboard-win`
+  5.4.1 -> 5.5.0.
+- **Dependabot PR #1358 (`workspace-rust-updates`)**: Incorporated alongside
+  Matrix SDK 0.21.0 (`uniffi = "=0.33.0"` with `macro-scaffolding` enabled and
+  `cargo-metadata` disabled on runtime crates, `base64 0.23.1`,
+  `tokio-tungstenite 0.30.0`, `serde 1.0.230`, `tokio 1.54.2`, `getrandom 0.4.4`,
+  `sha2 0.11.3`, `zeroize 1.9.2`, `rustls 0.23.49`, `regex 1.13.2`,
+  `tauri-plugin-notification 2.8.1`, `tauri-plugin-opener 2.7.3`,
+  `mac-notification-sys 0.6.16`).
 
 The [dependency PR disposition record](dependency-update-dispositions.md)
 captures the four dependency update PRs at the recorded open-PR snapshot,
@@ -144,8 +111,8 @@ Run from the repository root with the pinned Rust toolchain:
 ```sh
 cargo audit
 cargo metadata --locked --no-deps --format-version 1
-cargo tree --locked -p synara-core --target all -i matrix-sdk@0.19.1
-cargo tree --locked -p synara-core --target all -i uniffi@0.32.2
+cargo tree --locked -p synara-core --target all -i matrix-sdk@0.21.0
+cargo tree --locked -p synara-core --target all -i uniffi@0.33.0
 cargo tree --locked -p synara --target all -i quick-xml@0.41.0
 cargo tree --locked -p synara --target all -i chacha20@0.10.2
 cargo tree --locked -p synara --target all -i tauri@2.11.6

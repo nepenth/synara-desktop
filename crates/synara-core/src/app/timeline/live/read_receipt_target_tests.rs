@@ -16,7 +16,7 @@ use matrix_sdk::ruma::{
     room_id, RoomVersionId,
 };
 use matrix_sdk::test_utils::mocks::{MatrixMockServer, RoomMessagesResponseTemplate};
-use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, BOB};
+use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, User};
 use ruma::{event_id, EventId};
 
 use crate::app::timeline::{
@@ -45,10 +45,10 @@ async fn room_with_thread_activity(
     let reply_id = event_id!("$s10-reply");
     let builder = JoinedRoomBuilder::new(room_id)
         .add_state_event(f.create(client.user_id().unwrap(), RoomVersionId::V11))
-        .add_timeline_event(f.text_msg("root").sender(*BOB).event_id(root_id))
+        .add_timeline_event(f.text_msg("root").sender(User::Bob).event_id(root_id))
         .add_timeline_event(
             f.event(thread_reply(root_id, "reply"))
-                .sender(*BOB)
+                .sender(User::Bob)
                 .event_id(reply_id),
         );
     server.sync_room(client, extra(&f, builder)).await;
@@ -109,7 +109,6 @@ async fn read_marker_bodies(server: &MatrixMockServer) -> Vec<serde_json::Value>
 async fn automatic_read_at_the_bottom_covers_thread_replies_its_root_summarizes() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!s10-covered:example.org");
     let (owner, stream_id) =
         room_with_thread_activity(&server, &client, room_id, |_, builder| builder).await;
@@ -172,7 +171,6 @@ async fn a_receipt_on_the_main_tail_alone_leaves_the_room_unread() {
     // The pre-fix behaviour, pinned so the S10 test above proves the change.
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!s10-main-only:example.org");
     let (_owner, _stream_id) =
         room_with_thread_activity(&server, &client, room_id, |_, builder| builder).await;
@@ -202,14 +200,13 @@ async fn a_receipt_on_the_main_tail_alone_leaves_the_room_unread() {
 async fn automatic_read_keeps_the_tail_when_a_newer_reply_has_no_loaded_root() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!s10-unloaded-root:example.org");
     let (owner, stream_id) = room_with_thread_activity(&server, &client, room_id, |f, builder| {
         // A reply to a root this timeline never loaded: its summary is not
         // on screen, so the reply stays unread.
         builder.add_timeline_event(
             f.event(thread_reply(event_id!("$s10-old-root"), "old thread"))
-                .sender(*BOB)
+                .sender(User::Bob)
                 .event_id(event_id!("$s10-old-reply")),
         )
     })
@@ -227,7 +224,6 @@ async fn automatic_read_keeps_the_tail_when_a_newer_reply_has_no_loaded_root() {
 async fn shared_read_receipts_send_public_m_read() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!s11-public:example.org");
     let (owner, stream_id) =
         room_with_thread_activity(&server, &client, room_id, |_, builder| builder).await;
@@ -257,7 +253,6 @@ async fn shared_read_receipts_send_public_m_read() {
 async fn thread_streams_send_the_receipt_type_of_the_privacy_mode() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!s11-thread:example.org");
     let (owner, _live) =
         room_with_thread_activity(&server, &client, room_id, |_, builder| builder).await;
@@ -269,7 +264,7 @@ async fn thread_streams_send_the_receipt_type_of_the_privacy_mode() {
                 EventFactory::new()
                     .room(room_id)
                     .text_msg("root")
-                    .sender(*BOB)
+                    .sender(User::Bob)
                     .event_id(event_id!("$s10-root"))
                     .into_event(),
             )
@@ -277,7 +272,7 @@ async fn thread_streams_send_the_receipt_type_of_the_privacy_mode() {
             .events_after(vec![EventFactory::new()
                 .room(room_id)
                 .event(thread_reply(event_id!("$s10-root"), "reply"))
-                .sender(*BOB)
+                .sender(User::Bob)
                 .event_id(event_id!("$s10-reply"))
                 .into_event()])
             .start("s11-prev")

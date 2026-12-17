@@ -284,6 +284,7 @@ fn wedge_failure_cause(error: &matrix_sdk::QueueWedgeError) -> &'static str {
         QueueWedgeError::InsecureDevices { .. } => "insecure_devices",
         QueueWedgeError::IdentityViolations { .. } => "identity_violation",
         QueueWedgeError::CrossVerificationRequired => "verification_required",
+        QueueWedgeError::ExpiredAccessToken => "auth",
         QueueWedgeError::MissingMediaContent | QueueWedgeError::InvalidMimeType { .. } => "media",
         QueueWedgeError::GenericApiError { msg } => msg
             .find('[')

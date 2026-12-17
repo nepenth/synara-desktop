@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use matrix_sdk::ruma::{event_id, room_id, TransactionId};
 use matrix_sdk::test_utils::mocks::MatrixMockServer;
-use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, ALICE};
+use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, User};
 use matrix_sdk_ui::timeline::{EventTimelineItem, RoomExt, Timeline};
 use serde_json::json;
 use synara_core::app::timeline::{project_event_row_base, NativeTimelineOwner};
@@ -202,7 +202,7 @@ async fn own_remote_echo_row_keeps_the_unsigned_transaction_id() {
                 )
                 .add_timeline_event(
                     f.text_msg("from someone else")
-                        .sender(*ALICE)
+                        .sender(User::Alice)
                         .event_id(event_id!("$other-remote"))
                         .unsigned_transaction_id(<&TransactionId>::from("not-ours")),
                 ),

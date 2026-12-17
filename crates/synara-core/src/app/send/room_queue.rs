@@ -1,7 +1,7 @@
 //! Product send owner: `RoomSendQueue` / `SendHandle`.
 //!
 //! Composer text, attachments, polls, edits, and ensure-reactions enqueue here
-//! so 0.19 per-room order and wedging apply. `AttachmentConfig.extra_content`
+//! so per-room order and wedging apply. `AttachmentConfig.extra_content`
 //! is intentionally unused. HTTP 520 stays a transient HTTP-layer retry and
 //! must not mark a request wedged.
 
@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use matrix_sdk::attachment::AttachmentConfig;
 use matrix_sdk::ruma::events::AnyMessageLikeEventContent;
-use matrix_sdk::ruma::{EventId, OwnedTransactionId};
+use matrix_sdk::ruma::EventId;
 use matrix_sdk::send_queue::{
     LocalEchoContent, RoomSendQueueError, RoomSendQueueUpdate, SendHandle,
 };
@@ -100,79 +100,10 @@ fn map_queue_error(error: RoomSendQueueError) -> QueuedSendError {
         RoomSendQueueError::RoomNotJoined => "d0.4-send-sdk-wrong-room-state",
         RoomSendQueueError::RoomDisappeared => "d0.4-send-sdk-insufficient-data",
         RoomSendQueueError::FailedToCreateAttachment => "v-send.1-attachment-sdk-failed",
+        RoomSendQueueError::Edit(_) => "v-send.r-edit-sdk-failed",
         RoomSendQueueError::StorageError(_) => "d0.4-send-sdk-state-store-failed",
     };
     QueuedSendError::failed(diagnostic_id, None)
-}
-
-fn echo_matches_handle(content: &LocalEchoContent, handle: &SendHandle) -> bool {
-    match content {
-        LocalEchoContent::Event { send_handle, .. } => send_handle.created_at == handle.created_at,
-        _ => false,
-    }
-}
-
-async fn identify_transaction(
-    queue: &matrix_sdk::send_queue::RoomSendQueue,
-    updates: &mut broadcast::Receiver<RoomSendQueueUpdate>,
-    handle: &SendHandle,
-) -> Result<OwnedTransactionId, QueuedSendError> {
-    loop {
-        match updates.try_recv() {
-            Ok(RoomSendQueueUpdate::NewLocalEvent(echo))
-                if echo_matches_handle(&echo.content, handle) =>
-            {
-                return Ok(echo.transaction_id);
-            }
-            Ok(_) => continue,
-            Err(broadcast::error::TryRecvError::Empty) => break,
-            Err(broadcast::error::TryRecvError::Lagged(_)) => {
-                if let Some(found) = transaction_from_local_echoes(queue, handle).await {
-                    return Ok(found);
-                }
-            }
-            Err(broadcast::error::TryRecvError::Closed) => {
-                return Err(QueuedSendError::failed("d0.4-send-queue-closed", None));
-            }
-        }
-    }
-    if let Some(found) = transaction_from_local_echoes(queue, handle).await {
-        return Ok(found);
-    }
-    match timeout(QUEUED_SEND_WAIT, async {
-        loop {
-            match updates.recv().await {
-                Ok(RoomSendQueueUpdate::NewLocalEvent(echo))
-                    if echo_matches_handle(&echo.content, handle) =>
-                {
-                    return Ok(echo.transaction_id);
-                }
-                Ok(_) => {
-                    if let Some(found) = transaction_from_local_echoes(queue, handle).await {
-                        return Ok(found);
-                    }
-                }
-                Err(_) => {
-                    return Err(QueuedSendError::failed("d0.4-send-queue-closed", None));
-                }
-            }
-        }
-    })
-    .await
-    {
-        Ok(result) => result,
-        Err(_) => Err(QueuedSendError::failed("d0.4-send-queue-timeout", None)),
-    }
-}
-
-async fn transaction_from_local_echoes(
-    queue: &matrix_sdk::send_queue::RoomSendQueue,
-    handle: &SendHandle,
-) -> Option<OwnedTransactionId> {
-    let (echoes, _) = queue.subscribe().await.ok()?;
-    echoes
-        .into_iter()
-        .find_map(|echo| echo_matches_handle(&echo.content, handle).then_some(echo.transaction_id))
 }
 
 /// Enqueue a message-like event on `RoomSendQueue` and return a session to
@@ -182,15 +113,15 @@ pub async fn enqueue_event_via_room_queue(
     content: AnyMessageLikeEventContent,
 ) -> Result<QueuedSendSession, QueuedSendError> {
     let queue = room.send_queue();
-    let (_echoes, mut updates) = queue
+    let (_echoes, updates) = queue
         .subscribe()
         .await
         .map_err(|_| QueuedSendError::failed("d0.4-send-queue-subscribe-failed", None))?;
     let handle = queue.send(content).await.map_err(map_queue_error)?;
-    let transaction_id = identify_transaction(&queue, &mut updates, &handle).await?;
+    let transaction_id = handle.transaction_id().to_string();
     Ok(QueuedSendSession {
         updates,
-        transaction_id: transaction_id.to_string(),
+        transaction_id,
     })
 }
 
@@ -211,7 +142,7 @@ pub async fn enqueue_attachment_via_room_queue(
         ));
     }
     let queue = room.send_queue();
-    let (_echoes, mut updates) = queue
+    let (_echoes, updates) = queue
         .subscribe()
         .await
         .map_err(|_| QueuedSendError::failed("d0.4-send-queue-subscribe-failed", None))?;
@@ -219,10 +150,10 @@ pub async fn enqueue_attachment_via_room_queue(
         .send_attachment(filename, mime_type, payload, config)
         .await
         .map_err(map_queue_error)?;
-    let transaction_id = identify_transaction(&queue, &mut updates, &handle).await?;
+    let transaction_id = handle.transaction_id().to_string();
     Ok(QueuedSendSession {
         updates,
-        transaction_id: transaction_id.to_string(),
+        transaction_id,
     })
 }
 

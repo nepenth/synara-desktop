@@ -1,14 +1,13 @@
 use super::*;
 use matrix_sdk::ruma::{room_id, RoomVersionId};
 use matrix_sdk::test_utils::mocks::MatrixMockServer;
-use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, BOB};
+use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, User};
 use ruma::event_id;
 
 #[tokio::test]
 async fn thread_list_open_projects_ids_and_counts_without_tokens() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!thread-list:example.org");
     let root_id = event_id!("$thread-root");
     let f = EventFactory::new().room(room_id);
@@ -24,7 +23,7 @@ async fn thread_list_open_projects_ids_and_counts_without_tokens() {
         .ok(
             vec![f
                 .text_msg("thread root")
-                .sender(*BOB)
+                .sender(User::Bob)
                 .event_id(root_id)
                 .into_raw()],
             None,

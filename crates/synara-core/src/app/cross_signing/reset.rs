@@ -1,10 +1,11 @@
 //! S5 identity reset for an account that has lost its recovery key and every
 //! other device, over the SDK's `Recovery::reset_identity`.
 //!
-//! The SDK first deletes key backup and disables secret storage, then uploads
-//! a new cross-signing identity. That upload usually needs the account
-//! password or, on OAuth 2.0 servers, approval on the account page. The
-//! pending `IdentityResetHandle` lives in the session's device owner, so
+//! Since matrix-sdk 0.21, the SDK resets cross-signing first and only deletes
+//! key backup and disables secret storage once authentication succeeds (or
+//! immediately if the homeserver requires no authentication). Cancelling a
+//! pending reset leaves the existing identity, key backup, and recovery intact.
+//! The pending `IdentityResetHandle` lives in the session's device owner, so
 //! sign-out drops (and cancels) it. No password, UIA session or key leaves
 //! Core; the approval URL is the only homeserver value returned.
 
@@ -63,8 +64,13 @@ pub struct NativeIdentityResetState {
 }
 
 enum PendingAuth {
-    Password { auth_session: Option<String> },
-    Approval { approval_url: String },
+    Password {
+        auth_session: Option<String>,
+    },
+    Approval {
+        approval_url: String,
+        auth_data: AuthData,
+    },
 }
 
 struct PendingReset {
@@ -100,9 +106,11 @@ impl IdentityResetFlow {
             .unwrap_or(false)
     }
 
-    /// Start a reset: the SDK deletes key backup, disables secret storage and
-    /// tries to upload a new identity. Returns which step comes next. A reset
-    /// left pending earlier is cancelled first.
+    /// Start a reset: the SDK attempts to upload a new cross-signing identity
+    /// and returns the authentication step required (if any). Key backup and
+    /// secret storage are only removed once authentication succeeds (or
+    /// immediately if no authentication is required). A reset left pending
+    /// earlier is cancelled first.
     pub async fn start(&self, client: &Client) -> Result<NativeIdentityResetState, &'static str> {
         self.cancel(client).await;
         let result = self.begin(client).await;
@@ -121,27 +129,30 @@ impl IdentityResetFlow {
         let auth = match handle.auth_type() {
             CrossSigningResetAuthType::OAuth(info) => PendingAuth::Approval {
                 approval_url: info.approval_url.to_string(),
+                auth_data: info.as_auth_data(),
             },
-            CrossSigningResetAuthType::Uiaa(info) => match supported_authentication(info) {
-                Some(SupportedBootstrapAuthentication::Dummy) => {
-                    let mut dummy = Dummy::new();
-                    dummy.session = info.session.clone();
-                    return match tokio::time::timeout(
-                        self.wait,
-                        handle.reset(Some(AuthData::Dummy(dummy))),
-                    )
-                    .await
-                    {
-                        Ok(Ok(())) => self.complete(client).await,
-                        Ok(Err(error)) => Err(map_reset_error(&error)),
-                        Err(_) => Err(IDENTITY_RESET_FAILED),
-                    };
+            CrossSigningResetAuthType::Uiaa(info) => {
+                match supported_authentication(info.auth_info()) {
+                    Some(SupportedBootstrapAuthentication::Dummy) => {
+                        let mut dummy = Dummy::new();
+                        dummy.session = Some(info.session().to_owned());
+                        return match tokio::time::timeout(
+                            self.wait,
+                            handle.reset(AuthData::Dummy(dummy)),
+                        )
+                        .await
+                        {
+                            Ok(Ok(())) => self.complete(client).await,
+                            Ok(Err(error)) => Err(map_reset_error(&error)),
+                            Err(_) => Err(IDENTITY_RESET_FAILED),
+                        };
+                    }
+                    Some(SupportedBootstrapAuthentication::Password) => PendingAuth::Password {
+                        auth_session: Some(info.session().to_owned()),
+                    },
+                    None => return Err(IDENTITY_RESET_AUTH_UNSUPPORTED),
                 }
-                Some(SupportedBootstrapAuthentication::Password) => PendingAuth::Password {
-                    auth_session: info.session.clone(),
-                },
-                None => return Err(IDENTITY_RESET_AUTH_UNSUPPORTED),
-            },
+            }
         };
         let state = self.state_for(&auth);
         *self
@@ -180,7 +191,7 @@ impl IdentityResetFlow {
         let user_id = client.user_id().ok_or(IDENTITY_RESET_USER_MISSING)?;
         let mut auth = password_auth(user_id, password);
         auth.session = auth_session;
-        match tokio::time::timeout(self.wait, handle.reset(Some(AuthData::Password(auth)))).await {
+        match tokio::time::timeout(self.wait, handle.reset(AuthData::Password(auth))).await {
             Ok(Ok(())) => self.finish(client, &handle).await,
             Ok(Err(error)) => match uiaa_session(&error) {
                 Some(next_session) => {
@@ -200,7 +211,7 @@ impl IdentityResetFlow {
         &self,
         client: &Client,
     ) -> Result<NativeIdentityResetState, &'static str> {
-        let handle = {
+        let (handle, auth_data) = {
             let pending = self
                 .pending
                 .lock()
@@ -208,12 +219,12 @@ impl IdentityResetFlow {
             match pending.as_ref() {
                 Some(PendingReset {
                     handle,
-                    auth: PendingAuth::Approval { .. },
-                }) => Arc::clone(handle),
+                    auth: PendingAuth::Approval { auth_data, .. },
+                }) => (Arc::clone(handle), auth_data.clone()),
                 _ => return Err(IDENTITY_RESET_NOT_PENDING),
             }
         };
-        match tokio::time::timeout(self.wait, handle.reset(None)).await {
+        match tokio::time::timeout(self.wait, handle.reset(auth_data)).await {
             Ok(Ok(())) => self.finish(client, &handle).await,
             Ok(Err(RecoveryError::Sdk(matrix_sdk::Error::Timeout))) | Err(_) => {
                 Err(IDENTITY_RESET_APPROVAL_PENDING)
@@ -223,7 +234,7 @@ impl IdentityResetFlow {
     }
 
     /// Drop the pending reset. A Continue that is still polling stops, and
-    /// the unpublished keys the reset saved on this device are dropped.
+    /// any pending handle is cancelled without altering the published identity.
     pub async fn cancel(&self, client: &Client) {
         if self.abandon().await {
             resync_published_identity(client).await;
@@ -325,7 +336,7 @@ impl IdentityResetFlow {
     fn state_for(&self, auth: &PendingAuth) -> NativeIdentityResetState {
         let (step, approval_url) = match auth {
             PendingAuth::Password { .. } => (NativeIdentityResetStep::PasswordRequired, None),
-            PendingAuth::Approval { approval_url } => (
+            PendingAuth::Approval { approval_url, .. } => (
                 NativeIdentityResetStep::ApprovalRequired,
                 Some(approval_url.clone()),
             ),
@@ -352,11 +363,9 @@ impl Drop for IdentityResetFlow {
     }
 }
 
-/// The SDK saves the new private identity on this device before it asks
-/// for authentication, replacing the keys of the published identity. After a
-/// cancel or a failed start, an own-user key query lets the crypto machine
-/// drop private keys that do not match the published identity, so nothing
-/// (recovery setup above all) stores or signs with the unpublished ones.
+/// Refresh the own-user identity from the homeserver after a cancel or failed
+/// start. SDK 0.21+ no longer persists unpublished private cross-signing keys
+/// before authentication succeeds, so this acts as a defensive state resync.
 async fn resync_published_identity(client: &Client) {
     if let Some(user_id) = client.user_id() {
         let _ = tokio::time::timeout(

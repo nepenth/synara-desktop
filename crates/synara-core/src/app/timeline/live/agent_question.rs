@@ -51,7 +51,7 @@ fn question_target(item: &SdkTimelineItem, current_user_id: &str) -> Option<Ques
     )?;
     let already_answered = own_reaction_answer(
         &question,
-        content.reactions.iter().filter_map(|(key, senders)| {
+        event.reactions().iter().filter_map(|(key, senders)| {
             senders
                 .iter()
                 .find(|(sender, _)| sender.as_str() == current_user_id)

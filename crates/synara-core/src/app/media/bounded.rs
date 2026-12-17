@@ -118,6 +118,7 @@ async fn send_media_request(
         .ok_or(BoundedMediaError::MissingSession)?;
     let request = client
         .http_client()
+        .raw()
         .get(url)
         .bearer_auth(&access_token)
         // Replaces the client-wide total timeout, which would also cover the

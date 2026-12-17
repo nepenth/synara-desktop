@@ -129,8 +129,10 @@ impl NativeNotificationObservationOwner {
                 .spawn(async move {
                     // The stream borrows the event cache, so it lives with
                     // the client clone inside this task.
-                    let reports = client.event_cache().subscribe_to_decryption_reports();
-                    run_decryption_reports(reports, context).await;
+                    if let Some(event_cache) = client.event_cache() {
+                        let reports = event_cache.subscribe_to_decryption_reports();
+                        run_decryption_reports(reports, context).await;
+                    }
                 })
                 .abort_handle()
         });

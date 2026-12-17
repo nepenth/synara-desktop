@@ -14,7 +14,7 @@ use matrix_sdk::ruma::{
 use matrix_sdk::test_utils::mocks::{
     MatrixMockServer, RoomContextResponseTemplate, RoomMessagesResponseTemplate,
 };
-use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, BOB};
+use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, User};
 use ruma::event_id;
 use wiremock::ResponseTemplate;
 
@@ -138,7 +138,6 @@ fn a_thread_root_routes_to_the_room_and_a_reply_to_its_thread() {
 async fn focused_open_of_a_thread_reply_keeps_the_room_live_and_reports_the_thread() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!focused-thread:example.org");
     let root_id = event_id!("$focused-thread-root");
     let reply_id = event_id!("$focused-thread-reply");
@@ -149,13 +148,21 @@ async fn focused_open_of_a_thread_reply_keeps_the_room_live_and_reports_the_thre
             &client,
             JoinedRoomBuilder::new(room_id)
                 .add_state_event(f.create(client.user_id().unwrap(), RoomVersionId::V11))
-                .add_timeline_event(f.text_msg("thread root").sender(*BOB).event_id(root_id))
+                .add_timeline_event(
+                    f.text_msg("thread root")
+                        .sender(User::Bob)
+                        .event_id(root_id),
+                )
                 .add_timeline_event(
                     f.event(thread_reply(root_id, "reply 12"))
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .event_id(reply_id),
                 )
-                .add_timeline_event(f.text_msg("main message").sender(*BOB).event_id(main_id)),
+                .add_timeline_event(
+                    f.text_msg("main message")
+                        .sender(User::Bob)
+                        .event_id(main_id),
+                ),
         )
         .await;
     server.mock_room_state_encryption().plain().mount().await;
@@ -171,7 +178,7 @@ async fn focused_open_of_a_thread_reply_keeps_the_room_live_and_reports_the_thre
         .room(room_id)
         .ok(RoomContextResponseTemplate::new(
             f.event(thread_reply(root_id, "reply 12"))
-                .sender(*BOB)
+                .sender(User::Bob)
                 .event_id(reply_id)
                 .into_event(),
         ))
@@ -248,7 +255,6 @@ async fn focused_open_of_a_thread_reply_keeps_the_room_live_and_reports_the_thre
 async fn a_thread_filtered_permalink_window_is_never_presented_as_the_room() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!threaded-window:example.org");
     let root_id = event_id!("$threaded-window-root");
     let reply_id = event_id!("$threaded-window-reply");
@@ -260,7 +266,11 @@ async fn a_thread_filtered_permalink_window_is_never_presented_as_the_room() {
             &client,
             JoinedRoomBuilder::new(room_id)
                 .add_state_event(f.create(client.user_id().unwrap(), RoomVersionId::V11))
-                .add_timeline_event(f.text_msg("thread root").sender(*BOB).event_id(root_id)),
+                .add_timeline_event(
+                    f.text_msg("thread root")
+                        .sender(User::Bob)
+                        .event_id(root_id),
+                ),
         )
         .await;
     server.mock_room_state_encryption().plain().mount().await;
@@ -269,24 +279,25 @@ async fn a_thread_filtered_permalink_window_is_never_presented_as_the_room() {
         .ok(RoomMessagesResponseTemplate::default())
         .mount()
         .await;
-    server
-        .mock_room_event()
-        .room(room_id)
-        .ok_with_template(ResponseTemplate::new(500))
-        .mount()
+    wiremock::Mock::given(wiremock::matchers::method("GET"))
+        .and(wiremock::matchers::path_regex(format!(
+            r"^/_matrix/client/v3/rooms/{room_id}/event/"
+        )))
+        .respond_with(ResponseTemplate::new(500))
+        .mount(server.server())
         .await;
     server
         .mock_room_event_context()
         .room(room_id)
         .ok(RoomContextResponseTemplate::new(
             f.event(thread_reply(root_id, "late reply"))
-                .sender(*BOB)
+                .sender(User::Bob)
                 .event_id(reply_id)
                 .into_event(),
         )
         .events_before(vec![f
             .text_msg("thread root")
-            .sender(*BOB)
+            .sender(User::Bob)
             .event_id(root_id)
             .into_event()])
         .start("threaded-window-prev")
@@ -346,7 +357,6 @@ async fn a_thread_filtered_permalink_window_is_never_presented_as_the_room() {
 async fn a_missing_target_opens_the_live_room_and_says_so() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!missing-target:example.org");
     let live_id = event_id!("$missing-target-live");
     let gone_id = event_id!("$missing-target-gone");
@@ -356,7 +366,7 @@ async fn a_missing_target_opens_the_live_room_and_says_so() {
             &client,
             JoinedRoomBuilder::new(room_id)
                 .add_state_event(f.create(client.user_id().unwrap(), RoomVersionId::V11))
-                .add_timeline_event(f.text_msg("still here").sender(*BOB).event_id(live_id)),
+                .add_timeline_event(f.text_msg("still here").sender(User::Bob).event_id(live_id)),
         )
         .await;
     server.mock_room_state_encryption().plain().mount().await;
@@ -365,14 +375,15 @@ async fn a_missing_target_opens_the_live_room_and_says_so() {
         .ok(RoomMessagesResponseTemplate::default())
         .mount()
         .await;
-    server
-        .mock_room_event()
-        .room(room_id)
-        .ok_with_template(ResponseTemplate::new(404).set_body_json(serde_json::json!({
+    wiremock::Mock::given(wiremock::matchers::method("GET"))
+        .and(wiremock::matchers::path_regex(format!(
+            r"^/_matrix/client/v3/rooms/{room_id}/event/"
+        )))
+        .respond_with(ResponseTemplate::new(404).set_body_json(serde_json::json!({
             "errcode": "M_NOT_FOUND",
             "error": "Event not found.",
         })))
-        .mount()
+        .mount(server.server())
         .await;
 
     let owner = NativeTimelineOwner::new(&client, Arc::new(|_| {}), 53);
@@ -397,7 +408,6 @@ async fn a_missing_target_opens_the_live_room_and_says_so() {
 async fn a_sparse_route_finds_the_room_and_thread_of_a_cached_event() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let other_room_id = room_id!("!sparse-other:example.org");
     let room_id = room_id!("!sparse-route:example.org");
     let root_id = event_id!("$sparse-route-root");
@@ -409,7 +419,7 @@ async fn a_sparse_route_finds_the_room_and_thread_of_a_cached_event() {
             &client,
             JoinedRoomBuilder::new(other_room_id)
                 .add_state_event(other.create(client.user_id().unwrap(), RoomVersionId::V11))
-                .add_timeline_event(other.text_msg("elsewhere").sender(*BOB)),
+                .add_timeline_event(other.text_msg("elsewhere").sender(User::Bob)),
         )
         .await;
     server
@@ -417,10 +427,14 @@ async fn a_sparse_route_finds_the_room_and_thread_of_a_cached_event() {
             &client,
             JoinedRoomBuilder::new(room_id)
                 .add_state_event(f.create(client.user_id().unwrap(), RoomVersionId::V11))
-                .add_timeline_event(f.text_msg("thread root").sender(*BOB).event_id(root_id))
+                .add_timeline_event(
+                    f.text_msg("thread root")
+                        .sender(User::Bob)
+                        .event_id(root_id),
+                )
                 .add_timeline_event(
                     f.event(thread_reply(root_id, "sparse reply"))
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .event_id(reply_id),
                 ),
         )
@@ -455,7 +469,6 @@ async fn a_sparse_route_finds_the_room_and_thread_of_a_cached_event() {
 async fn a_focused_window_of_hidden_events_pages_back_to_a_visible_anchor() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!hidden-window:example.org");
     let live_id = event_id!("$hidden-window-live");
     let visible_id = event_id!("$hidden-window-visible");
@@ -468,7 +481,7 @@ async fn a_focused_window_of_hidden_events_pages_back_to_a_visible_anchor() {
                 .add_state_event(f.create(client.user_id().unwrap(), RoomVersionId::V11))
                 .add_timeline_event(
                     f.text_msg("live tail")
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .event_id(live_id)
                         .server_ts(3_000),
                 ),
@@ -479,7 +492,7 @@ async fn a_focused_window_of_hidden_events_pages_back_to_a_visible_anchor() {
     // never renders it, and nothing else in the window renders either.
     let marker = f
         .reaction(event_id!("$hidden-window-elsewhere"), "👍")
-        .sender(*BOB)
+        .sender(User::Bob)
         .event_id(marker_id)
         .server_ts(2_000)
         .into_event();
@@ -504,7 +517,7 @@ async fn a_focused_window_of_hidden_events_pages_back_to_a_visible_anchor() {
         .ok(RoomMessagesResponseTemplate::default()
             .events(vec![f
                 .text_msg("read up to here")
-                .sender(*BOB)
+                .sender(User::Bob)
                 .event_id(visible_id)
                 .server_ts(1_000)
                 .into_raw_timeline()])

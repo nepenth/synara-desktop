@@ -645,7 +645,7 @@ fn project_event_row_for_user(
                     own_user_id
                         .filter(|_| is_agent_approval)
                         .and_then(|user_id| {
-                            own_agent_approval_decision(content.reactions.iter().filter_map(
+                            own_agent_approval_decision(event.reactions().iter().filter_map(
                                 |(key, senders)| {
                                     senders.get(user_id).map(|info| {
                                         (key.as_str(), true, Some(u64::from(info.timestamp.get())))
@@ -660,13 +660,13 @@ fn project_event_row_for_user(
                         &body,
                         &base.sender_id,
                         own_user_id,
-                        &content.reactions,
+                        event.reactions(),
                     )
                 } else {
                     None
                 };
                 let reactions = question_card_reactions(
-                    project_reactions(content, own_user_id),
+                    project_reactions(event, own_user_id),
                     agent_question.as_ref(),
                 );
                 TimelineViewRow::Message(Box::new(TimelineMessageRow {
@@ -696,6 +696,13 @@ fn project_event_row_for_user(
                     results.max_selections,
                     results.answers.len(),
                 );
+                let votes: HashMap<String, Vec<String>> = results
+                    .votes
+                    .into_iter()
+                    .map(|(answer_id, voters)| {
+                        (answer_id, voters.into_iter().map(Into::into).collect())
+                    })
+                    .collect();
                 TimelineViewRow::Poll(TimelinePollRow {
                     event: base,
                     question: results.question,
@@ -706,13 +713,13 @@ fn project_event_row_for_user(
                             .answers
                             .into_iter()
                             .map(|answer| (answer.id, answer.text)),
-                        &results.votes,
+                        &votes,
                         own_user_id.map(RumaUserId::as_str),
                     ),
                     reply: project_reply(content),
                     thread_root: content.thread_root.as_ref().map(ToString::to_string),
                     thread: project_thread_summary(content, event),
-                    reactions: project_reactions(content, own_user_id),
+                    reactions: project_reactions(event, own_user_id),
                 })
             }
             MsgLikeKind::Redacted => TimelineViewRow::Redacted(TimelineRedactedRow {
@@ -751,7 +758,7 @@ fn project_event_row_for_user(
                         reply: project_reply(content),
                         thread_root: content.thread_root.as_ref().map(ToString::to_string),
                         thread: project_thread_summary(content, event),
-                        reactions: project_reactions(content, own_user_id),
+                        reactions: project_reactions(event, own_user_id),
                     },
                     None => other_event_row(
                         base,
@@ -1171,11 +1178,11 @@ fn other_state_summary(change: &OtherState) -> String {
 }
 
 fn project_reactions(
-    content: &matrix_sdk_ui::timeline::MsgLikeContent,
+    event: &matrix_sdk_ui::timeline::EventTimelineItem,
     own_user_id: Option<&RumaUserId>,
 ) -> Vec<TimelineReaction> {
     // Keys that differ only by U+FE0F ("❤️" and "❤") are one pill.
-    group_reaction_keys(content.reactions.iter())
+    group_reaction_keys(event.reactions().iter())
         .into_iter()
         .map(|(key, spellings)| {
             let senders = merge_reaction_senders(
@@ -1229,12 +1236,16 @@ fn project_reply(
     }
 }
 
-fn project_thread_summary(
-    content: &matrix_sdk_ui::timeline::MsgLikeContent,
-    event: &EventTimelineItem,
+fn project_thread_summary_parts(
+    root_event_id: String,
+    summary: &matrix_sdk_ui::timeline::ThreadSummary,
 ) -> Option<TimelineThreadSummary> {
-    let summary = content.thread_summary.as_ref()?;
-    let root_event_id = event.event_id()?.to_string();
+    // SDK 0.20+ retains `Some(ThreadSummary)` with `num_replies == 0` when all
+    // replies in a thread have been redacted. Hide empty thread badges across
+    // both Desktop and iOS rather than rendering "Thread · 0 replies".
+    if summary.num_replies == 0 {
+        return None;
+    }
     // Project a remote event id only. Local-echo transaction ids and pending
     // embeds stay absent rather than inventing a JS-side id.
     let latest_event_id = match &summary.latest_event {
@@ -1249,6 +1260,15 @@ fn project_thread_summary(
         reply_count: summary.num_replies,
         latest_event_id,
     })
+}
+
+fn project_thread_summary(
+    content: &matrix_sdk_ui::timeline::MsgLikeContent,
+    event: &EventTimelineItem,
+) -> Option<TimelineThreadSummary> {
+    let summary = content.thread_summary.as_ref()?;
+    let root_event_id = event.event_id()?.to_string();
+    project_thread_summary_parts(root_event_id, summary)
 }
 
 /// Project one SDK item without allowing the SDK object graph to cross the
@@ -2599,5 +2619,30 @@ mod tests {
         assert_eq!(plain_handle.is_voice, None);
         assert_eq!(plain_handle.waveform, None);
         assert_eq!(plain_handle.duration_ms, Some(9_500));
+    }
+
+    #[test]
+    fn project_thread_summary_hides_zero_reply_redacted_threads() {
+        let empty = matrix_sdk_ui::timeline::ThreadSummary {
+            latest_event: TimelineDetails::Unavailable,
+            num_replies: 0,
+        };
+        assert_eq!(
+            project_thread_summary_parts("$root:example.org".to_owned(), &empty),
+            None
+        );
+
+        let populated = matrix_sdk_ui::timeline::ThreadSummary {
+            latest_event: TimelineDetails::Unavailable,
+            num_replies: 2,
+        };
+        assert_eq!(
+            project_thread_summary_parts("$root:example.org".to_owned(), &populated),
+            Some(TimelineThreadSummary {
+                root_event_id: "$root:example.org".to_owned(),
+                reply_count: 2,
+                latest_event_id: None,
+            })
+        );
     }
 }

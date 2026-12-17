@@ -725,7 +725,9 @@ mod tests {
         assert!(build_verifier(TEST_CA_PEM).is_some());
         assert!(build_verifier("nope").is_none());
         // rustls HTTPS builder must share the aws-lc process default (no panic).
-        let _https = rustls::ClientConfig::builder();
-        assert!(rustls::crypto::CryptoProvider::get_default().is_some());
+        let default_provider = rustls::crypto::CryptoProvider::get_default()
+            .expect("aws-lc process default provider installed");
+        let _https =
+            rustls::ClientConfig::builder_with_provider(std::sync::Arc::clone(default_provider));
     }
 }

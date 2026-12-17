@@ -12,7 +12,7 @@ use matrix_sdk::test_utils::mocks::{
     MatrixMockServer, RoomContextResponseTemplate, RoomMessagesResponseTemplate,
     RoomRelationsResponseTemplate,
 };
-use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, BOB};
+use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, User};
 use ruma::{
     event_id,
     events::{relation::RelationType, TimelineEventType},
@@ -83,7 +83,6 @@ async fn wait_for_own_reaction(
 async fn remote_reaction_ids_recover_for_other_sender_and_toggle_unreact_stays_id_free() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!reactions-core:example.org");
     let target = event_id!("$reaction-target");
     let bob_reaction = event_id!("$bob-thumbsup");
@@ -98,11 +97,15 @@ async fn remote_reaction_ids_recover_for_other_sender_and_toggle_unreact_stays_i
                 .add_state_event(f.create(&own_user_id, RoomVersionId::V11))
                 .add_timeline_event(
                     f.text_msg("earlier")
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .event_id(event_id!("$earlier")),
                 )
-                .add_timeline_event(f.text_msg("target").sender(*BOB).event_id(target))
-                .add_timeline_event(f.reaction(target, "👍").sender(*BOB).event_id(bob_reaction)),
+                .add_timeline_event(f.text_msg("target").sender(User::Bob).event_id(target))
+                .add_timeline_event(
+                    f.reaction(target, "👍")
+                        .sender(User::Bob)
+                        .event_id(bob_reaction),
+                ),
         )
         .await;
     server.mock_room_state_encryption().plain().mount().await;
@@ -122,7 +125,7 @@ async fn remote_reaction_ids_recover_for_other_sender_and_toggle_unreact_stays_i
         .room(room_id)
         .ok(RoomContextResponseTemplate::new(
             f.text_msg("target")
-                .sender(*BOB)
+                .sender(User::Bob)
                 .event_id(target)
                 .into_event(),
         )
@@ -141,7 +144,7 @@ async fn remote_reaction_ids_recover_for_other_sender_and_toggle_unreact_stays_i
         ))
         .ok(RoomRelationsResponseTemplate::default().events(vec![f
             .reaction(target, "👍")
-            .sender(*BOB)
+            .sender(User::Bob)
             .event_id(bob_reaction)
             .into_raw_timeline()]))
         .mount()
@@ -165,7 +168,7 @@ async fn remote_reaction_ids_recover_for_other_sender_and_toggle_unreact_stays_i
             if let Some(id) = sender_reaction_id(
                 message_reactions(&snapshot.rows, target.as_str()),
                 "👍",
-                BOB.as_str(),
+                User::Bob.as_str(),
             ) {
                 return id;
             }
@@ -183,7 +186,7 @@ async fn remote_reaction_ids_recover_for_other_sender_and_toggle_unreact_stays_i
                         reaction
                             .senders
                             .iter()
-                            .find(|sender| sender.user_id == BOB.as_str())
+                            .find(|sender| sender.user_id == User::Bob.as_str())
                             .and_then(|sender| sender.reaction_event_id.clone())
                     })
             }) {
@@ -243,7 +246,6 @@ async fn remote_reaction_ids_recover_for_other_sender_and_toggle_unreact_stays_i
 async fn ensure_reaction_reports_a_still_queued_annotation_as_added_not_failed() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!reactions-queued:example.org");
     let target = event_id!("$queued-reaction-target");
     let f = EventFactory::new().room(room_id);
@@ -253,7 +255,7 @@ async fn ensure_reaction_reports_a_still_queued_annotation_as_added_not_failed()
             &client,
             JoinedRoomBuilder::new(room_id)
                 .add_state_event(f.create(&own_user_id, RoomVersionId::V11))
-                .add_timeline_event(f.text_msg("target").sender(*BOB).event_id(target)),
+                .add_timeline_event(f.text_msg("target").sender(User::Bob).event_id(target)),
         )
         .await;
     server.mock_room_state_encryption().plain().mount().await;

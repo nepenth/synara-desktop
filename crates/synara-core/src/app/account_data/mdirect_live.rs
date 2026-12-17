@@ -243,8 +243,7 @@ mod tests {
             .ok_and_run(&client, |builder| {
                 builder.add_joined_room(JoinedRoomBuilder::new(room_id));
                 builder.add_global_account_data(
-                    f.direct()
-                        .add_user(user_id!("@carol:localhost").to_owned().into(), room_id),
+                    f.direct().add_user(user_id!("@carol:localhost"), room_id),
                 );
             })
             .await;
@@ -280,11 +279,8 @@ mod tests {
                 builder.add_joined_room(JoinedRoomBuilder::new(room_id));
                 builder.add_global_account_data(
                     f.direct()
-                        .add_user(user_id!("@bob:localhost").to_owned().into(), room_id)
-                        .add_user(
-                            user_id!("@bob:localhost").to_owned().into(),
-                            room_id!("!keep:localhost"),
-                        ),
+                        .add_user(user_id!("@bob:localhost"), room_id)
+                        .add_user(user_id!("@bob:localhost"), room_id!("!keep:localhost")),
                 );
             })
             .await;

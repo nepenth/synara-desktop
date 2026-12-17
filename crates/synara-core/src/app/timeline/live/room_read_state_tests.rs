@@ -5,7 +5,7 @@
 use super::*;
 use matrix_sdk::ruma::{room_id, RoomVersionId};
 use matrix_sdk::test_utils::mocks::{MatrixMockServer, RoomMessagesResponseTemplate};
-use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, BOB};
+use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, User};
 use ruma::event_id;
 use serde_json::json;
 use wiremock::ResponseTemplate;
@@ -23,7 +23,6 @@ fn forbidden() -> ResponseTemplate {
 async fn explicit_mark_read_on_a_cold_timeline_pages_to_the_remote_tail() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!cold-mark-read:example.org");
     let latest_id = event_id!("$cold-latest");
     let f = EventFactory::new().room(room_id);
@@ -43,7 +42,7 @@ async fn explicit_mark_read_on_a_cold_timeline_pages_to_the_remote_tail() {
         .mock_room_messages()
         .ok(RoomMessagesResponseTemplate::default().events(vec![f
             .text_msg("latest")
-            .sender(*BOB)
+            .sender(User::Bob)
             .event_id(latest_id)
             .into_raw_timeline()]))
         .mount()
@@ -73,7 +72,6 @@ async fn explicit_mark_read_on_a_cold_timeline_pages_to_the_remote_tail() {
 async fn explicit_mark_read_fails_when_history_cannot_load() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!cold-mark-read-fails:example.org");
     server.sync_joined_room(&client, room_id).await;
     server.mock_room_state_encryption().plain().mount().await;
@@ -102,7 +100,6 @@ async fn explicit_mark_read_fails_when_history_cannot_load() {
 async fn explicit_mark_read_with_no_remote_events_clears_only_the_unread_flag() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!empty-mark-read:example.org");
     server.sync_joined_room(&client, room_id).await;
     server.mock_room_state_encryption().plain().mount().await;
@@ -131,7 +128,6 @@ async fn explicit_mark_read_with_no_remote_events_clears_only_the_unread_flag() 
 async fn explicit_mark_read_surfaces_a_read_marker_failure() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!marker-fails:example.org");
     let latest_id = event_id!("$marker-fails-latest");
     let f = EventFactory::new().room(room_id);
@@ -140,7 +136,7 @@ async fn explicit_mark_read_surfaces_a_read_marker_failure() {
             &client,
             JoinedRoomBuilder::new(room_id)
                 .add_state_event(f.create(client.user_id().unwrap(), RoomVersionId::V11))
-                .add_timeline_event(f.text_msg("latest").sender(*BOB).event_id(latest_id)),
+                .add_timeline_event(f.text_msg("latest").sender(User::Bob).event_id(latest_id)),
         )
         .await;
     server.mock_room_state_encryption().plain().mount().await;
@@ -170,7 +166,6 @@ async fn explicit_mark_read_surfaces_a_read_marker_failure() {
 async fn explicit_mark_read_targets_the_newest_thread_reply_and_writes_every_time() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!thread-tail:example.org");
     let root_id = event_id!("$thread-root");
     let reply_id = event_id!("$thread-reply");
@@ -182,10 +177,10 @@ async fn explicit_mark_read_targets_the_newest_thread_reply_and_writes_every_tim
             &client,
             JoinedRoomBuilder::new(room_id)
                 .add_state_event(f.create(client.user_id().unwrap(), RoomVersionId::V11))
-                .add_timeline_event(f.text_msg("root").sender(*BOB).event_id(root_id))
+                .add_timeline_event(f.text_msg("root").sender(User::Bob).event_id(root_id))
                 .add_timeline_event(
                     f.text_msg("reply")
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .in_thread(root_id, root_id)
                         .event_id(reply_id),
                 ),
@@ -226,7 +221,6 @@ async fn explicit_mark_read_targets_the_newest_thread_reply_and_writes_every_tim
 async fn explicit_mark_read_does_not_hold_the_registry_lock_during_the_receipt_write() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!slow-marker:example.org");
     let latest_id = event_id!("$slow-marker-latest");
     let f = EventFactory::new().room(room_id);
@@ -235,7 +229,7 @@ async fn explicit_mark_read_does_not_hold_the_registry_lock_during_the_receipt_w
             &client,
             JoinedRoomBuilder::new(room_id)
                 .add_state_event(f.create(client.user_id().unwrap(), RoomVersionId::V11))
-                .add_timeline_event(f.text_msg("latest").sender(*BOB).event_id(latest_id)),
+                .add_timeline_event(f.text_msg("latest").sender(User::Bob).event_id(latest_id)),
         )
         .await;
     server.mock_room_state_encryption().plain().mount().await;

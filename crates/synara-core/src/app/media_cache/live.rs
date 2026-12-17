@@ -43,10 +43,13 @@ impl Drop for NativeMediaRetentionOwner {
 
 pub async fn joined_room_max_lifetimes(client: &Client) -> Vec<Duration> {
     let mut lifetimes = Vec::new();
-    let config = match client.get_retention_configuration().await {
+    // Use the SDK's cached retention configuration (TTL-bounded with stale
+    // fallback on transient network errors) to avoid redundant fetches.
+    let Some(config) = (match client.retention_configuration().await {
         Ok(config) => config,
-        Err(error) if error.is_endpoint_not_implemented() => return lifetimes,
         Err(_) => return lifetimes,
+    }) else {
+        return lifetimes;
     };
     for room in client.joined_rooms() {
         if room.state() != RoomState::Joined {

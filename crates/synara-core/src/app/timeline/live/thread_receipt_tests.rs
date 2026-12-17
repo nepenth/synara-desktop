@@ -10,7 +10,7 @@ use matrix_sdk::ruma::{
 use matrix_sdk::test_utils::mocks::{
     MatrixMockServer, RoomContextResponseTemplate, RoomMessagesResponseTemplate,
 };
-use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, BOB};
+use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, User};
 use ruma::{event_id, EventId};
 use serde_json::json;
 use wiremock::ResponseTemplate;
@@ -45,10 +45,14 @@ async fn open_thread_stream(
             client,
             JoinedRoomBuilder::new(room_id)
                 .add_state_event(f.create(client.user_id().unwrap(), RoomVersionId::V11))
-                .add_timeline_event(f.text_msg("thread root").sender(*BOB).event_id(root_id))
+                .add_timeline_event(
+                    f.text_msg("thread root")
+                        .sender(User::Bob)
+                        .event_id(root_id),
+                )
                 .add_timeline_event(
                     f.event(thread_reply(root_id))
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .event_id(reply_id),
                 ),
         )
@@ -64,14 +68,14 @@ async fn open_thread_stream(
         .room(room_id)
         .ok(RoomContextResponseTemplate::new(
             f.text_msg("thread root")
-                .sender(*BOB)
+                .sender(User::Bob)
                 .event_id(root_id)
                 .into_event(),
         )
         .events_before(vec![])
         .events_after(vec![f
             .event(thread_reply(root_id))
-            .sender(*BOB)
+            .sender(User::Bob)
             .event_id(reply_id)
             .into_event()])
         .start("thread-receipt-prev")
@@ -128,7 +132,6 @@ async fn receipt_requests(server: &MatrixMockServer) -> usize {
 async fn thread_mark_read_sends_a_private_receipt_not_unthreaded_read_markers() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!thread-receipt:example.org");
     let (owner, stream_id) = open_thread_stream(&server, &client, room_id, 11).await;
     server
@@ -158,7 +161,6 @@ async fn thread_mark_read_sends_a_private_receipt_not_unthreaded_read_markers() 
 async fn a_stream_closed_while_its_receipt_is_in_flight_still_reads_back() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!thread-receipt-close:example.org");
     let (owner, stream_id) = open_thread_stream(&server, &client, room_id, 12).await;
     server

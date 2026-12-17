@@ -1,15 +1,16 @@
 //! Approved Matrix Rust SDK Cargo feature surface for synara-core (P2.3).
 
 /// Program crate pin (exact crates.io version; git alignment is
-/// `b18166c68bb958a21f0bca8b2d8320cb53583362` / tag `matrix-sdk-0.19.1`).
-pub const MATRIX_SDK_PIN_VERSION: &str = "0.19.1";
+/// `7cc00562c6833af95165f25d7f213f052925a89d` / tag `matrix-sdk-0.21.0`).
+pub const MATRIX_SDK_PIN_VERSION: &str = "0.21.0";
 
 /// Approved explicitly requested Matrix SDK capabilities (dependency or Core feature).
 ///
 /// - `sqlite` — state + event-cache stores via `ClientBuilder::sqlite_store*`
 /// - `bundled-sqlite` — portable desktop binary without system libsqlite
 /// - `rustls-aws-lc-rs` — rustls crypto provider. Required when
-///   `default-features = false` on matrix-sdk 0.19.0.
+///   `default-features = false` on matrix-sdk 0.19+.
+/// - `unstable-msc3814` — MSC3814 dehydrated devices (moved behind feature flag in 0.21.0).
 /// - `unstable-msc4426` — MSC4426 `m.status` / `m.call` profile fields.
 /// - `experimental-widgets` — compile pin for the experimental widget host.
 ///   Runtime enablement is a separate in-client setting (default off).
@@ -31,6 +32,7 @@ pub const APPROVED_MATRIX_SDK_FEATURES: &[&str] = &[
     "sqlite",
     "bundled-sqlite",
     "rustls-aws-lc-rs",
+    "unstable-msc3814",
     "unstable-msc4426",
     "experimental-widgets",
     "experimental-search",

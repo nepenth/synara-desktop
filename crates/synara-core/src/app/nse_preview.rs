@@ -593,6 +593,7 @@ mod tests {
             thread_id: None,
             actions: None,
             room_is_dm: false,
+            can_send_message: true,
         }))
     }
     #[test]

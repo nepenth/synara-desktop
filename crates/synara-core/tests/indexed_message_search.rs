@@ -60,10 +60,9 @@ async fn setting_off_disables_search_without_homeserver_fallback() {
 }
 
 #[tokio::test]
-async fn global_search_returns_score_interleaved_hits() {
+async fn global_search_returns_timestamp_interleaved_hits() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
 
     let room_id1 = room_id!("!r1:localhost");
     let room_id2 = room_id!("!r2:localhost");
@@ -84,14 +83,16 @@ async fn global_search_returns_score_interleaved_hits() {
                                 "world world world world filler filler filler filler filler filler",
                             )
                             .room(room_id1)
-                            .event_id(r1_rank1),
+                            .event_id(r1_rank1)
+                            .server_ts(4_000),
                         )
                         .add_timeline_event(
                             f.text_msg(
                                 "world world filler filler filler filler filler filler filler filler",
                             )
                             .room(room_id1)
-                            .event_id(r1_rank3),
+                            .event_id(r1_rank3)
+                            .server_ts(2_000),
                         ),
                 )
                 .add_joined_room(
@@ -101,14 +102,16 @@ async fn global_search_returns_score_interleaved_hits() {
                                 "world world world filler filler filler filler filler filler filler",
                             )
                             .room(room_id2)
-                            .event_id(r2_rank2),
+                            .event_id(r2_rank2)
+                            .server_ts(3_000),
                         )
                         .add_timeline_event(
                             f.text_msg(
                                 "world filler filler filler filler filler filler filler filler filler",
                             )
                             .room(room_id2)
-                            .event_id(r2_rank4),
+                            .event_id(r2_rank4)
+                            .server_ts(1_000),
                         ),
                 );
         })
@@ -127,7 +130,7 @@ async fn global_search_returns_score_interleaved_hits() {
     );
     assert!(result.highlights.iter().any(|value| value == "world"));
     // Consecutive grouping keeps interleave: adjacent hits share a room only
-    // when the score order itself is consecutive in that room.
+    // when the newest-first timestamp order itself is consecutive in that room.
     assert!(result.groups.len() >= 2);
     assert_ne!(result.groups[0].room_id, result.groups[1].room_id);
 }
@@ -136,7 +139,6 @@ async fn global_search_returns_score_interleaved_hits() {
 async fn room_scoped_search_does_not_return_other_rooms() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
 
     let room_id1 = room_id!("!scoped-a:localhost");
     let room_id2 = room_id!("!scoped-b:localhost");
@@ -171,7 +173,6 @@ async fn room_scoped_search_does_not_return_other_rooms() {
 async fn pagination_uses_decimal_offset_without_duplicates() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
 
     let room_id = room_id!("!page:localhost");
     let f = EventFactory::new()
@@ -227,7 +228,6 @@ async fn pagination_uses_decimal_offset_without_duplicates() {
 async fn decrypted_body_is_a_hit_and_ciphertext_payload_is_not() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
 
     let room_id = room_id!("!plain:localhost");
     let f = EventFactory::new()

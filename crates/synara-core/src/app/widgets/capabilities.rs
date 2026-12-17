@@ -60,6 +60,8 @@ pub fn filter_requested_capabilities(
         send_delayed_event: false,
         download_file: false,
         rtc_transports: false,
+        rtc_livekit_delegate_delayed_leave: false,
+        rtc_livekit_get_token: false,
     }
 }
 

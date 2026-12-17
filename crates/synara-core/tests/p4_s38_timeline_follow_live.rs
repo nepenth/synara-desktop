@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use matrix_sdk::test_utils::mocks::{MatrixMockServer, RoomContextResponseTemplate};
-use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, BOB};
+use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, User};
 use ruma::{event_id, events::AnyRoomAccountDataEvent, room_id, serde::Raw, RoomVersionId};
 use synara_core::app::timeline::{
     NativeTimelineFollowLiveRequest, NativeTimelineOpenPosition, NativeTimelineOpenRequest,
@@ -28,7 +28,6 @@ async fn focused_owner() -> (
 ) {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!follow-live:example.org");
     let older_id = event_id!("$follow-live-older");
     let newer_id = event_id!("$follow-live-newer");
@@ -49,8 +48,16 @@ async fn focused_owner() -> (
                     )
                     .unwrap(),
                 )
-                .add_timeline_event(f.text_msg("older message").sender(*BOB).event_id(older_id))
-                .add_timeline_event(f.text_msg("newer message").sender(*BOB).event_id(newer_id)),
+                .add_timeline_event(
+                    f.text_msg("older message")
+                        .sender(User::Bob)
+                        .event_id(older_id),
+                )
+                .add_timeline_event(
+                    f.text_msg("newer message")
+                        .sender(User::Bob)
+                        .event_id(newer_id),
+                ),
         )
         .await;
     server.mock_room_state_encryption().plain().mount().await;
@@ -62,14 +69,14 @@ async fn focused_owner() -> (
         .room(room_id)
         .ok(RoomContextResponseTemplate::new(
             f.text_msg("older message")
-                .sender(*BOB)
+                .sender(User::Bob)
                 .event_id(older_id)
                 .into_event(),
         )
         .events_before(vec![])
         .events_after(vec![f
             .text_msg("newer message")
-            .sender(*BOB)
+            .sender(User::Bob)
             .event_id(newer_id)
             .into_event()])
         .start("follow-live-prev")
@@ -111,7 +118,7 @@ async fn follow_live_rejects_a_focused_provider_even_on_the_exact_room_tail() {
         .match_event_id()
         .ok(f
             .text_msg("ancient message")
-            .sender(*BOB)
+            .sender(User::Bob)
             .event_id(ancient)
             .into_event())
         .with_priority(1)
@@ -123,18 +130,18 @@ async fn follow_live_rejects_a_focused_provider_even_on_the_exact_room_tail() {
         .match_event_id()
         .ok(RoomContextResponseTemplate::new(
             f.text_msg("ancient message")
-                .sender(*BOB)
+                .sender(User::Bob)
                 .event_id(ancient)
                 .into_event(),
         )
         .events_before(vec![])
         .events_after(vec![
             f.text_msg("older message")
-                .sender(*BOB)
+                .sender(User::Bob)
                 .event_id(event_id!("$follow-live-older"))
                 .into_event(),
             f.text_msg("newer message")
-                .sender(*BOB)
+                .sender(User::Bob)
                 .event_id(event_id!("$follow-live-newer"))
                 .into_event(),
         ])
@@ -363,7 +370,7 @@ async fn follow_live_promotes_unread_placement_and_keeps_receiving_sync() {
             &client,
             JoinedRoomBuilder::new(room_id).add_timeline_event(
                 f.text_msg("arrives after follow")
-                    .sender(*BOB)
+                    .sender(User::Bob)
                     .event_id(next_id),
             ),
         )
@@ -425,7 +432,7 @@ async fn visible_frontier_reads_folded_edits_and_reactions_but_not_unseen_new_me
             &client,
             JoinedRoomBuilder::new(room_id).add_timeline_event(
                 f.text_msg("* tool update")
-                    .sender(*BOB)
+                    .sender(User::Bob)
                     .event_id(edit_id)
                     .edit(
                         message_id,
@@ -441,7 +448,7 @@ async fn visible_frontier_reads_folded_edits_and_reactions_but_not_unseen_new_me
                     &client,
                     JoinedRoomBuilder::new(room_id).add_timeline_event(
                         f.reaction(message_id, "👍")
-                            .sender(*BOB)
+                            .sender(User::Bob)
                             .event_id(reaction_id),
                     ),
                 )
@@ -486,8 +493,11 @@ async fn visible_frontier_reads_folded_edits_and_reactions_but_not_unseen_new_me
     server
         .sync_room(
             &client,
-            JoinedRoomBuilder::new(room_id)
-                .add_timeline_event(f.text_msg("not yet painted").sender(*BOB).event_id(unseen)),
+            JoinedRoomBuilder::new(room_id).add_timeline_event(
+                f.text_msg("not yet painted")
+                    .sender(User::Bob)
+                    .event_id(unseen),
+            ),
         )
         .await;
     timeout(WAIT, async {
@@ -543,7 +553,7 @@ async fn last_read_hidden_edit_resolves_at_its_stream_position_not_the_edited_ol
             JoinedRoomBuilder::new(room_id)
                 .add_timeline_event(
                     f.text_msg("* edited old message")
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .event_id(edit_id)
                         .edit(
                             &old_id,
@@ -684,7 +694,6 @@ async fn one_cached_event_bootstraps_one_bounded_older_page_through_the_sdk() {
     use matrix_sdk::test_utils::mocks::RoomMessagesResponseTemplate;
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!sparse-history:example.org");
     let f = EventFactory::new().room(room_id);
     let newest = event_id!("$sparse-newest");
@@ -695,14 +704,18 @@ async fn one_cached_event_bootstraps_one_bounded_older_page_through_the_sdk() {
             JoinedRoomBuilder::new(room_id)
                 .add_state_event(f.create(client.user_id().unwrap(), RoomVersionId::V11))
                 .set_timeline_prev_batch("older-page")
-                .add_timeline_event(f.text_msg("cached message").sender(*BOB).event_id(newest)),
+                .add_timeline_event(
+                    f.text_msg("cached message")
+                        .sender(User::Bob)
+                        .event_id(newest),
+                ),
         )
         .await;
     server
         .mock_room_messages()
         .ok(RoomMessagesResponseTemplate::default().events(vec![f
             .text_msg("older context")
-            .sender(*BOB)
+            .sender(User::Bob)
             .event_id(older)
             .into_raw_timeline()]))
         .expect(1)

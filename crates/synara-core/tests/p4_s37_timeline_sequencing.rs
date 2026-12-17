@@ -11,7 +11,7 @@ use eyeball_im::VectorDiff;
 use futures_util::StreamExt;
 use matrix_sdk::test_utils::mocks::{MatrixMockServer, RoomMessagesResponseTemplate};
 use matrix_sdk_crypto::decrypt_room_key_export;
-use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, ALICE, BOB, CAROL};
+use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, User};
 use matrix_sdk_ui::timeline::{RoomExt, TimelineItem as SdkTimelineItem};
 use ruma::{
     event_id,
@@ -197,8 +197,11 @@ async fn redaction_replaces_the_existing_projected_row_without_duplicate_identit
     server
         .sync_room(
             &client,
-            JoinedRoomBuilder::new(room_id)
-                .add_timeline_event(f.text_msg("remove me").sender(*ALICE).event_id(event_id)),
+            JoinedRoomBuilder::new(room_id).add_timeline_event(
+                f.text_msg("remove me")
+                    .sender(User::Alice)
+                    .event_id(event_id),
+            ),
         )
         .await;
     let inserted_diffs = next_batch(&mut stream).await;
@@ -226,7 +229,7 @@ async fn redaction_replaces_the_existing_projected_row_without_duplicate_identit
         .sync_room(
             &client,
             JoinedRoomBuilder::new(room_id)
-                .add_timeline_event(f.redaction(event_id).sender(*ALICE)),
+                .add_timeline_event(f.redaction(event_id).sender(User::Alice)),
         )
         .await;
     let replacement_diffs = next_batch(&mut stream).await;
@@ -295,7 +298,6 @@ async fn late_decryption_replaces_utd_with_plaintext_at_the_same_projected_ident
 
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().logged_in_with_oauth().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!DovneieKSTkdHKpIXy:morpheus.localhost");
     let f = EventFactory::new().room(room_id);
     let room = server
@@ -322,7 +324,7 @@ async fn late_decryption_replaces_utd_with_plaintext_at_the_same_projected_ident
             ),
             None,
         ))
-        .sender(*BOB)
+        .sender(User::Bob)
         .event_id(event_id);
 
     server
@@ -404,7 +406,6 @@ async fn late_decryption_replaces_utd_with_plaintext_at_the_same_projected_ident
 async fn pagination_overlap_keeps_one_projected_identity_per_event() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!a7-pagination:example.org");
     let room = server.sync_joined_room(&client, room_id).await;
     server.mock_room_state_encryption().plain().mount().await;
@@ -422,7 +423,7 @@ async fn pagination_overlap_keeps_one_projected_identity_per_event() {
                 .set_timeline_prev_batch("a7-prev")
                 .add_timeline_event(
                     f.text_msg("already live")
-                        .sender(*ALICE)
+                        .sender(User::Alice)
                         .event_id(overlap_id),
                 ),
         )
@@ -440,12 +441,12 @@ async fn pagination_overlap_keeps_one_projected_identity_per_event() {
 
     let overlap = f
         .text_msg("already live")
-        .sender(*ALICE)
+        .sender(User::Alice)
         .event_id(overlap_id)
         .into_raw_timeline();
     let older = f
         .text_msg("older history")
-        .sender(*BOB)
+        .sender(User::Bob)
         .event_id(older_id)
         .into_raw_timeline();
     server
@@ -520,7 +521,7 @@ async fn relation_before_parent_replaces_fallback_reply_with_ready_preview_in_pl
             JoinedRoomBuilder::new(room_id).add_timeline_event(
                 f.text_msg("reply arrived first")
                     .reply_to(parent_id)
-                    .sender(*BOB)
+                    .sender(User::Bob)
                     .event_id(reply_id),
             ),
         )
@@ -541,7 +542,7 @@ async fn relation_before_parent_replaces_fallback_reply_with_ready_preview_in_pl
         .match_event_id()
         .ok(f
             .text_msg("authoritative parent")
-            .sender(*CAROL)
+            .sender(User::Carol)
             .event_id(parent_id)
             .into())
         .mock_once()
@@ -576,7 +577,7 @@ async fn relation_before_parent_replaces_fallback_reply_with_ready_preview_in_pl
     assert_eq!(pending.body, "Jump to original");
     let ready = replacements[1].1.reply.as_ref().unwrap();
     assert_eq!(ready.event_id, parent_id.as_str());
-    assert_eq!(ready.sender_id.as_deref(), Some(CAROL.as_str()));
+    assert_eq!(ready.sender_id.as_deref(), Some(User::Carol.as_str()));
     assert_eq!(ready.body, "authoritative parent");
 }
 
@@ -584,23 +585,27 @@ async fn relation_before_parent_replaces_fallback_reply_with_ready_preview_in_pl
 async fn room_power_grant_and_revoke_reset_existing_row_capabilities_and_redact_preflight() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!a7-authority:example.org");
     let event_id = event_id!("$a7-authority-target");
     let f = EventFactory::new().room(room_id);
     let own_user_id = client.user_id().unwrap().to_owned();
-    let mut ordinary_member = BTreeMap::from([(own_user_id.clone(), 0.into())]);
+    let ordinary_member = BTreeMap::from([(own_user_id.clone(), 0i32)]);
     server
         .sync_room(
             &client,
             JoinedRoomBuilder::new(room_id)
                 .add_state_event(f.create(&own_user_id, RoomVersionId::V11))
                 .add_state_event(
-                    f.power_levels(&mut ordinary_member)
+                    f.power_levels()
+                        .set_users(ordinary_member)
                         .sender(&own_user_id)
                         .state_key(""),
                 )
-                .add_timeline_event(f.text_msg("remote message").sender(*BOB).event_id(event_id)),
+                .add_timeline_event(
+                    f.text_msg("remote message")
+                        .sender(User::Bob)
+                        .event_id(event_id),
+                ),
         )
         .await;
     server.mock_room_state_encryption().plain().mount().await;
@@ -630,12 +635,13 @@ async fn room_power_grant_and_revoke_reset_existing_row_capabilities_and_redact_
         Err("v-timeline-redact-permission-denied")
     );
 
-    let mut moderator = BTreeMap::from([(own_user_id.clone(), 100.into())]);
+    let moderator = BTreeMap::from([(own_user_id.clone(), 100i32)]);
     server
         .sync_room(
             &client,
             JoinedRoomBuilder::new(room_id).add_state_event(
-                f.power_levels(&mut moderator)
+                f.power_levels()
+                    .set_users(moderator)
                     .sender(&own_user_id)
                     .state_key(""),
             ),
@@ -667,12 +673,13 @@ async fn room_power_grant_and_revoke_reset_existing_row_capabilities_and_redact_
     assert_eq!(readback.event_id, event_id.as_str());
     assert_eq!(readback.status, "redacted");
 
-    let mut revoked = BTreeMap::from([(own_user_id.clone(), 0.into())]);
+    let revoked = BTreeMap::from([(own_user_id.clone(), 0i32)]);
     server
         .sync_room(
             &client,
             JoinedRoomBuilder::new(room_id).add_state_event(
-                f.power_levels(&mut revoked)
+                f.power_levels()
+                    .set_users(revoked)
                     .sender(&own_user_id)
                     .state_key(""),
             ),

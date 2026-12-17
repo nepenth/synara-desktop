@@ -1,7 +1,7 @@
 use super::*;
 use matrix_sdk::ruma::{room_id, RoomVersionId};
 use matrix_sdk::test_utils::mocks::{MatrixMockServer, RoomMessagesResponseTemplate};
-use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, BOB};
+use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, User};
 
 #[tokio::test]
 async fn approval_history_first_view_initializes_a_fresh_clients_event_cache() {
@@ -14,7 +14,7 @@ async fn approval_history_first_view_initializes_a_fresh_clients_event_cache() {
             &client,
             JoinedRoomBuilder::new(id)
                 .add_state_event(f.create(client.user_id().unwrap(), RoomVersionId::V11))
-                .add_timeline_event(f.text_msg("cached conversation").sender(*BOB)),
+                .add_timeline_event(f.text_msg("cached conversation").sender(User::Bob)),
         )
         .await;
     server
@@ -50,7 +50,6 @@ async fn approval_history_first_view_initializes_a_fresh_clients_event_cache() {
 async fn approval_history_cancelled_open_releases_unpublished_view_ownership() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let id = room_id!("!cancelled-first-view:example.org");
     let f = EventFactory::new().room(id);
     server
@@ -59,12 +58,13 @@ async fn approval_history_cancelled_open_releases_unpublished_view_ownership() {
             JoinedRoomBuilder::new(id)
                 .set_timeline_prev_batch("earlier")
                 .add_state_event(f.create(client.user_id().unwrap(), RoomVersionId::V11))
-                .add_timeline_event(f.text_msg("sparse cached tail").sender(*BOB)),
+                .add_timeline_event(f.text_msg("sparse cached tail").sender(User::Bob)),
         )
         .await;
     server
         .mock_room_messages()
-        .ok(RoomMessagesResponseTemplate::default().with_delay(Duration::from_secs(2)))
+        .with_delay(Duration::from_secs(2))
+        .ok(RoomMessagesResponseTemplate::default())
         .mount()
         .await;
     let owner = Arc::new(NativeTimelineOwner::new(&client, Arc::new(|_| {}), 22));

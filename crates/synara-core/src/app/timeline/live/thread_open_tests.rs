@@ -9,7 +9,7 @@ use matrix_sdk::ruma::{
 use matrix_sdk::test_utils::mocks::{
     MatrixMockServer, RoomContextResponseTemplate, RoomMessagesResponseTemplate,
 };
-use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, BOB};
+use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, User};
 use ruma::event_id;
 
 use crate::app::timeline::{
@@ -50,7 +50,6 @@ fn message_thread_root(row: &TimelineViewRow) -> Option<&str> {
 async fn thread_open_uses_a_distinct_threaded_stream_from_live_and_permalink() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!thread-open:example.org");
     let root_id = event_id!("$thread-root");
     let reply_id = event_id!("$thread-reply");
@@ -66,9 +65,17 @@ async fn thread_open_uses_a_distinct_threaded_stream_from_live_and_permalink() {
             &client,
             JoinedRoomBuilder::new(room_id)
                 .add_state_event(f.create(client.user_id().unwrap(), RoomVersionId::V11))
-                .add_timeline_event(f.text_msg("thread root").sender(*BOB).event_id(root_id))
-                .add_timeline_event(f.event(reply).sender(*BOB).event_id(reply_id))
-                .add_timeline_event(f.text_msg("unthreaded live").sender(*BOB).event_id(live_id)),
+                .add_timeline_event(
+                    f.text_msg("thread root")
+                        .sender(User::Bob)
+                        .event_id(root_id),
+                )
+                .add_timeline_event(f.event(reply).sender(User::Bob).event_id(reply_id))
+                .add_timeline_event(
+                    f.text_msg("unthreaded live")
+                        .sender(User::Bob)
+                        .event_id(live_id),
+                ),
         )
         .await;
     server.mock_room_state_encryption().plain().mount().await;
@@ -82,7 +89,7 @@ async fn thread_open_uses_a_distinct_threaded_stream_from_live_and_permalink() {
         .room(room_id)
         .ok(RoomContextResponseTemplate::new(
             f.text_msg("thread root")
-                .sender(*BOB)
+                .sender(User::Bob)
                 .event_id(root_id)
                 .into_event(),
         )
@@ -96,11 +103,11 @@ async fn thread_open_uses_a_distinct_threaded_stream_from_live_and_permalink() {
                 )));
                 reply
             })
-            .sender(*BOB)
+            .sender(User::Bob)
             .event_id(reply_id)
             .into_event(),
             f.text_msg("unthreaded live")
-                .sender(*BOB)
+                .sender(User::Bob)
                 .event_id(live_id)
                 .into_event(),
         ])
@@ -245,14 +252,13 @@ async fn thread_open_uses_a_distinct_threaded_stream_from_live_and_permalink() {
 async fn decryption_retry_requests_the_exact_sdk_stream_and_rejects_closed_streams() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!retry:example.org");
     let f = EventFactory::new().room(room_id);
     server
         .sync_room(
             &client,
             JoinedRoomBuilder::new(room_id)
-                .add_timeline_event(f.text_msg("Already decrypted").sender(*BOB)),
+                .add_timeline_event(f.text_msg("Already decrypted").sender(User::Bob)),
         )
         .await;
     server.mock_room_state_encryption().plain().mount().await;
@@ -300,7 +306,7 @@ async fn decryption_retry_acknowledges_request_and_live_rows_only_recover_after_
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     let room_id = room_id!("!retry-encrypted:example.org");
-    let sender = Account::with_device_id(*BOB, device_id!("FIXTURE"));
+    let sender = Account::with_device_id(User::Bob.into(), device_id!("FIXTURE"));
     let (outbound, inbound) = sender
         .create_group_session_pair_with_defaults(room_id)
         .await;
@@ -314,14 +320,13 @@ async fn decryption_retry_acknowledges_request_and_live_rows_only_recover_after_
         serde_json::from_str(encrypted.content.json().get()).unwrap();
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().logged_in_with_oauth().build().await;
-    client.event_cache().subscribe().unwrap();
     let f = EventFactory::new().room(room_id);
     let event_id = event_id!("$retry-encrypted-fixture");
     server
         .sync_room(
             &client,
             JoinedRoomBuilder::new(room_id)
-                .add_timeline_event(f.event(encrypted).sender(*BOB).event_id(event_id)),
+                .add_timeline_event(f.event(encrypted).sender(User::Bob).event_id(event_id)),
         )
         .await;
     server.mock_room_state_encryption().plain().mount().await;
@@ -428,8 +433,12 @@ async fn mount_thread_room(
             client,
             JoinedRoomBuilder::new(room_id)
                 .add_state_event(f.create(client.user_id().unwrap(), RoomVersionId::V11))
-                .add_timeline_event(f.text_msg("thread root").sender(*BOB).event_id(root_id))
-                .add_timeline_event(f.event(thread_reply()).sender(*BOB).event_id(reply_id)),
+                .add_timeline_event(
+                    f.text_msg("thread root")
+                        .sender(User::Bob)
+                        .event_id(root_id),
+                )
+                .add_timeline_event(f.event(thread_reply()).sender(User::Bob).event_id(reply_id)),
         )
         .await;
     server.mock_room_state_encryption().plain().mount().await;
@@ -443,14 +452,14 @@ async fn mount_thread_room(
         .room(room_id)
         .ok(RoomContextResponseTemplate::new(
             f.text_msg("thread root")
-                .sender(*BOB)
+                .sender(User::Bob)
                 .event_id(root_id)
                 .into_event(),
         )
         .events_before(vec![])
         .events_after(vec![f
             .event(thread_reply())
-            .sender(*BOB)
+            .sender(User::Bob)
             .event_id(reply_id)
             .into_event()])
         .start("thread-react-prev")
@@ -463,7 +472,6 @@ async fn mount_thread_room(
 async fn reacting_to_a_thread_reply_uses_the_thread_timeline() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!thread-react:example.org");
     let root_id = event_id!("$thread-react-root");
     let reply_id = event_id!("$thread-react-reply");
@@ -535,19 +543,19 @@ async fn reacting_to_a_thread_reply_uses_the_thread_timeline() {
 async fn redaction_goes_through_the_room_send_queue() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!queued-redact:example.org");
     let own_id = event_id!("$queued-redact-own");
     let f = EventFactory::new().room(room_id);
     let own_user_id = client.user_id().unwrap().to_owned();
-    let mut member = std::collections::BTreeMap::from([(own_user_id.clone(), 0.into())]);
+    let member = std::collections::BTreeMap::from([(own_user_id.clone(), 0i32)]);
     server
         .sync_room(
             &client,
             JoinedRoomBuilder::new(room_id)
                 .add_state_event(f.create(&own_user_id, RoomVersionId::V11))
                 .add_state_event(
-                    f.power_levels(&mut member)
+                    f.power_levels()
+                        .set_users(member)
                         .sender(&own_user_id)
                         .state_key(""),
                 )
@@ -614,7 +622,6 @@ async fn redaction_goes_through_the_room_send_queue() {
 async fn toggling_a_merged_pill_removes_every_spelling_this_account_sent() {
     let server = MatrixMockServer::new().await;
     let client = server.client_builder().build().await;
-    client.event_cache().subscribe().unwrap();
     let room_id = room_id!("!both-spellings:example.org");
     let message_id = event_id!("$both-spellings-message");
     let bare_id = event_id!("$both-spellings-bare");
@@ -627,7 +634,7 @@ async fn toggling_a_merged_pill_removes_every_spelling_this_account_sent() {
             &client,
             JoinedRoomBuilder::new(room_id)
                 .add_state_event(f.create(&own_user_id, RoomVersionId::V11))
-                .add_timeline_event(f.text_msg("hello").sender(*BOB).event_id(message_id))
+                .add_timeline_event(f.text_msg("hello").sender(User::Bob).event_id(message_id))
                 .add_timeline_event(
                     f.reaction(message_id, "\u{2764}")
                         .sender(&own_user_id)
@@ -640,7 +647,7 @@ async fn toggling_a_merged_pill_removes_every_spelling_this_account_sent() {
                 )
                 .add_timeline_event(
                     f.reaction(message_id, "\u{2764}\u{FE0F}")
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .event_id(bob_id),
                 ),
         )

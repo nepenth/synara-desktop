@@ -50,7 +50,7 @@ tauri-plugin-notification = "2"
 tauri-plugin-opener = "2"
 url = { workspace = true }
 mime = { workspace = true }
-# P1.2 + P2.3: Matrix Rust SDK exact pin (program: matrix-sdk-0.19.1 @ b18166c6…).
+# P1.2 + P2.3: Matrix Rust SDK exact pin (program: matrix-sdk-0.21.0 @ 7cc00562…).
 # default-features=false; approved features only (sqlite + bundled-sqlite for desktop stores).
 # rustls-aws-lc-rs is required with default-features=false so rustls has a crypto
 # provider (0.19.0 breaking change; previously arrived via reqwest's rustls default).
@@ -67,6 +67,7 @@ matrix-sdk = { workspace = true, features = [
   #   matrix-sdk-ui feature unification)
   "markdown",
   "qrcode",
+  "unstable-msc3814",
   "unstable-msc4426",
   # Experimental widget host compile pin. Runtime enablement is a separate
   # in-client setting (default off). Do not add experimental-send-custom-to-device
@@ -90,12 +91,12 @@ custom-protocol = [ "tauri/custom-protocol" ]
 devtools = [ "tauri/devtools" ]
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
-base64 = "0.22"
+base64 = "0.23"
 cpal = "0.18.2"
 futures-util = { workspace = true }
 mousiki = "0.2.1"
 rustls = { workspace = true, features = ["std", "aws_lc_rs", "tls12"] }
-tokio-tungstenite = { version = "0.26", default-features = false, features = ["connect", "handshake", "rustls-tls-native-roots"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "handshake", "rustls-tls-native-roots"] }
 tauri-plugin-global-shortcut = "2"
 # The default "zip" feature only adds Windows zip and Linux AppImage extraction.
 # macOS updates unpack with tar and flate2, and Windows updates run the signed

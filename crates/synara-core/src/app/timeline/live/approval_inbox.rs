@@ -965,10 +965,9 @@ mod tests {
     async fn badge_is_cheap_and_visible_page_discovery_is_bounded_and_self_expiring() {
         use matrix_sdk::ruma::{OwnedRoomId, RoomVersionId};
         use matrix_sdk::test_utils::mocks::MatrixMockServer;
-        use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, BOB};
+        use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, User};
         let server = MatrixMockServer::new().await;
         let client = server.client_builder().build().await;
-        client.event_cache().subscribe().unwrap();
         let now = agent_approval_now_ms().unwrap();
         for index in 0..70 {
             let room_id: OwnedRoomId = format!("!cheap-{index:03}:example.org").parse().unwrap();
@@ -990,7 +989,7 @@ mod tests {
                             } else {
                                 "normal activity"
                             })
-                            .sender(*BOB)
+                            .sender(User::Bob)
                             .server_ts(if index == 0 {
                                 now - AGENT_APPROVAL_TTL_MS
                             } else {
@@ -1045,7 +1044,7 @@ mod tests {
                 &client,
                 JoinedRoomBuilder::new(&candidate_id).add_timeline_event(
                     f.text_msg("Approval required: dangerous command\npriority request")
-                        .sender(*BOB)
+                        .sender(User::Bob)
                         .server_ts(now),
                 ),
             )
@@ -1082,10 +1081,9 @@ mod tests {
     async fn candidate_observers_have_a_retention_cap_and_report_partial() {
         use matrix_sdk::ruma::{OwnedRoomId, RoomVersionId};
         use matrix_sdk::test_utils::mocks::MatrixMockServer;
-        use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, BOB};
+        use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, User};
         let server = MatrixMockServer::new().await;
         let client = server.client_builder().build().await;
-        client.event_cache().subscribe().unwrap();
         let now = agent_approval_now_ms().unwrap();
         for index in 0..40 {
             let room_id: OwnedRoomId = format!("!candidate-{index:03}:example.org")
@@ -1099,17 +1097,17 @@ mod tests {
                         .add_state_event(f.create(client.user_id().unwrap(), RoomVersionId::V11))
                         .add_timeline_event(
                             f.text_msg("coverage boundary")
-                                .sender(*BOB)
+                                .sender(User::Bob)
                                 .server_ts(now - 360_000),
                         )
                         .add_timeline_event(
                             f.text_msg("Approval required: dangerous command\nnew request")
                                 .event_id(
-                                    &format!("$candidate-{index:03}")
+                                    format!("$candidate-{index:03}")
                                         .parse::<matrix_sdk::ruma::OwnedEventId>()
                                         .unwrap(),
                                 )
-                                .sender(*BOB)
+                                .sender(User::Bob)
                                 .server_ts(now),
                         ),
                 )
@@ -1165,18 +1163,18 @@ mod tests {
                     .add_state_event(f.create(client.user_id().unwrap(), RoomVersionId::V11))
                     .add_timeline_event(
                         f.text_msg("coverage boundary")
-                            .sender(*BOB)
+                            .sender(User::Bob)
                             .server_ts(now - 360_000),
                     )
                     .add_timeline_event(
                         f.text_msg("Approval required: dangerous command\nhidden request")
-                            .sender(*BOB)
+                            .sender(User::Bob)
                             .event_id(matrix_sdk::ruma::event_id!("$hidden-prompt"))
                             .server_ts(now),
                     )
                     .add_timeline_event(
                         f.text_msg("newer ordinary conversation")
-                            .sender(*BOB)
+                            .sender(User::Bob)
                             .server_ts(now + 1),
                     ),
             )
@@ -1242,10 +1240,9 @@ mod tests {
     async fn observer_lease_releases_sdk_cache_retention_without_clearing_shared_history() {
         use matrix_sdk::ruma::{event_id, room_id, RoomVersionId};
         use matrix_sdk::test_utils::mocks::{MatrixMockServer, RoomMessagesResponseTemplate};
-        use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, BOB};
+        use matrix_sdk_test::{event_factory::EventFactory, JoinedRoomBuilder, User};
         let server = MatrixMockServer::new().await;
         let client = server.client_builder().build().await;
-        client.event_cache().subscribe().unwrap();
         let room_id = room_id!("!approval-memory:example.org");
         let f = EventFactory::new().room(room_id);
         let now = agent_approval_now_ms().unwrap();
@@ -1254,19 +1251,19 @@ mod tests {
             .add_state_event(f.create(&own_user, RoomVersionId::V11))
             .add_timeline_event(
                 f.text_msg("before the window")
-                    .sender(*BOB)
+                    .sender(User::Bob)
                     .server_ts(now - 360_000),
             );
         for index in 0..250 {
             joined = joined.add_timeline_event(
                 f.text_msg(format!("conversation {index}"))
-                    .sender(*BOB)
+                    .sender(User::Bob)
                     .server_ts(now),
             );
         }
         joined = joined.add_timeline_event(
             f.text_msg("⚠️ Approval required: dangerous command\nCommand: test")
-                .sender(*BOB)
+                .sender(User::Bob)
                 .event_id(event_id!("$retained-prompt"))
                 .server_ts(now),
         );
@@ -1276,7 +1273,13 @@ mod tests {
             .ok(RoomMessagesResponseTemplate::default())
             .mount()
             .await;
-        let (cache, _cache_drop) = room.event_cache().await.unwrap();
+        let (cache, _cache_drop) = room
+            .client()
+            .event_cache()
+            .unwrap()
+            .room(room.room_id())
+            .await
+            .unwrap();
         let original_count = cache.events().await.unwrap().len();
         assert!(original_count > 200);
         let state = std::sync::Mutex::new(RoomSnapshot::default());

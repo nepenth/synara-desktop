@@ -20,7 +20,8 @@ This directory holds product and program evidence from the replacement work.
 
 | Doc                                                                                        | Role                                                                   |
 | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| [0.19.1-capability-adoption.md](0.19.1-capability-adoption.md)                             | Current: matrix-sdk 0.19.1 capabilities and where Synara uses them     |
+| [0.21.0-capability-adoption.md](0.21.0-capability-adoption.md)                             | Current: matrix-sdk 0.21.0 capabilities and where Synara uses them     |
+| [0.19.1-capability-adoption.md](0.19.1-capability-adoption.md)                             | Historical: matrix-sdk 0.19.1 capability adoption snapshot             |
 | [program-status.md](program-status.md)                                                     | Generated machine ledger (do not hand-edit)                            |
 | [full-vertical-policy.md](full-vertical-policy.md)                                         | Complete replacement acceptance (no dual-backend, no plateau)          |
 | [d0-residual-completion.md](d0-residual-completion.md)                                     | Residual capability queue                                              |

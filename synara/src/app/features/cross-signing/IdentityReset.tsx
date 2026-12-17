@@ -42,8 +42,8 @@ const nextStep = (state: NativeIdentityResetState): ResetStep => {
 /**
  * "Reset Identity": the honest warning, then the password or browser
  * approval the homeserver asks for, then recovery setup for a new key.
- * Cancelling or failing after Start points back to recovery setup: the SDK
- * has already removed key backup and recovery by then.
+ * Cancelling before authentication succeeds leaves the existing identity,
+ * key backup, and recovery intact (matrix-sdk 0.21+).
  */
 export function IdentityResetDialog({ onClose }: { onClose: () => void }) {
   const [step, setStep] = useState<ResetStep>('warning');
@@ -117,9 +117,8 @@ export function IdentityResetDialog({ onClose }: { onClose: () => void }) {
         <FocusTrap
           focusTrapOptions={{
             initialFocus: false,
-            // Escape and clicking outside behave like the close X: cancel (which
-            // points back to recovery setup once the reset has started), never
-            // while a step is running.
+            // Escape and clicking outside behave like the close X: cancel any
+            // pending reset cleanly, never while a step is running.
             onDeactivate: close,
             clickOutsideDeactivates: () => !working,
             escapeDeactivates: (evt) => (working ? false : stopPropagation(evt)),
