@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## [3.18.0] - 2026-12-20
+
+- Standalone General Live Voice (core & iOS): added `LiveVoiceMode::General` (`"general"`) to `synara-core` (general conversational instructions, no Matrix tools, honoring Push-to-Talk vs. open-mic VAD across OpenAI Realtime and Gemini Live) with updated `SynaraCore` Swift API snapshot; added `LiveVoiceService.connectGeneral(settings:)`, `GeneralLiveVoiceSheet`, `ActiveGeneralLiveVoicePill`, root-level Live Voice settings hydration, and entry points from the Rooms header, empty/failed states, **Settings → Voice**, and the signed-out screen so users can talk directly with their configured voice endpoint outside any Matrix room.
+- Vehicle Bluetooth HFP audio teardown (iOS): added generation-guarded `SynaraAudioSessionLifecycle` (resetting category to `.ambient` / `.default` / `[]` to drop Bluetooth HFP SCO and deactivating with `.notifyOthersOnDeactivation` + busy-retry) in `VoiceMessageRecorder` and `RoomVoiceCoordinator`, updated `LiveVoiceAudioPipeline` to tear down `AVAudioEngine`, `AVAudioPlayerNode`, and `VoiceProcessingIO` before releasing `AVAudioSession`, and switched playback-only Voice Summary (`.qa`) to `.playback`.
+- Timeline gestures & preview-free context menu (iOS): removed both swipe-left (timestamp reveal) and swipe-right (reply) gestures from `StableTimelineViewport` and `RoomTimelineView` so vertical and wide-table horizontal scrolling never misfire; replaced SwiftUI `.contextMenu` preview with a native UIKit `UIContextMenuInteraction` bridge (`previewProvider: nil`) keeping the 6-emoji reaction bar and all message actions without a stretched message preview.
+- Xcode 27.2 / iOS 27.2 SDK CI migration: migrated Apple iOS CI and TestFlight workflows (`ci.yml`, `release.yml`, `setup-xcode-cache`) to GitHub's GA `xcode-27` runner with Xcode 27.2 (`27B52`), pinned `ci-build.sh` to `OS=latest`, updated `TimelinePolishTests` for iOS 27 `NSDataDetector`, and added `.github/actionlint.yaml`.
+
 ## [3.17.0] - 2026-12-17
 
 - Matrix Rust SDK 0.21.0 & workspace dependency updates (core, desktop & iOS): upgraded `matrix-sdk` (`0.19.1` → `0.21.0`), `ruma` (`0.18.0`), `rusqlite` (`0.43.0`), `tantivy` (`0.27.0`), `vodozemac` (`0.12.0`), and incorporated unblocked Rust updates (`uniffi 0.33.0`, `base64 0.23.1`, `tokio-tungstenite 0.30.0`, `rustls 0.23.49`, `tokio 1.54.2`, and Tauri plugin updates); removed `.cargo/audit.toml` with zero remaining RustSec vulnerability exceptions; kept `unstable-msc3814` gated under `full-app` to preserve `synara-nse-core` isolation.

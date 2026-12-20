@@ -1,0 +1,22 @@
+{
+  "version": "3.18.0",
+  "headline": "General Live Voice on iOS, cleaner touch & car audio",
+  "items": [
+    {
+      "text": "Start a standalone Live Voice conversation directly with your voice endpoint from Rooms, Settings, or even while signed out.",
+      "platforms": ["ios"]
+    },
+    {
+      "text": "Voice memos and Live Voice now end car Bluetooth calls cleanly when you send a recording or hang up.",
+      "platforms": ["ios"]
+    },
+    {
+      "text": "Message swipe gestures are removed for smoother scrolling, and press-and-hold shows actions without a stretched message preview.",
+      "platforms": ["ios"]
+    },
+    {
+      "text": "Shared Live Voice core updated with standalone general conversation mode and iOS 27.2 SDK build support.",
+      "platforms": ["desktop", "ios"]
+    }
+  ]
+}
