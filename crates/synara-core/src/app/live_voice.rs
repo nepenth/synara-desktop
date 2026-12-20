@@ -79,6 +79,8 @@ pub const DEFAULT_LIVE_VOICE_MODE: &str = "delegation";
 
 const DELEGATION_SYSTEM_INSTRUCTIONS: &str = "You are a fast, concise voice assistant inside a Matrix chat room. Answer quick conversational questions directly in brief spoken sentences. When the user asks you to perform heavy work, run tools, search, edit files, or send a task to the room agent, call the `delegate` tool with a clear task description. Never attempt to invoke slash or bang chat commands via `delegate`.";
 
+const GENERAL_SYSTEM_INSTRUCTIONS: &str = "You are a fast, helpful, concise voice assistant in a direct spoken conversation. Answer naturally in clear spoken sentences without reading raw code, URLs, or markdown punctuation. Never call tools.";
+
 const QA_SYSTEM_INSTRUCTIONS: &str = "You are reading concise spoken summaries for hands-free listening. Respond in one or two short, clear sentences without reading code, URLs, or raw punctuation. Never call tools.";
 
 const FORBIDDEN_QUERY_KEY_NAMES: [&str; 12] = [
@@ -194,6 +196,7 @@ pub struct LiveVoiceUrlValidationDto {
 #[serde(rename_all = "snake_case")]
 pub enum LiveVoiceMode {
     Delegation,
+    General,
     Qa,
 }
 
@@ -201,6 +204,7 @@ impl LiveVoiceMode {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Delegation => "delegation",
+            Self::General => "general",
             Self::Qa => "qa",
         }
     }
@@ -209,8 +213,11 @@ impl LiveVoiceMode {
         match raw.map(str::trim).filter(|s| !s.is_empty()) {
             None => Ok(Self::Delegation),
             Some("delegation") => Ok(Self::Delegation),
+            Some("general") => Ok(Self::General),
             Some("qa") => Ok(Self::Qa),
-            Some(_) => Err("Unsupported live voice mode; expected 'delegation' or 'qa'."),
+            Some(_) => {
+                Err("Unsupported live voice mode; expected 'delegation', 'general', or 'qa'.")
+            }
         }
     }
 }
@@ -1449,15 +1456,16 @@ pub fn encode_openai_session_update(
     let clean_voice = normalize_live_voice_id(Some(voice));
     let instructions = match mode {
         LiveVoiceMode::Delegation => DELEGATION_SYSTEM_INSTRUCTIONS,
+        LiveVoiceMode::General => GENERAL_SYSTEM_INSTRUCTIONS,
         LiveVoiceMode::Qa => QA_SYSTEM_INSTRUCTIONS,
     };
     let tools = match mode {
         LiveVoiceMode::Delegation => vec![openai_delegate_tool_json()],
-        LiveVoiceMode::Qa => Vec::new(),
+        LiveVoiceMode::General | LiveVoiceMode::Qa => Vec::new(),
     };
     let tool_choice = match mode {
         LiveVoiceMode::Delegation => "auto",
-        LiveVoiceMode::Qa => "none",
+        LiveVoiceMode::General | LiveVoiceMode::Qa => "none",
     };
     let in_rate = if is_allowed_sample_rate(input_sample_rate) {
         input_sample_rate
@@ -1694,6 +1702,7 @@ pub fn encode_gemini_setup(
 
     let instructions = match mode {
         LiveVoiceMode::Delegation => DELEGATION_SYSTEM_INSTRUCTIONS,
+        LiveVoiceMode::General => GENERAL_SYSTEM_INSTRUCTIONS,
         LiveVoiceMode::Qa => QA_SYSTEM_INSTRUCTIONS,
     };
 
@@ -2981,6 +2990,36 @@ mod tests {
         assert_eq!(
             setup_del["setup"]["tools"][0]["functionDeclarations"][0]["parameters"]["type"],
             "OBJECT"
+        );
+
+        let setup_general_open: JsonValue = serde_json::from_str(&encode_gemini_setup(
+            LiveVoiceMode::General,
+            "gemini-2.5-flash-native-audio-preview",
+            "Puck",
+            false,
+        ))
+        .unwrap();
+        assert!(setup_general_open["setup"].get("tools").is_none());
+        assert_eq!(
+            setup_general_open["setup"]["realtimeInputConfig"]["automaticActivityDetection"]
+                ["disabled"],
+            false
+        );
+
+        let openai_general: JsonValue = serde_json::from_str(&encode_openai_session_update(
+            OpenAiRealtimeDialect::Ga,
+            LiveVoiceMode::General,
+            "alloy",
+            false,
+            24_000,
+            24_000,
+        ))
+        .unwrap();
+        assert_eq!(openai_general["session"]["tools"], json!([]));
+        assert_eq!(openai_general["session"]["tool_choice"], "none");
+        assert_eq!(
+            openai_general["session"]["audio"]["input"]["turn_detection"]["type"],
+            "server_vad"
         );
 
         // Decode combined serverContent audio + transcription + turnComplete

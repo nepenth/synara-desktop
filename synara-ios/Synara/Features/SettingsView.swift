@@ -1235,6 +1235,15 @@ private struct VoiceSettingsView: View {
                 .disabled(liveVoiceProbing || liveVoiceEndpointDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || liveVoiceValidationError != nil)
                 .accessibilityIdentifier("LiveVoiceProbeButton")
 
+                Button {
+                    SynaraHaptics.trigger(.lightImpact)
+                    environment.router.present(.generalVoice)
+                } label: {
+                    Label("Start voice conversation", systemImage: "waveform")
+                }
+                .disabled(liveVoiceEndpointDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || liveVoiceValidationError != nil)
+                .accessibilityIdentifier("LiveVoiceStartGeneralButton")
+
                 if let voices = liveVoice.discoveredCapabilities?.voices, voices.isEmpty == false {
                     Picker("Voice", selection: $liveVoiceIDDraft) {
                         Text("Server default").tag("")

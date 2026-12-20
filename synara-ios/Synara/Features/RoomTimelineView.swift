@@ -434,30 +434,6 @@ enum RoomTimelineReadMarkerTaskPolicy {
     }
 }
 
-enum RoomTimelineTimestampRevealPolicy {
-    static let displayDurationNanoseconds: UInt64 = 2_500_000_000
-
-    static func horizontalOffset(
-        isGroupedWithPrevious: Bool,
-        isRevealed: Bool,
-        width: CGFloat
-    ) -> CGFloat {
-        isGroupedWithPrevious && isRevealed ? -width : 0
-    }
-
-    static func taskMayDismiss(
-        taskGeneration: UInt64,
-        currentGeneration: UInt64,
-        taskEventID: String,
-        revealedEventID: String?,
-        isCancelled: Bool
-    ) -> Bool {
-        isCancelled == false
-            && taskGeneration == currentGeneration
-            && revealedEventID == taskEventID
-    }
-}
-
 enum RoomTimelineOwnAvatarPolicy {
     static func mayInstall(
         profileUserID: String?,
@@ -733,9 +709,6 @@ struct RoomTimelineView: View {
     @State private var timelineTraceStartedAt = Date()
     @State private var stableViewportCommand: StableTimelineViewportCommand?
     @State private var stableViewportCommandID: UInt64 = 0
-    @State private var revealedTimestampEventID: String?
-    @State private var timestampRevealTask: Task<Void, Never>?
-    @State private var timestampRevealGeneration: UInt64 = 0
     @State private var ownAvatarURL: URL?
     private let timelineLogger = AppLogger()
     @Environment(\.openURL) private var openURL
@@ -1121,7 +1094,6 @@ struct RoomTimelineView: View {
             // tail is visible. Cancel the tracked automatic acknowledgement;
             // never launch an untracked read write from teardown.
             cancelMarkFullyRead()
-            cancelTimestampReveal()
         }
         .onChange(of: scenePhase) { phase in
             // iOS 16 onChange closures can still capture the old environment
@@ -1190,9 +1162,6 @@ struct RoomTimelineView: View {
                     resolveSyncedDraft(fetchFresh: false)
                 }
             }
-        }
-        .onChange(of: timelineBottomAnchorGeneration) { _ in
-            cancelTimestampReveal()
         }
         .task(id: availabilityBannerCandidate) {
             guard let candidate = availabilityBannerCandidate else {
@@ -1316,7 +1285,6 @@ struct RoomTimelineView: View {
                                     currentUserID: userID,
                                     timeText: item.timestamp.timelineTime,
                                     isGroupedWithPrevious: isGroupedWithPrevious(index: index, items: items),
-                                    isTimestampRevealed: false,
                                     animateSend: sendAnimationItemIDs.contains(item.id),
                                     replyPreview: TimelineRelationPresentation.replyPreview(
                                         for: item,
@@ -1579,14 +1547,6 @@ struct RoomTimelineView: View {
                     isFillingShortContent: fillsShortContent
                 )
             },
-            onTimestampRevealRequested: { callbackRouteID, callbackGeneration, eventID in
-                guard callbackRouteID == stableViewportRouteID,
-                      callbackGeneration == timelineBottomAnchorGeneration
-                else {
-                    return
-                }
-                revealTimestamp(for: eventID)
-            },
             onCommandCompleted: { callbackRouteID, callbackGeneration, command, success, targetEventID in
                 guard callbackRouteID == stableViewportRouteID,
                       callbackGeneration == timelineBottomAnchorGeneration
@@ -1604,15 +1564,6 @@ struct RoomTimelineView: View {
                     return
                 }
                 isLastReadMarkerVisible = isVisible
-            },
-            onReplyRequested: { callbackRouteID, callbackGeneration, eventID in
-                guard callbackRouteID == stableViewportRouteID,
-                      callbackGeneration == timelineBottomAnchorGeneration,
-                      let item = loadedTimelineItems.first(where: { $0.eventID == eventID })
-                else {
-                    return
-                }
-                beginReply(item)
             }
         )
         .id(routeID)
@@ -1704,7 +1655,6 @@ struct RoomTimelineView: View {
                 currentUserID: currentUserID,
                 timeText: eventRow.timeText,
                 isGroupedWithPrevious: eventRow.isGroupedWithPrevious,
-                isTimestampRevealed: eventRow.isTimestampRevealed,
                 animateSend: eventRow.animateSend,
                 replyPreview: eventRow.replyPreview,
                 replyCount: eventRow.replyCount,
@@ -1810,7 +1760,6 @@ struct RoomTimelineView: View {
                         .init(
                             item: item,
                             isGroupedWithPrevious: isGroupedWithPrevious(index: index, items: items),
-                            isTimestampRevealed: revealedTimestampEventID == stableEventID,
                             animateSend: sendAnimationItemIDs.contains(item.id),
                             replyPreview: TimelineRelationPresentation.replyPreview(
                                 for: item,
@@ -1842,42 +1791,6 @@ struct RoomTimelineView: View {
             )
         }
         return rows
-    }
-
-    private func revealTimestamp(for eventID: String) {
-        timestampRevealTask?.cancel()
-        timestampRevealGeneration &+= 1
-        let generation = timestampRevealGeneration
-        withAnimation(accessibilityReduceMotion ? nil : .easeOut(duration: 0.16)) {
-            revealedTimestampEventID = eventID
-        }
-        timestampRevealTask = Task { @MainActor in
-            do {
-                try await Task.sleep(nanoseconds: RoomTimelineTimestampRevealPolicy.displayDurationNanoseconds)
-            } catch {
-                return
-            }
-            guard RoomTimelineTimestampRevealPolicy.taskMayDismiss(
-                taskGeneration: generation,
-                currentGeneration: timestampRevealGeneration,
-                taskEventID: eventID,
-                revealedEventID: revealedTimestampEventID,
-                isCancelled: Task.isCancelled
-            ) else {
-                return
-            }
-            withAnimation(accessibilityReduceMotion ? nil : .easeInOut(duration: 0.16)) {
-                revealedTimestampEventID = nil
-            }
-            timestampRevealTask = nil
-        }
-    }
-
-    private func cancelTimestampReveal() {
-        timestampRevealTask?.cancel()
-        timestampRevealGeneration &+= 1
-        timestampRevealTask = nil
-        revealedTimestampEventID = nil
     }
 
     @discardableResult
@@ -2240,7 +2153,6 @@ struct RoomTimelineView: View {
         cancelTimelineScroll()
         sendFollowLatestTask?.cancel()
         sendFollowLatestTask = nil
-        cancelTimestampReveal()
         ownAvatarURL = nil
         loadedTimelineTaskID = nil
         state = .idle
@@ -5670,7 +5582,6 @@ struct ThreadTimelineView: View {
             currentUserID: currentUserID,
             timeText: item.timestamp.timelineTime,
             isGroupedWithPrevious: isGroupedWithPrevious,
-            isTimestampRevealed: false,
             animateSend: false,
             replyPreview: TimelineRelationPresentation.replyPreview(
                 for: item,
@@ -6629,7 +6540,6 @@ private struct MessageTextSelectionSheet: View {
                             .font(SynaraTypography.messageBody)
                             .foregroundStyle(SynaraColor.primaryText)
                             .lineSpacing(SynaraTypography.messageLineSpacing)
-                            .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityLabel(projection.richText.plainText)
@@ -6817,7 +6727,6 @@ private struct MatrixHeadingBlockView: View {
             .foregroundStyle(SynaraColor.primaryText)
             .lineSpacing(SynaraTypography.messageLineSpacing)
             .lineLimit(nil)
-            .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
@@ -6897,7 +6806,6 @@ private struct MatrixRichTextView: View {
             .foregroundStyle(SynaraColor.primaryText)
             .lineSpacing(SynaraTypography.messageLineSpacing)
             .lineLimit(nil)
-            .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -6975,7 +6883,6 @@ private struct MatrixInlineGroupView: View {
             .foregroundStyle(SynaraColor.primaryText)
             .lineSpacing(SynaraTypography.messageLineSpacing)
             .lineLimit(nil)
-            .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
             .environment(\.openURL, OpenURLAction { url in
@@ -7009,7 +6916,6 @@ private struct MatrixSpoilerBlockView: View {
             .font(font)
             .foregroundStyle(SynaraColor.primaryText)
             .lineSpacing(SynaraTypography.messageLineSpacing)
-            .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, SynaraSpacing.small)
             .padding(.vertical, SynaraSpacing.xSmall)
@@ -7148,7 +7054,6 @@ private struct MatrixTableBlockView: View {
                     .stroke(SynaraColor.separator, lineWidth: 1)
             }
         }
-        .textSelection(.enabled)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Message table")
     }
@@ -7208,7 +7113,6 @@ private struct MatrixQuoteBlockView: View {
             .font(font)
             .foregroundStyle(SynaraColor.secondaryText)
             .lineLimit(nil)
-            .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.leading, SynaraSpacing.medium)
             .overlay(alignment: .leading) {
@@ -7435,7 +7339,6 @@ private struct MatrixCodeBlockView: View {
                     Text(code)
                         .font(SynaraTypography.monoBody)
                         .foregroundStyle(SynaraColor.primaryText)
-                        .textSelection(.enabled)
                         .fixedSize(horizontal: true, vertical: true)
                 }
                 .padding(SynaraSpacing.medium)
@@ -8233,7 +8136,6 @@ private struct TimelineRow: View {
     /// The message's clock time, formatted once by the row builder.
     let timeText: String
     let isGroupedWithPrevious: Bool
-    let isTimestampRevealed: Bool
     let animateSend: Bool
     let replyPreview: TimelineReplyPreview?
     let replyCount: Int
@@ -8350,7 +8252,7 @@ private struct TimelineRow: View {
 
                         Spacer(minLength: SynaraSpacing.xSmall)
 
-                        // Long-press (and swipe to reply) carry the actions; a
+                        // Long-press carries the actions; a
                         // visible button on every message only adds noise.
                         // VoiceOver and Switch Control keep it as their way in.
                         if showsActionsButton {
@@ -8402,35 +8304,13 @@ private struct TimelineRow: View {
             }
         }
 
-        let timestampRevealOffset = RoomTimelineTimestampRevealPolicy.horizontalOffset(
-            isGroupedWithPrevious: isGroupedWithPrevious,
-            isRevealed: isTimestampRevealed,
-            width: timestampRevealWidth
-        )
-        let timestampRevealProgress = isGroupedWithPrevious && isTimestampRevealed ? 1.0 : 0.0
-
         VStack(alignment: .leading, spacing: SynaraSpacing.xSmall) {
-            ZStack(alignment: .trailing) {
-                if isGroupedWithPrevious {
-                    Text(timeText)
-                        .font(SynaraTypography.messageMeta)
-                        .foregroundStyle(SynaraColor.secondaryText)
-                        .opacity(timestampRevealProgress)
-                        .accessibilityHidden(true)
-                }
-                withFailedRetryAccessibilityAction(row)
-                    .offset(x: timestampRevealOffset)
-            }
-            .clipped()
-            .synaraSendSlideIn(isEnabled: animateSend, fromTrailing: isOutgoing)
+            withFailedRetryAccessibilityAction(row)
+                .synaraSendSlideIn(isEnabled: animateSend, fromTrailing: isOutgoing)
             if item.deliveryStatus == .failed, availability.canEdit {
                 failedMessageEditButton
             }
         }
-    }
-
-    private var timestampRevealWidth: CGFloat {
-        64
     }
 
     @ViewBuilder
@@ -8548,6 +8428,207 @@ private struct TimelineRow: View {
         }
     }
 
+    #if canImport(UIKit)
+    private func buildUIKitMessageMenu() -> UIMenu? {
+        var elements: [UIMenuElement] = []
+
+        if isOutgoing, OutgoingSendPolicy.canDiscard(item) {
+            let discard = UIAction(
+                title: String(localized: "Discard Unsent Message"),
+                image: UIImage(systemName: "trash"),
+                attributes: .destructive
+            ) { _ in
+                onDiscardFailedSend()
+            }
+            discard.accessibilityIdentifier = "TimelineItemDiscard-\(item.eventID)"
+            elements.append(discard)
+        }
+
+        if TimelineReactionTogglePolicy.canToggle(availability: availability, ownership: item.reactionOwnership) {
+            let reactionActions = quickReactions.keys.map { key -> UIAction in
+                let accessibility = TimelineRowAccessibility.Action.toggleReaction(
+                    key: key,
+                    isOwn: item.reactionOwnership.contains(key)
+                )
+                let action = UIAction(title: key) { _ in
+                    onToggleReaction(key)
+                }
+                action.accessibilityLabel = accessibility.title
+                action.accessibilityIdentifier = "QuickReaction-\(key)"
+                return action
+            }
+            if #available(iOS 17.0, *) {
+                elements.append(UIMenu(title: "", options: [.displayInline, .displayAsPalette], children: reactionActions))
+            } else {
+                elements.append(UIMenu(
+                    title: String(localized: "React"),
+                    image: UIImage(systemName: "face.smiling"),
+                    children: reactionActions
+                ))
+            }
+        }
+
+        if availability.canReply {
+            elements.append(UIAction(
+                title: String(localized: "Reply"),
+                image: UIImage(systemName: "arrowshape.turn.up.left")
+            ) { _ in
+                onReply()
+            })
+            let replyInThread = UIAction(
+                title: String(localized: "Reply in Thread"),
+                image: UIImage(systemName: "text.bubble")
+            ) { _ in
+                onReplyInThread()
+            }
+            replyInThread.accessibilityIdentifier = "TimelineItemReplyInThread-\(item.eventID)"
+            elements.append(replyInThread)
+        }
+
+        if replyCount > 0 {
+            elements.append(UIAction(
+                title: String(localized: "Open Thread"),
+                image: UIImage(systemName: "bubble.left.and.bubble.right")
+            ) { _ in
+                onOpenThread()
+            })
+        }
+
+        if availability.canEdit {
+            elements.append(UIAction(
+                title: String(localized: "Edit"),
+                image: UIImage(systemName: "pencil")
+            ) { _ in
+                onEdit()
+            })
+        }
+
+        if availability.canForward {
+            let forward = UIAction(
+                title: String(localized: "Forward"),
+                image: UIImage(systemName: "arrowshape.turn.up.right")
+            ) { _ in
+                onForward()
+            }
+            forward.accessibilityIdentifier = "TimelineItemForward-\(item.eventID)"
+            elements.append(forward)
+        }
+
+        if let onSaveToLater {
+            let saveToLater = UIAction(
+                title: String(localized: "Save to Later"),
+                image: UIImage(systemName: "bookmark")
+            ) { _ in
+                onSaveToLater()
+            }
+            saveToLater.accessibilityIdentifier = "TimelineItemSaveToLater-\(item.eventID)"
+            elements.append(saveToLater)
+        }
+
+        if let copyPayload = TimelineMessageCopy.payload(for: item) {
+            let copy = UIAction(
+                title: String(localized: "Copy"),
+                image: UIImage(systemName: "doc.on.doc")
+            ) { _ in
+                TimelineMessageCopy.copyToPasteboard(copyPayload)
+            }
+            copy.accessibilityIdentifier = "TimelineItemCopy-\(item.eventID)"
+            elements.append(copy)
+
+            let selectText = UIAction(
+                title: String(localized: "Select Text"),
+                image: UIImage(systemName: "text.cursor")
+            ) { _ in
+                isSelectingText = true
+            }
+            selectText.accessibilityIdentifier = "TimelineItemSelectText-\(item.eventID)"
+            elements.append(selectText)
+        }
+
+        if let onVoiceSummary {
+            let voiceSummary = UIAction(
+                title: String(localized: "Voice Summary"),
+                image: UIImage(systemName: "waveform")
+            ) { _ in
+                onVoiceSummary()
+            }
+            voiceSummary.accessibilityIdentifier = "TimelineItemVoiceSummary-\(item.eventID)"
+            elements.append(voiceSummary)
+        }
+
+        if TimelinePinActionAvailability.forItem(item).canPinToPrivateNotes {
+            let pin = UIAction(
+                title: String(localized: "Pin to Notes"),
+                image: UIImage(systemName: "note.text.badge.plus")
+            ) { _ in
+                onPinToNotes()
+            }
+            pin.accessibilityIdentifier = "TimelineItemPinToNotes-\(item.eventID)"
+            elements.append(pin)
+        }
+
+        if item.reactions.isEmpty == false, let onShowReactions {
+            let viewReactions = UIAction(
+                title: String(localized: "View Reactions"),
+                image: UIImage(systemName: "person.2")
+            ) { _ in
+                onShowReactions(nil)
+            }
+            viewReactions.accessibilityIdentifier = "TimelineItemViewReactions-\(item.eventID)"
+            elements.append(viewReactions)
+        }
+
+        if availability.canDeclineCall {
+            var attrs: UIMenuElement.Attributes = .destructive
+            if isDeclinePending {
+                attrs.insert(.disabled)
+            }
+            let decline = UIAction(
+                title: String(localized: "Decline Call"),
+                image: UIImage(systemName: "phone.down.fill"),
+                attributes: attrs
+            ) { _ in
+                guard isDeclinePending == false else { return }
+                isDeclinePending = true
+                Task { @MainActor in
+                    _ = await onDeclineCall()
+                    isDeclinePending = false
+                }
+            }
+            decline.accessibilityIdentifier = "TimelineItemDeclineCall-\(item.eventID)"
+            elements.append(decline)
+        }
+
+        var destructiveElements: [UIMenuElement] = []
+        if availability.canReport {
+            let report = UIAction(
+                title: String(localized: "Report"),
+                image: UIImage(systemName: "exclamationmark.bubble"),
+                attributes: .destructive
+            ) { _ in
+                onReport()
+            }
+            report.accessibilityIdentifier = "TimelineItemReport-\(item.eventID)"
+            destructiveElements.append(report)
+        }
+        if availability.canRedact {
+            destructiveElements.append(UIAction(
+                title: String(localized: "Delete"),
+                image: UIImage(systemName: "trash"),
+                attributes: .destructive
+            ) { _ in
+                onRedact()
+            })
+        }
+        if destructiveElements.isEmpty == false {
+            elements.append(UIMenu(title: "", options: .displayInline, children: destructiveElements))
+        }
+
+        guard elements.isEmpty == false else { return nil }
+        return UIMenu(title: "", children: elements)
+    }
+    #endif
+
     /// Plain text carries the edited marker inline; everything else needs
     /// its own line.
     private var showsSeparateEditedMarker: Bool {
@@ -8647,13 +8728,10 @@ private struct TimelineRow: View {
 
             bubbleWrappedBodyContent
                 // Flat rows have no fill to hit: the whole message width
-                // answers a long-press, not only its glyphs.
+                // answers a long-press, not only its glyphs. Present the native
+                // options menu directly without lifting a message preview card.
                 .contentShape(.interaction, Rectangle())
-                .contextMenu {
-                    messageActions
-                } preview: {
-                    bubbleWrappedBodyContent
-                }
+                .modifier(TimelineMessageLongPressMenuModifier(buildMenu: buildUIKitMessageMenu))
 
             // Plain text carries "(edited)" inline after its body; other
             // kinds (HTML, media, polls) show it as a quiet line below.
@@ -12577,6 +12655,235 @@ private extension TimelineItem {
         }
     }
 }
+
+#if canImport(UIKit)
+/// Attaches a native UIKit press-and-hold `UIMenu` across a timeline message
+/// body without lifting a message preview card. One `UIContextMenuInteraction`
+/// is shared per enclosing cell/scroll host so long-press works over text,
+/// links, formatted blocks, and horizontal tables without stealing taps or
+/// scrolling.
+private struct TimelineMessageLongPressMenuModifier: ViewModifier {
+    let buildMenu: () -> UIMenu?
+
+    func body(content: Content) -> some View {
+        content.background {
+            TimelineMessageContextMenuBridge(buildMenu: buildMenu)
+        }
+    }
+}
+
+private struct TimelineMessageContextMenuBridge: UIViewRepresentable {
+    let buildMenu: () -> UIMenu?
+
+    func makeUIView(context _: Context) -> TimelineMessageContextMenuBridgeView {
+        let view = TimelineMessageContextMenuBridgeView()
+        view.buildMenu = buildMenu
+        return view
+    }
+
+    func updateUIView(_ uiView: TimelineMessageContextMenuBridgeView, context _: Context) {
+        uiView.buildMenu = buildMenu
+        uiView.reattachIfNeeded()
+    }
+
+    static func dismantleUIView(_ uiView: TimelineMessageContextMenuBridgeView, coordinator _: ()) {
+        uiView.detachFromHost()
+    }
+}
+
+private final class TimelineMessageContextMenuBridgeView: UIView {
+    var buildMenu: () -> UIMenu? = { nil }
+    let anchorView: UIView = {
+        let view = UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
+        view.backgroundColor = .clear
+        view.isOpaque = false
+        view.isUserInteractionEnabled = false
+        view.isAccessibilityElement = false
+        return view
+    }()
+
+    private weak var attachedHostView: UIView?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        isOpaque = false
+        isUserInteractionEnabled = false
+        isAccessibilityElement = false
+        addSubview(anchorView)
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("init(coder:) is unavailable")
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil {
+            reattachIfNeeded()
+        } else {
+            detachFromHost()
+        }
+    }
+
+    override func didMoveToSuperview() {
+        super.didMoveToSuperview()
+        if superview != nil, window != nil {
+            reattachIfNeeded()
+        } else if superview == nil {
+            detachFromHost()
+        }
+    }
+
+    func reattachIfNeeded() {
+        guard window != nil, let resolvedHost = resolveMenuHostView() else {
+            detachFromHost()
+            return
+        }
+        if attachedHostView === resolvedHost {
+            return
+        }
+        detachFromHost()
+        TimelineMessageContextMenuHostCoordinator.register(self, on: resolvedHost)
+        attachedHostView = resolvedHost
+    }
+
+    func detachFromHost() {
+        if let host = attachedHostView {
+            TimelineMessageContextMenuHostCoordinator.unregister(self, from: host)
+            attachedHostView = nil
+        }
+    }
+
+    private func resolveMenuHostView() -> UIView? {
+        var cursor = superview
+        var fallbackScrollView: UIView?
+        while let view = cursor {
+            if let cell = view as? UITableViewCell {
+                return cell.contentView
+            }
+            if fallbackScrollView == nil, view is UIScrollView {
+                fallbackScrollView = view
+            }
+            cursor = view.superview
+        }
+        return fallbackScrollView ?? superview
+    }
+}
+
+@MainActor
+private final class TimelineMessageContextMenuHostCoordinator: NSObject, UIContextMenuInteractionDelegate {
+    private static let coordinators = NSMapTable<UIView, TimelineMessageContextMenuHostCoordinator>.weakToStrongObjects()
+
+    private weak var hostView: UIView?
+    private lazy var interaction = UIContextMenuInteraction(delegate: self)
+    private let targets = NSHashTable<TimelineMessageContextMenuBridgeView>.weakObjects()
+    private weak var activeAnchorView: UIView?
+
+    private init(hostView: UIView) {
+        self.hostView = hostView
+        super.init()
+        hostView.addInteraction(interaction)
+    }
+
+    static func register(_ target: TimelineMessageContextMenuBridgeView, on hostView: UIView) {
+        let coordinator: TimelineMessageContextMenuHostCoordinator
+        if let existing = coordinators.object(forKey: hostView) {
+            coordinator = existing
+        } else {
+            coordinator = TimelineMessageContextMenuHostCoordinator(hostView: hostView)
+            coordinators.setObject(coordinator, forKey: hostView)
+        }
+        coordinator.targets.add(target)
+    }
+
+    static func unregister(_ target: TimelineMessageContextMenuBridgeView, from hostView: UIView) {
+        guard let coordinator = coordinators.object(forKey: hostView) else {
+            return
+        }
+        coordinator.targets.remove(target)
+        if coordinator.targets.allObjects.isEmpty {
+            hostView.removeInteraction(coordinator.interaction)
+            coordinators.removeObject(forKey: hostView)
+        }
+    }
+
+    func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        configurationForMenuAtLocation location: CGPoint
+    ) -> UIContextMenuConfiguration? {
+        guard let hostView = interaction.view else {
+            return nil
+        }
+        for target in targets.allObjects {
+            guard target.window != nil,
+                  target.isHidden == false,
+                  target.alpha > 0.01,
+                  target.bounds.isEmpty == false
+            else {
+                continue
+            }
+            let localPoint = target.convert(location, from: hostView)
+            guard target.bounds.contains(localPoint) else {
+                continue
+            }
+            guard let menu = target.buildMenu() else {
+                continue
+            }
+            let clampedX = min(max(localPoint.x, 1), max(1, target.bounds.width - 1))
+            let clampedY = min(max(localPoint.y, 1), max(1, target.bounds.height - 1))
+            target.anchorView.center = CGPoint(x: clampedX, y: clampedY)
+            activeAnchorView = target.anchorView
+            return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in
+                menu
+            }
+        }
+        return nil
+    }
+
+    func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        previewForHighlightingMenuWithConfiguration configuration: UIContextMenuConfiguration
+    ) -> UITargetedPreview? {
+        makeInvisiblePreview()
+    }
+
+    func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        previewForDismissingMenuWithConfiguration configuration: UIContextMenuConfiguration
+    ) -> UITargetedPreview? {
+        makeInvisiblePreview()
+    }
+
+    func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        willEndFor configuration: UIContextMenuConfiguration,
+        animator: (any UIContextMenuInteractionAnimating)?
+    ) {
+        activeAnchorView = nil
+    }
+
+    private func makeInvisiblePreview() -> UITargetedPreview? {
+        guard let anchor = activeAnchorView, anchor.window != nil else {
+            return nil
+        }
+        let parameters = UIPreviewParameters()
+        parameters.backgroundColor = .clear
+        parameters.shadowPath = UIBezierPath()
+        parameters.visiblePath = UIBezierPath(rect: anchor.bounds)
+        return UITargetedPreview(view: anchor, parameters: parameters)
+    }
+}
+#else
+private struct TimelineMessageLongPressMenuModifier: ViewModifier {
+    let buildMenu: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+    }
+}
+#endif
 
 struct RoomTimelineView_Previews: PreviewProvider {
     static var previews: some View {

@@ -8,7 +8,7 @@ final class StableTimelineViewportTests: XCTestCase {
     func testUnchangedTimelineUpdatesDoNotWriteScrollOffset() async throws {
         let rows = TimelineFixtures.largeTimeline(count: 60).map { item in
             StableTimelineViewportRow(id: .event(item.id), content: .event(.init(
-                item: item, isGroupedWithPrevious: false, isTimestampRevealed: false,
+                item: item, isGroupedWithPrevious: false,
                 animateSend: false, replyPreview: nil, replyCount: 0,
                 availability: .init(canReply: false, canEdit: false, canRedact: false, canReact: false)
             )))
@@ -20,7 +20,6 @@ final class StableTimelineViewportTests: XCTestCase {
             onBottomPinnedChanged: { _, _, _, _ in },
             onUserInteractionChanged: { _, _, _ in },
             onPaginationThresholdReached: { _, _, _, _ in false },
-            onTimestampRevealRequested: { _, _, _ in },
             onCommandCompleted: { _, _, _, _, _ in }
         )
         let controller = StableTimelineViewController(coordinator: viewport.makeCoordinator())
@@ -68,7 +67,6 @@ final class StableTimelineViewportTests: XCTestCase {
             onBottomPinnedChanged: { _, _, _, _ in },
             onUserInteractionChanged: { _, _, _ in },
             onPaginationThresholdReached: { _, _, _, _ in false },
-            onTimestampRevealRequested: { _, _, _ in },
             onCommandCompleted: { _, _, _, _, _ in }
         )
         let controller = StableTimelineViewController(coordinator: viewport.makeCoordinator())
@@ -97,218 +95,37 @@ final class StableTimelineViewportTests: XCTestCase {
                 replyToEventID: nil, isEdited: false, reactions: [:]
             )
             return StableTimelineViewportRow(id: id, content: .event(.init(
-                item: blank, isGroupedWithPrevious: false, isTimestampRevealed: false,
+                item: blank, isGroupedWithPrevious: false,
                 animateSend: false, replyPreview: nil, replyCount: 0,
                 availability: .init(canReply: false, canEdit: false, canRedact: false, canReact: false)
             )))
         }
     }
 
-    func testTimestampRevealGestureWaitsUntilDirectionIsKnown() {
-        XCTAssertEqual(
-            TimelineTimestampRevealGesturePolicy.intent(translation: CGPoint(x: -8, y: 7)),
-            .pending
+    @MainActor
+    func testTableViewInstallsNoCustomHorizontalSwipeGestureRecognizers() async throws {
+        let rows = TimelineFixtures.largeTimeline(count: 3).map { item in
+            StableTimelineViewportRow(id: .event(item.id), content: .event(.init(
+                item: item, isGroupedWithPrevious: false,
+                animateSend: false, replyPreview: nil, replyCount: 0,
+                availability: .init(canReply: true, canEdit: false, canRedact: false, canReact: false)
+            )))
+        }
+        let viewport = StableTimelineViewport(
+            routeID: "no-swipe", sessionGeneration: 1, rows: rows, command: nil,
+            isLive: true, isPaginating: false, backgroundColor: .black,
+            rowContent: { row in AnyView(Text(row.eventID ?? "").frame(height: 70)) },
+            onBottomPinnedChanged: { _, _, _, _ in },
+            onUserInteractionChanged: { _, _, _ in },
+            onPaginationThresholdReached: { _, _, _, _ in false },
+            onCommandCompleted: { _, _, _, _, _ in }
         )
-        XCTAssertEqual(
-            TimelineTimestampRevealGesturePolicy.intent(translation: CGPoint(x: -11, y: 2)),
-            .pending
-        )
-    }
-
-    func testTimestampRevealGestureAcceptsOnlyDominantLeftwardIntent() {
-        XCTAssertEqual(
-            TimelineTimestampRevealGesturePolicy.intent(translation: CGPoint(x: -20, y: 5)),
-            .reveal
-        )
-        XCTAssertEqual(
-            TimelineTimestampRevealGesturePolicy.intent(translation: CGPoint(x: -15, y: 14)),
-            .reject
-        )
-        // Rightward is swipe to reply, not a reject.
-        XCTAssertEqual(
-            TimelineTimestampRevealGesturePolicy.intent(translation: CGPoint(x: 20, y: 2)),
-            .reply
-        )
-        XCTAssertEqual(
-            TimelineTimestampRevealGesturePolicy.intent(translation: CGPoint(x: 15, y: 14)),
-            .reject
-        )
-    }
-
-    func testSwipeToReplyArmsAtFortyPointsAndKeepsItsLockedDirection() {
-        XCTAssertEqual(
-            TimelineTimestampRevealGesturePolicy.intent(
-                translation: CGPoint(x: 30, y: 90),
-                hasLockedHorizontalIntent: true,
-                lockedIntent: .reply
-            ),
-            .reply
-        )
-        XCTAssertFalse(TimelineTimestampRevealGesturePolicy.isReplyArmed(translationX: 39))
-        XCTAssertTrue(TimelineTimestampRevealGesturePolicy.isReplyArmed(translationX: 40))
-        XCTAssertEqual(TimelineTimestampRevealGesturePolicy.replyProgress(for: 20), 0.5)
-        XCTAssertEqual(TimelineTimestampRevealGesturePolicy.replyProgress(for: 80), 1)
-        XCTAssertEqual(TimelineTimestampRevealGesturePolicy.replyTranslation(for: 24, reduceMotion: false), 24)
-        XCTAssertLessThanOrEqual(
-            TimelineTimestampRevealGesturePolicy.replyTranslation(for: 400, reduceMotion: false),
-            TimelineTimestampRevealGesturePolicy.replyMaxTranslation
-        )
-        XCTAssertEqual(TimelineTimestampRevealGesturePolicy.replyTranslation(for: 48, reduceMotion: true), 0)
-        // The leading edge stays the navigation swipe back.
-        XCTAssertFalse(TimelineTimestampRevealGesturePolicy.allowsReply(originX: 12))
-        XCTAssertTrue(TimelineTimestampRevealGesturePolicy.allowsReply(originX: 60))
-    }
-
-    func testTimestampRevealGestureRejectsVerticalScrollingAtActivationThreshold() {
-        XCTAssertEqual(
-            TimelineTimestampRevealGesturePolicy.intent(translation: CGPoint(x: -2, y: -12)),
-            .reject
-        )
-        XCTAssertEqual(
-            TimelineTimestampRevealGesturePolicy.intent(translation: CGPoint(x: 4, y: 24)),
-            .reject
-        )
-    }
-
-    func testTimestampRevealGestureKeepsHorizontalIntentLatchedAfterRecognition() {
-        XCTAssertEqual(
-            TimelineTimestampRevealGesturePolicy.intent(
-                translation: CGPoint(x: -20, y: 80),
-                hasLockedHorizontalIntent: true
-            ),
-            .reveal
-        )
-    }
-
-    func testTimestampRevealGestureRequiresExclusiveTrackedTouchOwnership() {
-        XCTAssertTrue(
-            TimelineTimestampRevealGesturePolicy.ownsSingleTouch(
-                activeTouchCount: 1,
-                isTrackedTouch: true
-            )
-        )
-        XCTAssertFalse(
-            TimelineTimestampRevealGesturePolicy.ownsSingleTouch(
-                activeTouchCount: 2,
-                isTrackedTouch: true
-            )
-        )
-        XCTAssertFalse(
-            TimelineTimestampRevealGesturePolicy.ownsSingleTouch(
-                activeTouchCount: 1,
-                isTrackedTouch: false
-            )
-        )
-    }
-
-    func testTimestampRevealGestureUsesValidCancellationTransition() {
-        XCTAssertEqual(
-            TimelineTimestampRevealGesturePolicy.cancellationState(from: .possible),
-            .failed
-        )
-        XCTAssertEqual(
-            TimelineTimestampRevealGesturePolicy.cancellationState(from: .began),
-            .cancelled
-        )
-        XCTAssertEqual(
-            TimelineTimestampRevealGesturePolicy.cancellationState(from: .changed),
-            .cancelled
-        )
-        XCTAssertNil(TimelineTimestampRevealGesturePolicy.cancellationState(from: .ended))
-    }
-
-    func testTimestampRevealSessionRequiresTheCurrentlyAppliedSnapshot() {
-        XCTAssertTrue(
-            TimelineTimestampRevealGesturePolicy.sessionMatchesAppliedSnapshot(
-                sessionRevision: 7,
-                appliedRevision: 7
-            )
-        )
-        XCTAssertFalse(
-            TimelineTimestampRevealGesturePolicy.sessionMatchesAppliedSnapshot(
-                sessionRevision: 7,
-                appliedRevision: 8
-            )
-        )
-        XCTAssertFalse(
-            TimelineTimestampRevealGesturePolicy.sessionMatchesAppliedSnapshot(
-                sessionRevision: 7,
-                appliedRevision: nil
-            )
-        )
-    }
-
-    func testTimestampRevealAutoReturnsAfterTwoAndAHalfSeconds() {
-        XCTAssertEqual(
-            RoomTimelineTimestampRevealPolicy.displayDurationNanoseconds,
-            2_500_000_000
-        )
-    }
-
-    func testTimestampRevealOffsetAppliesOnlyToGroupedRevealedRows() {
-        XCTAssertEqual(
-            RoomTimelineTimestampRevealPolicy.horizontalOffset(
-                isGroupedWithPrevious: true,
-                isRevealed: true,
-                width: 64
-            ),
-            -64
-        )
-        XCTAssertEqual(
-            RoomTimelineTimestampRevealPolicy.horizontalOffset(
-                isGroupedWithPrevious: true,
-                isRevealed: false,
-                width: 64
-            ),
-            0
-        )
-        XCTAssertEqual(
-            RoomTimelineTimestampRevealPolicy.horizontalOffset(
-                isGroupedWithPrevious: false,
-                isRevealed: true,
-                width: 64
-            ),
-            0
-        )
-    }
-
-    func testTimestampRevealDismissTaskMustOwnLatestRestartedGeneration() {
-        XCTAssertTrue(
-            RoomTimelineTimestampRevealPolicy.taskMayDismiss(
-                taskGeneration: 8,
-                currentGeneration: 8,
-                taskEventID: "$second",
-                revealedEventID: "$second",
-                isCancelled: false
-            )
-        )
-        XCTAssertFalse(
-            RoomTimelineTimestampRevealPolicy.taskMayDismiss(
-                taskGeneration: 7,
-                currentGeneration: 8,
-                taskEventID: "$second",
-                revealedEventID: "$second",
-                isCancelled: false
-            )
-        )
-        XCTAssertFalse(
-            RoomTimelineTimestampRevealPolicy.taskMayDismiss(
-                taskGeneration: 8,
-                currentGeneration: 8,
-                taskEventID: "$first",
-                revealedEventID: "$second",
-                isCancelled: false
-            )
-        )
-        XCTAssertFalse(
-            RoomTimelineTimestampRevealPolicy.taskMayDismiss(
-                taskGeneration: 8,
-                currentGeneration: 8,
-                taskEventID: "$second",
-                revealedEventID: "$second",
-                isCancelled: true
-            )
-        )
+        let controller = StableTimelineViewController(coordinator: viewport.makeCoordinator())
+        let table = try XCTUnwrap(controller.view.subviews.first { $0 is UITableView } as? UITableView)
+        let customRecognizers = (table.gestureRecognizers ?? []).filter { recognizer in
+            String(describing: type(of: recognizer)).contains("Timeline")
+        }
+        XCTAssertTrue(customRecognizers.isEmpty, "Timeline must not install custom horizontal swipe recognizers")
     }
 
     func testOwnAvatarHydrationInstallsOnlyForTheActiveUserAndTimelineTask() {
@@ -1021,7 +838,7 @@ final class StableTimelineViewportTests: XCTestCase {
     func testShortUnreadPlacementCompletesAndReportsPinned() async throws {
         let rows = TimelineFixtures.largeTimeline(count: 4).map { item in
             StableTimelineViewportRow(id: .event(item.id), content: .event(.init(
-                item: item, isGroupedWithPrevious: false, isTimestampRevealed: false,
+                item: item, isGroupedWithPrevious: false,
                 animateSend: false, replyPreview: nil, replyCount: 0,
                 availability: .init(canReply: false, canEdit: false, canRedact: false, canReact: false)
             )))
@@ -1043,7 +860,6 @@ final class StableTimelineViewportTests: XCTestCase {
                 fillRequests.append(fillsShortContent)
                 return true
             },
-            onTimestampRevealRequested: { _, _, _ in },
             onCommandCompleted: { _, _, _, success, _ in completions.append(success) }
         )
         let controller = StableTimelineViewController(coordinator: viewport.makeCoordinator())

@@ -138,6 +138,7 @@ enum AppDeepLink: Equatable {
 
 enum SheetDestination: String, Identifiable {
     case accountSwitcher
+    case generalVoice
 
     var id: String { rawValue }
 }

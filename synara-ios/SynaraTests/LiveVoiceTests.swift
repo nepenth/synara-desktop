@@ -447,4 +447,49 @@ final class LiveVoiceTests: XCTestCase {
             )
         )
     }
+
+    func testGeneralVoiceModeOmitsToolsAndHonorsOpenMicVad() {
+        let openaiOpenMic = SynaraCore.liveVoiceEncodeOpenaiSessionUpdate(
+            dialect: .ga,
+            mode: .general,
+            voice: "alloy",
+            pttMode: false,
+            inputSampleRate: 24_000,
+            outputSampleRate: 24_000
+        )
+        XCTAssertTrue(openaiOpenMic.contains(#""tool_choice":"none""#))
+        XCTAssertTrue(openaiOpenMic.contains(#""tools":[]"#))
+        XCTAssertTrue(openaiOpenMic.contains(#""type":"server_vad""#))
+        XCTAssertFalse(openaiOpenMic.contains("Matrix chat room"))
+
+        let geminiOpenMic = SynaraCore.liveVoiceEncodeGeminiSetup(
+            mode: .general,
+            model: "gemini-2.5-flash-native-audio-preview",
+            voice: "Puck",
+            pttMode: false
+        )
+        XCTAssertFalse(geminiOpenMic.contains("functionDeclarations"))
+        XCTAssertTrue(geminiOpenMic.contains(#""disabled":false"#))
+
+        let geminiPtt = SynaraCore.liveVoiceEncodeGeminiSetup(
+            mode: .general,
+            model: "gemini-2.5-flash-native-audio-preview",
+            voice: "",
+            pttMode: true
+        )
+        XCTAssertFalse(geminiPtt.contains("functionDeclarations"))
+        XCTAssertTrue(geminiPtt.contains(#""disabled":true"#))
+    }
+
+    @MainActor
+    func testConnectGeneralDoesNotRequireMatrixRoom() async {
+        let service = LiveVoiceService(tokenStore: InMemoryLiveVoiceTokenStore())
+        let store = InMemorySettingsStore()
+
+        await service.connectGeneral(settings: store)
+
+        XCTAssertNil(service.activeRoomID)
+        XCTAssertFalse(service.isStandaloneSession)
+        XCTAssertEqual(service.errorMessage, String(localized: "Enter a Live Voice WebSocket URL."))
+    }
 }

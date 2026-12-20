@@ -205,4 +205,70 @@ final class VoiceMessageTests: XCTestCase {
             )
         )
     }
+
+    func testAudioSessionLifecycleResetsCategoryBeforeDeactivatingAndRetriesOnBusy() {
+        final class FakeAudioSessionController: SynaraAudioSessionControlling, @unchecked Sendable {
+            enum FakeError: Error { case busy }
+            private let lock = NSLock()
+            var events: [String] = []
+            var remainingBusyFailures = 1
+            var onDeactivateSuccess: (() -> Void)?
+
+            func setCategoryAmbient() throws {
+                lock.lock()
+                events.append("ambient")
+                lock.unlock()
+            }
+
+            func deactivateNotifyingOthers() throws {
+                lock.lock()
+                events.append("deactivate")
+                if remainingBusyFailures > 0 {
+                    remainingBusyFailures -= 1
+                    lock.unlock()
+                    throw FakeError.busy
+                }
+                let callback = onDeactivateSuccess
+                lock.unlock()
+                callback?()
+            }
+        }
+
+        let controller = FakeAudioSessionController()
+        let lifecycle = SynaraAudioSessionLifecycle(
+            controller: controller,
+            retryDelays: [0.01, 0.02]
+        )
+        let deactivated = expectation(description: "Deactivated after transient busy failure")
+        controller.onDeactivateSuccess = { deactivated.fulfill() }
+
+        let gen = lifecycle.beginExclusiveUse()
+        lifecycle.releaseVoiceInputSession(expectedGeneration: gen)
+
+        wait(for: [deactivated], timeout: 1.0)
+        XCTAssertEqual(controller.events, ["ambient", "deactivate", "ambient", "deactivate"])
+    }
+
+    func testAudioSessionLifecycleIgnoresStaleReleaseAfterNewSessionBegins() {
+        final class RecordingAudioSessionController: SynaraAudioSessionControlling, @unchecked Sendable {
+            var events: [String] = []
+            func setCategoryAmbient() throws { events.append("ambient") }
+            func deactivateNotifyingOthers() throws { events.append("deactivate") }
+        }
+
+        let controller = RecordingAudioSessionController()
+        let lifecycle = SynaraAudioSessionLifecycle(controller: controller, retryDelays: [0.01])
+
+        let firstGen = lifecycle.beginExclusiveUse()
+        let secondGen = lifecycle.beginExclusiveUse()
+        XCTAssertNotEqual(firstGen, secondGen)
+
+        // Stale release from first session must not touch AVAudioSession.
+        lifecycle.releaseVoiceInputSession(expectedGeneration: firstGen)
+        XCTAssertTrue(controller.events.isEmpty)
+
+        // Matching release tears down cleanly.
+        lifecycle.releaseVoiceInputSession(expectedGeneration: secondGen)
+        XCTAssertEqual(controller.events, ["ambient", "deactivate"])
+    }
 }

@@ -708,10 +708,12 @@ private final class LiveVoiceAudioPipeline {
     var onAudioFailed: ((String) -> Void)?
     var onCommitSent: (() -> Void)?
 
-    private let engine = AVAudioEngine()
-    private let playerNode = AVAudioPlayerNode()
+    private var engine: AVAudioEngine?
+    private var playerNode: AVAudioPlayerNode?
     private var voiceProtocol: LiveVoiceProtocol = .openaiRealtime
     private var geminiVadDisabled = true
+    private var usesMicrophoneSession = true
+    private var audioSessionGeneration: UInt64?
     private var targetInputRate: Double = 24_000
     private var targetOutputRate: Double = 24_000
     private var downlinkFormat: AVAudioFormat?
@@ -775,7 +777,7 @@ private final class LiveVoiceAudioPipeline {
                 let wasPlaying = self.downlinkPlaying || ProcessInfo.processInfo.systemUptime < self.playbackMuteUntil
                 if wasPlaying {
                     self.playbackGeneration &+= 1
-                    self.playerNode.stop()
+                    self.playerNode?.stop()
                     self.pendingDownlink.removeAll(keepingCapacity: true)
                     self.scheduledDownlinkSamples = 0
                     self.downlinkPrimed = false
@@ -784,8 +786,8 @@ private final class LiveVoiceAudioPipeline {
                     self.playbackMuteUntil = 0
                     self.rememberQueueCount()
                     self.onDownlinkPlaying?(false)
-                    if self.engine.isRunning {
-                        self.playerNode.play()
+                    if self.engine?.isRunning == true {
+                        self.playerNode?.play()
                     }
                     if self.voiceProtocol == .openaiRealtime {
                         self.socket.sendText(SynaraCore.liveVoiceEncodeOpenaiResponseCancel())
@@ -821,7 +823,7 @@ private final class LiveVoiceAudioPipeline {
             if interrupted {
                 self.removeTap()
             } else if self.uplinkEnabled {
-                if self.engine.isRunning == false {
+                if self.engine?.isRunning != true {
                     try? self.startGraph(installMic: self.captureMicRequested)
                 } else if self.captureMicRequested {
                     self.installTap()
@@ -835,12 +837,14 @@ private final class LiveVoiceAudioPipeline {
         geminiVadDisabled: Bool,
         inputSampleRate: UInt32,
         outputSampleRate: UInt32,
+        usesMicrophone: Bool,
         captureMic: Bool,
         pushToTalk: Bool
     ) {
         audioQueue.async {
             self.voiceProtocol = voiceProtocol
             self.geminiVadDisabled = geminiVadDisabled
+            self.usesMicrophoneSession = usesMicrophone
             self.targetInputRate = Double(inputSampleRate)
             self.targetOutputRate = Double(outputSampleRate)
             self.downlinkFormat = AVAudioFormat(
@@ -883,7 +887,7 @@ private final class LiveVoiceAudioPipeline {
                 }
                 self.ignoreConfigUntil = ProcessInfo.processInfo.systemUptime + LiveVoiceClock.routeEchoIgnoreSeconds
                 self.captureMicRunning = false
-                self.stopGraph()
+                self.stopGraph(releaseEngine: false)
                 do {
                     try self.startGraph(installMic: self.captureMicRequested && self.interrupted == false)
                 } catch {
@@ -908,11 +912,12 @@ private final class LiveVoiceAudioPipeline {
                     channels: 1,
                     interleaved: false
                 )
-                if self.engine.isRunning, let fmt = self.downlinkFormat, self.playerAttached {
-                    self.playerNode.stop()
-                    self.engine.disconnectNodeOutput(self.playerNode)
-                    self.engine.connect(self.playerNode, to: self.engine.mainMixerNode, format: fmt)
-                    self.playerNode.play()
+                if let engine = self.engine, engine.isRunning, let fmt = self.downlinkFormat,
+                   let playerNode = self.playerNode, self.playerAttached {
+                    playerNode.stop()
+                    engine.disconnectNodeOutput(playerNode)
+                    engine.connect(playerNode, to: engine.mainMixerNode, format: fmt)
+                    playerNode.play()
                 }
             }
             self.pendingDownlink.append(contentsOf: samples)
@@ -926,7 +931,7 @@ private final class LiveVoiceAudioPipeline {
     func flushDownlink() {
         audioQueue.async {
             self.playbackGeneration &+= 1
-            self.playerNode.stop()
+            self.playerNode?.stop()
             self.pendingDownlink.removeAll(keepingCapacity: true)
             self.scheduledDownlinkSamples = 0
             self.downlinkPrimed = false
@@ -935,8 +940,8 @@ private final class LiveVoiceAudioPipeline {
             self.playbackMuteUntil = 0
             self.rememberQueueCount()
             self.onDownlinkPlaying?(false)
-            if self.engine.isRunning {
-                self.playerNode.play()
+            if self.engine?.isRunning == true {
+                self.playerNode?.play()
             }
         }
     }
@@ -963,30 +968,66 @@ private final class LiveVoiceAudioPipeline {
         #if os(iOS)
         let session = AVAudioSession.sharedInstance()
         if sessionConfigured == false {
-            try session.setCategory(
-                .playAndRecord,
-                mode: .voiceChat,
-                options: [.allowBluetooth, .allowBluetoothA2DP, .defaultToSpeaker]
-            )
-            try? session.setPreferredSampleRate(max(24_000, targetOutputRate))
-            try? session.setPreferredIOBufferDuration(LiveVoiceClock.preferredIOBufferSeconds)
-            try session.setActive(true)
-            sessionConfigured = true
+            let gen = SynaraAudioSessionLifecycle.shared.beginExclusiveUse()
+            audioSessionGeneration = gen
+            do {
+                if usesMicrophoneSession {
+                    try session.setCategory(
+                        .playAndRecord,
+                        mode: .voiceChat,
+                        options: [.allowBluetooth, .allowBluetoothA2DP, .defaultToSpeaker]
+                    )
+                } else {
+                    try session.setCategory(
+                        .playback,
+                        mode: .spokenAudio,
+                        options: []
+                    )
+                }
+                try? session.setPreferredSampleRate(max(24_000, targetOutputRate))
+                try? session.setPreferredIOBufferDuration(LiveVoiceClock.preferredIOBufferSeconds)
+                try session.setActive(true)
+                sessionConfigured = true
+            } catch {
+                if usesMicrophoneSession {
+                    SynaraAudioSessionLifecycle.shared.releaseVoiceInputSession(expectedGeneration: gen)
+                } else {
+                    SynaraAudioSessionLifecycle.shared.releasePlaybackSession(expectedGeneration: gen)
+                }
+                audioSessionGeneration = nil
+                throw error
+            }
         }
         onAudioRouteLabel?(Self.currentRouteLabel(session.currentRoute))
         #endif
 
+        let activeEngine: AVAudioEngine
+        if let existing = engine {
+            activeEngine = existing
+        } else {
+            activeEngine = AVAudioEngine()
+            engine = activeEngine
+        }
+        let activePlayer: AVAudioPlayerNode
+        if let existing = playerNode {
+            activePlayer = existing
+        } else {
+            activePlayer = AVAudioPlayerNode()
+            playerNode = activePlayer
+            playerAttached = false
+        }
+
         if playerAttached == false {
-            engine.attach(playerNode)
+            activeEngine.attach(activePlayer)
             playerAttached = true
         }
-        engine.connect(playerNode, to: engine.mainMixerNode, format: downlinkFormat)
-        hardwareAECActive = enableVoiceProcessing()
+        activeEngine.connect(activePlayer, to: activeEngine.mainMixerNode, format: downlinkFormat)
+        hardwareAECActive = usesMicrophoneSession ? enableVoiceProcessing(on: activeEngine) : false
         onHardwareAEC?(hardwareAECActive)
-        engine.prepare()
-        try engine.start()
-        playerNode.play()
-        observeRouteChangesIfNeeded()
+        activeEngine.prepare()
+        try activeEngine.start()
+        activePlayer.play()
+        observeRouteChangesIfNeeded(engine: activeEngine)
         if installMic {
             installTap()
         } else {
@@ -994,7 +1035,7 @@ private final class LiveVoiceAudioPipeline {
         }
     }
 
-    private func enableVoiceProcessing() -> Bool {
+    private func enableVoiceProcessing(on engine: AVAudioEngine) -> Bool {
         do {
             if engine.inputNode.isVoiceProcessingEnabled == false {
                 try engine.inputNode.setVoiceProcessingEnabled(true)
@@ -1010,9 +1051,13 @@ private final class LiveVoiceAudioPipeline {
 
     private func installTap() {
         removeTap()
+        guard let engine, engine.isRunning else {
+            captureMicRunning = false
+            return
+        }
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
-        guard format.sampleRate > 0, format.channelCount > 0, engine.isRunning else {
+        guard format.sampleRate > 0, format.channelCount > 0 else {
             captureMicRunning = false
             return
         }
@@ -1032,17 +1077,17 @@ private final class LiveVoiceAudioPipeline {
 
     private func removeTap() {
         if tapInstalled {
-            engine.inputNode.removeTap(onBus: 0)
+            engine?.inputNode.removeTap(onBus: 0)
             tapInstalled = false
         }
         captureMicRunning = false
     }
 
-    private func stopGraph() {
+    private func stopGraph(releaseEngine: Bool) {
         playbackGeneration &+= 1
         removeTap()
         if playerAttached {
-            playerNode.stop()
+            playerNode?.stop()
         }
         pendingDownlink.removeAll(keepingCapacity: true)
         scheduledDownlinkSamples = 0
@@ -1050,11 +1095,34 @@ private final class LiveVoiceAudioPipeline {
         downlinkUnprimedSince = nil
         downlinkPlaying = false
         rememberQueueCount()
-        if engine.isRunning {
-            engine.stop()
+        if let engine {
+            if engine.isRunning {
+                engine.stop()
+            }
+            if let playerNode, playerAttached {
+                engine.disconnectNodeOutput(playerNode)
+                if releaseEngine {
+                    engine.detach(playerNode)
+                }
+            }
+            if releaseEngine {
+                if engine.inputNode.isVoiceProcessingEnabled {
+                    try? engine.inputNode.setVoiceProcessingEnabled(false)
+                }
+                if engine.outputNode.isVoiceProcessingEnabled {
+                    try? engine.outputNode.setVoiceProcessingEnabled(false)
+                }
+                engine.reset()
+            }
         }
-        if playerAttached {
-            engine.disconnectNodeOutput(playerNode)
+        if releaseEngine {
+            if let configObserver {
+                NotificationCenter.default.removeObserver(configObserver)
+                self.configObserver = nil
+            }
+            playerAttached = false
+            playerNode = nil
+            engine = nil
         }
         converter = nil
         converterInputRate = 0
@@ -1065,21 +1133,27 @@ private final class LiveVoiceAudioPipeline {
         uplinkEnabled = false
         captureMicRequested = false
         captureMicRunning = false
-        stopGraph()
-        #if os(iOS)
-        if sessionConfigured {
-            try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
-            sessionConfigured = false
-        }
-        #endif
-        if let configObserver {
-            NotificationCenter.default.removeObserver(configObserver)
-            self.configObserver = nil
-        }
+        // Tear down and release AVAudioEngine (including VoiceProcessingIO)
+        // BEFORE resetting/deactivating AVAudioSession so iOS drops the
+        // Bluetooth HFP SCO ("vehicle call") link cleanly without isBusy errors.
+        stopGraph(releaseEngine: true)
         if let routeObserver {
             NotificationCenter.default.removeObserver(routeObserver)
             self.routeObserver = nil
         }
+        #if os(iOS)
+        if sessionConfigured {
+            let gen = audioSessionGeneration
+            let hadMic = usesMicrophoneSession
+            sessionConfigured = false
+            audioSessionGeneration = nil
+            if hadMic {
+                SynaraAudioSessionLifecycle.shared.releaseVoiceInputSession(expectedGeneration: gen)
+            } else {
+                SynaraAudioSessionLifecycle.shared.releasePlaybackSession(expectedGeneration: gen)
+            }
+        }
+        #endif
         framer.reset()
         captureRing.reset()
         hardwareAECActive = false
@@ -1089,7 +1163,7 @@ private final class LiveVoiceAudioPipeline {
         onAudioRouteLabel?(nil)
     }
 
-    private func observeRouteChangesIfNeeded() {
+    private func observeRouteChangesIfNeeded(engine: AVAudioEngine) {
         if configObserver == nil {
             configObserver = NotificationCenter.default.addObserver(
                 forName: .AVAudioEngineConfigurationChange,
@@ -1269,11 +1343,11 @@ private final class LiveVoiceAudioPipeline {
         guard total > maxSamples else { return }
         if pendingDownlink.count > maxSamples {
             playbackGeneration &+= 1
-            playerNode.stop()
+            playerNode?.stop()
             scheduledDownlinkSamples = 0
             pendingDownlink.removeFirst(pendingDownlink.count - maxSamples)
-            if engine.isRunning {
-                playerNode.play()
+            if engine?.isRunning == true {
+                playerNode?.play()
             }
             return
         }
@@ -1284,7 +1358,7 @@ private final class LiveVoiceAudioPipeline {
     }
 
     private func pumpDownlink() {
-        guard engine.isRunning, let downlinkFormat else { return }
+        guard let engine, engine.isRunning, let playerNode, let downlinkFormat else { return }
         let generation = playbackGeneration
         if downlinkPrimed == false && scheduledDownlinkSamples == 0 {
             guard pendingDownlink.isEmpty == false else {
@@ -1430,6 +1504,12 @@ final class LiveVoiceService: ObservableObject {
     @Published private(set) var activeRoomID: String?
     @Published private(set) var activeMode: LiveVoiceMode?
     @Published private(set) var liveCaption = ""
+
+    /// True while a standalone general voice conversation (outside any Matrix
+    /// room) is connecting, connected, or paused.
+    var isStandaloneSession: Bool {
+        activeMode == .general && activeRoomID == nil && state != .disconnected
+    }
     @Published private(set) var lastDelegateNotice: String?
     @Published private(set) var errorMessage: String?
     @Published private(set) var discoveredCapabilities: LiveVoiceCapabilities?
@@ -1924,6 +2004,25 @@ final class LiveVoiceService: ObservableObject {
         }
     }
 
+    /// Starts a general standalone voice conversation directly with the
+    /// configured voice endpoint, completely outside any Matrix room or server.
+    func connectGeneral(settings: SettingsStoring) async {
+        await performSerialized {
+            do {
+                try await self.connectUnlocked(
+                    roomID: nil,
+                    mode: .general,
+                    captureMic: true,
+                    summaryPrompt: nil,
+                    settings: settings,
+                    onDelegateTask: nil
+                )
+            } catch {
+                // Error already published into `errorMessage` and `state`.
+            }
+        }
+    }
+
     func summarizeMessage(
         _ text: String,
         senderName: String? = nil,
@@ -1931,7 +2030,7 @@ final class LiveVoiceService: ObservableObject {
         settings: SettingsStoring
     ) async {
         await performSerialized {
-            if self.activeMode == .delegation && self.isSessionActive {
+            if (self.activeMode == .delegation || self.activeMode == .general) && self.isSessionActive {
                 self.errorMessage = String(localized: "End the active Live Voice call before playing a Voice Summary.")
                 return
             }
@@ -2027,16 +2126,22 @@ final class LiveVoiceService: ObservableObject {
     // MARK: - Internal Connect / Teardown
 
     private func connectUnlocked(
-        roomID: String,
+        roomID: String?,
         mode: LiveVoiceMode,
         captureMic: Bool,
         summaryPrompt: String?,
         settings: SettingsStoring,
         onDelegateTask: (@MainActor (LiveVoiceDelegateCall) async -> LiveVoiceDelegateResult)?
     ) async throws {
-        let trimmedRoom = roomID.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmedRoom.isEmpty == false else {
-            throw LiveVoiceServiceError.message(String(localized: "Choose a room before starting Live Voice."))
+        let resolvedRoomID: String?
+        if mode == .general {
+            resolvedRoomID = nil
+        } else {
+            let trimmedRoom = roomID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard trimmedRoom.isEmpty == false else {
+                throw LiveVoiceServiceError.message(String(localized: "Choose a room before starting Live Voice."))
+            }
+            resolvedRoomID = trimmedRoom
         }
         let hadSession = isSessionActive || state == .paused
         isSessionActive = true
@@ -2076,10 +2181,10 @@ final class LiveVoiceService: ObservableObject {
         intentionalClose = false
         pendingSummaryPrompt = summaryPrompt
         autoCloseAfterReply = summaryPrompt != nil
-        activeRoomID = trimmedRoom
+        activeRoomID = resolvedRoomID
         activeMode = mode
         state = .connecting
-        RoomVoiceCoordinator.shared.stopPlayback()
+        RoomVoiceCoordinator.shared.stopPlayback(deactivateSession: false)
 
         do {
             let rawURL = LiveVoiceSettings.endpointURLString(in: settings)
@@ -2175,6 +2280,7 @@ final class LiveVoiceService: ObservableObject {
                 geminiVadDisabled: activeGeminiVadDisabled,
                 inputSampleRate: activeInputRate,
                 outputSampleRate: activeOutputRate,
+                usesMicrophone: captureMic,
                 captureMic: false,
                 pushToTalk: ptt
             )
@@ -2543,7 +2649,10 @@ final class LiveVoiceService: ObservableObject {
 
     private func handleDelegateCall(name: String, callId: String, argumentsJson: String) {
         guard activeMode == .delegation, let roomID = activeRoomID else {
-            sendToolResult(callId: callId, name: name, status: "rejected", message: "Tools are disabled in Voice Summary mode.")
+            let message = activeMode == .general
+                ? "Tools are disabled in General Voice mode."
+                : "Tools are disabled in Voice Summary mode."
+            sendToolResult(callId: callId, name: name, status: "rejected", message: message)
             return
         }
         let decision = SynaraCore.liveVoiceEvaluateDelegateCall(

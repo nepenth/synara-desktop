@@ -74,6 +74,8 @@ struct SheetPlaceholderView: View {
         switch destination {
         case .accountSwitcher:
             AccountMenuSheet()
+        case .generalVoice:
+            GeneralLiveVoiceSheet()
         }
     }
 }

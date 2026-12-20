@@ -49,6 +49,7 @@ struct RoomListView: View {
     @FocusState private var isSearchFocused: Bool
     /// "What's New" after an update, once, at the top of the list.
     @ObservedObject private var whatsNew = WhatsNewPresentation.shared
+    @ObservedObject private var liveVoice = LiveVoiceService.shared
     /// Incremented on `.synaraSettingsDidChange` so toggling Recent & Pinned
     /// or changing the day window immediately refreshes the room list.
     @State private var settingsRevision = 0
@@ -85,23 +86,45 @@ struct RoomListView: View {
                     .accessibilityIdentifier("RoomListLoading")
                 }
             case .empty:
-                HeldConnectionEmptyState(
-                    title: String(localized: "No rooms yet"),
-                    systemImage: "bubble.left.and.bubble.right",
-                    store: environment.connectionStatus,
-                    connectedMessage: String(localized: "Join a room or start a direct message."),
-                    action: HeldConnectionEmptyState.Action(
-                        title: String(localized: "Create or join a room"),
-                        identifier: "RoomListEmptyStateButton"
-                    ) {
-                        isRoomManagementSheetPresented = true
+                VStack(spacing: SynaraSpacing.medium) {
+                    HeldConnectionEmptyState(
+                        title: String(localized: "No rooms yet"),
+                        systemImage: "bubble.left.and.bubble.right",
+                        store: environment.connectionStatus,
+                        connectedMessage: String(localized: "Join a room or start a direct message."),
+                        action: HeldConnectionEmptyState.Action(
+                            title: String(localized: "Create or join a room"),
+                            identifier: "RoomListEmptyStateButton"
+                        ) {
+                            isRoomManagementSheetPresented = true
+                        }
+                    )
+                    if isLiveVoiceConfigured {
+                        Button {
+                            SynaraHaptics.trigger(.lightImpact)
+                            environment.router.present(.generalVoice)
+                        } label: {
+                            Label("Start Voice Conversation", systemImage: "waveform")
+                        }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("RoomListEmptyGeneralVoiceButton")
                     }
-                )
+                }
                 .synaraConnectionChrome()
             case .failed(let message):
                 VStack(spacing: SynaraSpacing.medium) {
                     SynaraErrorState(title: String(localized: "Could Not Load Rooms"), message: message) {
                         loadRooms(startUpdatesAfterLoad: true)
+                    }
+                    if isLiveVoiceConfigured {
+                        Button {
+                            SynaraHaptics.trigger(.lightImpact)
+                            environment.router.present(.generalVoice)
+                        } label: {
+                            Label("Start Voice Conversation", systemImage: "waveform")
+                        }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("RoomListFailedGeneralVoiceButton")
                     }
                     // Retry above is the primary action: a load error is often
                     // transient. Signing out wipes, so it asks first.
@@ -406,7 +429,12 @@ struct RoomListView: View {
         }
     }
 
-    /// One 44 pt header row (account mark, title menu, search, new room), the
+    private var isLiveVoiceConfigured: Bool {
+        _ = settingsRevision
+        return LiveVoiceSettings.isConfigured(in: environment.settings) || liveVoice.isStandaloneSession
+    }
+
+    /// One 44 pt header row (account mark, title menu, voice, search, new room), the
     /// search field while open, and one filter chip row.
     @ViewBuilder
     private func roomListChrome(
@@ -423,6 +451,11 @@ struct RoomListView: View {
                 selectedSpaceID: $selectedSpaceID,
                 sortOrder: $sortOrder,
                 onAccount: { environment.router.present(.accountSwitcher) },
+                onGeneralVoice: isLiveVoiceConfigured ? {
+                    SynaraHaptics.trigger(.lightImpact)
+                    environment.router.present(.generalVoice)
+                } : nil,
+                isGeneralVoiceActive: liveVoice.isStandaloneSession,
                 onSearch: { presentSearch() },
                 onNewRoom: { isRoomManagementSheetPresented = true },
                 onNewFolder: foldersReadOnly ? nil : { folderPrompt = .create(roomID: nil) }
@@ -1307,6 +1340,8 @@ private struct RoomListHeader: View {
     @Binding var selectedSpaceID: String?
     @Binding var sortOrder: RoomListSortOrder
     let onAccount: () -> Void
+    var onGeneralVoice: (() -> Void)? = nil
+    var isGeneralVoiceActive: Bool = false
     let onSearch: () -> Void
     let onNewRoom: () -> Void
     /// New folder (nil while folders are read-only).
@@ -1327,6 +1362,35 @@ private struct RoomListHeader: View {
             titleMenu
 
             Spacer(minLength: SynaraSpacing.small)
+
+            if let onGeneralVoice {
+                Button(action: onGeneralVoice) {
+                    ZStack(alignment: .topTrailing) {
+                        Image(systemName: "waveform")
+                            .font(.body.weight(.semibold))
+                            .frame(width: SynaraHitTarget.minimum, height: SynaraHitTarget.minimum)
+                            .foregroundStyle(
+                                isGeneralVoiceActive
+                                    ? Color(red: 0.13, green: 0.83, blue: 0.93)
+                                    : SynaraColor.accent
+                            )
+                        if isGeneralVoiceActive {
+                            Circle()
+                                .fill(Color(red: 0.13, green: 0.83, blue: 0.93))
+                                .frame(width: 7, height: 7)
+                                .offset(x: -9, y: 10)
+                        }
+                    }
+                }
+                .buttonStyle(SynaraTactileButtonStyle())
+                .contentShape(Rectangle())
+                .accessibilityLabel(
+                    isGeneralVoiceActive
+                        ? String(localized: "Open active Voice Conversation")
+                        : String(localized: "Start Voice Conversation")
+                )
+                .accessibilityIdentifier("RoomHeaderGeneralVoiceButton")
+            }
 
             Button(action: onSearch) {
                 Image(systemName: "magnifyingglass")

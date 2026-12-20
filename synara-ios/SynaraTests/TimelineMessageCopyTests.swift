@@ -256,7 +256,10 @@ final class TimelineMessageCopyTests: XCTestCase {
     func testTimelineRowContextMenuIncludesCopyAndKeepsExistingActions() throws {
         let source = try Self.contents(of: "synara-ios/Synara/Features/RoomTimelineView.swift")
 
-        XCTAssertTrue(source.contains(".contextMenu {"), "Timeline rows must expose a long-press menu")
+        XCTAssertTrue(
+            source.contains("TimelineMessageLongPressMenuModifier"),
+            "Timeline rows must expose a long-press menu"
+        )
         XCTAssertTrue(
             source.contains("TimelineMessageCopy.payload(for: item)"),
             "Copy must use the sanitized rich/plain clipboard helper"
@@ -308,8 +311,9 @@ final class TimelineMessageCopyTests: XCTestCase {
         XCTAssertTrue(source.contains(".disabled(projection.containsSpoilers && revealsSpoilers == false)"))
         XCTAssertTrue(source.contains("ForEach(Array(projection.codeBlocks.enumerated())"))
         XCTAssertTrue(source.contains("MatrixCodeBlockView(block: block)"))
-        XCTAssertTrue(source.contains(".contextMenu {"))
-        XCTAssertTrue(source.contains("} preview: {"))
+        XCTAssertTrue(source.contains("TimelineMessageLongPressMenuModifier"))
+        XCTAssertTrue(source.contains("previewProvider: nil"))
+        XCTAssertFalse(source.contains("} preview: {"), "Timeline long-press menu must not render a selected-message preview card")
         XCTAssertTrue(source.contains("bubbleWrappedBodyContent"))
         XCTAssertTrue(source.contains("accessibilityIdentifier(\"CodeBlockCopyButton\")"))
     }
@@ -337,7 +341,10 @@ final class TimelineMessageCopyTests: XCTestCase {
         // Copy transfers the complete rich/plain payload. Select Text opens a
         // dedicated sheet where a non-editable UITextView owns the substring
         // gesture without competing with the row's long-press menu.
-        XCTAssertTrue(bubble.contains(".textSelection(.enabled)"))
+        XCTAssertFalse(
+            bubble.contains(".textSelection(.enabled)"),
+            "Message bubbles must not attach competing SwiftUI text-selection long-press menus"
+        )
         XCTAssertTrue(timeline.contains("SelectableMessageTextView("))
         XCTAssertTrue(timeline.contains("TimelineMessageCopy.copyToPasteboard(copyPayload)"))
     }

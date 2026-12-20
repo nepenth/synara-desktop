@@ -209,6 +209,148 @@ enum VoiceAudioContainerSupport {
     }
 }
 
+/// Abstraction over `AVAudioSession` teardown so voice memo recording,
+/// Live Voice, and audio playback can cleanly release Bluetooth HFP SCO
+/// ("vehicle call") links and be unit-tested deterministically.
+protocol SynaraAudioSessionControlling: AnyObject, Sendable {
+    func setCategoryAmbient() throws
+    func deactivateNotifyingOthers() throws
+}
+
+final class SystemSynaraAudioSessionController: SynaraAudioSessionControlling, @unchecked Sendable {
+    func setCategoryAmbient() throws {
+        #if os(iOS)
+        try AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [])
+        #endif
+    }
+
+    func deactivateNotifyingOthers() throws {
+        #if os(iOS)
+        try AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+        #endif
+    }
+}
+
+/// Coordinates exclusive `AVAudioSession` activation/deactivation across
+/// voice memo recording, Live Voice calls, and voice message playback.
+///
+/// On iOS with Bluetooth HFP vehicle head units, merely stopping `AVAudioRecorder`
+/// or `AVAudioEngine` while leaving `.playAndRecord` + `.allowBluetooth` active
+/// (or failing `setActive(false)` once with `isBusy`) leaves the car dashboard
+/// stuck in an active "call" state. Releasing resets the category to `.ambient`
+/// (dropping HFP SCO) and deactivates with `.notifyOthersOnDeactivation`,
+/// retrying briefly if CoreAudio is still finishing teardown.
+final class SynaraAudioSessionLifecycle: @unchecked Sendable {
+    static let shared = SynaraAudioSessionLifecycle()
+
+    private let lock = NSLock()
+    private let controller: SynaraAudioSessionControlling
+    private let retryQueue: DispatchQueue
+    private let retryDelays: [TimeInterval]
+    private var generation: UInt64 = 0
+
+    init(
+        controller: SynaraAudioSessionControlling = SystemSynaraAudioSessionController(),
+        retryQueue: DispatchQueue = DispatchQueue(label: "com.whylandcreative.synara.audio-session-lifecycle"),
+        retryDelays: [TimeInterval] = [0.12, 0.25, 0.5]
+    ) {
+        self.controller = controller
+        self.retryQueue = retryQueue
+        self.retryDelays = retryDelays
+    }
+
+    @discardableResult
+    func beginExclusiveUse() -> UInt64 {
+        lock.lock()
+        generation &+= 1
+        let current = generation
+        lock.unlock()
+        return current
+    }
+
+    func currentGeneration() -> UInt64 {
+        lock.lock()
+        let current = generation
+        lock.unlock()
+        return current
+    }
+
+    /// Releases a `.playAndRecord` / Bluetooth HFP voice-input audio session so
+    /// iOS tears down the vehicle hands-free "call" state and resumes other audio.
+    func releaseVoiceInputSession(
+        expectedGeneration: UInt64? = nil,
+        shouldKeepActive: @escaping @Sendable () -> Bool = { false }
+    ) {
+        let token = resolveReleaseGeneration(expectedGeneration: expectedGeneration)
+        guard let token else { return }
+        attemptRelease(
+            resetCategoryToAmbient: true,
+            expectedGeneration: token,
+            retryIndex: 0,
+            shouldKeepActive: shouldKeepActive
+        )
+    }
+
+    /// Releases a `.playback` audio session so car/media audio resumes cleanly.
+    func releasePlaybackSession(
+        expectedGeneration: UInt64? = nil,
+        shouldKeepActive: @escaping @Sendable () -> Bool = { false }
+    ) {
+        let token = resolveReleaseGeneration(expectedGeneration: expectedGeneration)
+        guard let token else { return }
+        attemptRelease(
+            resetCategoryToAmbient: false,
+            expectedGeneration: token,
+            retryIndex: 0,
+            shouldKeepActive: shouldKeepActive
+        )
+    }
+
+    private func resolveReleaseGeneration(expectedGeneration: UInt64?) -> UInt64? {
+        lock.lock()
+        defer { lock.unlock() }
+        if let expectedGeneration, expectedGeneration != generation {
+            return nil
+        }
+        return generation
+    }
+
+    private func isStillCurrent(_ expectedGeneration: UInt64) -> Bool {
+        lock.lock()
+        let matches = generation == expectedGeneration
+        lock.unlock()
+        return matches
+    }
+
+    private func attemptRelease(
+        resetCategoryToAmbient: Bool,
+        expectedGeneration: UInt64,
+        retryIndex: Int,
+        shouldKeepActive: @escaping @Sendable () -> Bool
+    ) {
+        guard isStillCurrent(expectedGeneration), shouldKeepActive() == false else {
+            return
+        }
+        if resetCategoryToAmbient {
+            try? controller.setCategoryAmbient()
+        }
+        do {
+            try controller.deactivateNotifyingOthers()
+        } catch {
+            guard retryIndex < retryDelays.count else { return }
+            let delay = retryDelays[retryIndex]
+            retryQueue.asyncAfter(deadline: .now() + delay) { [weak self] in
+                self?.attemptRelease(
+                    resetCategoryToAmbient: resetCategoryToAmbient,
+                    expectedGeneration: expectedGeneration,
+                    retryIndex: retryIndex + 1,
+                    shouldKeepActive: shouldKeepActive
+                )
+            }
+        }
+    }
+}
+
 /// Shared coordinator for timeline audio playback and per-room hands-free
 /// auto-play queues across `RoomTimelineView`.
 @MainActor
@@ -234,6 +376,7 @@ final class RoomVoiceCoordinator: NSObject, ObservableObject, AVAudioPlayerDeleg
     private var progressTimer: Timer?
     private var cachedPlayableData: [String: Data] = [:]
     private var activeRoomID: String?
+    private var audioSessionGeneration: UInt64?
 
     override private init() {
         super.init()
@@ -262,6 +405,7 @@ final class RoomVoiceCoordinator: NSObject, ObservableObject, AVAudioPlayerDeleg
                 player.pause()
                 isPlaying = false
                 stopProgressTimer()
+                releasePlaybackAudioSessionIfNeeded()
             } else {
                 configurePlaybackAudioSession()
                 player.enableRate = true
@@ -287,7 +431,7 @@ final class RoomVoiceCoordinator: NSObject, ObservableObject, AVAudioPlayerDeleg
         currentTime = target
     }
 
-    func stopPlayback() {
+    func stopPlayback(deactivateSession: Bool = true) {
         stopProgressTimer()
         player?.stop()
         player = nil
@@ -296,6 +440,11 @@ final class RoomVoiceCoordinator: NSObject, ObservableObject, AVAudioPlayerDeleg
         isPlaying = false
         currentTime = 0
         duration = 0
+        if deactivateSession {
+            releasePlaybackAudioSessionIfNeeded()
+        } else {
+            audioSessionGeneration = nil
+        }
     }
 
     private func startPlayback(
@@ -308,7 +457,7 @@ final class RoomVoiceCoordinator: NSObject, ObservableObject, AVAudioPlayerDeleg
             stopPlayback()
             return
         }
-        stopPlayback()
+        stopPlayback(deactivateSession: false)
         failedHandleIDs.remove(handleID)
         loadingHandleIDs.insert(handleID)
         defer { loadingHandleIDs.remove(handleID) }
@@ -359,11 +508,22 @@ final class RoomVoiceCoordinator: NSObject, ObservableObject, AVAudioPlayerDeleg
 
     private func configurePlaybackAudioSession() {
         guard LiveVoiceService.shared.isSessionActive == false else { return }
+        audioSessionGeneration = SynaraAudioSessionLifecycle.shared.beginExclusiveUse()
         #if os(iOS)
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .spokenAudio, options: [])
         try? session.setActive(true, options: [])
         #endif
+    }
+
+    private func releasePlaybackAudioSessionIfNeeded() {
+        guard let generation = audioSessionGeneration else { return }
+        audioSessionGeneration = nil
+        guard LiveVoiceService.shared.isSessionActive == false,
+              VoiceMessageRecorder.isAnyRecorderActive == false else {
+            return
+        }
+        SynaraAudioSessionLifecycle.shared.releasePlaybackSession(expectedGeneration: generation)
     }
 
     private func startProgressTimer() {
@@ -390,6 +550,7 @@ final class RoomVoiceCoordinator: NSObject, ObservableObject, AVAudioPlayerDeleg
             self.activeHandleID = nil
             self.activeRoomID = nil
             self.player = nil
+            self.releasePlaybackAudioSessionIfNeeded()
         }
     }
 
@@ -441,6 +602,18 @@ final class VoiceMessageRecorder: NSObject, ObservableObject {
     private var startedAt: Date?
     private var meterTimer: Timer?
     private var allLevels: [Float] = []
+    private var audioSessionGeneration: UInt64?
+
+    deinit {
+        meterTimer?.invalidate()
+        recorder?.stop()
+        if let url = recordingURL {
+            try? FileManager.default.removeItem(at: url)
+        }
+        if let generation = audioSessionGeneration {
+            SynaraAudioSessionLifecycle.shared.releaseVoiceInputSession(expectedGeneration: generation)
+        }
+    }
 
     func start() async throws {
         guard isRecording == false else { return }
@@ -448,11 +621,16 @@ final class VoiceMessageRecorder: NSObject, ObservableObject {
             throw RecordingError.unavailable
         }
 
+        // Stop any active timeline audio playback before configuring the mic
+        // session (without deactivating, since we activate immediately below).
+        RoomVoiceCoordinator.shared.stopPlayback(deactivateSession: false)
+
         #if os(iOS)
         let granted = await requestMicrophonePermission()
         guard granted else {
             throw RecordingError.permissionDenied
         }
+        let sessionGen = SynaraAudioSessionLifecycle.shared.beginExclusiveUse()
         let session = AVAudioSession.sharedInstance()
         do {
             try session.setCategory(
@@ -461,13 +639,12 @@ final class VoiceMessageRecorder: NSObject, ObservableObject {
                 options: [.defaultToSpeaker, .allowBluetooth]
             )
             try session.setActive(true, options: [])
+            audioSessionGeneration = sessionGen
         } catch {
+            SynaraAudioSessionLifecycle.shared.releaseVoiceInputSession(expectedGeneration: sessionGen)
             throw RecordingError.unavailable
         }
         #endif
-
-        // Pause any active timeline audio playback before capturing the mic.
-        RoomVoiceCoordinator.shared.stopPlayback()
 
         let tempDir = FileManager.default.temporaryDirectory
         let cafURL = tempDir.appendingPathComponent("synara-voice-\(UUID().uuidString).caf")
@@ -504,11 +681,13 @@ final class VoiceMessageRecorder: NSObject, ObservableObject {
         }
 
         guard let activeRecorder else {
+            releaseAudioSessionIfNeeded()
             throw RecordingError.unavailable
         }
         activeRecorder.isMeteringEnabled = true
         guard activeRecorder.record(forDuration: VoiceMessageLogic.maximumDurationSeconds) else {
             cleanupTempFile()
+            releaseAudioSessionIfNeeded()
             throw RecordingError.failed
         }
 
@@ -552,6 +731,7 @@ final class VoiceMessageRecorder: NSObject, ObservableObject {
         liveLevels = []
         allLevels = []
         startedAt = nil
+        releaseAudioSessionIfNeeded()
     }
 
     func stopAndFinalize() throws -> RecordedVoiceClip {
@@ -577,7 +757,10 @@ final class VoiceMessageRecorder: NSObject, ObservableObject {
         allLevels = []
         startedAt = nil
 
-        defer { cleanupTempFile() }
+        defer {
+            cleanupTempFile()
+            releaseAudioSessionIfNeeded()
+        }
 
         let finalDurationMs = max(elapsedFromWall, recorderDurationMs)
         guard finalDurationMs >= VoiceMessageLogic.minimumDurationMilliseconds,
@@ -612,6 +795,16 @@ final class VoiceMessageRecorder: NSObject, ObservableObject {
             try? FileManager.default.removeItem(at: url)
             recordingURL = nil
         }
+    }
+
+    private func releaseAudioSessionIfNeeded() {
+        guard let generation = audioSessionGeneration else { return }
+        audioSessionGeneration = nil
+        guard LiveVoiceService.shared.isSessionActive == false,
+              Self.isAnyRecorderActive == false else {
+            return
+        }
+        SynaraAudioSessionLifecycle.shared.releaseVoiceInputSession(expectedGeneration: generation)
     }
 
     #if os(iOS)
