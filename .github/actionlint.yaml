@@ -1,0 +1,6 @@
+# GitHub's hosted `xcode-27` image is GA, but pinned actionlint 1.7.12 does not
+# include it in its built-in runner-label table yet. Remove this entry once the
+# pinned actionlint version recognizes `xcode-27` natively.
+self-hosted-runner:
+  labels:
+    - xcode-27

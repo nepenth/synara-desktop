@@ -116,7 +116,7 @@ builds publish a weekly immutable snapshot; other jobs only read. No archives,
 products, signing state or full DerivedData are uploaded as caches. Job summaries
 report snapshot identity, size and publication decisions. The read-only
 `npm run audit:build-cache` inventory also identifies missing main Swift seeds.
-Apple jobs explicitly select Xcode 26.6 / 17F113; cache setup verifies that
+Apple jobs explicitly select Xcode 27.2 / 27B52 on `xcode-27`; cache setup verifies that
 selection and Apple Rust cache keys also include `DEVELOPER_DIR`. Upgrade the
 job paths, version assertions and workflow policy together when moving CI to
 another Xcode release. Local builds use the developer's selected toolchain.

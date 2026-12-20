@@ -128,11 +128,16 @@ final class TimelinePolishTests: XCTestCase {
     func testBareURLsAndEmailsInPlainBodiesBecomeLinks() {
         let body = "See https://matrix.org/docs/ or example.com, mail ada@example.org."
         let links = SynaraPlainTextLinks.links(in: body)
-        XCTAssertEqual(links.map(\.url.absoluteString), [
-            "https://matrix.org/docs/",
-            "http://example.com",
-            "mailto:ada@example.org",
-        ])
+        let urls = links.map(\.url.absoluteString)
+        XCTAssertEqual(urls.count, 3)
+        XCTAssertEqual(urls.first, "https://matrix.org/docs/")
+        // NSDataDetector resolves bare hosts with http:// on iOS 26 and earlier
+        // and https:// starting on iOS 27.
+        XCTAssertTrue(
+            urls.dropFirst().first == "https://example.com" || urls.dropFirst().first == "http://example.com",
+            "Expected http(s)://example.com, got \(urls.dropFirst().first ?? "nil")"
+        )
+        XCTAssertEqual(urls.last, "mailto:ada@example.org")
 
         let attributed = SynaraPlainTextLinks.attributedText(body)
         XCTAssertEqual(String(attributed.characters), body, "linkifying never changes the text")
