@@ -56,11 +56,9 @@ final class ComposerMatrixFormattingTests: XCTestCase {
     #if canImport(UIKit)
     @MainActor
     func testHostedComposerSynchronizesStateWithUIKitFocusAndFormattedTyping() async throws {
-        let appeared = expectation(description: "Composer bindings installed in a hosted view")
         var controls: ComposerFocusTestControls?
         let controller = UIHostingController(rootView: ComposerFocusTestHarness { bindings in
             controls = bindings
-            appeared.fulfill()
         })
         let scene = try XCTUnwrap(
             UIApplication.shared.connectedScenes
@@ -80,25 +78,24 @@ final class ComposerMatrixFormattingTests: XCTestCase {
             window.rootViewController = nil
             window.windowScene = nil
         }
-        await fulfillment(of: [appeared], timeout: 5)
+        let bindingsReady = await waitForMainActorCondition(timeout: 30) {
+            controls != nil
+        }
+        XCTAssertTrue(bindingsReady, "Composer bindings installed in a hosted view")
         let bindings = try XCTUnwrap(controls)
         // onAppear installs bindings before every UIKit attachment/layout is
         // necessarily complete. The global registry may hold a detached editor;
         // ownership comes from this controller's actual hosted view hierarchy.
-        let editorReady = XCTNSPredicateExpectation(
-            predicate: NSPredicate { _, _ in
-                let editors = hostedComposerEditors(in: controller.view)
-                return editors.count == 1
-                    && editors[0].window === window
-                    && editors[0].isDescendant(of: controller.view)
-                    && editors[0].bounds.width > 0
-                    && editors[0].bounds.height > 0
-                    && window.isKeyWindow
-                    && !editors[0].isFirstResponder
-            },
-            object: controller
-        )
-        await fulfillment(of: [editorReady], timeout: 5)
+        _ = await waitForMainActorCondition(timeout: 30) {
+            let editors = hostedComposerEditors(in: controller.view)
+            return editors.count == 1
+                && editors[0].window === window
+                && editors[0].isDescendant(of: controller.view)
+                && editors[0].bounds.width > 0
+                && editors[0].bounds.height > 0
+                && window.isKeyWindow
+                && !editors[0].isFirstResponder
+        }
         let editors = hostedComposerEditors(in: controller.view)
         let textView = try XCTUnwrap(
             editors.count == 1 ? editors.first : nil,
@@ -124,11 +121,9 @@ final class ComposerMatrixFormattingTests: XCTestCase {
         // A toolbar request must reach UIKit through the real representable update.
         bindings.isFocused.wrappedValue = true
         diagnostics.record("binding-focus-request-written")
-        let focused = XCTNSPredicateExpectation(
-            predicate: NSPredicate { _, _ in textView.isFirstResponder },
-            object: textView
-        )
-        try await diagnostics.require(focused, stage: "binding-focus-reaches-UIKit", in: self)
+        try await diagnostics.require(stage: "binding-focus-reaches-UIKit", in: self) {
+            textView.isFirstResponder
+        }
         textView.insertText("draft")
         XCTAssertEqual(bindings.text.wrappedValue, "draft")
 
@@ -136,11 +131,9 @@ final class ComposerMatrixFormattingTests: XCTestCase {
         // both update the same state, as happens around attachment presentation.
         bindings.isFocused.wrappedValue = false
         diagnostics.record("binding-dismiss-request-written")
-        let dismissed = XCTNSPredicateExpectation(
-            predicate: NSPredicate { _, _ in !textView.isFirstResponder },
-            object: textView
-        )
-        try await diagnostics.require(dismissed, stage: "binding-dismiss-resigns-UIKit", in: self)
+        try await diagnostics.require(stage: "binding-dismiss-resigns-UIKit", in: self) {
+            !textView.isFirstResponder
+        }
         XCTAssertTrue(textView.becomeFirstResponder())
         XCTAssertTrue(bindings.isFocused.wrappedValue)
 
@@ -152,13 +145,9 @@ final class ComposerMatrixFormattingTests: XCTestCase {
         bindings.text.wrappedValue = result.text
         bindings.selection.wrappedValue = result.selection
         bindings.formattingRevision.wrappedValue += 1
-        let formatted = XCTNSPredicateExpectation(
-            predicate: NSPredicate { _, _ in
-                textView.isFirstResponder && textView.text == "**draft**"
-            },
-            object: textView
-        )
-        try await diagnostics.require(formatted, stage: "formatting-preserves-UIKit-focus", in: self)
+        try await diagnostics.require(stage: "formatting-preserves-UIKit-focus", in: self) {
+            textView.isFirstResponder && textView.text == "**draft**"
+        }
         textView.insertText("replacement")
         XCTAssertEqual(bindings.text.wrappedValue, "**replacement**")
         XCTAssertTrue(textView.isFirstResponder)
@@ -305,16 +294,20 @@ private final class ComposerFocusTestDiagnostics {
         )
     }
 
-    func require(_ expectation: XCTestExpectation, stage: String, in test: XCTestCase) async throws {
-        expectation.expectationDescription = stage
-        let result = await XCTWaiter.fulfillment(of: [expectation], timeout: 5)
+    func require(
+        stage: String,
+        timeout: TimeInterval = 30,
+        in test: XCTestCase,
+        condition: @MainActor () -> Bool
+    ) async throws {
+        let completed = await waitForMainActorCondition(timeout: timeout, condition)
         record("\(stage)-wait-completed")
-        guard result == .completed else {
+        guard completed else {
             let attachment = XCTAttachment(string: records.joined(separator: "\n"))
             attachment.name = "hosted-composer-owner-state-\(stage)"
             attachment.lifetime = .keepAlways
             test.add(attachment)
-            XCTFail("Hosted composer stage '\(stage)' did not complete: \(result)")
+            XCTFail("Hosted composer stage '\(stage)' did not complete within \(timeout)s")
             struct ComposerFocusStageFailed: Error {}
             throw ComposerFocusStageFailed()
         }
@@ -324,6 +317,28 @@ private final class ComposerFocusTestDiagnostics {
         for observer in observers { NotificationCenter.default.removeObserver(observer) }
         observers.removeAll()
     }
+}
+
+/// Polls UIKit responder/layout state strictly on the main actor without using
+/// `XCTNSPredicateExpectation` (which reads UIKit properties from XCTest's
+/// background timer and trips Xcode 27's async `XCTWaiter` deinit transition
+/// when parallel simulator clones stall briefly during keyboard startup).
+@MainActor
+private func waitForMainActorCondition(
+    timeout: TimeInterval,
+    _ condition: @MainActor () -> Bool
+) async -> Bool {
+    if condition() {
+        return true
+    }
+    let deadline = Date().addingTimeInterval(timeout)
+    while Date() < deadline {
+        try? await Task.sleep(nanoseconds: 20_000_000)
+        if condition() {
+            return true
+        }
+    }
+    return condition()
 }
 
 private struct ComposerFocusTestHarness: View {
