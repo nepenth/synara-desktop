@@ -1,0 +1,7 @@
+Synara 3.18.0 adds standalone General Live Voice conversations outside Matrix rooms, fixes car Bluetooth HFP audio staying open after voice memos and Live Voice calls, removes misfiring message swipe gestures and stretched long-press previews, and builds with the iOS 27.2 SDK.
+
+What to test:
+- Open the Rooms list (or Settings › Voice, or the signed-out screen) and tap Live Voice to start a standalone General Live Voice conversation directly with your configured voice endpoint outside any Matrix room.
+- While connected to a vehicle Bluetooth hands-free system, record and send a voice memo (and start/end a Live Voice call) and confirm the vehicle call display ends cleanly afterward.
+- Scroll vertically and swipe horizontally across wide markdown tables in a room timeline and confirm message swipe-to-reply / swipe-timestamp gestures no longer trigger accidentally.
+- Press and hold a message in a room timeline and confirm the quick-reaction emoji bar and message actions appear cleanly without a stretched message preview.
