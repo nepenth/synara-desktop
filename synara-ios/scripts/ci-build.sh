@@ -17,16 +17,16 @@ APPLE_SLICES="${SYNARA_CORE_APPLE_SLICES:-all}"
 if [[ -n "${IOS_BUILD_DESTINATION:-}" ]]; then
   BUILD_DESTINATION="$IOS_BUILD_DESTINATION"
 elif [[ "$APPLE_SLICES" == "simulator-arm64" ]]; then
-  BUILD_DESTINATION="platform=iOS Simulator,name=iPhone 17,arch=arm64"
+  BUILD_DESTINATION="platform=iOS Simulator,name=iPhone 17,OS=latest,arch=arm64"
 else
   BUILD_DESTINATION="generic/platform=iOS Simulator"
 fi
 if [[ -n "${IOS_TEST_DESTINATION:-}" ]]; then
   TEST_DESTINATION="$IOS_TEST_DESTINATION"
 elif [[ "$APPLE_SLICES" == "simulator-arm64" ]]; then
-  TEST_DESTINATION="platform=iOS Simulator,name=iPhone 17,arch=arm64"
+  TEST_DESTINATION="platform=iOS Simulator,name=iPhone 17,OS=latest,arch=arm64"
 else
-  TEST_DESTINATION="platform=iOS Simulator,name=iPhone 17"
+  TEST_DESTINATION="platform=iOS Simulator,name=iPhone 17,OS=latest"
 fi
 TEST_SUITE="${IOS_TEST_SUITE:-all}"
 DEVICE_DERIVED_DATA_PATH="${IOS_DEVICE_DERIVED_DATA_PATH:-$SYNARA_XCODE_DERIVED_DATA_ROOT/device-release}"
