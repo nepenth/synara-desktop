@@ -229,219 +229,6 @@ import SwiftUI
         }
     }
 
-    enum TimelineTimestampRevealGesturePolicy {
-        enum Intent: Equatable {
-            case pending
-            /// Leftward: shows a grouped row's timestamp.
-            case reveal
-            /// Rightward: swipe to reply.
-            case reply
-            case reject
-        }
-
-        static let activationDistance: CGFloat = 12
-        static let directionDominance: CGFloat = 1.15
-
-        /// Swipe-to-reply geometry: the row follows the finger up to
-        /// `replyMaxTranslation`; passing `replyArmDistance` arms the reply.
-        static let replyArmDistance: CGFloat = 40
-        static let replyMaxTranslation: CGFloat = 56
-        /// A drag that starts this close to the leading edge is the
-        /// navigation swipe back, never a reply.
-        static let replyLeadingEdgeExclusion: CGFloat = 28
-
-        static func allowsReply(originX: CGFloat, exclusion: CGFloat = replyLeadingEdgeExclusion) -> Bool {
-            originX >= exclusion
-        }
-
-        static func intent(
-            translation: CGPoint,
-            hasLockedHorizontalIntent: Bool = false,
-            lockedIntent: Intent? = nil,
-            activationDistance: CGFloat = activationDistance,
-            directionDominance: CGFloat = directionDominance
-        ) -> Intent {
-            if hasLockedHorizontalIntent {
-                return lockedIntent ?? .reveal
-            }
-            let horizontalDistance = abs(translation.x)
-            let verticalDistance = abs(translation.y)
-            guard max(horizontalDistance, verticalDistance) >= activationDistance else {
-                return .pending
-            }
-            guard horizontalDistance > verticalDistance * directionDominance else {
-                return .reject
-            }
-            return translation.x < 0 ? .reveal : .reply
-        }
-
-        /// How far the row moves for a rightward drag: the finger's distance,
-        /// eased past the arm point and capped. Reduce Motion keeps the row
-        /// still and shows the glyph alone.
-        static func replyTranslation(for translationX: CGFloat, reduceMotion: Bool) -> CGFloat {
-            guard reduceMotion == false, translationX > 0 else { return 0 }
-            if translationX <= replyArmDistance {
-                return translationX
-            }
-            let overshoot = translationX - replyArmDistance
-            return min(replyMaxTranslation, replyArmDistance + overshoot * 0.35)
-        }
-
-        /// 0...1 progress toward the arm point, for the glyph's fade and scale.
-        static func replyProgress(for translationX: CGFloat) -> CGFloat {
-            min(1, max(0, translationX / replyArmDistance))
-        }
-
-        static func isReplyArmed(translationX: CGFloat) -> Bool {
-            translationX >= replyArmDistance
-        }
-
-        static func ownsSingleTouch(activeTouchCount: Int, isTrackedTouch: Bool) -> Bool {
-            activeTouchCount == 1 && isTrackedTouch
-        }
-
-        static func cancellationState(
-            from state: UIGestureRecognizer.State
-        ) -> UIGestureRecognizer.State? {
-            switch state {
-            case .possible:
-                return .failed
-            case .began, .changed:
-                return .cancelled
-            case .ended, .cancelled, .failed:
-                return nil
-            @unknown default:
-                return nil
-            }
-        }
-
-        static func sessionMatchesAppliedSnapshot(
-            sessionRevision: UInt64,
-            appliedRevision: UInt64?
-        ) -> Bool {
-            appliedRevision == sessionRevision
-        }
-    }
-
-    /// A narrow gesture recognizer for the secondary timestamp affordance.
-    ///
-    /// Unlike SwiftUI's broad `DragGesture`, this recognizer remains possible until
-    /// direction is known and fails as soon as the movement is vertical or rightward.
-    /// The enclosing table's pan recognizer therefore retains ownership of ordinary
-    /// timeline scrolling.
-    private final class TimelineTimestampRevealGestureRecognizer: UIGestureRecognizer {
-        private var initialLocation: CGPoint?
-        private weak var trackedTouch: UITouch?
-        /// The direction this recognition locked to at `.began`.
-        private(set) var recognizedIntent: TimelineTimestampRevealGesturePolicy.Intent?
-        var onRecognitionAborted: (() -> Void)?
-        var onReset: (() -> Void)?
-
-        var isTrackingTouch: Bool {
-            trackedTouch != nil
-        }
-
-        var translation: CGPoint {
-            guard let initialLocation, let view else { return .zero }
-            let currentLocation = location(in: view)
-            return CGPoint(
-                x: currentLocation.x - initialLocation.x,
-                y: currentLocation.y - initialLocation.y
-            )
-        }
-
-        func initialLocation(in targetView: UIView) -> CGPoint? {
-            guard let initialLocation, let view else { return nil }
-            return view.convert(initialLocation, to: targetView)
-        }
-
-        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-            let activeTouchCount = event.allTouches?.reduce(into: 0) { count, touch in
-                if touch.phase == .began || touch.phase == .moved || touch.phase == .stationary {
-                    count += 1
-                }
-            } ?? touches.count
-            guard trackedTouch == nil,
-                  touches.count == 1,
-                  activeTouchCount == 1,
-                  let touch = touches.first,
-                  let view
-            else {
-                cancelRecognition()
-                return
-            }
-            trackedTouch = touch
-            initialLocation = touch.location(in: view)
-        }
-
-        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
-            let activeTouchCount = event.allTouches?.reduce(into: 0) { count, touch in
-                if touch.phase == .began || touch.phase == .moved || touch.phase == .stationary {
-                    count += 1
-                }
-            } ?? touches.count
-            let movedTouch = touches.count == 1 ? touches.first : nil
-            guard TimelineTimestampRevealGesturePolicy.ownsSingleTouch(
-                activeTouchCount: activeTouchCount,
-                isTrackedTouch: movedTouch === trackedTouch
-            ) else {
-                cancelRecognition()
-                return
-            }
-            let intent = TimelineTimestampRevealGesturePolicy.intent(
-                translation: translation,
-                hasLockedHorizontalIntent: state == .began || state == .changed,
-                lockedIntent: recognizedIntent
-            )
-            switch intent {
-            case .pending:
-                break
-            case .reveal, .reply:
-                if state == .possible {
-                    recognizedIntent = intent
-                    state = .began
-                } else {
-                    state = .changed
-                }
-            case .reject:
-                cancelRecognition()
-            }
-        }
-
-        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
-            guard touches.count == 1, touches.first === trackedTouch else {
-                cancelRecognition()
-                return
-            }
-            switch state {
-            case .began, .changed:
-                state = .ended
-            default:
-                cancelRecognition()
-            }
-        }
-
-        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
-            cancelRecognition()
-        }
-
-        func cancelRecognition() {
-            guard let cancellationState = TimelineTimestampRevealGesturePolicy.cancellationState(from: state) else {
-                return
-            }
-            state = cancellationState
-            onRecognitionAborted?()
-        }
-
-        override func reset() {
-            super.reset()
-            initialLocation = nil
-            trackedTouch = nil
-            recognizedIntent = nil
-            onReset?()
-        }
-    }
-
     /// Serializes diffable-data-source mutations while retaining only the
     /// newest requested state. UIKit rejects reentrant snapshot application,
     /// which can otherwise occur when a cell's synchronous layout spins the
@@ -496,7 +283,6 @@ import SwiftUI
     struct StableTimelineViewportEventRow: Equatable {
         let item: TimelineItem
         let isGroupedWithPrevious: Bool
-        let isTimestampRevealed: Bool
         let animateSend: Bool
         let replyPreview: TimelineReplyPreview?
         let replyCount: Int
@@ -588,15 +374,11 @@ import SwiftUI
         /// Route, generation, anchor event, and whether the request only fills
         /// short content (no user scroll asked for it).
         let onPaginationThresholdReached: (String, UInt64, String?, Bool) -> Bool
-        let onTimestampRevealRequested: (String, UInt64, String) -> Void
         let onCommandCompleted: (String, UInt64, StableTimelineViewportCommand, Bool, String?) -> Void
         var lastReadMarkerEventID: String?
         var paginationCompletions: UInt64 = 0
         /// Whether the last-read row or the unread divider is on screen.
         var onLastReadMarkerVisibilityChanged: (String, UInt64, Bool) -> Void = { _, _, _ in }
-        /// A rightward swipe on a message row released past its arm point:
-        /// route, generation, event id.
-        var onReplyRequested: (String, UInt64, String) -> Void = { _, _, _ in }
 
         func makeCoordinator() -> Coordinator {
             Coordinator(parent: self)
@@ -668,18 +450,6 @@ import SwiftUI
             func lastReadMarkerVisibilityChanged(routeID: String, generation: UInt64, isVisible: Bool) {
                 DispatchQueue.main.async { [weak self] in
                     self?.parent.onLastReadMarkerVisibilityChanged(routeID, generation, isVisible)
-                }
-            }
-
-            func timestampRevealRequested(routeID: String, generation: UInt64, eventID: String) {
-                DispatchQueue.main.async { [weak self] in
-                    self?.parent.onTimestampRevealRequested(routeID, generation, eventID)
-                }
-            }
-
-            func replyRequested(routeID: String, generation: UInt64, eventID: String) {
-                DispatchQueue.main.async { [weak self] in
-                    self?.parent.onReplyRequested(routeID, generation, eventID)
                 }
             }
 
@@ -807,7 +577,7 @@ import SwiftUI
         }
     }
 
-    final class StableTimelineViewController: UIViewController, UITableViewDelegate, UIGestureRecognizerDelegate {
+    final class StableTimelineViewController: UIViewController, UITableViewDelegate {
         struct Configuration {
             let routeID: String
             let sessionGeneration: UInt64
@@ -854,133 +624,20 @@ import SwiftUI
             let timeout: DispatchWorkItem
         }
 
-        private struct TimestampRevealGestureSession {
-            let routeID: String
-            let generation: UInt64
-            let snapshotRevision: UInt64
-            let itemID: StableTimelineViewportItemID
-            let eventID: String
-            let intent: TimelineTimestampRevealGesturePolicy.Intent
-            /// Swipe-to-reply passed its arm point (haptic played once).
-            var isReplyArmed = false
-        }
-
         private final class Cell: UITableViewCell {
             var stableID: StableTimelineViewportItemID?
-            /// The swipe-to-reply glyph, revealed at the leading edge while
-            /// the hosted content follows a rightward drag.
-            private var replyGlyphView: UIImageView?
-            private var replyTranslation: CGFloat = 0
 
             override func prepareForReuse() {
                 super.prepareForReuse()
                 stableID = nil
                 contentConfiguration = nil
-                resetReplySwipe()
-            }
-
-            override func layoutSubviews() {
-                super.layoutSubviews()
-                guard let replyGlyphView else { return }
-                let size: CGFloat = 28
-                let lane = TimelineTimestampRevealGesturePolicy.replyMaxTranslation
-                replyGlyphView.bounds = CGRect(x: 0, y: 0, width: size, height: size)
-                replyGlyphView.center = CGPoint(x: lane / 2, y: contentView.bounds.midY)
-            }
-
-            /// The hosted SwiftUI content; the glyph is not part of it.
-            private var hostedContentViews: [UIView] {
-                contentView.subviews.filter { $0 !== replyGlyphView }
-            }
-
-            private func makeReplyGlyphView() -> UIImageView {
-                let configuration = UIImage.SymbolConfiguration(pointSize: 20, weight: .semibold)
-                let view = UIImageView(image: UIImage(systemName: "arrowshape.turn.up.left", withConfiguration: configuration))
-                view.contentMode = .center
-                view.tintColor = tintColor
-                view.alpha = 0
-                view.isAccessibilityElement = false
-                contentView.insertSubview(view, at: 0)
-                replyGlyphView = view
-                setNeedsLayout()
-                return view
-            }
-
-            /// Follows a rightward drag: content translation and glyph reveal.
-            func updateReplySwipe(translationX: CGFloat, reduceMotion: Bool) {
-                let glyph = replyGlyphView ?? makeReplyGlyphView()
-                let progress = TimelineTimestampRevealGesturePolicy.replyProgress(for: translationX)
-                let translation = TimelineTimestampRevealGesturePolicy.replyTranslation(
-                    for: translationX,
-                    reduceMotion: reduceMotion
-                )
-                replyTranslation = translation
-                for view in hostedContentViews {
-                    view.transform = CGAffineTransform(translationX: translation, y: 0)
-                }
-                glyph.alpha = progress
-                let scale = reduceMotion ? 1 : 0.6 + 0.4 * progress
-                glyph.transform = CGAffineTransform(scaleX: scale, y: scale)
-            }
-
-            /// Returns the content to rest; a short spring with no overshoot.
-            func settleReplySwipe(animated: Bool) {
-                guard replyGlyphView != nil || replyTranslation != 0 else { return }
-                let reset = { [self] in
-                    for view in hostedContentViews {
-                        view.transform = .identity
-                    }
-                    replyGlyphView?.alpha = 0
-                    replyGlyphView?.transform = CGAffineTransform(scaleX: 0.6, y: 0.6)
-                }
-                replyTranslation = 0
-                if animated, UIAccessibility.isReduceMotionEnabled == false {
-                    UIView.animate(
-                        withDuration: 0.28,
-                        delay: 0,
-                        usingSpringWithDamping: 1,
-                        initialSpringVelocity: 0,
-                        options: [.beginFromCurrentState, .allowUserInteraction],
-                        animations: reset
-                    )
-                } else {
-                    UIView.animate(withDuration: animated ? 0.15 : 0, animations: reset)
-                }
-            }
-
-            private func resetReplySwipe() {
-                replyTranslation = 0
-                for view in hostedContentViews {
-                    view.transform = .identity
-                }
-                replyGlyphView?.removeFromSuperview()
-                replyGlyphView = nil
             }
         }
 
         private let coordinator: StableTimelineViewport.Coordinator
         private let tableView = StableTimelineTableView(frame: .zero, style: .plain)
-        private lazy var timestampRevealGesture: TimelineTimestampRevealGestureRecognizer = {
-            let recognizer = TimelineTimestampRevealGestureRecognizer(
-                target: self,
-                action: #selector(handleTimestampRevealGesture(_:))
-            )
-            recognizer.onRecognitionAborted = { [weak self] in
-                guard let self else { return }
-                // An aborted reply swipe lets go of the row before the
-                // session is forgotten; the cancelled action has no session.
-                settleReplySwipe(for: timestampRevealGestureSession?.itemID, animated: true)
-                timestampRevealGestureSession = nil
-            }
-            recognizer.onReset = { [weak self] in
-                self?.timestampRevealGestureSession = nil
-            }
-            return recognizer
-        }()
-        private var timestampRevealGestureSession: TimestampRevealGestureSession?
-        private var timestampRevealAppliedRouteID: String?
-        private var timestampRevealAppliedGeneration: UInt64?
-        private var timestampRevealAppliedSnapshotRevision: UInt64?
+        private var appliedSnapshotRouteID: String?
+        private var appliedSnapshotGeneration: UInt64?
         private var dataSource: UITableViewDiffableDataSource<Section, StableTimelineViewportItemID>!
         private let logger = AppLogger()
         private var rowsByID: [StableTimelineViewportItemID: StableTimelineViewportRow] = [:]
@@ -1061,11 +718,8 @@ import SwiftUI
             let isNewRoute = configuration?.routeID != newConfiguration.routeID
             let isNewGeneration = isNewRoute || configuration?.sessionGeneration != newConfiguration.sessionGeneration
             if isNewGeneration {
-                timestampRevealGesture.cancelRecognition()
-                timestampRevealGestureSession = nil
-                timestampRevealAppliedRouteID = nil
-                timestampRevealAppliedGeneration = nil
-                timestampRevealAppliedSnapshotRevision = nil
+                appliedSnapshotRouteID = nil
+                appliedSnapshotGeneration = nil
                 pendingConfiguration = nil
                 pendingConfigurationResetsPosition = false
                 snapshotApplyGate.discardPending()
@@ -1121,205 +775,6 @@ import SwiftUI
             tableView.transform = CGAffineTransform(scaleX: 1, y: -1)
             tableView.accessibilityIdentifier = "TimelineList"
             tableView.accessibilityLabel = String(localized: "Room timeline")
-            timestampRevealGesture.delegate = self
-            timestampRevealGesture.cancelsTouchesInView = false
-            timestampRevealGesture.delaysTouchesBegan = false
-            timestampRevealGesture.delaysTouchesEnded = false
-            tableView.addGestureRecognizer(timestampRevealGesture)
-        }
-
-        @objc private func handleTimestampRevealGesture(
-            _ recognizer: TimelineTimestampRevealGestureRecognizer
-        ) {
-            if recognizer.state == .began {
-                timestampRevealGestureSession = timestampRevealSession(
-                    at: recognizer.initialLocation(in: tableView),
-                    intent: recognizer.recognizedIntent
-                )
-                if timestampRevealGestureSession == nil {
-                    recognizer.cancelRecognition()
-                }
-                return
-            }
-            let session = timestampRevealGestureSession
-            if recognizer.state == .ended || recognizer.state == .cancelled || recognizer.state == .failed {
-                timestampRevealGestureSession = nil
-            }
-            guard let session,
-                  let configuration,
-                  configuration.routeID == session.routeID,
-                  configuration.sessionGeneration == session.generation,
-                  TimelineTimestampRevealGesturePolicy.sessionMatchesAppliedSnapshot(
-                      sessionRevision: session.snapshotRevision,
-                      appliedRevision: timestampRevealAppliedSnapshotRevision
-                  ),
-                  let row = rowsByID[session.itemID],
-                  case let .event(eventRow) = row.content,
-                  eventRow.item.eventID == session.eventID
-            else {
-                settleReplySwipe(for: session?.itemID, animated: true)
-                return
-            }
-            switch session.intent {
-            case .reveal:
-                guard recognizer.state == .ended, eventRow.isGroupedWithPrevious else { return }
-                coordinator.timestampRevealRequested(
-                    routeID: session.routeID,
-                    generation: session.generation,
-                    eventID: session.eventID
-                )
-            case .reply:
-                handleReplySwipe(recognizer, session: session, itemID: session.itemID)
-            case .pending, .reject:
-                return
-            }
-        }
-
-        /// Swipe to reply: the row follows the finger, the reply glyph scales
-        /// in, one selection tick at the arm point, and a release while armed
-        /// asks for the reply. Any other end springs the row back.
-        private func handleReplySwipe(
-            _ recognizer: TimelineTimestampRevealGestureRecognizer,
-            session: TimestampRevealGestureSession,
-            itemID: StableTimelineViewportItemID
-        ) {
-            let translationX = recognizer.translation.x
-            switch recognizer.state {
-            case .changed:
-                guard let cell = replySwipeCell(for: itemID) else { return }
-                cell.updateReplySwipe(
-                    translationX: translationX,
-                    reduceMotion: UIAccessibility.isReduceMotionEnabled
-                )
-                let armed = TimelineTimestampRevealGesturePolicy.isReplyArmed(translationX: translationX)
-                if armed != session.isReplyArmed {
-                    if armed {
-                        SynaraHaptics.trigger(.selection)
-                    }
-                    timestampRevealGestureSession?.isReplyArmed = armed
-                }
-            case .ended:
-                settleReplySwipe(for: itemID, animated: true)
-                guard TimelineTimestampRevealGesturePolicy.isReplyArmed(translationX: translationX) else { return }
-                coordinator.replyRequested(
-                    routeID: session.routeID,
-                    generation: session.generation,
-                    eventID: session.eventID
-                )
-            case .cancelled, .failed:
-                settleReplySwipe(for: itemID, animated: true)
-            default:
-                return
-            }
-        }
-
-        private func replySwipeCell(for itemID: StableTimelineViewportItemID) -> Cell? {
-            guard let indexPath = dataSource.indexPath(for: itemID) else { return nil }
-            return tableView.cellForRow(at: indexPath) as? Cell
-        }
-
-        private func settleReplySwipe(for itemID: StableTimelineViewportItemID?, animated: Bool) {
-            guard let itemID else { return }
-            replySwipeCell(for: itemID)?.settleReplySwipe(animated: animated)
-        }
-
-        /// Whether a row answers a horizontal gesture in `intent`'s direction:
-        /// grouped rows reveal their timestamp leftward; any replyable message
-        /// (never a system notice) replies rightward. `nil` intent: either.
-        private func rowAcceptsRowGesture(
-            _ eventRow: StableTimelineViewportEventRow,
-            intent: TimelineTimestampRevealGesturePolicy.Intent?
-        ) -> Bool {
-            let acceptsReveal = eventRow.isGroupedWithPrevious
-            let acceptsReply = eventRow.availability.canReply && eventRow.item.isSystemNotice == false
-            switch intent {
-            case .reveal:
-                return acceptsReveal
-            case .reply:
-                return acceptsReply
-            case .none:
-                return acceptsReveal || acceptsReply
-            case .pending, .reject:
-                return false
-            }
-        }
-
-        private func timestampRevealSession(
-            at origin: CGPoint?,
-            intent: TimelineTimestampRevealGesturePolicy.Intent?
-        ) -> TimestampRevealGestureSession? {
-            guard let origin,
-                  let intent,
-                  let configuration,
-                  let snapshotRevision = timestampRevealAppliedSnapshotRevision,
-                  timestampRevealAppliedRouteID == configuration.routeID,
-                  timestampRevealAppliedGeneration == configuration.sessionGeneration,
-                  let indexPath = tableView.indexPathForRow(at: origin),
-                  let itemID = dataSource.itemIdentifier(for: indexPath),
-                  let row = rowsByID[itemID],
-                  case let .event(eventRow) = row.content,
-                  rowAcceptsRowGesture(eventRow, intent: intent),
-                  intent != .reply || TimelineTimestampRevealGesturePolicy.allowsReply(originX: origin.x)
-            else {
-                return nil
-            }
-            return .init(
-                routeID: configuration.routeID,
-                generation: configuration.sessionGeneration,
-                snapshotRevision: snapshotRevision,
-                itemID: itemID,
-                eventID: eventRow.item.eventID,
-                intent: intent
-            )
-        }
-
-        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            guard gestureRecognizer === timestampRevealGesture else {
-                return true
-            }
-            if timestampRevealGesture.isTrackingTouch {
-                // Receive additional touches so the recognizer rejects the
-                // entire interaction instead of silently continuing one-finger recognition.
-                return true
-            }
-            guard let configuration,
-                  timestampRevealAppliedRouteID == configuration.routeID,
-                  timestampRevealAppliedGeneration == configuration.sessionGeneration,
-                  let indexPath = tableView.indexPathForRow(at: touch.location(in: tableView)),
-                  let itemID = dataSource.itemIdentifier(for: indexPath),
-                  let row = rowsByID[itemID],
-                  case let .event(eventRow) = row.content,
-                  rowAcceptsRowGesture(eventRow, intent: nil)
-            else {
-                return false
-            }
-            return true
-        }
-
-        func gestureRecognizer(
-            _ gestureRecognizer: UIGestureRecognizer,
-            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
-        ) -> Bool {
-            gestureRecognizer === timestampRevealGesture || otherGestureRecognizer === timestampRevealGesture
-        }
-
-        /// Pans owned by the table's ancestors (the navigation controller's
-        /// swipe back, which on current iOS starts anywhere) wait for the row
-        /// gesture to fail, so a rightward swipe on a message replies instead
-        /// of leaving the room. Gestures inside the cells (taps, the long
-        /// press menu) and the table's own scroll are not held up.
-        func gestureRecognizer(
-            _ gestureRecognizer: UIGestureRecognizer,
-            shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer
-        ) -> Bool {
-            guard gestureRecognizer === timestampRevealGesture,
-                  otherGestureRecognizer is UIPanGestureRecognizer,
-                  let otherView = otherGestureRecognizer.view,
-                  otherView !== tableView
-            else {
-                return false
-            }
-            return tableView.isDescendant(of: otherView)
         }
 
         private func configureDataSource() {
@@ -1352,8 +807,8 @@ import SwiftUI
             // heights or move its anchor on those updates.
             if snapshotApplyGate.isApplying == false,
                resetPosition == false,
-               timestampRevealAppliedRouteID == configuration.routeID,
-               timestampRevealAppliedGeneration == configuration.sessionGeneration,
+               appliedSnapshotRouteID == configuration.routeID,
+               appliedSnapshotGeneration == configuration.sessionGeneration,
                visualRows == configuration.rows
             {
                 if executeCommandIfNeeded(configuration.command) == false {
@@ -1384,17 +839,8 @@ import SwiftUI
             let currentRows = rowsByID
             let previousVisualRows = visualRows
 
-            // A gesture may remain in `.possible` while SwiftUI publishes a
-            // content-only update for this same room generation. Invalidate it
-            // before replacing row identity so the eventual finger-up can never
-            // act on a row captured from an earlier snapshot.
-            if timestampRevealGesture.isTrackingTouch {
-                timestampRevealGesture.cancelRecognition()
-            }
-            timestampRevealGestureSession = nil
-            timestampRevealAppliedRouteID = nil
-            timestampRevealAppliedGeneration = nil
-            timestampRevealAppliedSnapshotRevision = nil
+            appliedSnapshotRouteID = nil
+            appliedSnapshotGeneration = nil
 
             visualRows = configuration.rows
             // Rows arrive deduplicated; keep the lookup total regardless.
@@ -1436,9 +882,8 @@ import SwiftUI
                    self.configuration?.routeID == configuration.routeID,
                    self.configuration?.sessionGeneration == configuration.sessionGeneration
                 {
-                    timestampRevealAppliedRouteID = configuration.routeID
-                    timestampRevealAppliedGeneration = configuration.sessionGeneration
-                    timestampRevealAppliedSnapshotRevision = serial
+                    appliedSnapshotRouteID = configuration.routeID
+                    appliedSnapshotGeneration = configuration.sessionGeneration
                     tableView.layoutIfNeeded()
                     if executeCommandIfNeeded(configuration.command) == false {
                         if StableTimelineViewportPolicy.shouldFollowNewest(
@@ -2014,18 +1459,10 @@ import SwiftUI
             }
             let renderedEvents = visualRows.filter { $0.eventID != nil }.count
             let topEventID = visuallyTopmostVisibleEventID() ?? "none"
-            let revealedTimestampEventID = visualRows.compactMap { row -> String? in
-                guard case let .event(eventRow) = row.content,
-                      eventRow.isTimestampRevealed
-                else {
-                    return nil
-                }
-                return eventRow.item.eventID
-            }.first ?? "none"
             let reconfiguredEvents = lastReconfiguredEventIDs.isEmpty
                 ? "none"
                 : lastReconfiguredEventIDs.sorted().joined(separator: ",")
-            tableView.accessibilityValue = "routeID=\(configuration.routeID);generation=\(configuration.sessionGeneration);renderedEvents=\(renderedEvents);visibleCells=\(tableView.visibleCells.count);topEvent=\(topEventID);newestEvent=\(newestEventRow()?.eventID ?? "none");pinned=\(isConfirmedPinned());revealedTimestamp=\(revealedTimestampEventID);reconfiguredEvents=\(reconfiguredEvents)"
+            tableView.accessibilityValue = "routeID=\(configuration.routeID);generation=\(configuration.sessionGeneration);renderedEvents=\(renderedEvents);visibleCells=\(tableView.visibleCells.count);topEvent=\(topEventID);newestEvent=\(newestEventRow()?.eventID ?? "none");pinned=\(isConfirmedPinned());reconfiguredEvents=\(reconfiguredEvents)"
         }
 
         func scrollViewDidScroll(_: UIScrollView) {

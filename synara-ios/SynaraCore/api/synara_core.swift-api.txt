@@ -892,6 +892,7 @@ public enum LiveVoiceDelegateKind: Equatable, Hashable
   case cancel
 public enum LiveVoiceMode: Equatable, Hashable
   case delegation
+  case general
   case qa
 public enum LiveVoiceProtocol: Equatable, Hashable
   case openaiRealtime

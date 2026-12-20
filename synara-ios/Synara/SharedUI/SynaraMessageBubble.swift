@@ -778,7 +778,6 @@ extension SynaraMessageBubble where Content == AnyView {
                     .foregroundStyle(synaraMessageBubbleTextColor(for: variant))
                     .lineSpacing(SynaraTypography.messageLineSpacing)
                     .lineLimit(nil)
-                    .textSelection(.enabled)
                     .frame(
                         maxWidth: .infinity,
                         alignment: SynaraMessageBubbleMetrics.usesLeadingContentColumn(alignment: alignment)

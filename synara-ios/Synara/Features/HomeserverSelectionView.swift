@@ -2,8 +2,15 @@ import SwiftUI
 
 struct HomeserverSelectionView: View {
     @Environment(\.appEnvironment) private var environment
+    @ObservedObject private var liveVoice = LiveVoiceService.shared
     @State private var address: String = ""
     @State private var state: HomeserverSelectionState = .idle
+    @State private var settingsVersion = 0
+
+    private var canStartGeneralVoice: Bool {
+        _ = settingsVersion
+        return LiveVoiceSettings.isConfigured(in: environment.settings) || liveVoice.isStandaloneSession
+    }
 
     var body: some View {
         Form {
@@ -84,6 +91,23 @@ struct HomeserverSelectionView: View {
             }
         }
         .navigationTitle("Choose server")
+        .toolbar {
+            if canStartGeneralVoice {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button {
+                        SynaraHaptics.trigger(.lightImpact)
+                        environment.router.present(.generalVoice)
+                    } label: {
+                        Label("Voice Conversation", systemImage: "waveform")
+                    }
+                    .accessibilityLabel("Start Voice Conversation")
+                    .accessibilityIdentifier("SignedOutGeneralVoiceButton")
+                }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .synaraSettingsDidChange)) { _ in
+            settingsVersion &+= 1
+        }
         .accessibilityIdentifier("HomeserverSelectionScreen")
     }
 

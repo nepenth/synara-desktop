@@ -364,6 +364,8 @@ enum SettingsInventory {
                     stores: "keychain + E2EE account data: in.synara.live_voice.token (clear)"),
                 Row(title: "Test & refresh voices", identifier: "LiveVoiceProbeButton",
                     stores: "ephemeral capability probe"),
+                Row(title: "Start voice conversation", identifier: "LiveVoiceStartGeneralButton",
+                    stores: "standalone live voice session"),
                 Row(title: "Voice ID", identifier: "LiveVoiceVoiceIDField",
                     key: LiveVoiceSettings.voicePresetKey),
                 Row(title: "Microphone mode", identifier: "LiveVoicePushToTalkToggle",

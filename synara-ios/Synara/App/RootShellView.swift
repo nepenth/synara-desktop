@@ -1,4 +1,5 @@
 import SwiftUI
+import SynaraCore
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -21,6 +22,8 @@ struct RootShellView: View {
     @State private var confirmedSignOut: ConfirmedSignOut?
     @State private var signInNotice: String?
     @State private var tabBarScrollTailHeight: CGFloat = 0
+    @State private var liveVoiceUpdatesTask: Task<Void, Never>?
+    @ObservedObject private var liveVoice = LiveVoiceService.shared
     @ObservedObject private var themePaint = SynaraThemePaint.shared
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
@@ -33,6 +36,16 @@ struct RootShellView: View {
 
     var body: some View {
         content
+            .overlay(alignment: .bottom) {
+                if liveVoice.isStandaloneSession && router.sheetDestination != .generalVoice {
+                    ActiveGeneralLiveVoicePill {
+                        router.present(.generalVoice)
+                    }
+                    .padding(.bottom, max(tabBarScrollTailHeight + SynaraSpacing.small, SynaraSpacing.large))
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(.easeInOut(duration: 0.2), value: liveVoice.isStandaloneSession)
             .sheet(item: $router.sheetDestination) { destination in
                 // Sheets are hosted outside the presenting view's subtree, so the
                 // live environment must be injected here explicitly; otherwise the
@@ -125,6 +138,7 @@ struct RootShellView: View {
             }
             environment.router.replayPendingDeepLinkIfNeeded(sessionIsSignedIn: true)
             startTabBadgeUpdates()
+            startLiveVoiceSyncUpdates()
             startCryptoVerificationUpdates(sessionKey: "\(authenticatedSession.userID)-\(authenticatedSession.deviceID)-\(session.sessionEpoch)")
             // "Verify This Device", once after signing in on a new device of
             // an account that already has an identity. Core decides.
@@ -199,6 +213,8 @@ struct RootShellView: View {
         .onDisappear {
             tabBadgeUpdatesTask?.cancel()
             tabBadgeUpdatesTask = nil
+            liveVoiceUpdatesTask?.cancel()
+            liveVoiceUpdatesTask = nil
             cryptoVerificationUpdatesTask?.cancel()
             cryptoVerificationUpdatesTask = nil
         }
@@ -334,6 +350,41 @@ struct RootShellView: View {
                     )
                 case .idle, .loading, .failed:
                     break
+                }
+            }
+        }
+    }
+
+    private func startLiveVoiceSyncUpdates() {
+        liveVoiceUpdatesTask?.cancel()
+        liveVoiceUpdatesTask = Task {
+            let resolveOrigin: () -> String? = {
+                let raw = LiveVoiceSettings.endpointURLString(in: environment.settings)
+                let validation = LiveVoiceSettings.validateEndpointURL(raw)
+                guard validation.valid, validation.normalizedUrl.isEmpty == false else { return nil }
+                return SynaraCore.liveVoiceEndpointOriginKey(
+                    protocol: LiveVoiceSettings.voiceProtocol(in: environment.settings),
+                    endpointUrl: validation.normalizedUrl
+                )
+            }
+
+            if let synced = await environment.matrix.liveVoiceSettingsSnapshot() {
+                await MainActor.run {
+                    LiveVoiceSettings.applySyncedSettings(synced, to: environment.settings)
+                }
+            }
+            await LiveVoiceService.shared.syncBearerToken(using: environment.matrix, boundOrigin: resolveOrigin())
+
+            for await family in environment.matrix.liveVoiceAccountDataUpdates() {
+                guard Task.isCancelled == false else { return }
+                if family == "live_voice_settings" {
+                    if let synced = await environment.matrix.liveVoiceSettingsSnapshot() {
+                        await MainActor.run {
+                            LiveVoiceSettings.applySyncedSettings(synced, to: environment.settings)
+                        }
+                    }
+                } else if family == "live_voice_token" {
+                    await LiveVoiceService.shared.syncBearerToken(using: environment.matrix, boundOrigin: resolveOrigin())
                 }
             }
         }
