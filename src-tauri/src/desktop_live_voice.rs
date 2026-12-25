@@ -2243,7 +2243,7 @@ async fn start_session_locked(
                                                                 call_id: cid,
                                                             },
                                                         );
-                                                        ("dispatched", "Relayed to the Matrix room. Confirm briefly in a few words and wait for the room's reply without answering on its behalf.")
+                                                        ("dispatched", "Posted to the Matrix room for the room agent. Briefly confirm what you sent and wait for their reply without answering on their behalf.")
                                                     } else {
                                                         ("duplicate", "Already sent that request to the room.")
                                                     }
@@ -2260,7 +2260,7 @@ async fn start_session_locked(
                                                                 call_id: cid,
                                                             },
                                                         );
-                                                        ("dispatched", "Relayed follow-up to the Matrix room. Confirm briefly and wait for the room's reply.")
+                                                        ("dispatched", "Posted follow-up to the Matrix room for the room agent. Confirm briefly and wait for their reply.")
                                                     } else {
                                                         ("duplicate", "Already sent that follow-up to the room.")
                                                     }
@@ -2277,7 +2277,7 @@ async fn start_session_locked(
                                                                 call_id: cid,
                                                             },
                                                         );
-                                                        ("dispatched", "Relayed stop request to the Matrix room. Confirm briefly.")
+                                                        ("dispatched", "Posted stop request to the Matrix room for the room agent. Confirm briefly.")
                                                     } else {
                                                         ("duplicate", "Cancel request already sent.")
                                                     }

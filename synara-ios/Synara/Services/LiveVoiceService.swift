@@ -2700,11 +2700,11 @@ final class LiveVoiceService: ObservableObject {
         let dispatchMessage: String
         switch call.kind {
         case .task:
-            dispatchMessage = "Relayed to the Matrix room. Confirm briefly in a few words and wait for the room's reply without answering on its behalf."
+            dispatchMessage = "Posted to the Matrix room for the room agent. Briefly confirm what you sent and wait for their reply without answering on their behalf."
         case .interrupt:
-            dispatchMessage = "Relayed follow-up to the Matrix room. Confirm briefly and wait for the room's reply."
+            dispatchMessage = "Posted follow-up to the Matrix room for the room agent. Confirm briefly and wait for their reply."
         case .cancel:
-            dispatchMessage = "Relayed stop request to the Matrix room. Confirm briefly."
+            dispatchMessage = "Posted stop request to the Matrix room for the room agent. Confirm briefly."
         }
         sendToolResult(callId: callId, name: name, status: "dispatched", message: dispatchMessage)
 
