@@ -125,6 +125,8 @@ test('synced Live Voice settings codec supports OpenAI Realtime, Gemini Live, fr
   assert.equal(parsedV1.voice, 'serena');
   assert.equal(parsedV1.pttMode, false);
   assert.equal(parsedV1.autoSpeakAgentReplies, true);
+  assert.equal(parsedV1.roomReplyDetail, 'balanced');
+  assert.equal(parsedV1.roomInstructions, '');
 
   const wire = serializeSyncedLiveVoiceSettings({
     protocol: 'gemini_live',
@@ -133,11 +135,18 @@ test('synced Live Voice settings codec supports OpenAI Realtime, Gemini Live, fr
     voice: 'Kore',
     pttMode: true,
     autoSpeakAgentReplies: false,
+    roomReplyDetail: 'detailed',
+    roomInstructions: 'Highlight benchmark deltas and blockers.',
   });
   assert.equal('bearer_token' in wire, false);
   assert.equal(wire.protocol, 'gemini_live');
   assert.equal(wire.model, 'gemini-2.5-flash-native-audio-preview');
   assert.equal(wire.voice, 'Kore');
+  assert.equal(wire.room_reply_detail, 'detailed');
+  assert.equal(wire.room_instructions, 'Highlight benchmark deltas and blockers.');
+  const reparsed = parseSyncedLiveVoiceSettings(wire);
+  assert.equal(reparsed.roomReplyDetail, 'detailed');
+  assert.equal(reparsed.roomInstructions, 'Highlight benchmark deltas and blockers.');
 });
 
 test('selectLiveVoiceAutoSpeakUpdates ignores alert bots, history, and backfilled pages, and forwards live agent replies and approvals', () => {

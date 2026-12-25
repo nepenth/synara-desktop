@@ -112,6 +112,8 @@ export function LiveVoiceController() {
           voice: synced.voice,
           pttMode: synced.pttMode,
           autoSpeakAgentReplies: synced.autoSpeakAgentReplies,
+          roomReplyDetail: synced.roomReplyDetail,
+          roomInstructions: synced.roomInstructions,
         });
         if (!disposed && next) {
           updateLiveVoiceStatusSnapshot(next);
@@ -141,6 +143,8 @@ export function LiveVoiceController() {
         voice: synced.voice,
         pttMode: synced.pttMode,
         autoSpeakAgentReplies: synced.autoSpeakAgentReplies,
+        roomReplyDetail: synced.roomReplyDetail,
+        roomInstructions: synced.roomInstructions,
       })
         .then((next) => {
           if (!disposed && next) {

@@ -28,6 +28,9 @@ export const GEMINI_LIVE_DEFAULT_ENDPOINT =
   'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
 
 export type LiveVoiceMode = 'delegation' | 'qa';
+export type LiveVoiceReplyDetail = 'brief' | 'balanced' | 'detailed';
+export const DEFAULT_LIVE_VOICE_REPLY_DETAIL: LiveVoiceReplyDetail = 'balanced';
+export const LIVE_VOICE_ROOM_INSTRUCTIONS_MAX_CHARS = 1_500;
 
 export type LiveVoiceOption = {
   id: string;
@@ -53,6 +56,8 @@ export type LiveVoiceSyncedSettings = {
   voice: string;
   pttMode: boolean;
   autoSpeakAgentReplies: boolean;
+  roomReplyDetail: LiveVoiceReplyDetail;
+  roomInstructions: string;
 };
 
 export type DesktopLiveVoiceConfigureInput = {
@@ -64,6 +69,8 @@ export type DesktopLiveVoiceConfigureInput = {
   voice?: string;
   pttMode: boolean;
   autoSpeakAgentReplies: boolean;
+  roomReplyDetail?: LiveVoiceReplyDetail;
+  roomInstructions?: string;
 };
 
 export type DesktopLiveVoiceProbeInput = {
@@ -93,6 +100,8 @@ export type DesktopLiveVoiceStatus = {
   mode: LiveVoiceMode;
   pttMode: boolean;
   autoSpeakAgentReplies: boolean;
+  roomReplyDetail: LiveVoiceReplyDetail;
+  roomInstructions: string;
   state: 'idle' | 'connecting' | 'live' | 'error';
   pttActive: boolean;
   muted: boolean;
@@ -147,6 +156,47 @@ export function normalizeVoiceModel(raw: unknown): string {
   if (!trimmed || trimmed.length > 128) return '';
   if (/^(?:sk-|pk-|AIza|gh[pousr]_|syt_|syd_|syn_|AKIA|eyJ)/i.test(trimmed)) return '';
   return /^[A-Za-z0-9._:/-]+$/.test(trimmed) ? trimmed : '';
+}
+
+export function normalizeRoomReplyDetail(raw: unknown): LiveVoiceReplyDetail {
+  if (typeof raw === 'string') {
+    const lower = raw.trim().toLowerCase().replace(/-/g, '_');
+    if (lower === 'brief' || lower === 'short' || lower === 'concise') return 'brief';
+    if (lower === 'detailed' || lower === 'full' || lower === 'thorough') return 'detailed';
+  }
+  return DEFAULT_LIVE_VOICE_REPLY_DETAIL;
+}
+
+export function normalizeRoomInstructions(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  let out = '';
+  let consecutiveNewlines = 0;
+  for (const ch of raw) {
+    if (ch === '\r') continue;
+    if (ch === '\n') {
+      consecutiveNewlines += 1;
+      if (consecutiveNewlines <= 2) out += '\n';
+      continue;
+    }
+    const code = ch.codePointAt(0) ?? 0;
+    if (
+      code <= 0x1f ||
+      (code >= 0x7f && code <= 0x9f) ||
+      code === 0x00ad ||
+      code === 0x061c ||
+      code === 0x180e ||
+      (code >= 0x200b && code <= 0x200f) ||
+      (code >= 0x202a && code <= 0x202e) ||
+      (code >= 0x2060 && code <= 0x2069) ||
+      code === 0xfeff
+    ) {
+      continue;
+    }
+    consecutiveNewlines = 0;
+    out += ch;
+  }
+  const trimmed = out.trim();
+  return Array.from(trimmed).slice(0, LIVE_VOICE_ROOM_INSTRUCTIONS_MAX_CHARS).join('');
 }
 
 export function isValidLiveVoiceEndpointUrl(raw: string): boolean {
@@ -208,6 +258,10 @@ export function parseSyncedLiveVoiceSettings(
       : typeof raw?.autoSpeakAgentReplies === 'boolean'
         ? raw.autoSpeakAgentReplies
         : false;
+  const roomReplyDetail = normalizeRoomReplyDetail(raw?.room_reply_detail ?? raw?.roomReplyDetail);
+  const roomInstructions = normalizeRoomInstructions(
+    raw?.room_instructions ?? raw?.roomInstructions
+  );
   return {
     version: LIVE_VOICE_SYNCED_SETTINGS_VERSION,
     protocol,
@@ -216,6 +270,8 @@ export function parseSyncedLiveVoiceSettings(
     voice,
     pttMode,
     autoSpeakAgentReplies,
+    roomReplyDetail,
+    roomInstructions,
   };
 }
 
@@ -231,6 +287,8 @@ export function serializeSyncedLiveVoiceSettings(
     voice: normalizeVoiceId(settings.voice),
     ptt_mode: Boolean(settings.pttMode),
     auto_speak_agent_replies: Boolean(settings.autoSpeakAgentReplies),
+    room_reply_detail: normalizeRoomReplyDetail(settings.roomReplyDetail),
+    room_instructions: normalizeRoomInstructions(settings.roomInstructions),
   };
 }
 

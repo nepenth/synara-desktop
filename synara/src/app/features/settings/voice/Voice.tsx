@@ -9,11 +9,15 @@ import { SequenceCardStyle, SettingsQuietControl } from '../styles.css';
 import {
   configureLiveVoice,
   DEFAULT_LIVE_VOICE_PROTOCOL,
+  DEFAULT_LIVE_VOICE_REPLY_DETAIL,
   GEMINI_LIVE_DEFAULT_ENDPOINT,
   getLiveVoiceStatus,
   isValidLiveVoiceEndpointUrl,
+  LIVE_VOICE_ROOM_INSTRUCTIONS_MAX_CHARS,
   loadSyncedLiveVoiceSettings,
   normalizeLiveVoiceProtocol,
+  normalizeRoomInstructions,
+  normalizeRoomReplyDetail,
   normalizeVoiceId,
   normalizeVoiceModel,
   probeLiveVoiceCapabilities,
@@ -21,6 +25,7 @@ import {
   syncLiveVoiceToken,
   type LiveVoiceCapabilities,
   type LiveVoiceProtocol,
+  type LiveVoiceReplyDetail,
   type LiveVoiceTokenSyncState,
 } from '../../room/liveVoiceBridge';
 import { updateLiveVoiceStatusSnapshot } from '../../room/LiveVoiceController';
@@ -55,6 +60,7 @@ function LiveVoiceConnectionSection() {
   const modelId = useId();
   const tokenId = useId();
   const voiceInputId = useId();
+  const roomInstructionsId = useId();
 
   const [protocol, setProtocol] = useState<LiveVoiceProtocol>(DEFAULT_LIVE_VOICE_PROTOCOL);
   const [endpointUrl, setEndpointUrl] = useState('');
@@ -65,6 +71,10 @@ function LiveVoiceConnectionSection() {
   const [voice, setVoice] = useState('');
   const [pttMode, setPttMode] = useState(true);
   const [autoSpeakAgentReplies, setAutoSpeakAgentReplies] = useState(false);
+  const [roomReplyDetail, setRoomReplyDetail] = useState<LiveVoiceReplyDetail>(
+    DEFAULT_LIVE_VOICE_REPLY_DETAIL
+  );
+  const [roomInstructions, setRoomInstructions] = useState('');
   const [capabilities, setCapabilities] = useState<LiveVoiceCapabilities | null>(null);
   const [probeMessage, setProbeMessage] = useState<string | null>(null);
   const [probing, setProbing] = useState(false);
@@ -87,6 +97,8 @@ function LiveVoiceConnectionSection() {
         setVoice(synced.voice);
         setPttMode(synced.pttMode);
         setAutoSpeakAgentReplies(synced.autoSpeakAgentReplies);
+        setRoomReplyDetail(synced.roomReplyDetail);
+        setRoomInstructions(synced.roomInstructions);
       } else if (status) {
         setProtocol(normalizeLiveVoiceProtocol(status.protocol));
         setEndpointUrl(status.endpointUrl);
@@ -94,6 +106,8 @@ function LiveVoiceConnectionSection() {
         setVoice(normalizeVoiceId(status.voice));
         setPttMode(status.pttMode);
         setAutoSpeakAgentReplies(status.autoSpeakAgentReplies);
+        setRoomReplyDetail(normalizeRoomReplyDetail(status.roomReplyDetail));
+        setRoomInstructions(normalizeRoomInstructions(status.roomInstructions));
       }
       if (status) {
         setHasToken(status.hasToken);
@@ -192,6 +206,8 @@ function LiveVoiceConnectionSection() {
           voice: normalizeVoiceId(trimmedVoice),
           pttMode,
           autoSpeakAgentReplies,
+          roomReplyDetail,
+          roomInstructions: normalizeRoomInstructions(roomInstructions),
         });
         if (next) {
           setHasToken(next.hasToken);
@@ -233,6 +249,7 @@ function LiveVoiceConnectionSection() {
     try {
       const normalizedModel = normalizeVoiceModel(trimmedModel);
       const normalizedVoice = normalizeVoiceId(trimmedVoice);
+      const normalizedRoomInstructions = normalizeRoomInstructions(roomInstructions);
       const next = await configureLiveVoice({
         protocol,
         endpointUrl: trimmedUrl,
@@ -242,6 +259,8 @@ function LiveVoiceConnectionSection() {
         voice: normalizedVoice,
         pttMode,
         autoSpeakAgentReplies,
+        roomReplyDetail,
+        roomInstructions: normalizedRoomInstructions,
       });
       await saveSyncedLiveVoiceSettings({
         protocol,
@@ -250,7 +269,10 @@ function LiveVoiceConnectionSection() {
         voice: normalizedVoice,
         pttMode,
         autoSpeakAgentReplies,
+        roomReplyDetail,
+        roomInstructions: normalizedRoomInstructions,
       });
+      setRoomInstructions(normalizedRoomInstructions);
       const tokenPresentAfter =
         next?.hasToken ?? (!clearToken && (hasToken || Boolean(bearerToken.trim())));
       if (next) {
@@ -525,6 +547,65 @@ function LiveVoiceConnectionSection() {
             />
           }
         />
+
+        <SettingTile
+          title="Room reply summary depth"
+          description="Control how thoroughly the voice facilitator summarizes incoming room agent replies (Brief: short 1–3 sentence headline; Balanced: scales naturally with technical depth; Detailed: thorough technical walkthrough)."
+          after={
+            <div className={css.SegmentedControl} role="group" aria-label="Room reply summary depth">
+              <button
+                type="button"
+                className={css.SegmentButton}
+                aria-pressed={roomReplyDetail === 'brief'}
+                onClick={() => setRoomReplyDetail('brief')}
+              >
+                Brief
+              </button>
+              <button
+                type="button"
+                className={css.SegmentButton}
+                aria-pressed={roomReplyDetail === 'balanced'}
+                onClick={() => setRoomReplyDetail('balanced')}
+              >
+                Balanced
+              </button>
+              <button
+                type="button"
+                className={css.SegmentButton}
+                aria-pressed={roomReplyDetail === 'detailed'}
+                onClick={() => setRoomReplyDetail('detailed')}
+              >
+                Detailed
+              </button>
+            </div>
+          }
+        />
+
+        <Box direction="Column" gap="100">
+          <Box justifyContent="SpaceBetween" alignItems="Center" gap="200">
+            <Text as="label" size="L400" priority="300" htmlFor={roomInstructionsId}>
+              Room facilitator instructions (optional)
+            </Text>
+            <Text size="T200" priority="300">
+              {Array.from(roomInstructions).length}/{LIVE_VOICE_ROOM_INSTRUCTIONS_MAX_CHARS}
+            </Text>
+          </Box>
+          <textarea
+            id={roomInstructionsId}
+            className={css.InstructionsTextarea}
+            maxLength={LIVE_VOICE_ROOM_INSTRUCTIONS_MAX_CHARS}
+            placeholder="Optional extra guidance appended to Synara's Matrix room facilitator prompt (e.g. 'My rooms run Hermes agents; call out build results, metrics, PR numbers, and open decisions before asking how to respond'). Leave blank for the default."
+            value={roomInstructions}
+            onChange={(evt) => {
+              setRoomInstructions(evt.currentTarget.value);
+              setError(null);
+            }}
+          />
+          <Text size="T200" priority="300">
+            Synced across devices. Appended to Synara&apos;s built-in room facilitator instructions
+            without altering delegation safety rules.
+          </Text>
+        </Box>
 
         {error && (
           <Text size="T200" role="alert" style={{ color: 'var(--tc-critical-high)' }}>

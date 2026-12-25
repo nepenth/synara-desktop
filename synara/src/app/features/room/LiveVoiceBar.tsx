@@ -321,6 +321,8 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
           voice,
           pttMode: nextPtt,
           autoSpeakAgentReplies: nextAutoSpeak,
+          roomReplyDetail: status.roomReplyDetail,
+          roomInstructions: status.roomInstructions,
         });
         if (next) updateLiveVoiceStatusSnapshot(next);
         void saveSyncedLiveVoiceSettings({
@@ -330,6 +332,8 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
           voice,
           pttMode: nextPtt,
           autoSpeakAgentReplies: nextAutoSpeak,
+          roomReplyDetail: status.roomReplyDetail,
+          roomInstructions: status.roomInstructions,
         }).catch(() => {});
       } catch {
         showToast('Could not update Live Voice option.');

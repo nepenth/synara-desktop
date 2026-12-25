@@ -116,3 +116,24 @@ export const SyncDot = style({
   borderRadius: '50%',
   background: 'currentColor',
 });
+
+export const InstructionsTextarea = style({
+  width: '100%',
+  minHeight: toRem(88),
+  resize: 'vertical',
+  padding: `${toRem(10)} ${toRem(12)}`,
+  borderRadius: toRem(8),
+  border: `1px solid ${color.SurfaceVariant.ContainerLine}`,
+  background: color.Background.Container,
+  color: color.Background.OnContainer,
+  fontFamily: 'inherit',
+  fontSize: toRem(13),
+  lineHeight: 1.45,
+  boxSizing: 'border-box',
+  selectors: {
+    '&:focus': {
+      outline: 'none',
+      borderColor: 'color-mix(in srgb, var(--tc-primary-high, #22d3ee) 70%, transparent)',
+    },
+  },
+});
