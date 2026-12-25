@@ -1,0 +1,22 @@
+{
+  "version": "3.19.0",
+  "headline": "Omni Live Voice, Matrix room facilitator & Voice settings",
+  "items": [
+    {
+      "text": "In-room Live Voice now relays your requests directly to the room agent and summarizes long replies naturally.",
+      "platforms": ["desktop", "ios"]
+    },
+    {
+      "text": "Configure Room reply summary depth (Brief, Balanced, Detailed) and custom room instructions in Settings, synced across devices.",
+      "platforms": ["desktop", "ios"]
+    },
+    {
+      "text": "Start a standalone General Live Voice session from the sidebar or Voice settings with an upgraded Omni Voice modal and floating pill.",
+      "platforms": ["desktop"]
+    },
+    {
+      "text": "Polished Omni Voice orb UI, non-clipping iOS voice controls, 44.1 kHz audio sync, and preserved server tools in General mode.",
+      "platforms": ["desktop", "ios"]
+    }
+  ]
+}

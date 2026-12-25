@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## [3.19.0] - 2026-12-25
+
+- Matrix room voice facilitator & synced Voice settings (core, desktop & iOS): upgraded in-room Live Voice (`LiveVoiceMode::Delegation`) into an intelligent room facilitator that relays spoken requests directly to the backend Matrix room agent without requiring explicit "tell the agent" phrasing, added configurable `LiveVoiceReplyDetail` (`Brief` 1,200 chars, `Balanced` 4,000 chars, `Detailed` 8,000 chars) and optional custom `room_instructions` (up to 1,500 chars) to synced `in.synara.live_voice` preferences across `synara-core`, Desktop, and iOS, and updated the `SynaraCore` Swift API snapshot.
+- General Omni Voice & UI/UX redesign (desktop & iOS): added standalone General Live Voice (`mode: "general"`) on macOS and Linux Desktop (`GeneralLiveVoiceModal`, sidebar and **Settings → Voice** entry points, reactive Omni Orb, Spacebar PTT, floating active pill); redesigned iOS `GeneralLiveVoiceSheet`, `ActiveGeneralLiveVoicePill`, and in-room `LiveVoiceBarView` / Desktop `LiveVoiceBar` with non-clipping pinned bottom controls, scroll/wrap-safe bars, and `Facilitator` / reply-depth indicators.
+- General mode server tools & 44.1 kHz sample-rate sync (core, desktop & iOS): omitted `instructions`, `tools`, and `tool_choice` from `session.update` in `LiveVoiceMode::General` so endpoints retain server-side tools while excluding the room-only `delegate` tool, and dynamically synced downlink audio playback rates from `session.updated` / `session.created` (supporting 44.1 kHz speech endpoints cleanly).
+- Security: resolved high-severity `domutils` production advisory in `synara/package-lock.json`.
+
 ## [3.18.0] - 2026-12-20
 
 - Standalone General Live Voice (core & iOS): added `LiveVoiceMode::General` (`"general"`) to `synara-core` (general conversational instructions, no Matrix tools, honoring Push-to-Talk vs. open-mic VAD across OpenAI Realtime and Gemini Live) with updated `SynaraCore` Swift API snapshot; added `LiveVoiceService.connectGeneral(settings:)`, `GeneralLiveVoiceSheet`, `ActiveGeneralLiveVoicePill`, root-level Live Voice settings hydration, and entry points from the Rooms header, empty/failed states, **Settings → Voice**, and the signed-out screen so users can talk directly with their configured voice endpoint outside any Matrix room.

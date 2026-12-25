@@ -6877,7 +6877,7 @@ dependencies = [
 
 [[package]]
 name = "synara"
-version = "3.18.0"
+version = "3.19.0"
 dependencies = [
  "base64 0.23.1",
  "block2",

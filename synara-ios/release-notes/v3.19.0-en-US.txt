@@ -1,0 +1,6 @@
+Synara 3.19.0 upgrades Live Voice into an intelligent Matrix room facilitator, adds synced Voice settings for room reply summary depth and custom facilitator instructions, polishes the General and in-room Omni Voice UI so bottom buttons never clip, preserves server tools in General mode, and syncs endpoint-negotiated 44.1 kHz audio sample rates.
+
+What to test:
+- Open Live Voice inside a Matrix room with a backend agent and speak a request directly (without saying "tell the agent"); confirm it relays cleanly into the room and summarizes incoming technical replies according to your Room reply summary depth setting.
+- Open Settings › Voice and adjust Room reply summary depth (Brief, Balanced, Detailed) and optional Room facilitator instructions; confirm settings persist and sync across devices.
+- Start a standalone General Live Voice session outside a room; confirm the Omni Orb sheet never clips the bottom Hold-to-Talk/Mute/End buttons, server tools remain available, and 44.1 kHz endpoints play back at natural pitch and speed.
