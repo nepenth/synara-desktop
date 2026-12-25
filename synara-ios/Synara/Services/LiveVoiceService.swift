@@ -2544,7 +2544,15 @@ final class LiveVoiceService: ObservableObject {
             case .sessionUpdated:
                 markReady()
             case .capabilities(let capabilities):
-                discoveredCapabilities = capabilities
+                if let inRate = capabilities.inputSampleRate {
+                    activeInputRate = inRate
+                }
+                if let outRate = capabilities.outputSampleRate {
+                    activeOutputRate = outRate
+                }
+                if capabilities.voices.isEmpty == false || capabilities.model != nil {
+                    discoveredCapabilities = capabilities
+                }
             case .inputCommitted:
                 if takePendingCommit(), let task = webSocketTask {
                     task.send(.string(SynaraCore.liveVoiceEncodeOpenaiResponseCreate(toolChoiceNone: false))) { _ in }
@@ -2704,7 +2712,7 @@ final class LiveVoiceService: ObservableObject {
     private func handleDelegateCall(name: String, callId: String, argumentsJson: String) {
         guard activeMode == .delegation, let roomID = activeRoomID else {
             let message = activeMode == .general
-                ? "Tools are disabled in General Voice mode."
+                ? "Room delegation is unavailable in General Live Voice mode."
                 : "Tools are disabled in Voice Summary mode."
             sendToolResult(callId: callId, name: name, status: "rejected", message: message)
             return

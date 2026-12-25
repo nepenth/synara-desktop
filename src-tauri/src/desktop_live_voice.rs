@@ -1721,6 +1721,22 @@ async fn start_session_locked(
                             output_sample_rate,
                         ) {
                             match ev {
+                                LiveVoiceServerEvent::Capabilities { capabilities } => {
+                                    if let Some(r) = capabilities.input_sample_rate {
+                                        input_sample_rate = r;
+                                    }
+                                    if let Some(r) = capabilities.output_sample_rate {
+                                        output_sample_rate = r;
+                                    }
+                                    if !capabilities.voices.is_empty()
+                                        || capabilities.model.is_some()
+                                    {
+                                        let mut guard =
+                                            state.inner.lock().unwrap_or_else(|p| p.into_inner());
+                                        guard.discovered_for_endpoint = endpoint_url.clone();
+                                        guard.discovered_capabilities = Some(capabilities);
+                                    }
+                                }
                                 LiveVoiceServerEvent::SessionUpdated => {
                                     updated = true;
                                     break;
@@ -1987,6 +2003,7 @@ async fn start_session_locked(
         let mut pending_openai_tool_outputs: Vec<String> = Vec::new();
         let mut cancelled_gemini_call_ids: HashSet<String> = HashSet::new();
         let mut ptt_mode_live = ptt_mode;
+        let mut output_sample_rate = output_sample_rate;
         // Gemini Live fixes automaticActivityDetection in the initial `setup` frame.
         let gemini_vad_disabled = ptt_mode || mode == LiveVoiceMode::Qa;
 
@@ -2246,7 +2263,12 @@ async fn start_session_locked(
                                             continue;
                                         }
                                         let (status_str, msg_str) = if mode != LiveVoiceMode::Delegation {
-                                            ("rejected", "Tools are disabled in Voice Summary mode.")
+                                            let msg = if mode == LiveVoiceMode::General {
+                                                "Room delegation is unavailable in General Live Voice mode."
+                                            } else {
+                                                "Tools are disabled in Voice Summary mode."
+                                            };
+                                            ("rejected", msg)
                                         } else {
                                             let decision = evaluate_delegate_tool_call(
                                                 &room_id_task,
@@ -2360,9 +2382,13 @@ async fn start_session_locked(
                                             break;
                                         }
                                     }
+                                    LiveVoiceServerEvent::Capabilities { capabilities } => {
+                                        if let Some(r) = capabilities.output_sample_rate {
+                                            output_sample_rate = r;
+                                        }
+                                    }
                                     LiveVoiceServerEvent::SessionCreated { .. }
-                                    | LiveVoiceServerEvent::SessionUpdated
-                                    | LiveVoiceServerEvent::Capabilities { .. } => {}
+                                    | LiveVoiceServerEvent::SessionUpdated => {}
                                 }
                             }
                             if fatal_break {

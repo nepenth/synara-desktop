@@ -452,7 +452,7 @@ final class LiveVoiceTests: XCTestCase {
         )
     }
 
-    func testGeneralVoiceModeOmitsToolsAndHonorsOpenMicVad() {
+    func testGeneralVoiceModeOmitsClientToolsAndHonorsOpenMicVad() {
         let openaiOpenMic = SynaraCore.liveVoiceEncodeOpenaiSessionUpdate(
             dialect: .ga,
             mode: .general,
@@ -461,10 +461,35 @@ final class LiveVoiceTests: XCTestCase {
             inputSampleRate: 24_000,
             outputSampleRate: 24_000
         )
-        XCTAssertTrue(openaiOpenMic.contains(#""tool_choice":"none""#))
-        XCTAssertTrue(openaiOpenMic.contains(#""tools":[]"#))
+        XCTAssertFalse(openaiOpenMic.contains(#""tool_choice""#))
+        XCTAssertFalse(openaiOpenMic.contains(#""tools""#))
+        XCTAssertFalse(openaiOpenMic.contains(#""instructions""#))
         XCTAssertTrue(openaiOpenMic.contains(#""type":"server_vad""#))
         XCTAssertFalse(openaiOpenMic.contains("Matrix chat room"))
+
+        let xaiGeneral44k = SynaraCore.liveVoiceEncodeOpenaiSessionUpdate(
+            dialect: .xai,
+            mode: .general,
+            voice: "aria_warm",
+            pttMode: false,
+            inputSampleRate: 16_000,
+            outputSampleRate: 44_100
+        )
+        XCTAssertFalse(xaiGeneral44k.contains(#""tool_choice""#))
+        XCTAssertFalse(xaiGeneral44k.contains(#""tools""#))
+        XCTAssertFalse(xaiGeneral44k.contains(#""instructions""#))
+        XCTAssertTrue(xaiGeneral44k.contains(#""rate":44100"#))
+
+        let qaSummary = SynaraCore.liveVoiceEncodeOpenaiSessionUpdate(
+            dialect: .xai,
+            mode: .qa,
+            voice: "aria_warm",
+            pttMode: true,
+            inputSampleRate: 16_000,
+            outputSampleRate: 44_100
+        )
+        XCTAssertTrue(qaSummary.contains(#""tool_choice":"none""#))
+        XCTAssertTrue(qaSummary.contains(#""tools":[]"#))
 
         let geminiOpenMic = SynaraCore.liveVoiceEncodeGeminiSetup(
             mode: .general,
@@ -473,6 +498,7 @@ final class LiveVoiceTests: XCTestCase {
             pttMode: false
         )
         XCTAssertFalse(geminiOpenMic.contains("functionDeclarations"))
+        XCTAssertFalse(geminiOpenMic.contains("Never call tools."))
         XCTAssertTrue(geminiOpenMic.contains(#""disabled":false"#))
 
         let geminiPtt = SynaraCore.liveVoiceEncodeGeminiSetup(
