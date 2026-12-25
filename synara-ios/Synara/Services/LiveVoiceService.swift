@@ -2697,7 +2697,16 @@ final class LiveVoiceService: ObservableObject {
         }
 
         // Acknowledge immediately so the voice model stays unstalled while Matrix dispatches.
-        sendToolResult(callId: callId, name: name, status: "dispatched", message: "Sent to the Matrix room for the agent.")
+        let dispatchMessage: String
+        switch call.kind {
+        case .task:
+            dispatchMessage = "Relayed to the Matrix room. Confirm briefly in a few words and wait for the room's reply without answering on its behalf."
+        case .interrupt:
+            dispatchMessage = "Relayed follow-up to the Matrix room. Confirm briefly and wait for the room's reply."
+        case .cancel:
+            dispatchMessage = "Relayed stop request to the Matrix room. Confirm briefly."
+        }
+        sendToolResult(callId: callId, name: name, status: "dispatched", message: dispatchMessage)
 
         guard let handler = delegateHandler else { return }
         let generation = sessionGeneration

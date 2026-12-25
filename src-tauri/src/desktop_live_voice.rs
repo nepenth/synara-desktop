@@ -2243,7 +2243,7 @@ async fn start_session_locked(
                                                                 call_id: cid,
                                                             },
                                                         );
-                                                        ("dispatched", "Sent to the Matrix room for the agent.")
+                                                        ("dispatched", "Relayed to the Matrix room. Confirm briefly in a few words and wait for the room's reply without answering on its behalf.")
                                                     } else {
                                                         ("duplicate", "Already sent that request to the room.")
                                                     }
@@ -2260,7 +2260,7 @@ async fn start_session_locked(
                                                                 call_id: cid,
                                                             },
                                                         );
-                                                        ("dispatched", "Sent follow-up instruction to the Matrix room.")
+                                                        ("dispatched", "Relayed follow-up to the Matrix room. Confirm briefly and wait for the room's reply.")
                                                     } else {
                                                         ("duplicate", "Already sent that follow-up to the room.")
                                                     }
@@ -2277,7 +2277,7 @@ async fn start_session_locked(
                                                                 call_id: cid,
                                                             },
                                                         );
-                                                        ("dispatched", "Sent cancel request to the Matrix room.")
+                                                        ("dispatched", "Relayed stop request to the Matrix room. Confirm briefly.")
                                                     } else {
                                                         ("duplicate", "Cancel request already sent.")
                                                     }
