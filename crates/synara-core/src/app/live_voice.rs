@@ -79,7 +79,7 @@ pub const DEFAULT_LIVE_VOICE_MODE: &str = "delegation";
 
 const DELEGATION_SYSTEM_INSTRUCTIONS: &str = "You are a fast, concise voice assistant inside a Matrix chat room. Answer quick conversational questions directly in brief spoken sentences. When the user asks you to perform heavy work, run tools, search, edit files, or send a task to the room agent, call the `delegate` tool with a clear task description. Never attempt to invoke slash or bang chat commands via `delegate`.";
 
-const GENERAL_SYSTEM_INSTRUCTIONS: &str = "You are a fast, helpful, concise voice assistant in a direct spoken conversation. Answer naturally in clear spoken sentences without reading raw code, URLs, or markdown punctuation. Never call tools.";
+const GENERAL_SYSTEM_INSTRUCTIONS: &str = "You are a fast, helpful, concise voice assistant in a direct spoken conversation. Answer naturally in clear spoken sentences without reading raw code, URLs, or markdown punctuation.";
 
 const QA_SYSTEM_INSTRUCTIONS: &str = "You are reading concise spoken summaries for hands-free listening. Respond in one or two short, clear sentences without reading code, URLs, or raw punctuation. Never call tools.";
 
@@ -1454,18 +1454,19 @@ pub fn encode_openai_session_update(
     output_sample_rate: u32,
 ) -> String {
     let clean_voice = normalize_live_voice_id(Some(voice));
+    // In `General` mode, omit `instructions`, `tools`, and `tool_choice` so the endpoint keeps its
+    // own conversational system prompt and server-side tools (e.g. web search / MCP) while never
+    // advertising Synara's room-only `delegate` client tool. `Qa` mode (Voice Summary / Read
+    // Replies) explicitly disables tools so read-aloud never invokes side effects.
     let instructions = match mode {
-        LiveVoiceMode::Delegation => DELEGATION_SYSTEM_INSTRUCTIONS,
-        LiveVoiceMode::General => GENERAL_SYSTEM_INSTRUCTIONS,
-        LiveVoiceMode::Qa => QA_SYSTEM_INSTRUCTIONS,
+        LiveVoiceMode::Delegation => Some(DELEGATION_SYSTEM_INSTRUCTIONS),
+        LiveVoiceMode::General => None,
+        LiveVoiceMode::Qa => Some(QA_SYSTEM_INSTRUCTIONS),
     };
-    let tools = match mode {
-        LiveVoiceMode::Delegation => vec![openai_delegate_tool_json()],
-        LiveVoiceMode::General | LiveVoiceMode::Qa => Vec::new(),
-    };
-    let tool_choice = match mode {
-        LiveVoiceMode::Delegation => "auto",
-        LiveVoiceMode::General | LiveVoiceMode::Qa => "none",
+    let tools_and_choice = match mode {
+        LiveVoiceMode::Delegation => Some((vec![openai_delegate_tool_json()], "auto")),
+        LiveVoiceMode::General => None,
+        LiveVoiceMode::Qa => Some((Vec::new(), "none")),
     };
     let in_rate = if is_allowed_sample_rate(input_sample_rate) {
         input_sample_rate
@@ -1507,19 +1508,27 @@ pub fn encode_openai_session_update(
                 output_audio.insert("voice".to_owned(), json!(clean_voice));
             }
 
+            let mut session = serde_json::Map::new();
+            session.insert("type".to_owned(), json!("realtime"));
+            session.insert("output_modalities".to_owned(), json!(["audio"]));
+            if let Some(inst) = instructions {
+                session.insert("instructions".to_owned(), json!(inst));
+            }
+            if let Some((tools, tool_choice)) = tools_and_choice {
+                session.insert("tool_choice".to_owned(), json!(tool_choice));
+                session.insert("tools".to_owned(), JsonValue::Array(tools));
+            }
+            session.insert(
+                "audio".to_owned(),
+                json!({
+                    "input": JsonValue::Object(input_audio),
+                    "output": JsonValue::Object(output_audio),
+                }),
+            );
+
             json!({
                 "type": "session.update",
-                "session": {
-                    "type": "realtime",
-                    "output_modalities": ["audio"],
-                    "instructions": instructions,
-                    "tool_choice": tool_choice,
-                    "tools": tools,
-                    "audio": {
-                        "input": JsonValue::Object(input_audio),
-                        "output": JsonValue::Object(output_audio),
-                    }
-                }
+                "session": JsonValue::Object(session)
             })
             .to_string()
         }
@@ -1528,7 +1537,9 @@ pub fn encode_openai_session_update(
             if !clean_voice.is_empty() {
                 session.insert("voice".to_owned(), json!(clean_voice));
             }
-            session.insert("instructions".to_owned(), json!(instructions));
+            if let Some(inst) = instructions {
+                session.insert("instructions".to_owned(), json!(inst));
+            }
             session.insert(
                 "turn_detection".to_owned(),
                 if ptt_mode || mode == LiveVoiceMode::Qa {
@@ -1537,8 +1548,10 @@ pub fn encode_openai_session_update(
                     json!({ "type": "server_vad" })
                 },
             );
-            session.insert("tools".to_owned(), JsonValue::Array(tools));
-            session.insert("tool_choice".to_owned(), json!(tool_choice));
+            if let Some((tools, tool_choice)) = tools_and_choice {
+                session.insert("tools".to_owned(), JsonValue::Array(tools));
+                session.insert("tool_choice".to_owned(), json!(tool_choice));
+            }
             session.insert(
                 "audio".to_owned(),
                 json!({
@@ -1558,7 +1571,9 @@ pub fn encode_openai_session_update(
                 session.insert("voice".to_owned(), json!(clean_voice));
             }
             session.insert("modalities".to_owned(), json!(["text", "audio"]));
-            session.insert("instructions".to_owned(), json!(instructions));
+            if let Some(inst) = instructions {
+                session.insert("instructions".to_owned(), json!(inst));
+            }
             session.insert("input_audio_format".to_owned(), json!("pcm16"));
             session.insert("output_audio_format".to_owned(), json!("pcm16"));
             session.insert(
@@ -1573,8 +1588,10 @@ pub fn encode_openai_session_update(
                     })
                 },
             );
-            session.insert("tools".to_owned(), JsonValue::Array(tools));
-            session.insert("tool_choice".to_owned(), json!(tool_choice));
+            if let Some((tools, tool_choice)) = tools_and_choice {
+                session.insert("tools".to_owned(), JsonValue::Array(tools));
+                session.insert("tool_choice".to_owned(), json!(tool_choice));
+            }
             json!({
                 "type": "session.update",
                 "session": JsonValue::Object(session)
@@ -1950,7 +1967,27 @@ fn decode_openai_realtime_events(
                 capabilities,
             }]
         }
-        "session.updated" => vec![LiveVoiceServerEvent::SessionUpdated],
+        "session.updated" => {
+            let mut out = Vec::with_capacity(2);
+            if let Some(session_obj) = obj.get("session").and_then(JsonValue::as_object) {
+                let mut capabilities = extract_capabilities_from_object(session_obj, None);
+                if capabilities.voices.is_empty() {
+                    if let Some(top_voices) = obj.get("voices") {
+                        capabilities.voices = parse_voice_options_array(top_voices);
+                    }
+                }
+                let has_useful_caps = capabilities.model.is_some()
+                    || capabilities.default_voice.is_some()
+                    || !capabilities.voices.is_empty()
+                    || capabilities.input_sample_rate.is_some()
+                    || capabilities.output_sample_rate.is_some();
+                if has_useful_caps {
+                    out.push(LiveVoiceServerEvent::Capabilities { capabilities });
+                }
+            }
+            out.push(LiveVoiceServerEvent::SessionUpdated);
+            out
+        }
         "capabilities" => {
             let capabilities = extract_capabilities_from_object(obj, None);
             vec![LiveVoiceServerEvent::Capabilities { capabilities }]
@@ -3015,12 +3052,80 @@ mod tests {
             24_000,
         ))
         .unwrap();
-        assert_eq!(openai_general["session"]["tools"], json!([]));
-        assert_eq!(openai_general["session"]["tool_choice"], "none");
+        assert!(openai_general["session"].get("tools").is_none());
+        assert!(openai_general["session"].get("tool_choice").is_none());
+        assert!(openai_general["session"].get("instructions").is_none());
         assert_eq!(
             openai_general["session"]["audio"]["input"]["turn_detection"]["type"],
             "server_vad"
         );
+
+        let xai_general_44k: JsonValue = serde_json::from_str(&encode_openai_session_update(
+            OpenAiRealtimeDialect::Xai,
+            LiveVoiceMode::General,
+            "aria_warm",
+            false,
+            16_000,
+            44_100,
+        ))
+        .unwrap();
+        assert_eq!(xai_general_44k["session"]["voice"], "aria_warm");
+        assert!(xai_general_44k["session"].get("tools").is_none());
+        assert!(xai_general_44k["session"].get("tool_choice").is_none());
+        assert!(xai_general_44k["session"].get("instructions").is_none());
+        assert_eq!(
+            xai_general_44k["session"]["audio"]["input"]["format"]["rate"],
+            16_000
+        );
+        assert_eq!(
+            xai_general_44k["session"]["audio"]["output"]["format"]["rate"],
+            44_100
+        );
+
+        let beta_general: JsonValue = serde_json::from_str(&encode_openai_session_update(
+            OpenAiRealtimeDialect::Beta,
+            LiveVoiceMode::General,
+            "",
+            true,
+            24_000,
+            24_000,
+        ))
+        .unwrap();
+        assert!(beta_general["session"].get("tools").is_none());
+        assert!(beta_general["session"].get("tool_choice").is_none());
+        assert!(beta_general["session"].get("instructions").is_none());
+
+        // `session.updated` propagates negotiated 44.1 kHz output sample rate and voices via
+        // `Capabilities` ahead of `SessionUpdated`.
+        let session_updated_msg = json!({
+            "type": "session.updated",
+            "session": {
+                "voice": "aria_warm",
+                "voices": ["aria_warm", "marcus_warm"],
+                "audio": {
+                    "input": { "format": { "type": "audio/pcm", "rate": 16_000 } },
+                    "output": { "format": { "type": "audio/pcm", "rate": 44_100 } }
+                }
+            }
+        })
+        .to_string();
+        let updated_events = decode_protocol_server_events(
+            LiveVoiceProtocol::OpenaiRealtime,
+            "wss://voice.example.com/v1/realtime",
+            &session_updated_msg,
+            24_000,
+        );
+        assert_eq!(updated_events.len(), 2);
+        match &updated_events[0] {
+            LiveVoiceServerEvent::Capabilities { capabilities } => {
+                assert_eq!(capabilities.default_voice.as_deref(), Some("aria_warm"));
+                assert_eq!(capabilities.input_sample_rate, Some(16_000));
+                assert_eq!(capabilities.output_sample_rate, Some(44_100));
+                assert_eq!(capabilities.voices.len(), 2);
+            }
+            other => panic!("expected Capabilities before SessionUpdated, got {other:?}"),
+        }
+        assert_eq!(updated_events[1], LiveVoiceServerEvent::SessionUpdated);
 
         // Decode combined serverContent audio + transcription + turnComplete
         let pcm = vec![0x10u8, 0x20, 0x30, 0x40];
