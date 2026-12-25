@@ -524,7 +524,7 @@ fn status_dto_from_inner(inner: &InnerState) -> DesktopLiveVoiceStatusDto {
             session.ptt_active.load(Ordering::Relaxed),
             session.muted.load(Ordering::Relaxed),
             is_playback_active(session),
-            Some(session.room_id.clone()),
+            (!session.room_id.is_empty()).then(|| session.room_id.clone()),
             Some(session.mode.as_str().to_owned()),
         ),
         None => (false, false, false, None, None),
@@ -2932,11 +2932,16 @@ pub async fn desktop_live_voice_start(
     if recorder.is_recording() {
         return Err("Stop voice message recording before starting Live Voice.".to_owned());
     }
-    let room_id = input.room_id.trim().to_owned();
-    if room_id.is_empty() {
-        return Err("A room ID is required to start live voice.".to_owned());
-    }
     let mode = LiveVoiceMode::parse(input.mode.as_deref()).map_err(str::to_owned)?;
+    let room_id = if mode == LiveVoiceMode::General {
+        String::new()
+    } else {
+        let trimmed = input.room_id.trim().to_owned();
+        if trimmed.is_empty() {
+            return Err("A room ID is required to start live voice.".to_owned());
+        }
+        trimmed
+    };
     let _lifecycle = state.lifecycle_lock.lock().await;
     start_session_locked(
         app,

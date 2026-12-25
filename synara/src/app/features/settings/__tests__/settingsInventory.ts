@@ -362,6 +362,16 @@ export const SETTINGS_INVENTORY: InventoryPage[] = [
             stores: 'account data: in.synara.live_voice',
             when: 'synaraDesktop',
           },
+          {
+            title: 'Room reply summary depth',
+            stores: 'account data: in.synara.live_voice',
+            when: 'synaraDesktop',
+          },
+          {
+            title: 'Room facilitator instructions',
+            stores: 'account data: in.synara.live_voice',
+            when: 'synaraDesktop',
+          },
         ],
       },
     ],

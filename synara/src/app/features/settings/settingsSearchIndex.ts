@@ -593,6 +593,24 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
     synonyms: ['auto speak', 'read replies', 'speak replies', 'agent', 'hermes', 'voice summary'],
     when: 'synaraDesktop',
   },
+  {
+    page: P.VoicePage,
+    section: 'Live voice',
+    title: 'Room reply summary depth',
+    description:
+      'Control how thoroughly the voice facilitator summarizes incoming room agent replies (Brief: short 1–3 sentence headline; Balanced: scales naturally with technical depth; Detailed: thorough technical walkthrough).',
+    synonyms: ['brief', 'balanced', 'detailed', 'summary depth', 'facilitator', 'relay', 'hermes'],
+    when: 'synaraDesktop',
+  },
+  {
+    page: P.VoicePage,
+    section: 'Live voice',
+    title: 'Room facilitator instructions',
+    description:
+      'Optional extra guidance appended to Synara’s Matrix room voice facilitator prompt, synced across devices.',
+    synonyms: ['custom instructions', 'system prompt', 'facilitator', 'relay', 'hermes', 'room'],
+    when: 'synaraDesktop',
+  },
 
   // Privacy
   {

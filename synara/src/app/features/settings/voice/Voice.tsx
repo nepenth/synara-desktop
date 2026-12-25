@@ -28,7 +28,10 @@ import {
   type LiveVoiceReplyDetail,
   type LiveVoiceTokenSyncState,
 } from '../../room/liveVoiceBridge';
-import { updateLiveVoiceStatusSnapshot } from '../../room/LiveVoiceController';
+import {
+  openGeneralLiveVoice,
+  updateLiveVoiceStatusSnapshot,
+} from '../../room/LiveVoiceController';
 import * as css from './Voice.css';
 
 function tokenSyncBadgeCopy(state: LiveVoiceTokenSyncState, hasToken: boolean): string {
@@ -441,16 +444,28 @@ function LiveVoiceConnectionSection() {
           title="Voice"
           description="Use the endpoint's default voice, pick a voice discovered from your server, or enter any model-supported voice ID."
           after={
-            <Button
-              className={SettingsQuietControl}
-              size="300"
-              variant="Secondary"
-              fill="Soft"
-              disabled={probing || !trimmedUrl || !urlValid}
-              onClick={() => void runProbe()}
-            >
-              <Text size="B300">{probing ? 'Checking…' : 'Test & refresh voices'}</Text>
-            </Button>
+            <Box gap="200" alignItems="Center">
+              <Button
+                className={SettingsQuietControl}
+                size="300"
+                variant="Primary"
+                fill="Soft"
+                disabled={!trimmedUrl || !urlValid}
+                onClick={() => openGeneralLiveVoice()}
+              >
+                <Text size="B300">Start voice conversation</Text>
+              </Button>
+              <Button
+                className={SettingsQuietControl}
+                size="300"
+                variant="Secondary"
+                fill="Soft"
+                disabled={probing || !trimmedUrl || !urlValid}
+                onClick={() => void runProbe()}
+              >
+                <Text size="B300">{probing ? 'Checking…' : 'Test & refresh voices'}</Text>
+              </Button>
+            </Box>
           }
         />
 
@@ -552,7 +567,11 @@ function LiveVoiceConnectionSection() {
           title="Room reply summary depth"
           description="Control how thoroughly the voice facilitator summarizes incoming room agent replies (Brief: short 1–3 sentence headline; Balanced: scales naturally with technical depth; Detailed: thorough technical walkthrough)."
           after={
-            <div className={css.SegmentedControl} role="group" aria-label="Room reply summary depth">
+            <div
+              className={css.SegmentedControl}
+              role="group"
+              aria-label="Room reply summary depth"
+            >
               <button
                 type="button"
                 className={css.SegmentButton}

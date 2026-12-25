@@ -14,6 +14,7 @@ import {
   stopLiveVoice,
 } from './liveVoiceBridge';
 import {
+  openGeneralLiveVoice,
   setLiveVoiceActiveThreadRoot,
   updateLiveVoiceStatusSnapshot,
   useIsLiveVoiceConfigured,
@@ -233,13 +234,19 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
     void setLiveVoicePtt(true).catch(() => {});
   }, []);
 
-  const isLiveHere = status?.state === 'live' && status.activeRoomId === roomId;
+  const isStandaloneGeneral =
+    (status?.state === 'live' || status?.state === 'connecting') &&
+    status.activeMode === 'general' &&
+    !status.activeRoomId;
+  const isLiveHere =
+    status?.state === 'live' && status.activeRoomId === roomId && status.activeMode !== 'general';
   const isLiveElsewhere =
     (status?.state === 'live' || status?.state === 'connecting') &&
-    Boolean(status.activeRoomId) &&
-    status.activeRoomId !== roomId;
+    (isStandaloneGeneral || (Boolean(status.activeRoomId) && status.activeRoomId !== roomId));
   const isConnectingHere =
-    status?.state === 'connecting' && (!status.activeRoomId || status.activeRoomId === roomId);
+    status?.state === 'connecting' &&
+    status.activeMode !== 'general' &&
+    (!status.activeRoomId || status.activeRoomId === roomId);
   const isError = status?.state === 'error' && Boolean(status.lastError);
   const pttEnabled = Boolean(status?.pttMode);
   const muted = Boolean(status?.muted);
@@ -372,48 +379,61 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
 
   const statusLabel = isError
     ? 'Live Voice error'
-    : isLiveElsewhere
-      ? 'Live Voice active in another room'
-      : isConnectingHere
-        ? 'Connecting to Live Voice…'
-        : isSummarySession
-          ? effectivePlayback
-            ? 'Reading Voice Summary'
-            : 'Summarizing…'
-          : effectivePlayback
-            ? 'Speaking'
-            : pttEnabled
-              ? status?.pttActive
-                ? 'Listening'
-                : 'Ready — hold to talk'
-              : muted
-                ? 'Microphone muted'
-                : 'Listening';
+    : isStandaloneGeneral
+      ? 'Direct Omni Voice active'
+      : isLiveElsewhere
+        ? 'Live Voice active in another room'
+        : isConnectingHere
+          ? 'Connecting to Live Voice…'
+          : isSummarySession
+            ? effectivePlayback
+              ? 'Reading Voice Summary'
+              : 'Summarizing…'
+            : effectivePlayback
+              ? 'Speaking'
+              : pttEnabled
+                ? status?.pttActive
+                  ? 'Listening'
+                  : 'Ready — hold to talk'
+                : muted
+                  ? 'Microphone muted'
+                  : 'Listening';
+
+  const replyDetailLabel =
+    status?.roomReplyDetail === 'brief'
+      ? 'Brief'
+      : status?.roomReplyDetail === 'detailed'
+        ? 'Detailed'
+        : 'Balanced';
 
   const animateOrb = isConnectingHere || effectivePlayback || isSummarySession;
 
   return (
     <div className={css.HudContainer} data-testid="live-voice-bar">
       <div className={css.HudSurface} data-tone={tone} role="region" aria-label="Live Voice">
-        <Box alignItems="Center" gap="300" style={{ minWidth: 0, flexGrow: 1 }}>
+        <Box alignItems="Center" gap="300" style={{ minWidth: 180, flex: '1 1 220px' }}>
           <ReactiveWaveformOrb level={muted ? 0 : level} animated={animateOrb} />
           <div className={css.StatusStack}>
             <div className={css.StatusHeaderRow}>
               <span className={css.StatusLabel}>{statusLabel}</span>
+              {isLiveHere && !isSummarySession && (
+                <span className={css.RolePill}>Room facilitator</span>
+              )}
+              {isLiveHere && !isSummarySession && status?.autoSpeakAgentReplies && (
+                <span className={css.RolePill} data-kind="subtle">
+                  {replyDetailLabel}
+                </span>
+              )}
             </div>
             {caption ? (
-              <Text size="T200" priority="300" truncate>
-                {caption}
-              </Text>
+              <div className={css.CaptionText}>{caption}</div>
             ) : isError && status?.lastError ? (
-              <Text size="T200" priority="300" truncate>
-                {status.lastError}
-              </Text>
+              <div className={css.CaptionText}>{status.lastError}</div>
             ) : null}
           </div>
         </Box>
 
-        <Box alignItems="Center" gap="200" shrink="No">
+        <div className={css.ControlsRow}>
           {isLiveHere && !isSummarySession && (
             <>
               <div className={css.ModePillGroup} role="group" aria-label="Microphone mode">
@@ -513,6 +533,12 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
             </>
           )}
 
+          {isStandaloneGeneral && (
+            <button type="button" className={css.ActionPill} onClick={() => openGeneralLiveVoice()}>
+              Open
+            </button>
+          )}
+
           {isLiveElsewhere && (
             <button
               type="button"
@@ -521,7 +547,7 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
               disabled={busy}
               onClick={() => void handleStartHere()}
             >
-              Move here
+              {isStandaloneGeneral ? 'Switch to room' : 'Move here'}
             </button>
           )}
 
@@ -546,7 +572,7 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
           >
             {isError ? 'Dismiss' : 'End'}
           </button>
-        </Box>
+        </div>
       </div>
     </div>
   );

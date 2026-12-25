@@ -27,7 +27,7 @@ export const DEFAULT_LIVE_VOICE_PROTOCOL: LiveVoiceProtocol = 'openai_realtime';
 export const GEMINI_LIVE_DEFAULT_ENDPOINT =
   'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
 
-export type LiveVoiceMode = 'delegation' | 'qa';
+export type LiveVoiceMode = 'delegation' | 'general' | 'qa';
 export type LiveVoiceReplyDetail = 'brief' | 'balanced' | 'detailed';
 export const DEFAULT_LIVE_VOICE_REPLY_DETAIL: LiveVoiceReplyDetail = 'balanced';
 export const LIVE_VOICE_ROOM_INSTRUCTIONS_MAX_CHARS = 1_500;
@@ -435,14 +435,20 @@ export async function probeLiveVoiceCapabilities(
 }
 
 export async function startLiveVoice(input: {
-  roomId: string;
+  roomId?: string;
   mode?: LiveVoiceMode;
   voice?: string;
 }): Promise<DesktopLiveVoiceStatus | null> {
   if (!isSynaraDesktop()) return null;
   const res = await invokeDesktopWithAvailability<DesktopLiveVoiceStatus>(
     'desktop_live_voice_start',
-    { input }
+    {
+      input: {
+        roomId: input.roomId ?? '',
+        mode: input.mode ?? 'delegation',
+        voice: input.voice,
+      },
+    }
   );
   return res.available ? (res.value ?? null) : null;
 }

@@ -1,5 +1,6 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import React, { useEffect, useSyncExternalStore } from 'react';
 import { isSynaraDesktop } from '../../utils/desktop';
+import { GeneralLiveVoiceModal } from './GeneralLiveVoiceModal';
 import { showToast } from '../../components/toast';
 import { subscribeNativeAccountData, getCachedAccountData } from '../../native/nativeAccountData';
 import { readRoomMembersWithNativeOwner } from '../../hooks/nativeRoomMembersOwner';
@@ -34,6 +35,32 @@ let snapshot: StoreSnapshot = {
   level: 0,
   playbackActive: false,
 };
+
+let generalVoiceOpen = false;
+const generalVoiceListeners = new Set<() => void>();
+
+export function openGeneralLiveVoice(): void {
+  if (generalVoiceOpen) return;
+  generalVoiceOpen = true;
+  generalVoiceListeners.forEach((fn) => fn());
+}
+
+export function closeGeneralLiveVoice(): void {
+  if (!generalVoiceOpen) return;
+  generalVoiceOpen = false;
+  generalVoiceListeners.forEach((fn) => fn());
+}
+
+export function useGeneralLiveVoiceOpen(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      generalVoiceListeners.add(cb);
+      return () => generalVoiceListeners.delete(cb);
+    },
+    () => generalVoiceOpen,
+    () => false
+  );
+}
 
 const activeThreadRootByRoom = new Map<string, string | undefined>();
 const selectedAgentByRoom = new Map<string, string | undefined>();
@@ -240,5 +267,5 @@ export function LiveVoiceController() {
     };
   }, []);
 
-  return null;
+  return <GeneralLiveVoiceModal />;
 }
