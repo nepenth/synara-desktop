@@ -108,6 +108,7 @@ extension LiveVoiceDialRequest: Sendable
 extension LiveVoiceMode: Sendable
 extension LiveVoiceOption: Sendable
 extension LiveVoiceProtocol: Sendable
+extension LiveVoiceReplyDetail: Sendable
 extension LiveVoiceServerEvent: Sendable
 extension LiveVoiceSettingsCommandError: Sendable
 extension LiveVoiceSyncedSettings: Sendable
@@ -897,6 +898,10 @@ public enum LiveVoiceMode: Equatable, Hashable
 public enum LiveVoiceProtocol: Equatable, Hashable
   case openaiRealtime
   case geminiLive
+public enum LiveVoiceReplyDetail: Equatable, Hashable
+  case brief
+  case balanced
+  case detailed
 public enum LiveVoiceServerEvent: Equatable, Hashable
   case sessionCreated(dialect: OpenAiRealtimeDialect?, capabilities: LiveVoiceCapabilities)
   case sessionUpdated
@@ -1288,6 +1293,7 @@ public func liveVoiceEncodeGeminiAudioChunk(pcm16Le: Data, inputSampleRate: UInt
 public func liveVoiceEncodeGeminiAudioStreamEnd() -> String
 public func liveVoiceEncodeGeminiProbeSetup(model: String) -> String
 public func liveVoiceEncodeGeminiSetup(mode: LiveVoiceMode, model: String, voice: String, pttMode: Bool) -> String
+public func liveVoiceEncodeGeminiSetupWithInstructions(mode: LiveVoiceMode, model: String, voice: String, pttMode: Bool, customRoomInstructions: String?) -> String
 public func liveVoiceEncodeGeminiToolResponse(callId: String, name: String, status: String, message: String) -> String
 public func liveVoiceEncodeGeminiUserText(text: String) -> String?
 public func liveVoiceEncodeOpenaiAudioAppend(pcm16Le: Data) -> String
@@ -1297,13 +1303,16 @@ public func liveVoiceEncodeOpenaiFunctionCallOutput(callId: String, status: Stri
 public func liveVoiceEncodeOpenaiResponseCancel() -> String
 public func liveVoiceEncodeOpenaiResponseCreate(toolChoiceNone: Bool) -> String
 public func liveVoiceEncodeOpenaiSessionUpdate(dialect: OpenAiRealtimeDialect, mode: LiveVoiceMode, voice: String, pttMode: Bool, inputSampleRate: UInt32, outputSampleRate: UInt32) -> String
+public func liveVoiceEncodeOpenaiSessionUpdateWithInstructions(dialect: OpenAiRealtimeDialect, mode: LiveVoiceMode, voice: String, pttMode: Bool, inputSampleRate: UInt32, outputSampleRate: UInt32, customRoomInstructions: String?) -> String
 public func liveVoiceEncodeOpenaiUserTextFrames(text: String, toolChoiceNone: Bool) -> [String]
 public func liveVoiceEndpointOriginKey(`protocol`: LiveVoiceProtocol, endpointUrl: String) -> String?
 public func liveVoiceEvaluateDelegateCall(roomId: String, name: String, callId: String?, argumentsJson: String) -> LiveVoiceDelegateDecision
 public func liveVoiceFallbackOpenaiDialect(current: OpenAiRealtimeDialect, param: String?) -> OpenAiRealtimeDialect?
 public func liveVoiceFormatAgentApprovalPrompt(rawApprovalBody: String) -> String
 public func liveVoiceFormatAgentReplyPrompt(senderName: String?, rawReply: String) -> String?
+public func liveVoiceFormatAgentReplyPromptWithDetail(senderName: String?, rawReply: String, detail: LiveVoiceReplyDetail) -> String?
 public func liveVoiceNormalizeModel(raw: String?) -> String
+public func liveVoiceNormalizeRoomInstructions(raw: String?) -> String
 public func liveVoiceNormalizeVoiceId(raw: String?) -> String
 public func liveVoicePcm16Rms(pcm16Le: Data) -> Float
 public func liveVoiceSanitizeForSummary(raw: String, senderName: String?) -> String?
@@ -1882,7 +1891,9 @@ public struct LiveVoiceSyncedSettings: Equatable, Hashable
   public var voice: String
   public var pttMode: Bool
   public var autoSpeakAgentReplies: Bool
-  public init(version: UInt32, `protocol`: LiveVoiceProtocol, endpointUrl: String, model: String, voice: String, pttMode: Bool, autoSpeakAgentReplies: Bool)
+  public var roomReplyDetail: LiveVoiceReplyDetail
+  public var roomInstructions: String
+  public init(version: UInt32, `protocol`: LiveVoiceProtocol, endpointUrl: String, model: String, voice: String, pttMode: Bool, autoSpeakAgentReplies: Bool, roomReplyDetail: LiveVoiceReplyDetail, roomInstructions: String)
 public struct LiveVoiceTokenPullDto: Equatable, Hashable
   public var status: LiveVoiceTokenPullStatus
   public var token: String?

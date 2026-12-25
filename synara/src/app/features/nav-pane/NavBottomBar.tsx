@@ -76,6 +76,12 @@ import {
   useOwnPresence,
 } from '../matrix-presence/ownPresence';
 import { AccountMenu, OwnPresenceDot } from './AccountMenu';
+import {
+  openGeneralLiveVoice,
+  useIsLiveVoiceConfigured,
+  useLiveVoiceSnapshot,
+} from '../room/LiveVoiceController';
+import { LiveVoiceWaveformGlyph } from '../room/LiveVoiceBar';
 import * as depthCss from '../../styles/Depth.css';
 import * as css from './NavPane.css';
 
@@ -518,6 +524,33 @@ export function AccountBarItem({ showLabel }: { showLabel: boolean }) {
   );
 }
 
+function VoiceBarItem({ showLabel }: { showLabel: boolean }) {
+  const configured = useIsLiveVoiceConfigured();
+  const { status } = useLiveVoiceSnapshot();
+  const isGeneralLive =
+    (status?.state === 'live' || status?.state === 'connecting') &&
+    status.activeMode === 'general' &&
+    !status.activeRoomId;
+  if (!configured && !isGeneralLive) return null;
+  return (
+    <BarItem
+      label="Voice"
+      tooltip={isGeneralLive ? 'Open active Omni Voice conversation' : 'Start direct Omni Voice'}
+      icon={
+        <span style={{ color: isGeneralLive ? '#22d3ee' : undefined, display: 'inline-flex' }}>
+          <LiveVoiceWaveformGlyph size={showLabel ? 20 : 22} />
+        </span>
+      }
+      badge={isGeneralLive ? { kind: 'status', tone: 'Success', text: 'Live' } : { kind: 'none' }}
+      selected={isGeneralLive}
+      showLabel={showLabel}
+      aria-haspopup="dialog"
+      onClick={() => openGeneralLiveVoice()}
+      testId="nav-bottom-bar-voice"
+    />
+  );
+}
+
 /**
  * The list column's bottom bar (N2): Home, Activity, Approvals and the
  * account. 24px icons with tooltips; 20px icons above text labels once the
@@ -538,6 +571,7 @@ export function NavBottomBar({ navWidth }: { navWidth?: number }) {
       <HomeBarItem showLabel={showLabel} />
       <ActivityBarItem showLabel={showLabel} />
       <ApprovalsBarItem showLabel={showLabel} />
+      <VoiceBarItem showLabel={showLabel} />
       <AccountBarItem showLabel={showLabel} />
     </nav>
   );

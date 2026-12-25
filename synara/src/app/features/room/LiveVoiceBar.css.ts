@@ -21,16 +21,17 @@ export const HudContainer = style({
 export const HudSurface = style({
   pointerEvents: 'auto',
   display: 'flex',
+  flexWrap: 'wrap',
   alignItems: 'center',
   justifyContent: 'space-between',
-  gap: config.space.S300,
-  padding: `${toRem(9)} ${toRem(14)}`,
-  borderRadius: toRem(14),
-  background: 'color-mix(in srgb, var(--bg-surface-variant) 86%, transparent)',
-  backdropFilter: 'blur(16px)',
+  gap: `${toRem(8)} ${config.space.S300}`,
+  padding: `${toRem(10)} ${toRem(14)}`,
+  borderRadius: toRem(16),
+  background: 'color-mix(in srgb, var(--bg-surface-variant) 88%, transparent)',
+  backdropFilter: 'blur(20px)',
   border: '1px solid color-mix(in srgb, #22d3ee 36%, var(--bg-surface-border))',
   boxShadow:
-    '0 8px 28px -10px rgba(0, 0, 0, 0.36), 0 0 0 1px color-mix(in srgb, #22d3ee 14%, transparent) inset',
+    '0 10px 30px -12px rgba(0, 0, 0, 0.42), 0 0 0 1px color-mix(in srgb, #22d3ee 14%, transparent) inset',
   transition: 'border-color 180ms ease, box-shadow 180ms ease',
   selectors: {
     '&[data-tone="speaking"]': {
@@ -175,15 +176,56 @@ export const StatusStack = style({
 export const StatusHeaderRow = style({
   display: 'flex',
   alignItems: 'center',
-  gap: config.space.S200,
+  flexWrap: 'wrap',
+  gap: toRem(6),
   minWidth: 0,
 });
 
 export const StatusLabel = style({
   fontSize: toRem(13),
-  fontWeight: 600,
+  fontWeight: 650,
   color: 'var(--tc-surface-high)',
   whiteSpace: 'nowrap',
+});
+
+export const RolePill = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  padding: `${toRem(1.5)} ${toRem(7)}`,
+  borderRadius: toRem(999),
+  fontSize: toRem(10.5),
+  fontWeight: 600,
+  letterSpacing: '0.01em',
+  background: 'color-mix(in srgb, #22d3ee 14%, transparent)',
+  color: '#22d3ee',
+  border: '1px solid color-mix(in srgb, #22d3ee 30%, transparent)',
+  whiteSpace: 'nowrap',
+  selectors: {
+    '&[data-kind="subtle"]': {
+      background: color.Surface.Container,
+      color: 'var(--tc-surface-normal)',
+      borderColor: color.SurfaceVariant.ContainerLine,
+    },
+  },
+});
+
+export const CaptionText = style({
+  fontSize: toRem(12),
+  lineHeight: 1.38,
+  color: 'var(--tc-surface-normal)',
+  display: '-webkit-box',
+  WebkitLineClamp: 2,
+  WebkitBoxOrient: 'vertical',
+  overflow: 'hidden',
+});
+
+export const ControlsRow = style({
+  display: 'flex',
+  alignItems: 'center',
+  flexWrap: 'wrap',
+  gap: toRem(6),
+  flexShrink: 0,
+  maxWidth: '100%',
 });
 
 export const ModePillGroup = style({

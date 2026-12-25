@@ -1018,6 +1018,8 @@ private struct VoiceSettingsView: View {
     @State private var liveVoiceIDDraft = ""
     @State private var liveVoicePushToTalk = true
     @State private var liveVoiceAutoSpeakAgentReplies = false
+    @State private var liveVoiceRoomReplyDetail: LiveVoiceReplyDetail = .balanced
+    @State private var liveVoiceRoomInstructionsDraft = ""
     @State private var liveVoiceProbing = false
     @State private var liveVoiceProbeNotice: String?
     @State private var liveVoiceProbeGeneration = 0
@@ -1322,6 +1324,55 @@ private struct VoiceSettingsView: View {
                     environment.settings.set(value, for: LiveVoiceSettings.autoSpeakAgentRepliesKey)
                     syncLiveVoicePreferencesIfValid()
                 }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Room reply summary depth")
+                        .font(SynaraTypography.supporting)
+                    Picker("Room reply summary depth", selection: $liveVoiceRoomReplyDetail) {
+                        Text("Brief").tag(LiveVoiceReplyDetail.brief)
+                        Text("Balanced").tag(LiveVoiceReplyDetail.balanced)
+                        Text("Detailed").tag(LiveVoiceReplyDetail.detailed)
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("LiveVoiceRoomReplyDetailPicker")
+                    .onChange(of: liveVoiceRoomReplyDetail) { value in
+                        guard isHydratingLiveVoice == false else { return }
+                        environment.settings.setString(
+                            value.storageValue,
+                            for: LiveVoiceSettings.roomReplyDetailKey
+                        )
+                        syncLiveVoicePreferencesIfValid()
+                    }
+                    Text("Brief: 1–3 sentence headline. Balanced: scales with technical depth. Detailed: thorough walkthrough of outcomes, metrics, and open decisions.")
+                        .font(SynaraTypography.messageMeta)
+                        .foregroundStyle(SynaraColor.secondaryText)
+                }
+                .padding(.vertical, 2)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Room facilitator instructions (optional)")
+                        .font(SynaraTypography.supporting)
+                    TextField(
+                        "Optional extra guidance for Matrix room voice calls",
+                        text: $liveVoiceRoomInstructionsDraft,
+                        axis: .vertical
+                    )
+                    .lineLimit(3...6)
+                    .accessibilityIdentifier("LiveVoiceRoomInstructionsField")
+                    .onChange(of: liveVoiceRoomInstructionsDraft) { value in
+                        guard isHydratingLiveVoice == false else { return }
+                        let normalized = SynaraCore.liveVoiceNormalizeRoomInstructions(raw: value)
+                        environment.settings.setString(
+                            normalized.isEmpty ? nil : normalized,
+                            for: LiveVoiceSettings.roomInstructionsKey
+                        )
+                        syncLiveVoicePreferencesIfValid()
+                    }
+                    Text("Synced across devices. Appended to Synara's built-in room facilitator prompt.")
+                        .font(SynaraTypography.messageMeta)
+                        .foregroundStyle(SynaraColor.secondaryText)
+                }
+                .padding(.vertical, 2)
             } header: {
                 Text("Live voice")
             } footer: {
@@ -1339,6 +1390,8 @@ private struct VoiceSettingsView: View {
             liveVoiceIDDraft = LiveVoiceSettings.voiceID(in: environment.settings)
             liveVoicePushToTalk = LiveVoiceSettings.isPushToTalk(in: environment.settings)
             liveVoiceAutoSpeakAgentReplies = LiveVoiceSettings.autoSpeakAgentReplies(in: environment.settings)
+            liveVoiceRoomReplyDetail = LiveVoiceSettings.roomReplyDetail(in: environment.settings)
+            liveVoiceRoomInstructionsDraft = LiveVoiceSettings.roomInstructions(in: environment.settings)
             liveVoice.refreshTokenPresence(forOrigin: currentLiveVoiceOrigin)
             isHydratingLiveVoice = false
 
@@ -1352,6 +1405,8 @@ private struct VoiceSettingsView: View {
                     liveVoiceIDDraft = synced.voice
                     liveVoicePushToTalk = synced.pttMode
                     liveVoiceAutoSpeakAgentReplies = synced.autoSpeakAgentReplies
+                    liveVoiceRoomReplyDetail = synced.roomReplyDetail
+                    liveVoiceRoomInstructionsDraft = synced.roomInstructions
                     isHydratingLiveVoice = false
                 }
             }

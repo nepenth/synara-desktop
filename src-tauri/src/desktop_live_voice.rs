@@ -27,20 +27,22 @@ use synara_core::app::live_voice::{
     decode_protocol_server_events, default_live_voice_input_sample_rate,
     default_live_voice_output_sample_rate, encode_gemini_activity_end,
     encode_gemini_activity_start, encode_gemini_audio_chunk, encode_gemini_audio_stream_end,
-    encode_gemini_probe_setup, encode_gemini_setup, encode_gemini_tool_response,
+    encode_gemini_probe_setup, encode_gemini_setup_with_instructions, encode_gemini_tool_response,
     encode_gemini_user_text, encode_openai_audio_append, encode_openai_audio_commit,
     encode_openai_capabilities_get, encode_openai_function_call_output,
-    encode_openai_response_cancel, encode_openai_response_create, encode_openai_session_update,
-    encode_openai_user_text_frames, evaluate_delegate_tool_call,
-    fallback_openai_dialect_for_error_param, format_agent_approval_spoken_prompt,
-    format_agent_reply_spoken_prompt, is_allowed_sample_rate, live_voice_endpoint_origin,
-    normalize_live_voice_id, normalize_live_voice_model, scrub_live_voice_error,
+    encode_openai_response_cancel, encode_openai_response_create,
+    encode_openai_session_update_with_instructions, encode_openai_user_text_frames,
+    evaluate_delegate_tool_call, fallback_openai_dialect_for_error_param,
+    format_agent_approval_spoken_prompt, format_agent_reply_spoken_prompt_with_detail,
+    is_allowed_sample_rate, live_voice_endpoint_origin, normalize_live_voice_id,
+    normalize_live_voice_model, normalize_live_voice_room_instructions, scrub_live_voice_error,
     should_close_summary_after_drain, should_flush_playback_on_yield,
     should_transmit_live_voice_mic, validate_live_voice_endpoint, LiveVoiceCapabilities,
     LiveVoiceDelegateDecision, LiveVoiceDelegateDeduplicator, LiveVoiceDelegateKind, LiveVoiceMode,
-    LiveVoiceProtocol, LiveVoiceServerEvent, LiveVoiceUplinkFramer, OpenAiRealtimeDialect,
-    MAX_WS_MESSAGE_BYTES, PLAYBACK_MAX_BUFFERED_SECONDS, PLAYBACK_PREBUFFER_MAX_WAIT_MS,
-    PLAYBACK_PREBUFFER_MS, PLAYBACK_TAIL_GUARD_MS, SUMMARY_DRAIN_TIMEOUT_MS,
+    LiveVoiceProtocol, LiveVoiceReplyDetail, LiveVoiceServerEvent, LiveVoiceUplinkFramer,
+    OpenAiRealtimeDialect, MAX_WS_MESSAGE_BYTES, PLAYBACK_MAX_BUFFERED_SECONDS,
+    PLAYBACK_PREBUFFER_MAX_WAIT_MS, PLAYBACK_PREBUFFER_MS, PLAYBACK_TAIL_GUARD_MS,
+    SUMMARY_DRAIN_TIMEOUT_MS,
 };
 use synara_core::app::live_voice_token::{
     validate_bearer_token, LiveVoiceTokenPullOutcome, LiveVoiceTokenSyncState,
@@ -89,6 +91,10 @@ pub struct DesktopLiveVoiceConfigureInput {
     pub ptt_mode: bool,
     #[serde(default)]
     pub auto_speak_agent_replies: bool,
+    #[serde(default)]
+    pub room_reply_detail: Option<String>,
+    #[serde(default)]
+    pub room_instructions: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -161,6 +167,8 @@ pub struct DesktopLiveVoiceStatusDto {
     pub mode: String,
     pub ptt_mode: bool,
     pub auto_speak_agent_replies: bool,
+    pub room_reply_detail: String,
+    pub room_instructions: String,
     pub state: String,
     pub ptt_active: bool,
     pub muted: bool,
@@ -209,6 +217,8 @@ struct LiveVoiceConfig {
     voice: String,
     ptt_mode: bool,
     auto_speak_agent_replies: bool,
+    room_reply_detail: LiveVoiceReplyDetail,
+    room_instructions: String,
 }
 
 impl Default for LiveVoiceConfig {
@@ -220,6 +230,8 @@ impl Default for LiveVoiceConfig {
             voice: String::new(),
             ptt_mode: true,
             auto_speak_agent_replies: false,
+            room_reply_detail: LiveVoiceReplyDetail::Balanced,
+            room_instructions: String::new(),
         }
     }
 }
@@ -512,7 +524,7 @@ fn status_dto_from_inner(inner: &InnerState) -> DesktopLiveVoiceStatusDto {
             session.ptt_active.load(Ordering::Relaxed),
             session.muted.load(Ordering::Relaxed),
             is_playback_active(session),
-            Some(session.room_id.clone()),
+            (!session.room_id.is_empty()).then(|| session.room_id.clone()),
             Some(session.mode.as_str().to_owned()),
         ),
         None => (false, false, false, None, None),
@@ -533,6 +545,8 @@ fn status_dto_from_inner(inner: &InnerState) -> DesktopLiveVoiceStatusDto {
         mode: LiveVoiceMode::Delegation.as_str().to_owned(),
         ptt_mode: inner.config.ptt_mode,
         auto_speak_agent_replies: inner.config.auto_speak_agent_replies,
+        room_reply_detail: inner.config.room_reply_detail.as_str().to_owned(),
+        room_instructions: inner.config.room_instructions.clone(),
         state: inner.lifecycle.clone(),
         ptt_active,
         muted,
@@ -1505,7 +1519,7 @@ async fn start_session_locked(
 
     teardown_active_session(&state.inner).await;
 
-    let (protocol, endpoint_url, model, voice, ptt_mode) = {
+    let (protocol, endpoint_url, model, voice, ptt_mode, room_instructions) = {
         let mut guard = state.inner.lock().unwrap_or_else(|p| p.into_inner());
         if guard.config.endpoint_url.is_empty() {
             return Err(
@@ -1525,6 +1539,7 @@ async fn start_session_locked(
             guard.config.model.clone(),
             resolved_voice,
             guard.config.ptt_mode,
+            guard.config.room_instructions.clone(),
         )
     };
     emit_status(&app, &state.inner);
@@ -1668,13 +1683,14 @@ async fn start_session_locked(
 
             // 2. Send `session.update` matching the detected dialect; allow one fallback flip.
             let mut flipped_once = false;
-            let update_payload = encode_openai_session_update(
+            let update_payload = encode_openai_session_update_with_instructions(
                 active_dialect,
                 mode,
                 &voice,
                 ptt_mode,
                 input_sample_rate,
                 output_sample_rate,
+                Some(room_instructions.as_str()),
             );
             if let Err(e) = ws_stream.send(WsMessage::Text(update_payload.into())).await {
                 let msg = scrub_live_voice_error(
@@ -1735,14 +1751,16 @@ async fn start_session_locked(
                                         {
                                             flipped_once = true;
                                             active_dialect = next_dialect;
-                                            let retry = encode_openai_session_update(
-                                                active_dialect,
-                                                mode,
-                                                &voice,
-                                                ptt_mode,
-                                                input_sample_rate,
-                                                output_sample_rate,
-                                            );
+                                            let retry =
+                                                encode_openai_session_update_with_instructions(
+                                                    active_dialect,
+                                                    mode,
+                                                    &voice,
+                                                    ptt_mode,
+                                                    input_sample_rate,
+                                                    output_sample_rate,
+                                                    Some(room_instructions.as_str()),
+                                                );
                                             if let Err(e) =
                                                 ws_stream.send(WsMessage::Text(retry.into())).await
                                             {
@@ -1804,7 +1822,13 @@ async fn start_session_locked(
             }
         }
         LiveVoiceProtocol::GeminiLive => {
-            let setup_payload = encode_gemini_setup(mode, &model, &voice, ptt_mode);
+            let setup_payload = encode_gemini_setup_with_instructions(
+                mode,
+                &model,
+                &voice,
+                ptt_mode,
+                Some(room_instructions.as_str()),
+            );
             if let Err(e) = ws_stream.send(WsMessage::Text(setup_payload.into())).await {
                 let msg = scrub_live_voice_error(
                     &format!("Failed sending Gemini Live setup: {e}"),
@@ -2033,13 +2057,14 @@ async fn start_session_locked(
                         Some(SessionCommand::PttModeChanged(next_ptt_mode)) => {
                             ptt_mode_live = next_ptt_mode;
                             if protocol == LiveVoiceProtocol::OpenaiRealtime {
-                                let update = encode_openai_session_update(
+                                let update = encode_openai_session_update_with_instructions(
                                     active_dialect,
                                     mode,
                                     &voice_task,
                                     ptt_mode_live,
                                     input_sample_rate,
                                     output_sample_rate,
+                                    Some(room_instructions.as_str()),
                                 );
                                 let _ = ws_sink.send(WsMessage::Text(update.into())).await;
                             }
@@ -2265,7 +2290,7 @@ async fn start_session_locked(
                                                                 call_id: cid,
                                                             },
                                                         );
-                                                        ("dispatched", "Sent to the Matrix room for the agent.")
+                                                        ("dispatched", "Posted to the Matrix room for the room agent. Briefly confirm what you sent and wait for their reply without answering on their behalf.")
                                                     } else {
                                                         ("duplicate", "Already sent that request to the room.")
                                                     }
@@ -2282,7 +2307,7 @@ async fn start_session_locked(
                                                                 call_id: cid,
                                                             },
                                                         );
-                                                        ("dispatched", "Sent follow-up instruction to the Matrix room.")
+                                                        ("dispatched", "Posted follow-up to the Matrix room for the room agent. Confirm briefly and wait for their reply.")
                                                     } else {
                                                         ("duplicate", "Already sent that follow-up to the room.")
                                                     }
@@ -2299,7 +2324,7 @@ async fn start_session_locked(
                                                                 call_id: cid,
                                                             },
                                                         );
-                                                        ("dispatched", "Sent cancel request to the Matrix room.")
+                                                        ("dispatched", "Posted stop request to the Matrix room for the room agent. Confirm briefly.")
                                                     } else {
                                                         ("duplicate", "Cancel request already sent.")
                                                     }
@@ -2556,6 +2581,16 @@ pub async fn desktop_live_voice_configure(
             voice,
             ptt_mode: input.ptt_mode,
             auto_speak_agent_replies: input.auto_speak_agent_replies,
+            room_reply_detail: input
+                .room_reply_detail
+                .as_deref()
+                .map(|raw| LiveVoiceReplyDetail::parse(Some(raw)))
+                .unwrap_or(guard.config.room_reply_detail),
+            room_instructions: input
+                .room_instructions
+                .as_deref()
+                .map(|raw| normalize_live_voice_room_instructions(Some(raw)))
+                .unwrap_or_else(|| guard.config.room_instructions.clone()),
         };
         if endpoint_changed {
             guard.discovered_capabilities = None;
@@ -2923,11 +2958,16 @@ pub async fn desktop_live_voice_start(
     if recorder.is_recording() {
         return Err("Stop voice message recording before starting Live Voice.".to_owned());
     }
-    let room_id = input.room_id.trim().to_owned();
-    if room_id.is_empty() {
-        return Err("A room ID is required to start live voice.".to_owned());
-    }
     let mode = LiveVoiceMode::parse(input.mode.as_deref()).map_err(str::to_owned)?;
+    let room_id = if mode == LiveVoiceMode::General {
+        String::new()
+    } else {
+        let trimmed = input.room_id.trim().to_owned();
+        if trimmed.is_empty() {
+            return Err("A room ID is required to start live voice.".to_owned());
+        }
+        trimmed
+    };
     let _lifecycle = state.lifecycle_lock.lock().await;
     start_session_locked(
         app,
@@ -3054,7 +3094,7 @@ pub async fn desktop_live_voice_send_tool_update(
     input: DesktopLiveVoiceToolUpdateInput,
 ) -> Result<bool, String> {
     ensure_main_window(&window)?;
-    let (protocol, tx) = {
+    let (protocol, tx, room_reply_detail) = {
         let guard = state.inner.lock().unwrap_or_else(|p| p.into_inner());
         let Some(active) = &guard.active else {
             return Ok(false);
@@ -3062,14 +3102,20 @@ pub async fn desktop_live_voice_send_tool_update(
         if active.mode != LiveVoiceMode::Delegation || active.room_id != input.room_id.trim() {
             return Ok(false);
         }
-        (active.protocol, active.cmd_tx.clone())
+        (
+            active.protocol,
+            active.cmd_tx.clone(),
+            guard.config.room_reply_detail,
+        )
     };
 
     let prompt = match input.kind.trim() {
         "reply" => {
-            let Some(p) =
-                format_agent_reply_spoken_prompt(input.sender_name.as_deref(), &input.text)
-            else {
+            let Some(p) = format_agent_reply_spoken_prompt_with_detail(
+                input.sender_name.as_deref(),
+                &input.text,
+                room_reply_detail,
+            ) else {
                 return Ok(false);
             };
             p

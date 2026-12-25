@@ -118,6 +118,31 @@ struct LiveVoiceProbeResult: Equatable {
     let message: String
 }
 
+extension LiveVoiceReplyDetail {
+    var storageValue: String {
+        switch self {
+        case .brief: return "brief"
+        case .balanced: return "balanced"
+        case .detailed: return "detailed"
+        }
+    }
+
+    static func fromStorage(_ raw: String?) -> LiveVoiceReplyDetail {
+        let normalized = raw?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+            .replacingOccurrences(of: "-", with: "_")
+        switch normalized {
+        case "brief", "short", "concise":
+            return .brief
+        case "detailed", "full", "thorough":
+            return .detailed
+        default:
+            return .balanced
+        }
+    }
+}
+
 extension LiveVoiceProtocol {
     var storageValue: String {
         switch self {
@@ -298,6 +323,8 @@ enum LiveVoiceSettings {
     static let voicePresetKey = "synara.settings.liveVoicePreset"
     static let pushToTalkKey = "synara.settings.liveVoicePushToTalk"
     static let autoSpeakAgentRepliesKey = "synara.settings.liveVoiceAutoSpeakAgentReplies"
+    static let roomReplyDetailKey = "synara.settings.liveVoiceRoomReplyDetail"
+    static let roomInstructionsKey = "synara.settings.liveVoiceRoomInstructions"
     static let accountDataType = "in.synara.live_voice"
     static let syncedSchemaVersion: UInt32 = 2
 
@@ -331,6 +358,14 @@ enum LiveVoiceSettings {
         store.bool(for: autoSpeakAgentRepliesKey)
     }
 
+    static func roomReplyDetail(in store: SettingsStoring) -> LiveVoiceReplyDetail {
+        LiveVoiceReplyDetail.fromStorage(store.string(for: roomReplyDetailKey))
+    }
+
+    static func roomInstructions(in store: SettingsStoring) -> String {
+        SynaraCore.liveVoiceNormalizeRoomInstructions(raw: store.string(for: roomInstructionsKey))
+    }
+
     static func validateEndpointURL(_ raw: String) -> LiveVoiceUrlValidationDto {
         SynaraCore.liveVoiceValidateEndpoint(raw: raw)
     }
@@ -357,7 +392,9 @@ enum LiveVoiceSettings {
             model: modelString(in: store),
             voice: voiceID(in: store),
             pttMode: isPushToTalk(in: store),
-            autoSpeakAgentReplies: autoSpeakAgentReplies(in: store)
+            autoSpeakAgentReplies: autoSpeakAgentReplies(in: store),
+            roomReplyDetail: roomReplyDetail(in: store),
+            roomInstructions: roomInstructions(in: store)
         )
     }
 
@@ -366,12 +403,15 @@ enum LiveVoiceSettings {
         let normalizedURL = validation.valid ? validation.normalizedUrl : ""
         let normalizedModel = SynaraCore.liveVoiceNormalizeModel(raw: settings.model)
         let normalizedVoice = SynaraCore.liveVoiceNormalizeVoiceId(raw: settings.voice)
+        let normalizedInstructions = SynaraCore.liveVoiceNormalizeRoomInstructions(raw: settings.roomInstructions)
         store.setString(settings.protocol.storageValue, for: protocolKey)
         store.setString(normalizedURL.isEmpty ? nil : normalizedURL, for: endpointURLKey)
         store.setString(normalizedModel.isEmpty ? nil : normalizedModel, for: modelKey)
         store.setString(normalizedVoice.isEmpty ? nil : normalizedVoice, for: voicePresetKey)
         store.set(settings.pttMode, for: pushToTalkKey)
         store.set(settings.autoSpeakAgentReplies, for: autoSpeakAgentRepliesKey)
+        store.setString(settings.roomReplyDetail.storageValue, for: roomReplyDetailKey)
+        store.setString(normalizedInstructions.isEmpty ? nil : normalizedInstructions, for: roomInstructionsKey)
     }
 }
 
@@ -1541,6 +1581,8 @@ final class LiveVoiceService: ObservableObject {
     private var activeDialect: OpenAiRealtimeDialect = .ga
     private var activeEndpointURL = ""
     private var activeVoiceID = ""
+    private var activeRoomInstructions = ""
+    private var activeRoomReplyDetail: LiveVoiceReplyDetail = .balanced
     private var activeInputRate: UInt32 = 24_000
     private var activeOutputRate: UInt32 = 24_000
     private var activeGeminiVadDisabled = true
@@ -1935,13 +1977,14 @@ final class LiveVoiceService: ObservableObject {
         audio.setPushToTalkMode(enabled)
         if changed, state == .connected, activeProtocol == .openaiRealtime,
            let mode = activeMode, let task = webSocketTask {
-            let update = SynaraCore.liveVoiceEncodeOpenaiSessionUpdate(
+            let update = SynaraCore.liveVoiceEncodeOpenaiSessionUpdateWithInstructions(
                 dialect: activeDialect,
                 mode: mode,
                 voice: activeVoiceID,
                 pttMode: enabled,
                 inputSampleRate: activeInputRate,
-                outputSampleRate: activeOutputRate
+                outputSampleRate: activeOutputRate,
+                customRoomInstructions: activeRoomInstructions
             )
             task.send(.string(update)) { _ in }
         }
@@ -2069,7 +2112,11 @@ final class LiveVoiceService: ObservableObject {
         let prompt: String
         switch kind {
         case .reply:
-            guard let formatted = SynaraCore.liveVoiceFormatAgentReplyPrompt(senderName: senderName, rawReply: text) else {
+            guard let formatted = SynaraCore.liveVoiceFormatAgentReplyPromptWithDetail(
+                senderName: senderName,
+                rawReply: text,
+                detail: activeRoomReplyDetail
+            ) else {
                 return false
             }
             prompt = formatted
@@ -2154,11 +2201,15 @@ final class LiveVoiceService: ObservableObject {
         let model = LiveVoiceSettings.modelString(in: settings)
         let ptt = LiveVoiceSettings.isPushToTalk(in: settings)
         let voice = LiveVoiceSettings.voiceID(in: settings)
+        let roomInstructions = LiveVoiceSettings.roomInstructions(in: settings)
+        let roomReplyDetail = LiveVoiceSettings.roomReplyDetail(in: settings)
 
         delegateHandler = onDelegateTask
         activeProtocol = voiceProtocol
         activeDialect = .ga
         activeVoiceID = voice
+        activeRoomInstructions = roomInstructions
+        activeRoomReplyDetail = roomReplyDetail
         activeInputRate = SynaraCore.liveVoiceDefaultInputSampleRate(protocol: voiceProtocol)
         activeOutputRate = SynaraCore.liveVoiceDefaultOutputSampleRate(protocol: voiceProtocol)
         activeGeminiVadDisabled = ptt || mode == .qa
@@ -2256,11 +2307,12 @@ final class LiveVoiceService: ObservableObject {
             receiveNext(generation: generation)
 
             if voiceProtocol == .geminiLive {
-                let setup = SynaraCore.liveVoiceEncodeGeminiSetup(
+                let setup = SynaraCore.liveVoiceEncodeGeminiSetupWithInstructions(
                     mode: mode,
                     model: model,
                     voice: voice,
-                    pttMode: ptt
+                    pttMode: ptt,
+                    customRoomInstructions: activeRoomInstructions
                 )
                 guard await send(task, text: setup, timeout: LiveVoiceClock.sendTimeout) else {
                     if let handshakeFailure {
@@ -2478,13 +2530,14 @@ final class LiveVoiceService: ObservableObject {
                 if activeProtocol == .geminiLive {
                     markReady()
                 } else if readyReceived == false, let mode = activeMode, let task = webSocketTask {
-                    let update = SynaraCore.liveVoiceEncodeOpenaiSessionUpdate(
+                    let update = SynaraCore.liveVoiceEncodeOpenaiSessionUpdateWithInstructions(
                         dialect: activeDialect,
                         mode: mode,
                         voice: activeVoiceID,
                         pttMode: isPushToTalk,
                         inputSampleRate: activeInputRate,
-                        outputSampleRate: activeOutputRate
+                        outputSampleRate: activeOutputRate,
+                        customRoomInstructions: activeRoomInstructions
                     )
                     task.send(.string(update)) { _ in }
                 }
@@ -2564,13 +2617,14 @@ final class LiveVoiceService: ObservableObject {
                    let nextDialect = SynaraCore.liveVoiceFallbackOpenaiDialect(current: activeDialect, param: param) {
                     dialectFlippedOnce = true
                     activeDialect = nextDialect
-                    let retry = SynaraCore.liveVoiceEncodeOpenaiSessionUpdate(
+                    let retry = SynaraCore.liveVoiceEncodeOpenaiSessionUpdateWithInstructions(
                         dialect: activeDialect,
                         mode: mode,
                         voice: activeVoiceID,
                         pttMode: isPushToTalk,
                         inputSampleRate: activeInputRate,
-                        outputSampleRate: activeOutputRate
+                        outputSampleRate: activeOutputRate,
+                        customRoomInstructions: activeRoomInstructions
                     )
                     task.send(.string(retry)) { _ in }
                     continue
@@ -2705,7 +2759,16 @@ final class LiveVoiceService: ObservableObject {
         }
 
         // Acknowledge immediately so the voice model stays unstalled while Matrix dispatches.
-        sendToolResult(callId: callId, name: name, status: "dispatched", message: "Sent to the Matrix room for the agent.")
+        let dispatchMessage: String
+        switch call.kind {
+        case .task:
+            dispatchMessage = "Posted to the Matrix room for the room agent. Briefly confirm what you sent and wait for their reply without answering on their behalf."
+        case .interrupt:
+            dispatchMessage = "Posted follow-up to the Matrix room for the room agent. Confirm briefly and wait for their reply."
+        case .cancel:
+            dispatchMessage = "Posted stop request to the Matrix room for the room agent. Confirm briefly."
+        }
+        sendToolResult(callId: callId, name: name, status: "dispatched", message: dispatchMessage)
 
         guard let handler = delegateHandler else { return }
         let generation = sessionGeneration

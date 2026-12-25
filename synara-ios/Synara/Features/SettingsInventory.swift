@@ -372,6 +372,10 @@ enum SettingsInventory {
                     key: LiveVoiceSettings.pushToTalkKey),
                 Row(title: "Read agent replies aloud", identifier: "LiveVoiceAutoSpeakToggle",
                     key: LiveVoiceSettings.autoSpeakAgentRepliesKey),
+                Row(title: "Room reply summary depth", identifier: "LiveVoiceRoomReplyDetailPicker",
+                    key: LiveVoiceSettings.roomReplyDetailKey),
+                Row(title: "Room facilitator instructions", identifier: "LiveVoiceRoomInstructionsField",
+                    key: LiveVoiceSettings.roomInstructionsKey),
             ]),
         ]),
         SettingsInventoryPage(page: .privacy, placement: .group(.chat), sections: [

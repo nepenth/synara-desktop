@@ -95,7 +95,9 @@ final class LiveVoiceTests: XCTestCase {
             model: "gemini-2.5-flash-native-audio-preview",
             voice: "Kore",
             pttMode: false,
-            autoSpeakAgentReplies: true
+            autoSpeakAgentReplies: true,
+            roomReplyDetail: .detailed,
+            roomInstructions: "Call out benchmark numbers and blockers."
         )
         LiveVoiceSettings.applySyncedSettings(synced, to: store)
 
@@ -105,6 +107,8 @@ final class LiveVoiceTests: XCTestCase {
         XCTAssertEqual(LiveVoiceSettings.voiceID(in: store), "Kore")
         XCTAssertFalse(LiveVoiceSettings.isPushToTalk(in: store))
         XCTAssertTrue(LiveVoiceSettings.autoSpeakAgentReplies(in: store))
+        XCTAssertEqual(LiveVoiceSettings.roomReplyDetail(in: store), .detailed)
+        XCTAssertEqual(LiveVoiceSettings.roomInstructions(in: store), "Call out benchmark numbers and blockers.")
 
         let exported = LiveVoiceSettings.syncedSettings(from: store)
         XCTAssertEqual(exported, synced)
