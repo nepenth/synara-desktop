@@ -84,7 +84,8 @@ struct AgentNotificationSettingsView: View {
                     ForEach(preferences.agentUserIDs, id: \.self) { id in
                         SettingsRemovableRow(
                             title: id,
-                            accessibilityLabel: "Remove \(id)"
+                            accessibilityLabel: "Remove \(id)",
+                            isMonospaced: true
                         ) {
                             apply { $0.agentUserIDs.removeAll { $0 == id } }
                         }
@@ -141,13 +142,22 @@ struct AgentNotificationSettingsView: View {
                 .disabled(editor.isSaving || editor.isLoading)
                 .accessibilityIdentifier("RefreshAgentNotificationPreferencesButton")
                 if let message = editor.message {
-                    Text(message)
-                        .foregroundStyle(
-                            message == AgentNotificationPreferencesEditor.savedMessage
-                                ? SynaraColor.secondaryText
-                                : SynaraColor.criticalText
-                        )
-                        .accessibilityIdentifier("AgentNotificationPreferencesStatus")
+                    let isError = message != AgentNotificationPreferencesEditor.savedMessage
+                    HStack(alignment: .firstTextBaseline, spacing: SynaraSpacing.xSmall) {
+                        if isError {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(SynaraTypography.supporting)
+                                .foregroundStyle(SynaraColor.criticalText)
+                                .accessibilityHidden(true)
+                        }
+                        Text(message)
+                            .foregroundStyle(
+                                isError
+                                    ? SynaraColor.criticalText
+                                    : SynaraColor.secondaryText
+                            )
+                    }
+                    .accessibilityIdentifier("AgentNotificationPreferencesStatus")
                 }
             } footer: {
                 Text("Changes save to your account as you make them. Some encrypted alerts may still show as generic activity, even with previews hidden.")

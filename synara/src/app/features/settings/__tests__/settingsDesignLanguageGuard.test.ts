@@ -14,12 +14,18 @@ const walkTsx = (dir: string): string[] =>
 
 test('every Settings Switch uses variant="Primary" (docs/settings-design-language.md)', () => {
   const missingVariant: string[] = [];
-  for (const file of walkTsx(join(process.cwd(), 'src/app/features/settings'))) {
-    const src = readFileSync(file, 'utf8');
-    for (const match of src.matchAll(/<Switch\b[^>]*?\/>/gs)) {
-      if (!/variant="Primary"/.test(match[0])) {
-        const line = src.slice(0, match.index).split('\n').length;
-        missingVariant.push(`${file.replace(`${process.cwd()}/`, '')}:${line}`);
+  const roots = [
+    join(process.cwd(), 'src/app/features/settings'),
+    join(process.cwd(), 'src/app/features/common-settings'),
+  ];
+  for (const root of roots) {
+    for (const file of walkTsx(root)) {
+      const src = readFileSync(file, 'utf8');
+      for (const match of src.matchAll(/<Switch\b[^>]*?\/>/gs)) {
+        if (!/variant="Primary"/.test(match[0])) {
+          const line = src.slice(0, match.index).split('\n').length;
+          missingVariant.push(`${file.replace(`${process.cwd()}/`, '')}:${line}`);
+        }
       }
     }
   }
@@ -66,7 +72,9 @@ test('Settings design-language primitives enforce resting affordance, focus, and
   const deviceTile = read('src/app/features/settings/devices/DeviceTile.tsx');
   assert.doesNotMatch(deviceTile, /<Chip[^>]*onClick=/);
 
-  const permissionGroups = read('src/app/features/common-settings/permissions/PermissionGroups.tsx');
+  const permissionGroups = read(
+    'src/app/features/common-settings/permissions/PermissionGroups.tsx'
+  );
   assert.match(permissionGroups, /<SettingsSelectButton/);
   assert.doesNotMatch(permissionGroups, /<Chip[^>]*onClick=/);
 

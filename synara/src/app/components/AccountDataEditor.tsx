@@ -8,12 +8,12 @@ import {
   Input,
   Button,
   TextArea as TextAreaComponent,
-  color,
   Spinner,
-  Chip,
   Scroll,
   config,
 } from 'folds';
+import { InlineMessage } from './inline-message';
+import { SettingsTonalButton } from '../features/settings/styles.css';
 import { Cursor } from '../plugins/text-area';
 import { syntaxErrorPosition } from '../utils/dom';
 import { AsyncStatus, useAsyncCallback } from '../hooks/useAsyncCallback';
@@ -121,21 +121,25 @@ function AccountDataEdit({
       aria-disabled={submitting}
     >
       <Box shrink="No" direction="Column" gap="100">
-        <Text size="L400">Account Data</Text>
+        <Text as="label" htmlFor="account-data-type-input" size="L400">
+          Account Data
+        </Text>
         <Box gap="300">
           <Box grow="Yes" direction="Column">
             <Input
-              variant={type.length > 0 || submitting ? 'SurfaceVariant' : 'Background'}
+              id="account-data-type-input"
+              variant={type.length > 0 || submitting ? 'SurfaceVariant' : 'Secondary'}
               name="typeInput"
               size="400"
               radii="300"
+              outlined
               readOnly={type.length > 0 || submitting}
               defaultValue={type}
               required
             />
           </Box>
           <Button
-            variant="Success"
+            variant="Primary"
             size="400"
             radii="300"
             type="submit"
@@ -145,8 +149,10 @@ function AccountDataEdit({
             <Text size="B400">Save</Text>
           </Button>
           <Button
+            className={SettingsTonalButton}
             variant="Secondary"
             fill="Soft"
+            outlined
             size="400"
             radii="300"
             type="button"
@@ -158,21 +164,22 @@ function AccountDataEdit({
         </Box>
 
         {submitState.status === AsyncStatus.Error && (
-          <Text size="T200" style={{ color: color.Critical.Main }}>
-            <b>
-              {composerErrorMessage(
-                submitState.error,
-                'Synara could not save the account data. Try again.'
-              )}
-            </b>
-          </Text>
+          <InlineMessage tone="critical">
+            {composerErrorMessage(
+              submitState.error,
+              'Synara could not save the account data. Try again.'
+            )}
+          </InlineMessage>
         )}
       </Box>
       <Box grow="Yes" direction="Column" gap="100">
         <Box shrink="No">
-          <Text size="L400">JSON Content</Text>
+          <Text as="label" htmlFor="account-data-json-content" size="L400">
+            JSON Content
+          </Text>
         </Box>
         <TextAreaComponent
+          id="account-data-json-content"
           ref={textAreaRef}
           name="contentTextArea"
           style={{
@@ -186,11 +193,9 @@ function AccountDataEdit({
           readOnly={submitting}
         />
         {jsonError && (
-          <Text size="T200" style={{ color: color.Critical.Main }}>
-            <b>
-              {jsonError.name}: {jsonError.message}
-            </b>
-          </Text>
+          <InlineMessage tone="critical">
+            {jsonError.name}: {jsonError.message}
+          </InlineMessage>
         )}
       </Box>
     </Box>
@@ -213,17 +218,29 @@ function AccountDataView({ type, defaultContent, onEdit }: AccountDataViewProps)
     >
       <Box shrink="No" gap="300" alignItems="End">
         <Box grow="Yes" direction="Column" gap="100">
-          <Text size="L400">Account Data</Text>
+          <Text as="label" htmlFor="account-data-view-type" size="L400">
+            Account Data
+          </Text>
           <Input
+            id="account-data-view-type"
             variant="SurfaceVariant"
             size="400"
             radii="300"
+            outlined
             readOnly
             defaultValue={type}
             required
           />
         </Box>
-        <Button variant="Secondary" size="400" radii="300" onClick={onEdit}>
+        <Button
+          className={SettingsTonalButton}
+          variant="Secondary"
+          fill="Soft"
+          outlined
+          size="400"
+          radii="300"
+          onClick={onEdit}
+        >
           <Text size="B400">Edit</Text>
         </Button>
       </Box>
@@ -289,14 +306,18 @@ export function AccountDataEditor({
       <PageHeader outlined={false} balance>
         <Box alignItems="Center" grow="Yes" gap="200">
           <Box alignItems="Inherit" grow="Yes" gap="200">
-            <Chip
-              size="500"
-              radii="Pill"
+            <Button
+              className={SettingsTonalButton}
+              variant="Secondary"
+              fill="Soft"
+              size="300"
+              radii="300"
+              outlined
               onClick={requestClose}
               before={<Icon size="100" src={Icons.ArrowLeft} />}
             >
-              <Text size="T300">Developer Tools</Text>
-            </Chip>
+              <Text size="B300">Developer Tools</Text>
+            </Button>
           </Box>
           <Box shrink="No">
             <IconButton onClick={requestClose} variant="Surface" aria-label="Close">

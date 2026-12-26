@@ -11,10 +11,11 @@ import {
   config,
   Input,
   Spinner,
-  color,
   IconButton,
   Menu,
 } from 'folds';
+import { ConfirmDialog } from '../../../components/confirm-dialog';
+import { InlineMessage } from '../../../components/inline-message';
 import type { MatrixError } from '../../../utils/matrix';
 import { SequenceCard } from '../../../components/sequence-card';
 import {
@@ -113,27 +114,31 @@ function CreatePackTile({ packs, roomId }: CreatePackTileProps) {
           alignItems="End"
         >
           <Box direction="Column" gap="100" grow="Yes">
-            <Text size="L400">Name</Text>
+            <Text as="label" htmlFor="room-packs-new-name" size="L400">
+              Name
+            </Text>
             <Input
+              id="room-packs-new-name"
               name="nameInput"
               required
               size="400"
               variant="Secondary"
               radii="300"
+              outlined
               readOnly={creating}
             />
             {addState.status === AsyncStatus.Error && (
-              <Text style={{ color: color.Critical.Main }} size="T300">
+              <InlineMessage tone="critical">
                 {composerErrorMessage(addState.error, 'Synara could not add the pack. Try again.')}
-              </Text>
+              </InlineMessage>
             )}
           </Box>
           <Button
-            variant="Success"
+            variant="Primary"
             radii="300"
             type="submit"
             disabled={creating}
-            before={creating && <Spinner size="200" variant="Success" fill="Solid" />}
+            before={creating && <Spinner size="200" variant="Primary" fill="Solid" />}
           >
             <Text size="B400">Create</Text>
           </Button>
@@ -160,6 +165,7 @@ export function RoomPacks({ onViewPack }: RoomPacksProps) {
   const packs = useMemo(() => unfilteredPacks.filter((pack) => !pack.deleted), [unfilteredPacks]);
 
   const [removedPacks, setRemovedPacks] = useState<PackAddress[]>([]);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const hasChanges = removedPacks.length > 0;
 
   const [applyState, applyChanges] = useAsyncCallback(
@@ -343,7 +349,8 @@ export function RoomPacks({ onViewPack }: RoomPacksProps) {
               <Button
                 size="300"
                 variant="Critical"
-                fill="None"
+                fill="Soft"
+                outlined
                 radii="300"
                 disabled={applyingChanges}
                 onClick={handleCancelChanges}
@@ -353,16 +360,38 @@ export function RoomPacks({ onViewPack }: RoomPacksProps) {
               <Button
                 size="300"
                 variant="Critical"
+                fill="Soft"
+                outlined
                 radii="300"
                 disabled={applyingChanges}
-                before={applyingChanges && <Spinner variant="Critical" fill="Solid" size="100" />}
-                onClick={handleApplyChanges}
+                before={applyingChanges && <Spinner variant="Critical" fill="Soft" size="100" />}
+                onClick={() => setConfirmDeleteOpen(true)}
               >
                 <Text size="B300">Delete</Text>
               </Button>
             </Box>
           </Box>
         </Menu>
+      )}
+      {confirmDeleteOpen && (
+        <ConfirmDialog
+          title={`Delete ${removedPacks.length} selected ${removedPacks.length === 1 ? 'pack' : 'packs'}?`}
+          description="Removed emoji packs will no longer be available in this room."
+          confirmLabel="Delete"
+          busyLabel="Deleting…"
+          tone="critical"
+          busy={applyingChanges}
+          error={
+            applyState.status === AsyncStatus.Error
+              ? 'Failed to remove packs! Please try again.'
+              : undefined
+          }
+          onConfirm={() => {
+            handleApplyChanges();
+            setConfirmDeleteOpen(false);
+          }}
+          onCancel={() => setConfirmDeleteOpen(false)}
+        />
       )}
     </>
   );

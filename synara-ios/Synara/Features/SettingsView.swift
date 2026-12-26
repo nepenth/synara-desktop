@@ -176,12 +176,14 @@ struct SettingsPageView: View {
 }
 
 /// One surface for every Settings page and sheet: the theme's settings
-/// plane behind an inline title, so pushing between pages never shifts the
-/// background hue.
+/// plane behind an inline title, capping reading/form width at 720pt on
+/// regular/large iPad windows per ADR 0006.
 private struct SynaraSettingsChrome: ViewModifier {
     func body(content: Content) -> some View {
         content
             .scrollContentBackground(.hidden)
+            .frame(maxWidth: SynaraMetrics.readableSettingsWidth)
+            .frame(maxWidth: .infinity)
             .background(SynaraChrome.settings.ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)
     }
@@ -348,10 +350,13 @@ private struct AccountSettingsView: View {
     @State private var isSettingPresence = false
     @State private var statusEmojiDraft = ""
     @State private var statusTextDraft = ""
+    @State private var savedStatusEmoji = ""
+    @State private var savedStatusText = ""
     @State private var isSettingStatus = false
     @State private var statusMessage: String?
     @State private var coreSessionIdentity: CoreSessionIdentity?
     @State private var displayNameDraft = ""
+    @State private var savedDisplayName = ""
     @State private var isSavingDisplayName = false
     @State private var displayNameMessage: String?
     @State private var selectedAvatarPhoto: PhotosPickerItem?
@@ -371,11 +376,16 @@ private struct AccountSettingsView: View {
                     coreSessionIdentity,
                     for: session
                 )
-                SettingsInfoRow(title: String(localized: "User"), value: displayIdentity?.userID ?? session.userID)
+                SettingsInfoRow(
+                    title: String(localized: "User"),
+                    value: displayIdentity?.userID ?? session.userID,
+                    isMonospaced: true
+                )
                     .accessibilityIdentifier("SettingsAccountUser")
                 SettingsInfoRow(
                     title: String(localized: "Device"),
-                    value: displayIdentity?.deviceID ?? session.deviceID
+                    value: displayIdentity?.deviceID ?? session.deviceID,
+                    isMonospaced: true
                 )
                     .accessibilityIdentifier("SettingsAccountDevice")
                 SettingsInfoRow(
@@ -407,7 +417,11 @@ private struct AccountSettingsView: View {
                         Text("Save display name")
                     }
                 }
-                .disabled(isSavingDisplayName || displayNameDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(
+                    isSavingDisplayName
+                        || displayNameDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        || displayNameDraft.trimmingCharacters(in: .whitespacesAndNewlines) == savedDisplayName
+                )
                 .accessibilityIdentifier("SettingsSaveDisplayNameButton")
             } header: {
                 Text("Profile")
@@ -460,7 +474,11 @@ private struct AccountSettingsView: View {
                 .disabled(emailDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .accessibilityIdentifier("SettingsAddEmailButton")
                 if needsEmailPassword {
-                    SecureField("Account password", text: $emailPassword)
+                    SynaraSecretField(
+                        title: String(localized: "Account password"),
+                        text: $emailPassword,
+                        contentType: .password
+                    )
                     Button("Confirm email") {
                         confirmEmail()
                     }
@@ -503,7 +521,12 @@ private struct AccountSettingsView: View {
                 Button("Save status") {
                     applyUserStatus()
                 }
-                .disabled(isSettingStatus)
+                .disabled(
+                    isSettingStatus
+                        || (statusEmojiDraft == savedStatusEmoji && statusTextDraft == savedStatusText)
+                        || (statusEmojiDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            && statusTextDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                )
                 .accessibilityIdentifier("SettingsUserStatusSave")
                 Button("Clear status") {
                     clearUserStatus()
@@ -563,6 +586,8 @@ private struct AccountSettingsView: View {
                 ownPresence = presence
                 statusEmojiDraft = status?.userStatus?.emoji ?? ""
                 statusTextDraft = status?.userStatus?.text ?? ""
+                savedStatusEmoji = statusEmojiDraft
+                savedStatusText = statusTextDraft
                 if let state = presence?.state, ["online", "unavailable", "offline"].contains(state) {
                     presenceDraft = state
                 }
@@ -571,10 +596,13 @@ private struct AccountSettingsView: View {
                     .trimmingCharacters(in: .whitespacesAndNewlines),
                    homeserverDisplayName.isEmpty == false {
                     displayNameDraft = homeserverDisplayName
+                    savedDisplayName = homeserverDisplayName
                 } else if displayNameDraft.isEmpty {
-                    displayNameDraft = session.userID.split(separator: ":").first.map(String.init)?
+                    let fallbackName = session.userID.split(separator: ":").first.map(String.init)?
                         .replacingOccurrences(of: "@", with: "")
                         ?? session.userID
+                    displayNameDraft = fallbackName
+                    savedDisplayName = fallbackName
                 }
             }
         }
@@ -590,6 +618,10 @@ private struct AccountSettingsView: View {
             )
             await MainActor.run {
                 isSettingStatus = false
+                if ok {
+                    savedStatusEmoji = statusEmojiDraft
+                    savedStatusText = statusTextDraft
+                }
                 statusMessage = ok
                     ? String(localized: "Status updated.")
                     : String(localized: "This homeserver does not support user status.")
@@ -607,6 +639,8 @@ private struct AccountSettingsView: View {
                 if ok {
                     statusEmojiDraft = ""
                     statusTextDraft = ""
+                    savedStatusEmoji = ""
+                    savedStatusText = ""
                     statusMessage = String(localized: "Status cleared.")
                 } else {
                     statusMessage = String(localized: "This homeserver does not support user status.")
@@ -718,6 +752,9 @@ private struct AccountSettingsView: View {
             let status = await environment.matrix.setOwnDisplayNameStatus(name)
             await MainActor.run {
                 isSavingDisplayName = false
+                if case .updated = status {
+                    savedDisplayName = name
+                }
                 displayNameMessage = status.message(for: .displayName)
             }
         }
@@ -1224,7 +1261,7 @@ private struct VoiceSettingsView: View {
                         HStack(spacing: SynaraSpacing.xSmall) {
                             Circle()
                                 .fill(tokenSyncBadgeColor)
-                                .frame(width: 6, height: 6)
+                                .frame(width: 8, height: 8)
                             Text(tokenSyncBadgeText)
                                 .font(SynaraTypography.fineMetaBold)
                                 .foregroundStyle(tokenSyncBadgeColor)
@@ -1235,33 +1272,52 @@ private struct VoiceSettingsView: View {
                         .clipShape(Capsule(style: .continuous))
                     }
 
-                    SecureField(
-                        liveVoice.hasStoredToken
+                    SynaraSecretField(
+                        title: liveVoice.hasStoredToken
                             ? String(localized: "Enter new key or token to replace stored secret")
                             : String(localized: "Paste API key or bearer token"),
-                        text: $liveVoiceTokenDraft
+                        text: $liveVoiceTokenDraft,
+                        fieldAccessibilityIdentifier: "LiveVoiceBearerTokenField"
                     )
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .accessibilityIdentifier("LiveVoiceBearerTokenField")
                 }
 
-                HStack {
-                    Button("Save token") {
-                        saveLiveVoiceToken()
-                    }
-                    .buttonStyle(.borderless)
-                    .disabled(liveVoiceTokenDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .accessibilityIdentifier("LiveVoiceSaveTokenButton")
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        Button("Save token") {
+                            saveLiveVoiceToken()
+                        }
+                        .buttonStyle(.borderless)
+                        .frame(minHeight: SynaraHitTarget.minimum)
+                        .disabled(liveVoiceTokenDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .accessibilityIdentifier("LiveVoiceSaveTokenButton")
 
-                    Spacer()
+                        Spacer()
 
-                    Button("Clear token", role: .destructive) {
-                        showsClearTokenConfirmation = true
+                        Button("Clear token", role: .destructive) {
+                            showsClearTokenConfirmation = true
+                        }
+                        .buttonStyle(.borderless)
+                        .frame(minHeight: SynaraHitTarget.minimum)
+                        .disabled(liveVoice.hasStoredToken == false)
+                        .accessibilityIdentifier("LiveVoiceClearTokenButton")
                     }
-                    .buttonStyle(.borderless)
-                    .disabled(liveVoice.hasStoredToken == false)
-                    .accessibilityIdentifier("LiveVoiceClearTokenButton")
+                    VStack(alignment: .leading, spacing: SynaraSpacing.small) {
+                        Button("Save token") {
+                            saveLiveVoiceToken()
+                        }
+                        .buttonStyle(.borderless)
+                        .frame(minHeight: SynaraHitTarget.minimum, alignment: .leading)
+                        .disabled(liveVoiceTokenDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .accessibilityIdentifier("LiveVoiceSaveTokenButton")
+
+                        Button("Clear token", role: .destructive) {
+                            showsClearTokenConfirmation = true
+                        }
+                        .buttonStyle(.borderless)
+                        .frame(minHeight: SynaraHitTarget.minimum, alignment: .leading)
+                        .disabled(liveVoice.hasStoredToken == false)
+                        .accessibilityIdentifier("LiveVoiceClearTokenButton")
+                    }
                 }
 
                 if let liveVoiceTokenNotice {
@@ -1700,12 +1756,6 @@ private struct SessionDeviceRow: View {
                     .accessibilityIdentifier("SessionActionsButton-\(device.id)")
                 }
             }
-            if device.isCurrent == false, device.id != device.displayName {
-                Text(device.id)
-                    .font(SynaraTypography.supporting)
-                    .foregroundStyle(SynaraColor.secondaryText)
-                    .textSelection(.enabled)
-            }
             Text(device.trustDisplayName)
                 .font(SynaraTypography.supporting)
                 .foregroundStyle(SynaraColor.secondaryText)
@@ -1732,12 +1782,12 @@ private struct SessionDeviceRow: View {
             }
             if let fingerprint = device.ed25519Fingerprint {
                 Text("Identity key \(fingerprint)")
-                    .font(SynaraTypography.fineMeta)
+                    .font(SynaraTypography.monoBody)
                     .foregroundStyle(SynaraColor.secondaryText)
                     .textSelection(.enabled)
             }
             Text(device.id)
-                .font(SynaraTypography.fineMeta)
+                .font(SynaraTypography.monoBody)
                 .foregroundStyle(SynaraColor.secondaryText)
                 .textSelection(.enabled)
         }
@@ -2549,13 +2599,21 @@ private struct AppearanceSettingsView: View {
                         } label: {
                             Circle()
                                 .fill(Color(synaraHex: preset.hex))
-                                .frame(width: 22, height: 22)
+                                .frame(width: 24, height: 24)
+                                .overlay {
+                                    if isSelected {
+                                        Image(systemName: "checkmark")
+                                            .font(SynaraTypography.fineMetaBold)
+                                            .foregroundStyle(.white)
+                                            .accessibilityHidden(true)
+                                    }
+                                }
                                 .overlay(
                                     Circle().stroke(
                                         isSelected
                                             ? SynaraColor.primaryText
                                             : SynaraColor.separator.opacity(0.5),
-                                        lineWidth: 1.5
+                                        lineWidth: isSelected ? 2 : 1.5
                                     )
                                 )
                                 .frame(width: SynaraHitTarget.minimum, height: SynaraHitTarget.minimum)
@@ -2567,7 +2625,7 @@ private struct AppearanceSettingsView: View {
                         .accessibilityIdentifier("AppearancePreset-\(preset.key)")
                     }
                 }
-                .padding(.leading, -11)
+                .padding(.leading, -SynaraSpacing.small)
                 ColorPicker("Custom", selection: $baseColor, supportsOpacity: false)
                     .accessibilityIdentifier("AppearanceBaseColorPicker")
                     .onChange(of: baseColor) { newValue in
@@ -2887,13 +2945,19 @@ private struct SecuritySettingsView: View {
                 SettingsInfoRow(
                     title: String(localized: "Device verification"),
                     value: sessionCrypto.status.verification.settingsDisplayName,
-                    valueColor: sessionCrypto.status.verification.settingsValueColor
+                    valueColor: sessionCrypto.status.verification.settingsValueColor,
+                    valueIcon: sessionCrypto.status.verification == .verified
+                        ? "checkmark.shield.fill"
+                        : "exclamationmark.triangle.fill"
                 )
                 .accessibilityIdentifier("SecurityDeviceVerificationRow")
                 SettingsInfoRow(
                     title: String(localized: "Cross-signing"),
                     value: sessionCrypto.status.crossSigning.settingsDisplayName,
-                    valueColor: sessionCrypto.status.crossSigning.settingsValueColor
+                    valueColor: sessionCrypto.status.crossSigning.settingsValueColor,
+                    valueIcon: sessionCrypto.status.crossSigning == .ready
+                        ? "checkmark.shield.fill"
+                        : "exclamationmark.triangle.fill"
                 )
                 .accessibilityIdentifier("SecurityCrossSigningRow")
 
@@ -3000,9 +3064,12 @@ private struct SecuritySettingsView: View {
                 }
             } else {
                 Section {
-                    SecureField("Recovery key", text: $recoveryKey)
-                        .textContentType(.oneTimeCode)
-                        .accessibilityIdentifier("RecoveryKeyField")
+                    SynaraSecretField(
+                        title: String(localized: "Recovery key"),
+                        text: $recoveryKey,
+                        contentType: .oneTimeCode,
+                        fieldAccessibilityIdentifier: "RecoveryKeyField"
+                    )
                     Button {
                         let key = recoveryKey
                         runCryptoAction {
@@ -3107,12 +3174,18 @@ struct RecoverySetupSection: View {
         Section {
             switch flow.phase {
             case .idle, .working, .finished:
-                SecureField("Recovery Passphrase", text: $recoveryPassphrase)
-                    .textContentType(.newPassword)
-                    .accessibilityIdentifier("RecoveryPassphraseField")
-                SecureField("Confirm Recovery Passphrase", text: $recoveryPassphraseConfirmation)
-                    .textContentType(.newPassword)
-                    .accessibilityIdentifier("RecoveryPassphraseConfirmField")
+                SynaraSecretField(
+                    title: String(localized: "Recovery Passphrase"),
+                    text: $recoveryPassphrase,
+                    contentType: .newPassword,
+                    fieldAccessibilityIdentifier: "RecoveryPassphraseField"
+                )
+                SynaraSecretField(
+                    title: String(localized: "Confirm Recovery Passphrase"),
+                    text: $recoveryPassphraseConfirmation,
+                    contentType: .newPassword,
+                    fieldAccessibilityIdentifier: "RecoveryPassphraseConfirmField"
+                )
                 Button {
                     let passphrase = recoveryPassphrase
                     let confirmation = recoveryPassphraseConfirmation
@@ -3132,9 +3205,12 @@ struct RecoverySetupSection: View {
             case .passwordRequired:
                 Text("Synara will create and securely store your cross-signing identity on this device. Enter your account password to continue.")
                     .font(SynaraTypography.supporting)
-                SecureField("Account Password", text: $accountPassword)
-                    .textContentType(.password)
-                    .accessibilityIdentifier("RecoveryAccountPasswordField")
+                SynaraSecretField(
+                    title: String(localized: "Account Password"),
+                    text: $accountPassword,
+                    contentType: .password,
+                    fieldAccessibilityIdentifier: "RecoveryAccountPasswordField"
+                )
                 Button {
                     let password = accountPassword
                     Task {
@@ -3356,9 +3432,12 @@ struct IdentityResetSections: View {
             Section {
                 Text(IdentityResetCopy.password)
                     .font(SynaraTypography.supporting)
-                SecureField("Account Password", text: $accountPassword)
-                    .textContentType(.password)
-                    .accessibilityIdentifier("IdentityResetPasswordField")
+                SynaraSecretField(
+                    title: String(localized: "Account Password"),
+                    text: $accountPassword,
+                    contentType: .password,
+                    fieldAccessibilityIdentifier: "IdentityResetPasswordField"
+                )
                 Button(role: .destructive) {
                     let password = accountPassword
                     Task {
@@ -3578,9 +3657,12 @@ struct VerifyThisDevicePromptSheet: View {
             .disabled(showsRecoveryKey)
             .accessibilityIdentifier("VerifyDevicePromptRecoveryKeyButton")
             if showsRecoveryKey {
-                SecureField("Recovery key", text: $recoveryKey)
-                    .textContentType(.oneTimeCode)
-                    .accessibilityIdentifier("VerifyDevicePromptRecoveryKeyField")
+                SynaraSecretField(
+                    title: String(localized: "Recovery key"),
+                    text: $recoveryKey,
+                    contentType: .oneTimeCode,
+                    fieldAccessibilityIdentifier: "VerifyDevicePromptRecoveryKeyField"
+                )
                 Button {
                     recover()
                 } label: {
@@ -3625,21 +3707,61 @@ struct VerifyThisDevicePromptSheet: View {
     }
 }
 
+/// Password / secret input with built-in show/hide eye toggle meeting ADR 0006
+/// Pillar 5 & 44pt touch target requirements.
+struct SynaraSecretField: View {
+    let title: String
+    @Binding var text: String
+    var contentType: UITextContentType? = nil
+    var fieldAccessibilityIdentifier: String? = nil
+    @State private var isRevealed = false
+
+    var body: some View {
+        HStack(spacing: SynaraSpacing.small) {
+            Group {
+                if isRevealed {
+                    TextField(title, text: $text)
+                } else {
+                    SecureField(title, text: $text)
+                }
+            }
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .textContentType(contentType)
+            .accessibilityIdentifier(fieldAccessibilityIdentifier ?? "")
+
+            Button {
+                isRevealed.toggle()
+            } label: {
+                Image(systemName: isRevealed ? "eye.slash" : "eye")
+                    .foregroundStyle(SynaraColor.secondaryText)
+                    .frame(minWidth: SynaraHitTarget.minimum, minHeight: SynaraHitTarget.minimum)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(isRevealed ? String(localized: "Hide \(title)") : String(localized: "Show \(title)"))
+        }
+    }
+}
+
 /// Removable list item inside a SwiftUI Settings `Form`: keeps the value
 /// selectable and exposes both an explicit borderless `Remove` button and
 /// native trailing swipe-to-remove (see docs/settings-design-language.md).
 struct SettingsRemovableRow: View {
     let title: String
     let accessibilityLabel: String
+    var isMonospaced: Bool = false
     let action: () -> Void
 
     var body: some View {
         HStack(spacing: SynaraSpacing.small) {
             Text(title)
+                .font(isMonospaced ? SynaraTypography.monoBody : SynaraTypography.body)
                 .textSelection(.enabled)
             Spacer()
             Button("Remove", role: .destructive, action: action)
                 .buttonStyle(.borderless)
+                .frame(minHeight: SynaraHitTarget.minimum)
                 .accessibilityLabel(accessibilityLabel)
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -3652,16 +3774,26 @@ private struct SettingsInfoRow: View {
     let title: String
     let value: String
     var valueColor: Color = SynaraColor.primaryText
+    var isMonospaced: Bool = false
+    var valueIcon: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: SynaraSpacing.xSmall) {
             Text(title)
                 .font(.caption)
                 .foregroundStyle(SynaraColor.secondaryText)
-            Text(value)
-                .font(SynaraTypography.body)
-                .foregroundStyle(valueColor)
-                .textSelection(.enabled)
+            HStack(spacing: SynaraSpacing.xSmall) {
+                if let valueIcon {
+                    Image(systemName: valueIcon)
+                        .font(SynaraTypography.supporting)
+                        .foregroundStyle(valueColor)
+                        .accessibilityHidden(true)
+                }
+                Text(value)
+                    .font(isMonospaced ? SynaraTypography.monoBody : SynaraTypography.body)
+                    .foregroundStyle(valueColor)
+                    .textSelection(.enabled)
+            }
         }
         .accessibilityElement(children: .combine)
         // Keep the human title and machine-readable state separate. Besides

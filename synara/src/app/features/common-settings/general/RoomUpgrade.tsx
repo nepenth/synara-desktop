@@ -21,6 +21,7 @@ import { useAlive } from '../../../hooks/useAlive';
 import { upgradeRoom } from '../../../native/nativeRoomExtras';
 import { creatorsSupported } from '../../../utils/matrix';
 import { useRoomCreators } from '../../../hooks/useRoomCreators';
+import { SettingsTonalButton } from '../../settings/styles.css';
 
 type RoomTombstoneEventContent = {
   body: string;
@@ -181,6 +182,7 @@ export function RoomUpgrade({ permissions, requestClose }: RoomUpgradeProps) {
           <Box alignItems="Center" gap="200">
             {predecessorRoomId && (
               <Button
+                className={SettingsTonalButton}
                 size="300"
                 variant="Secondary"
                 fill="Soft"
@@ -194,7 +196,7 @@ export function RoomUpgrade({ permissions, requestClose }: RoomUpgradeProps) {
             {replacementRoom ? (
               <Button
                 size="300"
-                variant="Success"
+                variant="Primary"
                 fill="Solid"
                 radii="300"
                 onClick={handleOpenRoom}
@@ -203,9 +205,11 @@ export function RoomUpgrade({ permissions, requestClose }: RoomUpgradeProps) {
               </Button>
             ) : (
               <Button
+                className={SettingsTonalButton}
                 size="300"
                 variant="Secondary"
-                fill="Solid"
+                fill="Soft"
+                outlined
                 radii="300"
                 disabled={!canUpgrade}
                 onClick={() => setPrompt(true)}

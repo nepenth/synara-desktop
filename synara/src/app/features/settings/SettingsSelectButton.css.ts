@@ -1,5 +1,5 @@
 import { style } from '@vanilla-extract/css';
-import { color, config, toRem } from 'folds';
+import { color, toRem } from 'folds';
 
 /**
  * ADR 0006 Value Pop-Up Picker trigger:
