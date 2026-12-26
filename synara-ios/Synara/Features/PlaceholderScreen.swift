@@ -188,7 +188,7 @@ private struct AccountMenuInfoRow: View {
                 .font(.caption)
                 .foregroundStyle(SynaraColor.secondaryText)
             Text(value)
-                .font(SynaraTypography.body)
+                .font(SynaraTypography.monoBody)
                 .foregroundStyle(SynaraColor.primaryText)
                 .textSelection(.enabled)
         }

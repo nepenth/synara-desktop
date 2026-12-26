@@ -530,14 +530,17 @@ export const ManageRow = style({
 });
 
 export const ManageSelect = style({
-  height: toRem(32),
-  padding: `0 ${config.space.S200}`,
-  borderRadius: config.radii.R300,
-  border: `${config.borderWidth.B300} solid ${color.Background.ContainerLine}`,
-  backgroundColor: color.Background.Container,
-  color: color.Background.OnContainer,
+  height: toRem(36),
+  padding: `0 ${config.space.S300}`,
+  borderRadius: 'var(--synara-radius-md, 8px)',
+  border: `${config.borderWidth.B300} solid var(--synara-control-outline, ${color.Background.ContainerLine})`,
+  backgroundColor: 'var(--synara-control-field-bg, var(--synara-well-background))',
+  color: 'var(--synara-content-heading)',
   fontSize: toRem(13),
   selectors: {
+    '&:hover:not(:disabled)': {
+      borderColor: 'var(--synara-control-outline-hover, var(--synara-control-outline))',
+    },
     '&:focus-visible': focusRing,
   },
 });

@@ -74,10 +74,10 @@ struct WhatsNewCard: View {
                     Image(systemName: "xmark")
                         .font(SynaraTypography.chipLabel)
                         .foregroundStyle(SynaraColor.secondaryText)
-                        // A 44-point target that lays out as 24 points.
+                        // A 44-point target that lays out compactly on the 4pt grid.
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
-                        .padding(-10)
+                        .padding(-SynaraSpacing.small)
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel(String(localized: "Close What's New"))
@@ -91,6 +91,8 @@ struct WhatsNewCard: View {
             } label: {
                 Text(String(localized: "Full Release Notes"))
                     .font(SynaraTypography.supporting.weight(.semibold))
+                    .frame(minHeight: SynaraHitTarget.minimum, alignment: .leading)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
             .accessibilityHint(String(localized: "Opens the release notes on GitHub"))

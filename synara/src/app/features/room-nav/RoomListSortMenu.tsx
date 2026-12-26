@@ -62,7 +62,7 @@ export function RoomListSortMenu<S extends string>({
             escapeDeactivates: stopPropagation,
           }}
         >
-          <Menu style={{ width: toRem(190) }}>
+          <Menu style={{ width: toRem(192) }}>
             <Box direction="Column" gap="100" style={{ padding: config.space.S100 }}>
               {options.map((option) => (
                 <MenuItem

@@ -530,6 +530,7 @@ export const SpaceSwitcherMenu = forwardRef<HTMLDivElement, SpaceSwitcherMenuPro
               size="300"
               radii="300"
               variant="Background"
+              outlined
               type="search"
               value={filter}
               placeholder="Find a space"

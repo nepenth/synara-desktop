@@ -109,14 +109,14 @@ function UsernameHint({ server }: { server: string }) {
       }
     >
       <IconButton
-        tabIndex={-1}
         onClick={handleOpenMenu}
         type="button"
         variant="Background"
         size="300"
         radii="300"
         aria-label="Username hint"
-        aria-pressed={!!anchor}
+        aria-haspopup="dialog"
+        aria-expanded={!!anchor}
       >
         <Icon style={{ opacity: config.opacity.P300 }} size="100" src={Icons.Info} />
       </IconButton>

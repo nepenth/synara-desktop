@@ -133,7 +133,7 @@ export const AuthFeatureIcon = style({
 export const AuthCard = style({
   width: '100%',
   maxWidth: toRem(440),
-  borderRadius: toRem(16),
+  borderRadius: 'var(--synara-radius-lg, 12px)',
   color: color.SurfaceVariant.OnContainer,
   backgroundColor: `var(--synara-card-background, ${color.SurfaceVariant.Container})`,
   backgroundImage: 'none',
@@ -154,7 +154,7 @@ export const AuthCardContent = style({
   gap: config.space.S500,
   padding: `${toRem(32)} ${toRem(32)} ${toRem(28)}`,
   '@media': {
-    [`(max-width: ${toRem(480)})`]: { padding: `${toRem(24)} ${toRem(20)}` },
+    [`(max-width: ${toRem(600)})`]: { padding: `${toRem(24)} ${toRem(20)}` },
   },
 });
 
@@ -172,7 +172,8 @@ export const ServerStatus = style({
   gap: config.space.S200,
   minHeight: toRem(20),
   minWidth: 0,
-  fontSize: toRem(12.5),
+  fontSize: toRem(12),
+  lineHeight: toRem(16),
   color: ink(62),
 });
 
@@ -186,8 +187,8 @@ export const ServerStatusText = style({
 export const ServerStatusError = style({ color: color.Critical.Main });
 
 export const ServerStatusDot = style({
-  width: toRem(7),
-  height: toRem(7),
+  width: toRem(8),
+  height: toRem(8),
   flexShrink: 0,
   borderRadius: '50%',
   backgroundColor: color.Success.Main,
@@ -196,14 +197,21 @@ export const ServerStatusDot = style({
 export const ServerStatusRetry = style({
   flexShrink: 0,
   marginLeft: 'auto',
-  padding: 0,
+  padding: `${toRem(4)} ${toRem(8)}`,
+  borderRadius: 'var(--synara-radius-sm, 4px)',
   border: 0,
   background: 'none',
   color: color.Primary.Main,
   font: 'inherit',
   fontWeight: 600,
   cursor: 'pointer',
-  selectors: { '&:hover': { textDecoration: 'underline' } },
+  selectors: {
+    '&:hover': { textDecoration: 'underline' },
+    '&:focus-visible': {
+      outline: `2px solid ${color.Primary.Main}`,
+      outlineOffset: toRem(2),
+    },
+  },
 });
 
 export const AuthLoading = style({

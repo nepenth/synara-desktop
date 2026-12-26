@@ -111,6 +111,7 @@ function FolderNameField({
       size="300"
       radii="300"
       variant="Background"
+      outlined
       value={value}
       placeholder={folderLabel({ ...folder, name: undefined }, nameOf)}
       aria-label="Folder name"
@@ -120,6 +121,10 @@ function FolderNameField({
         if (evt.key === 'Enter') {
           evt.preventDefault();
           commit();
+        } else if (evt.key === 'Escape') {
+          evt.preventDefault();
+          evt.stopPropagation();
+          setValue(folder.name ?? '');
         }
       }}
       style={{ minWidth: 0, width: '100%' }}
@@ -291,7 +296,8 @@ export function ManageSpacesDialog({ order, requestClose }: ManageSpacesDialogPr
                               size="300"
                               radii="300"
                               variant="Secondary"
-                              fill="None"
+                              fill="Soft"
+                              outlined
                               onClick={() =>
                                 apply(
                                   ungroupFolder(items, item.id),
@@ -381,6 +387,7 @@ export function ManageSpacesDialog({ order, requestClose }: ManageSpacesDialogPr
                         size="300"
                         radii="300"
                         variant="Background"
+                        outlined
                         value={newFolderName}
                         placeholder="Folder name (optional)"
                         aria-label="New folder name"

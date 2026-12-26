@@ -84,12 +84,20 @@ struct HomeserverSelectionView: View {
 
             if case .failed(let message) = state {
                 Section {
-                    Text(message)
-                        .foregroundStyle(SynaraColor.criticalText)
-                        .accessibilityIdentifier("HomeserverErrorText")
+                    HStack(alignment: .firstTextBaseline, spacing: SynaraSpacing.xSmall) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(SynaraTypography.supporting)
+                            .foregroundStyle(SynaraColor.criticalText)
+                            .accessibilityHidden(true)
+                        Text(message)
+                            .foregroundStyle(SynaraColor.criticalText)
+                            .accessibilityIdentifier("HomeserverErrorText")
+                    }
                 }
             }
         }
+        .frame(maxWidth: SynaraMetrics.readableSettingsWidth)
+        .frame(maxWidth: .infinity)
         .navigationTitle("Choose server")
         .toolbar {
             if canStartGeneralVoice {

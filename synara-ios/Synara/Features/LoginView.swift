@@ -50,8 +50,10 @@ struct LoginView: View {
     var supportsOAuth: Bool = false
     var supportsPassword: Bool = true
     @Environment(\.appEnvironment) private var environment
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var username: String = ""
     @State private var password: String = ""
+    @State private var isPasswordRevealed = false
     @State private var state: LoginViewState = .idle
     @State private var oauthPresentationAnchor = OAuthWebAuthPresentationContext()
     /// Set when sign-in found this account's local data unreadable; the
@@ -68,8 +70,12 @@ struct LoginView: View {
                     // Wait for the keyboard inset, then bring Log In above it.
                     Task { @MainActor in
                         try? await Task.sleep(nanoseconds: 350_000_000)
-                        withAnimation {
+                        if reduceMotion {
                             proxy.scrollTo(LoginFormField.submitRowID, anchor: .bottom)
+                        } else {
+                            withAnimation {
+                                proxy.scrollTo(LoginFormField.submitRowID, anchor: .bottom)
+                            }
                         }
                     }
                 }
@@ -133,12 +139,33 @@ struct LoginView: View {
                         .onSubmit { submit(from: .username) }
                         .accessibilityIdentifier("LoginUsernameField")
 
-                    SecureField("Password", text: $password)
+                    HStack(spacing: SynaraSpacing.small) {
+                        Group {
+                            if isPasswordRevealed {
+                                TextField("Password", text: $password)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                            } else {
+                                SecureField("Password", text: $password)
+                            }
+                        }
                         .textContentType(.password)
                         .focused($focusedField, equals: .password)
                         .submitLabel(LoginFormField.password.submitLabel)
                         .onSubmit { submit(from: .password) }
                         .accessibilityIdentifier("LoginPasswordField")
+
+                        Button {
+                            isPasswordRevealed.toggle()
+                        } label: {
+                            Image(systemName: isPasswordRevealed ? "eye.slash" : "eye")
+                                .foregroundStyle(SynaraColor.secondaryText)
+                                .frame(minWidth: SynaraHitTarget.minimum, minHeight: SynaraHitTarget.minimum)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(isPasswordRevealed ? String(localized: "Hide password") : String(localized: "Show password"))
+                    }
 
                     Button {
                         login()
@@ -162,9 +189,15 @@ struct LoginView: View {
 
             if case .failed(let message) = state {
                 Section {
-                    Text(message)
-                        .foregroundStyle(SynaraColor.criticalText)
-                        .accessibilityIdentifier("LoginErrorText")
+                    HStack(alignment: .firstTextBaseline, spacing: SynaraSpacing.xSmall) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(SynaraTypography.supporting)
+                            .foregroundStyle(SynaraColor.criticalText)
+                            .accessibilityHidden(true)
+                        Text(message)
+                            .foregroundStyle(SynaraColor.criticalText)
+                            .accessibilityIdentifier("LoginErrorText")
+                    }
                     if storeResetRequest != nil {
                         Button("Reset Local Data", role: .destructive) {
                             confirmingStoreReset = true

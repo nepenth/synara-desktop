@@ -851,7 +851,9 @@ private struct CryptoVerificationInfoRow: View {
                 .foregroundStyle(SynaraColor.secondaryText)
             Spacer(minLength: SynaraSpacing.medium)
             Text(value)
+                .font(SynaraTypography.monoBody)
                 .multilineTextAlignment(.trailing)
+                .textSelection(.enabled)
         }
         .font(SynaraTypography.body)
     }
