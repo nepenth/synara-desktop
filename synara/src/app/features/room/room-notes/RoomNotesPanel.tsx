@@ -26,6 +26,7 @@ import {
 import { roomNotesContentAtom } from '../../../state/roomNotesList';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { InlineMessage } from '../../../components/inline-message';
+import { SynaraSegmentedControl } from '../../../components/ui';
 import {
   completeRoomTodoWithNativeOwner,
   deleteRoomNoteWithNativeOwner,
@@ -111,7 +112,7 @@ function RoomNoteItem({
 
   const handleDelete = () => {
     runAction(`Couldn't delete this ${itemLabel}. Try again.`, () =>
-      deleteRoomNoteWithNativeOwner(roomId, item.id).finally(() => setConfirmDelete(false))
+      deleteRoomNoteWithNativeOwner(roomId, item.id).then(() => setConfirmDelete(false))
     );
   };
   const handleToggleTodo = () => {
@@ -248,6 +249,7 @@ function RoomNoteItem({
           busyLabel="Deleting…"
           tone="critical"
           busy={busy}
+          error={actionError}
           onConfirm={handleDelete}
           onCancel={() => setConfirmDelete(false)}
         />
@@ -352,34 +354,16 @@ export function RoomNotesPanel({ room, requestClose, embedded }: RoomNotesPanelP
         gap="300"
         onSubmit={handleSubmit}
       >
-        <Box className={css.KindSwitch} gap="100" role="group" aria-label="Item kind">
-          <Button
-            className={css.KindButton}
-            type="button"
-            size="300"
-            radii="300"
-            variant="Secondary"
-            fill={kind === 'note' ? 'Soft' : 'None'}
-            onClick={() => setKind('note')}
-            aria-pressed={kind === 'note'}
-            before={kind === 'note' ? <Icon size="100" src={Icons.Check} /> : undefined}
-          >
-            <Text size="B300">Note</Text>
-          </Button>
-          <Button
-            className={css.KindButton}
-            type="button"
-            size="300"
-            radii="300"
-            variant="Secondary"
-            fill={kind === 'todo' ? 'Soft' : 'None'}
-            onClick={() => setKind('todo')}
-            aria-pressed={kind === 'todo'}
-            before={kind === 'todo' ? <Icon size="100" src={Icons.Check} /> : undefined}
-          >
-            <Text size="B300">ToDo</Text>
-          </Button>
-        </Box>
+        <SynaraSegmentedControl
+          className={css.KindSwitch}
+          label="Item kind"
+          value={kind}
+          onChange={setKind}
+          options={[
+            { value: 'note', label: 'Note' },
+            { value: 'todo', label: 'ToDo' },
+          ]}
+        />
         <TextArea
           className={css.ComposerTextArea}
           required
@@ -398,18 +382,12 @@ export function RoomNotesPanel({ room, requestClose, embedded }: RoomNotesPanelP
           disabled={saving}
         />
         <Box alignItems="Center" gap="200" style={{ minWidth: 0 }}>
-          <Box grow="Yes">
-            {error && (
-              <Text size="T200" role="alert" style={{ color: color.Critical.Main }}>
-                {error}
-              </Text>
-            )}
-          </Box>
+          <Box grow="Yes">{error && <InlineMessage tone="critical">{error}</InlineMessage>}</Box>
           <Button
             className={css.AddAction}
             type="submit"
             variant="Primary"
-            fill="Soft"
+            fill="Solid"
             size="300"
             radii="300"
             disabled={saving || body.trim().length === 0}

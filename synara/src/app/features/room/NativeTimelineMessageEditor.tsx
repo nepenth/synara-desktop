@@ -6,7 +6,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Box, Chip, Icon, IconButton, Icons, Line, Spinner, Text, config } from 'folds';
+import { Box, Button, Icon, IconButton, Icons, Line, Spinner, Text, config } from 'folds';
 import { Descendant, Editor, Transforms } from 'slate';
 import { ReactEditor } from 'slate-react';
 import { isKeyHotkey } from 'is-hotkey';
@@ -309,20 +309,31 @@ function MessageEditorBody({
               justifyContent="SpaceBetween"
               gap="100"
             >
-              <Box gap="Inherit">
-                <Chip
+              <Box gap="200">
+                <Button
                   onClick={() => void save()}
                   variant="Primary"
-                  radii="Pill"
+                  fill="Solid"
+                  size="300"
+                  radii="300"
                   disabled={saving}
-                  outlined
-                  before={saving ? <Spinner variant="Primary" fill="Soft" size="100" /> : undefined}
+                  before={
+                    saving ? <Spinner variant="Primary" fill="Solid" size="100" /> : undefined
+                  }
                 >
                   <Text size="B300">Save</Text>
-                </Chip>
-                <Chip onClick={close} variant="SurfaceVariant" radii="Pill" disabled={saving}>
+                </Button>
+                <Button
+                  onClick={close}
+                  variant="Secondary"
+                  fill="Soft"
+                  outlined
+                  size="300"
+                  radii="300"
+                  disabled={saving}
+                >
                   <Text size="B300">Cancel</Text>
-                </Chip>
+                </Button>
               </Box>
               <IconButton
                 className={depthCss.quietActionButton}

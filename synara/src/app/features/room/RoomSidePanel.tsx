@@ -137,12 +137,16 @@ export function RoomSidePanel({ room, activePanel, requestClose, overlay }: Room
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
       <div
         hidden={overlay}
+        className={depthCss.quietInteractiveSurface}
         role="separator"
         aria-orientation="vertical"
         aria-label="Resize side panel"
         aria-valuenow={Math.round(width)}
         aria-valuemin={minWidth}
-        aria-valuemax={Math.max(minWidth, Math.round(window.innerWidth - 360))}
+        aria-valuemax={Math.min(
+          MAX_PANEL_WIDTH,
+          Math.max(minWidth, Math.round(window.innerWidth - 360))
+        )}
         tabIndex={overlay ? -1 : 0}
         onPointerDown={handleResizePointerDown}
         onKeyDown={(evt) => {

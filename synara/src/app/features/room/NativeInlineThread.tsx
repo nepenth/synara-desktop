@@ -199,7 +199,8 @@ function InlineThreadReplies({
         <Button
           size="300"
           variant="Secondary"
-          fill="None"
+          fill="Soft"
+          outlined
           radii="300"
           disabled={loadingEarlier || (hidden === 0 && !snapshot)}
           onClick={() => {

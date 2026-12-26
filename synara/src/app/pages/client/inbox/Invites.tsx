@@ -455,10 +455,9 @@ function UnknownInvites({
   const declining = declineAllStatus.status === AsyncStatus.Loading;
   const [confirmDeclineAll, setConfirmDeclineAll] = useState(false);
   const handleDeclineAll = () => {
-    // The failure is rendered from `declineAllStatus`.
     declineAll()
       .then(() => setConfirmDeclineAll(false))
-      .catch(() => setConfirmDeclineAll(false));
+      .catch(() => {});
   };
 
   return (
@@ -490,6 +489,13 @@ function UnknownInvites({
           busyLabel="Declining…"
           tone="critical"
           busy={declining}
+          error={
+            declineAllStatus.status === AsyncStatus.Error
+              ? (declineAllStatus.error instanceof Error
+                  ? declineAllStatus.error.message
+                  : undefined) || 'Could not decline all public invites. Try again.'
+              : undefined
+          }
           onConfirm={handleDeclineAll}
           onCancel={() => setConfirmDeclineAll(false)}
         />
@@ -607,7 +613,7 @@ function SpamInvites({
   const handleDeclineAll = () => {
     declineAll()
       .then(() => setConfirmSpamAction(null))
-      .catch(() => setConfirmSpamAction(null));
+      .catch(() => {});
   };
   const handleReportAll = () => {
     reportAll().catch(() => {});
@@ -615,7 +621,7 @@ function SpamInvites({
   const handleBlockAll = () => {
     blockAll()
       .then(() => setConfirmSpamAction(null))
-      .catch(() => setConfirmSpamAction(null));
+      .catch(() => {});
   };
 
   return (
@@ -691,6 +697,13 @@ function SpamInvites({
                     busyLabel="Declining…"
                     tone="critical"
                     busy={declining}
+                    error={
+                      declineAllStatus.status === AsyncStatus.Error
+                        ? (declineAllStatus.error instanceof Error
+                            ? declineAllStatus.error.message
+                            : undefined) || 'Could not decline all spam invites. Try again.'
+                        : undefined
+                    }
                     onConfirm={handleDeclineAll}
                     onCancel={() => setConfirmSpamAction(null)}
                   />
@@ -703,6 +716,13 @@ function SpamInvites({
                     busyLabel="Blocking…"
                     tone="critical"
                     busy={blocking}
+                    error={
+                      blockAllStatus.status === AsyncStatus.Error
+                        ? (blockAllStatus.error instanceof Error
+                            ? blockAllStatus.error.message
+                            : undefined) || 'Could not block all spam senders. Try again.'
+                        : undefined
+                    }
                     onConfirm={handleBlockAll}
                     onCancel={() => setConfirmSpamAction(null)}
                   />

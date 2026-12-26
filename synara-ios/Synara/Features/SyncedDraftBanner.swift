@@ -9,6 +9,27 @@ struct SyncedDraftBanner: View {
     let onKeep: () -> Void
 
     var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: SynaraSpacing.small) {
+                headerContent
+                Spacer(minLength: SynaraSpacing.small)
+                actionButtons
+            }
+            VStack(alignment: .leading, spacing: SynaraSpacing.small) {
+                headerContent
+                HStack(spacing: SynaraSpacing.small) {
+                    actionButtons
+                }
+            }
+        }
+        .padding(.horizontal, SynaraSpacing.medium)
+        .padding(.vertical, SynaraSpacing.small)
+        .background(SynaraColor.surface)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("SyncedDraftBanner")
+    }
+
+    private var headerContent: some View {
         HStack(spacing: SynaraSpacing.small) {
             Image(systemName: "arrow.triangle.2.circlepath")
                 .foregroundStyle(SynaraColor.secondaryText)
@@ -18,20 +39,19 @@ struct SyncedDraftBanner: View {
                 : String(localized: "Draft updated on another device."))
                 .font(SynaraTypography.supporting)
                 .foregroundStyle(SynaraColor.secondaryText)
-            Spacer(minLength: SynaraSpacing.small)
-            Button(String(localized: "Use it"), action: onUse)
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .accessibilityIdentifier("SyncedDraftUse")
-            Button(String(localized: "Keep mine"), action: onKeep)
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .accessibilityIdentifier("SyncedDraftKeep")
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.horizontal, SynaraSpacing.medium)
-        .padding(.vertical, SynaraSpacing.xSmall)
-        .background(SynaraColor.surface)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("SyncedDraftBanner")
+    }
+
+    @ViewBuilder
+    private var actionButtons: some View {
+        Button(String(localized: "Keep mine"), action: onKeep)
+            .buttonStyle(.bordered)
+            .frame(minHeight: SynaraHitTarget.minimum)
+            .accessibilityIdentifier("SyncedDraftKeep")
+        Button(String(localized: "Use it"), action: onUse)
+            .buttonStyle(.borderedProminent)
+            .frame(minHeight: SynaraHitTarget.minimum)
+            .accessibilityIdentifier("SyncedDraftUse")
     }
 }

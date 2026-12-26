@@ -91,7 +91,7 @@ export function RoomIdentityWarningBanner({ roomId }: { roomId: string }) {
         <Box grow="Yes" direction="Column">
           <Text size="T300">{ROOM_IDENTITY_CHECK_FAILED_COPY}</Text>
         </Box>
-        <Button size="300" variant="Warning" fill="Soft" radii="300" onClick={retryCheck}>
+        <Button size="300" variant="Warning" fill="Soft" outlined radii="300" onClick={retryCheck}>
           <Text size="B300">Retry</Text>
         </Button>
       </Box>
@@ -127,6 +127,7 @@ export function RoomIdentityWarningBanner({ roomId }: { roomId: string }) {
         size="300"
         variant={critical ? 'Critical' : 'Secondary'}
         fill="Soft"
+        outlined
         radii="300"
         disabled={pending}
         aria-busy={pending || undefined}

@@ -346,8 +346,7 @@ private struct RoomNoteRow: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .padding(.vertical, -SynaraSpacing.medium)
-                .padding(.leading, -SynaraSpacing.medium)
+                .padding(.leading, -SynaraSpacing.small)
                 .accessibilityLabel(item.isCompleted ? "Mark ToDo active" : "Complete ToDo")
                 .accessibilityIdentifier("RoomNotesToggle-\(item.id)")
             } else {
@@ -450,7 +449,7 @@ private struct RoomNoteEditView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { save() }
-                        .disabled(isSaving || trimmedBody.isEmpty)
+                        .disabled(isSaving || trimmedBody.isEmpty || isDirty == false)
                         .accessibilityIdentifier("RoomNotesEditSave")
                 }
                 ToolbarItemGroup(placement: .keyboard) {
@@ -470,8 +469,12 @@ private struct RoomNoteEditView: View {
         bodyText.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    private var isDirty: Bool {
+        bodyText != (item.body ?? "")
+    }
+
     private func save() {
-        guard isSaving == false, trimmedBody.isEmpty == false else { return }
+        guard isSaving == false, trimmedBody.isEmpty == false, isDirty else { return }
         isSaving = true
         Task {
             let saved = await onSave(bodyText)

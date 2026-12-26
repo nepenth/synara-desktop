@@ -42,7 +42,7 @@ export const ComposerCard = style({
   margin: config.space.S300,
   padding: config.space.S300,
   border: `${config.borderWidth.B300} solid var(--synara-card-border, ${color.SurfaceVariant.ContainerLine})`,
-  borderRadius: toRem(10),
+  borderRadius: 'var(--synara-radius-lg, 12px)',
   backgroundColor: `var(--synara-card-background, ${color.SurfaceVariant.Container})`,
   boxShadow: raisedShadow,
   '@media': {
@@ -56,10 +56,10 @@ export const ComposerCard = style({
 export const KindSwitch = style({
   flexShrink: 0,
   width: 'fit-content',
-  padding: toRem(3),
-  border: `${config.borderWidth.B300} solid var(--synara-well-border, ${color.SurfaceVariant.ContainerLine})`,
-  borderRadius: toRem(9),
-  backgroundColor: `var(--synara-well-background, ${color.Surface.Container})`,
+  padding: toRem(4),
+  border: `${config.borderWidth.B300} solid var(--synara-control-outline, var(--synara-well-border, ${color.SurfaceVariant.ContainerLine}))`,
+  borderRadius: 'var(--synara-radius-lg, 12px)',
+  backgroundColor: `var(--synara-control-track-bg, var(--synara-well-background, ${color.Surface.Container}))`,
   boxShadow: wellShadow,
   overflow: 'visible',
   '@media': {
@@ -80,14 +80,18 @@ export const KindButton = style([
 
 export const ComposerTextArea = style({
   flexShrink: 0,
-  backgroundColor: `var(--synara-well-background, ${color.Surface.Container})`,
-  borderColor: `var(--synara-well-border, ${color.SurfaceVariant.ContainerLine})`,
+  backgroundColor: `var(--synara-control-field-bg, var(--synara-well-background, ${color.Surface.Container}))`,
+  borderColor: `var(--synara-control-outline, var(--synara-well-border, ${color.SurfaceVariant.ContainerLine}))`,
+  borderRadius: 'var(--synara-radius-md, 8px)',
   boxShadow: wellShadow,
   transition: 'border-color 110ms ease-out, box-shadow 110ms ease-out',
   selectors: {
+    '&:hover:not(:focus)': {
+      borderColor: 'var(--synara-control-outline-hover, var(--synara-control-outline))',
+    },
     '&:focus': {
       borderColor: color.Primary.Main,
-      boxShadow: wellShadow,
+      boxShadow: `inset 0 0 0 1px ${color.Primary.Main}, 0 0 0 3px color-mix(in srgb, ${color.Primary.Main} 18%, transparent)`,
     },
   },
   '@media': {
@@ -116,7 +120,7 @@ export const NotesScroll = style({
 export const NoteItem = style({
   padding: config.space.S300,
   border: `${config.borderWidth.B300} solid var(--synara-card-border, ${color.SurfaceVariant.ContainerLine})`,
-  borderRadius: toRem(10),
+  borderRadius: 'var(--synara-radius-lg, 12px)',
   backgroundColor: `var(--synara-card-background, ${color.SurfaceVariant.Container})`,
   boxShadow: restingInnerEdge,
   transition: 'border-color 110ms ease-out, background-color 110ms ease-out',

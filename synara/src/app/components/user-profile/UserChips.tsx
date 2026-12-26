@@ -519,6 +519,7 @@ export function OptionsChip({ userId }: { userId: string }) {
                   radii="300"
                   onClick={() => {
                     if (!ignored) {
+                      close();
                       setConfirmIgnoreOpen(true);
                       return;
                     }

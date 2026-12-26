@@ -514,7 +514,7 @@ final class HitTargetAndDynamicTypeLayoutTests: XCTestCase {
             forTextStyle: .caption1,
             compatibleWith: UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
         )
-        XCTAssertGreaterThanOrEqual(regular.height, 32)
+        XCTAssertGreaterThanOrEqual(regular.height, SynaraHitTarget.minimum)
         XCTAssertGreaterThan(ax5.height, regular.height)
         XCTAssertGreaterThanOrEqual(ax5.height, font.lineHeight)
     }

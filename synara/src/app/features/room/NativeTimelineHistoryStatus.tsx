@@ -126,7 +126,7 @@ function NativeTimelineHistoryStatusView({
             ) : null}
           </div>
           {onRetry ? (
-            <Button variant="Critical" fill="Solid" size="300" onClick={onRetry}>
+            <Button variant="Primary" fill="Solid" size="300" radii="300" onClick={onRetry}>
               <Text size="B300">Retry</Text>
             </Button>
           ) : null}

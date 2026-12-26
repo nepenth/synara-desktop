@@ -49,6 +49,8 @@ type ConfirmDialogProps = {
   onCancel: () => void;
   /** Takes initial focus instead of the footer button (a field in `children`). */
   initialFocusRef?: RefObject<HTMLElement | null>;
+  /** Override FocusTrap return focus when the caller manages focus restoration. */
+  setReturnFocus?: false;
   className?: string;
 };
 
@@ -77,6 +79,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   initialFocusRef,
+  setReturnFocus,
   className,
 }: ConfirmDialogProps) {
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -104,6 +107,7 @@ export function ConfirmDialog({
               initialFocusRef?.current ??
               (destructive && !hideCancel ? cancelRef.current : confirmRef.current) ??
               false,
+            setReturnFocus,
             onDeactivate: handleCancel,
             clickOutsideDeactivates: () => !busy,
             escapeDeactivates: (evt) => (busy ? false : stopPropagation(evt)),

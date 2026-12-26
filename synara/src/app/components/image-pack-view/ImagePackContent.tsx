@@ -240,11 +240,14 @@ export const ImagePackContent = as<'div', ImagePackContentProps>(
     return (
       <Box grow="Yes" direction="Column" gap="700" {...props} ref={ref}>
         {savedChanges && (
-          <Menu className={css.UnsavedMenu} variant="Success">
+          <Menu
+            className={css.UnsavedMenu}
+            variant={applyState.status === AsyncStatus.Error ? 'Critical' : 'Surface'}
+          >
             <Box alignItems="Center" gap="400">
               <Box grow="Yes" direction="Column">
                 {applyState.status === AsyncStatus.Error ? (
-                  <Text size="T200">
+                  <Text size="T200" role="alert">
                     <b>Failed to apply changes! Please try again.</b>
                   </Text>
                 ) : (
@@ -256,8 +259,9 @@ export const ImagePackContent = as<'div', ImagePackContentProps>(
               <Box shrink="No" gap="200">
                 <Button
                   size="300"
-                  variant="Success"
-                  fill="None"
+                  variant="Secondary"
+                  fill="Soft"
+                  outlined
                   radii="300"
                   disabled={!canApplyChanges || applying}
                   onClick={handleResetSavedChanges}
@@ -266,10 +270,11 @@ export const ImagePackContent = as<'div', ImagePackContentProps>(
                 </Button>
                 <Button
                   size="300"
-                  variant="Success"
+                  variant="Primary"
+                  fill="Solid"
                   radii="300"
                   disabled={!canApplyChanges || applying}
-                  before={applying && <Spinner variant="Success" fill="Solid" size="100" />}
+                  before={applying && <Spinner variant="Primary" fill="Solid" size="100" />}
                   onClick={applyChanges}
                 >
                   <Text size="B300">Apply Changes</Text>

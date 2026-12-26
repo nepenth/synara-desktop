@@ -40,7 +40,12 @@ export const Time = as<'span', TimeProps & ComponentProps<typeof Text>>(
       // Opaque secondary text, not a muted priority: secondary at 0.75 opacity was 3.3:1.
       <Text
         as="time"
-        style={{ flexShrink: 0, color: 'var(--synara-content-secondary)', ...style }}
+        style={{
+          flexShrink: 0,
+          color: 'var(--synara-content-secondary)',
+          fontVariantNumeric: 'tabular-nums',
+          ...style,
+        }}
         size="T200"
         // Text's props are typed for its default element, which has no dateTime.
         {...{ dateTime: new Date(ts).toISOString() }}

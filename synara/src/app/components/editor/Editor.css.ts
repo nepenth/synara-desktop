@@ -5,18 +5,21 @@ import { wellShadow } from '../../styles/Depth.css';
 export const Editor = style([
   DefaultReset,
   {
-    backgroundColor: `var(--synara-well-background, ${color.Secondary.Container})`,
+    backgroundColor: `var(--synara-control-field-bg, var(--synara-well-background, ${color.Secondary.Container}))`,
     backgroundImage: 'none',
     color: color.Secondary.OnContainer,
-    border: `${config.borderWidth.B300} solid var(--synara-well-border, ${color.Secondary.ContainerLine})`,
+    border: `${config.borderWidth.B300} solid var(--synara-control-outline, var(--synara-well-border, ${color.Secondary.ContainerLine}))`,
     boxShadow: wellShadow,
-    borderRadius: toRem(10),
+    borderRadius: 'var(--synara-radius-lg, 12px)',
     overflow: 'hidden',
     transition: 'border-color 110ms ease-out, box-shadow 110ms ease-out',
     selectors: {
+      '&:hover:not(:focus-within)': {
+        borderColor: 'var(--synara-control-outline-hover, var(--synara-control-outline))',
+      },
       '&:focus-within': {
         borderColor: color.Primary.Main,
-        boxShadow: `${wellShadow}, 0 0 0 ${config.borderWidth.B300} color-mix(in srgb, ${color.Primary.Main} 24%, transparent)`,
+        boxShadow: `inset 0 0 0 1px ${color.Primary.Main}, 0 0 0 3px color-mix(in srgb, ${color.Primary.Main} 18%, transparent)`,
       },
     },
     '@media': {

@@ -1,5 +1,17 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Box, Button, Header, Icon, IconButton, Icons, Line, Scroll, Text, config } from 'folds';
+import {
+  Box,
+  Button,
+  Header,
+  Icon,
+  IconButton,
+  Icons,
+  Line,
+  Scroll,
+  Switch,
+  Text,
+  config,
+} from 'folds';
 import { ContainerColor } from '../../styles/ContainerColor.css';
 import * as depthCss from '../../styles/Depth.css';
 import { useSetting } from '../../state/hooks/settings';
@@ -96,8 +108,10 @@ export function RoomWidgetsPanel({ roomId, requestClose }: RoomWidgetsPanelProps
               </Text>
               <Button
                 size="300"
+                radii="300"
                 variant="Secondary"
                 fill="Soft"
+                outlined
                 onClick={() => {
                   setPending(widget);
                   setAllowSend(false);
@@ -114,27 +128,34 @@ export function RoomWidgetsPanel({ roomId, requestClose }: RoomWidgetsPanelProps
                 Origin: {pending.origin}. Receive room events the user already sees. Send is limited
                 to m.room.message after an explicit grant.
               </Text>
-              <Button
-                size="300"
-                variant={allowSend ? 'Primary' : 'Secondary'}
-                fill="Soft"
-                onClick={() => setAllowSend((current) => !current)}
-              >
-                <Text size="B300">
-                  {allowSend ? 'Sending messages allowed' : 'Allow sending m.room.message'}
-                </Text>
-              </Button>
+              <Box alignItems="Center" justifyContent="SpaceBetween" gap="200">
+                <Text size="T300">Allow sending m.room.message</Text>
+                <Switch
+                  variant="Primary"
+                  value={allowSend}
+                  onChange={setAllowSend}
+                  aria-label="Allow sending m.room.message"
+                />
+              </Box>
               <Box gap="200">
-                <Button size="300" variant="Primary" onClick={() => void handleConfirmOpen()}>
-                  <Text size="B300">Open widget</Text>
-                </Button>
                 <Button
                   size="300"
+                  radii="300"
                   variant="Secondary"
                   fill="Soft"
+                  outlined
                   onClick={() => setPending(undefined)}
                 >
                   <Text size="B300">Cancel</Text>
+                </Button>
+                <Button
+                  size="300"
+                  radii="300"
+                  variant="Primary"
+                  fill="Solid"
+                  onClick={() => void handleConfirmOpen()}
+                >
+                  <Text size="B300">Open widget</Text>
                 </Button>
               </Box>
             </Box>

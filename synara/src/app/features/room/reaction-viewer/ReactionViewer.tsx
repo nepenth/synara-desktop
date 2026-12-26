@@ -161,73 +161,66 @@ export const ReactionViewer = as<'div', ReactionViewerProps>(
                       : Boolean(canRedactOther ?? canRedact));
 
                   return (
-                    <MenuItem
-                      as="div"
-                      role="button"
-                      tabIndex={0}
+                    <Box
                       key={`${senderId}:${reactionEventId ?? 'local'}`}
-                      style={{ padding: `0 ${config.space.S200}` }}
-                      radii="400"
-                      onKeyDown={(event: React.KeyboardEvent<HTMLElement>) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault();
+                      alignItems="Center"
+                      gap="100"
+                    >
+                      <MenuItem
+                        style={{ padding: `0 ${config.space.S200}`, flexGrow: 1, minWidth: 0 }}
+                        radii="400"
+                        onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
                           if (!resolvedRoomId) return;
                           const rect = event.currentTarget.getBoundingClientRect();
-                          openProfile(resolvedRoomId, undefined, senderId, rect, 'Bottom');
+                          openProfile(
+                            resolvedRoomId,
+                            undefined,
+                            senderId,
+                            event.detail === 0 ? rect : getMouseEventCords(event.nativeEvent),
+                            'Bottom'
+                          );
+                        }}
+                        before={
+                          <Avatar style={avatarLadderStyle('list')}>
+                            <UserAvatar
+                              userId={senderId}
+                              alt={reactionSenderName(senderId, senderNames)}
+                              renderFallback={() => <Icon size="50" src={Icons.User} filled />}
+                            />
+                          </Avatar>
                         }
-                      }}
-                      onClick={(event: React.MouseEvent<HTMLElement>) => {
-                        if (!resolvedRoomId) return;
-                        openProfile(
-                          resolvedRoomId,
-                          undefined,
-                          senderId,
-                          getMouseEventCords(event.nativeEvent),
-                          'Bottom'
-                        );
-                      }}
-                      before={
-                        <Avatar style={avatarLadderStyle('list')}>
-                          <UserAvatar
-                            userId={senderId}
-                            alt={reactionSenderName(senderId, senderNames)}
-                            renderFallback={() => <Icon size="50" src={Icons.User} filled />}
-                          />
-                        </Avatar>
-                      }
-                      after={
-                        canRemove ? (
-                          <IconButton
-                            size="300"
-                            radii="300"
-                            variant="Critical"
-                            fill="None"
-                            aria-label="Remove reaction"
-                            disabled={isRedacting}
-                            onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
-                              event.preventDefault();
-                              event.stopPropagation();
-                              void handleRedactReaction(selectedKey, reactionEventId);
-                            }}
-                          >
-                            {isRedacting ? (
-                              <Spinner size="100" variant="Critical" />
-                            ) : (
-                              <Icon size="100" src={Icons.Delete} />
-                            )}
-                          </IconButton>
-                        ) : undefined
-                      }
-                    >
-                      <Box grow="Yes" direction="Column">
-                        <Text size="T400" truncate>
-                          {reactionSenderName(senderId, senderNames, ownUserId)}
-                        </Text>
-                        <Text size="T200" priority="300" truncate>
-                          {senderId}
-                        </Text>
-                      </Box>
-                    </MenuItem>
+                      >
+                        <Box grow="Yes" direction="Column" style={{ minWidth: 0 }}>
+                          <Text size="T400" truncate>
+                            {reactionSenderName(senderId, senderNames, ownUserId)}
+                          </Text>
+                          <Text size="T200" priority="300" truncate>
+                            {senderId}
+                          </Text>
+                        </Box>
+                      </MenuItem>
+                      {canRemove && (
+                        <IconButton
+                          size="300"
+                          radii="300"
+                          variant="Critical"
+                          fill="None"
+                          aria-label="Remove reaction"
+                          disabled={isRedacting}
+                          onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            void handleRedactReaction(selectedKey, reactionEventId);
+                          }}
+                        >
+                          {isRedacting ? (
+                            <Spinner size="100" variant="Critical" />
+                          ) : (
+                            <Icon size="100" src={Icons.Delete} />
+                          )}
+                        </IconButton>
+                      )}
+                    </Box>
                   );
                 })}
               </Box>

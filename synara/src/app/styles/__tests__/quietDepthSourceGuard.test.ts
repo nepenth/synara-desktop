@@ -97,8 +97,7 @@ test('desktop controls and personal notes share quiet interactive depth', () => 
   assert.match(header, /className=\{depthCss\.quietInteractiveSurface\}/);
   assert.match(home, /className=\{depthCss\.quietInteractiveSurface\}/);
   assert.match(notes, /className=\{css\.KindSwitch\}/);
-  assert.match(notes, /aria-pressed=\{kind === 'note'\}/);
-  assert.match(notes, /aria-pressed=\{kind === 'todo'\}/);
+  assert.match(notes, /<SynaraSegmentedControl/);
   assert.match(notesCss, /quietInteractiveSurface/);
   assert.match(notesCss, /boxShadow: raisedShadow/);
   assert.match(notesCss, /prefers-contrast: more/);
@@ -271,8 +270,7 @@ test('quiet-depth restyle covers new settings, explore, notes, approvals, and su
   assert.match(exploreCss, /overflowWrap: 'anywhere'/);
   assert.match(exploreCss, /color\.Critical\.Main/);
   assert.doesNotMatch(exploreCss, /ContainerColor\(\{ variant: 'Critical' \}\)/);
-  assert.match(notes, /role="group"/);
-  assert.match(notes, /aria-label="Item kind"/);
+  assert.match(notes, /label="Item kind"/);
   assert.match(notesCss, /export const PanelHeader/);
   assert.match(notesCss, /flexShrink: 0/);
   assert.match(approvals, /role="list"/);

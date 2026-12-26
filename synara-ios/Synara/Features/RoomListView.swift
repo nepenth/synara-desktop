@@ -605,8 +605,8 @@ struct RoomListView: View {
                         Image(systemName: "ellipsis")
                             .font(SynaraTypography.sectionCaption.weight(.bold))
                             .foregroundStyle(SynaraColor.secondaryText)
-                            .frame(minWidth: SynaraHitTarget.minimum, minHeight: SynaraHitTarget.minimum)
-                            .contentShape(Rectangle())
+                            .frame(width: 36, height: 28)
+                            .contentShape(Rectangle().inset(by: -8))
                     }
                     .accessibilityLabel(Text("\(folder.name) folder options"))
                     .accessibilityIdentifier("RoomListFolderMenu-\(folder.id)")

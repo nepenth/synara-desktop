@@ -176,7 +176,7 @@ globalStyle(`${TableScroll} table`, {
 globalStyle(`${TableScroll} th, ${TableScroll} td`, {
   minWidth: toRem(112),
   maxWidth: toRem(360),
-  padding: `${toRem(10)} ${toRem(14)}`,
+  padding: `${toRem(8)} ${toRem(12)}`,
   borderRight: `${config.borderWidth.B300} solid var(--synara-content-separator)`,
   borderBottom: `${config.borderWidth.B300} solid var(--synara-content-separator)`,
   textAlign: 'left',

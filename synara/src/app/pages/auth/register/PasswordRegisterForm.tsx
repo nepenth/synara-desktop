@@ -231,6 +231,7 @@ export function PasswordRegisterForm({
   const [formData, setFormData] = useState<FormData>();
   const [ongoingFlow, setOngoingFlow] = useState<UIAFlow>();
   const [ongoingAuthData, setOngoingAuthData] = useState<UIAAuthData>();
+  const [confirmMismatch, setConfirmMismatch] = useState(false);
 
   const [registerEmailState, registerEmail] = useAsyncCallback<
     RegisterEmailTokenResult,
@@ -297,8 +298,11 @@ export function PasswordRegisterForm({
     const password = passwordInput.value;
     const confirmPassword = confirmPasswordInput.value;
     if (password !== confirmPassword) {
+      setConfirmMismatch(true);
+      confirmPasswordInput.focus();
       return;
     }
+    setConfirmMismatch(false);
     const email = emailInput?.value.trim();
     const terms = termsInput?.value === 'on';
 
@@ -410,17 +414,20 @@ export function PasswordRegisterForm({
                 <PasswordInput
                   id={confirmPasswordInputId}
                   ref={confPassRef}
-                  onChange={doMatch}
+                  onChange={() => {
+                    setConfirmMismatch(false);
+                    doMatch();
+                  }}
                   name="confirmPasswordInput"
                   autoComplete="new-password"
                   variant="Background"
                   size="500"
-                  style={{ color: match ? undefined : color.Critical.Main }}
-                  aria-invalid={!match || undefined}
+                  style={{ color: match && !confirmMismatch ? undefined : color.Critical.Main }}
+                  aria-invalid={!match || confirmMismatch || undefined}
                   outlined
                   required
                 />
-                {!match && <FieldError message="Passwords do not match." />}
+                {(!match || confirmMismatch) && <FieldError message="Passwords do not match." />}
               </Box>
             </>
           )}
@@ -472,8 +479,8 @@ export function PasswordRegisterForm({
               aria-label="I accept server Terms and Conditions"
               required
             />
-            <Text as="label" htmlFor="register-terms-checkbox" size="T300">
-              I accept server{' '}
+            <Text size="T300">
+              <label htmlFor="register-terms-checkbox">I accept server</label>{' '}
               <a
                 href={termUrl}
                 target="_blank"

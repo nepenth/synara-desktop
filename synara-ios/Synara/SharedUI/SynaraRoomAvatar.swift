@@ -72,23 +72,23 @@ struct SynaraPresenceDot: View {
 
     var body: some View {
         Group {
-            if differentiateWithoutColor {
-                switch presence {
-                case .online:
-                    Circle()
-                        .fill(fill)
-                case .away:
+            switch presence {
+            case .online:
+                Circle()
+                    .fill(fill)
+            case .away:
+                if differentiateWithoutColor {
                     Rectangle()
                         .fill(fill)
                         .frame(width: 6, height: 6)
                         .rotationEffect(.degrees(45))
-                case .offline:
+                } else {
                     Circle()
-                        .stroke(fill, lineWidth: 1.5)
+                        .fill(fill)
                 }
-            } else {
+            case .offline:
                 Circle()
-                    .fill(fill)
+                    .stroke(fill, lineWidth: 1.5)
             }
         }
         .frame(width: SynaraMetrics.presenceDot, height: SynaraMetrics.presenceDot)

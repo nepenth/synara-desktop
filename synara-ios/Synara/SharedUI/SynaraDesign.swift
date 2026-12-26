@@ -1590,7 +1590,7 @@ struct SynaraFilterChip: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: SynaraSpacing.xSmall) {
-                if isSelected && differentiateWithoutColor {
+                if isSelected {
                     Image(systemName: "checkmark")
                         .font(SynaraTypography.fineMetaBold)
                         .accessibilityHidden(true)
@@ -1611,8 +1611,6 @@ struct SynaraFilterChip: View {
                 }
             }
             .padding(.horizontal, SynaraSpacing.medium)
-            // Keep compact 32pt height in layout so room-list filter strip stays
-            // dense while expanding vertical touch hit-testing to >=44pt.
             .padding(.vertical, SynaraSpacing.xSmall)
             .frame(minHeight: 32)
             .background(isSelected ? SynaraColor.accentFill : SynaraColor.pushButton)
@@ -1629,7 +1627,8 @@ struct SynaraFilterChip: View {
                     .allowsHitTesting(false)
             }
             .synaraDepth(isSelected ? .raised : .content, cornerRadius: 16)
-            .contentShape(Rectangle().inset(by: -6))
+            .frame(minHeight: SynaraHitTarget.minimum)
+            .contentShape(Rectangle())
         }
         .buttonStyle(SynaraTactileButtonStyle())
         .accessibilityLabel(accessibilityLabel)

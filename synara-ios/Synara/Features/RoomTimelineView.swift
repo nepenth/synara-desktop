@@ -7479,6 +7479,7 @@ private struct RoomDetailsView: View {
     @State private var selectedAvatarPhoto: PhotosPickerItem?
     @State private var inviteUserID = ""
     @State private var notificationMode: SynaraRoomNotificationMode = .default
+    @State private var lastConfirmedNotificationMode: SynaraRoomNotificationMode = .default
     @State private var isApplyingLoadedNotificationMode = false
     @State private var message: String?
     @State private var isLoading = false
@@ -7666,7 +7667,11 @@ private struct RoomDetailsView: View {
             } message: {
                 Text("This clears the room's avatar for all members.")
             }
-            .confirmationDialog("Leave this room?", isPresented: $isLeaveConfirmationPresented) {
+            .confirmationDialog(
+                "Leave this room?",
+                isPresented: $isLeaveConfirmationPresented,
+                titleVisibility: .visible
+            ) {
                 Button("Leave Room", role: .destructive) {
                     leaveRoom()
                 }
@@ -7691,7 +7696,9 @@ private struct RoomDetailsView: View {
         await MainActor.run {
             details = loadedDetails
             isApplyingLoadedNotificationMode = true
-            notificationMode = loadedDetails?.notificationMode ?? .default
+            let loadedMode = loadedDetails?.notificationMode ?? .default
+            notificationMode = loadedMode
+            lastConfirmedNotificationMode = loadedMode
             isApplyingLoadedNotificationMode = false
             profileName = loadedDetails?.name ?? fallbackTitle
             profileTopic = loadedDetails?.topic ?? ""
@@ -7799,14 +7806,19 @@ private struct RoomDetailsView: View {
     }
 
     private func updateNotificationMode(_ mode: SynaraRoomNotificationMode) {
+        let previousMode = lastConfirmedNotificationMode
         Task {
             do {
                 try await environment.roomManagement.setNotificationMode(mode, roomID: roomID)
                 await MainActor.run {
+                    lastConfirmedNotificationMode = mode
                     message = String(localized: "Notification mode updated.")
                 }
             } catch {
                 await MainActor.run {
+                    isApplyingLoadedNotificationMode = true
+                    notificationMode = previousMode
+                    isApplyingLoadedNotificationMode = false
                     message = RoomManagementError.failed.localizedDescription
                 }
             }
@@ -8063,8 +8075,8 @@ private struct CryptoRecoveryBanner: View {
                     Image(systemName: "xmark")
                         .font(SynaraTypography.chipLabel)
                         .foregroundStyle(SynaraColor.secondaryText)
-                        .frame(minWidth: SynaraHitTarget.minimum, minHeight: SynaraHitTarget.minimum)
-                        .contentShape(Rectangle())
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle().inset(by: -10))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Dismiss encryption banner")
@@ -9221,7 +9233,12 @@ private struct TimelineRow: View {
                 .padding(.horizontal, ReactionPill.horizontalPadding + 2)
                 .frame(minHeight: reactionPillHeight)
                 .background(ReactionPill.fill, in: Capsule())
-                .contentShape(Capsule())
+                .overlay(
+                    Capsule()
+                        .stroke(SynaraColor.controlOutline, lineWidth: 1)
+                        .allowsHitTesting(false)
+                )
+                .contentShape(Rectangle().inset(by: -8))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Add Reaction")
@@ -10186,7 +10203,7 @@ private struct ReactionPill: View {
             // reacted); a long press shows who reacted. Plain gestures, not a
             // Button, so finishing a long press never also toggles.
             pill
-                .contentShape(Capsule())
+                .contentShape(Rectangle().inset(by: -8))
                 .onTapGesture(perform: activate)
                 .onLongPressGesture(minimumDuration: 0.4) {
                     onShowSenders?()
@@ -10236,9 +10253,9 @@ private struct ReactionPill: View {
         .background(isSelected ? SynaraColor.accent.opacity(0.18) : Self.fill)
         .clipShape(Capsule())
         .overlay {
-            if isSelected {
-                Capsule().strokeBorder(SynaraColor.accent, lineWidth: 1)
-            }
+            Capsule()
+                .strokeBorder(isSelected ? SynaraColor.accent : SynaraColor.controlOutline, lineWidth: 1)
+                .allowsHitTesting(false)
         }
         .synaraReactionPop(animationIndex: animationIndex, animationKey: reactionAnimationKey)
     }
@@ -12195,9 +12212,11 @@ private struct ComposerAttachmentDraftChip: View {
 
             Button(action: onRemove) {
                 Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.body.weight(.semibold))
                     .symbolRenderingMode(.palette)
                     .foregroundStyle(Color.white, Color.black.opacity(0.72))
+                    .frame(width: 22, height: 22)
+                    .contentShape(Rectangle().inset(by: -11))
             }
             .buttonStyle(.plain)
             .disabled(isSending)
@@ -12271,10 +12290,10 @@ private struct AttachmentOptionLabel: View {
         .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
         .padding(.horizontal, SynaraSpacing.medium)
         .background(SynaraColor.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 14)
-                .stroke(SynaraColor.separator.opacity(0.45), lineWidth: 0.5)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(SynaraColor.controlOutline, lineWidth: 1)
                 .allowsHitTesting(false)
         )
     }
@@ -12284,11 +12303,11 @@ private struct AttachmentOptionLabel: View {
     private var icon: some View {
         if option.kind == .gif {
             Text(verbatim: "GIF")
-                .font(.system(size: 10, weight: .heavy))
+                .font(SynaraTypography.fineMetaBold)
                 .accessibilityHidden(true)
         } else {
             Image(systemName: option.systemImage)
-                .font(.system(size: 18, weight: .semibold))
+                .font(.headline)
         }
     }
 }

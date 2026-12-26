@@ -10,7 +10,7 @@ test('permanent approval requires confirmation; cancel sends nothing, deny updat
   ).toBeVisible();
   const first = page.getByRole('region', { name: /Approval from Publishing/ });
   await first.getByRole('button', { name: 'Approve always', exact: true }).click();
-  await expect(first.getByRole('button', { name: /Confirm approve always/ })).toBeFocused();
+  await expect(first.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
   await expect(page.getByTestId('fixture-decisions')).toContainText('0 decisions');
   await first.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(first.getByRole('button', { name: /Confirm approve always/ })).toHaveCount(0);

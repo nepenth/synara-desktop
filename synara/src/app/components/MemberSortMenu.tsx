@@ -1,6 +1,6 @@
 import FocusTrap from './FocusTrap';
 import React from 'react';
-import { config, Menu, MenuItem, Text } from 'folds';
+import { config, Icon, Icons, Menu, MenuItem, Text } from 'folds';
 import * as depthCss from '../styles/Depth.css';
 import { stopPropagation } from '../utils/keyboard';
 import { useMemberSortMenu } from '../hooks/useMemberSort';
@@ -33,6 +33,9 @@ export function MemberSortMenu({ selected, onSelect, requestClose }: MemberSortM
             aria-pressed={selected === index}
             size="300"
             radii="300"
+            after={
+              selected === index ? <Icon size="100" src={Icons.Check} aria-hidden /> : undefined
+            }
             onClick={() => {
               onSelect(index);
               requestClose();

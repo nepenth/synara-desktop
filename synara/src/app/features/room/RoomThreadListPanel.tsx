@@ -1,7 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Box, Header, Icon, IconButton, Icons, Line, Scroll, Spinner, Text, config } from 'folds';
+import {
+  Box,
+  Button,
+  Header,
+  Icon,
+  IconButton,
+  Icons,
+  Line,
+  Scroll,
+  Spinner,
+  Text,
+  config,
+} from 'folds';
 import { ContainerColor } from '../../styles/ContainerColor.css';
 import * as depthCss from '../../styles/Depth.css';
+import { InlineMessage } from '../../components/inline-message';
 import { nativeThreadList, type NativeThreadSummary } from './nativeThreadList';
 import { useRoomNavigate } from '../../hooks/useRoomNavigate';
 import { useRoom } from '../../hooks/useRoom';
@@ -68,11 +81,7 @@ export function RoomThreadListPanel({ requestClose }: RoomThreadListPanelProps) 
       <Scroll size="300" hideTrack visibility="Hover">
         <Box direction="Column" style={{ padding: config.space.S400 }} gap="200">
           {loading && threads.length === 0 && <Spinner size="400" />}
-          {error && (
-            <Text size="T300" priority="400">
-              {error}
-            </Text>
-          )}
+          {error && <InlineMessage tone="critical">{error}</InlineMessage>}
           {!loading && !error && threads.length === 0 && (
             <Text size="T300" priority="400">
               No threads in this room yet.
@@ -83,11 +92,13 @@ export function RoomThreadListPanel({ requestClose }: RoomThreadListPanelProps) 
               key={thread.rootEventId}
               as="button"
               type="button"
+              className={depthCss.quietInteractiveSurface}
               direction="Column"
               gap="100"
               style={{
                 textAlign: 'left',
                 padding: config.space.S200,
+                borderRadius: config.radii.R300,
                 border: 0,
                 background: 'transparent',
                 cursor: 'pointer',
@@ -113,14 +124,19 @@ export function RoomThreadListPanel({ requestClose }: RoomThreadListPanelProps) 
             </Text>
           )}
           {!endReached && (
-            <IconButton
+            <Button
               className={depthCss.quietInteractiveSurface}
+              size="300"
+              radii="300"
+              variant="Secondary"
+              fill="Soft"
+              outlined
               onClick={() => void applySnapshot('paginate')}
               disabled={loading}
               aria-label="Load more threads"
             >
-              <Text size="T300">Load more</Text>
-            </IconButton>
+              <Text size="B300">Load more</Text>
+            </Button>
           )}
         </Box>
       </Scroll>

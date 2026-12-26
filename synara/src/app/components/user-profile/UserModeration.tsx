@@ -253,10 +253,7 @@ function UserInviteCancelButton({
           busyLabel="Cancelling…"
           tone="critical"
           busy={kicking}
-          onConfirm={() => {
-            setConfirmOpen(false);
-            onConfirm();
-          }}
+          onConfirm={onConfirm}
           onCancel={() => setConfirmOpen(false)}
         />
       )}
@@ -268,10 +265,18 @@ type ConfirmAction = 'remove' | 'ban' | 'cancel-invite' | 'deny-knock';
 
 type ModerationConfirmDialogProps = {
   action: ConfirmAction;
+  busy?: boolean;
+  error?: string;
   onCancel: () => void;
   onConfirm: () => void;
 };
-function ModerationConfirmDialog({ action, onCancel, onConfirm }: ModerationConfirmDialogProps) {
+function ModerationConfirmDialog({
+  action,
+  busy,
+  error,
+  onCancel,
+  onConfirm,
+}: ModerationConfirmDialogProps) {
   let title = 'Remove from room';
   let body = 'They will be removed from this room and can rejoin if the room allows it.';
   let confirm = 'Remove from room';
@@ -294,6 +299,8 @@ function ModerationConfirmDialog({ action, onCancel, onConfirm }: ModerationConf
       title={title}
       description={body}
       confirmLabel={confirm}
+      busy={busy}
+      error={error}
       tone="critical"
       onConfirm={onConfirm}
       onCancel={onCancel}
@@ -377,19 +384,37 @@ export function UserModeration({
   }
 
   const confirmCopy = confirmAction;
+  const confirmBusy =
+    confirmCopy === 'ban'
+      ? banState.status === AsyncStatus.Loading
+      : kickState.status === AsyncStatus.Loading;
+  const confirmError =
+    confirmCopy === 'ban'
+      ? banState.status === AsyncStatus.Error
+        ? composerErrorMessage(banState.error, 'Synara could not ban this person. Try again.')
+        : undefined
+      : kickState.status === AsyncStatus.Error
+        ? composerErrorMessage(kickState.error, 'Synara could not remove this person. Try again.')
+        : undefined;
 
   return (
     <Box direction="Column" gap="400">
       {confirmCopy && (
         <ModerationConfirmDialog
           action={confirmCopy}
+          busy={confirmBusy}
+          error={confirmError}
           onCancel={() => setConfirmAction(undefined)}
           onConfirm={() => {
             const action = confirmAction;
-            setConfirmAction(undefined);
-            if (action === 'ban') ban();
-            else if (action === 'deny-knock' || action === 'cancel-invite' || action === 'remove') {
-              kick();
+            if (action === 'ban') {
+              void ban().then(() => setConfirmAction(undefined));
+            } else if (
+              action === 'deny-knock' ||
+              action === 'cancel-invite' ||
+              action === 'remove'
+            ) {
+              void kick().then(() => setConfirmAction(undefined));
             }
           }}
         />
@@ -397,7 +422,7 @@ export function UserModeration({
       <Box direction="Column" gap="200">
         <Box grow="Yes" direction="Column" gap="100">
           <Text as="label" htmlFor="user-moderation-reason" size="L400">
-            Moderation
+            Moderation reason
           </Text>
           <Input
             id="user-moderation-reason"

@@ -250,8 +250,13 @@ struct RoomSharedView: View {
                 }
             }
         } label: {
-            // The chosen period itself, so it reads without opening the menu.
-            Text(model.range.title)
+            // The chosen period itself with a pop-up picker chevron so it reads as a selector.
+            HStack(spacing: SynaraSpacing.xSmall) {
+                Text(model.range.title)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.caption2.weight(.semibold))
+                    .accessibilityHidden(true)
+            }
         }
         .accessibilityLabel("Posted in the last \(model.range.title)")
         .accessibilityIdentifier("RoomSharedRangeMenu")

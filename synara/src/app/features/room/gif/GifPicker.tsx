@@ -35,6 +35,7 @@ import {
   type GifResult,
 } from '../../../utils/gifProvider';
 import * as depthCss from '../../../styles/Depth.css';
+import { InlineMessage } from '../../../components/inline-message';
 import { composerErrorMessage } from '../composerSendError';
 
 type GifPickerProps = {
@@ -167,6 +168,7 @@ export const GifPicker = forwardRef<HTMLDivElement, GifPickerProps>(
                 autoFocus
                 variant="Background"
                 size="400"
+                outlined
                 placeholder={placeholder}
                 aria-label={t('modernization.gif.search_aria_label', 'Search GIFs')}
                 value={query}
@@ -175,8 +177,10 @@ export const GifPicker = forwardRef<HTMLDivElement, GifPickerProps>(
             </Box>
             <Button
               type="submit"
-              size="300"
+              size="400"
               variant="Secondary"
+              fill="Soft"
+              outlined
               style={{ flexShrink: 0 }}
               disabled={loading || disabled}
               aria-label={t('modernization.gif.search_button_aria_label', 'Search GIFs')}
@@ -212,9 +216,9 @@ export const GifPicker = forwardRef<HTMLDivElement, GifPickerProps>(
             }}
           >
             {(error || selectError) && (
-              <Text size="T300" style={{ gridColumn: '1 / -1' }} priority="300">
-                {error || selectError}
-              </Text>
+              <Box style={{ gridColumn: '1 / -1' }}>
+                <InlineMessage tone="critical">{error || selectError}</InlineMessage>
+              </Box>
             )}
             {!error &&
               !selectError &&

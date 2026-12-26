@@ -1,6 +1,6 @@
 import React from 'react';
 import classNames from 'classnames';
-import { Box, Chip, Header, Icon, IconButton, Icons, Text, as } from 'folds';
+import { Box, Button, Header, Icon, IconButton, Icons, Text, as } from 'folds';
 import * as css from './ImageEditor.css';
 
 export type ImageEditorProps = {
@@ -32,9 +32,9 @@ export const ImageEditor = as<'div', ImageEditorProps>(
             </Text>
           </Box>
           <Box shrink="No" alignItems="Center" gap="200">
-            <Chip variant="Primary" radii="300" onClick={handleApply}>
+            <Button size="300" variant="Primary" fill="Solid" radii="300" onClick={handleApply}>
               <Text size="B300">Save</Text>
-            </Chip>
+            </Button>
           </Box>
         </Header>
         <Box

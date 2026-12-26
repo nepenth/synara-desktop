@@ -37,6 +37,7 @@ import {
   toRem,
 } from 'folds';
 import FocusTrap from '../../components/FocusTrap';
+import { InlineMessage } from '../../components/inline-message';
 
 import { requestRoomLatestAfterSend } from './nativeTimelineNavigation';
 import { useComposerTimelineSelection } from './useComposerTimelineSelection';
@@ -2201,7 +2202,9 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
                               <Button
                                 size="300"
                                 variant="Secondary"
-                                fill="None"
+                                fill="Soft"
+                                outlined
+                                radii="300"
                                 style={{ marginRight: 'auto' }}
                                 onClick={() => {
                                   setGifPickerAnchor(undefined);
@@ -2215,7 +2218,9 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
                               <Button
                                 size="300"
                                 variant="Secondary"
-                                fill="None"
+                                fill="Soft"
+                                outlined
+                                radii="300"
                                 onClick={() => {
                                   setGifOnboardingDismissed(true);
                                   setGifPickerAnchor(undefined);
@@ -2228,6 +2233,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
                               <Button
                                 size="300"
                                 variant="Primary"
+                                radii="300"
                                 onClick={() => {
                                   setGifSearchEnabled(true);
                                   setGifOnboardingDismissed(true);
@@ -2275,14 +2281,17 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
                         width: toRem(320),
                         borderRadius: config.radii.R400,
                       }}
-                      role="group"
+                      role="dialog"
                       aria-label={t('modernization.poll.create_aria_label', 'Create poll')}
                     >
-                      <Text size="H5">{t('modernization.poll.create_title', 'Create Poll')}</Text>
+                      <Text as="h3" size="H5">
+                        {t('modernization.poll.create_title', 'Create Poll')}
+                      </Text>
                       <Input
                         size="300"
                         radii="300"
                         variant="Background"
+                        outlined
                         value={pollQuestion}
                         onChange={(evt) => setPollQuestion(evt.currentTarget.value)}
                         placeholder={t('modernization.poll.question_placeholder', 'Question')}
@@ -2292,6 +2301,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
                         size="300"
                         radii="300"
                         variant="Background"
+                        outlined
                         type="number"
                         min={DEFAULT_POLL_SELECTIONS}
                         max={Math.min(MAX_POLL_SELECTIONS, pollAnswers.length)}
@@ -2313,6 +2323,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
                           size="300"
                           radii="300"
                           variant="Background"
+                          outlined
                           data-answer-index={index}
                           value={answer}
                           onChange={handlePollAnswerChange}
@@ -2330,7 +2341,9 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
                         <Button
                           size="300"
                           variant="Secondary"
-                          fill="None"
+                          fill="Soft"
+                          outlined
+                          radii="300"
                           onClick={() => setPollAnswers((current) => [...current, ''])}
                         >
                           <Text size="B300">
@@ -2341,7 +2354,9 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
                           <Button
                             size="300"
                             variant="Secondary"
-                            fill="None"
+                            fill="Soft"
+                            outlined
+                            radii="300"
                             onClick={() => setPollAnswers((current) => current.slice(0, -1))}
                           >
                             <Text size="B300">
@@ -2350,16 +2365,14 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
                           </Button>
                         )}
                       </Box>
-                      {pollError && (
-                        <Text size="T300" priority="300">
-                          {pollError}
-                        </Text>
-                      )}
+                      {pollError && <InlineMessage tone="critical">{pollError}</InlineMessage>}
                       <Box justifyContent="End" gap="200">
                         <Button
                           size="300"
                           variant="Secondary"
-                          fill="None"
+                          fill="Soft"
+                          outlined
+                          radii="300"
                           onClick={() => setPollAnchor(undefined)}
                         >
                           <Text size="B300">{t('modernization.poll.cancel', 'Cancel')}</Text>

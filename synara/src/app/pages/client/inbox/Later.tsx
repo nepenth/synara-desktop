@@ -317,10 +317,9 @@ export function Later() {
     useCallback(() => clearCompletedLaterWithNativeOwner(), [])
   );
   const handleClearDone = () => {
-    // The failure is rendered from `clearDoneState`.
     clearDone()
       .then(() => setConfirmClearDone(false))
-      .catch(() => setConfirmClearDone(false));
+      .catch(() => {});
   };
 
   return (
@@ -386,6 +385,11 @@ export function Later() {
           busyLabel="Clearing…"
           tone="critical"
           busy={clearDoneState.status === AsyncStatus.Loading}
+          error={
+            clearDoneState.status === AsyncStatus.Error
+              ? "Couldn't clear completed items. Try again."
+              : undefined
+          }
           onConfirm={handleClearDone}
           onCancel={() => setConfirmClearDone(false)}
         />

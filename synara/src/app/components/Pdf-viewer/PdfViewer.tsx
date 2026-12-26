@@ -5,7 +5,6 @@ import classNames from 'classnames';
 import {
   Box,
   Button,
-  Chip,
   Header,
   Icon,
   IconButton,
@@ -23,6 +22,8 @@ import {
 import FocusTrap from '../FocusTrap';
 import FileSaver from 'file-saver';
 import * as css from './PdfViewer.css';
+import * as depthCss from '../../styles/Depth.css';
+import { InlineMessage } from '../inline-message';
 import { AsyncStatus } from '../../hooks/useAsyncCallback';
 import { useZoom } from '../../hooks/useZoom';
 import { usePdfPageLoader, usePdfDocumentLoader, usePdfJSLoader } from '../../plugins/pdfjs-dist';
@@ -137,9 +138,19 @@ export const PdfViewer = as<'div', PdfViewerProps>(
             >
               <Icon size="50" src={Icons.Minus} />
             </IconButton>
-            <Chip variant="SurfaceVariant" radii="Pill" onClick={() => setZoom(zoom === 1 ? 2 : 1)}>
-              <Text size="B300">{Math.round(zoom * 100)}%</Text>
-            </Chip>
+            <Button
+              size="300"
+              variant="Secondary"
+              fill="Soft"
+              outlined
+              radii="300"
+              onClick={() => setZoom(zoom === 1 ? 2 : 1)}
+              aria-label={`Zoom ${Math.round(zoom * 100)}%`}
+            >
+              <Text size="B300" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                {Math.round(zoom * 100)}%
+              </Text>
+            </Button>
             <IconButton
               variant={zoom > 1 ? 'Success' : 'SurfaceVariant'}
               outlined={zoom > 1}
@@ -150,27 +161,28 @@ export const PdfViewer = as<'div', PdfViewerProps>(
             >
               <Icon size="50" src={Icons.Plus} />
             </IconButton>
-            <Chip
+            <Button
+              size="300"
               variant="Primary"
+              fill="Solid"
               onClick={handleDownload}
               radii="300"
               before={<Icon size="50" src={Icons.Download} />}
             >
               <Text size="B300">Download</Text>
-            </Chip>
+            </Button>
           </Box>
         </Header>
         <Box direction="Column" grow="Yes" alignItems="Center" justifyContent="Center" gap="200">
           {isLoading && <Spinner variant="Secondary" size="600" />}
           {isError && (
             <>
-              <Text>Failed to load PDF</Text>
+              <InlineMessage tone="critical">Failed to load PDF</InlineMessage>
               <Button
-                variant="Critical"
-                fill="Soft"
+                variant="Primary"
+                fill="Solid"
                 size="300"
                 radii="300"
-                before={<Icon src={Icons.Warning} size="50" />}
                 onClick={() => {
                   void loadPdfJS().catch(() => undefined);
                 }}
@@ -198,15 +210,19 @@ export const PdfViewer = as<'div', PdfViewerProps>(
         </Box>
         {docState.status === AsyncStatus.Success && (
           <Header as="footer" className={css.PdfViewerFooter} size="400">
-            <Chip
+            <Button
+              size="300"
               variant="Secondary"
+              fill="Soft"
+              outlined
               radii="300"
               before={<Icon size="50" src={Icons.ChevronLeft} />}
               onClick={handlePrevPage}
+              disabled={pageNo <= 1}
               aria-disabled={pageNo <= 1}
             >
               <Text size="B300">Previous</Text>
-            </Chip>
+            </Button>
             <Box grow="Yes" justifyContent="Center" alignItems="Center" gap="200">
               <PopOut
                 anchor={jumpAnchor}
@@ -221,7 +237,7 @@ export const PdfViewer = as<'div', PdfViewerProps>(
                       escapeDeactivates: stopPropagation,
                     }}
                   >
-                    <Menu variant="Surface">
+                    <Menu className={depthCss.floatingSurface} variant="Surface">
                       <Box
                         as="form"
                         onSubmit={handleJumpSubmit}
@@ -242,7 +258,7 @@ export const PdfViewer = as<'div', PdfViewerProps>(
                           radii="300"
                           aria-label="Page Number"
                         />
-                        <Button type="submit" size="300" variant="Primary" radii="300">
+                        <Button type="submit" size="300" variant="Primary" fill="Solid" radii="300">
                           <Text size="B300">Jump To Page</Text>
                         </Button>
                       </Box>
@@ -250,25 +266,34 @@ export const PdfViewer = as<'div', PdfViewerProps>(
                   </FocusTrap>
                 }
               >
-                <Chip
+                <Button
+                  size="300"
                   onClick={handleOpenJump}
-                  variant="SurfaceVariant"
+                  variant="Secondary"
+                  fill="Soft"
+                  outlined
                   radii="300"
-                  aria-pressed={jumpAnchor !== undefined}
+                  aria-haspopup="dialog"
+                  aria-expanded={jumpAnchor !== undefined}
                 >
-                  <Text size="B300">{`${pageNo}/${docState.data.numPages}`}</Text>
-                </Chip>
+                  <Text size="B300" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                    {`${pageNo}/${docState.data.numPages}`}
+                  </Text>
+                </Button>
               </PopOut>
             </Box>
-            <Chip
+            <Button
+              size="300"
               variant="Primary"
+              fill="Solid"
               radii="300"
               after={<Icon size="50" src={Icons.ChevronRight} />}
               onClick={handleNextPage}
+              disabled={pageNo >= docState.data.numPages}
               aria-disabled={pageNo >= docState.data.numPages}
             >
               <Text size="B300">Next</Text>
-            </Chip>
+            </Button>
           </Header>
         )}
       </Box>

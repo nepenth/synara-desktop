@@ -2,6 +2,7 @@ import React, { FormEventHandler, ReactNode, useCallback, useState } from 'react
 import { Box, Text, Button, Spinner } from 'folds';
 import { PasswordInput } from './password-input';
 import { InlineMessage } from './inline-message';
+import { ConfirmDialog } from './confirm-dialog';
 import { AsyncStatus, useAsyncCallback } from '../hooks/useAsyncCallback';
 import { useNativeSecretStorage } from '../hooks/useNativeSecretStorage';
 import {
@@ -26,6 +27,7 @@ export function NativeSecretStorageAction({
   allowReset = false,
 }: NativeSecretStorageActionProps) {
   const [resetting, setResetting] = useState(false);
+  const [confirmReplace, setConfirmReplace] = useState(false);
   const action = resetting ? 'reset' : status.action;
   const [operationState, runOperation] = useAsyncCallback<
     NativeSecretStorageSetup,
@@ -69,16 +71,31 @@ export function NativeSecretStorageAction({
 
   if (action === 'none' && !resetting) {
     return allowReset ? (
-      <Button
-        size="300"
-        radii="300"
-        fill="Soft"
-        outlined
-        variant="Warning"
-        onClick={() => setResetting(true)}
-      >
-        <Text size="B300">Replace Recovery Key</Text>
-      </Button>
+      <>
+        <Button
+          size="300"
+          radii="300"
+          fill="Soft"
+          outlined
+          variant="Warning"
+          onClick={() => setConfirmReplace(true)}
+        >
+          <Text size="B300">Replace Recovery Key</Text>
+        </Button>
+        {confirmReplace && (
+          <ConfirmDialog
+            title="Replace recovery key?"
+            description="Creating a new recovery key replaces the previous backup key on this account. Save the new recovery key safely so you do not lose access to encrypted message history."
+            confirmLabel="Continue"
+            tone="critical"
+            onConfirm={() => {
+              setConfirmReplace(false);
+              setResetting(true);
+            }}
+            onCancel={() => setConfirmReplace(false)}
+          />
+        )}
+      </>
     ) : null;
   }
 

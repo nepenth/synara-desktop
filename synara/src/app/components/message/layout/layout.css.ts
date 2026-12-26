@@ -60,6 +60,11 @@ const HighlightVariant = styleVariants({
     backgroundColor: color.Primary.Container,
     animation: `${highlightAnime} 2000ms ease-in-out`,
     animationIterationCount: 3,
+    '@media': {
+      '(prefers-reduced-motion: reduce)': {
+        animation: 'none',
+      },
+    },
   },
 });
 
@@ -116,6 +121,16 @@ export const AvatarBase = style({
   selectors: {
     '&:hover': {
       transform: `translateY(${toRem(-2)})`,
+    },
+  },
+  '@media': {
+    '(prefers-reduced-motion: reduce)': {
+      transition: 'none',
+      selectors: {
+        '&:hover': {
+          transform: 'none',
+        },
+      },
     },
   },
 });
