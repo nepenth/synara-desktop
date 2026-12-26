@@ -638,6 +638,7 @@
     "Actions": {},
     "Actions for %@": {},
     "Active": {},
+    "Active in another room": {},
     "Activity": {},
     "Add Note": {},
     "Add ToDo": {},
@@ -1036,6 +1037,7 @@
     "Direct message created.": {},
     "Direct messages": {},
     "Direct messages can't go in a folder.": {},
+    "Direct session active": {},
     "Direct · Tap to open": {},
     "Disabled": {},
     "Discard": {},
@@ -1090,6 +1092,7 @@
         }
       }
     },
+    "End and reconnect your Gemini Live call to switch microphone mode.": {},
     "End the active Live Voice call before playing a Voice Summary.": {},
     "Endpoint closed before session.created (check credentials or model).": {
       "extractionState": "manual",
@@ -1245,6 +1248,7 @@
     "Hide formatting toolbar": {},
     "Hide typing & read receipts": {},
     "Hold to Talk": {},
+    "Hold to speak": {},
     "Hold to speak with playback mic-mute guard.": {
       "localizations": {
         "en": {
@@ -1571,6 +1575,7 @@
     "Open a mention, invite, or unread room. The inbox stays visible.": {},
     "Open a saved message. Your Later list stays visible.": {},
     "Open account page": {},
+    "Open active Live Voice": {},
     "Open active Voice Conversation": {},
     "Open message": {},
     "Open mic": {
@@ -1707,6 +1712,7 @@
     "Push gateway not configured": {},
     "Push registration and the local delivery log, also under Settings › Diagnostics.": {},
     "Push unavailable": {},
+    "Push-to-talk": {},
     "Pusher cleanup complete, finishing logout": {},
     "Pusher owner unavailable": {},
     "Pusher registration complete": {},
@@ -1734,6 +1740,8 @@
     },
     "Ready": {},
     "Ready to compare": {},
+    "Ready to connect": {},
+    "Ready to speak": {},
     "Ready to talk": {},
     "Ready — hold to talk": {
       "localizations": {
@@ -2009,6 +2017,7 @@
     "Speaker": {},
     "Speaking": {},
     "Speaking · Direct": {},
+    "Speaking…": {},
     "Spoiler": {},
     "Spoiler · Reveal": {},
     "Spoiler: %@ · Reveal": {},

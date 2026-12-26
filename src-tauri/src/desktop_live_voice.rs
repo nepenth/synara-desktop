@@ -166,6 +166,7 @@ pub struct DesktopLiveVoiceStatusDto {
     pub voice: String,
     pub mode: String,
     pub ptt_mode: bool,
+    pub ptt_mode_locked: bool,
     pub auto_speak_agent_replies: bool,
     pub room_reply_detail: String,
     pub room_instructions: String,
@@ -176,6 +177,8 @@ pub struct DesktopLiveVoiceStatusDto {
     pub active_room_id: Option<String>,
     pub active_mode: Option<String>,
     pub last_error: Option<String>,
+    pub last_error_mode: Option<String>,
+    pub last_error_room_id: Option<String>,
     pub discovered_capabilities: Option<LiveVoiceCapabilities>,
 }
 
@@ -270,7 +273,11 @@ struct ActiveLiveSession {
 struct InnerState {
     config: LiveVoiceConfig,
     lifecycle: String,
+    pending_mode: Option<LiveVoiceMode>,
+    pending_room_id: Option<String>,
     last_error: Option<String>,
+    last_error_mode: Option<String>,
+    last_error_room_id: Option<String>,
     active: Option<ActiveLiveSession>,
     /// Cached token presence so `emit_status` never hits OS Keychain IPC under the Mutex.
     has_token_cached: Option<bool>,
@@ -303,7 +310,11 @@ impl DesktopLiveVoiceState {
             inner: Arc::new(Mutex::new(InnerState {
                 config: LiveVoiceConfig::default(),
                 lifecycle: "idle".to_owned(),
+                pending_mode: None,
+                pending_room_id: None,
                 last_error: None,
+                last_error_mode: None,
+                last_error_room_id: None,
                 active: None,
                 has_token_cached: None,
                 token_sync_state: LiveVoiceTokenSyncState::None,
@@ -344,7 +355,11 @@ impl DesktopLiveVoiceState {
             guard.token_sync_state = LiveVoiceTokenSyncState::None;
             guard.discovered_capabilities = None;
             guard.discovered_for_endpoint.clear();
+            guard.pending_mode = None;
+            guard.pending_room_id = None;
             guard.last_error = None;
+            guard.last_error_mode = None;
+            guard.last_error_room_id = None;
             #[cfg(test)]
             {
                 guard.ephemeral_token = None;
@@ -519,15 +534,41 @@ fn status_dto_from_inner(inner: &InnerState) -> DesktopLiveVoiceStatusDto {
     } else {
         inner.token_sync_state
     };
-    let (ptt_active, muted, playback_active, active_room_id, active_mode) = match &inner.active {
+    let (
+        effective_ptt_mode,
+        ptt_mode_locked,
+        ptt_active,
+        muted,
+        playback_active,
+        active_room_id,
+        active_mode,
+    ) = match &inner.active {
         Some(session) => (
+            session.ptt_mode.load(Ordering::Relaxed),
+            session.protocol == LiveVoiceProtocol::GeminiLive,
             session.ptt_active.load(Ordering::Relaxed),
             session.muted.load(Ordering::Relaxed),
             is_playback_active(session),
             (!session.room_id.is_empty()).then(|| session.room_id.clone()),
             Some(session.mode.as_str().to_owned()),
         ),
-        None => (false, false, false, None, None),
+        None => (
+            inner.config.ptt_mode,
+            false,
+            false,
+            false,
+            false,
+            if inner.lifecycle == "connecting" {
+                inner.pending_room_id.clone()
+            } else {
+                None
+            },
+            if inner.lifecycle == "connecting" {
+                inner.pending_mode.map(|m| m.as_str().to_owned())
+            } else {
+                None
+            },
+        ),
     };
     let discovered_capabilities = if inner.discovered_for_endpoint == inner.config.endpoint_url {
         inner.discovered_capabilities.clone()
@@ -543,7 +584,8 @@ fn status_dto_from_inner(inner: &InnerState) -> DesktopLiveVoiceStatusDto {
         model: inner.config.model.clone(),
         voice: inner.config.voice.clone(),
         mode: LiveVoiceMode::Delegation.as_str().to_owned(),
-        ptt_mode: inner.config.ptt_mode,
+        ptt_mode: effective_ptt_mode,
+        ptt_mode_locked,
         auto_speak_agent_replies: inner.config.auto_speak_agent_replies,
         room_reply_detail: inner.config.room_reply_detail.as_str().to_owned(),
         room_instructions: inner.config.room_instructions.clone(),
@@ -554,6 +596,8 @@ fn status_dto_from_inner(inner: &InnerState) -> DesktopLiveVoiceStatusDto {
         active_room_id,
         active_mode,
         last_error: inner.last_error.clone(),
+        last_error_mode: inner.last_error_mode.clone(),
+        last_error_room_id: inner.last_error_room_id.clone(),
         discovered_capabilities,
     }
 }
@@ -667,8 +711,22 @@ fn emit_status(app: &AppHandle, inner: &Arc<Mutex<InnerState>>) {
 fn set_error_state(app: &AppHandle, inner: &Arc<Mutex<InnerState>>, message: String) {
     {
         let mut guard = inner.lock().unwrap_or_else(|p| p.into_inner());
+        let error_mode = guard
+            .active
+            .as_ref()
+            .map(|s| s.mode.as_str().to_owned())
+            .or_else(|| guard.pending_mode.map(|m| m.as_str().to_owned()));
+        let error_room_id = guard
+            .active
+            .as_ref()
+            .and_then(|s| (!s.room_id.is_empty()).then(|| s.room_id.clone()))
+            .or_else(|| guard.pending_room_id.clone());
         guard.lifecycle = "error".to_owned();
         guard.last_error = Some(message);
+        guard.last_error_mode = error_mode;
+        guard.last_error_room_id = error_room_id;
+        guard.pending_mode = None;
+        guard.pending_room_id = None;
     }
     emit_status(app, inner);
 }
@@ -1464,7 +1522,11 @@ async fn teardown_active_session(inner: &Arc<Mutex<InnerState>>) {
     let active = {
         let mut guard = inner.lock().unwrap_or_else(|p| p.into_inner());
         guard.lifecycle = "idle".to_owned();
+        guard.pending_mode = None;
+        guard.pending_room_id = None;
         guard.last_error = None;
+        guard.last_error_mode = None;
+        guard.last_error_room_id = None;
         guard.active.take()
     };
     if let Some(mut session) = active {
@@ -1532,7 +1594,11 @@ async fn start_session_locked(
             None => guard.config.voice.clone(),
         };
         guard.lifecycle = "connecting".to_owned();
+        guard.pending_mode = Some(mode);
+        guard.pending_room_id = (!room_id.is_empty()).then(|| room_id.clone());
         guard.last_error = None;
+        guard.last_error_mode = None;
+        guard.last_error_room_id = None;
         (
             guard.config.protocol,
             guard.config.endpoint_url.clone(),
@@ -2438,8 +2504,15 @@ async fn start_session_locked(
                 if let Some(err) = session_err {
                     guard.lifecycle = "error".to_owned();
                     guard.last_error = Some(err);
+                    guard.last_error_mode = taken.as_ref().map(|s| s.mode.as_str().to_owned());
+                    guard.last_error_room_id = taken
+                        .as_ref()
+                        .and_then(|s| (!s.room_id.is_empty()).then(|| s.room_id.clone()));
                 } else {
                     guard.lifecycle = "idle".to_owned();
+                    guard.last_error = None;
+                    guard.last_error_mode = None;
+                    guard.last_error_room_id = None;
                 }
                 taken.map(|s| s.audio_handles).unwrap_or_default()
             } else {
@@ -2460,7 +2533,11 @@ async fn start_session_locked(
     let dto = {
         let mut guard = state.inner.lock().unwrap_or_else(|p| p.into_inner());
         guard.lifecycle = "live".to_owned();
+        guard.pending_mode = None;
+        guard.pending_room_id = None;
         guard.last_error = None;
+        guard.last_error_mode = None;
+        guard.last_error_room_id = None;
         guard.active = Some(ActiveLiveSession {
             session_gen,
             protocol,
@@ -2617,6 +2694,8 @@ pub async fn desktop_live_voice_configure(
             guard.token_sync_state = sync_state;
         }
         guard.last_error = None;
+        guard.last_error_mode = None;
+        guard.last_error_room_id = None;
         status_dto_from_inner(&guard)
     };
     emit_status(&app, &state.inner);

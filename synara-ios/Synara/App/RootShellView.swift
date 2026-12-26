@@ -37,7 +37,7 @@ struct RootShellView: View {
     var body: some View {
         content
             .overlay(alignment: .bottom) {
-                if liveVoice.isStandaloneSession && router.sheetDestination != .generalVoice {
+                if liveVoice.isStandaloneSession && router.sheetDestination != .generalVoice && liveVoice.visibleRoomBarCount == 0 {
                     ActiveGeneralLiveVoicePill {
                         router.present(.generalVoice)
                     }

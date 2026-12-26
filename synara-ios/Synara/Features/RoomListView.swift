@@ -104,7 +104,7 @@ struct RoomListView: View {
                             SynaraHaptics.trigger(.lightImpact)
                             environment.router.present(.generalVoice)
                         } label: {
-                            Label("Start Voice Conversation", systemImage: "waveform")
+                            Label("Start Live Voice", systemImage: "waveform")
                         }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("RoomListEmptyGeneralVoiceButton")
@@ -121,7 +121,7 @@ struct RoomListView: View {
                             SynaraHaptics.trigger(.lightImpact)
                             environment.router.present(.generalVoice)
                         } label: {
-                            Label("Start Voice Conversation", systemImage: "waveform")
+                            Label("Start Live Voice", systemImage: "waveform")
                         }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("RoomListFailedGeneralVoiceButton")
@@ -1371,12 +1371,12 @@ private struct RoomListHeader: View {
                             .frame(width: SynaraHitTarget.minimum, height: SynaraHitTarget.minimum)
                             .foregroundStyle(
                                 isGeneralVoiceActive
-                                    ? Color(red: 0.13, green: 0.83, blue: 0.93)
+                                    ? SynaraColor.agentText
                                     : SynaraColor.accent
                             )
                         if isGeneralVoiceActive {
                             Circle()
-                                .fill(Color(red: 0.13, green: 0.83, blue: 0.93))
+                                .fill(SynaraColor.agentText)
                                 .frame(width: 7, height: 7)
                                 .offset(x: -9, y: 10)
                         }
@@ -1386,8 +1386,8 @@ private struct RoomListHeader: View {
                 .contentShape(Rectangle())
                 .accessibilityLabel(
                     isGeneralVoiceActive
-                        ? String(localized: "Open active Voice Conversation")
-                        : String(localized: "Start Voice Conversation")
+                        ? String(localized: "Open active Live Voice")
+                        : String(localized: "Start Live Voice")
                 )
                 .accessibilityIdentifier("RoomHeaderGeneralVoiceButton")
             }

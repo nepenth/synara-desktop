@@ -1016,6 +1016,7 @@ private struct VoiceSettingsView: View {
     @State private var liveVoiceTokenDraft = ""
     @State private var liveVoiceTokenNotice: String?
     @State private var liveVoiceIDDraft = ""
+    @State private var showCustomVoiceIDField = false
     @State private var liveVoicePushToTalk = true
     @State private var liveVoiceAutoSpeakAgentReplies = false
     @State private var liveVoiceRoomReplyDetail: LiveVoiceReplyDetail = .balanced
@@ -1084,7 +1085,7 @@ private struct VoiceSettingsView: View {
         guard liveVoice.hasStoredToken else { return SynaraColor.secondaryText }
         switch liveVoice.tokenSyncState {
         case .synced:
-            return Color(red: 0.13, green: 0.83, blue: 0.93)
+            return SynaraColor.successText
         case .localOnly, .none:
             return SynaraColor.warningText
         }
@@ -1200,6 +1201,7 @@ private struct VoiceSettingsView: View {
                     Button("Save token") {
                         saveLiveVoiceToken()
                     }
+                    .buttonStyle(.borderless)
                     .disabled(liveVoiceTokenDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityIdentifier("LiveVoiceSaveTokenButton")
 
@@ -1208,6 +1210,7 @@ private struct VoiceSettingsView: View {
                     Button("Clear token", role: .destructive) {
                         clearLiveVoiceToken()
                     }
+                    .buttonStyle(.borderless)
                     .disabled(liveVoice.hasStoredToken == false)
                     .accessibilityIdentifier("LiveVoiceClearTokenButton")
                 }
@@ -1241,12 +1244,13 @@ private struct VoiceSettingsView: View {
                     SynaraHaptics.trigger(.lightImpact)
                     environment.router.present(.generalVoice)
                 } label: {
-                    Label("Start voice conversation", systemImage: "waveform")
+                    Label("Start Live Voice", systemImage: "waveform")
                 }
                 .disabled(liveVoiceEndpointDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || liveVoiceValidationError != nil)
                 .accessibilityIdentifier("LiveVoiceStartGeneralButton")
 
                 if let voices = liveVoice.discoveredCapabilities?.voices, voices.isEmpty == false {
+                    let voiceIsCustom = liveVoiceIDDraft.isEmpty == false && voices.contains(where: { $0.id == liveVoiceIDDraft }) == false
                     Picker("Voice", selection: $liveVoiceIDDraft) {
                         Text("Server default").tag("")
                         ForEach(voices, id: \.id) { option in
@@ -1263,21 +1267,42 @@ private struct VoiceSettingsView: View {
                         )
                         syncLiveVoicePreferencesIfValid()
                     }
-                }
 
-                TextField(voiceIDPlaceholder, text: $liveVoiceIDDraft)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .accessibilityIdentifier("LiveVoiceVoiceIDField")
-                    .onChange(of: liveVoiceIDDraft) { value in
-                        guard isHydratingLiveVoice == false else { return }
-                        let normalized = SynaraCore.liveVoiceNormalizeVoiceId(raw: value)
-                        environment.settings.setString(
-                            normalized.isEmpty ? nil : normalized,
-                            for: LiveVoiceSettings.voicePresetKey
-                        )
-                        syncLiveVoicePreferencesIfValid()
+                    if showCustomVoiceIDField || voiceIsCustom {
+                        TextField(voiceIDPlaceholder, text: $liveVoiceIDDraft)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .accessibilityIdentifier("LiveVoiceVoiceIDField")
+                            .onChange(of: liveVoiceIDDraft) { value in
+                                guard isHydratingLiveVoice == false else { return }
+                                let normalized = SynaraCore.liveVoiceNormalizeVoiceId(raw: value)
+                                environment.settings.setString(
+                                    normalized.isEmpty ? nil : normalized,
+                                    for: LiveVoiceSettings.voicePresetKey
+                                )
+                                syncLiveVoicePreferencesIfValid()
+                            }
+                    } else {
+                        Button("Enter custom voice ID") {
+                            showCustomVoiceIDField = true
+                        }
+                        .font(SynaraTypography.supporting)
                     }
+                } else {
+                    TextField(voiceIDPlaceholder, text: $liveVoiceIDDraft)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .accessibilityIdentifier("LiveVoiceVoiceIDField")
+                        .onChange(of: liveVoiceIDDraft) { value in
+                            guard isHydratingLiveVoice == false else { return }
+                            let normalized = SynaraCore.liveVoiceNormalizeVoiceId(raw: value)
+                            environment.settings.setString(
+                                normalized.isEmpty ? nil : normalized,
+                                for: LiveVoiceSettings.voicePresetKey
+                            )
+                            syncLiveVoicePreferencesIfValid()
+                        }
+                }
 
                 if let liveVoiceProbeNotice {
                     Text(liveVoiceProbeNotice)
@@ -1289,10 +1314,11 @@ private struct VoiceSettingsView: View {
                     Text("Microphone mode")
                         .font(SynaraTypography.supporting)
                     Picker("Microphone mode", selection: $liveVoicePushToTalk) {
-                        Text("Hold to talk").tag(true)
-                        Text("Open mic").tag(false)
+                        Text("Push-to-talk").tag(true)
+                        Text("Hands-free").tag(false)
                     }
                     .pickerStyle(.segmented)
+                    .disabled(liveVoice.isMicModeLocked)
                     .accessibilityIdentifier("LiveVoicePushToTalkToggle")
                     .onChange(of: liveVoicePushToTalk) { value in
                         guard isHydratingLiveVoice == false else { return }
@@ -1301,9 +1327,11 @@ private struct VoiceSettingsView: View {
                         syncLiveVoicePreferencesIfValid()
                     }
                     Text(
-                        liveVoicePushToTalk
-                            ? String(localized: "Hold to speak with playback mic-mute guard.")
-                            : String(localized: "Hands-free open mic with Apple hardware echo cancellation and barge-in.")
+                        liveVoice.isMicModeLocked
+                            ? String(localized: "End and reconnect your Gemini Live call to switch microphone mode.")
+                            : (liveVoicePushToTalk
+                                ? String(localized: "Hold to speak with playback mic-mute guard.")
+                                : String(localized: "Hands-free open mic with Apple hardware echo cancellation and barge-in."))
                     )
                     .font(SynaraTypography.messageMeta)
                     .foregroundStyle(SynaraColor.secondaryText)
@@ -1341,6 +1369,7 @@ private struct VoiceSettingsView: View {
                             value.storageValue,
                             for: LiveVoiceSettings.roomReplyDetailKey
                         )
+                        liveVoice.setRoomReplyDetail(value)
                         syncLiveVoicePreferencesIfValid()
                     }
                     Text("Brief: 1–3 sentence headline. Balanced: scales with technical depth. Detailed: thorough walkthrough of outcomes, metrics, and open decisions.")
@@ -1350,7 +1379,7 @@ private struct VoiceSettingsView: View {
                 .padding(.vertical, 2)
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Room facilitator instructions (optional)")
+                    Text("Room instructions (optional)")
                         .font(SynaraTypography.supporting)
                     TextField(
                         "Optional extra guidance for Matrix room voice calls",
@@ -1368,13 +1397,13 @@ private struct VoiceSettingsView: View {
                         )
                         syncLiveVoicePreferencesIfValid()
                     }
-                    Text("Synced across devices. Appended to Synara's built-in room facilitator prompt.")
+                    Text("Synced across devices. Appended to Synara's built-in room voice instructions.")
                         .font(SynaraTypography.messageMeta)
                         .foregroundStyle(SynaraColor.secondaryText)
                 }
                 .padding(.vertical, 2)
             } header: {
-                Text("Live voice")
+                Text("Live Voice")
             } footer: {
                 Text("Connect any OpenAI Realtime or Gemini Live endpoint over trusted wss:// (or loopback ws://). Leave blank to hide Live Voice controls across rooms. Endpoint preferences sync via Matrix account data; API keys and tokens are encrypted via Matrix Secret Storage (Recovery) with local Keychain fallback.")
             }
