@@ -32,15 +32,16 @@ Synara uses **one single spacing scale** across Desktop and iOS. Mixing competin
 | `--synara-space-2` | `SynaraSpacing.small` | `8px` (`0.5rem`) | Compact rhythm: sibling buttons, chip gaps, tight inline pairs |
 | `--synara-space-3` | `SynaraSpacing.medium` | `12px` (`0.75rem`) | Control interior: button/input horizontal padding, list row spacing |
 | `--synara-space-4` | `SynaraSpacing.large` | `16px` (`1rem`) | Standard container padding: section card padding, form field vertical stack |
+| `--synara-space-5` | — | `20px` (`1.25rem`) | Transitional compact padding/badge step (4px multiple; aligns with existing `S500` tokens) |
 | `--synara-space-6` | `SynaraSpacing.xLarge` | `24px` (`1.5rem`) | Section rhythm: spacing between sections, dialog padding, desktop grid gutters |
 | `--synara-space-8` | `SynaraSpacing.xxLarge` | `32px` (`2rem`) | Macro rhythm: wide-screen outer margins, major workspace group separation |
 | `--synara-space-10` | — | `40px` (`2.5rem`) | Standard desktop form control height & large macro blocks |
 | `--synara-space-12` | `SynaraSpacing.xxxLarge` | `48px` (`3rem`) | Page-bottom clearance & comfortable touch target envelope (`≥44pt` on iOS) |
 | `--synara-space-16` | — | `64px` (`4rem`) | Expressive page/hero whitespace |
 
-- **Optical hairline exception:** `1px` and `2px` are reserved exclusively for borders, focus rings, and focus-ring offsets — never for layout padding or gaps.
+- **Optical & platform exceptions:** `1px` and `2px` are reserved for borders, focus rings, focus offsets, badge rings, hairline-tight nav clusters, and OS window-chrome control clusters — never arbitrary mid-scale layout padding (`3/5/6/7/10/14/18/22px`). Named optical exceptions on mobile (message bubble grouping radius, unread gutter hairline, fractional avatar squircle radius, and floating capsule/glass composer pill) must be documented as explicit tokens rather than ad-hoc literals.
 - **Gestalt containment rule:** External whitespace separating sibling groups MUST be `≥` internal whitespace inside each group (`4px` label-to-field `<` `12–16px` field-to-field `<` `24px` section-to-section).
-- **Unified radius scale (locked to 4px grid):** `--synara-radius-sm: 4px` (micro tags), `--synara-radius-md: 8px` (inputs, push-buttons, value pickers, active segment thumb), `--synara-radius-lg: 12px` (section cards, segmented tracks, specimen cards, dialogs), `--synara-radius-pill: 9999px` (switches, input chips, status pills, circular avatars).
+- **Unified radius scale (locked to 4px grid):** `--synara-radius-sm: 4px` (micro tags), `--synara-radius-md: 8px` (inputs, push-buttons, value pickers, active segment thumb), `--synara-radius-lg: 12px` (section cards, segmented tracks, specimen cards, dialogs), `--synara-radius-pill: 9999px` (switches, input chips, status pills, floating capsule composers, circular avatars).
 
 ---
 
@@ -57,8 +58,8 @@ Layouts adapt continuously across five canonical window size classes (measured i
 | **Extra-Large** | `≥ 1600px` | Multi-pane with capped centered reading columns | 12 (or 24 dense) | `32px` | `24px` |
 
 - **Canonical pane ergonomics:**
-  - Single-column reading and settings surfaces cap at **`720px`** and center cleanly so ultra-wide displays never produce unreadable line lengths.
-  - Supporting panes (threads, room details, member lists, inspectors) snap to **`360px`** (standard) or **`412px`** (expanded) on desktop and move to bottom sheets or pushed views below `840px`.
+  - Single-column **reading and settings forms** cap at **`720px`** and center cleanly so ultra-wide displays never produce unreadable line lengths. Data-dense working lists and directories (such as Inbox, Approvals, Explore, and Space Lobby) may use a wider working measure (`960–1000px`) where scan density benefits from multi-column or tabular width.
+  - Supporting panes use per-pane ergonomic minima suited to their content (e.g. `~266px` compact member lists, `360–420px` notes/threads/details honoring persisted user resize widths, up to `~560px` for message search results) and collapse to overlays/sheets on narrow windows.
   - Setting rows wrap their trailing control cleanly below the label/description whenever the host container narrows below **`720px`** (or at high desktop zoom).
 - **24-column dense grid for dashboards & asset pickers:** Data-dense diagnostics, theme specimen galleries, and overview dashboards subdivide cleanly on a 24-column grid with at most **4 primary content cards per horizontal row** and responsive 8px-scale gutters (`8px` → `16px` → `24px`).
 
@@ -95,7 +96,7 @@ Interactive boundaries and passive structural dividers MUST NEVER share the same
 | **Input Well** | Text fields, passwords, textareas, value pickers (*holds a value*) | **Pure white (`#FFFFFF`)** inset well + ≥ 3:1 `--synara-control-outline` | **Deeply recessed dark well** (`--synara-well-background`) + ≥ 3:1 `--synara-control-outline` |
 | **Push-Button** | Tonal row & secondary actions (*triggers an action*) | **Elevated crisp push-button** (`#FFFFFF` / subtle tint) + refined button border + Level-1 contact shadow | **Lifted slate push-button** above card + refined button border + top specular hairline highlight |
 
-- **Quiet chrome exception:** Navigation links, close/back buttons, overflow `…` triggers, and low-priority footer/hero links stay visually quiet at rest (non-body color, hover/press state layer, visible `:focus-visible` ring).
+- **Quiet chrome exception (toolbars & calm app chrome):** Room headers, composer formatting toolbars, message hover rails, navigation rows, Settings close/back controls, overflow `…` triggers, and low-priority footer/hero links intentionally stay visually quiet at rest (`fill="None"` / quiet action surfaces with no resting border or shadow, non-body color, hover/press state layer, and a crisp `:focus-visible` ring). Never box calm toolbar icon buttons with resting outlines or shadows.
 
 ---
 
@@ -103,8 +104,8 @@ Interactive boundaries and passive structural dividers MUST NEVER share the same
 
 - **Primary Action (Filled):** Solid `Primary` fill with `OnMain` contrast label. Reserved strictly for the preferred CTA or active dirty-form submit (`Start Live Voice`, `Enable`, dirty `Save`). **Never assign the Primary role to a destructive action.**
 - **Secondary / Row Action (Elevated Tonal Push-Button):** Distinct pressable plane (`--synara-control-button-bg`), resting shadow/highlight, optional compact leading icon (`16px`, optically quieter at `~0.82` opacity) only where it speeds scanning.
-- **Destructive Action (Critical Tonal):** Critical-tinted container with high-contrast critical label and critical-mixed outline. High-impact or irreversible removals (`Clear token`, `Remove email`, `Remove CA`, `Remove agent widget`, `Reload application`, `Reset identity`, `Clear diagnostics`) require confirmation via the shared confirmation dialog with **`Cancel` taking initial keyboard focus**.
-- **Value Pop-Up Picker (4+ mutually exclusive options or wide labels):** Input Well surface with ≥ 3:1 interactive outline, comfortable minimum width (`160px` on desktop), `36px` height, and a trailing **up/down dual chevron (`ArrowUpDown`)** to distinguish value pickers from downward command menus. Open menus show an explicit active checkmark.
+- **Destructive Action (Critical Tonal in-page · Critical Solid inside `ConfirmDialog`):** In-page destructive triggers (`Clear token`, `Remove`, `Reset identity`, `End call`) use a Critical-tinted container with high-contrast critical label and critical-mixed outline. High-impact or irreversible removals (`Clear token`, `Remove email`, `Remove CA`, `Remove agent widget`, `Reload application`, `Reset identity`, `Clear diagnostics`) require confirmation via the shared confirmation dialog (`ConfirmDialog` / `.confirmationDialog`), where **`Cancel` takes initial keyboard focus** and the final irreversible commit button inside the dialog may use **Critical Solid** fill for unmistakable visual weight.
+- **Value Pop-Up Picker (4+ mutually exclusive options or wide labels):** On Desktop, Input Well surface with ≥ 3:1 interactive outline, comfortable minimum width (`160px`), `36px` height, and a trailing **up/down dual chevron (`ArrowUpDown`)** to distinguish value pickers from downward command menus; open menus show an explicit active checkmark. On mobile, use native menu pickers with visible labels rather than custom chevrons.
 - **Segmented Selector (2–3 exclusive options):** Connected recessed track (`4px` inset, `12px` radius, ≥ 3:1 outline), equal-width balanced segments where labels are concise (`≤ 12` chars), **accent-tinted active thumb (`8px` radius) + leading checkmark (`✓`)**, **zero horizontal width jitter on switch** (via stacked sizer cell), and Arrow / Home / End keyboard navigation.
 - **Switch (immediate boolean):** Always `Primary` accent when enabled; off-state track carries a ≥ 3:1 interactive outline.
 - **Outlined Text / Password Field:** Always sits in the Input Well plane with ≥ 3:1 resting outline, snaps to a **2px `Primary` border** on focus (zero layout shift), never prepopulates password fields, uses appropriate mobile keyboards (`email`, `URL`, `number`), and uses a built-in visibility toggle for secrets (`PasswordInput`). Prefer pickers over manual typing where feasible.
@@ -114,7 +115,7 @@ Interactive boundaries and passive structural dividers MUST NEVER share the same
   - **Pressed:** ~12% state-layer shift and collapsed shadow.
   - **Focus (`:focus-visible`):** `2px solid Primary` ring with `2px` offset (`2px Primary` inset border + soft halo on fields).
   - **Disabled:** Drops to ~42–45% content opacity, flat muted fill, faint hairline border (`--synara-control-outline-disabled`), zero shadow, `cursor: not-allowed`.
-- **Same-Size Companion Actions:** Distinguish preferred vs. secondary actions side-by-side by **style/fill, never mismatched button heights**. Form submit buttons within a card share a uniform `40px` height matching `40px` inputs; compact in-row triggers sit at `36px`; iOS touch targets meet `≥ 44pt`.
+- **Same-Size Companion Actions & Accessible Touch Targets:** Distinguish preferred vs. secondary actions side-by-side by **style/fill, never mismatched button heights**. Form submit buttons within a card share a uniform `40px` height matching `40px` inputs; compact in-row triggers sit at `32–36px` consistently within their row; mobile interactive controls provide a `≥ 44pt` touch hit-target envelope (preserving compact visual pills inside a 44pt hit area where list density requires it).
 
 ---
 
