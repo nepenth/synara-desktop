@@ -76,9 +76,9 @@ struct ApprovalsView: View {
                             .listRowSeparator(.hidden)
                             .listRowInsets(
                                 EdgeInsets(
-                                    top: 3,
+                                    top: SynaraSpacing.xSmall,
                                     leading: SynaraSpacing.large,
-                                    bottom: 3,
+                                    bottom: SynaraSpacing.xSmall,
                                     trailing: SynaraSpacing.large
                                 )
                             )
@@ -238,12 +238,12 @@ private struct ApprovalsRow: View {
                         .foregroundStyle(SynaraColor.headingText)
                         .lineLimit(1)
                     Spacer(minLength: SynaraSpacing.small)
-                    Text(statusLabel)
+                    Label(statusLabel, systemImage: statusSystemImage)
                         .font(SynaraTypography.supporting.weight(.semibold))
                         .foregroundStyle(statusTint)
                 }
                 Text(item.sender)
-                    .font(SynaraTypography.messageMeta)
+                    .font(SynaraTypography.monoBody)
                     .foregroundStyle(SynaraColor.secondaryText)
                     .lineLimit(1)
                 if let summary = item.summary, summary.isEmpty == false {
@@ -285,6 +285,20 @@ private struct ApprovalsRow: View {
 
     private var statusTint: Color {
         item.status == .expired ? SynaraColor.secondaryText : SynaraColor.primaryText
+    }
+
+    private var statusSystemImage: String {
+        if showsDecision {
+            switch item.status {
+            case .expired:
+                return "clock.badge.xmark"
+            case .decided:
+                return item.decision == .deny ? "xmark.circle.fill" : "checkmark.circle.fill"
+            case .pending:
+                return "clock"
+            }
+        }
+        return "clock"
     }
 
     private var accessibilityLabel: String {

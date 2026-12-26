@@ -4,7 +4,6 @@ import {
   Badge,
   Box,
   Button,
-  Chip,
   Icon,
   IconButton,
   Icons,
@@ -14,11 +13,12 @@ import {
   Scroll,
   Spinner,
   Text,
-  color,
   config,
 } from 'folds';
 import FocusTrap from '../../../components/FocusTrap';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
+import { InlineMessage } from '../../../components/inline-message';
+import { SynaraSegmentedControl } from '../../../components/ui';
 import { useNavigate } from 'react-router-dom';
 import {
   Page,
@@ -89,9 +89,9 @@ const DECLINE_COPY: BulkFailureCopy = { done: 'Declined', verb: 'decline', noun:
 
 function BulkInviteError({ error }: { error: unknown }) {
   return (
-    <Text size="T200" role="alert" style={{ color: color.Critical.Main }}>
+    <InlineMessage tone="critical">
       {error instanceof BulkActionError ? error.message : "Couldn't finish this action. Try again."}
-    </Text>
+    </InlineMessage>
   );
 }
 
@@ -222,20 +222,20 @@ function InviteCard({
               </Overlay>
             </Box>
             {joinState.status === AsyncStatus.Error && (
-              <Text size="T200" style={{ color: color.Critical.Main }}>
+              <InlineMessage tone="critical">
                 {composerErrorMessage(
                   joinState.error,
                   'Synara could not accept the invite. Try again.'
                 )}
-              </Text>
+              </InlineMessage>
             )}
             {leaveState.status === AsyncStatus.Error && (
-              <Text size="T200" style={{ color: color.Critical.Main }}>
+              <InlineMessage tone="critical">
                 {composerErrorMessage(
                   leaveState.error,
                   'Synara could not decline the invite. Try again.'
                 )}
-              </Text>
+              </InlineMessage>
             )}
           </Box>
           <Box gap="200" shrink="No" alignItems="Center">
@@ -301,9 +301,9 @@ function InviteCard({
 }
 
 enum InviteFilter {
-  Known,
-  Unknown,
-  Spam,
+  Known = 'known',
+  Unknown = 'unknown',
+  Spam = 'spam',
 }
 type InviteFiltersProps = {
   filter: InviteFilter;
@@ -319,60 +319,27 @@ function InviteFilters({
   unknownInvites,
   spamInvites,
 }: InviteFiltersProps) {
-  const isKnown = filter === InviteFilter.Known;
-  const isUnknown = filter === InviteFilter.Unknown;
-  const isSpam = filter === InviteFilter.Spam;
-
   return (
     <Box gap="200">
-      <Chip
-        variant={isKnown ? 'Success' : 'Surface'}
-        aria-pressed={isKnown}
-        outlined={!isKnown}
-        onClick={() => onFilter(InviteFilter.Known)}
-        before={isKnown && <Icon size="100" src={Icons.Check} />}
-        after={
-          knownInvites.length > 0 && (
-            <Badge variant={isKnown ? 'Success' : 'Secondary'} fill="Solid" radii="Pill">
-              <Text size="L400">{knownInvites.length}</Text>
-            </Badge>
-          )
-        }
-      >
-        <Text size="T200">Primary</Text>
-      </Chip>
-      <Chip
-        variant={isUnknown ? 'Warning' : 'Surface'}
-        aria-pressed={isUnknown}
-        outlined={!isUnknown}
-        onClick={() => onFilter(InviteFilter.Unknown)}
-        before={isUnknown && <Icon size="100" src={Icons.Check} />}
-        after={
-          unknownInvites.length > 0 && (
-            <Badge variant={isUnknown ? 'Warning' : 'Secondary'} fill="Solid" radii="Pill">
-              <Text size="L400">{unknownInvites.length}</Text>
-            </Badge>
-          )
-        }
-      >
-        <Text size="T200">Public</Text>
-      </Chip>
-      <Chip
-        variant={isSpam ? 'Critical' : 'Surface'}
-        aria-pressed={isSpam}
-        outlined={!isSpam}
-        onClick={() => onFilter(InviteFilter.Spam)}
-        before={isSpam && <Icon size="100" src={Icons.Check} />}
-        after={
-          spamInvites.length > 0 && (
-            <Badge variant={isSpam ? 'Critical' : 'Secondary'} fill="Solid" radii="Pill">
-              <Text size="L400">{spamInvites.length}</Text>
-            </Badge>
-          )
-        }
-      >
-        <Text size="T200">Spam</Text>
-      </Chip>
+      <SynaraSegmentedControl
+        label="Filter invites"
+        value={filter}
+        onChange={onFilter}
+        options={[
+          {
+            value: InviteFilter.Known,
+            label: knownInvites.length > 0 ? `Primary (${knownInvites.length})` : 'Primary',
+          },
+          {
+            value: InviteFilter.Unknown,
+            label: unknownInvites.length > 0 ? `Public (${unknownInvites.length})` : 'Public',
+          },
+          {
+            value: InviteFilter.Spam,
+            label: spamInvites.length > 0 ? `Spam (${spamInvites.length})` : 'Spam',
+          },
+        ]}
+      />
     </Box>
   );
 }

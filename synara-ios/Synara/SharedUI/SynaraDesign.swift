@@ -1021,8 +1021,8 @@ enum SynaraAvatarPalette {
 }
 
 enum SynaraRadius {
-    static let small: CGFloat = 6
-    static let card: CGFloat = 8
+    static let small: CGFloat = 4
+    static let card: CGFloat = 12
     static let control: CGFloat = 8
     static let composer: CGFloat = 22
 

@@ -37,7 +37,7 @@ struct AgentQuestionTimelineCard: View {
         VStack(alignment: .leading, spacing: SynaraSpacing.medium) {
             HStack(alignment: .top, spacing: SynaraSpacing.small) {
                 Image(systemName: "questionmark.bubble.fill")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(SynaraTypography.emphasis)
                     .foregroundStyle(SynaraColor.accentText)
                     .accessibilityHidden(true)
                 Text(question.question)
@@ -64,6 +64,7 @@ struct AgentQuestionTimelineCard: View {
                             submit(.skip)
                         } label: {
                             busyLabel(String(localized: "Skip"), answer: .skip)
+                                .frame(minHeight: SynaraHitTarget.minimum)
                         }
                         .buttonStyle(.bordered)
                         .tint(SynaraColor.secondaryText)
@@ -123,7 +124,7 @@ struct AgentQuestionTimelineCard: View {
                     ProgressView().controlSize(.small)
                 }
                 Text(choice.label)
-                    .font(.subheadline.weight(.semibold))
+                    .font(SynaraTypography.supporting.weight(.semibold))
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
                 // Marked like the multi-select choices: a filled button read
@@ -156,7 +157,7 @@ struct AgentQuestionTimelineCard: View {
                     .foregroundStyle(selected ? SynaraColor.accentText : SynaraColor.secondaryText)
                     .accessibilityHidden(true)
                 Text(choice.label)
-                    .font(.subheadline.weight(.semibold))
+                    .font(SynaraTypography.supporting.weight(.semibold))
                     .foregroundStyle(SynaraColor.primaryText)
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
@@ -182,7 +183,18 @@ struct AgentQuestionTimelineCard: View {
         HStack(spacing: SynaraSpacing.small) {
             // Single line so Return sends the answer.
             TextField(String(localized: "Other…"), text: $otherText)
-                .textFieldStyle(.roundedBorder)
+                .font(SynaraTypography.body)
+                .padding(.horizontal, SynaraSpacing.medium)
+                .frame(minHeight: SynaraHitTarget.minimum)
+                .background(
+                    RoundedRectangle(cornerRadius: SynaraRadius.control, style: .continuous)
+                        .fill(SynaraColor.inputWell)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: SynaraRadius.control, style: .continuous)
+                        .stroke(SynaraColor.controlOutline, lineWidth: 1)
+                        .allowsHitTesting(false)
+                )
                 .submitLabel(.send)
                 .onSubmit(sendOther)
                 .disabled(isBusy)
@@ -255,7 +267,7 @@ struct AgentQuestionTimelineCard: View {
             } else if let systemImage {
                 Image(systemName: systemImage).accessibilityHidden(true)
             }
-            Text(title).font(.subheadline.weight(.semibold))
+            Text(title).font(SynaraTypography.supporting.weight(.semibold))
         }
     }
 

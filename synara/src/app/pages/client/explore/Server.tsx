@@ -124,6 +124,7 @@ function Search({ active, loading, searchInputRef, onSearch, onReset }: SearchPr
         name="searchInput"
         size="500"
         variant="Background"
+        outlined
         placeholder="Search for keyword"
         before={
           active && loading ? (
@@ -134,31 +135,30 @@ function Search({ active, loading, searchInputRef, onSearch, onReset }: SearchPr
         }
         after={
           active ? (
-            <Chip
+            <Button
               className={depthCss.quietInteractiveSurface}
               type="button"
               variant="Secondary"
-              fill="None"
-              size="400"
-              radii="Pill"
+              fill="Soft"
+              size="300"
+              radii="300"
               outlined
               after={<Icon size="50" src={Icons.Cross} />}
               onClick={onReset}
             >
               <Text size="B300">Clear</Text>
-            </Chip>
+            </Button>
           ) : (
-            <Chip
+            <Button
               className={depthCss.quietInteractiveSurface}
               type="submit"
               variant="Primary"
-              fill="Soft"
-              size="400"
-              radii="Pill"
-              outlined
+              fill="Solid"
+              size="300"
+              radii="300"
             >
               <Text size="B300">Enter</Text>
-            </Chip>
+            </Button>
           )
         }
       />

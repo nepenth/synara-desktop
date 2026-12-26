@@ -119,21 +119,42 @@ export function DeviceVerificationPromptRenderer() {
               ) : (
                 <Box direction="Column" gap="200" alignItems="Start">
                   <NativeStartVerification onExit={() => choose('hidden')} />
-                  <Button variant="Secondary" fill="Soft" onClick={() => choose('recovery')}>
-                    <Text size="B400">{VERIFY_DEVICE_PROMPT_COPY.recoveryKey}</Text>
+                  <Button
+                    size="300"
+                    radii="300"
+                    variant="Secondary"
+                    fill="Soft"
+                    outlined
+                    onClick={() => choose('recovery')}
+                  >
+                    <Text size="B300">{VERIFY_DEVICE_PROMPT_COPY.recoveryKey}</Text>
                   </Button>
                 </Box>
               )}
               <Line variant="Surface" size="300" />
               <Box direction="Column" gap="200" alignItems="Start">
                 <Text size="T200">{VERIFY_DEVICE_PROMPT_COPY.cantVerify}</Text>
-                <Button variant="Critical" fill="Soft" onClick={() => choose('reset')}>
-                  <Text size="B400">{IDENTITY_RESET_COPY.title}</Text>
+                <Button
+                  size="300"
+                  radii="300"
+                  variant="Critical"
+                  fill="Soft"
+                  outlined
+                  onClick={() => choose('reset')}
+                >
+                  <Text size="B300">{IDENTITY_RESET_COPY.title}</Text>
                 </Button>
               </Box>
               <Box justifyContent="End">
-                <Button variant="Secondary" fill="None" onClick={() => choose('hidden')}>
-                  <Text size="B400">
+                <Button
+                  size="300"
+                  radii="300"
+                  variant="Secondary"
+                  fill="Soft"
+                  outlined
+                  onClick={() => choose('hidden')}
+                >
+                  <Text size="B300">
                     {view === 'recovery' ? 'Done' : VERIFY_DEVICE_PROMPT_COPY.later}
                   </Text>
                 </Button>

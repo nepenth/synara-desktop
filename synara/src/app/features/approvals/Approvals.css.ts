@@ -11,7 +11,7 @@ export const Content = style({
   flexDirection: 'column',
   gap: config.space.S500,
   minWidth: 0,
-  '@media': { '(max-width: 600px)': { padding: config.space.S300 } },
+  '@media': { '(max-width: 600px)': { padding: config.space.S400 } },
 });
 export const Toolbar = style({
   display: 'flex',

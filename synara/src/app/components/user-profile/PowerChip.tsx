@@ -211,9 +211,12 @@ export function PowerChip({ userId }: { userId: string }) {
                       aria-pressed={selected}
                       before={<PowerColorBadge color={powerTag.color} />}
                       after={
-                        powerTagIconSrc ? (
-                          <PowerIcon size="50" iconSrc={powerTagIconSrc} />
-                        ) : undefined
+                        <Box alignItems="Center" gap="100">
+                          {powerTagIconSrc ? (
+                            <PowerIcon size="50" iconSrc={powerTagIconSrc} />
+                          ) : null}
+                          {selected ? <Icon size="100" src={Icons.Check} /> : null}
+                        </Box>
                       }
                       onClick={
                         canChangePowers && canAssignPower
@@ -272,6 +275,8 @@ export function PowerChip({ userId }: { userId: string }) {
           }
           after={tagIconSrc ? <PowerIcon size="50" iconSrc={tagIconSrc} /> : undefined}
           onClick={open}
+          aria-haspopup="menu"
+          aria-expanded={!!cords}
           aria-pressed={!!cords}
         >
           <Text size="B300" truncate>

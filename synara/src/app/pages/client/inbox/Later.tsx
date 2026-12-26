@@ -6,9 +6,9 @@ import {
   Icon,
   IconButton,
   Icons,
+  Input,
   Scroll,
   Text,
-  color,
   config,
   toRem,
 } from 'folds';
@@ -210,11 +210,25 @@ function LaterItemCard({ item }: LaterItemCardProps) {
           )}
         </Box>
         <Box shrink="No" gap="200">
-          <Button size="300" variant="Secondary" onClick={handleOpen}>
+          <Button
+            size="300"
+            radii="300"
+            variant="Secondary"
+            fill="Soft"
+            outlined
+            onClick={handleOpen}
+          >
             <Text size="B300">{t('modernization.later.open', 'Open')}</Text>
           </Button>
           {!item.completedAt && (
-            <Button size="300" variant="Success" fill="None" disabled={busy} onClick={handleDone}>
+            <Button
+              size="300"
+              radii="300"
+              variant="Primary"
+              fill="Solid"
+              disabled={busy}
+              onClick={handleDone}
+            >
               <Text size="B300">{t('modernization.later.done', 'Done')}</Text>
             </Button>
           )}
@@ -227,8 +241,10 @@ function LaterItemCard({ item }: LaterItemCardProps) {
         <Box gap="200" wrap="Wrap" alignItems="Center">
           <Button
             size="300"
+            radii="300"
             variant="Secondary"
-            fill="None"
+            fill="Soft"
+            outlined
             disabled={busy}
             onClick={() => void handleSnooze(Date.now() + 20 * 60_000)}
           >
@@ -236,8 +252,10 @@ function LaterItemCard({ item }: LaterItemCardProps) {
           </Button>
           <Button
             size="300"
+            radii="300"
             variant="Secondary"
-            fill="None"
+            fill="Soft"
+            outlined
             disabled={busy}
             onClick={() => void handleSnooze(Date.now() + 60 * 60_000)}
           >
@@ -245,8 +263,10 @@ function LaterItemCard({ item }: LaterItemCardProps) {
           </Button>
           <Button
             size="300"
+            radii="300"
             variant="Secondary"
-            fill="None"
+            fill="Soft"
+            outlined
             disabled={busy}
             onClick={() => void handleSnooze(tomorrow.getTime())}
           >
@@ -254,8 +274,10 @@ function LaterItemCard({ item }: LaterItemCardProps) {
           </Button>
           <Button
             size="300"
+            radii="300"
             variant="Secondary"
-            fill="None"
+            fill="Soft"
+            outlined
             onClick={() => setEditingDue((open) => !open)}
           >
             <Text size="B300">{t('modernization.later.edit_due', 'Edit due date')}</Text>
@@ -272,22 +294,29 @@ function LaterItemCard({ item }: LaterItemCardProps) {
             void handleSaveCustomDue();
           }}
         >
-          <input
+          <Input
             type="datetime-local"
+            size="300"
+            radii="300"
+            variant="Background"
+            outlined
             value={customDue}
             aria-label={t('modernization.later.custom_due_aria_label', 'Custom reminder due date')}
             onChange={(evt) => setCustomDue(evt.currentTarget.value)}
           />
-          <Button type="submit" size="300" variant="Primary" disabled={busy}>
+          <Button
+            type="submit"
+            size="300"
+            radii="300"
+            variant="Primary"
+            fill="Solid"
+            disabled={busy}
+          >
             <Text size="B300">{t('modernization.later.save_due', 'Save due date')}</Text>
           </Button>
         </Box>
       )}
-      {actionError && (
-        <Text size="T200" role="alert" style={{ color: color.Critical.Main }}>
-          {actionError}
-        </Text>
-      )}
+      {actionError && <InlineMessage tone="critical">{actionError}</InlineMessage>}
     </SequenceCard>
   );
 }
@@ -347,8 +376,10 @@ export function Later() {
           <Box grow="Yes" basis="No" justifyContent="End">
             <Button
               size="300"
+              radii="300"
               variant={showDone ? 'Primary' : 'Secondary'}
-              fill={showDone ? 'Solid' : 'None'}
+              fill={showDone ? 'Solid' : 'Soft'}
+              outlined={!showDone}
               onClick={() => setShowDone((shown) => !shown)}
             >
               <Text size="B300">

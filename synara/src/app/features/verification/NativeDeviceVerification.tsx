@@ -129,6 +129,7 @@ function NativeQr({
         <Button
           variant="Secondary"
           fill="Soft"
+          outlined
           disabled={submitting}
           onClick={() => {
             setSubmitting(true);
@@ -261,7 +262,11 @@ function NativeSas({
           justifyContent="Center"
         >
           {decimals.map((decimal) => (
-            <Text key={decimal} size="H3">
+            <Text
+              key={decimal}
+              size="H3"
+              style={{ fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums' }}
+            >
               {decimal}
             </Text>
           ))}
@@ -270,7 +275,7 @@ function NativeSas({
       <Box gap="200" wrap="Wrap">
         <Button
           variant="Critical"
-          fill="None"
+          fill="Soft"
           outlined
           disabled={submitting || !hasCodes}
           onClick={() => void act(mismatchNativeVerification)}

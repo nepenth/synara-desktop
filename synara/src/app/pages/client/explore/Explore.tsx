@@ -84,7 +84,9 @@ export function AddServer() {
                 size="500"
               >
                 <Box grow="Yes">
-                  <Text size="H4">Add Server</Text>
+                  <Text as="h2" size="H4">
+                    Add Server
+                  </Text>
                 </Box>
                 <IconButton
                   className={depthCss.quietInteractiveSurface}
@@ -115,6 +117,7 @@ export function AddServer() {
                     id="explore-add-server-name"
                     name="serverInput"
                     variant="Background"
+                    outlined
                     required
                     aria-label="Server Name"
                   />

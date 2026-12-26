@@ -20,12 +20,12 @@ import { appShortcutHelp, type AppShortcutPlatform } from './appShortcuts';
 
 const kbdStyle: React.CSSProperties = {
   flexShrink: 0,
-  fontFamily: 'inherit',
+  fontFamily: 'var(--font-mono)',
   fontSize: toRem(12),
-  lineHeight: toRem(18),
+  lineHeight: toRem(20),
   padding: `0 ${config.space.S100}`,
   borderRadius: config.radii.R300,
-  border: `${config.borderWidth.B300} solid var(--synara-content-tertiary)`,
+  border: `${config.borderWidth.B300} solid var(--synara-control-outline, var(--synara-content-tertiary))`,
   color: 'var(--synara-content-secondary)',
   whiteSpace: 'nowrap',
 };

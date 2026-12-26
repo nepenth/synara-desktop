@@ -223,6 +223,7 @@ export function AgentQuestionCard({
             placeholder={t('modernization.question.other_placeholder', 'Other…')}
             aria-label={t('modernization.question.other_aria_label', 'Your own answer')}
             variant="Background"
+            outlined
             size="300"
             radii="300"
             disabled={disabled}

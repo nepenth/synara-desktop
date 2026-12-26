@@ -44,6 +44,7 @@ import { getMxIdLocalPart } from '../../../utils/matrix';
 import { InboxNotificationsPathSearchParams } from '../../paths';
 import { AsyncStatus, useAsyncCallback } from '../../../hooks/useAsyncCallback';
 import { SequenceCard } from '../../../components/sequence-card';
+import { SynaraSegmentedControl } from '../../../components/ui';
 import { RoomAvatar, RoomIcon } from '../../../components/room-avatar';
 import {
   getEditedEvent,
@@ -720,30 +721,22 @@ export function Notifications() {
                   <span data-spacing-node />
                   <Text size="L400">Filter</Text>
                   {/* Wraps to a second row in a narrow window rather than squeezing the labels. */}
-                  <Box gap="200" wrap="Wrap" style={{ whiteSpace: 'nowrap' }}>
-                    <Chip
-                      onClick={() => setOnlyHighlighted(false)}
-                      variant={!onlyHighlight ? 'Success' : 'Surface'}
-                      aria-pressed={!onlyHighlight}
-                      before={!onlyHighlight && <Icon size="100" src={Icons.Check} />}
-                      outlined
-                    >
-                      <Text size="T200">All Notifications</Text>
-                    </Chip>
-                    <Chip
-                      onClick={() => setOnlyHighlighted(true)}
-                      variant={onlyHighlight ? 'Success' : 'Surface'}
-                      aria-pressed={onlyHighlight}
-                      before={onlyHighlight && <Icon size="100" src={Icons.Check} />}
-                      outlined
-                    >
-                      <Text size="T200">Highlighted</Text>
-                    </Chip>
+                  <Box gap="200" wrap="Wrap" alignItems="Center" style={{ whiteSpace: 'nowrap' }}>
+                    <SynaraSegmentedControl
+                      label="Filter notifications"
+                      value={onlyHighlight ? 'highlighted' : 'all'}
+                      onChange={(next) => setOnlyHighlighted(next === 'highlighted')}
+                      options={[
+                        { value: 'all', label: 'All Notifications' },
+                        { value: 'highlighted', label: 'Highlighted' },
+                      ]}
+                    />
                     <Button
                       size="300"
-                      radii="Pill"
+                      radii="300"
                       variant="Secondary"
                       fill="Soft"
+                      outlined
                       onClick={markVisibleRead}
                       disabled={
                         notificationTimeline.groups.length === 0 ||
