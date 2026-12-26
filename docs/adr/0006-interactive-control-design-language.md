@@ -1,6 +1,6 @@
 # ADR 0006: Unified Interface Design System, Spacing Grid, and Interactive Control Architecture
 
-Status: Proposed (draft candidate — piloted in Settings before broader app rollout).
+Status: Accepted (Settings pilot complete and verified; app-wide Beta rollout underway).
 
 Last reviewed: 2026-12-26.
 

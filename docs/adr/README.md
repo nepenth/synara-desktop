@@ -28,12 +28,11 @@ land an explicit amendment or replacement ADR before implementation.
 | [0003](0003-shared-native-rust-core.md)     | Shared native Rust core                | Accepted; architectural source shape implemented | 2026-09-01    |
 | [0004](0004-rust-language-boundaries.md)    | Rust and platform ownership boundaries | Accepted and clarified                           | 2026-09-01    |
 | [0005](0005-native-media-handle-channel.md) | Native media handle and byte channels  | Accepted and implemented                         | 2026-09-01    |
+| [0006](0006-interactive-control-design-language.md) | Unified interface design system & controls | Accepted (Settings pilot verified; app-wide rollout) | 2026-12-26    |
 
 ## Proposed / draft candidates
 
-| ID                                                      | Decision                                       | Current status                                       | Last reviewed |
-| ------------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------- | ------------- |
-| [0006](0006-interactive-control-design-language.md)     | Interactive control design language & surfaces | Proposed (draft candidate; piloted in Settings)      | 2026-12-26    |
+*(None currently pending.)*
 
 ## Archived proposals
 
