@@ -12,11 +12,14 @@ import {
   setLiveVoicePtt,
   startLiveVoice,
   stopLiveVoice,
+  trimCaptionAtWordBoundary,
 } from './liveVoiceBridge';
 import {
   openGeneralLiveVoice,
+  registerMountedRoomVoiceBar,
   setLiveVoiceActiveThreadRoot,
   updateLiveVoiceStatusSnapshot,
+  useGeneralLiveVoiceOpen,
   useIsLiveVoiceConfigured,
   useLiveVoiceSnapshot,
 } from './LiveVoiceController';
@@ -108,8 +111,8 @@ export function LiveVoiceHeaderButton({ roomId }: { roomId: string }) {
     (status?.state === 'live' || status?.state === 'connecting') && status.activeRoomId === roomId;
   const isLiveElsewhere =
     (status?.state === 'live' || status?.state === 'connecting') &&
-    Boolean(status.activeRoomId) &&
-    status.activeRoomId !== roomId;
+    ((status.activeMode === 'general' && !status.activeRoomId) ||
+      (Boolean(status.activeRoomId) && status.activeRoomId !== roomId));
 
   const handleClick = useCallback(async () => {
     if (busy) return;
@@ -174,14 +177,22 @@ export function LiveVoiceHeaderButton({ roomId }: { roomId: string }) {
  *
  * Returns `null` when idle so unengaged rooms have zero persistent chrome.
  * Surfaces automatically while connecting, live, reading a Voice Summary,
- * active in another room, or displaying a voice error.
+ * active elsewhere (when minimized), or displaying a room-scoped voice error.
  */
 export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
   const { status, level, playbackActive } = useLiveVoiceSnapshot();
+  const isGeneralModalOpen = useGeneralLiveVoiceOpen();
   const [caption, setCaption] = useState('');
   const [busy, setBusy] = useState(false);
   const pttHeldRef = useRef(false);
   const captionTurnCompleteRef = useRef(false);
+
+  // Let GeneralLiveVoiceModal know a Room LiveVoiceBar is mounted so it hides
+  // its bottom-right FloatingPill and never overlaps the room composer.
+  useEffect(() => {
+    if (!isSynaraDesktop()) return undefined;
+    return registerMountedRoomVoiceBar();
+  }, []);
 
   useEffect(() => {
     setLiveVoiceActiveThreadRoot(roomId, threadRootEventId);
@@ -202,13 +213,13 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
         setCaption((prev) => {
           const trimmed = prev.trim();
           if (trimmed) return trimmed;
-          return evt.finalText?.trim().slice(-240) ?? '';
+          return evt.finalText ? trimCaptionAtWordBoundary(evt.finalText.trim(), 240) : '';
         });
       } else if (evt.delta) {
         setCaption((prev) => {
           const base = captionTurnCompleteRef.current ? '' : prev;
           captionTurnCompleteRef.current = false;
-          return `${base}${evt.delta}`.slice(-240);
+          return trimCaptionAtWordBoundary(`${base}${evt.delta}`, 240);
         });
       }
     }).then((fn) => {
@@ -246,13 +257,19 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
   const isConnectingHere =
     status?.state === 'connecting' &&
     status.activeMode !== 'general' &&
-    (!status.activeRoomId || status.activeRoomId === roomId);
-  const isError = status?.state === 'error' && Boolean(status.lastError);
+    status.activeRoomId === roomId;
+  // Scope errors so Direct Live Voice errors never bleed into room HUDs.
+  const isRoomError =
+    status?.state === 'error' &&
+    Boolean(status.lastError) &&
+    status.lastErrorMode !== 'general' &&
+    (!status.lastErrorRoomId || status.lastErrorRoomId === roomId);
   const pttEnabled = Boolean(status?.pttMode);
+  const pttModeLocked = Boolean(status?.pttModeLocked);
   const muted = Boolean(status?.muted);
   const isSummarySession = status?.activeMode === 'qa';
 
-  // Release Hold-to-talk safely on window blur, global pointerup, or Spacebar shortcut.
+  // Release Push-to-talk safely on window blur, global pointerup, or Spacebar shortcut.
   useEffect(() => {
     if (!isLiveHere || !pttEnabled || isSummarySession) {
       releasePtt();
@@ -316,6 +333,7 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
   const handleUpdateModeOrAutoSpeak = useCallback(
     async (updates: { pttMode?: boolean; autoSpeakAgentReplies?: boolean }) => {
       if (!status) return;
+      if (updates.pttMode !== undefined && pttModeLocked) return;
       const nextPtt = updates.pttMode ?? status.pttMode;
       const nextAutoSpeak = updates.autoSpeakAgentReplies ?? status.autoSpeakAgentReplies;
       try {
@@ -346,7 +364,7 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
         showToast('Could not update Live Voice option.');
       }
     },
-    [status]
+    [status, pttModeLocked]
   );
 
   const handleToggleMute = useCallback(async () => {
@@ -358,14 +376,22 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
     }
   }, [muted]);
 
+  // Do not show a redundant Direct Live Voice banner behind the open Direct modal.
+  if (isGeneralModalOpen && isStandaloneGeneral) {
+    return null;
+  }
+
   // Active-only HUD: zero persistent chrome when idle.
-  if (!isSynaraDesktop() || (!isLiveHere && !isLiveElsewhere && !isConnectingHere && !isError)) {
+  if (
+    !isSynaraDesktop() ||
+    (!isLiveHere && !isLiveElsewhere && !isConnectingHere && !isRoomError)
+  ) {
     return null;
   }
 
   const effectivePlayback = playbackActive || Boolean(status?.playbackActive);
 
-  const tone = isError
+  const tone = isRoomError
     ? 'error'
     : isLiveElsewhere
       ? 'elsewhere'
@@ -377,14 +403,14 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
             ? 'muted'
             : 'listening';
 
-  const statusLabel = isError
+  const statusLabel = isRoomError
     ? 'Live Voice error'
     : isStandaloneGeneral
-      ? 'Direct Omni Voice active'
+      ? 'Live Voice · Direct active'
       : isLiveElsewhere
         ? 'Live Voice active in another room'
         : isConnectingHere
-          ? 'Connecting to Live Voice…'
+          ? 'Connecting…'
           : isSummarySession
             ? effectivePlayback
               ? 'Reading Voice Summary'
@@ -394,7 +420,7 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
               : pttEnabled
                 ? status?.pttActive
                   ? 'Listening'
-                  : 'Ready — hold to talk'
+                  : 'Ready'
                 : muted
                   ? 'Microphone muted'
                   : 'Listening';
@@ -407,51 +433,87 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
         : 'Balanced';
 
   const animateOrb = isConnectingHere || effectivePlayback || isSummarySession;
+  const isTwoRowRoomControls = isLiveHere && !isSummarySession;
+
+  const endOrDismissButton = (
+    <button
+      type="button"
+      className={css.ActionPill}
+      data-variant="danger"
+      disabled={busy}
+      onClick={() => void handleStop()}
+    >
+      {isRoomError ? 'Dismiss' : 'End'}
+    </button>
+  );
+
+  const statusBlock = (
+    <Box alignItems="Center" gap="300" style={{ minWidth: 160, flex: '1 1 200px' }}>
+      <ReactiveWaveformOrb level={muted ? 0 : level} animated={animateOrb} />
+      <div className={css.StatusStack}>
+        <div className={css.StatusHeaderRow}>
+          <span className={css.StatusLabel}>{statusLabel}</span>
+          {isLiveHere && !isSummarySession && status?.autoSpeakAgentReplies && (
+            <span className={css.RolePill} data-kind="subtle">
+              {replyDetailLabel}
+            </span>
+          )}
+        </div>
+        {caption ? (
+          <div className={css.CaptionText}>{caption}</div>
+        ) : isRoomError && status?.lastError ? (
+          <div className={css.CaptionText}>{status.lastError}</div>
+        ) : null}
+      </div>
+    </Box>
+  );
 
   return (
     <div className={css.HudContainer} data-testid="live-voice-bar">
-      <div className={css.HudSurface} data-tone={tone} role="region" aria-label="Live Voice">
-        <Box alignItems="Center" gap="300" style={{ minWidth: 180, flex: '1 1 220px' }}>
-          <ReactiveWaveformOrb level={muted ? 0 : level} animated={animateOrb} />
-          <div className={css.StatusStack}>
-            <div className={css.StatusHeaderRow}>
-              <span className={css.StatusLabel}>{statusLabel}</span>
-              {isLiveHere && !isSummarySession && (
-                <span className={css.RolePill}>Room facilitator</span>
-              )}
-              {isLiveHere && !isSummarySession && status?.autoSpeakAgentReplies && (
-                <span className={css.RolePill} data-kind="subtle">
-                  {replyDetailLabel}
-                </span>
-              )}
-            </div>
-            {caption ? (
-              <div className={css.CaptionText}>{caption}</div>
-            ) : isError && status?.lastError ? (
-              <div className={css.CaptionText}>{status.lastError}</div>
-            ) : null}
+      <div
+        className={css.HudSurface}
+        data-layout={isTwoRowRoomControls ? 'stacked' : 'inline'}
+        data-tone={tone}
+        role="region"
+        aria-label="Live Voice"
+      >
+        {isTwoRowRoomControls ? (
+          <div className={css.HudTopRow}>
+            {statusBlock}
+            {endOrDismissButton}
           </div>
-        </Box>
+        ) : (
+          statusBlock
+        )}
 
         <div className={css.ControlsRow}>
-          {isLiveHere && !isSummarySession && (
+          {isTwoRowRoomControls && (
             <>
-              <div className={css.ModePillGroup} role="group" aria-label="Microphone mode">
+              <div
+                className={css.ModePillGroup}
+                role="group"
+                aria-label="Microphone mode"
+                title={
+                  pttModeLocked ? 'Reconnect to switch microphone mode for Gemini Live' : undefined
+                }
+              >
                 <button
                   type="button"
                   className={css.ModePillButton}
                   aria-pressed={pttEnabled}
+                  disabled={pttModeLocked}
                   onClick={() => void handleUpdateModeOrAutoSpeak({ pttMode: true })}
                 >
-                  Hold to talk
+                  Push-to-talk
                 </button>
                 <button
                   type="button"
                   className={css.ModePillButton}
                   aria-pressed={!pttEnabled}
+                  disabled={pttModeLocked}
                   onClick={() => void handleUpdateModeOrAutoSpeak({ pttMode: false })}
                 >
-                  Open mic
+                  Hands-free
                 </button>
               </div>
 
@@ -483,7 +545,7 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
                   }}
                 >
                   <Icon size="50" src={Icons.Mic} />
-                  <span>{status?.pttActive ? 'Talking' : 'Hold to talk'}</span>
+                  <span>{status?.pttActive ? 'Speaking' : 'Hold to speak'}</span>
                   <span className={css.KeyHint}>Space</span>
                 </button>
               ) : (
@@ -547,11 +609,11 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
               disabled={busy}
               onClick={() => void handleStartHere()}
             >
-              {isStandaloneGeneral ? 'Switch to room' : 'Move here'}
+              Move here
             </button>
           )}
 
-          {isError && (
+          {isRoomError && (
             <button
               type="button"
               className={css.ActionPill}
@@ -563,15 +625,7 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
             </button>
           )}
 
-          <button
-            type="button"
-            className={css.ActionPill}
-            data-variant="danger"
-            disabled={busy}
-            onClick={() => void handleStop()}
-          >
-            {isError ? 'Dismiss' : 'End'}
-          </button>
+          {!isTwoRowRoomControls && endOrDismissButton}
         </div>
       </div>
     </div>

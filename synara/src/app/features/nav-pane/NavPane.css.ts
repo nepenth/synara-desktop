@@ -100,6 +100,47 @@ export const SubHeaderSpacer = style({
   minWidth: 0,
 });
 
+export const HeaderVoiceButton = style([
+  DefaultReset,
+  {
+    position: 'relative',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: toRem(32),
+    height: toRem(32),
+    border: 0,
+    borderRadius: config.radii.R300,
+    background: 'transparent',
+    color: 'var(--synara-content-secondary)',
+    cursor: 'pointer',
+    flexShrink: 0,
+    selectors: {
+      '&:hover': {
+        backgroundColor: color.Surface.ContainerHover,
+        color: 'var(--synara-content-primary)',
+      },
+      '&:focus-visible': focusRing,
+      '&[data-live="true"]': {
+        backgroundColor: color.Primary.Container,
+        color: color.Primary.OnContainer,
+      },
+    },
+  },
+]);
+
+export const HeaderVoiceDot = style({
+  position: 'absolute',
+  top: toRem(5),
+  right: toRem(5),
+  width: toRem(7),
+  height: toRem(7),
+  borderRadius: '50%',
+  backgroundColor: color.Primary.Main,
+  boxShadow: `0 0 0 ${toRem(1.5)} ${color.Surface.Container}`,
+  pointerEvents: 'none',
+});
+
 /* ---------- Switcher menu ---------- */
 
 export const SwitcherMenu = style({

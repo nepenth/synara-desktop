@@ -3,7 +3,6 @@ import { Badge, Box, Button, Input, Switch, Text } from 'folds';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SettingTile } from '../../../components/setting-tile';
 import { SettingsPage, SettingsSection } from '../../../components/settings-layout';
-import { showToast } from '../../../components/toast';
 import { isSynaraDesktop } from '../../../utils/desktop';
 import { SequenceCardStyle, SettingsQuietControl } from '../styles.css';
 import {
@@ -32,6 +31,7 @@ import {
   openGeneralLiveVoice,
   updateLiveVoiceStatusSnapshot,
 } from '../../room/LiveVoiceController';
+import { LiveVoiceWaveformGlyph } from '../../room/LiveVoiceBar';
 import * as css from './Voice.css';
 
 function tokenSyncBadgeCopy(state: LiveVoiceTokenSyncState, hasToken: boolean): string {
@@ -58,7 +58,7 @@ function protocolVoicePlaceholder(protocol: LiveVoiceProtocol): string {
     : 'Server default (e.g. alloy, marin, cedar)';
 }
 
-function LiveVoiceConnectionSection() {
+function LiveVoiceConnectionSection({ requestClose }: { requestClose: () => void }) {
   const endpointId = useId();
   const modelId = useId();
   const tokenId = useId();
@@ -72,6 +72,7 @@ function LiveVoiceConnectionSection() {
   const [hasToken, setHasToken] = useState(false);
   const [tokenSyncState, setTokenSyncState] = useState<LiveVoiceTokenSyncState>('none');
   const [voice, setVoice] = useState('');
+  const [showCustomVoiceInput, setShowCustomVoiceInput] = useState(false);
   const [pttMode, setPttMode] = useState(true);
   const [autoSpeakAgentReplies, setAutoSpeakAgentReplies] = useState(false);
   const [roomReplyDetail, setRoomReplyDetail] = useState<LiveVoiceReplyDetail>(
@@ -82,6 +83,7 @@ function LiveVoiceConnectionSection() {
   const [probeMessage, setProbeMessage] = useState<string | null>(null);
   const [probing, setProbing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const probeGenRef = useRef(0);
 
@@ -135,6 +137,10 @@ function LiveVoiceConnectionSection() {
   const trimmedVoice = voice.trim();
   const voiceValid = !trimmedVoice || normalizeVoiceId(trimmedVoice) === trimmedVoice;
   const discoveredVoices = capabilities?.voices ?? [];
+  const voiceIsCustom =
+    trimmedVoice.length > 0 && !discoveredVoices.some((opt) => opt.id === trimmedVoice);
+  const displayCustomVoiceInput =
+    discoveredVoices.length === 0 || showCustomVoiceInput || voiceIsCustom;
 
   const handleProtocolSwitch = (nextProtocol: LiveVoiceProtocol) => {
     if (nextProtocol === protocol) return;
@@ -142,8 +148,10 @@ function LiveVoiceConnectionSection() {
     setProbing(false);
     setProtocol(nextProtocol);
     setVoice('');
+    setShowCustomVoiceInput(false);
     setCapabilities(null);
     setProbeMessage(null);
+    setSavedNotice(null);
     setError(null);
     if (nextProtocol === 'gemini_live' && !trimmedUrl) {
       setEndpointUrl(GEMINI_LIVE_DEFAULT_ENDPOINT);
@@ -192,9 +200,13 @@ function LiveVoiceConnectionSection() {
     }
   };
 
-  const handleSave = async (clearToken = false) => {
+  const handleSave = async (
+    clearToken = false,
+    options?: { skipAutoProbe?: boolean }
+  ): Promise<boolean> => {
     setError(null);
     setProbeMessage(null);
+    setSavedNotice(null);
     if (clearToken) {
       probeGenRef.current += 1;
       setProbing(false);
@@ -221,32 +233,33 @@ function LiveVoiceConnectionSection() {
           setTokenSyncState('none');
         }
         setBearerToken('');
-        showToast('Live voice token cleared');
+        setSavedNotice('Token cleared');
+        return true;
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : String(err);
-        setError(msg || 'Failed to clear Live voice token');
+        setError(msg || 'Failed to clear Live Voice token');
+        return false;
       } finally {
         setSaving(false);
       }
-      return;
     }
     if (!urlValid) {
       setError(
         'Endpoint must use wss:// (or ws:// on localhost / 127.0.0.1 / [::1]) with no credentials or query tokens.'
       );
-      return;
+      return false;
     }
     if (!modelValid) {
       setError(
         'Model ID may contain letters, numbers, dots, underscores, colons, slashes, and hyphens only.'
       );
-      return;
+      return false;
     }
     if (!voiceValid) {
       setError(
         'Voice ID may contain letters, numbers, dots, underscores, colons, and hyphens only.'
       );
-      return;
+      return false;
     }
     setSaving(true);
     try {
@@ -257,8 +270,8 @@ function LiveVoiceConnectionSection() {
         protocol,
         endpointUrl: trimmedUrl,
         model: normalizedModel,
-        bearerToken: clearToken ? undefined : bearerToken.trim() || undefined,
-        clearToken,
+        bearerToken: bearerToken.trim() || undefined,
+        clearToken: false,
         voice: normalizedVoice,
         pttMode,
         autoSpeakAgentReplies,
@@ -276,8 +289,7 @@ function LiveVoiceConnectionSection() {
         roomInstructions: normalizedRoomInstructions,
       });
       setRoomInstructions(normalizedRoomInstructions);
-      const tokenPresentAfter =
-        next?.hasToken ?? (!clearToken && (hasToken || Boolean(bearerToken.trim())));
+      const tokenPresentAfter = next?.hasToken ?? (hasToken || Boolean(bearerToken.trim()));
       if (next) {
         setHasToken(next.hasToken);
         setTokenSyncState(next.tokenSyncState);
@@ -285,27 +297,68 @@ function LiveVoiceConnectionSection() {
         updateLiveVoiceStatusSnapshot(next);
       }
       setBearerToken('');
-      showToast(clearToken ? 'Live voice token cleared' : 'Voice settings saved');
-      if (!clearToken && trimmedUrl && tokenPresentAfter) {
+      setSavedNotice('Voice settings saved');
+      if (!options?.skipAutoProbe && trimmedUrl && tokenPresentAfter) {
         void runProbe({
           protocol,
           endpointUrl: trimmedUrl,
           model: normalizedModel,
         });
       }
+      return true;
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
-      setError(msg || 'Failed to save Live voice settings');
+      setError(msg || 'Failed to save Live Voice settings');
+      return false;
     } finally {
       setSaving(false);
     }
   };
 
+  // Auto-save valid edits, close the Settings overlay, then launch Live Voice in front.
+  const handleStartLiveVoice = async () => {
+    if (saving || !trimmedUrl || !urlValid || !modelValid || !voiceValid) return;
+    const ok = await handleSave(false, { skipAutoProbe: true });
+    if (!ok) return;
+    requestClose();
+    window.setTimeout(() => {
+      openGeneralLiveVoice();
+    }, 0);
+  };
+
   return (
     <SettingsSection
-      title="Live voice"
-      description="Connect any OpenAI Realtime or Gemini Live full-duplex omni voice endpoint for live conversation, room delegation, and one-click Voice Summary."
+      title="Live Voice"
+      description="Connect any OpenAI Realtime or Gemini Live endpoint for direct conversation, room voice delegation, and one-click Voice Summary."
     >
+      <SequenceCard
+        className={SequenceCardStyle}
+        variant="SurfaceVariant"
+        direction="Column"
+        gap="300"
+      >
+        <SettingTile
+          title="Direct Live Voice"
+          description="Talk directly with your configured voice endpoint outside any Matrix room, or start a room session from any room's header."
+          after={
+            <Button
+              className={SettingsQuietControl}
+              size="300"
+              variant="Primary"
+              fill="Solid"
+              disabled={saving || !trimmedUrl || !urlValid || !modelValid || !voiceValid}
+              onClick={() => void handleStartLiveVoice()}
+              data-testid="settings-start-live-voice-button"
+            >
+              <Box alignItems="Center" gap="200">
+                <LiveVoiceWaveformGlyph size={14} />
+                <Text size="B300">Start Live Voice</Text>
+              </Box>
+            </Button>
+          }
+        />
+      </SequenceCard>
+
       <SequenceCard
         className={SequenceCardStyle}
         variant="SurfaceVariant"
@@ -314,7 +367,7 @@ function LiveVoiceConnectionSection() {
       >
         <SettingTile
           title="Voice endpoint"
-          description="Your protocol, endpoint URL, model, and preferences sync across your Synara devices via Matrix account data. Your API key / access token is encrypted with Matrix Secret Storage (Recovery) and falls back to the local OS keyring if Recovery is locked."
+          description="Protocol, endpoint URL, model, and preferences sync across your Synara devices via Matrix account data. Your API key is encrypted with Matrix Secret Storage (Recovery) and falls back to the local OS keyring if Recovery is locked."
           after={
             <Badge variant="Secondary" fill="Soft" radii="Pill" outlined>
               <Text as="span" size="L400">
@@ -365,6 +418,7 @@ function LiveVoiceConnectionSection() {
                 setProbing(false);
                 setCapabilities(null);
                 setProbeMessage(null);
+                setSavedNotice(null);
                 setEndpointUrl(evt.currentTarget.value);
                 setError(null);
               }}
@@ -387,6 +441,7 @@ function LiveVoiceConnectionSection() {
               value={model}
               onChange={(evt) => {
                 setModel(evt.currentTarget.value);
+                setSavedNotice(null);
                 setError(null);
               }}
             />
@@ -422,7 +477,10 @@ function LiveVoiceConnectionSection() {
                   : 'Paste API key or bearer token'
               }
               value={bearerToken}
-              onChange={(evt) => setBearerToken(evt.currentTarget.value)}
+              onChange={(evt) => {
+                setBearerToken(evt.currentTarget.value);
+                setSavedNotice(null);
+              }}
             />
             {hasToken && tokenSyncState === 'local_only' && (
               <Text size="T200" priority="300">
@@ -442,30 +500,17 @@ function LiveVoiceConnectionSection() {
       >
         <SettingTile
           title="Voice"
-          description="Use the endpoint's default voice, pick a voice discovered from your server, or enter any model-supported voice ID."
+          description="Use the endpoint's default voice, pick a voice discovered from your server, or enter a custom voice ID."
           after={
-            <Box gap="200" alignItems="Center">
-              <Button
-                className={SettingsQuietControl}
-                size="300"
-                variant="Primary"
-                fill="Soft"
-                disabled={!trimmedUrl || !urlValid}
-                onClick={() => openGeneralLiveVoice()}
-              >
-                <Text size="B300">Start voice conversation</Text>
-              </Button>
-              <Button
-                className={SettingsQuietControl}
-                size="300"
-                variant="Secondary"
-                fill="Soft"
-                disabled={probing || !trimmedUrl || !urlValid}
-                onClick={() => void runProbe()}
-              >
-                <Text size="B300">{probing ? 'Checking…' : 'Test & refresh voices'}</Text>
-              </Button>
-            </Box>
+            <button
+              type="button"
+              className={css.SecondaryActionButton}
+              disabled={probing || !trimmedUrl || !urlValid}
+              onClick={() => void runProbe()}
+              data-testid="settings-probe-voices-button"
+            >
+              {probing ? 'Checking…' : 'Test & refresh voices'}
+            </button>
           }
         />
 
@@ -475,7 +520,11 @@ function LiveVoiceConnectionSection() {
               type="button"
               className={css.PresetChip}
               aria-pressed={trimmedVoice === ''}
-              onClick={() => setVoice('')}
+              onClick={() => {
+                setVoice('');
+                setShowCustomVoiceInput(false);
+                setSavedNotice(null);
+              }}
             >
               <span className={css.PresetDot} aria-hidden="true" />
               Server default
@@ -487,7 +536,11 @@ function LiveVoiceConnectionSection() {
                 className={css.PresetChip}
                 aria-pressed={trimmedVoice === opt.id}
                 title={opt.description ?? opt.id}
-                onClick={() => setVoice(opt.id)}
+                onClick={() => {
+                  setVoice(opt.id);
+                  setShowCustomVoiceInput(false);
+                  setSavedNotice(null);
+                }}
               >
                 <span className={css.PresetDot} aria-hidden="true" />
                 {opt.label}
@@ -496,27 +549,39 @@ function LiveVoiceConnectionSection() {
           </div>
         )}
 
-        <Box direction="Column" gap="100">
-          <Text as="label" size="L400" priority="300" htmlFor={voiceInputId}>
-            Voice ID (leave blank for server default)
-          </Text>
-          <Input
-            id={voiceInputId}
-            variant="Background"
-            size="400"
-            placeholder={protocolVoicePlaceholder(protocol)}
-            value={voice}
-            onChange={(evt) => {
-              setVoice(evt.currentTarget.value);
-              setError(null);
-            }}
-          />
-          {probeMessage && (
-            <Text size="T200" priority="300">
-              {probeMessage}
+        {discoveredVoices.length > 0 && !displayCustomVoiceInput ? (
+          <button
+            type="button"
+            className={css.TextLinkButton}
+            onClick={() => setShowCustomVoiceInput(true)}
+          >
+            Enter custom voice ID
+          </button>
+        ) : (
+          <Box direction="Column" gap="100">
+            <Text as="label" size="L400" priority="300" htmlFor={voiceInputId}>
+              Custom voice ID (leave blank for server default)
             </Text>
-          )}
-        </Box>
+            <Input
+              id={voiceInputId}
+              variant="Background"
+              size="400"
+              placeholder={protocolVoicePlaceholder(protocol)}
+              value={voice}
+              onChange={(evt) => {
+                setVoice(evt.currentTarget.value);
+                setSavedNotice(null);
+                setError(null);
+              }}
+            />
+          </Box>
+        )}
+
+        {probeMessage && (
+          <Text size="T200" priority="300">
+            {probeMessage}
+          </Text>
+        )}
       </SequenceCard>
 
       <SequenceCard
@@ -527,24 +592,30 @@ function LiveVoiceConnectionSection() {
       >
         <SettingTile
           title="Microphone mode"
-          description="Choose between Hold to talk (hold the Talk button or Spacebar) and Open mic (mic stays open and auto-mutes while the assistant speaks)."
+          description="Choose Push-to-talk (hold the Talk button or Spacebar) or Hands-free (mic stays open and auto-mutes while the assistant speaks)."
           after={
             <div className={css.SegmentedControl} role="group" aria-label="Microphone mode">
               <button
                 type="button"
                 className={css.SegmentButton}
                 aria-pressed={pttMode}
-                onClick={() => setPttMode(true)}
+                onClick={() => {
+                  setPttMode(true);
+                  setSavedNotice(null);
+                }}
               >
-                Hold to talk
+                Push-to-talk
               </button>
               <button
                 type="button"
                 className={css.SegmentButton}
                 aria-pressed={!pttMode}
-                onClick={() => setPttMode(false)}
+                onClick={() => {
+                  setPttMode(false);
+                  setSavedNotice(null);
+                }}
               >
-                Open mic
+                Hands-free
               </button>
             </div>
           }
@@ -558,14 +629,17 @@ function LiveVoiceConnectionSection() {
               variant="Primary"
               aria-label="Read agent replies aloud"
               value={autoSpeakAgentReplies}
-              onChange={setAutoSpeakAgentReplies}
+              onChange={(next) => {
+                setAutoSpeakAgentReplies(next);
+                setSavedNotice(null);
+              }}
             />
           }
         />
 
         <SettingTile
           title="Room reply summary depth"
-          description="Control how thoroughly the voice facilitator summarizes incoming room agent replies (Brief: short 1–3 sentence headline; Balanced: scales naturally with technical depth; Detailed: thorough technical walkthrough)."
+          description="Control how thoroughly Live Voice summarizes incoming room agent replies (Brief: 1–3 sentence headline; Balanced: scales naturally with technical depth; Detailed: thorough walkthrough)."
           after={
             <div
               className={css.SegmentedControl}
@@ -576,7 +650,10 @@ function LiveVoiceConnectionSection() {
                 type="button"
                 className={css.SegmentButton}
                 aria-pressed={roomReplyDetail === 'brief'}
-                onClick={() => setRoomReplyDetail('brief')}
+                onClick={() => {
+                  setRoomReplyDetail('brief');
+                  setSavedNotice(null);
+                }}
               >
                 Brief
               </button>
@@ -584,7 +661,10 @@ function LiveVoiceConnectionSection() {
                 type="button"
                 className={css.SegmentButton}
                 aria-pressed={roomReplyDetail === 'balanced'}
-                onClick={() => setRoomReplyDetail('balanced')}
+                onClick={() => {
+                  setRoomReplyDetail('balanced');
+                  setSavedNotice(null);
+                }}
               >
                 Balanced
               </button>
@@ -592,7 +672,10 @@ function LiveVoiceConnectionSection() {
                 type="button"
                 className={css.SegmentButton}
                 aria-pressed={roomReplyDetail === 'detailed'}
-                onClick={() => setRoomReplyDetail('detailed')}
+                onClick={() => {
+                  setRoomReplyDetail('detailed');
+                  setSavedNotice(null);
+                }}
               >
                 Detailed
               </button>
@@ -603,7 +686,7 @@ function LiveVoiceConnectionSection() {
         <Box direction="Column" gap="100">
           <Box justifyContent="SpaceBetween" alignItems="Center" gap="200">
             <Text as="label" size="L400" priority="300" htmlFor={roomInstructionsId}>
-              Room facilitator instructions (optional)
+              Room instructions (optional)
             </Text>
             <Text size="T200" priority="300">
               {Array.from(roomInstructions).length}/{LIVE_VOICE_ROOM_INSTRUCTIONS_MAX_CHARS}
@@ -613,26 +696,27 @@ function LiveVoiceConnectionSection() {
             id={roomInstructionsId}
             className={css.InstructionsTextarea}
             maxLength={LIVE_VOICE_ROOM_INSTRUCTIONS_MAX_CHARS}
-            placeholder="Optional extra guidance appended to Synara's Matrix room facilitator prompt (e.g. 'My rooms run Hermes agents; call out build results, metrics, PR numbers, and open decisions before asking how to respond'). Leave blank for the default."
+            placeholder="Optional extra guidance appended to Synara's room voice prompt (e.g. 'My rooms run Hermes agents; call out build results, metrics, PR numbers, and open decisions before asking how to respond'). Leave blank for the default."
             value={roomInstructions}
             onChange={(evt) => {
               setRoomInstructions(evt.currentTarget.value);
+              setSavedNotice(null);
               setError(null);
             }}
           />
           <Text size="T200" priority="300">
-            Synced across devices. Appended to Synara&apos;s built-in room facilitator instructions
+            Synced across devices. Appended to Synara&apos;s built-in room voice instructions
             without altering delegation safety rules.
           </Text>
         </Box>
 
         {error && (
-          <Text size="T200" role="alert" style={{ color: 'var(--tc-critical-high)' }}>
+          <div className={css.ErrorText} role="alert">
             {error}
-          </Text>
+          </div>
         )}
 
-        <Box gap="200" alignItems="Center">
+        <Box gap="200" alignItems="Center" wrap="Wrap">
           <Button
             className={SettingsQuietControl}
             size="300"
@@ -655,6 +739,15 @@ function LiveVoiceConnectionSection() {
               <Text size="B300">Clear token</Text>
             </Button>
           )}
+          {savedNotice && (
+            <span
+              className={css.SavedBadge}
+              role="status"
+              data-testid="voice-settings-saved-notice"
+            >
+              ✓ {savedNotice}
+            </span>
+          )}
         </Box>
       </SequenceCard>
     </SettingsSection>
@@ -668,7 +761,7 @@ type VoiceProps = {
 export function Voice({ requestClose }: VoiceProps) {
   return (
     <SettingsPage title="Voice" requestClose={requestClose}>
-      <LiveVoiceConnectionSection />
+      <LiveVoiceConnectionSection requestClose={requestClose} />
     </SettingsPage>
   );
 }

@@ -98,9 +98,9 @@ struct HomeserverSelectionView: View {
                         SynaraHaptics.trigger(.lightImpact)
                         environment.router.present(.generalVoice)
                     } label: {
-                        Label("Voice Conversation", systemImage: "waveform")
+                        Label("Live Voice", systemImage: "waveform")
                     }
-                    .accessibilityLabel("Start Voice Conversation")
+                    .accessibilityLabel("Start Live Voice")
                     .accessibilityIdentifier("SignedOutGeneralVoiceButton")
                 }
             }

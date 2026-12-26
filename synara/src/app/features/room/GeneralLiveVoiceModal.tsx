@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon, Icons, Text } from 'folds';
 import { isSynaraDesktop } from '../../utils/desktop';
 import { showToast } from '../../components/toast';
@@ -12,12 +13,14 @@ import {
   setLiveVoicePtt,
   startLiveVoice,
   stopLiveVoice,
+  trimCaptionAtWordBoundary,
 } from './liveVoiceBridge';
 import {
   closeGeneralLiveVoice,
   openGeneralLiveVoice,
   updateLiveVoiceStatusSnapshot,
   useGeneralLiveVoiceOpen,
+  useHasMountedRoomVoiceBar,
   useLiveVoiceSnapshot,
 } from './LiveVoiceController';
 import { LiveVoiceWaveformGlyph } from './LiveVoiceBar';
@@ -50,12 +53,14 @@ function isSpaceBlocked(): boolean {
 }
 
 /**
- * Standalone Direct Omni Voice dialog + minimized floating pill for Desktop
- * (macOS and Linux). Always pins primary controls to a non-clipping footer dock
- * while letting the orb + transcript stage scroll cleanly at any window height.
+ * Standalone Direct Live Voice dialog + minimized floating pill for Desktop
+ * (macOS and Linux). Renders via a top-level body portal so it always appears
+ * above Settings overlays, pins primary controls to a non-clipping footer dock,
+ * and suppresses its floating pill whenever a Room LiveVoiceBar is visible.
  */
 export function GeneralLiveVoiceModal() {
   const isOpen = useGeneralLiveVoiceOpen();
+  const hasMountedRoomBar = useHasMountedRoomVoiceBar();
   const { status, level, playbackActive } = useLiveVoiceSnapshot();
   const [caption, setCaption] = useState('');
   const [busy, setBusy] = useState(false);
@@ -63,14 +68,20 @@ export function GeneralLiveVoiceModal() {
   const captionTurnCompleteRef = useRef(false);
   const autoConnectForOpenRef = useRef(false);
 
-  const isGeneralSession =
-    (status?.state === 'live' || status?.state === 'connecting') &&
-    status.activeMode === 'general' &&
-    !status.activeRoomId;
-  const isConnecting = status?.state === 'connecting' && status.activeMode === 'general';
-  const isError = status?.state === 'error' && Boolean(status.lastError);
+  const isGeneralConnecting =
+    status?.state === 'connecting' &&
+    !status.activeRoomId &&
+    (status.activeMode === 'general' || status.activeMode === null);
+  const isGeneralLive =
+    status?.state === 'live' && status.activeMode === 'general' && !status.activeRoomId;
+  const isGeneralSession = isGeneralLive || isGeneralConnecting;
+  const isGeneralError =
+    status?.state === 'error' &&
+    Boolean(status.lastError) &&
+    (!status.lastErrorMode || status.lastErrorMode === 'general');
   const configured = Boolean(status?.configured);
   const pttEnabled = Boolean(status?.pttMode);
+  const pttModeLocked = Boolean(status?.pttModeLocked);
   const muted = Boolean(status?.muted);
   const effectivePlayback = playbackActive || Boolean(status?.playbackActive);
 
@@ -85,13 +96,13 @@ export function GeneralLiveVoiceModal() {
         setCaption((prev) => {
           const trimmed = prev.trim();
           if (trimmed) return trimmed;
-          return evt.finalText?.trim().slice(-480) ?? '';
+          return evt.finalText ? trimCaptionAtWordBoundary(evt.finalText.trim(), 480) : '';
         });
       } else if (evt.delta) {
         setCaption((prev) => {
           const base = captionTurnCompleteRef.current ? '' : prev;
           captionTurnCompleteRef.current = false;
-          return `${base}${evt.delta}`.slice(-480);
+          return trimCaptionAtWordBoundary(`${base}${evt.delta}`, 480);
         });
       }
     }).then((fn) => {
@@ -116,6 +127,19 @@ export function GeneralLiveVoiceModal() {
     void setLiveVoicePtt(true).catch(() => {});
   }, []);
 
+  const handleDismiss = useCallback(() => {
+    releasePtt();
+    closeGeneralLiveVoice();
+    // Clear Direct Live Voice error state on Done so it never bleeds elsewhere.
+    if (isGeneralError) {
+      void stopLiveVoice()
+        .then((next) => {
+          if (next) updateLiveVoiceStatusSnapshot(next);
+        })
+        .catch(() => {});
+    }
+  }, [isGeneralError, releasePtt]);
+
   const handleStart = useCallback(async () => {
     if (busy) return;
     setBusy(true);
@@ -125,13 +149,13 @@ export function GeneralLiveVoiceModal() {
       const next = await startLiveVoice({ mode: 'general' });
       if (next) updateLiveVoiceStatusSnapshot(next);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not start Omni Voice.');
+      showToast(err instanceof Error ? err.message : 'Could not start Live Voice.');
     } finally {
       setBusy(false);
     }
   }, [busy]);
 
-  // Auto-connect once when opening the modal if configured and not already in a general call.
+  // Auto-connect once when opening the modal if configured and not already in a direct call.
   useEffect(() => {
     if (!isOpen) {
       autoConnectForOpenRef.current = false;
@@ -145,18 +169,17 @@ export function GeneralLiveVoiceModal() {
     }
   }, [isOpen, configured, isGeneralSession, busy, handleStart, releasePtt]);
 
-  // Keyboard shortcuts: Escape minimizes, Spacebar triggers Push-to-Talk.
+  // Keyboard shortcuts: Escape minimizes/dismisses, Spacebar triggers Push-to-talk.
   useEffect(() => {
     if (!isOpen) return undefined;
     const onKeyDown = (evt: KeyboardEvent) => {
       if (evt.key === 'Escape') {
         evt.preventDefault();
-        releasePtt();
-        closeGeneralLiveVoice();
+        handleDismiss();
         return;
       }
       if (
-        isGeneralSession &&
+        isGeneralLive &&
         pttEnabled &&
         evt.code === 'Space' &&
         !evt.repeat &&
@@ -185,7 +208,7 @@ export function GeneralLiveVoiceModal() {
       window.removeEventListener('pointerup', onPointerUp);
       releasePtt();
     };
-  }, [isOpen, isGeneralSession, pttEnabled, pressPtt, releasePtt]);
+  }, [isOpen, isGeneralLive, pttEnabled, handleDismiss, pressPtt, releasePtt]);
 
   const handleEnd = useCallback(async () => {
     if (busy) return;
@@ -197,7 +220,7 @@ export function GeneralLiveVoiceModal() {
       setCaption('');
       closeGeneralLiveVoice();
     } catch {
-      showToast('Failed to stop Omni Voice.');
+      showToast('Failed to stop Live Voice.');
     } finally {
       setBusy(false);
     }
@@ -205,7 +228,7 @@ export function GeneralLiveVoiceModal() {
 
   const handleSetPttMode = useCallback(
     async (nextPtt: boolean) => {
-      if (!status) return;
+      if (!status || pttModeLocked) return;
       try {
         const protocol = normalizeLiveVoiceProtocol(status.protocol);
         const voice = normalizeVoiceId(status.voice);
@@ -234,7 +257,7 @@ export function GeneralLiveVoiceModal() {
         showToast('Could not switch microphone mode.');
       }
     },
-    [status]
+    [status, pttModeLocked]
   );
 
   const handleToggleMute = useCallback(async () => {
@@ -248,14 +271,15 @@ export function GeneralLiveVoiceModal() {
 
   if (!isSynaraDesktop()) return null;
 
-  // Minimized floating Omni Voice pill while a direct conversation is active.
+  // Minimized floating pill: ONLY show when no room LiveVoiceBar is mounted so we
+  // never overlap the Room Composer or show redundant active-call controls.
   if (!isOpen) {
-    if (!isGeneralSession) return null;
-    return (
+    if (!isGeneralSession || hasMountedRoomBar) return null;
+    return createPortal(
       <div
         className={css.FloatingPill}
         role="region"
-        aria-label="Active Omni Voice conversation"
+        aria-label="Active Live Voice conversation"
         data-testid="general-live-voice-pill"
       >
         <button
@@ -263,13 +287,19 @@ export function GeneralLiveVoiceModal() {
           className={css.FloatingPillOpen}
           onClick={() => openGeneralLiveVoice()}
         >
-          <LiveVoiceWaveformGlyph size={16} />
+          <span className={css.FloatingPillGlyph} aria-hidden="true">
+            <LiveVoiceWaveformGlyph size={15} />
+          </span>
           <div>
             <Text size="T300" style={{ fontWeight: 650 }}>
-              Omni Voice
+              Live Voice
             </Text>
             <Text size="T200" priority="300">
-              {isConnecting ? 'Connecting…' : effectivePlayback ? 'Speaking' : 'Tap to reopen'}
+              {isGeneralConnecting
+                ? 'Connecting…'
+                : effectivePlayback
+                  ? 'Speaking · Direct'
+                  : 'Direct · Click to open'}
             </Text>
           </div>
         </button>
@@ -281,11 +311,12 @@ export function GeneralLiveVoiceModal() {
         >
           End
         </button>
-      </div>
+      </div>,
+      document.body
     );
   }
 
-  const tone = isError
+  const tone = isGeneralError
     ? 'error'
     : effectivePlayback
       ? 'speaking'
@@ -295,33 +326,34 @@ export function GeneralLiveVoiceModal() {
 
   const statusHeadline = !configured
     ? 'Voice endpoint not configured'
-    : isConnecting
+    : isGeneralConnecting
       ? 'Connecting…'
-      : isGeneralSession
+      : isGeneralLive
         ? effectivePlayback
           ? 'Speaking'
           : pttEnabled
             ? status?.pttActive
               ? 'Listening'
-              : 'Ready — hold to talk'
+              : 'Ready to speak'
             : muted
               ? 'Microphone muted'
               : 'Listening'
-        : isError
+        : isGeneralError
           ? 'Connection error'
-          : 'Ready to talk';
+          : 'Ready to connect';
 
   const protocolLabel = status?.protocol === 'gemini_live' ? 'Gemini Live' : 'OpenAI Realtime';
-  const endpointHost = status?.endpointUrl ? hostFromUrl(status.endpointUrl) : protocolLabel;
-  const animateOrb = isConnecting || effectivePlayback;
+  const endpointHost = status?.endpointUrl ? hostFromUrl(status.endpointUrl) : '';
+  const connectionMeta = endpointHost ? `${protocolLabel} · ${endpointHost}` : protocolLabel;
+  const animateOrb = isGeneralConnecting || effectivePlayback;
   const effectiveLevel = muted ? 0 : Math.min(1, Math.max(0, level));
 
-  return (
+  return createPortal(
     <div
       className={css.Backdrop}
       role="presentation"
       onClick={(evt) => {
-        if (evt.target === evt.currentTarget) closeGeneralLiveVoice();
+        if (evt.target === evt.currentTarget) handleDismiss();
       }}
     >
       <div
@@ -329,112 +361,129 @@ export function GeneralLiveVoiceModal() {
         data-tone={tone}
         role="dialog"
         aria-modal="true"
-        aria-label="Direct Omni Voice"
+        aria-label="Live Voice"
         data-testid="general-live-voice-modal"
       >
         <header className={css.Header}>
           <div className={css.HeaderMeta}>
-            <div className={css.TitleRow}>
-              <span className={css.Title}>Omni Voice</span>
-              <span className={css.MetaPill}>Direct</span>
-              <span className={css.MetaPill} data-kind="tools">
-                Tools enabled
-              </span>
-            </div>
-            <div className={css.BadgeRow}>
-              <span className={css.MetaPill} data-kind="subtle">
-                {protocolLabel}
-              </span>
-            </div>
+            <span className={css.Title}>Live Voice</span>
+            <span className={css.MetaPill}>Direct</span>
           </div>
-          <button
-            type="button"
-            className={css.HeaderButton}
-            onClick={() => closeGeneralLiveVoice()}
-          >
+          <button type="button" className={css.HeaderButton} onClick={handleDismiss}>
             {isGeneralSession ? 'Minimize' : 'Done'}
           </button>
         </header>
 
         <div className={css.StageScroll}>
-          <div className={css.OrbStage} aria-hidden="true">
-            <span
-              className={css.OrbAurora}
-              style={
-                !animateOrb && effectiveLevel > 0.02
-                  ? { transform: `scale(${(0.96 + effectiveLevel * 0.24).toFixed(2)})` }
-                  : undefined
-              }
-            />
-            <span className={css.OrbRing} />
-            <span className={css.OrbCore}>
-              <span className={css.EqBars}>
-                {ORB_BAR_WEIGHTS.map((weight, idx) => {
-                  const scale = animateOrb
-                    ? undefined
-                    : Math.max(0.2, Math.min(1, 0.22 + effectiveLevel * weight * 1.15));
-                  return (
-                    <span
-                      // eslint-disable-next-line react/no-array-index-key
-                      key={idx}
-                      className={animateOrb ? `${css.EqBar} ${css.EqBarAnimated}` : css.EqBar}
-                      style={
-                        animateOrb
-                          ? { animationDelay: `${idx * 95}ms` }
-                          : { transform: `scaleY(${scale?.toFixed(2)})` }
-                      }
-                    />
-                  );
-                })}
+          <div className={css.StageContent}>
+            <div className={css.OrbStage} aria-hidden="true">
+              <span
+                className={css.OrbAurora}
+                style={
+                  !animateOrb && effectiveLevel > 0.02
+                    ? { transform: `scale(${(0.96 + effectiveLevel * 0.24).toFixed(2)})` }
+                    : undefined
+                }
+              />
+              <span className={css.OrbRing} />
+              <span className={css.OrbCore}>
+                <span className={css.EqBars}>
+                  {ORB_BAR_WEIGHTS.map((weight, idx) => {
+                    const scale = animateOrb
+                      ? undefined
+                      : Math.max(0.2, Math.min(1, 0.22 + effectiveLevel * weight * 1.15));
+                    return (
+                      <span
+                        // eslint-disable-next-line react/no-array-index-key
+                        key={idx}
+                        className={animateOrb ? `${css.EqBar} ${css.EqBarAnimated}` : css.EqBar}
+                        style={
+                          animateOrb
+                            ? { animationDelay: `${idx * 95}ms` }
+                            : { transform: `scaleY(${scale?.toFixed(2)})` }
+                        }
+                      />
+                    );
+                  })}
+                </span>
               </span>
-            </span>
-          </div>
-
-          <div className={css.StatusBlock}>
-            <div className={css.StatusHeadline}>{statusHeadline}</div>
-            <div className={css.StatusSubtle}>{endpointHost}</div>
-          </div>
-
-          {caption ? (
-            <div className={css.TranscriptCard} data-testid="general-live-voice-caption">
-              {caption}
             </div>
-          ) : null}
 
-          {isError && status?.lastError ? (
-            <div className={css.ErrorCard} role="alert">
-              {status.lastError}
+            <div className={css.StatusBlock}>
+              <div className={css.StatusHeadline}>{statusHeadline}</div>
+              <div className={css.StatusSubtle}>{connectionMeta}</div>
             </div>
-          ) : null}
 
-          {!configured ? (
-            <Text size="T200" priority="300" style={{ textAlign: 'center' }}>
-              Configure a Live Voice endpoint in Settings → Voice to start a direct conversation.
-            </Text>
-          ) : null}
+            {caption ? (
+              <div className={css.TranscriptCard} data-testid="general-live-voice-caption">
+                {caption}
+              </div>
+            ) : null}
+
+            {isGeneralError && status?.lastError ? (
+              <div className={css.ErrorCard} role="alert">
+                {status.lastError}
+              </div>
+            ) : null}
+
+            {!configured ? (
+              <Text size="T200" priority="300" style={{ textAlign: 'center' }}>
+                Configure a Live Voice endpoint in Settings → Voice to start a direct conversation.
+              </Text>
+            ) : null}
+          </div>
         </div>
 
         <footer className={css.FooterDock}>
-          {isGeneralSession ? (
+          {isGeneralConnecting ? (
+            <div className={css.PrimaryActionRow}>
+              <button type="button" className={css.PrimaryButton} disabled>
+                <LiveVoiceWaveformGlyph size={16} />
+                <span>Connecting…</span>
+              </button>
+              <button
+                type="button"
+                className={css.EndCallButton}
+                disabled={busy}
+                onClick={() => void handleEnd()}
+              >
+                Cancel
+              </button>
+            </div>
+          ) : isGeneralLive ? (
             <>
-              <div className={css.ModeSegmented} role="group" aria-label="Microphone mode">
+              <div
+                className={css.ModeSegmented}
+                role="group"
+                aria-label="Microphone mode"
+                title={
+                  pttModeLocked ? 'Reconnect to switch microphone mode for Gemini Live' : undefined
+                }
+              >
                 <button
                   type="button"
                   className={css.ModeSegmentBtn}
                   aria-pressed={pttEnabled}
+                  disabled={pttModeLocked}
                   onClick={() => void handleSetPttMode(true)}
                 >
-                  Hold to talk
+                  Push-to-talk
                 </button>
                 <button
                   type="button"
                   className={css.ModeSegmentBtn}
                   aria-pressed={!pttEnabled}
+                  disabled={pttModeLocked}
                   onClick={() => void handleSetPttMode(false)}
                 >
-                  Open mic
+                  Hands-free
                 </button>
               </div>
+              {pttModeLocked ? (
+                <div className={css.ModeLockHint}>
+                  Reconnect to switch microphone mode on Gemini Live.
+                </div>
+              ) : null}
 
               <div className={css.PrimaryActionRow}>
                 {pttEnabled ? (
@@ -464,7 +513,7 @@ export function GeneralLiveVoiceModal() {
                     }}
                   >
                     <Icon size="100" src={Icons.Mic} />
-                    <span>{status?.pttActive ? 'Talking…' : 'Hold to Talk (Space)'}</span>
+                    <span>{status?.pttActive ? 'Speaking…' : 'Hold to speak (Space)'}</span>
                   </button>
                 ) : (
                   <button
@@ -499,11 +548,12 @@ export function GeneralLiveVoiceModal() {
               onClick={() => void handleStart()}
             >
               <LiveVoiceWaveformGlyph size={16} />
-              <span>{isError ? 'Try Again' : 'Start Conversation'}</span>
+              <span>{isGeneralError ? 'Try Again' : 'Start Live Voice'}</span>
             </button>
           ) : null}
         </footer>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

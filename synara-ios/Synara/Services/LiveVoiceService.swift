@@ -1545,14 +1545,33 @@ final class LiveVoiceService: ObservableObject {
     @Published private(set) var activeMode: LiveVoiceMode?
     @Published private(set) var liveCaption = ""
 
-    /// True while a standalone general voice conversation (outside any Matrix
+    /// True while a standalone direct Live Voice conversation (outside any Matrix
     /// room) is connecting, connected, or paused.
     var isStandaloneSession: Bool {
         activeMode == .general && activeRoomID == nil && state != .disconnected
     }
+    /// True while an active Gemini Live session locks microphone mode until reconnect.
+    var isMicModeLocked: Bool {
+        isSessionActive && activeProtocol == .geminiLive
+    }
+    @Published private(set) var visibleRoomBarCount = 0
     @Published private(set) var lastDelegateNotice: String?
     @Published private(set) var errorMessage: String?
+    @Published private(set) var lastErrorMode: LiveVoiceMode?
+    @Published private(set) var lastErrorRoomID: String?
     @Published private(set) var discoveredCapabilities: LiveVoiceCapabilities?
+
+    func roomBarDidAppear() {
+        visibleRoomBarCount += 1
+    }
+
+    func roomBarDidDisappear() {
+        visibleRoomBarCount = max(0, visibleRoomBarCount - 1)
+    }
+
+    func setRoomReplyDetail(_ detail: LiveVoiceReplyDetail) {
+        activeRoomReplyDetail = detail
+    }
 
     private var delegateHandler: (@MainActor (LiveVoiceDelegateCall) async -> LiveVoiceDelegateResult)?
     private var activeThreadRootByRoom: [String: String] = [:]
@@ -2011,6 +2030,8 @@ final class LiveVoiceService: ObservableObject {
 
     func dismissError() {
         errorMessage = nil
+        lastErrorMode = nil
+        lastErrorRoomID = nil
         if case .error = state {
             state = .disconnected
         }
@@ -2074,10 +2095,14 @@ final class LiveVoiceService: ObservableObject {
     ) async {
         await performSerialized {
             if (self.activeMode == .delegation || self.activeMode == .general) && self.isSessionActive {
+                self.lastErrorMode = self.activeMode
+                self.lastErrorRoomID = roomID
                 self.errorMessage = String(localized: "End the active Live Voice call before playing a Voice Summary.")
                 return
             }
             guard let prompt = SynaraCore.liveVoiceSanitizeForSummary(raw: text, senderName: senderName) else {
+                self.lastErrorMode = .qa
+                self.lastErrorRoomID = roomID
                 self.errorMessage = String(localized: "Nothing to summarize in this message.")
                 return
             }
@@ -2223,6 +2248,8 @@ final class LiveVoiceService: ObservableObject {
         isMuted = false
         lastDelegateNotice = nil
         errorMessage = nil
+        lastErrorMode = nil
+        lastErrorRoomID = nil
         liveCaption = ""
         micLevel = 0
         audioInterrupted = false
@@ -2361,6 +2388,8 @@ final class LiveVoiceService: ObservableObject {
             lastDownlinkAudioUptime = 0
             let rawMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "Could not connect to Live Voice.")
             let message = SynaraCore.liveVoiceScrubError(raw: rawMessage, token: activeSecretForScrub)
+            lastErrorMode = mode
+            lastErrorRoomID = resolvedRoomID
             errorMessage = message
             await teardownUnlocked(
                 clearPrompt: true,
@@ -2414,6 +2443,11 @@ final class LiveVoiceService: ObservableObject {
         activeMode = nil
         audioInterrupted = false
         deduplicator.clear()
+        if finalState == .disconnected {
+            errorMessage = nil
+            lastErrorMode = nil
+            lastErrorRoomID = nil
+        }
         state = finalState
         if releaseSession {
             isSessionActive = false
@@ -2431,6 +2465,8 @@ final class LiveVoiceService: ObservableObject {
         liveCaption = ""
         lastDelegateNotice = nil
         errorMessage = nil
+        lastErrorMode = nil
+        lastErrorRoomID = nil
         micLevel = 0
         isPushToTalkPressed = false
         isMuted = false
@@ -2786,6 +2822,8 @@ final class LiveVoiceService: ObservableObject {
     private func failConnectedSession(generation: UInt64, message: String) async {
         await performSerialized {
             guard self.sessionGeneration == generation else { return }
+            self.lastErrorMode = self.activeMode
+            self.lastErrorRoomID = self.activeRoomID
             self.errorMessage = message
             await self.teardownUnlocked(
                 clearPrompt: true,

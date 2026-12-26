@@ -329,10 +329,15 @@ export const SETTINGS_INVENTORY: InventoryPage[] = [
     when: 'synaraDesktop',
     sections: [
       {
-        title: 'Live voice',
-        was: 'Voice › Live voice',
+        title: 'Live Voice',
+        was: 'Voice › Live Voice',
         when: 'synaraDesktop',
         rows: [
+          {
+            title: 'Direct Live Voice',
+            stores: 'standalone live voice session',
+            when: 'synaraDesktop',
+          },
           {
             title: 'Voice endpoint',
             stores: [
@@ -368,7 +373,7 @@ export const SETTINGS_INVENTORY: InventoryPage[] = [
             when: 'synaraDesktop',
           },
           {
-            title: 'Room facilitator instructions',
+            title: 'Room instructions',
             stores: 'account data: in.synara.live_voice',
             when: 'synaraDesktop',
           },
