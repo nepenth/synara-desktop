@@ -90,10 +90,11 @@ export function NativeSecretStorageAction({
           : 'Choose a recovery passphrase. Synara will also save a private recovery-key document directly to Downloads.'}
       </Text>
       <Box direction="Column" gap="100">
-        <Text size="L400">
+        <Text as="label" htmlFor="secret-storage-passphrase" size="L400">
           {action === 'unlock_required' ? 'Recovery Key or Passphrase' : 'Recovery Passphrase'}
         </Text>
         <PasswordInput
+          id="secret-storage-passphrase"
           name="secretStorageInput"
           size="400"
           variant="Secondary"
@@ -105,8 +106,11 @@ export function NativeSecretStorageAction({
       </Box>
       {setup && (
         <Box direction="Column" gap="100">
-          <Text size="L400">Confirm Recovery Passphrase</Text>
+          <Text as="label" htmlFor="secret-storage-confirm-passphrase" size="L400">
+            Confirm Recovery Passphrase
+          </Text>
           <PasswordInput
+            id="secret-storage-confirm-passphrase"
             name="confirmSecretStorageInput"
             size="400"
             variant="Secondary"
@@ -120,7 +124,9 @@ export function NativeSecretStorageAction({
       <Box gap="200">
         <Button
           type="submit"
-          variant={action === 'reset' ? 'Warning' : 'Success'}
+          variant={action === 'reset' ? 'Critical' : 'Primary'}
+          fill={action === 'reset' ? 'Soft' : 'Solid'}
+          outlined={action === 'reset'}
           disabled={working}
           before={working && <Spinner size="200" variant="Secondary" fill="Soft" />}
         >

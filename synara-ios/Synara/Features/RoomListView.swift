@@ -605,7 +605,7 @@ struct RoomListView: View {
                         Image(systemName: "ellipsis")
                             .font(SynaraTypography.sectionCaption.weight(.bold))
                             .foregroundStyle(SynaraColor.secondaryText)
-                            .frame(width: 36, height: 28)
+                            .frame(minWidth: SynaraHitTarget.minimum, minHeight: SynaraHitTarget.minimum)
                             .contentShape(Rectangle())
                     }
                     .accessibilityLabel(Text("\(folder.name) folder options"))
@@ -1980,16 +1980,23 @@ private struct RoomSearchField: View {
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(SynaraColor.tertiaryText)
+                        .frame(minWidth: SynaraHitTarget.minimum, minHeight: SynaraHitTarget.minimum)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear room search")
             }
         }
-        .padding(SynaraSpacing.medium)
+        .padding(.horizontal, SynaraSpacing.medium)
         .frame(minHeight: SynaraHitTarget.minimum)
         .background(
-            SynaraColor.mutedControl.opacity(0.6),
+            SynaraColor.inputWell,
             in: RoundedRectangle(cornerRadius: SynaraRadius.control, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: SynaraRadius.control, style: .continuous)
+                .stroke(SynaraColor.controlOutline, lineWidth: 1)
+                .allowsHitTesting(false)
         )
         .contentShape(Rectangle())
         .onTapGesture {
@@ -2105,8 +2112,8 @@ private struct RoomListRow: View {
                     if room.hasActiveCall {
                         Text(room.liveCallChipLabel)
                             .font(SynaraTypography.chipLabel)
-                            .foregroundStyle(SynaraColor.accent)
-                            .padding(.horizontal, 6)
+                            .foregroundStyle(SynaraColor.accentText)
+                            .padding(.horizontal, SynaraSpacing.small)
                             .padding(.vertical, 2)
                             .background(SynaraColor.accent.opacity(0.12), in: Capsule())
                             .accessibilityLabel(room.liveCallChipLabel)
@@ -2114,8 +2121,8 @@ private struct RoomListRow: View {
                     } else if peerInCall {
                         Text("In a call")
                             .font(SynaraTypography.chipLabel)
-                            .foregroundStyle(SynaraColor.accent)
-                            .padding(.horizontal, 6)
+                            .foregroundStyle(SynaraColor.accentText)
+                            .padding(.horizontal, SynaraSpacing.small)
                             .padding(.vertical, 2)
                             .background(SynaraColor.accent.opacity(0.12), in: Capsule())
                             .accessibilityLabel("In a call")

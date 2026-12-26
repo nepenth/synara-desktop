@@ -341,9 +341,9 @@ enum LaterDueUrgency: Equatable {
         case .none, .future:
             return SynaraColor.secondaryText
         case .dueSoon:
-            return SynaraColor.warning
+            return SynaraColor.warningText
         case .overdue:
-            return SynaraColor.critical
+            return SynaraColor.criticalText
         }
     }
 

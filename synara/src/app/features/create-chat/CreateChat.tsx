@@ -64,12 +64,16 @@ export function CreateChat({ defaultUserId }: CreateChatProps) {
   return (
     <Box as="form" onSubmit={handleSubmit} grow="Yes" direction="Column" gap="500">
       <Box direction="Column" gap="100">
-        <Text size="L400">User ID</Text>
+        <Text as="label" htmlFor="create-chat-user-id" size="L400">
+          User ID
+        </Text>
         <Input
+          id="create-chat-user-id"
           defaultValue={defaultUserId}
           placeholder="@username:server"
           name="userIdInput"
           variant="SurfaceVariant"
+          outlined
           size="500"
           radii="400"
           required
@@ -78,7 +82,7 @@ export function CreateChat({ defaultUserId }: CreateChatProps) {
           disabled={disabled}
         />
         {invalidUserId && (
-          <Box style={{ color: color.Critical.Main }} alignItems="Center" gap="100">
+          <Box role="alert" style={{ color: color.Critical.Main }} alignItems="Center" gap="100">
             <Icon src={Icons.Warning} filled size="50" />
             <Text size="T200" style={{ color: color.Critical.Main }}>
               <b>Please enter a valid User ID.</b>

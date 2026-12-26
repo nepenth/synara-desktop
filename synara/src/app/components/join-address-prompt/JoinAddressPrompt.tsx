@@ -104,17 +104,21 @@ export function JoinAddressPrompt({ onOpen, onCancel }: JoinAddressProps) {
                 </Text>
               </Box>
               <Box direction="Column" gap="100">
-                <Text size="L400">Address</Text>
+                <Text as="label" htmlFor="join-address-input" size="L400">
+                  Address
+                </Text>
                 <Input
+                  id="join-address-input"
                   size="500"
                   autoFocus
                   name="addressInput"
                   variant="Background"
+                  outlined
                   placeholder="#community:server"
                   required
                 />
                 {invalid && (
-                  <Text size="T200" style={{ color: color.Critical.Main }}>
+                  <Text role="alert" size="T200" style={{ color: color.Critical.Main }}>
                     <b>Invalid Address</b>
                   </Text>
                 )}

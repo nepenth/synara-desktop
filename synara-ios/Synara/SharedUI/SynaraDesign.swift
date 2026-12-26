@@ -1585,17 +1585,18 @@ struct SynaraFilterChip: View {
     var badgeCount: Int? = nil
     let isSelected: Bool
     let action: () -> Void
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: SynaraSpacing.xSmall) {
-                if isSelected {
+                if isSelected && differentiateWithoutColor {
                     Image(systemName: "checkmark")
                         .font(SynaraTypography.fineMetaBold)
                         .accessibilityHidden(true)
                 }
                 Text(title)
-                    .font(SynaraTypography.chipLabel.weight(.medium))
+                    .font(SynaraTypography.chipLabel.weight(isSelected ? .semibold : .medium))
                     .lineLimit(1)
 
                 if let badgeCount, badgeCount > 0 {
@@ -1610,23 +1611,25 @@ struct SynaraFilterChip: View {
                 }
             }
             .padding(.horizontal, SynaraSpacing.medium)
-            // Grows with Dynamic Type instead of clipping the label; visual pill
-            // stays compact (32pt) inside an accessible >=44pt hit envelope.
+            // Keep compact 32pt height in layout so room-list filter strip stays
+            // dense while expanding vertical touch hit-testing to >=44pt.
             .padding(.vertical, SynaraSpacing.xSmall)
             .frame(minHeight: 32)
             .background(isSelected ? SynaraColor.accentFill : SynaraColor.pushButton)
             .foregroundStyle(isSelected ? Color.white : SynaraColor.primaryText)
             .clipShape(Capsule())
             .overlay {
-                if isSelected == false {
-                    Capsule()
-                        .stroke(SynaraColor.controlOutline, lineWidth: 1)
-                        .allowsHitTesting(false)
-                }
+                Capsule()
+                    .stroke(
+                        isSelected
+                            ? (differentiateWithoutColor ? SynaraColor.primaryText : Color.clear)
+                            : SynaraColor.controlOutline,
+                        lineWidth: isSelected ? 2 : 1
+                    )
+                    .allowsHitTesting(false)
             }
             .synaraDepth(isSelected ? .raised : .content, cornerRadius: 16)
-            .frame(minHeight: SynaraHitTarget.minimum)
-            .contentShape(Rectangle())
+            .contentShape(Rectangle().inset(by: -6))
         }
         .buttonStyle(SynaraTactileButtonStyle())
         .accessibilityLabel(accessibilityLabel)

@@ -179,6 +179,9 @@ function StateEventEdit({ type, stateKey, content, requestClose }: StateEventEdi
           id="state-event-edit-json"
           ref={textAreaRef}
           name="contentTextArea"
+          variant="Secondary"
+          outlined
+          radii="300"
           style={{ fontFamily: 'var(--font-mono)' }}
           onKeyDown={handleKeyDown}
           defaultValue={defaultContentStr}

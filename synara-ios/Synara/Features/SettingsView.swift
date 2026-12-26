@@ -531,7 +531,13 @@ private struct AccountSettingsView: View {
                 Button("Clear status") {
                     clearUserStatus()
                 }
-                .disabled(isSettingStatus || (statusEmojiDraft.isEmpty && statusTextDraft.isEmpty))
+                .disabled(
+                    isSettingStatus
+                        || (statusEmojiDraft.isEmpty
+                            && statusTextDraft.isEmpty
+                            && savedStatusEmoji.isEmpty
+                            && savedStatusText.isEmpty)
+                )
                 .accessibilityIdentifier("SettingsUserStatusClear")
                 if let statusMessage {
                     Text(statusMessage)
@@ -2948,7 +2954,7 @@ private struct SecuritySettingsView: View {
                     valueColor: sessionCrypto.status.verification.settingsValueColor,
                     valueIcon: sessionCrypto.status.verification == .verified
                         ? "checkmark.shield.fill"
-                        : "exclamationmark.triangle.fill"
+                        : (sessionCrypto.status.verification == .unknown ? "shield" : "exclamationmark.triangle.fill")
                 )
                 .accessibilityIdentifier("SecurityDeviceVerificationRow")
                 SettingsInfoRow(
@@ -2957,7 +2963,7 @@ private struct SecuritySettingsView: View {
                     valueColor: sessionCrypto.status.crossSigning.settingsValueColor,
                     valueIcon: sessionCrypto.status.crossSigning == .ready
                         ? "checkmark.shield.fill"
-                        : "exclamationmark.triangle.fill"
+                        : (sessionCrypto.status.crossSigning == .unknown ? "shield" : "exclamationmark.triangle.fill")
                 )
                 .accessibilityIdentifier("SecurityCrossSigningRow")
 

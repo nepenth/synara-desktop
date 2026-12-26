@@ -32,6 +32,10 @@ export const Backdrop = style({
       backdropFilter: 'none',
       background: 'rgba(0, 0, 0, 0.78)',
     },
+    '(prefers-reduced-transparency: reduce)': {
+      backdropFilter: 'none',
+      background: 'rgba(0, 0, 0, 0.82)',
+    },
   },
 });
 
@@ -553,6 +557,7 @@ export const FloatingPillOpen = style({
   appearance: 'none',
   border: 'none',
   background: 'transparent',
+  borderRadius: toRem(999),
   display: 'inline-flex',
   alignItems: 'center',
   gap: toRem(10),
@@ -560,6 +565,12 @@ export const FloatingPillOpen = style({
   cursor: 'pointer',
   textAlign: 'left',
   color: 'var(--synara-content-primary)',
+  selectors: {
+    '&:focus-visible': {
+      outline: `2px solid ${color.Primary.Main}`,
+      outlineOffset: toRem(2),
+    },
+  },
 });
 
 export const FloatingPillGlyph = style({
@@ -587,6 +598,10 @@ export const FloatingPillEnd = style({
   selectors: {
     '&:hover:not(:disabled)': {
       backgroundColor: color.Critical.MainHover,
+    },
+    '&:focus-visible': {
+      outline: `2px solid ${color.Primary.Main}`,
+      outlineOffset: toRem(2),
     },
   },
 });

@@ -65,7 +65,7 @@ struct SynaraRoomGlyphView: View {
 /// An 8 pt presence dot at the bottom-right of a direct message's letter
 /// circle: success green online, warning orange away, tertiary offline. When
 /// Differentiate Without Color is enabled, distinct shapes separate each state
-/// (solid circle online, crescent/half-filled away, hollow ring offline).
+/// (solid circle online, filled diamond away, hollow ring offline).
 struct SynaraPresenceDot: View {
     let presence: RoomListPeerPresence
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
@@ -78,26 +78,17 @@ struct SynaraPresenceDot: View {
                     Circle()
                         .fill(fill)
                 case .away:
-                    Circle()
-                        .stroke(fill, lineWidth: 1.5)
-                        .overlay(
-                            Rectangle()
-                                .fill(fill)
-                                .frame(width: SynaraMetrics.presenceDot * 0.5, height: 1.5)
-                        )
+                    Rectangle()
+                        .fill(fill)
+                        .frame(width: 6, height: 6)
+                        .rotationEffect(.degrees(45))
                 case .offline:
                     Circle()
                         .stroke(fill, lineWidth: 1.5)
                 }
             } else {
-                switch presence {
-                case .offline:
-                    Circle()
-                        .stroke(fill, lineWidth: 1.5)
-                case .online, .away:
-                    Circle()
-                        .fill(fill)
-                }
+                Circle()
+                    .fill(fill)
             }
         }
         .frame(width: SynaraMetrics.presenceDot, height: SynaraMetrics.presenceDot)

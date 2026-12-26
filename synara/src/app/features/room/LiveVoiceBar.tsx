@@ -126,7 +126,9 @@ export function LiveVoiceHeaderButton({ roomId }: { roomId: string }) {
         if (next) updateLiveVoiceStatusSnapshot(next);
       }
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not toggle Live Voice.');
+      showToast(err instanceof Error ? err.message : 'Could not toggle Live Voice.', {
+        tone: 'critical',
+      });
     } finally {
       setBusy(false);
     }
@@ -309,7 +311,9 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
       const next = await startLiveVoice({ roomId, mode: 'delegation' });
       if (next) updateLiveVoiceStatusSnapshot(next);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not start Live Voice.');
+      showToast(err instanceof Error ? err.message : 'Could not start Live Voice.', {
+        tone: 'critical',
+      });
     } finally {
       setBusy(false);
     }
@@ -324,7 +328,7 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
       if (next) updateLiveVoiceStatusSnapshot(next);
       setCaption('');
     } catch {
-      showToast('Failed to stop Live Voice session.');
+      showToast('Failed to stop Live Voice session.', { tone: 'critical' });
     } finally {
       setBusy(false);
     }
@@ -361,7 +365,7 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
           roomInstructions: status.roomInstructions,
         }).catch(() => {});
       } catch {
-        showToast('Could not update Live Voice option.');
+        showToast('Could not update Live Voice option.', { tone: 'critical' });
       }
     },
     [status, pttModeLocked]
@@ -372,7 +376,7 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
       const next = await setLiveVoiceMuted(!muted);
       if (next) updateLiveVoiceStatusSnapshot(next);
     } catch {
-      showToast('Could not toggle microphone mute.');
+      showToast('Could not toggle microphone mute.', { tone: 'critical' });
     }
   }, [muted]);
 

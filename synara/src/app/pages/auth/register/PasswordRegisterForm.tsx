@@ -416,9 +416,11 @@ export function PasswordRegisterForm({
                   variant="Background"
                   size="500"
                   style={{ color: match ? undefined : color.Critical.Main }}
+                  aria-invalid={!match || undefined}
                   outlined
                   required
                 />
+                {!match && <FieldError message="Passwords do not match." />}
               </Box>
             </>
           )}
@@ -462,8 +464,15 @@ export function PasswordRegisterForm({
 
         {hasStageInFlows(uiaFlows, AuthStageType.Terms) && termUrl && (
           <Box alignItems="Center" gap="200">
-            <Checkbox name="termsInput" size="300" variant="Primary" required />
-            <Text size="T300">
+            <Checkbox
+              id="register-terms-checkbox"
+              name="termsInput"
+              size="300"
+              variant="Primary"
+              aria-label="I accept server Terms and Conditions"
+              required
+            />
+            <Text as="label" htmlFor="register-terms-checkbox" size="T300">
               I accept server{' '}
               <a
                 href={termUrl}

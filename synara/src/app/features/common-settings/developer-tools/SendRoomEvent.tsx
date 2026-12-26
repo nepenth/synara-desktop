@@ -217,6 +217,9 @@ export function SendRoomEvent({ type, stateKey, requestClose }: SendRoomEventPro
               id="send-room-event-json"
               ref={textAreaRef}
               name="contentTextArea"
+              variant="Secondary"
+              outlined
+              radii="300"
               style={{ fontFamily: 'var(--font-mono)' }}
               onKeyDown={handleKeyDown}
               resize="None"

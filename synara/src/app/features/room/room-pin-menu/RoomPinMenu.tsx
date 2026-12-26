@@ -340,7 +340,7 @@ function NativePinnedMessage({
       {reactions.length > 0 && (
         <Box gap="100" wrap="Wrap">
           {reactions.map((reaction) => (
-            <Chip key={reaction.key} variant="Secondary" radii="Pill">
+            <Chip as="span" key={reaction.key} variant="Secondary" radii="Pill">
               <Text size="T200">
                 {reaction.key} {reaction.count}
               </Text>

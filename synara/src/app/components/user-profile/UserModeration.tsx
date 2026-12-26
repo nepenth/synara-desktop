@@ -1,24 +1,6 @@
-import {
-  Box,
-  Button,
-  color,
-  config,
-  Header,
-  Icon,
-  IconButton,
-  Icons,
-  Spinner,
-  Text,
-  Input,
-  Overlay,
-  OverlayBackdrop,
-  OverlayCenter,
-} from 'folds';
-import { Dialog } from '../modal-dialog';
+import { Box, Button, color, config, Icon, Icons, Spinner, Text, Input } from 'folds';
 import React, { useCallback, useRef, useState } from 'react';
-import FocusTrap from '../FocusTrap';
 import { useRoom } from '../../hooks/useRoom';
-import { stopPropagation } from '../../utils/keyboard';
 import { CutoutCard } from '../cutout-card';
 import { SettingTile } from '../setting-tile';
 import { AsyncStatus, useAsyncCallback } from '../../hooks/useAsyncCallback';
@@ -33,6 +15,7 @@ import {
   unbanUserWithNativeOwner,
 } from '../nativeRoomModerationOwner';
 import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desktop';
+import { ConfirmDialog } from '../confirm-dialog';
 import { composerErrorMessage } from '../../features/room/composerSendError';
 
 type UserKickAlertProps = {
@@ -232,24 +215,52 @@ export function UserInviteAlert({ userId, reason, canKick, invitedBy, ts }: User
               </b>
             </Text>
           )}
-          {canKick && (
-            <Button
-              size="300"
-              variant="Success"
-              fill="Soft"
-              outlined
-              radii="300"
-              onClick={kick}
-              before={kicking && <Spinner size="100" variant="Success" fill="Soft" />}
-              disabled={kicking}
-              data-testid="member-option-cancel-invite"
-            >
-              <Text size="B300">Cancel Invite</Text>
-            </Button>
-          )}
+          {canKick && <UserInviteCancelButton kicking={kicking} onConfirm={kick} />}
         </Box>
       </SettingTile>
     </CutoutCard>
+  );
+}
+
+function UserInviteCancelButton({
+  kicking,
+  onConfirm,
+}: {
+  kicking: boolean;
+  onConfirm: () => void;
+}) {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  return (
+    <>
+      <Button
+        size="300"
+        variant="Critical"
+        fill="Soft"
+        outlined
+        radii="300"
+        onClick={() => setConfirmOpen(true)}
+        before={kicking && <Spinner size="100" variant="Critical" fill="Soft" />}
+        disabled={kicking}
+        data-testid="member-option-cancel-invite"
+      >
+        <Text size="B300">Cancel Invite</Text>
+      </Button>
+      {confirmOpen && (
+        <ConfirmDialog
+          title="Cancel invite?"
+          description="This will withdraw their pending invitation to this room."
+          confirmLabel="Cancel invite"
+          busyLabel="Cancelling…"
+          tone="critical"
+          busy={kicking}
+          onConfirm={() => {
+            setConfirmOpen(false);
+            onConfirm();
+          }}
+          onCancel={() => setConfirmOpen(false)}
+        />
+      )}
+    </>
   );
 }
 
@@ -279,39 +290,14 @@ function ModerationConfirmDialog({ action, onCancel, onConfirm }: ModerationConf
   }
 
   return (
-    <Overlay open backdrop={<OverlayBackdrop />}>
-      <OverlayCenter>
-        <FocusTrap
-          focusTrapOptions={{
-            initialFocus: false,
-            onDeactivate: onCancel,
-            clickOutsideDeactivates: true,
-            escapeDeactivates: stopPropagation,
-          }}
-        >
-          <Dialog variant="Surface">
-            <Header
-              style={{ padding: `0 ${config.space.S200} 0 ${config.space.S400}` }}
-              variant="Surface"
-              size="500"
-            >
-              <Box grow="Yes">
-                <Text size="H4">{title}</Text>
-              </Box>
-              <IconButton size="300" onClick={onCancel} radii="300" aria-label="Close">
-                <Icon src={Icons.Cross} />
-              </IconButton>
-            </Header>
-            <Box style={{ padding: config.space.S400, paddingTop: 0 }} direction="Column" gap="400">
-              <Text priority="400">{body}</Text>
-              <Button type="submit" variant="Critical" onClick={onConfirm}>
-                <Text size="B400">{confirm}</Text>
-              </Button>
-            </Box>
-          </Dialog>
-        </FocusTrap>
-      </OverlayCenter>
-    </Overlay>
+    <ConfirmDialog
+      title={title}
+      description={body}
+      confirmLabel={confirm}
+      tone="critical"
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    />
   );
 }
 
@@ -410,12 +396,17 @@ export function UserModeration({
       )}
       <Box direction="Column" gap="200">
         <Box grow="Yes" direction="Column" gap="100">
-          <Text size="L400">Moderation</Text>
+          <Text as="label" htmlFor="user-moderation-reason" size="L400">
+            Moderation
+          </Text>
           <Input
+            id="user-moderation-reason"
             ref={reasonInputRef}
+            aria-label="Moderation reason"
             placeholder="Reason"
             size="300"
-            variant="Background"
+            variant="Secondary"
+            outlined
             radii="300"
             disabled={disabled}
           />

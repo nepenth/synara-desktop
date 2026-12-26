@@ -163,9 +163,19 @@ export const ReactionViewer = as<'div', ReactionViewerProps>(
                   return (
                     <MenuItem
                       as="div"
+                      role="button"
+                      tabIndex={0}
                       key={`${senderId}:${reactionEventId ?? 'local'}`}
                       style={{ padding: `0 ${config.space.S200}` }}
                       radii="400"
+                      onKeyDown={(event: React.KeyboardEvent<HTMLElement>) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          if (!resolvedRoomId) return;
+                          const rect = event.currentTarget.getBoundingClientRect();
+                          openProfile(resolvedRoomId, undefined, senderId, rect, 'Bottom');
+                        }
+                      }}
                       onClick={(event: React.MouseEvent<HTMLElement>) => {
                         if (!resolvedRoomId) return;
                         openProfile(

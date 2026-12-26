@@ -2,7 +2,6 @@ import {
   Box,
   Button,
   config,
-  Dialog,
   Icon,
   IconButton,
   Icons,
@@ -13,6 +12,7 @@ import {
   Spinner,
   Text,
 } from 'folds';
+import { Dialog } from '../../components/modal-dialog';
 /** The installed native session, as `initClient` returns it. */
 type ClientMatrix = Awaited<ReturnType<typeof initClient>>;
 import FocusTrap from '../../components/FocusTrap';
@@ -545,7 +545,10 @@ export function ClientRoot({ children }: ClientRootProps) {
         <SplashScreen>
           <Box direction="Column" grow="Yes" alignItems="Center" justifyContent="Center" gap="400">
             <Dialog>
-              <Box direction="Column" gap="400" style={{ padding: config.space.S400 }}>
+              <Box direction="Column" gap="400" style={{ padding: config.space.S500 }}>
+                <Text as="h2" size="H4">
+                  {continuityError ? 'Account Safety Check Failed' : 'Could Not Start Session'}
+                </Text>
                 {loadState.status === AsyncStatus.Error && (
                   <Text>
                     {composerErrorMessage(
@@ -582,7 +585,13 @@ export function ClientRoot({ children }: ClientRootProps) {
                         </Text>
                       </Button>
                     )}
-                    <Button variant="Critical" onClick={requestLogout} disabled={loggingOut}>
+                    <Button
+                      variant="Critical"
+                      fill="Soft"
+                      outlined
+                      onClick={requestLogout}
+                      disabled={loggingOut}
+                    >
                       <Text as="span" size="B400">
                         Log Out and Delete Local Encryption Data
                       </Text>
@@ -592,7 +601,7 @@ export function ClientRoot({ children }: ClientRootProps) {
                   <>
                     {syncRecoveryError && <Text role="alert">{syncRecoveryError}</Text>}
                     <Button
-                      variant="Critical"
+                      variant="Primary"
                       disabled={syncRetryPending}
                       onClick={
                         loadedSession ? () => void handleSyncRecoveryRetry() : retryLoadMatrix
@@ -613,8 +622,10 @@ export function ClientRoot({ children }: ClientRootProps) {
         <SplashScreen>
           <Box direction="Column" grow="Yes" alignItems="Center" justifyContent="Center" gap="400">
             <Dialog>
-              <Box direction="Column" gap="400" style={{ padding: config.space.S400 }}>
-                <Text>Sync is taking longer than expected.</Text>
+              <Box direction="Column" gap="400" style={{ padding: config.space.S500 }}>
+                <Text as="h2" size="H4">
+                  Sync is taking longer than expected
+                </Text>
                 {logoutError && <Text role="alert">{logoutError}</Text>}
                 {syncRecoveryError && <Text role="alert">{syncRecoveryError}</Text>}
                 <Text size="T300" priority="400">
@@ -633,13 +644,24 @@ export function ClientRoot({ children }: ClientRootProps) {
                   </Text>
                 </Button>
                 {loadedSession && (
-                  <Button variant="Secondary" onClick={() => void reloadApplication()}>
+                  <Button
+                    variant="Secondary"
+                    fill="Soft"
+                    outlined
+                    onClick={() => void reloadApplication()}
+                  >
                     <Text as="span" size="B400">
                       Reload Application
                     </Text>
                   </Button>
                 )}
-                <Button variant="Critical" onClick={requestLogout} disabled={loggingOut}>
+                <Button
+                  variant="Critical"
+                  fill="Soft"
+                  outlined
+                  onClick={requestLogout}
+                  disabled={loggingOut}
+                >
                   <Text as="span" size="B400">
                     Log Out
                   </Text>

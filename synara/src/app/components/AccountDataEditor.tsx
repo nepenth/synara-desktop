@@ -182,6 +182,9 @@ function AccountDataEdit({
           id="account-data-json-content"
           ref={textAreaRef}
           name="contentTextArea"
+          variant="Secondary"
+          outlined
+          radii="300"
           style={{
             fontFamily: 'var(--font-mono)',
           }}

@@ -24,6 +24,8 @@ import {
   rankRoomNoteItem,
 } from '../../../utils/roomNotes';
 import { roomNotesContentAtom } from '../../../state/roomNotesList';
+import { ConfirmDialog } from '../../../components/confirm-dialog';
+import { InlineMessage } from '../../../components/inline-message';
 import {
   completeRoomTodoWithNativeOwner,
   deleteRoomNoteWithNativeOwner,
@@ -105,9 +107,11 @@ function RoomNoteItem({
       .finally(() => setBusy(false));
   };
 
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
   const handleDelete = () => {
     runAction(`Couldn't delete this ${itemLabel}. Try again.`, () =>
-      deleteRoomNoteWithNativeOwner(roomId, item.id)
+      deleteRoomNoteWithNativeOwner(roomId, item.id).finally(() => setConfirmDelete(false))
     );
   };
   const handleToggleTodo = () => {
@@ -146,6 +150,7 @@ function RoomNoteItem({
           />
         )}
         <Chip
+          as="span"
           size="400"
           radii="Pill"
           variant={item.kind === 'todo' && item.completedAt ? 'Success' : 'Surface'}
@@ -214,7 +219,8 @@ function RoomNoteItem({
               size="300"
               radii="300"
               variant="Secondary"
-              fill="None"
+              fill="Soft"
+              outlined
               onClick={handleOpenMessage}
             >
               <Text size="B300">Open</Text>
@@ -225,19 +231,28 @@ function RoomNoteItem({
             size="300"
             radii="300"
             variant="Critical"
-            fill="None"
+            fill="Soft"
+            outlined
             disabled={busy}
-            onClick={handleDelete}
+            onClick={() => setConfirmDelete(true)}
           >
             <Text size="B300">Delete</Text>
           </Button>
         </Box>
       </Box>
-      {actionError && (
-        <Text size="T200" role="alert" style={{ color: color.Critical.Main }}>
-          {actionError}
-        </Text>
+      {confirmDelete && (
+        <ConfirmDialog
+          title={`Delete this ${itemLabel}?`}
+          description="This permanently deletes the item from your private room notes."
+          confirmLabel="Delete"
+          busyLabel="Deleting…"
+          tone="critical"
+          busy={busy}
+          onConfirm={handleDelete}
+          onCancel={() => setConfirmDelete(false)}
+        />
       )}
+      {actionError && <InlineMessage tone="critical">{actionError}</InlineMessage>}
     </Box>
   );
 }

@@ -205,6 +205,7 @@ export function RoomPacks({ onViewPack }: RoomPacksProps) {
     applyChanges().then(() => {
       if (alive()) {
         setRemovedPacks([]);
+        setConfirmDeleteOpen(false);
       }
     });
   };
@@ -386,10 +387,7 @@ export function RoomPacks({ onViewPack }: RoomPacksProps) {
               ? 'Failed to remove packs! Please try again.'
               : undefined
           }
-          onConfirm={() => {
-            handleApplyChanges();
-            setConfirmDeleteOpen(false);
-          }}
+          onConfirm={handleApplyChanges}
           onCancel={() => setConfirmDeleteOpen(false)}
         />
       )}

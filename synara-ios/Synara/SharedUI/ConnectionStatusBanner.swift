@@ -14,6 +14,7 @@ struct ConnectionStatusBanner: View {
     @ObservedObject var store: ConnectionStatusStore
     var onRetry: (() -> Void)?
     var onSignOut: (() -> Void)?
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         if store.presentsBanner, Self.isActionable(store.status, slidingSyncUnsupported: store.slidingSyncUnsupported) {
@@ -115,6 +116,9 @@ struct ConnectionStatusBanner: View {
     }
 
     private func background(_ variant: ConnectionStatusCopy.Variant) -> Color {
+        if reduceTransparency {
+            return SynaraColor.elevatedSurface
+        }
         switch variant {
         case .success:
             return SynaraColor.success.opacity(0.12)

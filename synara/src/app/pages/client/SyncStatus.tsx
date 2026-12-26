@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Box, config, Line, Text } from 'folds';
+import { Box, config, Icon, Icons, Line, Text } from 'folds';
 import type { NativeSession } from '../../native/nativeSession';
 import { useSyncState } from '../../hooks/useSyncState';
 import { ContainerColor } from '../../styles/ContainerColor.css';
@@ -74,11 +74,15 @@ export function SyncStatus({ session }: SyncStatusProps) {
     banners.push(
       <Box
         key="capability"
+        role="status"
+        aria-live="polite"
         className={ContainerColor({ variant: 'Warning' })}
-        style={{ padding: `${config.space.S100} 0` }}
+        style={{ padding: `${config.space.S100} ${config.space.S300}` }}
         alignItems="Center"
         justifyContent="Center"
+        gap="200"
       >
+        <Icon size="100" src={Icons.Warning} aria-hidden />
         <Text size="L400">{getSlidingSyncCapabilityBannerCopy()}</Text>
       </Box>
     );
@@ -87,11 +91,15 @@ export function SyncStatus({ session }: SyncStatusProps) {
     banners.push(
       <Box
         key="connection"
+        role={bannerVariant === 'Critical' ? 'alert' : 'status'}
+        aria-live={bannerVariant === 'Critical' ? 'assertive' : 'polite'}
         className={ContainerColor({ variant: bannerVariant })}
-        style={{ padding: `${config.space.S100} 0` }}
+        style={{ padding: `${config.space.S100} ${config.space.S300}` }}
         alignItems="Center"
         justifyContent="Center"
+        gap="200"
       >
+        <Icon size="100" src={Icons.Warning} aria-hidden />
         <Text size="L400">{bannerCopy}</Text>
       </Box>
     );

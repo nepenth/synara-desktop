@@ -10,6 +10,7 @@ import React, {
 } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { Button, Icon, Icons, Text } from 'folds';
+import { ConfirmDialog } from '../../components/confirm-dialog';
 import { Editor, Transforms } from 'slate';
 import { createComposerEditor, focusEditorAfterRender } from '../../components/editor';
 import { copyToClipboard } from '../../utils/dom';
@@ -106,6 +107,7 @@ function ComposerFallback({
 }: FallbackProps) {
   const tryAgainRef = useRef<HTMLButtonElement>(null);
   const [copied, setCopied] = useState(false);
+  const [confirmFresh, setConfirmFresh] = useState(false);
   const hasDraft = snapshotHasDraft(snapshot);
   const copy = COPY[surface];
 
@@ -132,7 +134,7 @@ function ComposerFallback({
           size="300"
           radii="300"
           variant="Primary"
-          fill="Soft"
+          fill="Solid"
           onClick={onTryAgain}
         >
           <Text size="B300">Try again</Text>
@@ -143,7 +145,7 @@ function ComposerFallback({
           variant="Secondary"
           fill="Soft"
           outlined
-          onClick={onStartFresh}
+          onClick={() => (hasDraft ? setConfirmFresh(true) : onStartFresh())}
         >
           <Text size="B300">Start fresh</Text>
         </Button>
@@ -152,7 +154,8 @@ function ComposerFallback({
             size="300"
             radii="300"
             variant="Secondary"
-            fill="None"
+            fill="Soft"
+            outlined
             onClick={() => {
               copyToClipboard(snapshot.text);
               setCopied(true);
@@ -162,6 +165,19 @@ function ComposerFallback({
           </Button>
         )}
       </div>
+      {confirmFresh && (
+        <ConfirmDialog
+          title="Discard saved draft?"
+          description="Starting fresh clears your saved draft and opens an empty composer."
+          confirmLabel="Discard draft"
+          tone="critical"
+          onConfirm={() => {
+            setConfirmFresh(false);
+            onStartFresh();
+          }}
+          onCancel={() => setConfirmFresh(false)}
+        />
+      )}
     </section>
   );
 }

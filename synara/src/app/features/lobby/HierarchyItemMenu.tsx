@@ -19,6 +19,7 @@ import { HierarchyItem } from '../../hooks/useSpaceHierarchy';
 import { MSpaceChildContent } from '../../../types/matrix/room';
 import { AsyncStatus, useAsyncCallback } from '../../hooks/useAsyncCallback';
 import { removeSpaceChild, setSpaceChild } from './nativeSpaceChild';
+import { ConfirmDialog } from '../../components/confirm-dialog';
 import { UseStateProvider } from '../../components/UseStateProvider';
 import { LeaveSpacePrompt } from '../../components/leave-space-prompt';
 import { LeaveRoomPrompt } from '../../components/leave-room-prompt';
@@ -83,6 +84,7 @@ function RemoveMenuItem({
   requestClose: () => void;
 }) {
   const { roomId, parentId } = item;
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const [removeState, handleRemove] = useAsyncCallback(
     useCallback(() => removeSpaceChild(parentId, roomId), [parentId, roomId])
@@ -90,28 +92,47 @@ function RemoveMenuItem({
 
   useEffect(() => {
     if (removeState.status === AsyncStatus.Success) {
+      setConfirmOpen(false);
       requestClose();
     }
   }, [requestClose, removeState]);
 
   return (
-    <MenuItem
-      onClick={handleRemove}
-      variant="Critical"
-      fill="None"
-      size="300"
-      radii="300"
-      before={
-        removeState.status === AsyncStatus.Loading && (
-          <Spinner variant="Critical" fill="Soft" size="100" />
-        )
-      }
-      disabled={removeState.status === AsyncStatus.Loading}
-    >
-      <Text as="span" size="T300" truncate>
-        Remove
-      </Text>
-    </MenuItem>
+    <>
+      <MenuItem
+        onClick={() => setConfirmOpen(true)}
+        variant="Critical"
+        fill="None"
+        size="300"
+        radii="300"
+        before={
+          removeState.status === AsyncStatus.Loading ? (
+            <Spinner variant="Critical" fill="Soft" size="100" />
+          ) : (
+            <Icon size="100" src={Icons.Delete} />
+          )
+        }
+        disabled={removeState.status === AsyncStatus.Loading}
+      >
+        <Text as="span" size="T300" truncate>
+          Remove
+        </Text>
+      </MenuItem>
+      {confirmOpen && (
+        <ConfirmDialog
+          title="Remove from space?"
+          description="This removes the item from this space hierarchy. Members in the room are not affected."
+          confirmLabel="Remove"
+          busyLabel="Removing…"
+          tone="critical"
+          busy={removeState.status === AsyncStatus.Loading}
+          onConfirm={() => {
+            handleRemove();
+          }}
+          onCancel={() => setConfirmOpen(false)}
+        />
+      )}
+    </>
   );
 }
 

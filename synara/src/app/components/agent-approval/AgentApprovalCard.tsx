@@ -78,11 +78,11 @@ export function AgentApprovalCard({
   const [decisionStatus, setDecisionStatus] = useState<'applied' | 'already_decided'>();
   const [error, setError] = useState<string>();
   const [confirmApproveAlways, setConfirmApproveAlways] = useState(false);
-  const confirmRef = useRef<HTMLButtonElement>(null);
+  const cancelConfirmRef = useRef<HTMLButtonElement>(null);
   const approveAlwaysRef = useRef<HTMLButtonElement>(null);
   const wasConfirming = useRef(false);
   useEffect(() => {
-    if (confirmApproveAlways) confirmRef.current?.focus();
+    if (confirmApproveAlways) cancelConfirmRef.current?.focus();
     else if (wasConfirming.current) approveAlwaysRef.current?.focus();
     wasConfirming.current = confirmApproveAlways;
   }, [confirmApproveAlways]);
@@ -187,13 +187,17 @@ export function AgentApprovalCard({
       <Box direction="Column" gap="200">
         {confirmApproveAlways && (
           <Box direction="Column" gap="200" className={css.ConfirmAlways}>
-            <Text size="T300" priority="400">
-              This trusts the command pattern permanently. The agent runs matching commands without
-              asking again.
-            </Text>
+            <Box gap="200" alignItems="Start">
+              <Icon size="100" src={Icons.Warning} aria-hidden />
+              <Text size="T300" priority="400">
+                This trusts the command pattern permanently. The agent runs matching commands
+                without asking again.
+              </Text>
+            </Box>
             <Box gap="200" wrap="Wrap" justifyContent="End">
               <SynaraButton
-                tone="ghost"
+                ref={cancelConfirmRef}
+                tone="secondary"
                 size="md"
                 disabled={Boolean(busyKey || sentKey)}
                 onClick={() => setConfirmApproveAlways(false)}
@@ -201,13 +205,12 @@ export function AgentApprovalCard({
                 Cancel
               </SynaraButton>
               <SynaraButton
-                ref={confirmRef}
-                tone="primary"
+                tone="critical"
                 size="md"
                 disabled={disabled}
                 before={
                   busyKey === AGENT_APPROVAL_REACTION_APPROVE_ALWAYS ? (
-                    <Spinner size="100" variant="Primary" fill="Solid" />
+                    <Spinner size="100" variant="Critical" fill="Soft" />
                   ) : undefined
                 }
                 onClick={() =>

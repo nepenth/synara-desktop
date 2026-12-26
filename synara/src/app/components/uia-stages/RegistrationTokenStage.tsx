@@ -1,5 +1,6 @@
 import React, { useEffect, useCallback, FormEventHandler } from 'react';
-import { Dialog, Text, Box, Button, config, Input } from 'folds';
+import { Text, Box, Button, config, Input } from 'folds';
+import { Dialog } from '../modal-dialog';
 import { AuthStageType } from '../../utils/matrix-uia';
 import { StageComponentProps } from './types';
 
@@ -35,12 +36,20 @@ function RegistrationTokenErrorDialog({
         gap="400"
       >
         <Box direction="Column" gap="100">
-          <Text size="H4">{title}</Text>
+          <Text as="h2" size="H4">
+            {title}
+          </Text>
           <Text>{message}</Text>
-          <Text as="label" size="L400" style={{ paddingTop: config.space.S400 }}>
+          <Text
+            as="label"
+            htmlFor="uia-retry-token-input"
+            size="L400"
+            style={{ paddingTop: config.space.S400 }}
+          >
             Registration Token
           </Text>
           <Input
+            id="uia-retry-token-input"
             name="retryTokenInput"
             variant="Background"
             size="500"
@@ -49,12 +58,12 @@ function RegistrationTokenErrorDialog({
             required
           />
         </Box>
-        <Button variant="Critical" type="submit">
+        <Button variant="Primary" type="submit">
           <Text as="span" size="B400">
             Retry
           </Text>
         </Button>
-        <Button variant="Critical" fill="None" outlined type="button" onClick={onCancel}>
+        <Button variant="Secondary" fill="Soft" outlined type="button" onClick={onCancel}>
           <Text as="span" size="B400">
             Cancel
           </Text>

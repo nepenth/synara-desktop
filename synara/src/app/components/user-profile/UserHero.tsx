@@ -60,6 +60,7 @@ export function UserHero({ userId, avatarUrl, presence, userStatus, inCall }: Us
         >
           <Avatar
             as={resolvedAvatarUrl ? 'button' : 'div'}
+            aria-label={resolvedAvatarUrl ? `View ${userId} avatar` : undefined}
             onClick={resolvedAvatarUrl ? () => setViewAvatar(resolvedAvatarUrl) : undefined}
             className={css.UserHeroAvatar}
             style={avatarLadderStyle('hero')}

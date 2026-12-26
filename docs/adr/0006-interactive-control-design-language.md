@@ -152,9 +152,9 @@ Every surface adopting this design system MUST pass all four OS accessibility mo
 
 ## Rollout Plan
 
-1. **Draft & Pilot (Current):** Apply the unified 4px/8px scale, surface ladder, control primitives, and layout polish across App Settings and Room/Space Settings on Desktop (plus aligned iOS native Settings), verified by automated guardrails and Light/Dark visual review.
-2. **Acceptance:** After visual sign-off and iteration on Settings, promote this ADR from `Proposed` to `Accepted` and move it into the accepted sequence in [docs/adr/README.md](README.md).
-3. **App-Wide Alignment:** Audit and migrate remaining surfaces (timelines, composers, modals, room/space headers, member/approval inspectors, explore/search, and onboarding) to this exact specification.
+1. **Draft & Pilot (Complete):** Applied the unified 4px/8px scale, surface ladder, control primitives, and layout polish across App Settings and Room/Space Settings on Desktop (plus aligned iOS native Settings), verified by automated guardrails and Light/Dark visual review.
+2. **Acceptance (Complete):** Promoted from `Proposed` to `Accepted` in [docs/adr/README.md](README.md).
+3. **App-Wide Alignment (In Progress):** Migrating remaining surfaces (safety/accessibility sweep, auth, shell/navigation, timelines, composers, side panels, viewers, Live Voice, inbox/explore/lobby, approvals, modals, and app-wide CI guardrails) per [docs/ux-audit/adr-0006-app-wide-beta-plan.md](../ux-audit/adr-0006-app-wide-beta-plan.md).
 
 ## Related documents
 

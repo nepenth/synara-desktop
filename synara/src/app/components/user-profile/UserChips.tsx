@@ -42,6 +42,7 @@ import { useTimeoutToggle } from '../../hooks/useTimeoutToggle';
 import { CutoutCard } from '../cutout-card';
 import { SettingTile } from '../setting-tile';
 import { normalizeRoomJoinRulePresentation } from '../../features/matrix-dto/roomJoinRule';
+import { ConfirmDialog } from '../confirm-dialog';
 import {
   nativeIgnoredUsersIgnore,
   nativeIgnoredUsersSnapshot,
@@ -484,6 +485,7 @@ export function OptionsChip({ userId }: { userId: string }) {
       nativeIgnoredUsersSnapshot().then(setNativeIgnoredIds, () => {});
     }, [userId, ignored])
   );
+  const [confirmIgnoreOpen, setConfirmIgnoreOpen] = useState(false);
   const ignoring = ignoreState.status === AsyncStatus.Loading;
   const ignoreError =
     ignoreState.status === AsyncStatus.Error
@@ -491,72 +493,100 @@ export function OptionsChip({ userId }: { userId: string }) {
       : undefined;
 
   return (
-    <PopOut
-      anchor={cords}
-      position="Bottom"
-      align="Start"
-      offset={4}
-      content={
-        <FocusTrap
-          focusTrapOptions={{
-            initialFocus: false,
-            onDeactivate: close,
-            clickOutsideDeactivates: true,
-            escapeDeactivates: stopPropagation,
-            isKeyForward: (evt: KeyboardEvent) => isKeyHotkey('arrowdown', evt),
-            isKeyBackward: (evt: KeyboardEvent) => isKeyHotkey('arrowup', evt),
-          }}
-        >
-          <Menu>
-            <div style={{ padding: config.space.S100 }}>
-              <MenuItem
-                variant="Critical"
-                fill="None"
-                size="300"
-                radii="300"
-                onClick={() => {
-                  // Close only on success; a failure stays in the menu below.
-                  toggleIgnore().then(close, () => {});
-                }}
-                before={
-                  ignoring ? (
-                    <Spinner variant="Critical" size="50" />
-                  ) : (
-                    <Icon size="50" src={Icons.Prohibited} />
-                  )
-                }
-                disabled={ignoring || !ignoreKnown}
-              >
-                <Text size="B300">{ignored ? 'Unignore' : 'Ignore'}</Text>
-              </MenuItem>
-              {(ignoreError || ignoredLoadFailed) && (
-                <Text
-                  as="p"
-                  size="T200"
-                  role="alert"
-                  style={{ padding: config.space.S200, color: color.Critical.Main }}
+    <>
+      <PopOut
+        anchor={cords}
+        position="Bottom"
+        align="Start"
+        offset={4}
+        content={
+          <FocusTrap
+            focusTrapOptions={{
+              initialFocus: false,
+              onDeactivate: close,
+              clickOutsideDeactivates: true,
+              escapeDeactivates: stopPropagation,
+              isKeyForward: (evt: KeyboardEvent) => isKeyHotkey('arrowdown', evt),
+              isKeyBackward: (evt: KeyboardEvent) => isKeyHotkey('arrowup', evt),
+            }}
+          >
+            <Menu>
+              <div style={{ padding: config.space.S100 }}>
+                <MenuItem
+                  variant="Critical"
+                  fill="None"
+                  size="300"
+                  radii="300"
+                  onClick={() => {
+                    if (!ignored) {
+                      setConfirmIgnoreOpen(true);
+                      return;
+                    }
+                    // Close only on success; a failure stays in the menu below.
+                    toggleIgnore().then(close, () => {});
+                  }}
+                  before={
+                    ignoring ? (
+                      <Spinner variant="Critical" size="50" />
+                    ) : (
+                      <Icon size="50" src={Icons.Prohibited} />
+                    )
+                  }
+                  disabled={ignoring || !ignoreKnown}
                 >
-                  {ignoreError ?? "Couldn't check whether this user is ignored. Reopen to retry."}
-                </Text>
-              )}
-            </div>
-          </Menu>
-        </FocusTrap>
-      }
-    >
-      <Chip
-        variant="SurfaceVariant"
-        radii="Pill"
-        onClick={open}
-        aria-label="More options"
-        aria-pressed={!!cords}
+                  <Text size="B300">{ignored ? 'Unignore' : 'Ignore'}</Text>
+                </MenuItem>
+                {(ignoreError || ignoredLoadFailed) && (
+                  <Text
+                    as="p"
+                    size="T200"
+                    role="alert"
+                    style={{ padding: config.space.S200, color: color.Critical.Main }}
+                  >
+                    {ignoreError ?? "Couldn't check whether this user is ignored. Reopen to retry."}
+                  </Text>
+                )}
+              </div>
+            </Menu>
+          </FocusTrap>
+        }
       >
-        {ignoring ? (
-          <Spinner variant="Secondary" size="50" />
-        ) : (
-          <Icon size="50" src={Icons.HorizontalDots} />
-        )}
-      </Chip>
-    </PopOut>
+        <Chip
+          variant="SurfaceVariant"
+          radii="Pill"
+          onClick={open}
+          aria-label="More options"
+          aria-haspopup="menu"
+          aria-expanded={!!cords}
+        >
+          {ignoring ? (
+            <Spinner variant="Secondary" size="50" />
+          ) : (
+            <Icon size="50" src={Icons.HorizontalDots} />
+          )}
+        </Chip>
+      </PopOut>
+      {confirmIgnoreOpen && (
+        <ConfirmDialog
+          title={`Ignore ${userId}?`}
+          description="You will no longer see messages or invites from this person. You can unblock them later in Account › Blocked Users."
+          confirmLabel="Ignore"
+          busyLabel="Ignoring…"
+          tone="critical"
+          busy={ignoring}
+          error={ignoreError}
+          onConfirm={() => {
+            toggleIgnore().then(
+              () => {
+                setConfirmIgnoreOpen(false);
+                close();
+              },
+              () => {}
+            );
+          }}
+          onCancel={() => setConfirmIgnoreOpen(false)}
+        />
+      )}
+    </>
   );
 }

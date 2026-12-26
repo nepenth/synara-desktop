@@ -519,6 +519,7 @@ export function Lobby() {
                       justifyContent="Center"
                     >
                       <Chip
+                        as="span"
                         variant="Secondary"
                         outlined
                         radii="Pill"

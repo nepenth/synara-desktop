@@ -43,6 +43,10 @@ export const UserHeroAvatar = style({
     'button&': {
       cursor: 'pointer',
     },
+    'button&:focus-visible': {
+      outline: `2px solid ${color.Primary.Main}`,
+      outlineOffset: toRem(2),
+    },
   },
 });
 export const UserHeroAvatarImg = style({

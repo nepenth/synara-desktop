@@ -33,6 +33,9 @@ export function PresenceBadge({ presence, status, size, userStatus, inCall }: Pr
   const statusLabel = userStatus
     ? [userStatus.emoji, userStatus.text].filter((part) => part.length > 0).join(' ')
     : undefined;
+  const accessibleSummary = [label[presence], status, statusLabel, inCall ? 'In a call' : undefined]
+    .filter((part): part is string => Boolean(part && part.length > 0))
+    .join(', ');
 
   return (
     <TooltipProvider
@@ -56,11 +59,18 @@ export function PresenceBadge({ presence, status, size, userStatus, inCall }: Pr
     >
       {(triggerRef) => (
         <Badge
-          aria-labelledby={badgeLabelId}
+          aria-label={accessibleSummary}
           ref={triggerRef}
           size={size}
           variant={PresenceToColor[presence]}
-          fill={presence === Presence.Offline ? 'Soft' : 'Solid'}
+          fill={
+            presence === Presence.Online
+              ? 'Solid'
+              : presence === Presence.Unavailable
+                ? 'Soft'
+                : 'None'
+          }
+          outlined={presence !== Presence.Online}
           radii="Pill"
         />
       )}

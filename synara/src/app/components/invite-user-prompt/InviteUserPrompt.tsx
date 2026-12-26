@@ -275,9 +275,12 @@ export function InviteUserPrompt({ room, requestClose }: InviteUserProps) {
                 gap="400"
               >
                 <Box direction="Column" gap="100">
-                  <Text size="L400">User ID</Text>
+                  <Text as="label" htmlFor="invite-user-id-input" size="L400">
+                    User ID
+                  </Text>
                   <div>
                     <Input
+                      id="invite-user-id-input"
                       size="500"
                       ref={inputRef}
                       onChange={handleSearchChange}
@@ -285,6 +288,7 @@ export function InviteUserPrompt({ room, requestClose }: InviteUserProps) {
                       placeholder="@username:server"
                       name="userIdInput"
                       variant="Background"
+                      outlined
                       disabled={inviting}
                       autoComplete="off"
                       required
@@ -350,11 +354,15 @@ export function InviteUserPrompt({ room, requestClose }: InviteUserProps) {
                   </div>
                 </Box>
                 <Box direction="Column" gap="100">
-                  <Text size="L400">Reason (Optional)</Text>
+                  <Text as="label" htmlFor="invite-user-reason-input" size="L400">
+                    Reason (Optional)
+                  </Text>
                   <TextArea
+                    id="invite-user-reason-input"
                     size="500"
                     name="reasonInput"
                     variant="Background"
+                    outlined
                     rows={4}
                     resize="None"
                   />

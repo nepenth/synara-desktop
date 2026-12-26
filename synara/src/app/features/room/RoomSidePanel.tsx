@@ -134,10 +134,33 @@ export function RoomSidePanel({ room, activePanel, requestClose, overlay }: Room
             }
       }
     >
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
       <div
         hidden={overlay}
-        aria-hidden
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize side panel"
+        aria-valuenow={Math.round(width)}
+        aria-valuemin={minWidth}
+        aria-valuemax={Math.max(minWidth, Math.round(window.innerWidth - 360))}
+        tabIndex={overlay ? -1 : 0}
         onPointerDown={handleResizePointerDown}
+        onKeyDown={(evt) => {
+          const step = evt.shiftKey ? 40 : 16;
+          if (evt.key === 'ArrowLeft') {
+            evt.preventDefault();
+            setWidths((current) => ({
+              ...current,
+              [activePanel]: clampWidth(current[activePanel] + step, minWidth),
+            }));
+          } else if (evt.key === 'ArrowRight') {
+            evt.preventDefault();
+            setWidths((current) => ({
+              ...current,
+              [activePanel]: clampWidth(current[activePanel] - step, minWidth),
+            }));
+          }
+        }}
         style={{
           position: 'absolute',
           top: 0,

@@ -4899,14 +4899,22 @@ private struct TimelineTypingDots: View {
 private struct JumpToLatestButton: View {
     let isLoading: Bool
     let action: () -> Void
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         Button(action: action) {
             ZStack {
-                Circle()
-                    .fill(.ultraThinMaterial)
-                Circle()
-                    .stroke(SynaraColor.separator.opacity(0.8), lineWidth: 1)
+                if reduceTransparency {
+                    Circle()
+                        .fill(SynaraColor.elevatedSurface)
+                    Circle()
+                        .stroke(SynaraColor.controlOutline, lineWidth: 1)
+                } else {
+                    Circle()
+                        .fill(.ultraThinMaterial)
+                    Circle()
+                        .stroke(SynaraColor.separator.opacity(0.8), lineWidth: 1)
+                }
                 if isLoading {
                     ProgressView()
                         .controlSize(.small)
@@ -4931,6 +4939,7 @@ private struct JumpToLatestButton: View {
 struct JumpToLastReadButton: View {
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         Button(action: action) {
@@ -4944,13 +4953,19 @@ struct JumpToLastReadButton: View {
                 }
                 .padding(.horizontal, SynaraSpacing.medium)
                 .frame(minHeight: SynaraHitTarget.minimum)
-                .background(
-                    Capsule()
-                        .fill(.ultraThinMaterial)
-                )
+                .background {
+                    if reduceTransparency {
+                        Capsule().fill(SynaraColor.elevatedSurface)
+                    } else {
+                        Capsule().fill(.ultraThinMaterial)
+                    }
+                }
                 .overlay(
                     Capsule()
-                        .stroke(SynaraColor.separator.opacity(0.8), lineWidth: 1)
+                        .stroke(
+                            reduceTransparency ? SynaraColor.controlOutline : SynaraColor.separator.opacity(0.8),
+                            lineWidth: 1
+                        )
                 )
                 .foregroundStyle(SynaraColor.accentText)
                 .shadow(color: .black.opacity(0.12), radius: 10, x: 0, y: 4)
@@ -4958,10 +4973,13 @@ struct JumpToLastReadButton: View {
                 // At accessibility sizes the titled pill spans most of the
                 // width over the messages; match Jump to latest instead.
                 ZStack {
-                    Circle()
-                        .fill(.ultraThinMaterial)
-                    Circle()
-                        .stroke(SynaraColor.separator.opacity(0.8), lineWidth: 1)
+                    if reduceTransparency {
+                        Circle().fill(SynaraColor.elevatedSurface)
+                        Circle().stroke(SynaraColor.controlOutline, lineWidth: 1)
+                    } else {
+                        Circle().fill(.ultraThinMaterial)
+                        Circle().stroke(SynaraColor.separator.opacity(0.8), lineWidth: 1)
+                    }
                     Image(systemName: "arrow.up.to.line")
                         .font(.system(size: 17, weight: .bold))
                 }
@@ -7952,7 +7970,7 @@ private struct RoomMemberPresenceRow: View {
                 if userStatus?.inCall != nil {
                     Text("In a call")
                         .font(SynaraTypography.supporting)
-                        .foregroundStyle(SynaraColor.accent)
+                        .foregroundStyle(SynaraColor.accentText)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -7995,6 +8013,7 @@ private struct PermissionInfo: View {
             SynaraStatusChip(
                 title: allowed ? String(localized: "Allowed") : String(localized: "Restricted"),
                 tint: allowed ? SynaraColor.success : SynaraColor.warning,
+                textColor: allowed ? SynaraColor.successText : SynaraColor.warningText,
                 systemImage: allowed ? "checkmark.circle" : "lock"
             )
         }
@@ -8044,7 +8063,8 @@ private struct CryptoRecoveryBanner: View {
                     Image(systemName: "xmark")
                         .font(SynaraTypography.chipLabel)
                         .foregroundStyle(SynaraColor.secondaryText)
-                        .frame(width: 24, height: 24)
+                        .frame(minWidth: SynaraHitTarget.minimum, minHeight: SynaraHitTarget.minimum)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Dismiss encryption banner")
@@ -10526,24 +10546,32 @@ private struct AgentApprovalPromptTimelineCard: View {
             } else {
                 if confirmApproveAlways {
                     VStack(alignment: .leading, spacing: SynaraSpacing.small) {
-                        Text("Approve always permanently trusts this command pattern. Confirm only if you intend to allow it without future prompts.")
-                            .font(SynaraTypography.messageMeta)
-                            .foregroundStyle(SynaraColor.criticalText)
-                            .fixedSize(horizontal: false, vertical: true)
+                        HStack(alignment: .firstTextBaseline, spacing: SynaraSpacing.xSmall) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(SynaraTypography.messageMeta)
+                                .foregroundStyle(SynaraColor.criticalText)
+                                .accessibilityHidden(true)
+                            Text("Approve always permanently trusts this command pattern. Confirm only if you intend to allow it without future prompts.")
+                                .font(SynaraTypography.messageMeta)
+                                .foregroundStyle(SynaraColor.criticalText)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                         HStack(spacing: SynaraSpacing.small) {
-                            Button("Confirm approve always") {
-                                confirmApproveAlways = false
-                                onReaction(SynaraAgentApprovalPromptReaction.approveAlways.actionIdentifier)
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .tint(SynaraColor.critical)
-                            .accessibilityIdentifier("AgentApprovalPromptConfirmApproveAlways-\(eventID)")
-
                             Button("Cancel") {
                                 confirmApproveAlways = false
                             }
                             .buttonStyle(.bordered)
                             .tint(SynaraColor.secondaryText)
+                            .frame(minHeight: SynaraHitTarget.minimum)
+
+                            Button("Confirm approve always", role: .destructive) {
+                                confirmApproveAlways = false
+                                onReaction(SynaraAgentApprovalPromptReaction.approveAlways.actionIdentifier)
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(SynaraColor.criticalText)
+                            .frame(minHeight: SynaraHitTarget.minimum)
+                            .accessibilityIdentifier("AgentApprovalPromptConfirmApproveAlways-\(eventID)")
                         }
                     }
                 }

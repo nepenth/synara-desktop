@@ -340,17 +340,21 @@ private struct RoomNoteRow: View {
             if item.kind == .todo {
                 Button(action: onToggle) {
                     Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 22))
+                        .font(.title3)
                         .foregroundStyle(item.isCompleted ? SynaraColor.success : SynaraColor.accent)
+                        .frame(minWidth: SynaraHitTarget.minimum, minHeight: SynaraHitTarget.minimum)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .padding(.vertical, -SynaraSpacing.medium)
+                .padding(.leading, -SynaraSpacing.medium)
                 .accessibilityLabel(item.isCompleted ? "Mark ToDo active" : "Complete ToDo")
                 .accessibilityIdentifier("RoomNotesToggle-\(item.id)")
             } else {
                 Image(systemName: item.kind == .message ? "text.bubble" : "note.text")
-                    .font(.system(size: 19))
+                    .font(.body)
                     .foregroundStyle(SynaraColor.accent)
-                    .frame(width: 22)
+                    .frame(width: 24)
                     .accessibilityHidden(true)
             }
 
@@ -358,7 +362,7 @@ private struct RoomNoteRow: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(item.kind.title)
                         .font(SynaraTypography.supporting.weight(.semibold))
-                        .foregroundStyle(item.isCompleted ? SynaraColor.success : SynaraColor.secondaryText)
+                        .foregroundStyle(item.isCompleted ? SynaraColor.successText : SynaraColor.secondaryText)
                     Spacer()
                     Text(SynaraTimeFormatting.dateTime(item.updatedAt))
                         .font(SynaraTypography.messageMeta)

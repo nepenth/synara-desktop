@@ -19,9 +19,11 @@ import {
   Avatar,
   Box,
   Button,
+  Checkbox,
   Icon,
   IconButton,
   Icons,
+  Input,
   Menu,
   MenuItem,
   Line,
@@ -33,6 +35,7 @@ import {
   Scroll,
   Spinner,
   Text,
+  TextArea,
   Tooltip,
   TooltipProvider,
   config,
@@ -1142,12 +1145,16 @@ const NativeTimelineRowActions = ({
         )}
       </Box>
       {reporting && (
-        <Box direction="Column" gap="100">
-          <textarea
+        <Box direction="Column" gap="200">
+          <TextArea
             value={reportReason}
             onChange={(event) => setReportReason(event.target.value)}
             maxLength={512}
             rows={3}
+            size="300"
+            variant="Secondary"
+            radii="300"
+            outlined
             style={{ width: '100%', resize: 'vertical' }}
             aria-label="Optional report reason"
             placeholder="Reason (optional)"
@@ -1155,65 +1162,96 @@ const NativeTimelineRowActions = ({
             disabled={pendingProductAction !== undefined}
           />
           <Text size="T200">This report is sent to your homeserver administrators.</Text>
-          <Box gap="100">
+          <Box gap="200" justifyContent="End">
+            <Button
+              size="300"
+              variant="Secondary"
+              fill="Soft"
+              outlined
+              radii="300"
+              onClick={() => setReporting(false)}
+              disabled={pendingProductAction !== undefined}
+            >
+              <Text size="B300">Cancel</Text>
+            </Button>
             <Button
               size="300"
               variant="Critical"
+              fill="Soft"
+              outlined
+              radii="300"
               onClick={() => void submitReport()}
               disabled={pendingProductAction !== undefined}
             >
-              {pendingProductAction === 'report' ? 'Reporting…' : 'Send report'}
+              <Text size="B300">
+                {pendingProductAction === 'report' ? 'Reporting…' : 'Send report'}
+              </Text>
             </Button>
           </Box>
         </Box>
       )}
       {forwarding && (
-        <Box direction="Column" gap="100">
+        <Box direction="Column" gap="200">
           {forwardConfirm ? (
-            <Box direction="Column" gap="100">
+            <Box direction="Column" gap="200">
               <Text size="T200">
                 Forward from an encrypted room into {forwardConfirm.name || forwardConfirm.roomId}{' '}
                 (not encrypted)? The forwarded copy will not be protected by room encryption.
               </Text>
-              <Box gap="100">
+              <Box gap="200" justifyContent="End">
                 <Button
                   size="300"
-                  onClick={() => void sendForward(forwardConfirm.roomId, true)}
-                  disabled={pendingProductAction !== undefined}
-                >
-                  {pendingProductAction === 'forward' ? 'Forwarding…' : 'Forward anyway'}
-                </Button>
-                <Button
-                  size="300"
+                  variant="Secondary"
                   fill="Soft"
+                  outlined
+                  radii="300"
+                  autoFocus
                   onClick={() => setForwardConfirm(null)}
                   disabled={pendingProductAction !== undefined}
                 >
-                  Cancel
+                  <Text size="B300">Cancel</Text>
+                </Button>
+                <Button
+                  size="300"
+                  variant="Critical"
+                  fill="Soft"
+                  outlined
+                  radii="300"
+                  onClick={() => void sendForward(forwardConfirm.roomId, true)}
+                  disabled={pendingProductAction !== undefined}
+                >
+                  <Text size="B300">
+                    {pendingProductAction === 'forward' ? 'Forwarding…' : 'Forward anyway'}
+                  </Text>
                 </Button>
               </Box>
             </Box>
           ) : (
             <>
-              <input
+              <Input
                 value={forwardQuery}
                 onChange={(event) => setForwardQuery(event.target.value)}
                 placeholder="Filter rooms by name or id"
+                size="300"
+                variant="Secondary"
+                radii="300"
+                outlined
                 style={{ width: '100%' }}
                 aria-label="Forward target room filter"
                 autoFocus
                 disabled={pendingProductAction !== undefined}
               />
               {forwardCanQuote && (
-                <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <input
-                    type="checkbox"
+                <Box as="label" gap="200" alignItems="Center" style={{ cursor: 'pointer' }}>
+                  <Checkbox
+                    variant="Primary"
+                    size="50"
                     checked={forwardAsQuote}
-                    onChange={(event) => setForwardAsQuote(event.target.checked)}
+                    onClick={() => setForwardAsQuote((current) => !current)}
                     disabled={pendingProductAction !== undefined}
                   />
                   <Text size="T200">Forward as quote</Text>
-                </label>
+                </Box>
               )}
               <Box direction="Column" gap="100" style={{ maxHeight: 180, overflow: 'auto' }}>
                 {forwardTargets.length === 0 ? (

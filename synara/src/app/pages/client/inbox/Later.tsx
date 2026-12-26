@@ -32,6 +32,8 @@ import {
 } from '../../../components/page';
 import { ScreenSize, useScreenSizeContext } from '../../../hooks/useScreenSize';
 import { BackRouteHandler } from '../../../components/BackRouteHandler';
+import { ConfirmDialog } from '../../../components/confirm-dialog';
+import { InlineMessage } from '../../../components/inline-message';
 import { useRoomNavigate } from '../../../hooks/useRoomNavigate';
 import { SequenceCard } from '../../../components/sequence-card';
 import { getMemberDisplayName, getThreadRootEventId } from '../../../utils/room';
@@ -168,6 +170,7 @@ function LaterItemCard({ item }: LaterItemCardProps) {
               {room?.name ?? item.roomId}
             </Text>
             <Chip
+              as="span"
               variant={item.kind === 'reminder' ? 'Primary' : 'Surface'}
               radii="Pill"
               outlined
@@ -185,12 +188,13 @@ function LaterItemCard({ item }: LaterItemCardProps) {
               </Text>
             </Chip>
             {item.completedAt && (
-              <Chip variant="Success" radii="Pill" outlined>
+              <Chip as="span" variant="Success" radii="Pill" outlined>
                 <Text size="L400">{t('modernization.later.done', 'Done')}</Text>
               </Chip>
             )}
             {dueLabel && (
               <Chip
+                as="span"
                 variant={item.dueTs && item.dueTs <= Date.now() ? 'Success' : 'Surface'}
                 radii="Pill"
                 outlined
@@ -308,12 +312,15 @@ export function Later() {
   });
   const virtualItems = virtualizer.getVirtualItems();
 
+  const [confirmClearDone, setConfirmClearDone] = useState(false);
   const [clearDoneState, clearDone] = useAsyncCallback(
     useCallback(() => clearCompletedLaterWithNativeOwner(), [])
   );
   const handleClearDone = () => {
     // The failure is rendered from `clearDoneState`.
-    clearDone().catch(() => {});
+    clearDone()
+      .then(() => setConfirmClearDone(false))
+      .catch(() => setConfirmClearDone(false));
   };
 
   return (
@@ -356,10 +363,12 @@ export function Later() {
             {doneItems.length > 0 && (
               <Button
                 size="300"
-                variant="Secondary"
-                fill="None"
+                variant="Critical"
+                fill="Soft"
+                outlined
+                radii="300"
                 disabled={clearDoneState.status === AsyncStatus.Loading}
-                onClick={handleClearDone}
+                onClick={() => setConfirmClearDone(true)}
               >
                 <Text size="B300">
                   {t('modernization.later.clear_completed', 'Clear completed')}
@@ -369,15 +378,27 @@ export function Later() {
           </Box>
         </Box>
       </PageHeader>
+      {confirmClearDone && (
+        <ConfirmDialog
+          title="Clear completed items?"
+          description={`This permanently removes ${doneItems.length} completed ${doneItems.length === 1 ? 'item' : 'items'} from Later.`}
+          confirmLabel="Clear completed"
+          busyLabel="Clearing…"
+          tone="critical"
+          busy={clearDoneState.status === AsyncStatus.Loading}
+          onConfirm={handleClearDone}
+          onCancel={() => setConfirmClearDone(false)}
+        />
+      )}
       <Scroll ref={scrollRef} hideTrack visibility="Hover">
         <PageContent>
           <PageContentCenter>
             <Box direction="Column" gap="300">
               <span data-spacing-node />
               {clearDoneState.status === AsyncStatus.Error && (
-                <Text size="T200" role="alert" style={{ color: color.Critical.Main }}>
+                <InlineMessage tone="critical">
                   Couldn&apos;t clear completed items. Try again.
-                </Text>
+                </InlineMessage>
               )}
               {items.length > 0 && (
                 <div

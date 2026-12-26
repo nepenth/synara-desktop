@@ -200,25 +200,33 @@ export function CreateRoomForm({
         />
       </Box>
       <Box shrink="No" direction="Column" gap="100">
-        <Text size="L400">Name</Text>
+        <Text as="label" htmlFor="create-room-name-input" size="L400">
+          Name
+        </Text>
         <Input
+          id="create-room-name-input"
           required
           before={<Icon size="100" src={getCreateRoomAccessToIcon(access, type)} />}
           name="nameInput"
           autoFocus
           size="500"
           variant="SurfaceVariant"
+          outlined
           radii="400"
           autoComplete="off"
           disabled={disabled}
         />
       </Box>
       <Box shrink="No" direction="Column" gap="100">
-        <Text size="L400">Topic (Optional)</Text>
+        <Text as="label" htmlFor="create-room-topic-input" size="L400">
+          Topic (Optional)
+        </Text>
         <TextArea
+          id="create-room-topic-input"
           name="topicTextAria"
           size="500"
           variant="SurfaceVariant"
+          outlined
           radii="400"
           disabled={disabled}
         />

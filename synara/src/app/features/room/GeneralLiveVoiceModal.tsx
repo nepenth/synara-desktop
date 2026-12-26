@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, Icons, Text } from 'folds';
+import FocusTrap from '../../components/FocusTrap';
 import { isSynaraDesktop } from '../../utils/desktop';
 import { showToast } from '../../components/toast';
 import {
@@ -149,7 +150,9 @@ export function GeneralLiveVoiceModal() {
       const next = await startLiveVoice({ mode: 'general' });
       if (next) updateLiveVoiceStatusSnapshot(next);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not start Live Voice.');
+      showToast(err instanceof Error ? err.message : 'Could not start Live Voice.', {
+        tone: 'critical',
+      });
     } finally {
       setBusy(false);
     }
@@ -220,7 +223,7 @@ export function GeneralLiveVoiceModal() {
       setCaption('');
       closeGeneralLiveVoice();
     } catch {
-      showToast('Failed to stop Live Voice.');
+      showToast('Failed to stop Live Voice.', { tone: 'critical' });
     } finally {
       setBusy(false);
     }
@@ -254,7 +257,7 @@ export function GeneralLiveVoiceModal() {
           roomInstructions: status.roomInstructions,
         }).catch(() => {});
       } catch {
-        showToast('Could not switch microphone mode.');
+        showToast('Could not switch microphone mode.', { tone: 'critical' });
       }
     },
     [status, pttModeLocked]
@@ -265,7 +268,7 @@ export function GeneralLiveVoiceModal() {
       const next = await setLiveVoiceMuted(!muted);
       if (next) updateLiveVoiceStatusSnapshot(next);
     } catch {
-      showToast('Could not toggle microphone mute.');
+      showToast('Could not toggle microphone mute.', { tone: 'critical' });
     }
   }, [muted]);
 
@@ -349,211 +352,222 @@ export function GeneralLiveVoiceModal() {
   const effectiveLevel = muted ? 0 : Math.min(1, Math.max(0, level));
 
   return createPortal(
-    <div
-      className={css.Backdrop}
-      role="presentation"
-      onClick={(evt) => {
-        if (evt.target === evt.currentTarget) handleDismiss();
+    <FocusTrap
+      focusTrapOptions={{
+        returnFocusOnDeactivate: true,
+        clickOutsideDeactivates: false,
+        escapeDeactivates: false,
       }}
     >
       <div
-        className={css.DialogSurface}
-        data-tone={tone}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Live Voice"
-        data-testid="general-live-voice-modal"
+        className={css.Backdrop}
+        role="presentation"
+        onClick={(evt) => {
+          if (evt.target === evt.currentTarget) handleDismiss();
+        }}
       >
-        <header className={css.Header}>
-          <div className={css.HeaderMeta}>
-            <span className={css.Title}>Live Voice</span>
-            <span className={css.MetaPill}>Direct</span>
-          </div>
-          <button type="button" className={css.HeaderButton} onClick={handleDismiss}>
-            {isGeneralSession ? 'Minimize' : 'Done'}
-          </button>
-        </header>
+        <div
+          className={css.DialogSurface}
+          data-tone={tone}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Live Voice"
+          data-testid="general-live-voice-modal"
+        >
+          <header className={css.Header}>
+            <div className={css.HeaderMeta}>
+              <span className={css.Title}>Live Voice</span>
+              <span className={css.MetaPill}>Direct</span>
+            </div>
+            <button type="button" className={css.HeaderButton} onClick={handleDismiss}>
+              {isGeneralSession ? 'Minimize' : 'Done'}
+            </button>
+          </header>
 
-        <div className={css.StageScroll}>
-          <div className={css.StageContent}>
-            <div className={css.OrbStage} aria-hidden="true">
-              <span
-                className={css.OrbAurora}
-                style={
-                  !animateOrb && effectiveLevel > 0.02
-                    ? { transform: `scale(${(0.96 + effectiveLevel * 0.24).toFixed(2)})` }
-                    : undefined
-                }
-              />
-              <span className={css.OrbRing} />
-              <span className={css.OrbCore}>
-                <span className={css.EqBars}>
-                  {ORB_BAR_WEIGHTS.map((weight, idx) => {
-                    const scale = animateOrb
-                      ? undefined
-                      : Math.max(0.2, Math.min(1, 0.22 + effectiveLevel * weight * 1.15));
-                    return (
-                      <span
-                        // eslint-disable-next-line react/no-array-index-key
-                        key={idx}
-                        className={animateOrb ? `${css.EqBar} ${css.EqBarAnimated}` : css.EqBar}
-                        style={
-                          animateOrb
-                            ? { animationDelay: `${idx * 95}ms` }
-                            : { transform: `scaleY(${scale?.toFixed(2)})` }
-                        }
-                      />
-                    );
-                  })}
+          <div className={css.StageScroll}>
+            <div className={css.StageContent}>
+              <div className={css.OrbStage} aria-hidden="true">
+                <span
+                  className={css.OrbAurora}
+                  style={
+                    !animateOrb && effectiveLevel > 0.02
+                      ? { transform: `scale(${(0.96 + effectiveLevel * 0.24).toFixed(2)})` }
+                      : undefined
+                  }
+                />
+                <span className={css.OrbRing} />
+                <span className={css.OrbCore}>
+                  <span className={css.EqBars}>
+                    {ORB_BAR_WEIGHTS.map((weight, idx) => {
+                      const scale = animateOrb
+                        ? undefined
+                        : Math.max(0.2, Math.min(1, 0.22 + effectiveLevel * weight * 1.15));
+                      return (
+                        <span
+                          // eslint-disable-next-line react/no-array-index-key
+                          key={idx}
+                          className={animateOrb ? `${css.EqBar} ${css.EqBarAnimated}` : css.EqBar}
+                          style={
+                            animateOrb
+                              ? { animationDelay: `${idx * 95}ms` }
+                              : { transform: `scaleY(${scale?.toFixed(2)})` }
+                          }
+                        />
+                      );
+                    })}
+                  </span>
                 </span>
-              </span>
-            </div>
-
-            <div className={css.StatusBlock}>
-              <div className={css.StatusHeadline}>{statusHeadline}</div>
-              <div className={css.StatusSubtle}>{connectionMeta}</div>
-            </div>
-
-            {caption ? (
-              <div className={css.TranscriptCard} data-testid="general-live-voice-caption">
-                {caption}
               </div>
-            ) : null}
 
-            {isGeneralError && status?.lastError ? (
-              <div className={css.ErrorCard} role="alert">
-                {status.lastError}
+              <div className={css.StatusBlock}>
+                <div className={css.StatusHeadline}>{statusHeadline}</div>
+                <div className={css.StatusSubtle}>{connectionMeta}</div>
               </div>
-            ) : null}
 
-            {!configured ? (
-              <Text size="T200" priority="300" style={{ textAlign: 'center' }}>
-                Configure a Live Voice endpoint in Settings → Voice to start a direct conversation.
-              </Text>
-            ) : null}
-          </div>
-        </div>
-
-        <footer className={css.FooterDock}>
-          {isGeneralConnecting ? (
-            <div className={css.PrimaryActionRow}>
-              <button type="button" className={css.PrimaryButton} disabled>
-                <LiveVoiceWaveformGlyph size={16} />
-                <span>Connecting…</span>
-              </button>
-              <button
-                type="button"
-                className={css.EndCallButton}
-                disabled={busy}
-                onClick={() => void handleEnd()}
-              >
-                Cancel
-              </button>
-            </div>
-          ) : isGeneralLive ? (
-            <>
-              <div
-                className={css.ModeSegmented}
-                role="group"
-                aria-label="Microphone mode"
-                title={
-                  pttModeLocked ? 'Reconnect to switch microphone mode for Gemini Live' : undefined
-                }
-              >
-                <button
-                  type="button"
-                  className={css.ModeSegmentBtn}
-                  aria-pressed={pttEnabled}
-                  disabled={pttModeLocked}
-                  onClick={() => void handleSetPttMode(true)}
-                >
-                  Push-to-talk
-                </button>
-                <button
-                  type="button"
-                  className={css.ModeSegmentBtn}
-                  aria-pressed={!pttEnabled}
-                  disabled={pttModeLocked}
-                  onClick={() => void handleSetPttMode(false)}
-                >
-                  Hands-free
-                </button>
-              </div>
-              {pttModeLocked ? (
-                <div className={css.ModeLockHint}>
-                  Reconnect to switch microphone mode on Gemini Live.
+              {caption ? (
+                <div className={css.TranscriptCard} data-testid="general-live-voice-caption">
+                  {caption}
                 </div>
               ) : null}
 
-              <div className={css.PrimaryActionRow}>
-                {pttEnabled ? (
-                  <button
-                    type="button"
-                    className={css.PrimaryButton}
-                    data-live-voice-ptt="true"
-                    data-active={Boolean(status?.pttActive)}
-                    onPointerDown={(evt) => {
-                      evt.currentTarget.setPointerCapture?.(evt.pointerId);
-                      pressPtt();
-                    }}
-                    onPointerUp={releasePtt}
-                    onPointerCancel={releasePtt}
-                    onLostPointerCapture={releasePtt}
-                    onKeyDown={(evt) => {
-                      if (evt.key === ' ' || evt.key === 'Enter') {
-                        evt.preventDefault();
-                        pressPtt();
-                      }
-                    }}
-                    onKeyUp={(evt) => {
-                      if (evt.key === ' ' || evt.key === 'Enter') {
-                        evt.preventDefault();
-                        releasePtt();
-                      }
-                    }}
-                  >
-                    <Icon size="100" src={Icons.Mic} />
-                    <span>{status?.pttActive ? 'Speaking…' : 'Hold to speak (Space)'}</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className={css.PrimaryButton}
-                    data-variant="muted"
-                    data-active={muted}
-                    aria-pressed={muted}
-                    onClick={() => void handleToggleMute()}
-                  >
-                    <Icon size="100" src={Icons.Mic} />
-                    <span>{muted ? 'Muted — Click to Unmute' : 'Mute Microphone'}</span>
-                  </button>
-                )}
+              {isGeneralError && status?.lastError ? (
+                <div className={css.ErrorCard} role="alert">
+                  {status.lastError}
+                </div>
+              ) : null}
 
+              {!configured ? (
+                <Text size="T200" priority="300" style={{ textAlign: 'center' }}>
+                  Configure a Live Voice endpoint in Settings → Voice to start a direct
+                  conversation.
+                </Text>
+              ) : null}
+            </div>
+          </div>
+
+          <footer className={css.FooterDock}>
+            {isGeneralConnecting ? (
+              <div className={css.PrimaryActionRow}>
+                <button type="button" className={css.PrimaryButton} disabled>
+                  <LiveVoiceWaveformGlyph size={16} />
+                  <span>Connecting…</span>
+                </button>
                 <button
                   type="button"
                   className={css.EndCallButton}
                   disabled={busy}
                   onClick={() => void handleEnd()}
                 >
-                  End
+                  Cancel
                 </button>
               </div>
-            </>
-          ) : configured ? (
-            <button
-              type="button"
-              className={css.PrimaryButton}
-              data-variant="solid"
-              disabled={busy}
-              onClick={() => void handleStart()}
-            >
-              <LiveVoiceWaveformGlyph size={16} />
-              <span>{isGeneralError ? 'Try Again' : 'Start Live Voice'}</span>
-            </button>
-          ) : null}
-        </footer>
+            ) : isGeneralLive ? (
+              <>
+                <div
+                  className={css.ModeSegmented}
+                  role="group"
+                  aria-label="Microphone mode"
+                  title={
+                    pttModeLocked
+                      ? 'Reconnect to switch microphone mode for Gemini Live'
+                      : undefined
+                  }
+                >
+                  <button
+                    type="button"
+                    className={css.ModeSegmentBtn}
+                    aria-pressed={pttEnabled}
+                    disabled={pttModeLocked}
+                    onClick={() => void handleSetPttMode(true)}
+                  >
+                    Push-to-talk
+                  </button>
+                  <button
+                    type="button"
+                    className={css.ModeSegmentBtn}
+                    aria-pressed={!pttEnabled}
+                    disabled={pttModeLocked}
+                    onClick={() => void handleSetPttMode(false)}
+                  >
+                    Hands-free
+                  </button>
+                </div>
+                {pttModeLocked ? (
+                  <div className={css.ModeLockHint}>
+                    Reconnect to switch microphone mode on Gemini Live.
+                  </div>
+                ) : null}
+
+                <div className={css.PrimaryActionRow}>
+                  {pttEnabled ? (
+                    <button
+                      type="button"
+                      className={css.PrimaryButton}
+                      data-live-voice-ptt="true"
+                      data-active={Boolean(status?.pttActive)}
+                      onPointerDown={(evt) => {
+                        evt.currentTarget.setPointerCapture?.(evt.pointerId);
+                        pressPtt();
+                      }}
+                      onPointerUp={releasePtt}
+                      onPointerCancel={releasePtt}
+                      onLostPointerCapture={releasePtt}
+                      onKeyDown={(evt) => {
+                        if (evt.key === ' ' || evt.key === 'Enter') {
+                          evt.preventDefault();
+                          pressPtt();
+                        }
+                      }}
+                      onKeyUp={(evt) => {
+                        if (evt.key === ' ' || evt.key === 'Enter') {
+                          evt.preventDefault();
+                          releasePtt();
+                        }
+                      }}
+                    >
+                      <Icon size="100" src={Icons.Mic} />
+                      <span>{status?.pttActive ? 'Speaking…' : 'Hold to speak (Space)'}</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className={css.PrimaryButton}
+                      data-variant="muted"
+                      data-active={muted}
+                      aria-pressed={muted}
+                      onClick={() => void handleToggleMute()}
+                    >
+                      <Icon size="100" src={Icons.Mic} />
+                      <span>{muted ? 'Muted — Click to Unmute' : 'Mute Microphone'}</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    className={css.EndCallButton}
+                    disabled={busy}
+                    onClick={() => void handleEnd()}
+                  >
+                    End
+                  </button>
+                </div>
+              </>
+            ) : configured ? (
+              <button
+                type="button"
+                className={css.PrimaryButton}
+                data-variant="solid"
+                disabled={busy}
+                onClick={() => void handleStart()}
+              >
+                <LiveVoiceWaveformGlyph size={16} />
+                <span>{isGeneralError ? 'Try Again' : 'Start Live Voice'}</span>
+              </button>
+            ) : null}
+          </footer>
+        </div>
       </div>
-    </div>,
+    </FocusTrap>,
     document.body
   );
 }
