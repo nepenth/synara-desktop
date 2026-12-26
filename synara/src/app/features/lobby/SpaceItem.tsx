@@ -121,10 +121,13 @@ function UnjoinedSpaceProfile({
 
   const canJoin = joinState.status === AsyncStatus.Idle || joinState.status === AsyncStatus.Error;
   return (
-    <Chip
-      className={css.HeaderChip}
-      variant="Surface"
-      size="500"
+    <Button
+      className={classNames(css.HeaderChip, depthCss.quietInteractiveSurface)}
+      variant="Secondary"
+      fill="Soft"
+      outlined
+      size="400"
+      radii="400"
       onClick={join}
       disabled={!canJoin}
       before={
@@ -162,7 +165,7 @@ function UnjoinedSpaceProfile({
           </Badge>
         )}
       </Box>
-    </Chip>
+    </Button>
   );
 }
 
@@ -185,12 +188,16 @@ function SpaceProfile({
   handleClose,
 }: SpaceProfileProps) {
   return (
-    <Chip
+    <Button
       data-category-id={categoryId}
       onClick={handleClose}
-      className={css.HeaderChip}
-      variant="Surface"
-      size="500"
+      aria-expanded={!closed}
+      className={classNames(css.HeaderChip, depthCss.quietInteractiveSurface)}
+      variant="Secondary"
+      fill="Soft"
+      outlined
+      size="400"
+      radii="400"
       before={
         <Avatar size="200" radii="300">
           <RoomAvatar
@@ -217,7 +224,7 @@ function SpaceProfile({
           </Badge>
         )}
       </Box>
-    </Chip>
+    </Button>
   );
 }
 
@@ -228,12 +235,16 @@ type RootSpaceProfileProps = {
 };
 function RootSpaceProfile({ closed, categoryId, handleClose }: RootSpaceProfileProps) {
   return (
-    <Chip
+    <Button
       data-category-id={categoryId}
       onClick={handleClose}
-      className={css.HeaderChip}
-      variant="Surface"
-      size="500"
+      aria-expanded={!closed}
+      className={classNames(css.HeaderChip, depthCss.quietInteractiveSurface)}
+      variant="Secondary"
+      fill="Soft"
+      outlined
+      size="400"
+      radii="400"
       after={<Icon src={closed ? Icons.ChevronRight : Icons.ChevronBottom} size="50" />}
     >
       <Box alignItems="Center" gap="200">
@@ -241,7 +252,7 @@ function RootSpaceProfile({ closed, categoryId, handleClose }: RootSpaceProfileP
           Rooms
         </Text>
       </Box>
-    </Chip>
+    </Button>
   );
 }
 

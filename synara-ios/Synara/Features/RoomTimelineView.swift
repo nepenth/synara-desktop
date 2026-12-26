@@ -7701,15 +7701,17 @@ private struct RoomDetailsView: View {
         let loadedDetails = await environment.roomManagement.roomDetails(roomID: roomID)
         await MainActor.run {
             details = loadedDetails
+            let loadedMode = loadedDetails?.notificationMode ?? .default
+            if inFlightAtStart == 0 && lastConfirmedNotificationModeRequestID <= requestIDAtStart {
+                lastConfirmedNotificationMode = loadedMode
+                lastConfirmedNotificationModeRequestID = requestIDAtStart
+            }
             if notificationModeRequestID == requestIDAtStart
                 && inFlightAtStart == 0
                 && inFlightNotificationModeRequests == 0
             {
                 isApplyingLoadedNotificationMode = true
-                let loadedMode = loadedDetails?.notificationMode ?? .default
                 notificationMode = loadedMode
-                lastConfirmedNotificationMode = loadedMode
-                lastConfirmedNotificationModeRequestID = notificationModeRequestID
                 isApplyingLoadedNotificationMode = false
             }
             profileName = loadedDetails?.name ?? fallbackTitle

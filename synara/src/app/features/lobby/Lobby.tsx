@@ -1,5 +1,17 @@
 import React, { MouseEventHandler, useCallback, useMemo, useRef, useState } from 'react';
-import { Box, Chip, Icon, IconButton, Icons, Line, Scroll, Spinner, Text, config } from 'folds';
+import {
+  Box,
+  Chip,
+  Icon,
+  IconButton,
+  Icons,
+  Line,
+  Scroll,
+  Spinner,
+  Text,
+  color,
+  config,
+} from 'folds';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useAtom, useAtomValue } from 'jotai';
 import { useNavigate } from 'react-router-dom';
@@ -54,6 +66,7 @@ import { SpaceHierarchy } from './SpaceHierarchy';
 import { useGetRoom } from '../../hooks/useGetRoom';
 import { AsyncStatus, useAsyncCallback } from '../../hooks/useAsyncCallback';
 import { getRoomPermissionsAPI } from '../../hooks/useRoomPermissions';
+import { InlineMessage } from '../../components/inline-message';
 
 import { getNativeRoom } from '../../native/nativeSession';
 const useCanDropLobbyItem = (
@@ -531,7 +544,6 @@ export function Lobby() {
                   )}
                   {!reordering && lobbyError && (
                     <Box
-                      role="alert"
                       style={{
                         position: 'absolute',
                         bottom: config.space.S400,
@@ -542,17 +554,31 @@ export function Lobby() {
                       }}
                       justifyContent="Center"
                     >
-                      <Chip
-                        variant="Critical"
-                        outlined
-                        radii="Pill"
-                        style={{ height: 'auto', maxWidth: '100%' }}
-                        before={<Icon size="100" src={Icons.Warning} />}
-                        after={<Icon size="100" src={Icons.Cross} />}
-                        onClick={() => setLobbyError(undefined)}
+                      <Box
+                        alignItems="Center"
+                        gap="200"
+                        style={{
+                          maxWidth: '100%',
+                          padding: `${config.space.S100} ${config.space.S300}`,
+                          borderRadius: config.radii.R400,
+                          backgroundColor: color.Surface.Container,
+                          border: `${config.borderWidth.B300} solid ${color.Critical.ContainerLine}`,
+                        }}
                       >
-                        <Text size="L400">{lobbyError}</Text>
-                      </Chip>
+                        <InlineMessage tone="critical" role="alert">
+                          {lobbyError}
+                        </InlineMessage>
+                        <IconButton
+                          size="300"
+                          variant="Critical"
+                          fill="None"
+                          radii="300"
+                          aria-label="Dismiss error"
+                          onClick={() => setLobbyError(undefined)}
+                        >
+                          <Icon size="100" src={Icons.Cross} />
+                        </IconButton>
+                      </Box>
                     </Box>
                   )}
                 </PageContentCenter>
