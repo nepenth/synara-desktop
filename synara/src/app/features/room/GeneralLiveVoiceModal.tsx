@@ -4,6 +4,7 @@ import { Icon, Icons, Text } from 'folds';
 import FocusTrap from '../../components/FocusTrap';
 import { isSynaraDesktop } from '../../utils/desktop';
 import { showToast } from '../../components/toast';
+import { SynaraSegmentedControl } from '../../components/ui';
 import {
   configureLiveVoice,
   listenLiveVoiceTranscript,
@@ -432,7 +433,8 @@ export function GeneralLiveVoiceModal() {
 
               {isGeneralError && status?.lastError ? (
                 <div className={css.ErrorCard} role="alert">
-                  {status.lastError}
+                  <Icon size="100" src={Icons.Warning} />
+                  <span>{status.lastError}</span>
                 </div>
               ) : null}
 
@@ -464,33 +466,22 @@ export function GeneralLiveVoiceModal() {
             ) : isGeneralLive ? (
               <>
                 <div
-                  className={css.ModeSegmented}
-                  role="group"
-                  aria-label="Microphone mode"
                   title={
                     pttModeLocked
                       ? 'Reconnect to switch microphone mode for Gemini Live'
                       : undefined
                   }
                 >
-                  <button
-                    type="button"
-                    className={css.ModeSegmentBtn}
-                    aria-pressed={pttEnabled}
+                  <SynaraSegmentedControl
+                    label="Microphone mode"
+                    value={pttEnabled ? 'ptt' : 'handsfree'}
                     disabled={pttModeLocked}
-                    onClick={() => void handleSetPttMode(true)}
-                  >
-                    Push-to-talk
-                  </button>
-                  <button
-                    type="button"
-                    className={css.ModeSegmentBtn}
-                    aria-pressed={!pttEnabled}
-                    disabled={pttModeLocked}
-                    onClick={() => void handleSetPttMode(false)}
-                  >
-                    Hands-free
-                  </button>
+                    onChange={(next) => void handleSetPttMode(next === 'ptt')}
+                    options={[
+                      { value: 'ptt', label: 'Push-to-talk' },
+                      { value: 'handsfree', label: 'Hands-free' },
+                    ]}
+                  />
                 </div>
                 {pttModeLocked ? (
                   <div className={css.ModeLockHint}>

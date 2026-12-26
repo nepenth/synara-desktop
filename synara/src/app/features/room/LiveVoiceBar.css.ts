@@ -25,9 +25,9 @@ export const HudSurface = style({
   pointerEvents: 'auto',
   display: 'flex',
   flexDirection: 'column',
-  gap: toRem(10),
-  padding: `${toRem(10)} ${toRem(14)}`,
-  borderRadius: toRem(16),
+  gap: config.space.S200,
+  padding: `${config.space.S300} ${config.space.S400}`,
+  borderRadius: config.radii.R500,
   backgroundColor: color.SurfaceVariant.Container,
   color: color.SurfaceVariant.OnContainer,
   border: `${config.borderWidth.B300} solid color-mix(in srgb, ${color.Primary.Main} 40%, ${color.SurfaceVariant.ContainerLine})`,
@@ -39,7 +39,7 @@ export const HudSurface = style({
       flexWrap: 'wrap',
       alignItems: 'center',
       justifyContent: 'space-between',
-      gap: `${toRem(8)} ${config.space.S300}`,
+      gap: `${config.space.S200} ${config.space.S300}`,
     },
     '&[data-tone="speaking"]': {
       borderColor: `color-mix(in srgb, ${color.Primary.Main} 65%, ${color.SurfaceVariant.ContainerLine})`,
@@ -58,6 +58,15 @@ export const HudSurface = style({
       borderColor: color.SurfaceVariant.ContainerLine,
     },
   },
+  '@media': {
+    '(prefers-reduced-motion: reduce)': {
+      transition: 'none',
+    },
+    '(prefers-contrast: more)': {
+      borderColor: color.Surface.OnContainer,
+      boxShadow: 'none',
+    },
+  },
 });
 
 export const HudTopRow = style({
@@ -73,8 +82,8 @@ export const OrbWrap = style(
   continuousMotion(
     {
       position: 'relative',
-      width: toRem(34),
-      height: toRem(34),
+      width: toRem(36),
+      height: toRem(36),
       borderRadius: '50%',
       display: 'inline-flex',
       alignItems: 'center',
@@ -122,14 +131,14 @@ export const WaveBars = style({
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
-  gap: toRem(2.5),
+  gap: toRem(2),
   height: toRem(16),
 });
 
 export const WaveBar = style({
-  width: toRem(2.5),
-  height: toRem(14),
-  borderRadius: toRem(999),
+  width: toRem(2),
+  height: toRem(16),
+  borderRadius: config.radii.Pill,
   backgroundColor: color.Primary.Main,
   transformOrigin: 'center',
   transition: 'transform 70ms linear',
@@ -145,6 +154,11 @@ export const WaveBar = style({
     },
     '[data-tone="muted"] &': {
       backgroundColor: 'var(--synara-content-tertiary)',
+    },
+  },
+  '@media': {
+    '(prefers-reduced-motion: reduce)': {
+      transition: 'none',
     },
   },
 });
@@ -175,13 +189,13 @@ export const StatusHeaderRow = style({
   display: 'flex',
   alignItems: 'center',
   flexWrap: 'wrap',
-  gap: toRem(6),
+  gap: config.space.S200,
   minWidth: 0,
 });
 
 export const StatusLabel = style({
-  fontSize: toRem(13),
-  fontWeight: 650,
+  fontSize: toRem(14),
+  fontWeight: config.fontWeight.W600,
   color: 'var(--synara-content-primary)',
   whiteSpace: 'nowrap',
 });
@@ -189,10 +203,10 @@ export const StatusLabel = style({
 export const RolePill = style({
   display: 'inline-flex',
   alignItems: 'center',
-  padding: `${toRem(1.5)} ${toRem(7)}`,
-  borderRadius: toRem(999),
-  fontSize: toRem(10.5),
-  fontWeight: 600,
+  padding: `${toRem(2)} ${config.space.S200}`,
+  borderRadius: config.radii.Pill,
+  fontSize: toRem(12),
+  fontWeight: config.fontWeight.W600,
   letterSpacing: '0.01em',
   backgroundColor: color.Primary.Container,
   color: color.Primary.OnContainer,
@@ -209,7 +223,7 @@ export const RolePill = style({
 
 export const CaptionText = style({
   fontSize: toRem(12),
-  lineHeight: 1.38,
+  lineHeight: 1.4,
   color: 'var(--synara-content-secondary)',
   display: '-webkit-box',
   WebkitLineClamp: 2,
@@ -221,65 +235,24 @@ export const ControlsRow = style({
   display: 'flex',
   alignItems: 'center',
   flexWrap: 'wrap',
-  gap: toRem(6),
+  gap: config.space.S200,
   flexShrink: 0,
   maxWidth: '100%',
-});
-
-export const ModePillGroup = style({
-  display: 'inline-flex',
-  alignItems: 'center',
-  padding: toRem(2),
-  borderRadius: toRem(999),
-  backgroundColor: color.Surface.Container,
-  border: `${config.borderWidth.B300} solid ${color.SurfaceVariant.ContainerLine}`,
-  flexShrink: 0,
-});
-
-export const ModePillButton = style({
-  appearance: 'none',
-  border: 'none',
-  background: 'transparent',
-  color: 'var(--synara-content-secondary)',
-  fontSize: toRem(11.5),
-  fontWeight: 500,
-  padding: `${toRem(4)} ${toRem(9)}`,
-  borderRadius: toRem(999),
-  cursor: 'pointer',
-  whiteSpace: 'nowrap',
-  transition: 'background-color 120ms ease, color 120ms ease',
-  selectors: {
-    '&:hover:not(:disabled)': {
-      color: 'var(--synara-content-primary)',
-    },
-    '&:disabled': {
-      opacity: 0.55,
-      cursor: 'not-allowed',
-    },
-    '&[aria-pressed="true"]': {
-      backgroundColor: color.Primary.Container,
-      color: color.Primary.OnContainer,
-      fontWeight: 600,
-    },
-    '&:focus-visible': {
-      outline: `${config.borderWidth.B600} solid ${color.Primary.Main}`,
-      outlineOffset: toRem(-2),
-    },
-  },
 });
 
 export const ActionPill = style({
   appearance: 'none',
   display: 'inline-flex',
   alignItems: 'center',
-  gap: toRem(6),
-  padding: `${toRem(5)} ${toRem(11)}`,
-  borderRadius: toRem(999),
-  border: `${config.borderWidth.B300} solid ${color.SurfaceVariant.ContainerLine}`,
+  gap: config.space.S200,
+  minHeight: toRem(32),
+  padding: `${config.space.S100} ${config.space.S300}`,
+  borderRadius: config.radii.Pill,
+  border: `${config.borderWidth.B300} solid var(--synara-control-outline, ${color.SurfaceVariant.ContainerLine})`,
   backgroundColor: color.Surface.Container,
   color: 'var(--synara-content-primary)',
   fontSize: toRem(12),
-  fontWeight: 600,
+  fontWeight: config.fontWeight.W600,
   cursor: 'pointer',
   whiteSpace: 'nowrap',
   transition: 'background-color 120ms ease, border-color 120ms ease, color 120ms ease',
@@ -288,8 +261,8 @@ export const ActionPill = style({
       backgroundColor: color.Surface.ContainerHover,
     },
     '&:disabled': {
-      opacity: 0.55,
-      cursor: 'default',
+      opacity: 0.48,
+      cursor: 'not-allowed',
     },
     '&:focus-visible': {
       outline: `${config.borderWidth.B600} solid ${color.Primary.Main}`,
@@ -312,7 +285,6 @@ export const ActionPill = style({
       borderColor: color.Primary.Main,
       backgroundColor: color.Primary.Main,
       color: color.Primary.OnMain,
-      fontWeight: 650,
     },
     '&[data-variant="muted"][data-active="true"]': {
       borderColor: color.Warning.ContainerLine,
@@ -325,18 +297,26 @@ export const ActionPill = style({
       color: color.Critical.OnContainer,
     },
     '&[data-variant="danger"]:hover:not(:disabled)': {
-      backgroundColor: color.Critical.Main,
+      backgroundColor: color.Critical.ContainerHover,
       borderColor: color.Critical.Main,
-      color: color.Critical.OnMain,
+    },
+  },
+  '@media': {
+    '(prefers-reduced-motion: reduce)': {
+      transition: 'none',
+    },
+    '(prefers-contrast: more)': {
+      borderColor: 'currentColor',
     },
   },
 });
 
 export const KeyHint = style({
-  fontSize: toRem(10),
-  fontWeight: 600,
-  padding: `${toRem(1)} ${toRem(5)}`,
-  borderRadius: toRem(4),
+  fontFamily: 'var(--font-mono)',
+  fontSize: toRem(11),
+  fontWeight: config.fontWeight.W600,
+  padding: `${toRem(2)} ${config.space.S100}`,
+  borderRadius: config.radii.R300,
   backgroundColor: `color-mix(in srgb, currentColor 12%, transparent)`,
   border: `1px solid color-mix(in srgb, currentColor 22%, transparent)`,
   lineHeight: 1.3,
@@ -347,16 +327,16 @@ export const HeaderEntryButton = style({
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
-  gap: toRem(6),
+  gap: config.space.S100,
   height: toRem(32),
-  padding: `0 ${toRem(10)}`,
-  marginRight: toRem(4),
-  borderRadius: toRem(999),
-  border: `${config.borderWidth.B300} solid ${color.SurfaceVariant.ContainerLine}`,
+  padding: `0 ${config.space.S300}`,
+  marginRight: config.space.S100,
+  borderRadius: config.radii.Pill,
+  border: `${config.borderWidth.B300} solid var(--synara-control-outline, ${color.SurfaceVariant.ContainerLine})`,
   backgroundColor: 'transparent',
   color: 'var(--synara-content-secondary)',
   fontSize: toRem(12),
-  fontWeight: 600,
+  fontWeight: config.fontWeight.W600,
   cursor: 'pointer',
   transition: 'background-color 140ms ease, border-color 140ms ease, color 140ms ease',
   selectors: {
@@ -378,6 +358,14 @@ export const HeaderEntryButton = style({
       borderColor: color.Warning.ContainerLine,
       backgroundColor: color.Warning.Container,
       color: color.Warning.OnContainer,
+    },
+  },
+  '@media': {
+    '(prefers-reduced-motion: reduce)': {
+      transition: 'none',
+    },
+    '(prefers-contrast: more)': {
+      borderColor: 'currentColor',
     },
   },
 });

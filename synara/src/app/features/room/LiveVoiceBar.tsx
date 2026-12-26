@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Box, Icon, Icons, Text, Tooltip, TooltipProvider } from 'folds';
 import { isSynaraDesktop } from '../../utils/desktop';
 import { showToast } from '../../components/toast';
+import { SynaraSegmentedControl } from '../../components/ui';
 import {
   configureLiveVoice,
   listenLiveVoiceTranscript,
@@ -456,6 +457,7 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
       <ReactiveWaveformOrb level={muted ? 0 : level} animated={animateOrb} />
       <div className={css.StatusStack}>
         <div className={css.StatusHeaderRow}>
+          {isRoomError && <Icon size="100" src={Icons.Warning} />}
           <span className={css.StatusLabel}>{statusLabel}</span>
           {isLiveHere && !isSummarySession && status?.autoSpeakAgentReplies && (
             <span className={css.RolePill} data-kind="subtle">
@@ -494,31 +496,20 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
           {isTwoRowRoomControls && (
             <>
               <div
-                className={css.ModePillGroup}
-                role="group"
-                aria-label="Microphone mode"
                 title={
                   pttModeLocked ? 'Reconnect to switch microphone mode for Gemini Live' : undefined
                 }
               >
-                <button
-                  type="button"
-                  className={css.ModePillButton}
-                  aria-pressed={pttEnabled}
+                <SynaraSegmentedControl
+                  label="Microphone mode"
+                  value={pttEnabled ? 'ptt' : 'handsfree'}
                   disabled={pttModeLocked}
-                  onClick={() => void handleUpdateModeOrAutoSpeak({ pttMode: true })}
-                >
-                  Push-to-talk
-                </button>
-                <button
-                  type="button"
-                  className={css.ModePillButton}
-                  aria-pressed={!pttEnabled}
-                  disabled={pttModeLocked}
-                  onClick={() => void handleUpdateModeOrAutoSpeak({ pttMode: false })}
-                >
-                  Hands-free
-                </button>
+                  onChange={(next) => void handleUpdateModeOrAutoSpeak({ pttMode: next === 'ptt' })}
+                  options={[
+                    { value: 'ptt', label: 'Push-to-talk' },
+                    { value: 'handsfree', label: 'Hands-free' },
+                  ]}
+                />
               </div>
 
               {pttEnabled ? (

@@ -227,9 +227,10 @@ function UserInviteCancelButton({
   onConfirm,
 }: {
   kicking: boolean;
-  onConfirm: () => void;
+  onConfirm: () => Promise<unknown>;
 }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [dialogError, setDialogError] = useState<string>();
   return (
     <>
       <Button
@@ -238,7 +239,10 @@ function UserInviteCancelButton({
         fill="Soft"
         outlined
         radii="300"
-        onClick={() => setConfirmOpen(true)}
+        onClick={() => {
+          setDialogError(undefined);
+          setConfirmOpen(true);
+        }}
         before={kicking && <Spinner size="100" variant="Critical" fill="Soft" />}
         disabled={kicking}
         data-testid="member-option-cancel-invite"
@@ -253,8 +257,21 @@ function UserInviteCancelButton({
           busyLabel="Cancelling…"
           tone="critical"
           busy={kicking}
-          onConfirm={onConfirm}
-          onCancel={() => setConfirmOpen(false)}
+          error={dialogError}
+          onConfirm={() => {
+            setDialogError(undefined);
+            void onConfirm()
+              .then(() => setConfirmOpen(false))
+              .catch((err) =>
+                setDialogError(
+                  composerErrorMessage(err, 'Synara could not cancel this invite. Try again.')
+                )
+              );
+          }}
+          onCancel={() => {
+            setDialogError(undefined);
+            setConfirmOpen(false);
+          }}
         />
       )}
     </>
@@ -329,13 +346,16 @@ export function UserModeration({
   const room = useRoom();
   const reasonInputRef = useRef<HTMLInputElement>(null);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>();
+  const [confirmError, setConfirmError] = useState<string>();
 
-  const getReason = useCallback((): string | undefined => {
-    const reason = reasonInputRef.current?.value.trim() || undefined;
+  const readReason = useCallback(
+    (): string | undefined => reasonInputRef.current?.value.trim() || undefined,
+    []
+  );
+  const clearReason = useCallback(() => {
     if (reasonInputRef.current) {
       reasonInputRef.current.value = '';
     }
-    return reason;
   }, []);
 
   const [kickState, kick] = useAsyncCallback<undefined, Error, []>(
@@ -343,11 +363,12 @@ export function UserModeration({
       await kickUserWithNativeOwner(
         room.roomId,
         userId,
-        getReason(),
+        readReason(),
         isSynaraDesktop(),
         invokeDesktopWithAvailability
       );
-    }, [room, userId, getReason])
+      clearReason();
+    }, [room, userId, readReason, clearReason])
   );
 
   const [banState, ban] = useAsyncCallback<undefined, Error, []>(
@@ -355,11 +376,12 @@ export function UserModeration({
       await banUserWithNativeOwner(
         room.roomId,
         userId,
-        getReason(),
+        readReason(),
         isSynaraDesktop(),
         invokeDesktopWithAvailability
       );
-    }, [room, userId, getReason])
+      clearReason();
+    }, [room, userId, readReason, clearReason])
   );
 
   const [inviteState, invite] = useAsyncCallback<undefined, Error, []>(
@@ -367,11 +389,12 @@ export function UserModeration({
       await inviteUserWithNativeOwner(
         room.roomId,
         userId,
-        getReason(),
+        readReason(),
         isSynaraDesktop(),
         invokeDesktopWithAvailability
       );
-    }, [room, userId, getReason])
+      clearReason();
+    }, [room, userId, readReason, clearReason])
   );
 
   const disabled =
@@ -388,14 +411,13 @@ export function UserModeration({
     confirmCopy === 'ban'
       ? banState.status === AsyncStatus.Loading
       : kickState.status === AsyncStatus.Loading;
-  const confirmError =
-    confirmCopy === 'ban'
-      ? banState.status === AsyncStatus.Error
-        ? composerErrorMessage(banState.error, 'Synara could not ban this person. Try again.')
-        : undefined
-      : kickState.status === AsyncStatus.Error
-        ? composerErrorMessage(kickState.error, 'Synara could not remove this person. Try again.')
-        : undefined;
+
+  const fallbackForConfirmAction = (action: ConfirmAction): string => {
+    if (action === 'ban') return 'Synara could not ban this person. Try again.';
+    if (action === 'cancel-invite') return 'Synara could not cancel this invite. Try again.';
+    if (action === 'deny-knock') return 'Synara could not deny this request. Try again.';
+    return 'Synara could not remove this person. Try again.';
+  };
 
   return (
     <Box direction="Column" gap="400">
@@ -404,18 +426,20 @@ export function UserModeration({
           action={confirmCopy}
           busy={confirmBusy}
           error={confirmError}
-          onCancel={() => setConfirmAction(undefined)}
+          onCancel={() => {
+            setConfirmError(undefined);
+            setConfirmAction(undefined);
+          }}
           onConfirm={() => {
             const action = confirmAction;
-            if (action === 'ban') {
-              void ban().then(() => setConfirmAction(undefined));
-            } else if (
-              action === 'deny-knock' ||
-              action === 'cancel-invite' ||
-              action === 'remove'
-            ) {
-              void kick().then(() => setConfirmAction(undefined));
-            }
+            if (!action) return;
+            setConfirmError(undefined);
+            const run = action === 'ban' ? ban() : kick();
+            void run
+              .then(() => setConfirmAction(undefined))
+              .catch((err) =>
+                setConfirmError(composerErrorMessage(err, fallbackForConfirmAction(action)))
+              );
           }}
         />
       )}

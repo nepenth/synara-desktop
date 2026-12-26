@@ -109,11 +109,16 @@ function RoomNoteItem({
   };
 
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState<string>();
 
   const handleDelete = () => {
-    runAction(`Couldn't delete this ${itemLabel}. Try again.`, () =>
-      deleteRoomNoteWithNativeOwner(roomId, item.id).then(() => setConfirmDelete(false))
-    );
+    if (busy) return;
+    setBusy(true);
+    setDeleteError(undefined);
+    deleteRoomNoteWithNativeOwner(roomId, item.id)
+      .then(() => setConfirmDelete(false))
+      .catch(() => setDeleteError(`Couldn't delete this ${itemLabel}. Try again.`))
+      .finally(() => setBusy(false));
   };
   const handleToggleTodo = () => {
     runAction(
@@ -235,7 +240,10 @@ function RoomNoteItem({
             fill="Soft"
             outlined
             disabled={busy}
-            onClick={() => setConfirmDelete(true)}
+            onClick={() => {
+              setDeleteError(undefined);
+              setConfirmDelete(true);
+            }}
           >
             <Text size="B300">Delete</Text>
           </Button>
@@ -249,9 +257,12 @@ function RoomNoteItem({
           busyLabel="Deleting…"
           tone="critical"
           busy={busy}
-          error={actionError}
+          error={deleteError}
           onConfirm={handleDelete}
-          onCancel={() => setConfirmDelete(false)}
+          onCancel={() => {
+            setDeleteError(undefined);
+            setConfirmDelete(false);
+          }}
         />
       )}
       {actionError && <InlineMessage tone="critical">{actionError}</InlineMessage>}

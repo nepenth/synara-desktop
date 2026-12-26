@@ -204,7 +204,8 @@ export const ReactionViewer = as<'div', ReactionViewerProps>(
                           size="300"
                           radii="300"
                           variant="Critical"
-                          fill="None"
+                          fill="Soft"
+                          outlined
                           aria-label="Remove reaction"
                           disabled={isRedacting}
                           onClick={(event: React.MouseEvent<HTMLButtonElement>) => {

@@ -7480,6 +7480,7 @@ private struct RoomDetailsView: View {
     @State private var inviteUserID = ""
     @State private var notificationMode: SynaraRoomNotificationMode = .default
     @State private var lastConfirmedNotificationMode: SynaraRoomNotificationMode = .default
+    @State private var notificationModeRequestID = 0
     @State private var isApplyingLoadedNotificationMode = false
     @State private var message: String?
     @State private var isLoading = false
@@ -7806,18 +7807,21 @@ private struct RoomDetailsView: View {
     }
 
     private func updateNotificationMode(_ mode: SynaraRoomNotificationMode) {
-        let previousMode = lastConfirmedNotificationMode
+        notificationModeRequestID &+= 1
+        let requestID = notificationModeRequestID
         Task {
             do {
                 try await environment.roomManagement.setNotificationMode(mode, roomID: roomID)
                 await MainActor.run {
+                    guard requestID == notificationModeRequestID else { return }
                     lastConfirmedNotificationMode = mode
                     message = String(localized: "Notification mode updated.")
                 }
             } catch {
                 await MainActor.run {
+                    guard requestID == notificationModeRequestID else { return }
                     isApplyingLoadedNotificationMode = true
-                    notificationMode = previousMode
+                    notificationMode = lastConfirmedNotificationMode
                     isApplyingLoadedNotificationMode = false
                     message = RoomManagementError.failed.localizedDescription
                 }

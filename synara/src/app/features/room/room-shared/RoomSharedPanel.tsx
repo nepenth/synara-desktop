@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Box,
   Button,
+  Chip,
   Header,
   Icon,
   IconButton,
@@ -24,7 +25,7 @@ import { copyToClipboard } from '../../../utils/dom';
 import { timeDayMonYear } from '../../../utils/time';
 import { nativeMediaDisplayUrl, nativeThumbnailContentUri } from '../../../matrix/media';
 import { Time } from '../../../components/message';
-import { SynaraSegmentedControl } from '../../../components/ui';
+import { SlidingChipRow } from '../../../components/ui';
 import { InlineMessage } from '../../../components/inline-message';
 import { useRoomNavigate } from '../../../hooks/useRoomNavigate';
 import { useSetting } from '../../../state/hooks/settings';
@@ -341,24 +342,54 @@ export function RoomSharedPanel({ room, requestClose, closeOnJump }: RoomSharedP
       </Header>
       <Line variant="Surface" size="300" />
       <Box className={css.Controls} direction="Column" gap="200" shrink="No">
-        <SynaraSegmentedControl
-          label="Show"
-          value={kind}
-          onChange={setKind}
-          options={ROOM_SHARED_KINDS.map((item) => ({
-            value: item.id,
-            label: counts[item.id] > 0 ? `${item.label} (${counts[item.id]})` : item.label,
-          }))}
-        />
-        <SynaraSegmentedControl
-          label="Posted in the last"
-          value={range}
-          onChange={setRange}
-          options={ROOM_SHARED_RANGES.map((item) => ({
-            value: item.id,
-            label: item.label,
-          }))}
-        />
+        <SlidingChipRow value={kind} label="Show">
+          {ROOM_SHARED_KINDS.map((item) => {
+            const selected = item.id === kind;
+            return (
+              <Chip
+                key={item.id}
+                className={depthCss.quietInteractiveSurface}
+                variant={selected ? 'Success' : 'Surface'}
+                radii="Pill"
+                outlined
+                role="radio"
+                aria-checked={selected}
+                aria-label={`${item.label}, ${counts[item.id]}`}
+                onClick={() => setKind(item.id)}
+                before={selected ? <Icon size="50" src={Icons.Check} /> : undefined}
+                after={
+                  counts[item.id] > 0 ? (
+                    <Text className={selected ? undefined : css.KindCount} size="T200">
+                      {counts[item.id]}
+                    </Text>
+                  ) : undefined
+                }
+              >
+                <Text size="T200">{item.label}</Text>
+              </Chip>
+            );
+          })}
+        </SlidingChipRow>
+        <SlidingChipRow value={range} label="Posted in the last">
+          {ROOM_SHARED_RANGES.map((item) => {
+            const selected = item.id === range;
+            return (
+              <Chip
+                key={item.id}
+                className={depthCss.quietInteractiveSurface}
+                variant={selected ? 'Success' : 'Surface'}
+                radii="Pill"
+                outlined
+                role="radio"
+                aria-checked={selected}
+                onClick={() => setRange(item.id)}
+                before={selected ? <Icon size="50" src={Icons.Check} /> : undefined}
+              >
+                <Text size="T200">{item.label}</Text>
+              </Chip>
+            );
+          })}
+        </SlidingChipRow>
         <Input
           size="300"
           radii="300"

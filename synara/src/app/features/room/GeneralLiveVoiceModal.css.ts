@@ -45,7 +45,7 @@ export const DialogSurface = style({
   display: 'flex',
   flexDirection: 'column',
   overflow: 'hidden',
-  borderRadius: toRem(22),
+  borderRadius: toRem(16),
   backgroundColor: color.SurfaceVariant.Container,
   color: color.SurfaceVariant.OnContainer,
   border: `${config.borderWidth.B300} solid color-mix(in srgb, ${color.Primary.Main} 36%, ${color.SurfaceVariant.ContainerLine})`,
@@ -64,6 +64,15 @@ export const DialogSurface = style({
       borderColor: color.SurfaceVariant.ContainerLine,
     },
   },
+  '@media': {
+    '(prefers-reduced-motion: reduce)': {
+      transition: 'none',
+    },
+    '(prefers-contrast: more)': {
+      borderColor: color.Surface.OnContainer,
+      boxShadow: 'none',
+    },
+  },
 });
 
 export const Header = style({
@@ -72,20 +81,20 @@ export const Header = style({
   alignItems: 'center',
   justifyContent: 'space-between',
   gap: config.space.S300,
-  padding: `${toRem(14)} ${toRem(20)}`,
+  padding: `${config.space.S300} ${config.space.S500}`,
   borderBottom: `${config.borderWidth.B300} solid ${color.SurfaceVariant.ContainerLine}`,
 });
 
 export const HeaderMeta = style({
   display: 'flex',
   alignItems: 'center',
-  gap: toRem(8),
+  gap: config.space.S200,
   minWidth: 0,
 });
 
 export const Title = style({
-  fontSize: toRem(15),
-  fontWeight: 650,
+  fontSize: toRem(16),
+  fontWeight: config.fontWeight.W600,
   color: 'var(--synara-content-primary)',
   letterSpacing: '-0.01em',
   whiteSpace: 'nowrap',
@@ -94,11 +103,11 @@ export const Title = style({
 export const MetaPill = style({
   display: 'inline-flex',
   alignItems: 'center',
-  gap: toRem(4),
-  padding: `${toRem(2.5)} ${toRem(9)}`,
-  borderRadius: toRem(999),
-  fontSize: toRem(11),
-  fontWeight: 600,
+  gap: config.space.S100,
+  padding: `${toRem(2)} ${config.space.S200}`,
+  borderRadius: config.radii.Pill,
+  fontSize: toRem(12),
+  fontWeight: config.fontWeight.W600,
   letterSpacing: '0.01em',
   backgroundColor: color.Primary.Container,
   color: color.Primary.OnContainer,
@@ -108,13 +117,14 @@ export const MetaPill = style({
 
 export const HeaderButton = style({
   appearance: 'none',
-  border: `${config.borderWidth.B300} solid ${color.SurfaceVariant.ContainerLine}`,
+  border: `${config.borderWidth.B300} solid var(--synara-control-outline, ${color.SurfaceVariant.ContainerLine})`,
   backgroundColor: color.Surface.Container,
   color: 'var(--synara-content-primary)',
-  borderRadius: toRem(999),
-  padding: `${toRem(5)} ${toRem(12)}`,
+  borderRadius: config.radii.Pill,
+  minHeight: toRem(32),
+  padding: `${config.space.S100} ${config.space.S300}`,
   fontSize: toRem(12),
-  fontWeight: 600,
+  fontWeight: config.fontWeight.W600,
   cursor: 'pointer',
   flexShrink: 0,
   transition: 'background-color 140ms ease, border-color 140ms ease',
@@ -127,6 +137,14 @@ export const HeaderButton = style({
       outlineOffset: toRem(2),
     },
   },
+  '@media': {
+    '(prefers-reduced-motion: reduce)': {
+      transition: 'none',
+    },
+    '(prefers-contrast: more)': {
+      borderColor: 'currentColor',
+    },
+  },
 });
 
 export const StageScroll = style({
@@ -136,10 +154,10 @@ export const StageScroll = style({
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'center',
-  padding: `${toRem(20)} ${toRem(22)}`,
+  padding: config.space.S500,
   '@media': {
     '(max-height: 600px)': {
-      padding: `${toRem(14)} ${toRem(20)}`,
+      padding: `${config.space.S400} ${config.space.S500}`,
     },
   },
 });
@@ -269,12 +287,12 @@ export const EqBars = style({
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
-  gap: toRem(4.5),
+  gap: config.space.S100,
   height: toRem(40),
   '@media': {
     '(max-height: 600px)': {
-      height: toRem(30),
-      gap: toRem(3.5),
+      height: toRem(32),
+      gap: config.space.S100,
     },
   },
 });
@@ -282,7 +300,7 @@ export const EqBars = style({
 export const EqBar = style({
   width: toRem(4),
   height: '100%',
-  borderRadius: toRem(999),
+  borderRadius: config.radii.Pill,
   backgroundColor: color.Primary.Main,
   transformOrigin: 'center',
   transition: 'transform 75ms linear',
@@ -295,6 +313,11 @@ export const EqBar = style({
     },
     '[data-tone="muted"] &': {
       backgroundColor: 'var(--synara-content-tertiary)',
+    },
+  },
+  '@media': {
+    '(prefers-reduced-motion: reduce)': {
+      transition: 'none',
     },
   },
 });
@@ -325,18 +348,18 @@ export const StatusBlock = style({
 
 export const StatusHeadline = style({
   fontSize: toRem(20),
-  fontWeight: 650,
+  fontWeight: config.fontWeight.W600,
   letterSpacing: '-0.02em',
   color: 'var(--synara-content-primary)',
   '@media': {
     '(max-height: 600px)': {
-      fontSize: toRem(17),
+      fontSize: toRem(16),
     },
   },
 });
 
 export const StatusSubtle = style({
-  fontSize: toRem(12.5),
+  fontSize: toRem(12),
   color: 'var(--synara-content-secondary)',
   maxWidth: '100%',
   overflow: 'hidden',
@@ -347,21 +370,21 @@ export const StatusSubtle = style({
 export const TranscriptCard = style({
   flexShrink: 0,
   width: '100%',
-  minHeight: toRem(52),
-  maxHeight: toRem(148),
+  minHeight: toRem(56),
+  maxHeight: toRem(144),
   overflowY: 'auto',
-  padding: `${toRem(12)} ${toRem(14)}`,
-  borderRadius: toRem(14),
+  padding: `${config.space.S300} ${config.space.S400}`,
+  borderRadius: config.radii.R500,
   backgroundColor: color.Surface.Container,
   border: `${config.borderWidth.B300} solid ${color.SurfaceVariant.ContainerLine}`,
-  fontSize: toRem(13.5),
+  fontSize: toRem(14),
   lineHeight: 1.5,
   color: 'var(--synara-content-primary)',
   boxSizing: 'border-box',
   '@media': {
     '(max-height: 600px)': {
       maxHeight: toRem(104),
-      padding: `${toRem(10)} ${toRem(12)}`,
+      padding: `${config.space.S200} ${config.space.S300}`,
     },
   },
 });
@@ -369,8 +392,11 @@ export const TranscriptCard = style({
 export const ErrorCard = style({
   flexShrink: 0,
   width: '100%',
-  padding: `${toRem(10)} ${toRem(14)}`,
-  borderRadius: toRem(14),
+  display: 'flex',
+  alignItems: 'flex-start',
+  gap: config.space.S200,
+  padding: `${config.space.S300} ${config.space.S400}`,
+  borderRadius: config.radii.R500,
   backgroundColor: color.Critical.Container,
   border: `${config.borderWidth.B300} solid ${color.Critical.ContainerLine}`,
   color: color.Critical.OnContainer,
@@ -383,58 +409,14 @@ export const FooterDock = style({
   flexShrink: 0,
   display: 'flex',
   flexDirection: 'column',
-  gap: toRem(10),
-  padding: `${toRem(14)} ${toRem(20)} ${toRem(16)}`,
+  gap: config.space.S300,
+  padding: `${config.space.S400} ${config.space.S500}`,
   borderTop: `${config.borderWidth.B300} solid ${color.SurfaceVariant.ContainerLine}`,
   backgroundColor: color.Surface.Container,
 });
 
-export const ModeSegmented = style({
-  display: 'grid',
-  gridTemplateColumns: '1fr 1fr',
-  gap: toRem(3),
-  padding: toRem(3),
-  borderRadius: toRem(999),
-  backgroundColor: color.Background.Container,
-  border: `${config.borderWidth.B300} solid ${color.SurfaceVariant.ContainerLine}`,
-});
-
-export const ModeSegmentBtn = style({
-  appearance: 'none',
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  textAlign: 'center',
-  border: 'none',
-  borderRadius: toRem(999),
-  padding: `${toRem(7)} ${toRem(12)}`,
-  background: 'transparent',
-  color: 'var(--synara-content-secondary)',
-  fontSize: toRem(12.5),
-  fontWeight: 600,
-  cursor: 'pointer',
-  transition: 'background-color 140ms ease, color 140ms ease',
-  selectors: {
-    '&:hover:not(:disabled)': {
-      color: 'var(--synara-content-primary)',
-    },
-    '&:disabled': {
-      opacity: 0.55,
-      cursor: 'not-allowed',
-    },
-    '&[aria-pressed="true"]': {
-      backgroundColor: color.Primary.Container,
-      color: color.Primary.OnContainer,
-    },
-    '&:focus-visible': {
-      outline: `${config.borderWidth.B600} solid ${color.Primary.Main}`,
-      outlineOffset: toRem(-2),
-    },
-  },
-});
-
 export const ModeLockHint = style({
-  fontSize: toRem(11.5),
+  fontSize: toRem(12),
   color: 'var(--synara-content-secondary)',
   textAlign: 'center',
 });
@@ -442,7 +424,7 @@ export const ModeLockHint = style({
 export const PrimaryActionRow = style({
   display: 'flex',
   alignItems: 'center',
-  gap: toRem(10),
+  gap: config.space.S300,
 });
 
 export const PrimaryButton = style({
@@ -451,15 +433,15 @@ export const PrimaryButton = style({
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
-  gap: toRem(8),
+  gap: config.space.S200,
   minHeight: toRem(44),
-  padding: `${toRem(10)} ${toRem(18)}`,
-  borderRadius: toRem(999),
+  padding: `${config.space.S300} ${config.space.S400}`,
+  borderRadius: config.radii.Pill,
   border: `${config.borderWidth.B300} solid ${color.Primary.ContainerLine}`,
   backgroundColor: color.Primary.Container,
   color: color.Primary.OnContainer,
   fontSize: toRem(14),
-  fontWeight: 650,
+  fontWeight: config.fontWeight.W600,
   cursor: 'pointer',
   transition:
     'background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 90ms ease',
@@ -468,8 +450,8 @@ export const PrimaryButton = style({
       backgroundColor: color.Primary.ContainerHover,
     },
     '&:disabled': {
-      opacity: 0.55,
-      cursor: 'default',
+      opacity: 0.48,
+      cursor: 'not-allowed',
     },
     '&:focus-visible': {
       outline: `${config.borderWidth.B600} solid ${color.Primary.Main}`,
@@ -481,7 +463,7 @@ export const PrimaryButton = style({
       color: color.Primary.OnMain,
     },
     '&[data-variant="muted"]': {
-      borderColor: color.SurfaceVariant.ContainerLine,
+      borderColor: `var(--synara-control-outline, ${color.SurfaceVariant.ContainerLine})`,
       backgroundColor: color.SurfaceVariant.Container,
       color: 'var(--synara-content-primary)',
     },
@@ -502,6 +484,14 @@ export const PrimaryButton = style({
       backgroundColor: color.Primary.MainHover,
     },
   },
+  '@media': {
+    '(prefers-reduced-motion: reduce)': {
+      transition: 'none',
+    },
+    '(prefers-contrast: more)': {
+      borderColor: 'currentColor',
+    },
+  },
 });
 
 export const EndCallButton = style({
@@ -510,57 +500,72 @@ export const EndCallButton = style({
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
-  gap: toRem(6),
+  gap: config.space.S200,
   minHeight: toRem(44),
-  padding: `0 ${toRem(18)}`,
-  borderRadius: toRem(999),
-  border: `${config.borderWidth.B300} solid ${color.Critical.Main}`,
-  backgroundColor: color.Critical.Main,
-  color: color.Critical.OnMain,
-  fontSize: toRem(13.5),
-  fontWeight: 650,
+  padding: `0 ${config.space.S500}`,
+  borderRadius: config.radii.Pill,
+  border: `${config.borderWidth.B300} solid ${color.Critical.ContainerLine}`,
+  backgroundColor: color.Critical.Container,
+  color: color.Critical.OnContainer,
+  fontSize: toRem(14),
+  fontWeight: config.fontWeight.W600,
   cursor: 'pointer',
-  transition: 'background-color 140ms ease',
+  transition: 'background-color 140ms ease, border-color 140ms ease',
   selectors: {
     '&:hover:not(:disabled)': {
-      backgroundColor: color.Critical.MainHover,
+      backgroundColor: color.Critical.ContainerHover,
+      borderColor: color.Critical.Main,
     },
     '&:disabled': {
-      opacity: 0.55,
-      cursor: 'default',
+      opacity: 0.48,
+      cursor: 'not-allowed',
     },
     '&:focus-visible': {
       outline: `${config.borderWidth.B600} solid ${color.Primary.Main}`,
       outlineOffset: toRem(2),
     },
   },
+  '@media': {
+    '(prefers-reduced-motion: reduce)': {
+      transition: 'none',
+    },
+    '(prefers-contrast: more)': {
+      borderColor: color.Critical.Main,
+    },
+  },
 });
 
 export const FloatingPill = style({
   position: 'fixed',
-  right: toRem(20),
-  bottom: toRem(20),
+  right: config.space.S500,
+  bottom: config.space.S500,
   zIndex: 1100,
   display: 'flex',
   alignItems: 'center',
-  gap: toRem(10),
-  padding: `${toRem(8)} ${toRem(12)} ${toRem(8)} ${toRem(12)}`,
-  borderRadius: toRem(999),
+  gap: config.space.S300,
+  padding: `${config.space.S200} ${config.space.S300}`,
+  borderRadius: config.radii.Pill,
   backgroundColor: color.SurfaceVariant.Container,
   color: color.SurfaceVariant.OnContainer,
   border: `${config.borderWidth.B300} solid ${color.Primary.ContainerLine}`,
   boxShadow: `0 14px 36px -10px rgba(0, 0, 0, 0.36), 0 0 0 1px ${color.SurfaceVariant.ContainerLine}`,
   maxWidth: 'calc(100vw - 32px)',
+  '@media': {
+    '(prefers-contrast: more)': {
+      borderColor: color.Surface.OnContainer,
+      boxShadow: 'none',
+    },
+  },
 });
 
 export const FloatingPillOpen = style({
   appearance: 'none',
   border: 'none',
   background: 'transparent',
-  borderRadius: toRem(999),
+  borderRadius: config.radii.Pill,
   display: 'inline-flex',
   alignItems: 'center',
-  gap: toRem(10),
+  gap: config.space.S200,
   padding: 0,
   cursor: 'pointer',
   textAlign: 'left',
@@ -587,21 +592,32 @@ export const FloatingPillGlyph = style({
 
 export const FloatingPillEnd = style({
   appearance: 'none',
-  border: 'none',
-  borderRadius: toRem(999),
-  padding: `${toRem(6)} ${toRem(12)}`,
-  backgroundColor: color.Critical.Main,
-  color: color.Critical.OnMain,
+  border: `${config.borderWidth.B300} solid ${color.Critical.ContainerLine}`,
+  borderRadius: config.radii.Pill,
+  minHeight: toRem(32),
+  padding: `${config.space.S100} ${config.space.S300}`,
+  backgroundColor: color.Critical.Container,
+  color: color.Critical.OnContainer,
   fontSize: toRem(12),
-  fontWeight: 650,
+  fontWeight: config.fontWeight.W600,
   cursor: 'pointer',
+  transition: 'background-color 140ms ease, border-color 140ms ease',
   selectors: {
     '&:hover:not(:disabled)': {
-      backgroundColor: color.Critical.MainHover,
+      backgroundColor: color.Critical.ContainerHover,
+      borderColor: color.Critical.Main,
     },
     '&:focus-visible': {
       outline: `2px solid ${color.Primary.Main}`,
       outlineOffset: toRem(2),
+    },
+  },
+  '@media': {
+    '(prefers-reduced-motion: reduce)': {
+      transition: 'none',
+    },
+    '(prefers-contrast: more)': {
+      borderColor: color.Critical.Main,
     },
   },
 });

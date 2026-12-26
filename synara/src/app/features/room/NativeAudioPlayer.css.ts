@@ -135,16 +135,17 @@ export const SpeedButton = style([
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
-    minWidth: toRem(36),
-    height: toRem(24),
-    padding: `0 ${config.space.S100}`,
+    minWidth: toRem(40),
+    height: toRem(32),
+    padding: `0 ${config.space.S200}`,
     borderRadius: config.radii.R300,
+    border: `${config.borderWidth.B300} solid var(--synara-control-outline, ${color.SurfaceVariant.ContainerLine})`,
     backgroundColor: color.Surface.Container,
-    color: 'var(--synara-content-secondary)',
+    color: 'var(--synara-content-primary)',
     fontVariantNumeric: 'tabular-nums',
     cursor: 'pointer',
     flexShrink: 0,
-    transition: 'background-color 140ms ease-out',
+    transition: 'background-color 140ms ease-out, border-color 140ms ease-out',
     selectors: {
       '&:hover': {
         backgroundColor: color.Surface.ContainerHover,
@@ -157,6 +158,9 @@ export const SpeedButton = style([
     '@media': {
       '(prefers-reduced-motion: reduce)': {
         transition: 'none',
+      },
+      '(prefers-contrast: more)': {
+        borderColor: color.Surface.OnContainer,
       },
     },
   },
