@@ -293,7 +293,14 @@ private struct ApprovalsRow: View {
             case .expired:
                 return "clock.badge.xmark"
             case .decided:
-                return item.decision == .deny ? "xmark.circle.fill" : "checkmark.circle.fill"
+                switch item.decision {
+                case .deny:
+                    return "xmark.circle.fill"
+                case .approveOnce, .approveAlways:
+                    return "checkmark.circle.fill"
+                case nil:
+                    return "checkmark.circle"
+                }
             case .pending:
                 return "clock"
             }

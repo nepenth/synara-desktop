@@ -194,7 +194,7 @@ struct LiveVoiceBarView: View {
                 .background(SynaraColor.elevatedSurface, in: RoundedRectangle(cornerRadius: SynaraRadius.card, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: SynaraRadius.card, style: .continuous)
-                        .strokeBorder(accentColor.opacity(0.45), lineWidth: 1)
+                        .strokeBorder(SynaraColor.controlOutline, lineWidth: 1)
                 )
                 .shadow(color: Color.black.opacity(0.12), radius: 12, y: 4)
                 .padding(.horizontal, SynaraSpacing.medium)
@@ -290,7 +290,7 @@ struct LiveVoiceBarView: View {
                     .clipShape(Capsule(style: .continuous))
                     .overlay(
                         Capsule(style: .continuous)
-                            .strokeBorder(SynaraColor.criticalText.opacity(0.45), lineWidth: 1)
+                            .strokeBorder(SynaraColor.criticalText, lineWidth: 1)
                             .allowsHitTesting(false)
                     )
                 }
@@ -510,7 +510,7 @@ struct LiveVoiceBarView: View {
             .clipShape(Capsule(style: .continuous))
             .overlay(
                 Capsule(style: .continuous)
-                    .strokeBorder(SynaraColor.criticalText.opacity(0.45), lineWidth: 1)
+                    .strokeBorder(SynaraColor.criticalText, lineWidth: 1)
                     .allowsHitTesting(false)
             )
         }
@@ -760,7 +760,7 @@ struct LiveVoiceBarView: View {
         .clipShape(Capsule(style: .continuous))
         .overlay(
             Capsule(style: .continuous)
-                .strokeBorder(active ? Color.clear : liveVoiceAccentText.opacity(0.45), lineWidth: 1)
+                .strokeBorder(active ? Color.clear : SynaraColor.controlOutline, lineWidth: 1)
                 .allowsHitTesting(false)
         )
         .contentShape(Capsule())
@@ -1153,7 +1153,7 @@ struct GeneralLiveVoiceSheet: View {
                             .clipShape(Capsule(style: .continuous))
                             .overlay(
                                 Capsule(style: .continuous)
-                                    .strokeBorder(SynaraColor.criticalText.opacity(0.45), lineWidth: 1)
+                                    .strokeBorder(SynaraColor.criticalText, lineWidth: 1)
                                     .allowsHitTesting(false)
                             )
                     }
@@ -1298,7 +1298,7 @@ struct GeneralLiveVoiceSheet: View {
             .clipShape(Capsule(style: .continuous))
             .overlay(
                 Capsule(style: .continuous)
-                    .strokeBorder(SynaraColor.criticalText.opacity(0.45), lineWidth: 1)
+                    .strokeBorder(SynaraColor.criticalText, lineWidth: 1)
                     .allowsHitTesting(false)
             )
         }
@@ -1326,7 +1326,7 @@ struct GeneralLiveVoiceSheet: View {
         .clipShape(Capsule(style: .continuous))
         .overlay(
             Capsule(style: .continuous)
-                .strokeBorder(active ? Color.clear : liveVoiceAccentText.opacity(0.45), lineWidth: 1)
+                .strokeBorder(active ? Color.clear : SynaraColor.controlOutline, lineWidth: 1)
                 .allowsHitTesting(false)
         )
         .contentShape(Capsule())
@@ -1400,11 +1400,11 @@ struct ActiveGeneralLiveVoicePill: View {
         .padding(.vertical, SynaraSpacing.small)
         .background(
             SynaraColor.elevatedSurface,
-            in: RoundedRectangle(cornerRadius: dynamicTypeSize.isAccessibilitySize ? SynaraRadius.card : 28, style: .continuous)
+            in: RoundedRectangle(cornerRadius: SynaraRadius.card, style: .continuous)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: dynamicTypeSize.isAccessibilitySize ? SynaraRadius.card : 28, style: .continuous)
-                .strokeBorder(accent.opacity(0.45), lineWidth: 1)
+            RoundedRectangle(cornerRadius: SynaraRadius.card, style: .continuous)
+                .strokeBorder(SynaraColor.controlOutline, lineWidth: 1)
                 .allowsHitTesting(false)
         )
         .shadow(color: Color.black.opacity(0.16), radius: 12, y: 4)
@@ -1466,7 +1466,7 @@ struct ActiveGeneralLiveVoicePill: View {
             .clipShape(Capsule(style: .continuous))
             .overlay(
                 Capsule(style: .continuous)
-                    .strokeBorder(SynaraColor.criticalText.opacity(0.45), lineWidth: 1)
+                    .strokeBorder(SynaraColor.criticalText, lineWidth: 1)
                     .allowsHitTesting(false)
             )
         }

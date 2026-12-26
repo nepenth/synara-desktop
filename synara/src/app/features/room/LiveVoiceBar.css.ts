@@ -65,6 +65,12 @@ export const HudSurface = style({
     '(prefers-contrast: more)': {
       borderColor: color.Surface.OnContainer,
       boxShadow: 'none',
+      selectors: {
+        '&[data-tone]': {
+          borderColor: color.Surface.OnContainer,
+          boxShadow: 'none',
+        },
+      },
     },
   },
 });
@@ -307,6 +313,11 @@ export const ActionPill = style({
     },
     '(prefers-contrast: more)': {
       borderColor: 'currentColor',
+      selectors: {
+        '&[data-active], &[data-variant], &[data-live]': {
+          borderColor: 'currentColor',
+        },
+      },
     },
   },
 });
@@ -366,6 +377,11 @@ export const HeaderEntryButton = style({
     },
     '(prefers-contrast: more)': {
       borderColor: 'currentColor',
+      selectors: {
+        '&[data-active], &[data-variant], &[data-live]': {
+          borderColor: 'currentColor',
+        },
+      },
     },
   },
 });

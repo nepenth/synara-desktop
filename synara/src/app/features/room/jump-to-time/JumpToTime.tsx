@@ -1,4 +1,4 @@
-import React, { MouseEventHandler, useCallback, useId, useMemo, useState } from 'react';
+import React, { MouseEventHandler, useCallback, useMemo, useState } from 'react';
 import FocusTrap from '../../../components/FocusTrap';
 import {
   Overlay,
@@ -37,8 +37,6 @@ type JumpToTimeProps = {
   onSubmit: (eventId: string) => void;
 };
 export function JumpToTime({ onCancel, onSubmit }: JumpToTimeProps) {
-  const timeLabelId = useId();
-  const dateLabelId = useId();
   const room = useRoom();
   const alive = useAlive();
   const createStateEvent = useStateEvent(room, StateEvent.RoomCreate);
@@ -118,7 +116,7 @@ export function JumpToTime({ onCancel, onSubmit }: JumpToTimeProps) {
             <Box style={{ padding: config.space.S400 }} direction="Column" gap="500">
               <Box direction="Row" gap="300">
                 <Box direction="Column" gap="100">
-                  <Text id={timeLabelId} size="L400" priority="400">
+                  <Text size="L400" priority="400">
                     Time
                   </Text>
                   <Box gap="100" alignItems="Center">
@@ -128,7 +126,7 @@ export function JumpToTime({ onCancel, onSubmit }: JumpToTimeProps) {
                       fill="Soft"
                       outlined
                       radii="300"
-                      aria-labelledby={timeLabelId}
+                      aria-label={`Time: ${timeHourMinute(ts, hour24Clock)}`}
                       aria-haspopup="dialog"
                       aria-expanded={!!timePickerCords}
                       after={<Icon size="100" src={Icons.ArrowUpDown} />}
@@ -163,7 +161,7 @@ export function JumpToTime({ onCancel, onSubmit }: JumpToTimeProps) {
                   </Box>
                 </Box>
                 <Box direction="Column" gap="100">
-                  <Text id={dateLabelId} size="L400" priority="400">
+                  <Text size="L400" priority="400">
                     Date
                   </Text>
                   <Box gap="100" alignItems="Center">
@@ -173,7 +171,7 @@ export function JumpToTime({ onCancel, onSubmit }: JumpToTimeProps) {
                       fill="Soft"
                       outlined
                       radii="300"
-                      aria-labelledby={dateLabelId}
+                      aria-label={`Date: ${timeDayMonthYear(ts)}`}
                       aria-haspopup="dialog"
                       aria-expanded={!!datePickerCords}
                       after={<Icon size="100" src={Icons.ArrowUpDown} />}

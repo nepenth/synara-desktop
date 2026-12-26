@@ -555,3 +555,57 @@ final class LoginFormTests: XCTestCase {
         XCTAssertFalse(LoginCopy.subtitle.localizedCaseInsensitiveContains("restore"))
     }
 }
+
+// MARK: - ADR 0006 Design Language Guard
+
+final class DesignLanguageGuardTests: XCTestCase {
+    func testCanonicalSpacingRadiusAndHitTargetTokens() {
+        XCTAssertEqual(SynaraSpacing.xSmall, 4)
+        XCTAssertEqual(SynaraSpacing.small, 8)
+        XCTAssertEqual(SynaraSpacing.medium, 12)
+        XCTAssertEqual(SynaraSpacing.large, 16)
+        XCTAssertEqual(SynaraSpacing.xLarge, 24)
+
+        XCTAssertEqual(SynaraRadius.small, 4)
+        XCTAssertEqual(SynaraRadius.control, 8)
+        XCTAssertEqual(SynaraRadius.card, 12)
+        XCTAssertEqual(SynaraRadius.composer, 22)
+
+        XCTAssertEqual(SynaraHitTarget.minimum, 44)
+        XCTAssertEqual(SynaraMetrics.readableSettingsWidth, 720)
+    }
+
+    func testADR0006SourceInvariants() throws {
+        let testsFile = URL(fileURLWithPath: #filePath)
+        let synaraRoot = testsFile
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Synara")
+
+        let liveVoice = try String(
+            contentsOf: synaraRoot.appendingPathComponent("Features/LiveVoiceBarView.swift"),
+            encoding: .utf8
+        )
+        XCTAssertFalse(
+            liveVoice.contains(".font(.system(size:"),
+            "LiveVoiceBarView must use Dynamic Type text styles instead of fixed point sizes"
+        )
+        XCTAssertTrue(liveVoice.contains(".pickerStyle(.segmented)"))
+        XCTAssertTrue(liveVoice.contains("readableSettingsWidth"))
+
+        let design = try String(
+            contentsOf: synaraRoot.appendingPathComponent("SharedUI/SynaraDesign.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(design.contains("static let controlOutline"))
+        XCTAssertTrue(design.contains("static let inputWell"))
+        XCTAssertTrue(design.contains("static let pushButton"))
+        XCTAssertTrue(design.contains("accessibilityReduceTransparency"))
+
+        let presence = try String(
+            contentsOf: synaraRoot.appendingPathComponent("SharedUI/SynaraRoomAvatar.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(presence.contains("accessibilityDifferentiateWithoutColor"))
+    }
+}

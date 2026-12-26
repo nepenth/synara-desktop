@@ -277,7 +277,6 @@ export function PowerChip({ userId }: { userId: string }) {
           onClick={open}
           aria-haspopup="menu"
           aria-expanded={!!cords}
-          aria-pressed={!!cords}
         >
           <Text size="B300" truncate>
             {tag.name}

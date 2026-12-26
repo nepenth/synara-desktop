@@ -7,6 +7,7 @@ import { build } from 'esbuild';
 
 const tests = [
   'src/app/styles/__tests__/quietDepthSourceGuard.test.ts',
+  'src/app/styles/__tests__/designLanguageGuard.test.ts',
   'src/app/styles/__tests__/motionSourceGuard.test.ts',
   'src/app/utils/__tests__/motionPolicy.test.ts',
   'src/app/utils/__tests__/transientMotion.test.ts',

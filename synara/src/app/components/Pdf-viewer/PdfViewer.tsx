@@ -17,13 +17,13 @@ import {
   Spinner,
   Text,
   as,
+  color,
   config,
 } from 'folds';
 import FocusTrap from '../FocusTrap';
 import FileSaver from 'file-saver';
 import * as css from './PdfViewer.css';
 import * as depthCss from '../../styles/Depth.css';
-import { InlineMessage } from '../inline-message';
 import { AsyncStatus } from '../../hooks/useAsyncCallback';
 import { useZoom } from '../../hooks/useZoom';
 import { usePdfPageLoader, usePdfDocumentLoader, usePdfJSLoader } from '../../plugins/pdfjs-dist';
@@ -177,7 +177,15 @@ export const PdfViewer = as<'div', PdfViewerProps>(
           {isLoading && <Spinner variant="Secondary" size="600" />}
           {isError && (
             <>
-              <InlineMessage tone="critical">Failed to load PDF</InlineMessage>
+              <Box
+                alignItems="Center"
+                gap="100"
+                role="alert"
+                style={{ color: color.Critical.Main }}
+              >
+                <Icon src={Icons.Warning} size="100" />
+                <Text>Failed to load PDF</Text>
+              </Box>
               <Button
                 variant="Primary"
                 fill="Solid"

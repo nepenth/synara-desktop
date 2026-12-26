@@ -7480,6 +7480,7 @@ private struct RoomDetailsView: View {
     @State private var inviteUserID = ""
     @State private var notificationMode: SynaraRoomNotificationMode = .default
     @State private var lastConfirmedNotificationMode: SynaraRoomNotificationMode = .default
+    @State private var lastConfirmedNotificationModeRequestID = 0
     @State private var notificationModeRequestID = 0
     @State private var isApplyingLoadedNotificationMode = false
     @State private var message: String?
@@ -7700,6 +7701,7 @@ private struct RoomDetailsView: View {
             let loadedMode = loadedDetails?.notificationMode ?? .default
             notificationMode = loadedMode
             lastConfirmedNotificationMode = loadedMode
+            lastConfirmedNotificationModeRequestID = notificationModeRequestID
             isApplyingLoadedNotificationMode = false
             profileName = loadedDetails?.name ?? fallbackTitle
             profileTopic = loadedDetails?.topic ?? ""
@@ -7813,8 +7815,11 @@ private struct RoomDetailsView: View {
             do {
                 try await environment.roomManagement.setNotificationMode(mode, roomID: roomID)
                 await MainActor.run {
+                    if requestID > lastConfirmedNotificationModeRequestID {
+                        lastConfirmedNotificationModeRequestID = requestID
+                        lastConfirmedNotificationMode = mode
+                    }
                     guard requestID == notificationModeRequestID else { return }
-                    lastConfirmedNotificationMode = mode
                     message = String(localized: "Notification mode updated.")
                 }
             } catch {

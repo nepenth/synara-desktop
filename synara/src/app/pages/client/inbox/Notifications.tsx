@@ -4,14 +4,12 @@ import {
   Avatar,
   Box,
   Button,
-  Chip,
   Header,
   Icon,
   IconButton,
   Icons,
   Scroll,
   Text,
-  color,
   config,
   toRem,
 } from 'folds';
@@ -44,6 +42,7 @@ import { getMxIdLocalPart } from '../../../utils/matrix';
 import { InboxNotificationsPathSearchParams } from '../../paths';
 import { AsyncStatus, useAsyncCallback } from '../../../hooks/useAsyncCallback';
 import { SequenceCard } from '../../../components/sequence-card';
+import { InlineMessage } from '../../../components/inline-message';
 import { SynaraSegmentedControl } from '../../../components/ui';
 import { RoomAvatar, RoomIcon } from '../../../components/room-avatar';
 import {
@@ -456,34 +455,42 @@ function RoomNotificationsGroupBody({
         <Box shrink="No" gap="100">
           <RoomNotificationModeSwitcher roomId={room.roomId} value={roomNotificationMode}>
             {(handleOpen, opened, changing) => (
-              <Chip
+              <Button
+                size="300"
                 variant={opened ? 'Primary' : 'Secondary'}
-                radii="Pill"
+                fill="Soft"
+                outlined
+                radii="300"
                 onClick={handleOpen}
+                aria-haspopup="menu"
+                aria-expanded={opened}
                 disabled={changing}
                 before={<Icon size="100" src={getRoomNotificationModeIcon(roomNotificationMode)} />}
               >
-                <Text size="T200">{t('modernization.notifications.notify', 'Notify')}</Text>
-              </Chip>
+                <Text size="B300">{t('modernization.notifications.notify', 'Notify')}</Text>
+              </Button>
             )}
           </RoomNotificationModeSwitcher>
           {unread && (
-            <Chip
-              variant="Primary"
-              radii="Pill"
+            <Button
+              size="300"
+              variant="Secondary"
+              fill="Soft"
+              outlined
+              radii="300"
               onClick={handleMarkAsRead}
               disabled={markReadState.status === AsyncStatus.Loading}
               before={<Icon size="100" src={Icons.CheckTwice} />}
             >
-              <Text size="T200">Mark as read</Text>
-            </Chip>
+              <Text size="B300">Mark as read</Text>
+            </Button>
           )}
         </Box>
       </Header>
       {markReadState.status === AsyncStatus.Error && (
-        <Text size="T200" role="alert" style={{ color: color.Critical.Main }}>
+        <InlineMessage tone="critical">
           Couldn&apos;t mark {room.name} as read. Try again.
-        </Text>
+        </InlineMessage>
       )}
       <Box direction="Column" gap="100">
         {notifications.map((notification) => {
@@ -555,14 +562,17 @@ function RoomNotificationsGroupBody({
                     />
                   </Box>
                   <Box shrink="No" gap="200" alignItems="Center">
-                    <Chip
+                    <Button
+                      size="300"
                       data-event-id={openEventId}
                       onClick={handleOpenClick}
                       variant="Secondary"
-                      radii="400"
+                      fill="Soft"
+                      outlined
+                      radii="300"
                     >
-                      <Text size="T200">Open</Text>
-                    </Chip>
+                      <Text size="B300">Open</Text>
+                    </Button>
                   </Box>
                 </Box>
                 {replyEventId && (

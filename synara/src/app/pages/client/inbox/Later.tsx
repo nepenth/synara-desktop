@@ -380,6 +380,7 @@ export function Later() {
               variant={showDone ? 'Primary' : 'Secondary'}
               fill={showDone ? 'Solid' : 'Soft'}
               outlined={!showDone}
+              aria-pressed={showDone}
               onClick={() => setShowDone((shown) => !shown)}
             >
               <Text size="B300">

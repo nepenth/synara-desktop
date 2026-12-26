@@ -16,6 +16,7 @@ import {
 } from '../nativeRoomModerationOwner';
 import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desktop';
 import { ConfirmDialog } from '../confirm-dialog';
+import { InlineMessage } from '../inline-message';
 import { composerErrorMessage } from '../../features/room/composerSendError';
 
 type UserKickAlertProps = {
@@ -459,35 +460,26 @@ export function UserModeration({
             radii="300"
             disabled={disabled}
           />
-          {kickState.status === AsyncStatus.Error && (
-            <Text style={{ color: color.Critical.Main }} className={BreakWord} size="T200">
-              <b>
-                {composerErrorMessage(
-                  kickState.error,
-                  'Synara could not remove this person. Try again.'
-                )}
-              </b>
-            </Text>
+          {!confirmCopy && kickState.status === AsyncStatus.Error && (
+            <InlineMessage tone="critical">
+              {composerErrorMessage(
+                kickState.error,
+                'Synara could not remove this person. Try again.'
+              )}
+            </InlineMessage>
           )}
-          {banState.status === AsyncStatus.Error && (
-            <Text style={{ color: color.Critical.Main }} className={BreakWord} size="T200">
-              <b>
-                {composerErrorMessage(
-                  banState.error,
-                  'Synara could not ban this person. Try again.'
-                )}
-              </b>
-            </Text>
+          {!confirmCopy && banState.status === AsyncStatus.Error && (
+            <InlineMessage tone="critical">
+              {composerErrorMessage(banState.error, 'Synara could not ban this person. Try again.')}
+            </InlineMessage>
           )}
           {inviteState.status === AsyncStatus.Error && (
-            <Text style={{ color: color.Critical.Main }} className={BreakWord} size="T200">
-              <b>
-                {composerErrorMessage(
-                  inviteState.error,
-                  'Synara could not invite this person. Try again.'
-                )}
-              </b>
-            </Text>
+            <InlineMessage tone="critical">
+              {composerErrorMessage(
+                inviteState.error,
+                'Synara could not invite this person. Try again.'
+              )}
+            </InlineMessage>
           )}
         </Box>
         <Box shrink="No" gap="200" wrap="Wrap">
@@ -600,11 +592,12 @@ export function UserModeration({
               style={{ flexGrow: 1 }}
               size="300"
               variant="Critical"
-              fill="Solid"
+              fill="Soft"
+              outlined
               radii="300"
               before={
                 banState.status === AsyncStatus.Loading ? (
-                  <Spinner size="50" variant="Critical" fill="Solid" />
+                  <Spinner size="50" variant="Critical" fill="Soft" />
                 ) : (
                   <Icon size="50" src={Icons.Prohibited} />
                 )

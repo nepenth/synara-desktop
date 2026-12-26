@@ -71,6 +71,12 @@ export const DialogSurface = style({
     '(prefers-contrast: more)': {
       borderColor: color.Surface.OnContainer,
       boxShadow: 'none',
+      selectors: {
+        '&[data-tone]': {
+          borderColor: color.Surface.OnContainer,
+          boxShadow: 'none',
+        },
+      },
     },
   },
 });
@@ -143,6 +149,11 @@ export const HeaderButton = style({
     },
     '(prefers-contrast: more)': {
       borderColor: 'currentColor',
+      selectors: {
+        '&[data-active], &[data-variant]': {
+          borderColor: 'currentColor',
+        },
+      },
     },
   },
 });
@@ -490,6 +501,11 @@ export const PrimaryButton = style({
     },
     '(prefers-contrast: more)': {
       borderColor: 'currentColor',
+      selectors: {
+        '&[data-active], &[data-variant]': {
+          borderColor: 'currentColor',
+        },
+      },
     },
   },
 });

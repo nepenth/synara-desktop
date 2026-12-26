@@ -170,12 +170,10 @@ export function ApprovalsView({
         </InlineMessage>
       )}
       {incomplete && !loading && (
-        <div className={css.Notice} role="status">
-          <Text size="T300">
-            Some rooms could not be fully checked. The pending count may be incomplete. Rooms are
-            retried automatically.
-          </Text>
-        </div>
+        <InlineMessage tone="info">
+          Some rooms could not be fully checked. The pending count may be incomplete. Rooms are
+          retried automatically.
+        </InlineMessage>
       )}
       {coverage === 'latest_event' && !loading && !incomplete && !error && (
         <Text size="T300" priority="300">

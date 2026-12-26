@@ -64,10 +64,10 @@ struct AgentQuestionTimelineCard: View {
                             submit(.skip)
                         } label: {
                             busyLabel(String(localized: "Skip"), answer: .skip)
-                                .frame(minHeight: SynaraHitTarget.minimum)
                         }
                         .buttonStyle(.bordered)
                         .tint(SynaraColor.secondaryText)
+                        .frame(minHeight: SynaraHitTarget.minimum)
                         .disabled(isBusy)
                         .accessibilityIdentifier("AgentQuestionSkip-\(eventID)")
                     }

@@ -468,7 +468,9 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
         {caption ? (
           <div className={css.CaptionText}>{caption}</div>
         ) : isRoomError && status?.lastError ? (
-          <div className={css.CaptionText}>{status.lastError}</div>
+          <div className={css.CaptionText} role="alert">
+            {status.lastError}
+          </div>
         ) : null}
       </div>
     </Box>
@@ -495,11 +497,7 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
         <div className={css.ControlsRow}>
           {isTwoRowRoomControls && (
             <>
-              <div
-                title={
-                  pttModeLocked ? 'Reconnect to switch microphone mode for Gemini Live' : undefined
-                }
-              >
+              <Box alignItems="Center" gap="200" wrap="Wrap">
                 <SynaraSegmentedControl
                   label="Microphone mode"
                   value={pttEnabled ? 'ptt' : 'handsfree'}
@@ -510,7 +508,12 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
                     { value: 'handsfree', label: 'Hands-free' },
                   ]}
                 />
-              </div>
+                {pttModeLocked && (
+                  <Text size="T200" priority="300">
+                    Reconnect to switch mode
+                  </Text>
+                )}
+              </Box>
 
               {pttEnabled ? (
                 <button

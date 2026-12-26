@@ -337,7 +337,6 @@ function HomeHeader() {
             aria-label={t('modernization.nav.home_options', 'Home options')}
             aria-haspopup="menu"
             aria-expanded={!!menuAnchor}
-            aria-pressed={!!menuAnchor}
             size="300"
             radii="300"
             variant="Surface"

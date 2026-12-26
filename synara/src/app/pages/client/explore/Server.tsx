@@ -257,21 +257,22 @@ function ThirdPartyProtocolsSelector({
         </FocusTrap>
       }
     >
-      <Chip
+      <Button
         className={depthCss.quietInteractiveSurface}
         onClick={handleOpenMenu}
         aria-haspopup="menu"
         aria-expanded={!!menuAnchor}
-        radii="Pill"
-        size="400"
-        variant="Surface"
-        fill="None"
-        after={<Icon size="100" src={Icons.ChevronBottom} />}
+        radii="300"
+        size="300"
+        variant="Secondary"
+        fill="Soft"
+        outlined
+        after={<Icon size="100" src={Icons.ArrowUpDown} />}
       >
-        <Text size="T200" truncate>
+        <Text size="B300" truncate>
           {selectedInstance?.description ?? DEFAULT_INSTANCE_NAME}
         </Text>
-      </Chip>
+      </Button>
     </PopOut>
   );
 }
@@ -319,39 +320,45 @@ function LimitButton({ limit, onLimitChange }: LimitButtonProps) {
               <Box direction="Column" gap="100">
                 <Text size="L400">Presets</Text>
                 <Box gap="100" wrap="Wrap">
-                  <Chip
+                  <Button
                     className={depthCss.quietInteractiveSurface}
-                    variant="Surface"
-                    fill="None"
+                    size="300"
+                    variant={limit === 24 ? 'Primary' : 'Secondary'}
+                    fill="Soft"
+                    outlined
                     onClick={() => setLimit('24')}
                     aria-pressed={limit === 24}
                     before={limit === 24 ? <Icon size="100" src={Icons.Check} /> : undefined}
-                    radii="Pill"
+                    radii="300"
                   >
-                    <Text size="T200">24</Text>
-                  </Chip>
-                  <Chip
+                    <Text size="B300">24</Text>
+                  </Button>
+                  <Button
                     className={depthCss.quietInteractiveSurface}
-                    variant="Surface"
-                    fill="None"
+                    size="300"
+                    variant={limit === 48 ? 'Primary' : 'Secondary'}
+                    fill="Soft"
+                    outlined
                     onClick={() => setLimit('48')}
                     aria-pressed={limit === 48}
                     before={limit === 48 ? <Icon size="100" src={Icons.Check} /> : undefined}
-                    radii="Pill"
+                    radii="300"
                   >
-                    <Text size="T200">48</Text>
-                  </Chip>
-                  <Chip
+                    <Text size="B300">48</Text>
+                  </Button>
+                  <Button
                     className={depthCss.quietInteractiveSurface}
-                    variant="Surface"
-                    fill="None"
+                    size="300"
+                    variant={limit === 96 ? 'Primary' : 'Secondary'}
+                    fill="Soft"
+                    outlined
                     onClick={() => setLimit('96')}
                     aria-pressed={limit === 96}
                     before={limit === 96 ? <Icon size="100" src={Icons.Check} /> : undefined}
-                    radii="Pill"
+                    radii="300"
                   >
-                    <Text size="T200">96</Text>
-                  </Chip>
+                    <Text size="B300">96</Text>
+                  </Button>
                 </Box>
               </Box>
               <Box as="form" onSubmit={handleLimitSubmit} direction="Column" gap="300">
@@ -623,23 +630,25 @@ export function PublicRooms() {
                     )}
                     <Box gap="200" wrap="Wrap" style={{ minWidth: 0 }}>
                       {roomTypeFilters.map((filter) => (
-                        <Chip
+                        <Button
                           className={depthCss.quietInteractiveSurface}
                           key={filter.title}
+                          size="300"
+                          radii="300"
                           onClick={handleRoomFilterClick}
                           data-room-filter={filter.value}
-                          variant="Surface"
-                          fill="None"
+                          variant={filter.value === selectedRoomType ? 'Primary' : 'Secondary'}
+                          fill="Soft"
                           aria-pressed={filter.value === selectedRoomType}
                           before={
-                            filter.value === selectedRoomType && (
+                            filter.value === selectedRoomType ? (
                               <Icon size="100" src={Icons.Check} />
-                            )
+                            ) : undefined
                           }
                           outlined
                         >
-                          <Text size="T200">{filter.title}</Text>
-                        </Chip>
+                          <Text size="B300">{filter.title}</Text>
+                        </Button>
                       ))}
                       {userServer === server && (
                         <>

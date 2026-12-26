@@ -126,8 +126,8 @@ export function AddServer() {
                   <Button
                     className={depthCss.quietInteractiveSurface}
                     type="submit"
-                    variant="Secondary"
-                    fill="Soft"
+                    variant="Primary"
+                    fill="Solid"
                   >
                     <Text size="B400">View</Text>
                   </Button>

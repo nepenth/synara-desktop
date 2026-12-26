@@ -2,6 +2,7 @@ import {
   Box,
   Button,
   config,
+  Dialog,
   Icon,
   IconButton,
   Icons,
@@ -12,7 +13,6 @@ import {
   Spinner,
   Text,
 } from 'folds';
-import { Dialog } from '../../components/modal-dialog';
 /** The installed native session, as `initClient` returns it. */
 type ClientMatrix = Awaited<ReturnType<typeof initClient>>;
 import FocusTrap from '../../components/FocusTrap';
@@ -624,7 +624,7 @@ export function ClientRoot({ children }: ClientRootProps) {
             <Dialog>
               <Box direction="Column" gap="400" style={{ padding: config.space.S500 }}>
                 <Text as="h2" size="H4">
-                  Sync is taking longer than expected
+                  Sync is taking longer than expected.
                 </Text>
                 {logoutError && <Text role="alert">{logoutError}</Text>}
                 {syncRecoveryError && <Text role="alert">{syncRecoveryError}</Text>}

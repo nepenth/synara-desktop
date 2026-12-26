@@ -91,7 +91,7 @@ export function SyncStatus({ session }: SyncStatusProps) {
     banners.push(
       <Box
         key="connection"
-        role={bannerVariant === 'Critical' ? 'alert' : 'status'}
+        role="status"
         aria-live={bannerVariant === 'Critical' ? 'assertive' : 'polite'}
         className={ContainerColor({ variant: bannerVariant })}
         style={{ padding: `${config.space.S100} ${config.space.S300}` }}

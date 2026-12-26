@@ -30,7 +30,7 @@ struct InlineGifView: View {
             }
         }
         .frame(width: size.width, height: size.height)
-        .clipShape(RoundedRectangle(cornerRadius: SynaraRadius.card * 1.5, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: SynaraRadius.card, style: .continuous))
         .accessibilityElement()
         .accessibilityLabel(Text("GIF"))
         .accessibilityAddTraits(.isImage)
