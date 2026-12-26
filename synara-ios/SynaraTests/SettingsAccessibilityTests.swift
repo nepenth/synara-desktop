@@ -592,14 +592,16 @@ final class DesignLanguageGuardTests: XCTestCase {
         )
         XCTAssertTrue(liveVoice.contains(".pickerStyle(.segmented)"))
         XCTAssertTrue(liveVoice.contains("readableSettingsWidth"))
+        XCTAssertFalse(liveVoice.contains("warningText.opacity(0.45)"))
+        XCTAssertFalse(liveVoice.contains("liveVoiceAccentText.opacity(0.45)"))
 
         let design = try String(
             contentsOf: synaraRoot.appendingPathComponent("SharedUI/SynaraDesign.swift"),
             encoding: .utf8
         )
-        XCTAssertTrue(design.contains("static let controlOutline"))
-        XCTAssertTrue(design.contains("static let inputWell"))
-        XCTAssertTrue(design.contains("static let pushButton"))
+        XCTAssertTrue(design.contains("static var controlOutline: Color"))
+        XCTAssertTrue(design.contains("static var inputWell: Color"))
+        XCTAssertTrue(design.contains("static var pushButton: Color"))
         XCTAssertTrue(design.contains("accessibilityReduceTransparency"))
 
         let presence = try String(

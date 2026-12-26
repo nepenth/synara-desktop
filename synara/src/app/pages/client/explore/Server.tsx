@@ -11,7 +11,6 @@ import React, {
 import {
   Box,
   Button,
-  Chip,
   Icon,
   IconButton,
   Icons,
@@ -393,20 +392,21 @@ function LimitButton({ limit, onLimitChange }: LimitButtonProps) {
         </FocusTrap>
       }
     >
-      <Chip
+      <Button
         className={depthCss.quietInteractiveSurface}
         onClick={handleOpenMenu}
         aria-haspopup="dialog"
         aria-expanded={!!menuAnchor}
         aria-label={`Page limit: ${limit}`}
-        radii="Pill"
-        size="400"
-        variant="Surface"
-        fill="None"
+        radii="400"
+        size="300"
+        variant="Secondary"
+        fill="Soft"
+        outlined
         after={<Icon size="100" src={Icons.ChevronBottom} />}
       >
-        <Text size="T200" truncate>{`Page Limit: ${limit}`}</Text>
-      </Chip>
+        <Text size="B300" truncate>{`Page Limit: ${limit}`}</Text>
+      </Button>
     </PopOut>
   );
 }
@@ -557,17 +557,18 @@ export function PublicRooms() {
         {isSearch ? (
           <>
             <Box grow="Yes" basis="No">
-              <Chip
+              <Button
                 className={depthCss.quietInteractiveSurface}
-                size="500"
-                variant="Surface"
-                fill="None"
-                radii="Pill"
+                size="300"
+                variant="Secondary"
+                fill="Soft"
+                outlined
+                radii="400"
                 before={<Icon size="100" src={Icons.ArrowLeft} />}
                 onClick={handleSearchClear}
               >
-                <Text size="T300">{server}</Text>
-              </Chip>
+                <Text size="B300">{server}</Text>
+              </Button>
             </Box>
 
             <Box grow="No" justifyContent="Center" alignItems="Center" gap="200">

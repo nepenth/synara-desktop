@@ -150,9 +150,13 @@ export const HeaderButton = style({
     '(prefers-contrast: more)': {
       borderColor: 'currentColor',
       selectors: {
-        '&[data-active], &[data-variant]': {
+        '&[data-active], &[data-variant], &:hover:not(:disabled)': {
           borderColor: 'currentColor',
         },
+        '&[data-variant][data-active], &[data-variant]:hover:not(:disabled), &[data-active]:hover:not(:disabled)':
+          {
+            borderColor: 'currentColor',
+          },
       },
     },
   },
@@ -502,9 +506,13 @@ export const PrimaryButton = style({
     '(prefers-contrast: more)': {
       borderColor: 'currentColor',
       selectors: {
-        '&[data-active], &[data-variant]': {
+        '&[data-active], &[data-variant], &:hover:not(:disabled)': {
           borderColor: 'currentColor',
         },
+        '&[data-variant][data-active], &[data-variant]:hover:not(:disabled), &[data-active]:hover:not(:disabled)':
+          {
+            borderColor: 'currentColor',
+          },
       },
     },
   },

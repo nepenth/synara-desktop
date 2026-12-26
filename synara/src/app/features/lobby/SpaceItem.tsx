@@ -2,6 +2,7 @@ import React, { MouseEventHandler, ReactNode, useCallback, useRef, useState } fr
 import {
   Box,
   Avatar,
+  Button,
   Text,
   Chip,
   Icon,
@@ -27,6 +28,7 @@ import { getRoomAvatarUrl } from '../../utils/room';
 import { AsyncStatus, useAsyncCallback } from '../../hooks/useAsyncCallback';
 import * as css from './SpaceItem.css';
 import * as styleCss from './style.css';
+import * as depthCss from '../../styles/Depth.css';
 import { useDraggableItem } from './DnD';
 import { stopPropagation } from '../../utils/keyboard';
 import { useMediaAuthentication } from '../../hooks/useMediaAuthentication';
@@ -305,15 +307,19 @@ function AddRoomButton({ item }: { item: HierarchyItem }) {
         </FocusTrap>
       }
     >
-      <Chip
+      <Button
+        className={depthCss.quietInteractiveSurface}
         variant="Primary"
-        radii="Pill"
+        fill="Solid"
+        size="300"
+        radii="400"
         before={<Icon src={Icons.Plus} size="50" />}
         onClick={handleAddRoom}
-        aria-pressed={!!cords}
+        aria-haspopup="menu"
+        aria-expanded={!!cords}
       >
         <Text size="B300">Add Room</Text>
-      </Chip>
+      </Button>
       {addExisting && (
         <AddExistingModal parentId={item.roomId} requestClose={() => setAddExisting(false)} />
       )}
@@ -372,15 +378,20 @@ function AddSpaceButton({ item }: { item: HierarchyItem }) {
         </FocusTrap>
       }
     >
-      <Chip
-        variant="SurfaceVariant"
-        radii="Pill"
+      <Button
+        className={depthCss.quietInteractiveSurface}
+        variant="Secondary"
+        fill="Soft"
+        outlined
+        size="300"
+        radii="400"
         before={<Icon src={Icons.Plus} size="50" />}
         onClick={handleAddSpace}
-        aria-pressed={!!cords}
+        aria-haspopup="menu"
+        aria-expanded={!!cords}
       >
         <Text size="B300">Add Space</Text>
-      </Chip>
+      </Button>
       {addExisting && (
         <AddExistingModal space parentId={item.roomId} requestClose={() => setAddExisting(false)} />
       )}

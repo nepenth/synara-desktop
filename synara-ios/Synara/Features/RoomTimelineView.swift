@@ -7482,6 +7482,7 @@ private struct RoomDetailsView: View {
     @State private var lastConfirmedNotificationMode: SynaraRoomNotificationMode = .default
     @State private var lastConfirmedNotificationModeRequestID = 0
     @State private var notificationModeRequestID = 0
+    @State private var inFlightNotificationModeRequests = 0
     @State private var isApplyingLoadedNotificationMode = false
     @State private var message: String?
     @State private var isLoading = false
@@ -7694,15 +7695,23 @@ private struct RoomDetailsView: View {
     }
 
     private func loadDetails() async {
+        let (requestIDAtStart, inFlightAtStart) = await MainActor.run {
+            (notificationModeRequestID, inFlightNotificationModeRequests)
+        }
         let loadedDetails = await environment.roomManagement.roomDetails(roomID: roomID)
         await MainActor.run {
             details = loadedDetails
-            isApplyingLoadedNotificationMode = true
-            let loadedMode = loadedDetails?.notificationMode ?? .default
-            notificationMode = loadedMode
-            lastConfirmedNotificationMode = loadedMode
-            lastConfirmedNotificationModeRequestID = notificationModeRequestID
-            isApplyingLoadedNotificationMode = false
+            if notificationModeRequestID == requestIDAtStart
+                && inFlightAtStart == 0
+                && inFlightNotificationModeRequests == 0
+            {
+                isApplyingLoadedNotificationMode = true
+                let loadedMode = loadedDetails?.notificationMode ?? .default
+                notificationMode = loadedMode
+                lastConfirmedNotificationMode = loadedMode
+                lastConfirmedNotificationModeRequestID = notificationModeRequestID
+                isApplyingLoadedNotificationMode = false
+            }
             profileName = loadedDetails?.name ?? fallbackTitle
             profileTopic = loadedDetails?.topic ?? ""
             let aliases = loadedDetails?.aliases ?? []
@@ -7810,11 +7819,13 @@ private struct RoomDetailsView: View {
 
     private func updateNotificationMode(_ mode: SynaraRoomNotificationMode) {
         notificationModeRequestID &+= 1
+        inFlightNotificationModeRequests += 1
         let requestID = notificationModeRequestID
         Task {
             do {
                 try await environment.roomManagement.setNotificationMode(mode, roomID: roomID)
                 await MainActor.run {
+                    inFlightNotificationModeRequests = max(0, inFlightNotificationModeRequests - 1)
                     if requestID > lastConfirmedNotificationModeRequestID {
                         lastConfirmedNotificationModeRequestID = requestID
                         lastConfirmedNotificationMode = mode
@@ -7824,6 +7835,7 @@ private struct RoomDetailsView: View {
                 }
             } catch {
                 await MainActor.run {
+                    inFlightNotificationModeRequests = max(0, inFlightNotificationModeRequests - 1)
                     guard requestID == notificationModeRequestID else { return }
                     isApplyingLoadedNotificationMode = true
                     notificationMode = lastConfirmedNotificationMode

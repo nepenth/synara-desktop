@@ -314,9 +314,13 @@ export const ActionPill = style({
     '(prefers-contrast: more)': {
       borderColor: 'currentColor',
       selectors: {
-        '&[data-active], &[data-variant], &[data-live]': {
+        '&[data-active], &[data-variant], &[data-live], &:hover:not(:disabled)': {
           borderColor: 'currentColor',
         },
+        '&[data-variant][data-active], &[data-variant]:hover:not(:disabled), &[data-active]:hover:not(:disabled)':
+          {
+            borderColor: 'currentColor',
+          },
       },
     },
   },
@@ -378,9 +382,10 @@ export const HeaderEntryButton = style({
     '(prefers-contrast: more)': {
       borderColor: 'currentColor',
       selectors: {
-        '&[data-active], &[data-variant], &[data-live]': {
-          borderColor: 'currentColor',
-        },
+        '&:hover:not(:disabled), &[data-active], &[data-variant], &[data-live], &[data-live]:hover:not(:disabled)':
+          {
+            borderColor: 'currentColor',
+          },
       },
     },
   },

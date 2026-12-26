@@ -611,7 +611,7 @@ struct LiveVoiceBarView: View {
                 .overlay(
                     Capsule(style: .continuous)
                         .strokeBorder(
-                            service.isMuted ? SynaraColor.warningText.opacity(0.45) : SynaraColor.controlOutline,
+                            service.isMuted ? SynaraColor.warningText : SynaraColor.controlOutline,
                             lineWidth: 1
                         )
                         .allowsHitTesting(false)
@@ -653,7 +653,7 @@ struct LiveVoiceBarView: View {
             .overlay(
                 Capsule(style: .continuous)
                     .strokeBorder(
-                        autoSpeakReplies ? liveVoiceAccentText.opacity(0.45) : SynaraColor.controlOutline,
+                        autoSpeakReplies ? liveVoiceAccentText : SynaraColor.controlOutline,
                         lineWidth: 1
                     )
                     .allowsHitTesting(false)
@@ -1266,7 +1266,7 @@ struct GeneralLiveVoiceSheet: View {
                 .overlay(
                     Capsule(style: .continuous)
                         .strokeBorder(
-                            service.isMuted ? SynaraColor.warningText.opacity(0.45) : SynaraColor.controlOutline,
+                            service.isMuted ? SynaraColor.warningText : SynaraColor.controlOutline,
                             lineWidth: 1
                         )
                         .allowsHitTesting(false)
