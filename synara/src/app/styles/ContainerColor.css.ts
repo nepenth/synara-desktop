@@ -23,6 +23,14 @@ const getVariant = (variant: TContainerColor): ComplexStyleRule => ({
       opacity: config.opacity.Disabled,
     },
   },
+  '@media': {
+    '(prefers-contrast: more)': {
+      vars: {
+        borderColor: 'var(--synara-depth-contrast-strong-edge)',
+        outlineColor: 'var(--synara-depth-contrast-strong-edge)',
+      },
+    },
+  },
 });
 
 export const ContainerColor = recipe({

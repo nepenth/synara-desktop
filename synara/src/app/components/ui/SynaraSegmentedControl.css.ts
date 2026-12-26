@@ -16,6 +16,12 @@ export const Track = style([
     width: 'fit-content',
     maxWidth: '100%',
     position: 'relative',
+    selectors: {
+      '&[data-disabled=true]': {
+        borderColor: 'var(--synara-control-outline-disabled, var(--synara-well-border))',
+        boxShadow: 'none',
+      },
+    },
   },
 ]);
 

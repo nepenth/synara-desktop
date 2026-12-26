@@ -65,15 +65,24 @@ function ToastView({ toast }: { toast: Toast }) {
     };
   }, [toast]);
 
+  const tone = toast.tone ?? 'success';
+  const iconSrc =
+    tone === 'critical' || tone === 'warning'
+      ? Icons.Warning
+      : tone === 'info'
+        ? Icons.Info
+        : Icons.Check;
+
   return (
     <div
       ref={ref}
       className={css.Toast}
       data-testid="toast"
+      data-tone={tone}
       data-placed={placement ? 'true' : 'false'}
       style={placement ? { left: placement.left, top: placement.top } : { left: 0, top: 0 }}
     >
-      <Icon size="100" src={Icons.Check} aria-hidden />
+      <Icon size="100" src={iconSrc} aria-hidden />
       <Text className={css.ToastText} size="T300">
         {toast.message}
       </Text>

@@ -7,9 +7,12 @@ import { OriginRect, recentInteractionOrigin } from '../../utils/interactionOrig
  * `showToast` picks up from the last press or key unless told otherwise.
  */
 
+export type ToastTone = 'success' | 'info' | 'warning' | 'critical';
+
 export type Toast = {
   id: number;
   message: string;
+  tone?: ToastTone;
   /** Where it was caused, in viewport pixels; undefined when nothing was pressed. */
   origin: OriginRect | undefined;
 };
@@ -46,7 +49,7 @@ export const currentToast = (): Toast | undefined => current;
  */
 export const showToast = (
   message: string,
-  options: { origin?: OriginRect | null; now?: number } = {}
+  options: { origin?: OriginRect | null; now?: number; tone?: ToastTone } = {}
 ): number => {
   const text = [...message.trim()].slice(0, MAX_TOAST_MESSAGE_CHARS).join('');
   if (!text) return 0;
@@ -54,7 +57,12 @@ export const showToast = (
   const origin = options.origin === undefined ? recentInteractionOrigin(now) : options.origin;
   const id = nextId;
   nextId += 1;
-  publish({ id, message: text, origin: origin ?? undefined });
+  publish({
+    id,
+    message: text,
+    ...(options.tone ? { tone: options.tone } : {}),
+    origin: origin ?? undefined,
+  });
   return id;
 };
 

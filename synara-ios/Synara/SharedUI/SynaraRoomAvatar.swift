@@ -63,18 +63,47 @@ struct SynaraRoomGlyphView: View {
 }
 
 /// An 8 pt presence dot at the bottom-right of a direct message's letter
-/// circle: success green online, warning orange away, tertiary offline. A thin ring in the list
-/// plane's colour keeps it apart from the circle.
+/// circle: success green online, warning orange away, tertiary offline. When
+/// Differentiate Without Color is enabled, distinct shapes separate each state
+/// (solid circle online, crescent/half-filled away, hollow ring offline).
 struct SynaraPresenceDot: View {
     let presence: RoomListPeerPresence
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
     var body: some View {
-        Circle()
-            .fill(fill)
-            .frame(width: SynaraMetrics.presenceDot, height: SynaraMetrics.presenceDot)
-            .padding(1.5)
-            .background(Circle().fill(SynaraColor.secondarySurface))
-            .accessibilityHidden(true)
+        Group {
+            if differentiateWithoutColor {
+                switch presence {
+                case .online:
+                    Circle()
+                        .fill(fill)
+                case .away:
+                    Circle()
+                        .stroke(fill, lineWidth: 1.5)
+                        .overlay(
+                            Rectangle()
+                                .fill(fill)
+                                .frame(width: SynaraMetrics.presenceDot * 0.5, height: 1.5)
+                        )
+                case .offline:
+                    Circle()
+                        .stroke(fill, lineWidth: 1.5)
+                }
+            } else {
+                switch presence {
+                case .offline:
+                    Circle()
+                        .stroke(fill, lineWidth: 1.5)
+                case .online, .away:
+                    Circle()
+                        .fill(fill)
+                }
+            }
+        }
+        .frame(width: SynaraMetrics.presenceDot, height: SynaraMetrics.presenceDot)
+        .padding(1.5)
+        .background(Circle().fill(SynaraColor.secondarySurface))
+        .accessibilityHidden(true)
     }
 
     private var fill: Color {

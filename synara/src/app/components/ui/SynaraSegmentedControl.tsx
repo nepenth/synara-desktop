@@ -54,6 +54,7 @@ export function SynaraSegmentedControl<T extends string>({
       role="group"
       aria-label={label}
       data-sliding={active}
+      data-disabled={disabled ? 'true' : undefined}
     >
       <span className={classNames(SelectionIndicator, css.Thumb)} {...indicatorProps} />
       {options.map((option, index) => {
