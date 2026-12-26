@@ -253,7 +253,11 @@ test('quiet-depth restyle covers new settings, explore, notes, approvals, and su
   assert.match(settingsCss, /&:focus-visible/);
   assert.doesNotMatch(appearance, /rgba\(255, 255, 255, 0\.18\)/);
   assert.match(appearance, /className=\{SettingsThemeSwatch\}/);
-  assert.match(appearance, /aria-haspopup="menu"/);
+  assert.match(appearance, /<SettingsSelectButton/);
+  assert.match(
+    source('src/app/features/settings/SettingsSelectButton.tsx'),
+    /aria-haspopup="menu"/
+  );
   assert.match(deviceTile, /wrap="Wrap"/);
   assert.match(deviceTile, /aria-expanded=\{details\}/);
   assert.match(deviceTile, /userSelect: 'all'/);

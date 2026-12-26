@@ -24,7 +24,7 @@ import {
   compactDiagnosticsReport,
   MAX_CLIPBOARD_REPORT_CHARS,
 } from '../../../utils/diagnosticsReport';
-import { SequenceCardStyle, SettingsQuietControl } from '../styles.css';
+import { SequenceCardStyle, SettingsDestructiveButton, SettingsTonalButton } from '../styles.css';
 import { SettingsPage, SettingsSection } from '../../../components/settings-layout';
 
 const formatBytes = (bytes: number): string => {
@@ -287,10 +287,11 @@ export function Diagnostics({ requestClose }: DiagnosticsProps) {
           )}
           <Box wrap="Wrap" gap="200">
             <Button
-              className={SettingsQuietControl}
+              className={SettingsTonalButton}
               size="300"
               variant="Primary"
               fill="Soft"
+              outlined
               radii="300"
               disabled={reportActionsDisabled}
               onClick={handleExport}
@@ -298,10 +299,11 @@ export function Diagnostics({ requestClose }: DiagnosticsProps) {
               <Text size="B300">{busyAction === 'export' ? 'Exporting…' : 'Export report'}</Text>
             </Button>
             <Button
-              className={SettingsQuietControl}
+              className={SettingsTonalButton}
               size="300"
               variant="Secondary"
-              fill="None"
+              fill="Soft"
+              outlined
               radii="300"
               disabled={reportActionsDisabled}
               onClick={handleCopy}
@@ -309,10 +311,11 @@ export function Diagnostics({ requestClose }: DiagnosticsProps) {
               <Text size="B300">{busyAction === 'copy' ? 'Copying…' : 'Copy recent'}</Text>
             </Button>
             <Button
-              className={SettingsQuietControl}
+              className={SettingsDestructiveButton}
               size="300"
               variant="Critical"
-              fill="None"
+              fill="Soft"
+              outlined
               radii="300"
               disabled={reportActionsDisabled}
               onClick={() => setConfirmClear(true)}

@@ -216,7 +216,15 @@ function NativeImportKeys({
               Imported {importState.data.keysProcessed} of{' '}
               {importState.data.totalKeysFound ?? importState.data.keysProcessed} keys.
             </Text>
-            <Button type="button" size="300" variant="Secondary" fill="Soft" onClick={onDone}>
+            <Button
+              type="button"
+              size="300"
+              variant="Secondary"
+              fill="Soft"
+              outlined
+              radii="300"
+              onClick={onDone}
+            >
               <Text as="span" size="B300">
                 Done
               </Text>

@@ -226,7 +226,8 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
     page: P.AppearancePage,
     section: 'Text',
     title: 'Page zoom',
-    description: 'Scale the whole interface, from 75% to 200%. Press Enter to apply.',
+    description:
+      'Scale the whole interface, from 75% to 200%. Changes apply when you press Enter or leave the field.',
     synonyms: ['zoom', 'scale', 'size', 'bigger', 'smaller', 'font size'],
   },
   {
@@ -777,7 +778,7 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
   },
   {
     page: P.SecurityPage,
-    section: 'Certificate-verified identities',
+    section: 'Certificate identities',
     title: 'Certificate-verified identities',
     synonyms: ['x.509', 'x509', 'certificate', 'ca'],
     when: 'nativeSession',

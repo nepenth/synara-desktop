@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Box, Button, Switch, Text, Spinner } from 'folds';
 import { SequenceCard } from '../../../components/sequence-card';
-import { SequenceCardStyle } from '../styles.css';
+import { SequenceCardStyle, SettingsTonalButton } from '../styles.css';
+import { InlineMessage } from '../../../components/inline-message';
 import { SettingTile } from '../../../components/setting-tile';
 import { InfoCard } from '../../../components/info-card';
 import { useDeviceList, useSplitCurrentDevice } from '../../../hooks/useDeviceList';
@@ -94,10 +95,7 @@ function ExcludeUnverifiedDevicesTile() {
   return (
     <SettingTile
       title="Exclude unverified devices"
-      description={
-        error ??
-        'Only send new encrypted room keys to devices verified by their owner. Bots and accounts without cross-signing will not be able to read new encrypted messages while this is on.'
-      }
+      description="Only send new encrypted room keys to devices verified by their owner. Bots and accounts without cross-signing will not be able to read new encrypted messages while this is on."
       after={
         <Switch
           variant="Primary"
@@ -106,7 +104,9 @@ function ExcludeUnverifiedDevicesTile() {
           disabled={saving}
         />
       }
-    />
+    >
+      {error && <InlineMessage tone="critical">{error}</InlineMessage>}
+    </SettingTile>
   );
 }
 
@@ -173,7 +173,11 @@ export function SecurityRecovery({ requestClose }: DevicesProps) {
               description={deviceLoadState.error}
               after={
                 <Button
+                  className={SettingsTonalButton}
                   size="300"
+                  variant="Secondary"
+                  fill="Soft"
+                  outlined
                   radii="300"
                   disabled={deviceLoadState.fetching}
                   before={

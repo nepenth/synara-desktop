@@ -286,6 +286,7 @@ test('every App Settings page file is listed as a page source', () => {
   const shells = new Set([
     'src/app/features/settings/Settings.tsx',
     'src/app/features/settings/AppSettingsRenderer.tsx',
+    'src/app/features/settings/SettingsSelectButton.tsx',
   ]);
   walk('src/app/features/settings').forEach((file) => {
     if (shells.has(file)) return;

@@ -135,8 +135,9 @@ test('maintenance actions live once, last on Advanced, not duplicated in About',
   assert.match(advanced, /<SettingsSection title="Maintenance">/);
   assert.match(advanced, /Reload application/);
   assert.match(advanced, /<Maintenance \/>\s*<\/SettingsPage>/);
-  // Reload keeps its critical styling.
-  assert.match(advanced, /onClick=\{\(\) => reloadApplication\(\)\}\s*variant="Critical"/);
+  // Reload keeps its critical styling and confirms before calling reloadApplication.
+  assert.match(advanced, /variant="Critical"[\s\S]*?Reload/);
+  assert.match(advanced, /<ConfirmDialog[\s\S]*?reloadApplication\(\)/);
   // The session store is diagnostics content, so it lives on Diagnostics (once).
   const integration = readFileSync(
     join(process.cwd(), 'src/app/features/settings/diagnostics/DesktopIntegration.tsx'),

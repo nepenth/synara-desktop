@@ -29,6 +29,12 @@ land an explicit amendment or replacement ADR before implementation.
 | [0004](0004-rust-language-boundaries.md)    | Rust and platform ownership boundaries | Accepted and clarified                           | 2026-09-01    |
 | [0005](0005-native-media-handle-channel.md) | Native media handle and byte channels  | Accepted and implemented                         | 2026-09-01    |
 
+## Proposed / draft candidates
+
+| ID                                                      | Decision                                       | Current status                                       | Last reviewed |
+| ------------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------- | ------------- |
+| [0006](0006-interactive-control-design-language.md)     | Interactive control design language & surfaces | Proposed (draft candidate; piloted in Settings)      | 2026-12-26    |
+
 ## Archived proposals
 
 - [2026-07-24 Matrix Rust SDK migration UX proposal](archive/2026-07-24-matrix-rust-sdk-migration-ux-proposal.md)

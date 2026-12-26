@@ -1,11 +1,34 @@
-import React, { useCallback, useEffect, useId, useState } from 'react';
-import { Box, Text, Button, Chip, Icon, Icons, Input, Spinner, Switch } from 'folds';
+import React, { MouseEventHandler, useCallback, useEffect, useId, useState } from 'react';
+import {
+  Box,
+  Button,
+  Chip,
+  config,
+  Icon,
+  Icons,
+  Input,
+  Menu,
+  MenuItem,
+  PopOut,
+  RectCords,
+  Spinner,
+  Switch,
+  Text,
+} from 'folds';
+import FocusTrap from '../../../components/FocusTrap';
 import { InlineMessage } from '../../../components/inline-message';
 import { SystemNotification } from './SystemNotification';
 import { AgentNotifications } from './AgentNotifications';
 import { SequenceCard } from '../../../components/sequence-card';
-import { SequenceCardStyle, SettingsQuietControl } from '../styles.css';
+import {
+  SequenceCardStyle,
+  SettingsInputChip,
+  SettingsQuietControl,
+  SettingsTonalButton,
+} from '../styles.css';
+import { SettingsSelectButton } from '../SettingsSelectButton';
 import { SettingTile } from '../../../components/setting-tile';
+import { stopPropagation } from '../../../utils/keyboard';
 import { AsyncStatus, useAsyncCallback } from '../../../hooks/useAsyncCallback';
 import {
   nativePushRulesAddKeyword,
@@ -25,41 +48,74 @@ const MODE_LABEL: Record<NativePushRuleMode, string> = {
 };
 
 function NativeModePicker({
+  label,
   value,
   onChange,
   disabled,
 }: {
+  label: string;
   value: NativePushRuleMode;
   onChange: (mode: NativePushRuleMode) => void;
   disabled?: boolean;
 }) {
+  const [menuCords, setMenuCords] = useState<RectCords>();
+
+  const handleMenu: MouseEventHandler<HTMLButtonElement> = (evt) => {
+    setMenuCords(evt.currentTarget.getBoundingClientRect());
+  };
+
   return (
-    <Box gap="100">
-      {(Object.keys(MODE_LABEL) as NativePushRuleMode[]).map((mode) => (
-        <Button
-          key={mode}
-          className={SettingsQuietControl}
-          size="300"
-          variant="Secondary"
-          fill={mode === value ? 'Soft' : 'None'}
-          outlined
-          radii="300"
-          aria-pressed={mode === value}
-          before={
-            <Icon
-              size="100"
-              src={Icons.Check}
-              aria-hidden
-              style={{ visibility: mode === value ? 'visible' : 'hidden' }}
-            />
-          }
-          disabled={disabled}
-          onClick={() => onChange(mode)}
-        >
-          <Text size="T300">{MODE_LABEL[mode]}</Text>
-        </Button>
-      ))}
-    </Box>
+    <>
+      <SettingsSelectButton
+        ariaLabel={label}
+        label={MODE_LABEL[value]}
+        expanded={menuCords !== undefined}
+        disabled={disabled}
+        onClick={handleMenu}
+      />
+      <PopOut
+        anchor={menuCords}
+        offset={5}
+        position="Bottom"
+        align="End"
+        content={
+          <FocusTrap
+            focusTrapOptions={{
+              initialFocus: false,
+              onDeactivate: () => setMenuCords(undefined),
+              clickOutsideDeactivates: true,
+              isKeyForward: (evt: KeyboardEvent) =>
+                evt.key === 'ArrowDown' || evt.key === 'ArrowRight',
+              isKeyBackward: (evt: KeyboardEvent) =>
+                evt.key === 'ArrowUp' || evt.key === 'ArrowLeft',
+              escapeDeactivates: stopPropagation,
+            }}
+          >
+            <Menu>
+              <Box direction="Column" gap="100" style={{ padding: config.space.S100 }}>
+                {(Object.keys(MODE_LABEL) as NativePushRuleMode[]).map((mode) => (
+                  <MenuItem
+                    key={mode}
+                    className={SettingsQuietControl}
+                    size="300"
+                    variant="Surface"
+                    radii="300"
+                    aria-pressed={mode === value}
+                    after={mode === value ? <Icon size="100" src={Icons.Check} /> : undefined}
+                    onClick={() => {
+                      onChange(mode);
+                      setMenuCords(undefined);
+                    }}
+                  >
+                    <Text size="T300">{MODE_LABEL[mode]}</Text>
+                  </MenuItem>
+                ))}
+              </Box>
+            </Menu>
+          </FocusTrap>
+        }
+      />
+    </>
   );
 }
 
@@ -126,6 +182,7 @@ function NativePushRulesEditor() {
 
   const modeRow = (
     title: string,
+    label: string,
     value: NativePushRuleMode | undefined,
     onChange: (mode: NativePushRuleMode) => void
   ) => (
@@ -134,7 +191,9 @@ function NativePushRulesEditor() {
         title={title}
         after={
           snapshot &&
-          value && <NativeModePicker value={value} disabled={busy} onChange={onChange} />
+          value && (
+            <NativeModePicker label={label} value={value} disabled={busy} onChange={onChange} />
+          )
         }
       />
     </SequenceCard>
@@ -146,14 +205,22 @@ function NativePushRulesEditor() {
         title="Direct messages"
         description="How much to notify for one-to-one conversations."
       >
-        {modeRow('Unencrypted', snapshot?.dm, (mode) => setDefault(false, true, mode))}
-        {modeRow('Encrypted', snapshot?.dmEncrypted, (mode) => setDefault(true, true, mode))}
+        {modeRow('Unencrypted', 'Unencrypted direct messages', snapshot?.dm, (mode) =>
+          setDefault(false, true, mode)
+        )}
+        {modeRow('Encrypted', 'Encrypted direct messages', snapshot?.dmEncrypted, (mode) =>
+          setDefault(true, true, mode)
+        )}
         <SectionError message={sectionError('defaults')} />
       </SettingsSection>
 
       <SettingsSection title="Rooms" description="How much to notify for group rooms.">
-        {modeRow('Unencrypted', snapshot?.group, (mode) => setDefault(false, false, mode))}
-        {modeRow('Encrypted', snapshot?.groupEncrypted, (mode) => setDefault(true, false, mode))}
+        {modeRow('Unencrypted', 'Unencrypted rooms', snapshot?.group, (mode) =>
+          setDefault(false, false, mode)
+        )}
+        {modeRow('Encrypted', 'Encrypted rooms', snapshot?.groupEncrypted, (mode) =>
+          setDefault(true, false, mode)
+        )}
       </SettingsSection>
 
       <SettingsSection title="Mentions" description="Always notify when a message mentions you.">
@@ -229,17 +296,19 @@ function NativePushRulesEditor() {
                   value={keyword}
                   onChange={(evt) => setKeyword(evt.currentTarget.value)}
                   variant="Secondary"
+                  outlined
                   radii="300"
                   readOnly={busy}
                 />
               </Box>
               <Button
-                className={SettingsQuietControl}
+                className={SettingsTonalButton}
                 size="400"
                 variant="Secondary"
                 fill="Soft"
                 outlined
                 radii="300"
+                before={!busy ? <Icon size="100" src={Icons.Plus} /> : undefined}
                 type="submit"
                 disabled={busy || !keyword.trim()}
               >
@@ -252,9 +321,10 @@ function NativePushRulesEditor() {
                 {snapshot.keywords.map((item) => (
                   <Chip
                     key={item}
-                    className={SettingsQuietControl}
+                    className={SettingsInputChip}
                     variant="Secondary"
-                    fill="None"
+                    fill="Soft"
+                    outlined
                     radii="Pill"
                     after={<Icon src={Icons.Cross} size="100" />}
                     onClick={() =>
@@ -280,12 +350,13 @@ function NativePushRulesEditor() {
             <SectionError message="Couldn't load your notification rules. Retry to see the current settings." />
           </Box>
           <Button
-            className={SettingsQuietControl}
+            className={SettingsTonalButton}
             size="300"
             variant="Secondary"
             fill="Soft"
             outlined
             radii="300"
+            before={<Icon size="100" src={Icons.Reload} />}
             onClick={load}
           >
             <Text size="B300">Retry</Text>

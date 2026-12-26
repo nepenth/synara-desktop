@@ -1,6 +1,7 @@
 import React, { FormEventHandler, ReactNode, useCallback, useState } from 'react';
-import { Box, Text, Button, Spinner, color } from 'folds';
+import { Box, Text, Button, Spinner } from 'folds';
 import { PasswordInput } from './password-input';
+import { InlineMessage } from './inline-message';
 import { AsyncStatus, useAsyncCallback } from '../hooks/useAsyncCallback';
 import { useNativeSecretStorage } from '../hooks/useNativeSecretStorage';
 import {
@@ -68,7 +69,14 @@ export function NativeSecretStorageAction({
 
   if (action === 'none' && !resetting) {
     return allowReset ? (
-      <Button size="300" fill="Soft" variant="Warning" onClick={() => setResetting(true)}>
+      <Button
+        size="300"
+        radii="300"
+        fill="Soft"
+        outlined
+        variant="Warning"
+        onClick={() => setResetting(true)}
+      >
         <Text size="B300">Replace Recovery Key</Text>
       </Button>
     ) : null;
@@ -125,26 +133,32 @@ export function NativeSecretStorageAction({
           </Text>
         </Button>
         {action === 'reset' && (
-          <Button type="button" fill="Soft" disabled={working} onClick={() => setResetting(false)}>
+          <Button
+            type="button"
+            variant="Secondary"
+            fill="Soft"
+            outlined
+            radii="300"
+            disabled={working}
+            onClick={() => setResetting(false)}
+          >
             <Text size="B400">Cancel</Text>
           </Button>
         )}
       </Box>
       {operationState.status === AsyncStatus.Error && (
-        <Text size="T200" style={{ color: color.Critical.Main }}>
-          <b>
-            {composerErrorMessage(
-              operationState.error,
-              'Synara could not update secret storage. Try again.'
-            )}
-          </b>
-        </Text>
+        <InlineMessage tone="critical">
+          {composerErrorMessage(
+            operationState.error,
+            'Synara could not update secret storage. Try again.'
+          )}
+        </InlineMessage>
       )}
       {operationState.status === AsyncStatus.Success && operationState.data.recoveryKey && (
-        <Box gap="100">
-          <Text size="T200" style={{ color: color.Success.Main }}>
-            <b>Recovery is ready. Copy this key now. Synara does not save it to Downloads.</b>
-          </Text>
+        <Box direction="Column" gap="100">
+          <InlineMessage tone="success">
+            Recovery is ready. Copy this key now. Synara does not save it to Downloads.
+          </InlineMessage>
           <Text size="T200" style={{ wordBreak: 'break-all' }}>
             {operationState.data.recoveryKey}
           </Text>
@@ -202,11 +216,7 @@ export function NativeSecretStorageTile() {
           )}
         </>
       )}
-      {error && (
-        <Text size="T200" style={{ color: color.Critical.Main }}>
-          <b>{error}</b>
-        </Text>
-      )}
+      {error && <InlineMessage tone="critical">{error}</InlineMessage>}
     </InfoCard>
   );
 }
@@ -220,9 +230,9 @@ export function NativeSecretStorageGate({
   if (loading) return <Spinner size="200" variant="Secondary" />;
   if (error || !status) {
     return (
-      <Text size="T200" style={{ color: color.Critical.Main }}>
+      <InlineMessage tone="critical">
         Synara could not reach secret storage. Restart Synara and try again.
-      </Text>
+      </InlineMessage>
     );
   }
   if (!status.unlocked) {

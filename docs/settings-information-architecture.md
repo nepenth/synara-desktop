@@ -1,6 +1,9 @@
 # Settings information architecture
 
 How app Settings is organised on desktop, why, and where a new setting goes.
+For the shared control language, resting affordance rules, save semantics, and
+destructive confirmation standards across Desktop and iOS, see
+[`docs/settings-design-language.md`](./settings-design-language.md).
 Room and space settings (`features/common-settings`, `room-settings`,
 `space-settings`) are separate and not covered here.
 
@@ -30,6 +33,7 @@ Room and space settings (`features/common-settings`, `room-settings`,
 | App      | Notifications             | System · Agent notifications · Direct messages · Rooms · Mentions · Keywords |
 | Chat     | Messages                  | Composer · Timeline · Drafts                                                 |
 | Chat     | Media & links             | Media · GIFs · Links                                                         |
+| Chat     | Voice (desktop app)       | Live Voice                                                                   |
 | Chat     | Privacy                   | Activity · Blocked users                                                     |
 | Account  | Account                   | Profile · Matrix ID · Password · Contact                                     |
 | Account  | Security & recovery       | Verification · Recovery · Certificate identities · Danger zone               |
@@ -129,6 +133,7 @@ Account; Log out is the last row.
 | App      | Notifications       | Permission · Direct messages · Rooms · Mentions · Keywords · Agent approvals · Previews · Troubleshooting |
 | Chat     | Messages            | Drafts                                                                                     |
 | Chat     | Media & links       | GIFs · Links                                                                               |
+| Chat     | Voice               | Direct Live Voice · Live Voice · Voice & microphone · Room replies & instructions          |
 | Chat     | Privacy             | Activity · Blocked users                                                                   |
 | Account  | Security & recovery | Verification · Recovery · Danger zone                                                      |
 | Account  | Sessions            | Sessions · This session                                                                    |

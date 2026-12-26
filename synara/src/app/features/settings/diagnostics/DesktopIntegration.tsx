@@ -5,7 +5,7 @@ import { SequenceCard } from '../../../components/sequence-card';
 import { SettingTile } from '../../../components/setting-tile';
 import { InlineMessage } from '../../../components/inline-message';
 import { SettingsSection } from '../../../components/settings-layout';
-import { SequenceCardStyle, SettingsQuietControl } from '../styles.css';
+import { SequenceCardStyle, SettingsTonalButton } from '../styles.css';
 import {
   getPlatformIntegrationStatus,
   getPlatformSecretStoreSessionPersistence,
@@ -147,7 +147,7 @@ function SecretStoreTile() {
         title={t('modernization.settings.secret_store.status_title', 'Native session store')}
         description={details}
         after={
-          <Chip variant={badgeVariant} radii="Pill" outlined>
+          <Chip as="span" variant={badgeVariant} radii="Pill" outlined>
             <Text size="B300">{statusLabel}</Text>
           </Chip>
         }
@@ -208,10 +208,11 @@ export function DesktopIntegrationSection() {
       description={`${formatSessionLabel(status)} · ${formatDistroLabel(status)}`}
       after={
         <Button
-          className={SettingsQuietControl}
+          className={SettingsTonalButton}
           size="300"
           variant="Secondary"
-          fill="None"
+          fill="Soft"
+          outlined
           radii="300"
           onClick={copyDiagnostics}
         >

@@ -302,7 +302,14 @@ export function IdentityResetButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button size="300" radii="300" variant="Critical" fill="Soft" onClick={() => setOpen(true)}>
+      <Button
+        size="300"
+        radii="300"
+        variant="Critical"
+        fill="Soft"
+        outlined
+        onClick={() => setOpen(true)}
+      >
         <Text as="span" size="B300">
           {IDENTITY_RESET_COPY.title}
         </Text>

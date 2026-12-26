@@ -1,31 +1,16 @@
-import {
-  Badge,
-  Box,
-  Button,
-  color,
-  config,
-  Header,
-  Icon,
-  IconButton,
-  Icons,
-  Overlay,
-  OverlayBackdrop,
-  OverlayCenter,
-  Spinner,
-  Text,
-} from 'folds';
-import { Dialog } from '../../../components/modal-dialog';
+import { Badge, Button, Spinner, Text } from 'folds';
 import React, { useCallback, useState } from 'react';
 import type { MatrixError } from '../../../utils/matrix';
-import FocusTrap from '../../../components/FocusTrap';
+import { ConfirmDialog } from '../../../components/confirm-dialog';
+import { InlineMessage } from '../../../components/inline-message';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../../room-settings/styles.css';
+import { SettingsTonalButton } from '../../settings/styles.css';
 import { SettingTile } from '../../../components/setting-tile';
 import { StateEvent } from '../../../../types/matrix/room';
 import { AsyncStatus, useAsyncCallback } from '../../../hooks/useAsyncCallback';
 import { useRoom } from '../../../hooks/useRoom';
 import { useStateEvent } from '../../../hooks/useStateEvent';
-import { stopPropagation } from '../../../utils/keyboard';
 import { RoomPermissionsAPI } from '../../../hooks/useRoomPermissions';
 import { useSetting } from '../../../state/hooks/settings';
 import { settingsAtom, getSharedSettings } from '../../../state/settings';
@@ -147,54 +132,21 @@ export function RoomEncryption({ permissions }: RoomEncryptionProps) {
         }
       >
         {enableState.status === AsyncStatus.Error && (
-          <Text style={{ color: color.Critical.Main }} size="T200">
+          <InlineMessage tone="critical">
             {(enableState.error as MatrixError).message}
-          </Text>
+          </InlineMessage>
         )}
         {prompt && (
-          <Overlay open backdrop={<OverlayBackdrop />}>
-            <OverlayCenter>
-              <FocusTrap
-                focusTrapOptions={{
-                  initialFocus: false,
-                  onDeactivate: () => setPrompt(false),
-                  clickOutsideDeactivates: true,
-                  escapeDeactivates: stopPropagation,
-                }}
-              >
-                <Dialog variant="Surface">
-                  <Header
-                    style={{
-                      padding: `0 ${config.space.S200} 0 ${config.space.S400}`,
-                      borderBottomWidth: config.borderWidth.B300,
-                    }}
-                    variant="Surface"
-                    size="500"
-                  >
-                    <Box grow="Yes">
-                      <Text size="H4">Enable Encryption</Text>
-                    </Box>
-                    <IconButton
-                      size="300"
-                      onClick={() => setPrompt(false)}
-                      radii="300"
-                      aria-label="Close"
-                    >
-                      <Icon src={Icons.Cross} />
-                    </IconButton>
-                  </Header>
-                  <Box style={{ padding: config.space.S400 }} direction="Column" gap="400">
-                    <Text priority="400">
-                      Are you sure? Once enabled, encryption cannot be disabled!
-                    </Text>
-                    <Button type="submit" variant="Primary" onClick={handleEnable}>
-                      <Text size="B400">Enable E2E Encryption</Text>
-                    </Button>
-                  </Box>
-                </Dialog>
-              </FocusTrap>
-            </OverlayCenter>
-          </Overlay>
+          <ConfirmDialog
+            title="Enable room encryption?"
+            description="Once enabled, end-to-end encryption cannot be disabled for this room."
+            confirmLabel="Enable E2E Encryption"
+            busyLabel="Enabling…"
+            tone="primary"
+            busy={enabling}
+            onConfirm={handleEnable}
+            onCancel={() => setPrompt(false)}
+          />
         )}
       </SettingTile>
       {stateEncrypted && (
@@ -214,9 +166,11 @@ export function RoomEncryption({ permissions }: RoomEncryptionProps) {
           description="Experimental MSC4362. Older clients will not see this room's name, topic, or avatar. Cannot be disabled after opt-in. This device will still decrypt rooms that already have the flag if you turn the account setting off."
           after={
             <Button
+              className={SettingsTonalButton}
               size="300"
               variant="Secondary"
               fill="Soft"
+              outlined
               radii="300"
               disabled={!canEnable || optingIn}
               onClick={() => setOptInPrompt(true)}
@@ -227,55 +181,21 @@ export function RoomEncryption({ permissions }: RoomEncryptionProps) {
           }
         >
           {optInState.status === AsyncStatus.Error && (
-            <Text style={{ color: color.Critical.Main }} size="T200">
+            <InlineMessage tone="critical">
               {(optInState.error as MatrixError).message}
-            </Text>
+            </InlineMessage>
           )}
           {optInPrompt && (
-            <Overlay open backdrop={<OverlayBackdrop />}>
-              <OverlayCenter>
-                <FocusTrap
-                  focusTrapOptions={{
-                    initialFocus: false,
-                    onDeactivate: () => setOptInPrompt(false),
-                    clickOutsideDeactivates: true,
-                    escapeDeactivates: stopPropagation,
-                  }}
-                >
-                  <Dialog variant="Surface">
-                    <Header
-                      style={{
-                        padding: `0 ${config.space.S200} 0 ${config.space.S400}`,
-                        borderBottomWidth: config.borderWidth.B300,
-                      }}
-                      variant="Surface"
-                      size="500"
-                    >
-                      <Box grow="Yes">
-                        <Text size="H4">Encrypt state events</Text>
-                      </Box>
-                      <IconButton
-                        size="300"
-                        onClick={() => setOptInPrompt(false)}
-                        radii="300"
-                        aria-label="Close"
-                      >
-                        <Icon src={Icons.Cross} />
-                      </IconButton>
-                    </Header>
-                    <Box style={{ padding: config.space.S400 }} direction="Column" gap="400">
-                      <Text priority="400">
-                        Eligible state events will be encrypted. Older clients will lose room name,
-                        topic, and avatar. This cannot be turned off.
-                      </Text>
-                      <Button type="submit" variant="Primary" onClick={handleOptIn}>
-                        <Text size="B400">Encrypt state events</Text>
-                      </Button>
-                    </Box>
-                  </Dialog>
-                </FocusTrap>
-              </OverlayCenter>
-            </Overlay>
+            <ConfirmDialog
+              title="Encrypt state events?"
+              description="Eligible state events will be encrypted. Older clients will lose room name, topic, and avatar. This cannot be turned off."
+              confirmLabel="Encrypt state events"
+              busyLabel="Enabling…"
+              tone="primary"
+              busy={optingIn}
+              onConfirm={handleOptIn}
+              onCancel={() => setOptInPrompt(false)}
+            />
           )}
         </SettingTile>
       )}

@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Box, Button, Input, Spinner, Switch, Text } from 'folds';
+import { Box, Button, Icon, Icons, Input, Spinner, Switch, Text } from 'folds';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SettingTile } from '../../../components/setting-tile';
-import { SequenceCardStyle, SettingsQuietControl } from '../styles.css';
+import { SequenceCardStyle, SettingsDestructiveButton, SettingsTonalButton } from '../styles.css';
 import {
   loadAgentNotificationPreferences,
   saveAgentNotificationPreferences,
@@ -134,10 +134,13 @@ export function AgentNotifications() {
                     <Text size="T300">{id}</Text>
                   </Box>
                   <Button
-                    className={SettingsQuietControl}
+                    className={SettingsDestructiveButton}
                     size="300"
-                    variant="Secondary"
-                    fill="None"
+                    radii="300"
+                    variant="Critical"
+                    fill="Soft"
+                    outlined
+                    before={<Icon size="100" src={Icons.Delete} />}
                     disabled={saving || loading}
                     onClick={() =>
                       void save({
@@ -147,7 +150,7 @@ export function AgentNotifications() {
                     }
                     aria-label={`Remove ${id}`}
                   >
-                    <Text size="T300">Remove</Text>
+                    <Text size="B300">Remove</Text>
                   </Button>
                 </Box>
               ))}
@@ -174,6 +177,9 @@ export function AgentNotifications() {
                   </Text>
                   <Input
                     id={agentIdInput}
+                    variant="Secondary"
+                    radii="300"
+                    outlined
                     placeholder="@agent:example.org"
                     value={agentId}
                     onChange={(event) => setAgentId(event.currentTarget.value)}
@@ -181,14 +187,17 @@ export function AgentNotifications() {
                   />
                 </Box>
                 <Button
-                  className={SettingsQuietControl}
+                  className={SettingsTonalButton}
                   size="400"
+                  radii="300"
                   variant="Secondary"
                   fill="Soft"
+                  outlined
+                  before={<Icon size="100" src={Icons.Plus} />}
                   type="submit"
                   disabled={saving || loading || !agentId.trim()}
                 >
-                  <Text size="T300">Add</Text>
+                  <Text size="B400">Add</Text>
                 </Button>
               </Box>
             </Box>
@@ -231,7 +240,13 @@ export function AgentNotifications() {
         <SettingTile
           title="Show approval details"
           description="Show the reason and requested command in agent approval notifications. When off, approval notifications only name the room."
-          after={<Switch value={showApprovalDetails} onChange={setShowApprovalDetails} />}
+          after={
+            <Switch
+              variant="Primary"
+              value={showApprovalDetails}
+              onChange={setShowApprovalDetails}
+            />
+          }
         />
       </SequenceCard>
     </SettingsSection>

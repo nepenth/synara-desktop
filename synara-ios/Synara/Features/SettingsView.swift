@@ -361,6 +361,7 @@ private struct AccountSettingsView: View {
     @State private var emailPassword = ""
     @State private var needsEmailPassword = false
     @State private var emailMessage: String?
+    @State private var pendingEmailRemoval: String?
     @State private var accountManagementURL: URL?
 
     var body: some View {
@@ -441,13 +442,11 @@ private struct AccountSettingsView: View {
 
             Section {
                 ForEach(emails, id: \.self) { address in
-                    Button(role: .destructive) {
-                        Task {
-                            _ = await environment.matrix.deleteThreepidEmail(address)
-                            emails = await environment.matrix.threepidEmails()
-                        }
-                    } label: {
-                        Text(address)
+                    SettingsRemovableRow(
+                        title: address,
+                        accessibilityLabel: "Remove \(address)"
+                    ) {
+                        pendingEmailRemoval = address
                     }
                     .accessibilityIdentifier("SettingsEmail-\(address)")
                 }
@@ -509,7 +508,7 @@ private struct AccountSettingsView: View {
                 Button("Clear status") {
                     clearUserStatus()
                 }
-                .disabled(isSettingStatus)
+                .disabled(isSettingStatus || (statusEmojiDraft.isEmpty && statusTextDraft.isEmpty))
                 .accessibilityIdentifier("SettingsUserStatusClear")
                 if let statusMessage {
                     Text(statusMessage)
@@ -522,6 +521,31 @@ private struct AccountSettingsView: View {
         .navigationTitle(SettingsPage.account.title)
         .synaraSettingsChrome()
         .accessibilityIdentifier(SettingsPage.account.screenIdentifier)
+        .confirmationDialog(
+            "Remove email address?",
+            isPresented: Binding(
+                get: { pendingEmailRemoval != nil },
+                set: { if $0 == false { pendingEmailRemoval = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            if let address = pendingEmailRemoval {
+                Button("Remove email", role: .destructive) {
+                    pendingEmailRemoval = nil
+                    Task {
+                        _ = await environment.matrix.deleteThreepidEmail(address)
+                        emails = await environment.matrix.threepidEmails()
+                    }
+                }
+            }
+            Button("Cancel", role: .cancel) {
+                pendingEmailRemoval = nil
+            }
+        } message: {
+            if let address = pendingEmailRemoval {
+                Text("You will no longer be able to use \(address) to recover or identify your account.")
+            }
+        }
         .onChange(of: selectedAvatarPhoto) { item in
             if let item {
                 uploadAvatar(item)
@@ -940,13 +964,14 @@ private struct PrivacySettingsView: View {
 
             Section {
                 ForEach(ignoredUserIDs, id: \.self) { userID in
-                    Button(role: .destructive) {
+                    SettingsRemovableRow(
+                        title: userID,
+                        accessibilityLabel: "Unblock \(userID)"
+                    ) {
                         Task {
                             _ = await environment.matrix.unignoreUser(userID)
                             ignoredUserIDs = await environment.matrix.ignoredUserIDs()
                         }
-                    } label: {
-                        Text(userID)
                     }
                     .accessibilityIdentifier("SettingsBlockedUser-\(userID)")
                 }
@@ -1024,6 +1049,9 @@ private struct VoiceSettingsView: View {
     @State private var liveVoiceProbing = false
     @State private var liveVoiceProbeNotice: String?
     @State private var liveVoiceProbeGeneration = 0
+    @State private var liveVoiceSyncGeneration = 0
+    @State private var liveVoiceSyncTask: Task<Void, Never>?
+    @State private var showsClearTokenConfirmation = false
     @State private var isHydratingLiveVoice = false
 
     private var currentLiveVoiceOrigin: String? {
@@ -1094,6 +1122,27 @@ private struct VoiceSettingsView: View {
     var body: some View {
         Form {
             Section {
+                Button {
+                    SynaraHaptics.trigger(.lightImpact)
+                    flushPendingLiveVoiceSync()
+                    environment.router.present(.generalVoice)
+                } label: {
+                    Label("Start Live Voice", systemImage: "waveform")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .disabled(liveVoiceEndpointDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || liveVoiceValidationError != nil)
+                .accessibilityIdentifier("LiveVoiceStartGeneralButton")
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                .listRowBackground(Color.clear)
+            } header: {
+                Text("Direct Live Voice")
+            } footer: {
+                Text("Talk directly with your configured voice endpoint outside any Matrix room, or start a room session from any room's header.")
+            }
+
+            Section {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Protocol")
                         .font(SynaraTypography.supporting)
@@ -1144,7 +1193,7 @@ private struct VoiceSettingsView: View {
                         liveVoice.clearDiscoveredCapabilities()
                         liveVoiceProbeNotice = nil
                         liveVoice.refreshTokenPresence(forOrigin: currentLiveVoiceOrigin)
-                        syncLiveVoicePreferencesIfValid()
+                        scheduleLiveVoiceSync()
                     }
 
                 if let validationError = liveVoiceValidationError {
@@ -1164,15 +1213,15 @@ private struct VoiceSettingsView: View {
                             normalized.isEmpty ? nil : normalized,
                             for: LiveVoiceSettings.modelKey
                         )
-                        syncLiveVoicePreferencesIfValid()
+                        scheduleLiveVoiceSync()
                     }
 
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: SynaraSpacing.small) {
                     HStack {
                         Text("Access token / API key")
                             .font(SynaraTypography.supporting.weight(.medium))
                         Spacer()
-                        HStack(spacing: 5) {
+                        HStack(spacing: SynaraSpacing.xSmall) {
                             Circle()
                                 .fill(tokenSyncBadgeColor)
                                 .frame(width: 6, height: 6)
@@ -1180,8 +1229,8 @@ private struct VoiceSettingsView: View {
                                 .font(SynaraTypography.fineMetaBold)
                                 .foregroundStyle(tokenSyncBadgeColor)
                         }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
+                        .padding(.horizontal, SynaraSpacing.small)
+                        .padding(.vertical, SynaraSpacing.xSmall)
                         .background(tokenSyncBadgeColor.opacity(0.14))
                         .clipShape(Capsule(style: .continuous))
                     }
@@ -1208,7 +1257,7 @@ private struct VoiceSettingsView: View {
                     Spacer()
 
                     Button("Clear token", role: .destructive) {
-                        clearLiveVoiceToken()
+                        showsClearTokenConfirmation = true
                     }
                     .buttonStyle(.borderless)
                     .disabled(liveVoice.hasStoredToken == false)
@@ -1224,7 +1273,13 @@ private struct VoiceSettingsView: View {
                         .font(SynaraTypography.messageMeta)
                         .foregroundStyle(SynaraColor.secondaryText)
                 }
+            } header: {
+                Text("Live Voice")
+            } footer: {
+                Text("Connect any OpenAI Realtime or Gemini Live endpoint over trusted wss:// (or loopback ws://). Leave blank to hide Live Voice controls across rooms. Endpoint preferences sync via Matrix account data; API keys and tokens are encrypted via Matrix Secret Storage (Recovery) with local Keychain fallback.")
+            }
 
+            Section {
                 Button {
                     probeLiveVoiceEndpoint()
                 } label: {
@@ -1239,15 +1294,6 @@ private struct VoiceSettingsView: View {
                 }
                 .disabled(liveVoiceProbing || liveVoiceEndpointDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || liveVoiceValidationError != nil)
                 .accessibilityIdentifier("LiveVoiceProbeButton")
-
-                Button {
-                    SynaraHaptics.trigger(.lightImpact)
-                    environment.router.present(.generalVoice)
-                } label: {
-                    Label("Start Live Voice", systemImage: "waveform")
-                }
-                .disabled(liveVoiceEndpointDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || liveVoiceValidationError != nil)
-                .accessibilityIdentifier("LiveVoiceStartGeneralButton")
 
                 if let voices = liveVoice.discoveredCapabilities?.voices, voices.isEmpty == false {
                     let voiceIsCustom = liveVoiceIDDraft.isEmpty == false && voices.contains(where: { $0.id == liveVoiceIDDraft }) == false
@@ -1280,7 +1326,7 @@ private struct VoiceSettingsView: View {
                                     normalized.isEmpty ? nil : normalized,
                                     for: LiveVoiceSettings.voicePresetKey
                                 )
-                                syncLiveVoicePreferencesIfValid()
+                                scheduleLiveVoiceSync()
                             }
                     } else {
                         Button("Enter custom voice ID") {
@@ -1300,7 +1346,7 @@ private struct VoiceSettingsView: View {
                                 normalized.isEmpty ? nil : normalized,
                                 for: LiveVoiceSettings.voicePresetKey
                             )
-                            syncLiveVoicePreferencesIfValid()
+                            scheduleLiveVoiceSync()
                         }
                 }
 
@@ -1337,7 +1383,11 @@ private struct VoiceSettingsView: View {
                     .foregroundStyle(SynaraColor.secondaryText)
                 }
                 .padding(.vertical, 2)
+            } header: {
+                Text("Voice & microphone")
+            }
 
+            Section {
                 Toggle(isOn: $liveVoiceAutoSpeakAgentReplies) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Read agent replies aloud")
@@ -1378,7 +1428,7 @@ private struct VoiceSettingsView: View {
                 }
                 .padding(.vertical, 2)
 
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: SynaraSpacing.small) {
                     Text("Room instructions (optional)")
                         .font(SynaraTypography.supporting)
                     TextField(
@@ -1395,7 +1445,7 @@ private struct VoiceSettingsView: View {
                             normalized.isEmpty ? nil : normalized,
                             for: LiveVoiceSettings.roomInstructionsKey
                         )
-                        syncLiveVoicePreferencesIfValid()
+                        scheduleLiveVoiceSync()
                     }
                     Text("Synced across devices. Appended to Synara's built-in room voice instructions.")
                         .font(SynaraTypography.messageMeta)
@@ -1403,14 +1453,27 @@ private struct VoiceSettingsView: View {
                 }
                 .padding(.vertical, 2)
             } header: {
-                Text("Live Voice")
-            } footer: {
-                Text("Connect any OpenAI Realtime or Gemini Live endpoint over trusted wss:// (or loopback ws://). Leave blank to hide Live Voice controls across rooms. Endpoint preferences sync via Matrix account data; API keys and tokens are encrypted via Matrix Secret Storage (Recovery) with local Keychain fallback.")
+                Text("Room replies & instructions")
             }
         }
         .navigationTitle(SettingsPage.voice.title)
         .synaraSettingsChrome()
         .accessibilityIdentifier(SettingsPage.voice.screenIdentifier)
+        .confirmationDialog(
+            "Clear stored Live Voice token?",
+            isPresented: $showsClearTokenConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Clear token", role: .destructive) {
+                clearLiveVoiceToken()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Synara will remove your saved Live Voice API key or access token from this device and Recovery sync.")
+        }
+        .onDisappear {
+            flushPendingLiveVoiceSync()
+        }
         .task {
             isHydratingLiveVoice = true
             liveVoiceProtocol = LiveVoiceSettings.voiceProtocol(in: environment.settings)
@@ -1443,7 +1506,27 @@ private struct VoiceSettingsView: View {
         }
     }
 
+    private func scheduleLiveVoiceSync() {
+        liveVoiceSyncTask?.cancel()
+        liveVoiceSyncGeneration &+= 1
+        let generation = liveVoiceSyncGeneration
+        liveVoiceSyncTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            guard Task.isCancelled == false, liveVoiceSyncGeneration == generation else { return }
+            liveVoiceSyncTask = nil
+            syncLiveVoicePreferencesIfValid()
+        }
+    }
+
+    private func flushPendingLiveVoiceSync() {
+        guard liveVoiceSyncTask != nil else { return }
+        liveVoiceSyncTask?.cancel()
+        liveVoiceSyncTask = nil
+        syncLiveVoicePreferencesIfValid()
+    }
+
     private func syncLiveVoicePreferencesIfValid() {
+        guard isHydratingLiveVoice == false else { return }
         let trimmed = liveVoiceEndpointDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.isEmpty || LiveVoiceSettings.validateEndpointURL(trimmed).valid else { return }
         let synced = LiveVoiceSettings.syncedSettings(from: environment.settings)
@@ -1610,13 +1693,15 @@ private struct SessionDeviceRow: View {
                             .accessibilityIdentifier("SignOutSessionButton-\(device.id)")
                     } label: {
                         Image(systemName: "ellipsis.circle")
+                            .frame(minWidth: SynaraHitTarget.minimum, minHeight: SynaraHitTarget.minimum)
+                            .contentShape(Rectangle())
                             .accessibilityLabel("Actions for \(device.displayName)")
                     }
                     .accessibilityIdentifier("SessionActionsButton-\(device.id)")
                 }
             }
-            if device.isCurrent == false {
-                Text(device.displayName)
+            if device.isCurrent == false, device.id != device.displayName {
+                Text(device.id)
                     .font(SynaraTypography.supporting)
                     .foregroundStyle(SynaraColor.secondaryText)
                     .textSelection(.enabled)
@@ -1967,13 +2052,13 @@ private struct NotificationSettingsView: View {
                 }
                 Section("Keywords") {
                     ForEach(pushRules.keywords, id: \.self) { keyword in
-                        Button(role: .destructive) {
+                        SettingsRemovableRow(
+                            title: keyword,
+                            accessibilityLabel: "Remove keyword \(keyword)"
+                        ) {
                             let matrix = environment.matrix
                             Task { await pushRuleSettings.removeKeyword(keyword, using: matrix) }
-                        } label: {
-                            Text(keyword)
                         }
-                        .accessibilityHint("Removes this keyword")
                         .accessibilityIdentifier("NotificationKeyword-\(keyword)")
                     }
                     TextField("Keyword", text: $keywordDraft)
@@ -2072,6 +2157,8 @@ private struct NotificationDiagnosticsSettingsView: View {
     @State private var pushRegistrationStatus = ""
     @State private var notificationDiagnostics: [SynaraNotificationDiagnosticEntry] = []
     @State private var notificationDiagnosticReport = ""
+    @State private var copyNotice: String?
+    @State private var showsClearConfirmation = false
 
     var body: some View {
         Form {
@@ -2126,6 +2213,7 @@ private struct NotificationDiagnosticsSettingsView: View {
                 .accessibilityIdentifier("RefreshNotificationDiagnosticsButton")
                 Button("Copy diagnostic report") {
                     UIPasteboard.general.string = notificationDiagnosticReport
+                    copyNotice = String(localized: "Diagnostic report copied.")
                 }
                 .disabled(notificationDiagnosticReport.isEmpty)
                 .accessibilityIdentifier("CopyNotificationDiagnosticReportButton")
@@ -2136,8 +2224,7 @@ private struct NotificationDiagnosticsSettingsView: View {
                 .accessibilityIdentifier("ShareNotificationDiagnosticReportButton")
                 if notificationDiagnostics.isEmpty == false {
                     Button("Clear diagnostics", role: .destructive) {
-                        SynaraNotificationDiagnostics.clear()
-                        reloadNotificationDiagnostics()
+                        showsClearConfirmation = true
                     }
                     .accessibilityIdentifier("ClearNotificationDiagnosticsButton")
                 }
@@ -2150,6 +2237,20 @@ private struct NotificationDiagnosticsSettingsView: View {
         .navigationTitle(SettingsPage.diagnostics.title)
         .synaraSettingsChrome()
         .accessibilityIdentifier(SettingsPage.diagnostics.screenIdentifier)
+        .synaraTransientNotice($copyNotice, systemImage: "doc.on.doc")
+        .confirmationDialog(
+            "Clear diagnostic records?",
+            isPresented: $showsClearConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Clear diagnostics", role: .destructive) {
+                SynaraNotificationDiagnostics.clear()
+                reloadNotificationDiagnostics()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Reports stored on this device are deleted. Nothing is sent anywhere.")
+        }
         .task {
             reloadNotificationDiagnostics()
         }
@@ -2250,8 +2351,6 @@ private struct RichLinkSettingsView: View {
                             .accessibilityIdentifier("RichLinkLinkPreviews-\(mode.rawValue)")
                     }
                 }
-                .pickerStyle(.inline)
-                .labelsHidden()
                 .accessibilityIdentifier("RichLinkLinkPreviewsPicker")
                 .onChange(of: linkPreviewMode) { value in
                     guard didLoad else { return }
@@ -2507,8 +2606,6 @@ private struct AppearanceSettingsView: View {
                             .accessibilityIdentifier("AppearanceThreadDisplay-\(mode.rawValue)")
                     }
                 }
-                .pickerStyle(.inline)
-                .labelsHidden()
                 .accessibilityIdentifier("AppearanceThreadDisplayPicker")
                 .onChange(of: threadDisplay) { value in
                     environment.settings.setString(value.rawValue, for: ThreadDisplayMode.settingsKey)
@@ -2789,12 +2886,14 @@ private struct SecuritySettingsView: View {
             Section {
                 SettingsInfoRow(
                     title: String(localized: "Device verification"),
-                    value: sessionCrypto.status.verification.settingsDisplayName
+                    value: sessionCrypto.status.verification.settingsDisplayName,
+                    valueColor: sessionCrypto.status.verification.settingsValueColor
                 )
                 .accessibilityIdentifier("SecurityDeviceVerificationRow")
                 SettingsInfoRow(
                     title: String(localized: "Cross-signing"),
-                    value: sessionCrypto.status.crossSigning.settingsDisplayName
+                    value: sessionCrypto.status.crossSigning.settingsDisplayName,
+                    valueColor: sessionCrypto.status.crossSigning.settingsValueColor
                 )
                 .accessibilityIdentifier("SecurityCrossSigningRow")
 
@@ -2878,12 +2977,14 @@ private struct SecuritySettingsView: View {
             Section("Recovery") {
                 SettingsInfoRow(
                     title: String(localized: "Key recovery"),
-                    value: sessionCrypto.status.recovery.settingsDisplayName
+                    value: sessionCrypto.status.recovery.settingsDisplayName,
+                    valueColor: sessionCrypto.status.recovery.settingsValueColor
                 )
                 .accessibilityIdentifier("SecurityKeyRecoveryRow")
                 SettingsInfoRow(
                     title: String(localized: "Key backup"),
-                    value: sessionCrypto.status.backup.settingsDisplayName
+                    value: sessionCrypto.status.backup.settingsDisplayName,
+                    valueColor: sessionCrypto.status.backup.settingsValueColor
                 )
                 .accessibilityIdentifier("SecurityKeyBackupRow")
                 SettingsInfoRow(
@@ -3524,9 +3625,33 @@ struct VerifyThisDevicePromptSheet: View {
     }
 }
 
+/// Removable list item inside a SwiftUI Settings `Form`: keeps the value
+/// selectable and exposes both an explicit borderless `Remove` button and
+/// native trailing swipe-to-remove (see docs/settings-design-language.md).
+struct SettingsRemovableRow: View {
+    let title: String
+    let accessibilityLabel: String
+    let action: () -> Void
+
+    var body: some View {
+        HStack(spacing: SynaraSpacing.small) {
+            Text(title)
+                .textSelection(.enabled)
+            Spacer()
+            Button("Remove", role: .destructive, action: action)
+                .buttonStyle(.borderless)
+                .accessibilityLabel(accessibilityLabel)
+        }
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button("Remove", role: .destructive, action: action)
+        }
+    }
+}
+
 private struct SettingsInfoRow: View {
     let title: String
     let value: String
+    var valueColor: Color = SynaraColor.primaryText
 
     var body: some View {
         VStack(alignment: .leading, spacing: SynaraSpacing.xSmall) {
@@ -3535,7 +3660,7 @@ private struct SettingsInfoRow: View {
                 .foregroundStyle(SynaraColor.secondaryText)
             Text(value)
                 .font(SynaraTypography.body)
-                .foregroundStyle(SynaraColor.primaryText)
+                .foregroundStyle(valueColor)
                 .textSelection(.enabled)
         }
         .accessibilityElement(children: .combine)
@@ -3607,6 +3732,17 @@ extension SynaraCryptoVerificationStatus {
             return String(localized: "Unknown")
         }
     }
+
+    var settingsValueColor: Color {
+        switch self {
+        case .verified:
+            return SynaraColor.successText
+        case .unverified:
+            return SynaraColor.warningText
+        case .unknown:
+            return SynaraColor.primaryText
+        }
+    }
 }
 
 private extension SynaraCryptoRecoveryStatus {
@@ -3620,6 +3756,17 @@ private extension SynaraCryptoRecoveryStatus {
             return String(localized: "Needs Recovery")
         case .unknown:
             return String(localized: "Unknown")
+        }
+    }
+
+    var settingsValueColor: Color {
+        switch self {
+        case .enabled:
+            return SynaraColor.successText
+        case .incomplete:
+            return SynaraColor.warningText
+        case .disabled, .unknown:
+            return SynaraColor.primaryText
         }
     }
 }
@@ -3639,6 +3786,17 @@ extension SynaraCryptoCrossSigningStatus {
             return String(localized: "Unknown")
         }
     }
+
+    var settingsValueColor: Color {
+        switch self {
+        case .ready:
+            return SynaraColor.successText
+        case .needsVerification, .needsRecovery:
+            return SynaraColor.warningText
+        case .notSetUp, .unknown:
+            return SynaraColor.primaryText
+        }
+    }
 }
 
 private extension SynaraCryptoBackupStatus {
@@ -3652,6 +3810,17 @@ private extension SynaraCryptoBackupStatus {
             return String(localized: "Syncing")
         case .unknown:
             return String(localized: "Unknown")
+        }
+    }
+
+    var settingsValueColor: Color {
+        switch self {
+        case .enabled:
+            return SynaraColor.successText
+        case .unavailable:
+            return SynaraColor.warningText
+        case .syncing, .unknown:
+            return SynaraColor.primaryText
         }
     }
 }

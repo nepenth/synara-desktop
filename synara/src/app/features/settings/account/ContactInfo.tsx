@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useId, useState } from 'react';
 import { Box, Text, Chip, Button, Input, Spinner, Icon, Icons } from 'folds';
 import { SequenceCard } from '../../../components/sequence-card';
-import { SequenceCardStyle, SettingsQuietControl } from '../styles.css';
+import { SequenceCardStyle, SettingsInputChip, SettingsTonalButton } from '../styles.css';
 import { SettingTile } from '../../../components/setting-tile';
 import { AsyncStatus, useAsyncCallback } from '../../../hooks/useAsyncCallback';
 import {
@@ -13,6 +13,8 @@ import {
 } from './nativeThreepid';
 import { SettingsSection } from '../../../components/settings-layout';
 import { InlineMessage } from '../../../components/inline-message';
+import { PasswordInput } from '../../../components/password-input';
+import { ConfirmDialog } from '../../../components/confirm-dialog';
 
 export function ContactInformation() {
   return <NativeContactInformation />;
@@ -23,6 +25,7 @@ function NativeContactInformation() {
   const [emailDraft, setEmailDraft] = useState('');
   const [password, setPassword] = useState('');
   const [needsPassword, setNeedsPassword] = useState(false);
+  const [confirmRemoveEmail, setConfirmRemoveEmail] = useState<string | null>(null);
   const [message, setMessage] = useState<{ tone: 'info' | 'success' | 'critical'; text: string }>();
   const emailId = useId();
   const passwordId = useId();
@@ -41,6 +44,7 @@ function NativeContactInformation() {
     useCallback(
       async (address: string) => {
         await nativeThreepidDelete(address);
+        setConfirmRemoveEmail(null);
         await refresh();
       },
       [refresh]
@@ -98,15 +102,17 @@ function NativeContactInformation() {
             <Box wrap="Wrap" gap="200">
               {emails.map((address) => (
                 <Chip
-                  className={SettingsQuietControl}
+                  className={SettingsInputChip}
                   key={address}
                   as="button"
                   variant="Secondary"
-                  fill="None"
+                  fill="Soft"
+                  outlined
                   radii="Pill"
                   after={<Icon src={Icons.Cross} size="100" />}
-                  onClick={() => remove(address)}
+                  onClick={() => setConfirmRemoveEmail(address)}
                   disabled={busy}
+                  aria-label={`Remove email ${address}`}
                 >
                   <Text size="T200">{address}</Text>
                 </Chip>
@@ -122,18 +128,20 @@ function NativeContactInformation() {
                   value={emailDraft}
                   onChange={(evt) => setEmailDraft(evt.currentTarget.value)}
                   variant="Secondary"
+                  outlined
                   radii="300"
                   placeholder="you@example.org"
                   readOnly={busy}
                 />
               </Box>
               <Button
-                className={SettingsQuietControl}
+                className={SettingsTonalButton}
                 size="400"
                 variant="Secondary"
                 fill="Soft"
                 outlined
                 radii="300"
+                before={<Icon size="100" src={Icons.Plus} />}
                 disabled={busy || !emailDraft.trim()}
                 onClick={() => addEmail()}
               >
@@ -149,18 +157,20 @@ function NativeContactInformation() {
                   <Text as="label" size="L400" priority="300" htmlFor={passwordId}>
                     Account password
                   </Text>
-                  <Input
+                  <PasswordInput
                     id={passwordId}
-                    type="password"
+                    size="400"
                     value={password}
                     onChange={(evt) => setPassword(evt.currentTarget.value)}
                     variant="Secondary"
+                    outlined
                     radii="300"
+                    autoComplete="current-password"
                     readOnly={busy}
                   />
                 </Box>
                 <Button
-                  className={SettingsQuietControl}
+                  className={SettingsTonalButton}
                   size="400"
                   variant="Secondary"
                   fill="Soft"
@@ -180,6 +190,18 @@ function NativeContactInformation() {
           </Box>
         </SettingTile>
       </SequenceCard>
+      {confirmRemoveEmail && (
+        <ConfirmDialog
+          title={`Remove ${confirmRemoveEmail}?`}
+          description="You will no longer be able to use this email address to recover or identify your account."
+          confirmLabel="Remove email"
+          busyLabel="Removing…"
+          tone="critical"
+          busy={deleteState.status === AsyncStatus.Loading}
+          onConfirm={() => void remove(confirmRemoveEmail)}
+          onCancel={() => setConfirmRemoveEmail(null)}
+        />
+      )}
     </SettingsSection>
   );
 }

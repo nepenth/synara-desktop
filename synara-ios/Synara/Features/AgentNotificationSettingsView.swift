@@ -82,14 +82,11 @@ struct AgentNotificationSettingsView: View {
                 if editor.isLoading && editor.preferences == nil { ProgressView("Loading settings…") }
                 if let preferences = editor.preferences {
                     ForEach(preferences.agentUserIDs, id: \.self) { id in
-                        HStack {
-                            Text(id)
-                                .textSelection(.enabled)
-                            Spacer()
-                            Button("Remove", role: .destructive) {
-                                apply { $0.agentUserIDs.removeAll { $0 == id } }
-                            }
-                            .accessibilityLabel("Remove \(id)")
+                        SettingsRemovableRow(
+                            title: id,
+                            accessibilityLabel: "Remove \(id)"
+                        ) {
+                            apply { $0.agentUserIDs.removeAll { $0 == id } }
                         }
                         .accessibilityIdentifier("AgentNotificationAgent-\(id)")
                     }

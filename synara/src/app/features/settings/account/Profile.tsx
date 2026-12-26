@@ -24,9 +24,15 @@ import {
 import { Modal } from '../../../components/modal-dialog';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { InlineMessage } from '../../../components/inline-message';
+import { SynaraSegmentedControl } from '../../../components/ui';
 import FocusTrap from '../../../components/FocusTrap';
 import { SequenceCard } from '../../../components/sequence-card';
-import { SequenceCardStyle, SettingsQuietControl } from '../styles.css';
+import {
+  SequenceCardStyle,
+  SettingsDestructiveButton,
+  SettingsQuietControl,
+  SettingsTonalButton,
+} from '../styles.css';
 import { SettingTile } from '../../../components/setting-tile';
 import { UserProfile, useUserProfile } from '../../../hooks/useUserProfile';
 import { getMxIdLocalPart } from '../../../utils/matrix';
@@ -196,24 +202,27 @@ function ProfileAvatar({ profile, userId }: ProfileProps) {
       ) : (
         <Box gap="200">
           <Button
-            className={SettingsQuietControl}
+            className={SettingsTonalButton}
             onClick={() => pickFile('image/*')}
             size="300"
             variant="Secondary"
-            fill="None"
+            fill="Soft"
             outlined
             radii="300"
+            before={<Icon size="100" src={Icons.Photo} />}
             disabled={disableSetAvatar}
           >
             <Text size="B300">Upload</Text>
           </Button>
           {avatarUrl && (
             <Button
-              className={SettingsQuietControl}
+              className={SettingsDestructiveButton}
               size="300"
               variant="Critical"
-              fill="None"
+              fill="Soft"
+              outlined
               radii="300"
+              before={<Icon size="100" src={Icons.Delete} />}
               disabled={disableSetAvatar}
               onClick={() => setAlertRemove(true)}
             >
@@ -334,6 +343,7 @@ function ProfileDisplayName({ profile, userId }: ProfileProps) {
               value={displayName}
               onChange={handleChange}
               variant="Secondary"
+              outlined
               radii="300"
               style={{ paddingRight: config.space.S200 }}
               readOnly={changingDisplayName || disableSetDisplayname}
@@ -357,24 +367,20 @@ function ProfileDisplayName({ profile, userId }: ProfileProps) {
             />
           </Box>
           <Button
-            className={SettingsQuietControl}
+            className={hasChanges ? undefined : SettingsTonalButton}
             size="400"
-            variant={hasChanges ? 'Success' : 'Secondary'}
-            fill="Soft"
-            outlined
+            variant={hasChanges ? 'Primary' : 'Secondary'}
+            fill={hasChanges ? 'Solid' : 'Soft'}
+            outlined={!hasChanges}
             radii="300"
             disabled={!hasChanges || changingDisplayName}
             type="submit"
           >
-            {changingDisplayName && <Spinner variant="Success" fill="Solid" size="300" />}
+            {changingDisplayName && <Spinner variant="Primary" fill="Solid" size="300" />}
             <Text size="B400">Save</Text>
           </Button>
         </Box>
-        {displayNameError && (
-          <Text size="T300" role="alert" style={{ color: 'var(--folds-color-Critical-Main)' }}>
-            {displayNameError}
-          </Text>
-        )}
+        {displayNameError && <InlineMessage tone="critical">{displayNameError}</InlineMessage>}
       </Box>
     </SettingTile>
   );
@@ -402,39 +408,25 @@ function ProfilePresence({ userId }: { userId: string }) {
     >
       <Box direction="Column" gap="100">
         <Box gap="100" alignItems="Center">
-          {OWN_PRESENCE_OPTIONS.map(({ state, label }) => (
-            <Button
-              key={state}
-              className={SettingsQuietControl}
-              size="300"
-              variant="Secondary"
-              fill={state === current ? 'Soft' : 'None'}
-              outlined
-              radii="300"
-              aria-pressed={state === current}
-              before={
-                <Icon
-                  size="100"
-                  src={Icons.Check}
-                  aria-hidden
-                  style={{ visibility: state === current ? 'visible' : 'hidden' }}
-                />
-              }
-              disabled={busy || unavailable}
-              onClick={() => {
-                if (state === current || busy || unavailable) return;
-                changePresence(state).catch(() => undefined);
-              }}
-            >
-              <Text size="T300">{label}</Text>
-            </Button>
-          ))}
+          <SynaraSegmentedControl<Presence | ''>
+            label="Presence"
+            value={current ?? ''}
+            disabled={busy || unavailable}
+            options={OWN_PRESENCE_OPTIONS.map(({ state, label }) => ({
+              value: state,
+              label,
+            }))}
+            onChange={(state) => {
+              if (!state || state === current || busy || unavailable) return;
+              changePresence(state).catch(() => undefined);
+            }}
+          />
           {busy && <Spinner size="300" />}
         </Box>
         {failed && (
-          <Text size="T300" style={{ color: 'var(--folds-color-Critical-Main)' }}>
+          <InlineMessage tone="critical">
             Synara could not load your presence. Try again.
-          </Text>
+          </InlineMessage>
         )}
       </Box>
     </SettingTile>
@@ -487,6 +479,7 @@ function ProfileStatus({ userId }: { userId: string }) {
 
   const busy =
     changeState.status === AsyncStatus.Loading || clearState.status === AsyncStatus.Loading;
+  const hasChanges = emoji !== savedEmoji || text !== savedText;
 
   return (
     <SettingTile
@@ -496,20 +489,24 @@ function ProfileStatus({ userId }: { userId: string }) {
         </Text>
       }
     >
-      <Box direction="Column" gap="100">
-        <Box gap="100" alignItems="Center">
+      <Box direction="Column" gap="200">
+        <Box gap="200" alignItems="Center">
           <Input
             variant="Secondary"
+            outlined
+            size="400"
             radii="300"
             placeholder="Emoji"
             value={emoji}
             disabled={busy}
             onChange={(evt) => setEmoji(evt.target.value)}
-            style={{ maxWidth: 72 }}
+            style={{ width: 96, flexShrink: 0 }}
             aria-label="Status emoji"
           />
           <Input
             variant="Secondary"
+            outlined
+            size="400"
             radii="300"
             placeholder="What are you doing?"
             value={text}
@@ -518,25 +515,27 @@ function ProfileStatus({ userId }: { userId: string }) {
             style={{ flex: 1 }}
             aria-label="Status text"
           />
+        </Box>
+        <Box gap="200" alignItems="Center">
           <Button
-            className={SettingsQuietControl}
-            size="300"
-            variant="Secondary"
-            fill="Soft"
-            outlined
+            className={hasChanges ? undefined : SettingsTonalButton}
+            size="400"
+            variant={hasChanges ? 'Primary' : 'Secondary'}
+            fill={hasChanges ? 'Solid' : 'Soft'}
+            outlined={!hasChanges}
             radii="300"
-            disabled={busy}
+            disabled={busy || !hasChanges}
             onClick={() => {
               saveStatus(emoji, text).catch(() => undefined);
             }}
           >
-            <Text size="T300">Save</Text>
+            <Text size="B400">Save</Text>
           </Button>
           <Button
-            className={SettingsQuietControl}
-            size="300"
+            className={SettingsTonalButton}
+            size="400"
             variant="Secondary"
-            fill="None"
+            fill="Soft"
             outlined
             radii="300"
             disabled={busy || (emoji === '' && text === '')}
@@ -544,15 +543,11 @@ function ProfileStatus({ userId }: { userId: string }) {
               clearStatus().catch(() => undefined);
             }}
           >
-            <Text size="T300">Clear</Text>
+            <Text size="B400">Clear</Text>
           </Button>
           {busy && <Spinner size="300" />}
         </Box>
-        {failure && (
-          <Text size="T300" style={{ color: 'var(--folds-color-Critical-Main)' }}>
-            {failure}
-          </Text>
-        )}
+        {failure && <InlineMessage tone="critical">{failure}</InlineMessage>}
       </Box>
     </SettingTile>
   );

@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect } from 'react';
-import { Box, Button, Chip, color, Spinner, Switch, Text } from 'folds';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Box, Button, Spinner, Switch, Text } from 'folds';
 import { SettingTile } from '../../../components/setting-tile';
 import { AsyncStatus, useAsyncCallback } from '../../../hooks/useAsyncCallback';
 import {
@@ -11,7 +11,9 @@ import {
   setNativeX509IdentityEnabled,
   type NativeX509IdentityStatus,
 } from './nativeX509Identity';
-import { SettingsSection } from '../../../components/settings-layout';
+import { InlineMessage } from '../../../components/inline-message';
+import { ConfirmDialog } from '../../../components/confirm-dialog';
+import { SettingsDestructiveButton, SettingsTonalButton } from '../styles.css';
 
 const EMPTY_STATUS: NativeX509IdentityStatus = {
   enabled: false,
@@ -24,6 +26,10 @@ const EMPTY_STATUS: NativeX509IdentityStatus = {
 };
 
 export function X509IdentityCard() {
+  const [confirmRemoveCa, setConfirmRemoveCa] = useState<{
+    label: string;
+    fingerprint: string;
+  } | null>(null);
   const [loadState, loadStatus] = useAsyncCallback<NativeX509IdentityStatus, Error, []>(
     useCallback(() => getNativeX509IdentityStatus(), [])
   );
@@ -34,7 +40,11 @@ export function X509IdentityCard() {
     useCallback(() => importNativeX509Ca(), [])
   );
   const [removeState, removeCa] = useAsyncCallback<NativeX509IdentityStatus, Error, [string]>(
-    useCallback((fingerprint: string) => removeNativeX509Ca(fingerprint), [])
+    useCallback(async (fingerprint: string) => {
+      const next = await removeNativeX509Ca(fingerprint);
+      setConfirmRemoveCa(null);
+      return next;
+    }, [])
   );
   const [signerState, importSigner] = useAsyncCallback<NativeX509IdentityStatus, Error, []>(
     useCallback(() => importNativeX509Signer(), [])
@@ -91,20 +101,24 @@ export function X509IdentityCard() {
       )}
       <Box gap="200" wrap="Wrap">
         <Button
+          className={SettingsTonalButton}
           size="300"
           radii="300"
           variant="Secondary"
           fill="Soft"
+          outlined
           disabled={busy}
           onClick={() => void importCa()}
         >
           <Text size="B300">Import CA</Text>
         </Button>
         <Button
+          className={SettingsTonalButton}
           size="300"
           radii="300"
           variant="Secondary"
           fill="Soft"
+          outlined
           disabled={busy}
           onClick={() => void importSigner()}
         >
@@ -129,19 +143,24 @@ export function X509IdentityCard() {
                   {ca.fingerprint}
                 </Text>
               </Text>
-              <Chip
-                variant="Secondary"
-                radii="Pill"
-                onClick={() => void removeCa(ca.fingerprint)}
+              <Button
+                className={SettingsDestructiveButton}
+                size="300"
+                variant="Critical"
+                fill="Soft"
+                outlined
+                radii="300"
+                onClick={() => setConfirmRemoveCa({ label: ca.label, fingerprint: ca.fingerprint })}
                 disabled={busy}
+                aria-label={`Remove certificate authority ${ca.label}`}
               >
                 <Text size="B300">Remove</Text>
-              </Chip>
+              </Button>
             </Box>
           ))}
         </Box>
       )}
-      <SettingsSection title="Certificate-verified identities">
+      <SettingTile title="Certificate-verified identities">
         {status.certificateVerifiedIdentities.length === 0 ? (
           <Text size="T200" priority="300">
             None while this is off, or no CA-signed users are in joined rooms yet.
@@ -153,16 +172,24 @@ export function X509IdentityCard() {
             </Text>
           ))
         )}
-      </SettingsSection>
+      </SettingTile>
       {status.verifierConfigured && (
         <Text size="T200" priority="300">
           This session is currently using the imported CA for identity trust.
         </Text>
       )}
-      {error && (
-        <Text size="T200" style={{ color: color.Critical.Main }}>
-          {error}
-        </Text>
+      {error && <InlineMessage tone="critical">{error}</InlineMessage>}
+      {confirmRemoveCa && (
+        <ConfirmDialog
+          title={`Remove certificate authority "${confirmRemoveCa.label}"?`}
+          description="Users verified solely through this certificate authority will no longer be trusted automatically after the next session reload."
+          confirmLabel="Remove CA"
+          busyLabel="Removing…"
+          tone="critical"
+          busy={removeState.status === AsyncStatus.Loading}
+          onConfirm={() => void removeCa(confirmRemoveCa.fingerprint)}
+          onCancel={() => setConfirmRemoveCa(null)}
+        />
       )}
     </Box>
   );

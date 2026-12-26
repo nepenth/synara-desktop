@@ -349,6 +349,10 @@ enum SettingsInventory {
             ]),
         ]),
         SettingsInventoryPage(page: .voice, placement: .group(.chat), sections: [
+            Section(title: "Direct Live Voice", rows: [
+                Row(title: "Start Live Voice", identifier: "LiveVoiceStartGeneralButton",
+                    stores: "standalone live voice session"),
+            ]),
             Section(title: "Live Voice", rows: [
                 Row(title: "Protocol", identifier: "LiveVoiceProtocolPicker",
                     key: LiveVoiceSettings.protocolKey),
@@ -362,14 +366,16 @@ enum SettingsInventory {
                     stores: "keychain + E2EE account data: in.synara.live_voice.token"),
                 Row(title: "Clear token", identifier: "LiveVoiceClearTokenButton",
                     stores: "keychain + E2EE account data: in.synara.live_voice.token (clear)"),
+            ]),
+            Section(title: "Voice & microphone", rows: [
                 Row(title: "Test & refresh voices", identifier: "LiveVoiceProbeButton",
                     stores: "ephemeral capability probe"),
-                Row(title: "Start Live Voice", identifier: "LiveVoiceStartGeneralButton",
-                    stores: "standalone live voice session"),
                 Row(title: "Voice ID", identifier: "LiveVoiceVoiceIDField",
                     key: LiveVoiceSettings.voicePresetKey),
                 Row(title: "Microphone mode", identifier: "LiveVoicePushToTalkToggle",
                     key: LiveVoiceSettings.pushToTalkKey),
+            ]),
+            Section(title: "Room replies & instructions", rows: [
                 Row(title: "Read agent replies aloud", identifier: "LiveVoiceAutoSpeakToggle",
                     key: LiveVoiceSettings.autoSpeakAgentRepliesKey),
                 Row(title: "Room reply summary depth", identifier: "LiveVoiceRoomReplyDetailPicker",

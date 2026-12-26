@@ -476,13 +476,13 @@ export const SETTINGS_INVENTORY: InventoryPage[] = [
         title: 'Certificate identities',
         was: 'Security & recovery › Certificate identities',
         when: 'nativeSession',
-        rows: [{ title: 'X.509 identity (experimental)', stores: 'X.509 trust store' }],
-      },
-      {
-        title: 'Certificate-verified identities',
-        was: 'Security & recovery › Certificate identities',
-        when: 'state',
-        rows: [],
+        rows: [
+          { title: 'X.509 identity (experimental)', stores: 'X.509 trust store' },
+          {
+            title: 'Certificate-verified identities',
+            stores: 'read-only certificate trust list',
+          },
+        ],
       },
       {
         title: 'Danger zone',

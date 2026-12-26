@@ -10,6 +10,8 @@ enum SynaraSpacing {
     static let medium: CGFloat = 12
     static let large: CGFloat = 16
     static let xLarge: CGFloat = 24
+    static let xxLarge: CGFloat = 32
+    static let xxxLarge: CGFloat = 48
 }
 
 /// The floating system tab bar intentionally floats over edge-to-edge content.
@@ -702,7 +704,7 @@ struct SynaraCompactBorderedButtonStyle: ButtonStyle {
             .font(SynaraTypography.fineMetaBold)
             .foregroundStyle(tint)
             .padding(.horizontal, SynaraSpacing.medium)
-            .padding(.vertical, 6)
+            .padding(.vertical, SynaraSpacing.small)
             .background(
                 Capsule()
                     .fill(SynaraColor.secondaryText.opacity(configuration.isPressed ? 0.22 : 0.12))
@@ -1430,6 +1432,7 @@ struct SynaraBrandMark: View {
 struct SynaraStatusChip: View {
     let title: String
     let tint: Color
+    var textColor: Color? = nil
     var systemImage: String?
 
     var body: some View {
@@ -1448,7 +1451,7 @@ struct SynaraStatusChip: View {
         .padding(.horizontal, SynaraSpacing.small)
         .padding(.vertical, SynaraSpacing.xSmall)
         .background(tint.opacity(0.14))
-        .foregroundStyle(tint)
+        .foregroundStyle(textColor ?? tint)
         .clipShape(RoundedRectangle(cornerRadius: SynaraRadius.small))
     }
 }
@@ -1728,7 +1731,7 @@ struct SynaraSkeletonRow: View {
 
             Spacer(minLength: SynaraSpacing.small)
 
-            SynaraSkeletonBlock(width: 28, height: 20, cornerRadius: 10)
+            SynaraSkeletonBlock(width: 28, height: 20, cornerRadius: 999)
         }
         .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
         .padding(.vertical, SynaraSpacing.xSmall)

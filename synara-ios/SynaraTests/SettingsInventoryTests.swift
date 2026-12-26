@@ -76,7 +76,10 @@ final class SettingsInventoryTests: XCTestCase {
             "messages: Drafts [SyncDraftsToggle]",
             "mediaLinks: GIFs [RichLinkGifSearchToggle, RichLinkInlineGifToggle]"
                 + " | Links [RichLinkLinkPreviewsPicker, RichLinkXPostsToggle, RichLinkFacebookVideosToggle, RichLinkShortenLinksToggle]",
-            "voice: Live Voice [LiveVoiceProtocolPicker, LiveVoiceEndpointURLField, LiveVoiceModelField, LiveVoiceBearerTokenField, LiveVoiceSaveTokenButton, LiveVoiceClearTokenButton, LiveVoiceProbeButton, LiveVoiceStartGeneralButton, LiveVoiceVoiceIDField, LiveVoicePushToTalkToggle, LiveVoiceAutoSpeakToggle, LiveVoiceRoomReplyDetailPicker, LiveVoiceRoomInstructionsField]",
+            "voice: Direct Live Voice [LiveVoiceStartGeneralButton]"
+                + " | Live Voice [LiveVoiceProtocolPicker, LiveVoiceEndpointURLField, LiveVoiceModelField, LiveVoiceBearerTokenField, LiveVoiceSaveTokenButton, LiveVoiceClearTokenButton]"
+                + " | Voice & microphone [LiveVoiceProbeButton, LiveVoiceVoiceIDField, LiveVoicePushToTalkToggle]"
+                + " | Room replies & instructions [LiveVoiceAutoSpeakToggle, LiveVoiceRoomReplyDetailPicker, LiveVoiceRoomInstructionsField]",
             "privacy: Activity [AppearanceHideActivityToggle]"
                 + " | Blocked users [SettingsBlockedUser-, SettingsIgnoreUserField, SettingsBlockUserButton]",
             "security: Verification [SecurityDeviceVerificationRow, SecurityCrossSigningRow,"

@@ -1,5 +1,6 @@
 import React, { FormEventHandler, useCallback } from 'react';
 import { Badge, Box, Button, color, Spinner, Text } from 'folds';
+import { InlineMessage } from './inline-message';
 import { InfoCard } from './info-card';
 import { AsyncStatus, useAsyncCallback } from '../hooks/useAsyncCallback';
 import { useNativeKeyBackup } from '../hooks/useNativeKeyBackup';
@@ -159,20 +160,18 @@ export function BackupRestoreTile() {
       </Box>
       {operationState.status === AsyncStatus.Success && operationState.data && (
         <Box direction="Column" gap="100">
-          <Text size="T200" style={{ color: color.Success.Main }}>
-            <b>Backup is ready. Copy this recovery key now and keep it somewhere safe.</b>
-          </Text>
+          <InlineMessage tone="success">
+            Backup is ready. Copy this recovery key now and keep it somewhere safe.
+          </InlineMessage>
           <Text size="T200" style={{ wordBreak: 'break-all' }}>
             {operationState.data}
           </Text>
         </Box>
       )}
       {(error || operationState.status === AsyncStatus.Error) && (
-        <Text size="T200" style={{ color: color.Critical.Main }}>
-          <b>
-            {operationState.status === AsyncStatus.Error ? operationState.error.message : error}
-          </b>
-        </Text>
+        <InlineMessage tone="critical">
+          {operationState.status === AsyncStatus.Error ? operationState.error.message : error}
+        </InlineMessage>
       )}
     </InfoCard>
   );

@@ -11,19 +11,20 @@ export const PresetChip = style({
   appearance: 'none',
   display: 'inline-flex',
   alignItems: 'center',
-  gap: toRem(6),
-  padding: `${toRem(7)} ${toRem(12)}`,
-  borderRadius: toRem(999),
-  border: `${config.borderWidth.B300} solid ${color.SurfaceVariant.ContainerLine}`,
-  backgroundColor: color.Surface.Container,
-  color: color.Surface.OnContainer,
+  gap: toRem(8),
+  padding: `${toRem(8)} ${toRem(12)}`,
+  borderRadius: 'var(--synara-radius-pill, 9999px)',
+  border: `${config.borderWidth.B300} solid var(--synara-control-outline, ${color.SurfaceVariant.ContainerLine})`,
+  backgroundColor: 'var(--synara-control-button-bg, var(--synara-control-tonal-bg))',
+  color: 'var(--synara-content-heading)',
   fontSize: toRem(13),
   fontWeight: 500,
   cursor: 'pointer',
   transition: 'border-color 140ms ease, background-color 140ms ease, color 140ms ease',
   selectors: {
     '&:hover': {
-      backgroundColor: color.Surface.ContainerHover,
+      backgroundColor: 'var(--synara-control-button-hover-bg, var(--synara-control-tonal-hover-bg))',
+      borderColor: 'var(--synara-control-outline-hover)',
     },
     '&:focus-visible': {
       outline: `${config.borderWidth.B600} solid ${color.Primary.Main}`,
@@ -39,8 +40,8 @@ export const PresetChip = style({
 });
 
 export const PresetDot = style({
-  width: toRem(7),
-  height: toRem(7),
+  width: toRem(8),
+  height: toRem(8),
   borderRadius: '50%',
   backgroundColor: 'currentColor',
   opacity: 0.4,
@@ -52,84 +53,13 @@ export const PresetDot = style({
   },
 });
 
-export const SegmentedControl = style({
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: toRem(2),
-  padding: toRem(3),
-  borderRadius: toRem(10),
-  border: `${config.borderWidth.B300} solid ${color.SurfaceVariant.ContainerLine}`,
-  backgroundColor: color.Surface.Container,
-  flexShrink: 0,
-});
-
-export const SegmentButton = style({
-  appearance: 'none',
-  border: 'none',
-  borderRadius: toRem(7),
-  padding: `${toRem(6)} ${toRem(12)}`,
-  background: 'transparent',
-  color: 'var(--synara-content-secondary)',
-  fontSize: toRem(13),
-  fontWeight: 500,
-  cursor: 'pointer',
-  transition: 'background-color 140ms ease, color 140ms ease',
-  selectors: {
-    '&:hover': {
-      color: 'var(--synara-content-primary)',
-    },
-    '&:focus-visible': {
-      outline: `${config.borderWidth.B600} solid ${color.Primary.Main}`,
-      outlineOffset: toRem(-2),
-    },
-    '&[aria-pressed="true"]': {
-      backgroundColor: color.Primary.Container,
-      color: color.Primary.OnContainer,
-      fontWeight: 600,
-    },
-  },
-});
-
-export const SecondaryActionButton = style({
-  appearance: 'none',
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  gap: toRem(6),
-  height: toRem(32),
-  padding: `0 ${toRem(12)}`,
-  borderRadius: config.radii.R300,
-  border: `${config.borderWidth.B300} solid ${color.SurfaceVariant.ContainerLine}`,
-  backgroundColor: color.Surface.Container,
-  color: 'var(--synara-content-primary)',
-  fontSize: toRem(13),
-  fontWeight: 600,
-  cursor: 'pointer',
-  whiteSpace: 'nowrap',
-  transition: 'background-color 140ms ease, border-color 140ms ease',
-  selectors: {
-    '&:hover:not(:disabled)': {
-      backgroundColor: color.Surface.ContainerHover,
-      borderColor: color.Primary.ContainerLine,
-    },
-    '&:disabled': {
-      opacity: 0.55,
-      cursor: 'default',
-    },
-    '&:focus-visible': {
-      outline: `${config.borderWidth.B600} solid ${color.Primary.Main}`,
-      outlineOffset: toRem(2),
-    },
-  },
-});
-
 export const TextLinkButton = style({
   appearance: 'none',
   border: 'none',
   padding: 0,
   background: 'transparent',
   color: color.Primary.Main,
-  fontSize: toRem(12.5),
+  fontSize: toRem(13),
   fontWeight: 600,
   cursor: 'pointer',
   alignSelf: 'flex-start',
@@ -148,9 +78,9 @@ export const TextLinkButton = style({
 export const SyncStatusPill = style({
   display: 'inline-flex',
   alignItems: 'center',
-  gap: toRem(6),
-  padding: `${toRem(3)} ${toRem(9)}`,
-  borderRadius: toRem(999),
+  gap: toRem(8),
+  padding: `${toRem(4)} ${toRem(12)}`,
+  borderRadius: 'var(--synara-radius-pill, 9999px)',
   fontSize: toRem(11),
   fontWeight: 600,
   letterSpacing: '0.01em',
@@ -172,43 +102,32 @@ export const SyncStatusPill = style({
 });
 
 export const SyncDot = style({
-  width: toRem(6),
-  height: toRem(6),
+  width: toRem(8),
+  height: toRem(8),
   borderRadius: '50%',
   backgroundColor: 'currentColor',
-});
-
-export const SavedBadge = style({
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: toRem(6),
-  fontSize: toRem(12.5),
-  fontWeight: 600,
-  color: color.Success.Main,
-});
-
-export const ErrorText = style({
-  fontSize: toRem(12.5),
-  lineHeight: 1.4,
-  color: color.Critical.Main,
 });
 
 export const InstructionsTextarea = style({
   width: '100%',
   minHeight: toRem(88),
   resize: 'vertical',
-  padding: `${toRem(10)} ${toRem(12)}`,
-  borderRadius: toRem(8),
-  border: `${config.borderWidth.B300} solid ${color.SurfaceVariant.ContainerLine}`,
-  backgroundColor: color.Background.Container,
-  color: color.Background.OnContainer,
+  padding: `${toRem(12)} ${toRem(12)}`,
+  borderRadius: 'var(--synara-radius-md, 8px)',
+  border: `${config.borderWidth.B300} solid var(--synara-control-outline, ${color.SurfaceVariant.ContainerLine})`,
+  backgroundColor: 'var(--synara-control-field-bg, var(--synara-well-background))',
+  color: 'var(--synara-content-primary)',
   fontFamily: 'inherit',
   fontSize: toRem(13),
-  lineHeight: 1.45,
+  lineHeight: 1.5,
   boxSizing: 'border-box',
   selectors: {
     '&:focus': {
-      outline: 'none',
+      borderColor: color.Primary.Main,
+    },
+    '&:focus-visible': {
+      outline: `${config.borderWidth.B500} solid ${color.Primary.Main}`,
+      outlineOffset: toRem(2),
       borderColor: color.Primary.Main,
     },
   },

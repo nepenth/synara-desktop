@@ -7465,6 +7465,7 @@ private struct RoomDetailsView: View {
     @State private var message: String?
     @State private var isLoading = false
     @State private var isLeaveConfirmationPresented = false
+    @State private var isRemoveAvatarConfirmationPresented = false
 
     var body: some View {
         NavigationStack {
@@ -7607,9 +7608,11 @@ private struct RoomDetailsView: View {
                     }
                     .disabled(details?.canEditAvatar != true || isLoading)
                     .accessibilityIdentifier("RoomAvatarUploadButton")
-                    Button("Remove Avatar", role: .destructive, action: removeAvatar)
-                        .disabled(details?.canEditAvatar != true || isLoading || details?.avatarURL == nil)
-                        .accessibilityIdentifier("RoomAvatarRemoveButton")
+                    Button("Remove Avatar", role: .destructive) {
+                        isRemoveAvatarConfirmationPresented = true
+                    }
+                    .disabled(details?.canEditAvatar != true || isLoading || details?.avatarURL == nil)
+                    .accessibilityIdentifier("RoomAvatarRemoveButton")
                 }
 
                 Section("Danger Zone") {
@@ -7632,6 +7635,18 @@ private struct RoomDetailsView: View {
                         .disabled(canSaveProfile == false)
                         .accessibilityIdentifier("RoomProfileSaveButton")
                 }
+            }
+            .confirmationDialog(
+                "Remove room avatar?",
+                isPresented: $isRemoveAvatarConfirmationPresented,
+                titleVisibility: .visible
+            ) {
+                Button("Remove Avatar", role: .destructive) {
+                    removeAvatar()
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This clears the room's avatar for all members.")
             }
             .confirmationDialog("Leave this room?", isPresented: $isLeaveConfirmationPresented) {
                 Button("Leave Room", role: .destructive) {

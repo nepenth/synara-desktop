@@ -1,14 +1,15 @@
 import React from 'react';
-import { Box, Button, Icon, Icons, Switch, Text } from 'folds';
+import { Switch } from 'folds';
 import { useTranslation } from 'react-i18next';
 import { SequenceCard } from '../../../components/sequence-card';
 import { useSetting } from '../../../state/hooks/settings';
 import { LINK_PREVIEWS_MODES, settingsAtom, type LinkPreviewsMode } from '../../../state/settings';
 import { SettingTile } from '../../../components/setting-tile';
-import { SequenceCardStyle, SettingsQuietControl } from '../styles.css';
+import { SequenceCardStyle } from '../styles.css';
 import { useClientConfig } from '../../../hooks/useClientConfig';
 import { gifPickerEnabled } from '../../../utils/gifProvider';
 import { SettingsPage, SettingsSection } from '../../../components/settings-layout';
+import { SynaraSegmentedControl } from '../../../components/ui';
 
 function Media() {
   const [mediaAutoLoad, setMediaAutoLoad] = useSetting(settingsAtom, 'mediaAutoLoad');
@@ -96,30 +97,15 @@ function Links() {
             'Load previews automatically in direct messages and invite-only rooms, or everywhere. In other rooms, choose Show preview on a link. The site can see your IP address.'
           )}
           after={
-            <Box gap="100" role="group" aria-label="Link previews">
-              {LINK_PREVIEWS_MODES.map((mode) => (
-                <Button
-                  key={mode}
-                  className={SettingsQuietControl}
-                  size="300"
-                  radii="300"
-                  variant="Secondary"
-                  fill={linkPreviews === mode ? 'Soft' : 'None'}
-                  aria-pressed={linkPreviews === mode}
-                  before={
-                    <Icon
-                      size="100"
-                      src={Icons.Check}
-                      aria-hidden
-                      style={{ visibility: linkPreviews === mode ? 'visible' : 'hidden' }}
-                    />
-                  }
-                  onClick={() => setLinkPreviews(mode)}
-                >
-                  <Text size="B300">{LINK_PREVIEWS_LABELS[mode]}</Text>
-                </Button>
-              ))}
-            </Box>
+            <SynaraSegmentedControl
+              label="Link previews"
+              value={linkPreviews}
+              options={LINK_PREVIEWS_MODES.map((mode) => ({
+                value: mode,
+                label: LINK_PREVIEWS_LABELS[mode],
+              }))}
+              onChange={setLinkPreviews}
+            />
           }
         />
       </SequenceCard>

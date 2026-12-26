@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useId, useState } from 'react';
-import { Badge, Box, Button, Input, Spinner, Switch, Text } from 'folds';
+import { Badge, Box, Button, Icon, Icons, Input, Spinner, Switch, Text } from 'folds';
 import { useTranslation } from 'react-i18next';
 import { SequenceCard } from '../../../components/sequence-card';
 import { useSetting } from '../../../state/hooks/settings';
 import { settingsAtom } from '../../../state/settings';
 import { SettingTile } from '../../../components/setting-tile';
-import { SequenceCardStyle, SettingsQuietControl } from '../styles.css';
+import { SequenceCardStyle, SettingsDestructiveButton, SettingsTonalButton } from '../styles.css';
 import { reloadApplication } from '../../../../client/initMatrix';
 import { isSynaraDesktop } from '../../../utils/desktop';
 import {
@@ -31,6 +31,7 @@ import {
 import { setNativeAccountData, useNativeAccountData } from '../../../native/nativeAccountData';
 import { AccountData } from './AccountData';
 import { SettingsPage, SettingsSection } from '../../../components/settings-layout';
+import { ConfirmDialog } from '../../../components/confirm-dialog';
 
 /** Room widgets and agent widget URLs; desktop app only. */
 function WidgetsSetting() {
@@ -44,6 +45,10 @@ function WidgetsSetting() {
   );
   const [agentName, setAgentName] = useState('');
   const [agentUrl, setAgentUrl] = useState('');
+  const [confirmRemoveWidget, setConfirmRemoveWidget] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
   const agentNameId = useId();
   const agentUrlId = useId();
 
@@ -95,13 +100,15 @@ function WidgetsSetting() {
                 </Text>
               </Box>
               <Button
-                className={SettingsQuietControl}
+                className={SettingsDestructiveButton}
                 size="300"
                 variant="Critical"
                 fill="Soft"
-                onClick={() =>
-                  setAgentWidgetEntries(agentWidgetEntries.filter((item) => item.id !== entry.id))
-                }
+                outlined
+                radii="300"
+                before={<Icon size="100" src={Icons.Delete} />}
+                aria-label={`Remove agent widget ${entry.name}`}
+                onClick={() => setConfirmRemoveWidget({ id: entry.id, name: entry.name })}
               >
                 <Text size="B300">Remove</Text>
               </Button>
@@ -114,7 +121,9 @@ function WidgetsSetting() {
               </Text>
               <Input
                 id={agentNameId}
-                variant="Background"
+                variant="Secondary"
+                outlined
+                radii="300"
                 size="400"
                 value={agentName}
                 onChange={(evt) => setAgentName(evt.currentTarget.value)}
@@ -126,7 +135,9 @@ function WidgetsSetting() {
               </Text>
               <Input
                 id={agentUrlId}
-                variant="Background"
+                variant="Secondary"
+                outlined
+                radii="300"
                 size="400"
                 placeholder="https://… or http://127.0.0.1:…"
                 value={agentUrl}
@@ -134,10 +145,13 @@ function WidgetsSetting() {
               />
             </Box>
             <Button
-              className={SettingsQuietControl}
+              className={SettingsTonalButton}
               size="300"
               variant="Secondary"
               fill="Soft"
+              outlined
+              radii="300"
+              before={<Icon size="100" src={Icons.Plus} />}
               disabled={!agentName.trim() || !isSafeWidgetUrl(agentUrl.trim(), true)}
               onClick={() => {
                 const name = agentName.trim();
@@ -155,6 +169,21 @@ function WidgetsSetting() {
             </Button>
           </Box>
         </Box>
+      )}
+      {confirmRemoveWidget && (
+        <ConfirmDialog
+          title={`Remove "${confirmRemoveWidget.name}" widget?`}
+          description="This agent widget URL will be removed from this device."
+          confirmLabel="Remove"
+          tone="critical"
+          onConfirm={() => {
+            setAgentWidgetEntries(
+              agentWidgetEntries.filter((item) => item.id !== confirmRemoveWidget.id)
+            );
+            setConfirmRemoveWidget(null);
+          }}
+          onCancel={() => setConfirmRemoveWidget(null)}
+        />
       )}
     </SequenceCard>
   );
@@ -297,18 +326,19 @@ function CallTransportSetting() {
           </Text>
           <Box>
             <Button
-              className={SettingsQuietControl}
+              className={SettingsTonalButton}
               size="300"
               variant="Secondary"
               fill="Soft"
               outlined
               radii="300"
+              before={!busy ? <Icon size="100" src={Icons.Reload} /> : undefined}
               disabled={busy}
               onClick={() => {
                 load(true).catch(() => undefined);
               }}
             >
-              {busy ? <Spinner size="300" /> : <Text size="T300">Refresh transport</Text>}
+              {busy ? <Spinner size="300" /> : <Text size="B300">Refresh transport</Text>}
             </Button>
           </Box>
         </Box>
@@ -362,6 +392,8 @@ function Developer({
 }
 
 function Maintenance() {
+  const [confirmReload, setConfirmReload] = useState(false);
+
   return (
     <SettingsSection title="Maintenance">
       <SequenceCard className={SequenceCardStyle} variant="SurfaceVariant" direction="Column">
@@ -370,19 +402,33 @@ function Maintenance() {
           description="Reset navigation and notification caches, then reload the application. Your native message store and login are kept."
           after={
             <Button
-              className={SettingsQuietControl}
-              onClick={() => reloadApplication()}
+              className={SettingsDestructiveButton}
+              onClick={() => setConfirmReload(true)}
               variant="Critical"
-              fill="None"
+              fill="Soft"
               size="300"
               radii="300"
               outlined
+              before={<Icon size="100" src={Icons.Reload} />}
             >
               <Text size="B300">Reload</Text>
             </Button>
           }
         />
       </SequenceCard>
+      {confirmReload && (
+        <ConfirmDialog
+          title="Reload Synara?"
+          description="Navigation and notification caches will be reset and the window will reload. Your login and local message store are kept."
+          confirmLabel="Reload"
+          tone="critical"
+          onConfirm={() => {
+            setConfirmReload(false);
+            reloadApplication();
+          }}
+          onCancel={() => setConfirmReload(false)}
+        />
+      )}
     </SettingsSection>
   );
 }

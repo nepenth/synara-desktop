@@ -5,7 +5,12 @@ import { timeDayMonYear, timeHourMinute, today, yesterday } from '../../../utils
 import { BreakWord } from '../../../styles/Text.css';
 import { AsyncStatus, useAsyncCallback } from '../../../hooks/useAsyncCallback';
 import { SequenceCard } from '../../../components/sequence-card';
-import { SequenceCardStyle, SettingsQuietControl } from '../styles.css';
+import {
+  SequenceCardStyle,
+  SettingsDestructiveButton,
+  SettingsQuietControl,
+  SettingsTonalButton,
+} from '../styles.css';
 import { LogoutDialog } from '../../../components/LogoutDialog';
 import { InlineMessage } from '../../../components/inline-message';
 import { useSetting } from '../../../state/hooks/settings';
@@ -26,7 +31,7 @@ export function DeviceTilePlaceholder() {
   return (
     <SequenceCard
       className={SequenceCardStyle}
-      style={{ height: toRem(66) }}
+      style={{ height: toRem(64) }}
       variant="SurfaceVariant"
       direction="Column"
       gap="400"
@@ -188,6 +193,7 @@ function DeviceRename({ device, onCancel, onRename, refreshDeviceList }: DeviceR
             name="nameInput"
             size="300"
             variant="Secondary"
+            outlined
             radii="300"
             defaultValue={device.displayName}
             autoFocus
@@ -208,11 +214,13 @@ function DeviceRename({ device, onCancel, onRename, refreshDeviceList }: DeviceR
             <Text size="B300">Save</Text>
           </Button>
           <Button
+            className={SettingsTonalButton}
             type="button"
             size="300"
             variant="Secondary"
             radii="300"
             fill="Soft"
+            outlined
             onClick={onCancel}
             disabled={renaming}
           >
@@ -243,9 +251,18 @@ export function DeviceLogoutBtn() {
 
   return (
     <>
-      <Chip variant="Secondary" fill="Soft" radii="Pill" onClick={() => setPrompt(true)}>
+      <Button
+        className={SettingsTonalButton}
+        size="300"
+        variant="Secondary"
+        fill="Soft"
+        outlined
+        radii="300"
+        before={<Icon size="100" src={Icons.Power} />}
+        onClick={() => setPrompt(true)}
+      >
         <Text size="B300">Log out</Text>
-      </Chip>
+      </Button>
       {prompt && <LogoutDialog onClose={handleClose} />}
     </>
   );
@@ -264,26 +281,32 @@ export function DeviceDeleteBtn({
   disabled,
 }: DeviceDeleteBtnProps) {
   return deleted ? (
-    <Chip
+    <Button
+      className={SettingsDestructiveButton}
+      size="300"
       variant="Critical"
-      fill="None"
-      radii="Pill"
+      fill="Soft"
+      outlined
+      radii="300"
       onClick={() => onDeleteToggle(deviceId)}
       disabled={disabled}
     >
       <Text size="B300">Undo</Text>
-    </Chip>
+    </Button>
   ) : (
-    <Chip
-      variant="Secondary"
-      fill="None"
-      radii="Pill"
+    <IconButton
+      className={SettingsDestructiveButton}
+      size="300"
+      variant="Critical"
+      fill="Soft"
+      outlined
+      radii="300"
       onClick={() => onDeleteToggle(deviceId)}
       disabled={disabled}
       aria-label="Log out session"
     >
-      <Icon size="50" src={Icons.Delete} />
-    </Chip>
+      <Icon size="100" src={Icons.Delete} />
+    </IconButton>
   );
 }
 
@@ -338,14 +361,19 @@ export function DeviceTile({
             <Box shrink="No" alignItems="Center" gap="200">
               {options}
               {!deleted && (
-                <Chip
+                <Button
+                  className={SettingsTonalButton}
+                  size="300"
                   variant="Secondary"
-                  radii="Pill"
+                  fill="Soft"
+                  outlined
+                  radii="300"
+                  before={<Icon size="100" src={Icons.Pencil} />}
                   onClick={() => setEdit(true)}
                   disabled={disabled}
                 >
                   <Text size="B300">Edit</Text>
-                </Chip>
+                </Button>
               )}
             </Box>
           )

@@ -28,6 +28,7 @@ import {
 import { APP_VERSION, openExternalUrl } from '../../utils/appLinks';
 import { parseUpdateNotes } from '../whats-new/whatsNewNotes';
 import { WhatsNewList } from '../whats-new/WhatsNewCard.css';
+import { SettingsTonalButton } from '../settings/styles.css';
 
 const CHECK_FOR_UPDATES_EVENT = 'synara://check-for-updates';
 const BACKGROUND_CHECK_INITIAL_DELAY_MS = 10_000;
@@ -399,6 +400,7 @@ export function UpdateSettingsTile() {
       description={describeTile(state.lastResult, state.lastCheckedAt)}
       after={
         <Button
+          className={SettingsTonalButton}
           onClick={() => void checkForUpdates('manual')}
           variant="Secondary"
           fill="Soft"

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Box, Text, Icon, Icons, Button, MenuItem } from 'folds';
 import { SequenceCard } from '../../../components/sequence-card';
-import { SequenceCardStyle, SettingsQuietControl } from '../styles.css';
+import { SequenceCardStyle, SettingsQuietControl, SettingsTonalButton } from '../styles.css';
 import { SettingTile } from '../../../components/setting-tile';
 import { CutoutCard } from '../../../components/cutout-card';
 import { listNativeAccountDataTypes } from '../../../native/nativeAccountData';
@@ -39,10 +39,10 @@ export function AccountData({ expand, onExpandToggle, onSelect }: AccountDataPro
         description="Data stored in your global account data."
         after={
           <Button
-            className={SettingsQuietControl}
+            className={SettingsTonalButton}
             onClick={() => onExpandToggle(!expand)}
             variant="Secondary"
-            fill="None"
+            fill="Soft"
             size="300"
             radii="300"
             outlined

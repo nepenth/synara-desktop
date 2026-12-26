@@ -155,7 +155,7 @@ function EditPower({ maxPower, power, tag, onSave, onClose }: EditPowerProps) {
               required
             />
           </Box>
-          <Box style={{ maxWidth: toRem(74) }} grow="Yes" direction="Column" gap="100">
+          <Box style={{ maxWidth: toRem(80) }} grow="Yes" direction="Column" gap="100">
             <Text size="L400">Power</Text>
             <Input
               defaultValue={power}

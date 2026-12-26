@@ -8,8 +8,8 @@ const buttonBase = style([
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: toRem(6),
-    borderRadius: toRem(7),
+    gap: toRem(8),
+    borderRadius: toRem(8),
     border: `${config.borderWidth.B300} solid transparent`,
     fontSize: toRem(13),
     fontWeight: config.fontWeight.W500,
@@ -67,12 +67,17 @@ export const SynaraButtonRecipe = recipe({
         },
       },
       secondary: {
-        backgroundColor: 'color-mix(in srgb, currentColor 5%, transparent)',
+        backgroundColor: 'var(--synara-control-button-bg, color-mix(in srgb, currentColor 5%, transparent))',
         color: 'var(--synara-content-heading)',
-        borderColor: 'var(--synara-card-border)',
+        borderColor: 'var(--synara-control-button-border, var(--synara-control-outline))',
         selectors: {
           '&:hover:not(:disabled):not([aria-disabled=true])': {
-            backgroundColor: 'var(--synara-card-elevated, var(--synara-card-background))',
+            backgroundColor:
+              'var(--synara-control-button-hover-bg, var(--synara-card-elevated, var(--synara-card-background)))',
+            borderColor: 'var(--synara-control-outline-hover, var(--synara-control-button-border))',
+          },
+          '&:active:not(:disabled):not([aria-disabled=true])': {
+            backgroundColor: 'var(--synara-control-button-active-bg, var(--synara-control-button-hover-bg))',
           },
         },
       },
@@ -101,8 +106,8 @@ export const SynaraButtonRecipe = recipe({
     size: {
       sm: {
         height: toRem(28),
-        padding: `0 ${toRem(10)}`,
-        fontSize: toRem(12.5),
+        padding: `0 ${toRem(12)}`,
+        fontSize: toRem(12),
       },
       md: {
         height: toRem(32),
@@ -110,7 +115,7 @@ export const SynaraButtonRecipe = recipe({
         fontSize: toRem(13),
       },
       lg: {
-        height: toRem(38),
+        height: toRem(40),
         padding: `0 ${toRem(16)}`,
         fontSize: toRem(14),
       },

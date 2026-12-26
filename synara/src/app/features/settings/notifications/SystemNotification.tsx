@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Text, Switch, Button } from 'folds';
 import { InlineMessage } from '../../../components/inline-message';
 import { SequenceCard } from '../../../components/sequence-card';
-import { SequenceCardStyle, SettingsQuietControl } from '../styles.css';
+import { SequenceCardStyle, SettingsTonalButton } from '../styles.css';
 import { SettingTile } from '../../../components/setting-tile';
 import { useSetting } from '../../../state/hooks/settings';
 import { settingsAtom } from '../../../state/settings';
@@ -100,11 +100,10 @@ export function SystemNotification() {
           after={
             notifPermission === 'prompt' ? (
               <Button
-                className={SettingsQuietControl}
                 size="300"
                 radii="300"
                 variant="Primary"
-                fill="Soft"
+                fill="Solid"
                 disabled={isRequestingPermission}
                 onClick={requestNotificationPermission}
               >
@@ -112,6 +111,7 @@ export function SystemNotification() {
               </Button>
             ) : (
               <Switch
+                variant="Primary"
                 aria-label="Desktop notifications"
                 disabled={notifPermission !== 'granted'}
                 value={showNotifications}
@@ -126,11 +126,12 @@ export function SystemNotification() {
             description="On supported macOS builds, requesting permission also lets you opt into Critical Alerts for verified agent approvals. Your macOS notification settings control which alerts can be delivered."
             after={
               <Button
-                className={SettingsQuietControl}
+                className={SettingsTonalButton}
                 size="300"
                 radii="300"
                 variant="Secondary"
                 fill="Soft"
+                outlined
                 disabled={isRequestingPermission}
                 onClick={requestNotificationPermission}
               >
@@ -150,7 +151,13 @@ export function SystemNotification() {
         <SettingTile
           title="Notification sound"
           description="Play a sound when a message arrives."
-          after={<Switch value={isNotificationSounds} onChange={setIsNotificationSounds} />}
+          after={
+            <Switch
+              variant="Primary"
+              value={isNotificationSounds}
+              onChange={setIsNotificationSounds}
+            />
+          }
         />
       </SequenceCard>
     </SettingsSection>
