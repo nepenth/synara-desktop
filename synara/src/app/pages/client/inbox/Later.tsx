@@ -77,14 +77,24 @@ const fromDateTimeLocal = (value: string): number | undefined => {
   return Number.isFinite(ts) ? ts : undefined;
 };
 
+const MSGTYPE_PREVIEW_LABELS: Record<string, string> = {
+  'm.image': 'Image',
+  'm.video': 'Video',
+  'm.audio': 'Audio message',
+  'm.file': 'File',
+  'm.location': 'Location',
+};
+
 const getEventPreview = (
   eventType: string | undefined,
   content: { body?: unknown; msgtype?: unknown } | undefined,
   fallback: string
 ): string => {
   if (eventType === 'm.room.encrypted') return 'Encrypted message';
-  if (typeof content?.body === 'string') return content.body;
-  if (typeof content?.msgtype === 'string') return content.msgtype;
+  if (typeof content?.body === 'string' && content.body.trim()) return content.body;
+  if (typeof content?.msgtype === 'string') {
+    return MSGTYPE_PREVIEW_LABELS[content.msgtype] ?? fallback;
+  }
   return fallback;
 };
 

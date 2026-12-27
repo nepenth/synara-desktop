@@ -413,7 +413,7 @@ struct RoomListView: View {
                 }
             )
         ) {
-            Button("OK", role: .cancel) {
+            Button("Dismiss", role: .cancel) {
                 folderError = nil
             }
         }

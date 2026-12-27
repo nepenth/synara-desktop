@@ -72,12 +72,14 @@ type CreateRoomFormProps = {
   defaultType?: CreateRoomType;
   space?: RoomReading;
   onCreate?: (roomId: string) => void;
+  onCancel?: () => void;
 };
 export function CreateRoomForm({
   defaultAccess,
   defaultType,
   space,
   onCreate,
+  onCancel,
 }: CreateRoomFormProps) {
   const alive = useAlive();
 
@@ -358,7 +360,21 @@ export function CreateRoomForm({
           </Text>
         </Box>
       )}
-      <Box shrink="No" direction="Column" gap="200">
+      <Box shrink="No" gap="200" justifyContent="End" wrap="Wrap">
+        {onCancel && (
+          <Button
+            type="button"
+            size="500"
+            variant="Secondary"
+            fill="Soft"
+            outlined
+            radii="400"
+            disabled={disabled}
+            onClick={onCancel}
+          >
+            <Text size="B500">Cancel</Text>
+          </Button>
+        )}
         <Button
           type="submit"
           size="500"

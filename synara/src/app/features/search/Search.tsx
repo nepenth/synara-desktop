@@ -9,6 +9,7 @@ import {
   Line,
   MenuItem,
   Overlay,
+  OverlayBackdrop,
   OverlayCenter,
   Scroll,
   Text,
@@ -62,6 +63,8 @@ import { KeySymbol } from '../../utils/key-symbol';
 import { isMacOS } from '../../utils/user-agent';
 import { normalizeRoomJoinRulePresentation } from '../matrix-dto/roomJoinRule';
 import {
+  getCreatePath,
+  getDirectCreatePath,
   getExplorePath,
   getHomeCreatePath,
   getHomeJoinPath,
@@ -70,6 +73,8 @@ import {
   getInboxLaterPath,
   getInboxNotificationsPath,
 } from '../../pages/pathUtils';
+import { useOpenAppSettings } from '../../state/appSettings';
+import { useNavigateToApprovals } from '../../hooks/useNavigateToApprovals';
 
 enum SearchRoomType {
   Rooms = '#',
@@ -184,10 +189,23 @@ export function Search({ requestClose }: SearchProps) {
   const spaces = useSpaces(allRoomsAtom);
   const directs = useDirects(allRoomsAtom, mDirects);
 
+  const openAppSettings = useOpenAppSettings();
+  const navigateToApprovals = useNavigateToApprovals();
   const topActiveRooms = useTopActiveRooms(searchRoomType, rooms, directs, spaces);
   const targetRooms = useSearchTargetRooms(searchRoomType, rooms, directs, spaces);
   const actions: QuickSwitcherAction[] = useMemo(
     () => [
+      {
+        id: 'approvals',
+        label: t('modernization.quick_switcher.approvals', 'Open Approvals'),
+        description: t(
+          'modernization.quick_switcher.approvals_description',
+          'Review pending agent approval requests'
+        ),
+        icon: Icons.CheckTwice,
+        aliases: ['approvals', 'agent', 'pending', 'approve'],
+        run: () => navigateToApprovals(),
+      },
       {
         id: 'later',
         label: t('modernization.quick_switcher.later', 'Open Later'),
@@ -249,6 +267,54 @@ export function Search({ requestClose }: SearchProps) {
         run: () => navigate(getHomeJoinPath()),
       },
       {
+        id: 'new-direct',
+        label: t('modernization.quick_switcher.new_direct', 'New direct message'),
+        description: t(
+          'modernization.quick_switcher.new_direct_description',
+          'Start a private chat with someone'
+        ),
+        icon: Icons.User,
+        aliases: ['dm', 'direct', 'message', 'chat', 'new message'],
+        run: () => navigate(getDirectCreatePath()),
+      },
+      {
+        id: 'create-space',
+        label: t('modernization.quick_switcher.create_space', 'Create space'),
+        description: t(
+          'modernization.quick_switcher.create_space_description',
+          'Create a space for rooms and teams'
+        ),
+        icon: Icons.Space,
+        aliases: ['create space', 'new space', 'space'],
+        run: () => navigate(getCreatePath()),
+      },
+      {
+        id: 'settings',
+        label: t('modernization.quick_switcher.settings', 'Open Settings'),
+        description: t(
+          'modernization.quick_switcher.settings_description',
+          'Configure appearance, voice, notifications, and security'
+        ),
+        icon: Icons.Setting,
+        aliases: ['settings', 'preferences', 'config', 'voice', 'account'],
+        run: () => openAppSettings(),
+      },
+      {
+        id: 'shortcuts',
+        label: t('modernization.quick_switcher.shortcuts', 'Keyboard shortcuts'),
+        description: t(
+          'modernization.quick_switcher.shortcuts_description',
+          'View available keyboard shortcuts'
+        ),
+        icon: Icons.Info,
+        aliases: ['shortcuts', 'hotkeys', 'keys', 'help'],
+        run: () => {
+          window.setTimeout(() => {
+            window.dispatchEvent(new CustomEvent('synara-open-shortcut-help'));
+          }, 0);
+        },
+      },
+      {
         id: 'explore',
         label: t('modernization.quick_switcher.explore', 'Explore Rooms'),
         description: t('modernization.quick_switcher.explore_description', 'Discover public rooms'),
@@ -257,7 +323,7 @@ export function Search({ requestClose }: SearchProps) {
         run: () => navigate(getExplorePath()),
       },
     ],
-    [navigate, t]
+    [navigate, navigateToApprovals, openAppSettings, t]
   );
 
   const getTargetStr: SearchItemStrGetter<string> = useCallback(
@@ -383,13 +449,12 @@ export function Search({ requestClose }: SearchProps) {
   }, [listFocus.index]);
 
   return (
-    <Overlay open>
+    <Overlay open backdrop={<OverlayBackdrop />}>
       <OverlayCenter>
         <FocusTrap
           focusTrapOptions={{
             initialFocus: () => inputRef.current,
             setReturnFocus: (previous) => (choseResultRef.current ? false : previous),
-            allowOutsideClick: true,
             clickOutsideDeactivates: true,
             onDeactivate: requestClose,
             escapeDeactivates: (evt: KeyboardEvent) => {

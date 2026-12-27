@@ -122,11 +122,11 @@ export const diagnosticMessage = (diagnosticId: string): string | undefined => {
 };
 
 // Internal renderer copy ("Native Matrix … is unavailable.") or raw protocol/runtime
-// error codes (`M_*`, JS exception prefixes) are technical details, not user copy.
+// error codes (`M_*`, `Unknown: …`, JS exception prefixes) are technical details, not user copy.
 const isInternalCopy = (message: string): boolean =>
   /\bnative\b/i.test(message) ||
   /\bM_[A-Z0-9_]{3,}\b/.test(message) ||
-  /^(?:TypeError|ReferenceError|SyntaxError|RangeError|URIError|DOMException):/.test(
+  /^(?:Unknown|InvalidRequest|RateLimited|Forbidden|Unsupported|TypeError|ReferenceError|SyntaxError|RangeError|URIError|DOMException):/.test(
     message.trim()
   ) ||
   /\b(?:reqwest|hyper|tonic|tokio|panicked at|stack backtrace)\b/i.test(message);

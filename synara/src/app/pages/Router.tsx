@@ -111,7 +111,13 @@ function SettingsRoute() {
   const navigate = useNavigate();
   const { page } = useParams();
   const [searchParams] = useSearchParams();
-  const closeSettings = () => navigate(getHomePath());
+  const closeSettings = () => {
+    if (typeof window !== 'undefined' && window.history.state?.idx > 0) {
+      navigate(-1);
+    } else {
+      navigate(getHomePath());
+    }
+  };
   const initialPage = settingsPageFromSlug(page);
   const initialSetting = searchParams.get('setting') ?? undefined;
 
@@ -413,7 +419,15 @@ export const createRouter = (clientConfig: ClientConfig) => {
           <Route path={_LATER_PATH} element={<Later />} />
         </Route>
       </Route>
-      <Route path="/*" element={<NotFoundPage />} />
+      <Route
+        path="/*"
+        element={
+          <>
+            <UnAuthRouteThemeManager />
+            <NotFoundPage />
+          </>
+        }
+      />
     </Route>
   );
 

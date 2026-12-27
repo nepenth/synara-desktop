@@ -234,6 +234,8 @@ type HierarchyItemMenuProps = {
   canEditChild: boolean;
   pinned?: boolean;
   onTogglePin?: (roomId: string) => void;
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
 };
 export function HierarchyItemMenu({
   item,
@@ -242,6 +244,8 @@ export function HierarchyItemMenu({
   canEditChild,
   pinned,
   onTogglePin,
+  onMoveUp,
+  onMoveDown,
 }: HierarchyItemMenuProps) {
   const [menuAnchor, setMenuAnchor] = useState<RectCords>();
 
@@ -351,11 +355,45 @@ export function HierarchyItemMenu({
                     </UseStateProvider>
                   </Box>
                 )}
-                {(joined || canEditChild) && (
+                {joined && canEditChild && (
                   <Line size="300" variant="Surface" direction="Horizontal" />
                 )}
                 {canEditChild && (
                   <Box direction="Column" gap="100" style={{ padding: config.space.S100 }}>
+                    {onMoveUp && (
+                      <MenuItem
+                        variant="Surface"
+                        fill="None"
+                        size="300"
+                        radii="300"
+                        before={<Icon size="100" src={Icons.ChevronTop} />}
+                        onClick={() => {
+                          onMoveUp();
+                          handleRequestClose();
+                        }}
+                      >
+                        <Text as="span" size="T300" truncate>
+                          Move up
+                        </Text>
+                      </MenuItem>
+                    )}
+                    {onMoveDown && (
+                      <MenuItem
+                        variant="Surface"
+                        fill="None"
+                        size="300"
+                        radii="300"
+                        before={<Icon size="100" src={Icons.ChevronBottom} />}
+                        onClick={() => {
+                          onMoveDown();
+                          handleRequestClose();
+                        }}
+                      >
+                        <Text as="span" size="T300" truncate>
+                          Move down
+                        </Text>
+                      </MenuItem>
+                    )}
                     <SuggestMenuItem item={item} requestClose={handleRequestClose} />
                     <RemoveMenuItem item={item} requestClose={handleRequestClose} />
                   </Box>

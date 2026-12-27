@@ -531,6 +531,10 @@ export function ClientRoot({ children }: ClientRootProps) {
       {sessionSaveFailed && (
         <Box
           className={ContainerColor({ variant: 'Critical' })}
+          alignItems="Center"
+          justifyContent="SpaceBetween"
+          gap="300"
+          wrap="Wrap"
           style={{
             padding: `${config.space.S200} ${config.space.S400}`,
             borderBottom: `${config.borderWidth.B300} solid ${color.Critical.ContainerLine}`,
@@ -540,6 +544,19 @@ export function ClientRoot({ children }: ClientRootProps) {
             Your refreshed session could not be saved. Check free disk space and unlock your system
             keychain. Keep Synara open until this warning clears.
           </InlineMessage>
+          <Box gap="200" shrink="No">
+            <Button
+              type="button"
+              size="300"
+              radii="300"
+              variant="Secondary"
+              fill="Soft"
+              outlined
+              onClick={() => window.location.reload()}
+            >
+              <Text size="B300">Reload session</Text>
+            </Button>
+          </Box>
         </Box>
       )}
       {loading && (

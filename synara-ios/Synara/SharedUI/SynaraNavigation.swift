@@ -16,7 +16,21 @@ struct NavigationInteractivePopGestureEnabler: UIViewControllerRepresentable {
         controller.enableInteractivePopGesture()
     }
 
+    private final class SafeInteractivePopDelegate: NSObject, UIGestureRecognizerDelegate {
+        weak var navigationController: UINavigationController?
+
+        init(navigationController: UINavigationController) {
+            self.navigationController = navigationController
+        }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            (navigationController?.viewControllers.count ?? 0) > 1
+        }
+    }
+
     private final class PopGestureViewController: UIViewController {
+        private var popDelegate: SafeInteractivePopDelegate?
+
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
             enableInteractivePopGesture()
@@ -35,8 +49,11 @@ struct NavigationInteractivePopGestureEnabler: UIViewControllerRepresentable {
 
                 if let navigationController = Self.findNavigationController(from: self)
                     ?? Self.findActiveNavigationController() {
-                    navigationController.interactivePopGestureRecognizer?.isEnabled = true
-                    navigationController.interactivePopGestureRecognizer?.delegate = nil
+                    let delegate = SafeInteractivePopDelegate(navigationController: navigationController)
+                    self.popDelegate = delegate
+                    navigationController.interactivePopGestureRecognizer?.isEnabled =
+                        navigationController.viewControllers.count > 1
+                    navigationController.interactivePopGestureRecognizer?.delegate = delegate
                 }
             }
         }

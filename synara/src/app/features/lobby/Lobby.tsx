@@ -47,6 +47,7 @@ import { useCategoryHandler } from '../../hooks/useCategoryHandler';
 import { allRoomsAtom } from '../../state/room-list/roomList';
 import { getCanonicalAliasOrRoomId, rateLimitedActions } from '../../utils/matrix';
 import { bulkFailureMessage } from '../../utils/bulkActions';
+import { composerErrorMessage } from '../room/composerSendError';
 import { moveLobbyRoom } from './lobbyRoomMove';
 import { getSpaceRoomPath } from '../../pages/pathUtils';
 import { StateEvent } from '../../../types/matrix/room';
@@ -285,7 +286,7 @@ export function Lobby() {
                 reorders.length,
                 failures.map(
                   ({ item: reorder }) =>
-                    getNativeRoom(reorder.item.roomId)?.name ?? reorder.item.roomId
+                    getNativeRoom(reorder.item.roomId)?.name ?? 'Untitled space'
                 ),
                 { done: 'Saved the position of', verb: 'move', noun: 'spaces' }
               )
@@ -345,7 +346,7 @@ export function Lobby() {
         await moveLobbyRoom(
           {
             roomId: item.roomId,
-            roomName: itemRoom?.name ?? item.roomId,
+            roomName: itemRoom?.name ?? 'Untitled room',
             fromParentId: item.parentId,
             toParentId: containerParentId,
             toParentName: getNativeRoom(containerParentId)?.name ?? 'the space',
@@ -372,7 +373,7 @@ export function Lobby() {
   const [lobbyError, setLobbyError] = useState<string>();
 
   const reportLobbyError = useCallback((error: unknown, fallback: string) => {
-    setLobbyError(error instanceof Error && error.message ? error.message : fallback);
+    setLobbyError(composerErrorMessage(error, fallback));
   }, []);
 
   useDnDMonitor(
@@ -514,6 +515,42 @@ export function Lobby() {
                             togglePinToSidebar={togglePinToSidebar}
                             onSpacesFound={handleSpacesFound}
                             onOpenRoom={handleOpenRoom}
+                            onMoveRoom={(roomItem, afterItem) => {
+                              setLobbyError(undefined);
+                              reorderRoom(roomItem, afterItem).catch((error) =>
+                                reportLobbyError(error, "Couldn't move this room. Try again.")
+                              );
+                            }}
+                            onMoveSpaceUp={
+                              vItem.index > 1
+                                ? () => {
+                                    const targetSpace = hierarchy[vItem.index - 2]?.space;
+                                    if (!targetSpace) return;
+                                    setLobbyError(undefined);
+                                    reorderSpace(item.space, targetSpace).catch((error) =>
+                                      reportLobbyError(
+                                        error,
+                                        "Couldn't save the new space order. Try again."
+                                      )
+                                    );
+                                  }
+                                : undefined
+                            }
+                            onMoveSpaceDown={
+                              vItem.index > 0 && vItem.index < hierarchy.length - 1
+                                ? () => {
+                                    const targetSpace = hierarchy[vItem.index + 1]?.space;
+                                    if (!targetSpace) return;
+                                    setLobbyError(undefined);
+                                    reorderSpace(item.space, targetSpace).catch((error) =>
+                                      reportLobbyError(
+                                        error,
+                                        "Couldn't save the new space order. Try again."
+                                      )
+                                    );
+                                  }
+                                : undefined
+                            }
                           />
                         </VirtualTile>
                       );

@@ -308,6 +308,20 @@ private struct LaterListRow: View {
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
+                    Spacer(minLength: 0)
+                    if let onComplete, item.isCompleted == false {
+                        Button {
+                            onComplete(item)
+                        } label: {
+                            Label("Complete", systemImage: "checkmark.circle")
+                                .font(SynaraTypography.chipLabel)
+                                .foregroundStyle(SynaraColor.successText)
+                                .frame(minHeight: SynaraHitTarget.minimum)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("LaterCompleteButton-\(item.id)")
+                    }
                     if !item.canNavigate {
                         Text("Destination unavailable")
                             .foregroundStyle(SynaraColor.criticalText)

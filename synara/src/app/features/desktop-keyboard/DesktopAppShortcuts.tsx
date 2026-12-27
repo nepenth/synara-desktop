@@ -9,7 +9,7 @@ import { isSynaraDesktop, listen } from '../../utils/desktop';
 import { isLinuxOS, isMacOS } from '../../utils/user-agent';
 import { getHomePath, getInboxNotificationsPath, joinPathComponent } from '../../pages/pathUtils';
 import { SETTINGS_PATH } from '../../pages/paths';
-import { useToggleAppSettings } from '../../state/appSettings';
+import { appSettingsAtom, useToggleAppSettings } from '../../state/appSettings';
 import { useOptionalNavToActivePathAtom } from '../../state/hooks/navToActivePath';
 import { useNavigateToApprovals } from '../../hooks/useNavigateToApprovals';
 import { useToggleRoomList } from '../room-list-pane/useRoomListPane';
@@ -110,11 +110,23 @@ export function DesktopAppShortcuts() {
           setPageZoom(nextPageZoom(pageZoom, action));
           return true;
         case 'settings':
-        case 'go-settings':
-          // Toggles, like the account avatar: a second press closes Settings.
-          if (settingsRoute) navigate(getHomePath());
-          else toggleSettings();
+        case 'go-settings': {
+          // Toggles, like the account avatar: a second press closes Settings,
+          // returning to the prior route when history exists. Never stack over
+          // another modal dialog such as ConfirmDialog.
+          const appSettingsOpen = Boolean(store.get(appSettingsAtom));
+          if (!settingsRoute && !appSettingsOpen && portalOpen()) return false;
+          if (settingsRoute) {
+            if (typeof window !== 'undefined' && window.history.state?.idx > 0) {
+              navigate(-1);
+            } else {
+              navigate(getHomePath());
+            }
+          } else {
+            toggleSettings();
+          }
           return true;
+        }
         // Home and Activity reopen where the user last was in them, as
         // their bar buttons do. Never fire behind open modals/dialogs.
         case 'go-home': {
@@ -225,6 +237,12 @@ export function DesktopAppShortcuts() {
       disposed = true;
       void unlisten?.();
     };
+  }, []);
+
+  useEffect(() => {
+    const onOpenHelp = () => setHelpOpen(true);
+    window.addEventListener('synara-open-shortcut-help', onOpenHelp);
+    return () => window.removeEventListener('synara-open-shortcut-help', onOpenHelp);
   }, []);
 
   return helpOpen ? (

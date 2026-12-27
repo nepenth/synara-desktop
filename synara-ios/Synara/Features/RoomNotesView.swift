@@ -77,7 +77,7 @@ struct RoomNotesView: View {
             }
         }
         .alert("Personal Notes", isPresented: errorBinding) {
-            Button("OK", role: .cancel) { errorMessage = nil }
+            Button("Dismiss", role: .cancel) { errorMessage = nil }
         } message: {
             Text(errorMessage ?? String(localized: "Try again."))
         }
@@ -366,6 +366,29 @@ private struct RoomNoteRow: View {
                     Text(SynaraTimeFormatting.dateTime(item.updatedAt))
                         .font(SynaraTypography.messageMeta)
                         .foregroundStyle(SynaraColor.tertiaryText)
+                    Menu {
+                        if item.kind == .note || item.kind == .todo {
+                            Button("Edit", systemImage: "pencil", action: onEdit)
+                        }
+                        if item.kind == .todo || item.kind == .note {
+                            if item.kind == .todo {
+                                Button(item.isCompleted ? "Mark active" : "Complete", action: onToggle)
+                            }
+                            Button("Move up") { onMove(.up) }
+                                .disabled(canMoveUp == false)
+                            Button("Move down") { onMove(.down) }
+                                .disabled(canMoveDown == false)
+                        }
+                        Button("Remove", systemImage: "trash", role: .destructive, action: onDelete)
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .font(.body)
+                            .foregroundStyle(SynaraColor.secondaryText)
+                            .frame(minWidth: SynaraHitTarget.minimum, minHeight: SynaraHitTarget.minimum)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Note actions")
+                    .accessibilityIdentifier("RoomNotesMenu-\(item.id)")
                 }
 
                 if let body = item.body, body.isEmpty == false {
@@ -458,7 +481,7 @@ private struct RoomNoteEditView: View {
                 }
             }
             .alert("Could Not Save Note", isPresented: $showsSaveError) {
-                Button("OK", role: .cancel) {}
+                Button("Dismiss", role: .cancel) {}
             } message: {
                 Text("Personal notes could not be synced. Try again.")
             }

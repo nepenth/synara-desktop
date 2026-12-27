@@ -21,6 +21,7 @@ import { useAuthServerReady } from '../authServerResolution';
 import { PasswordInput } from '../../../components/password-input';
 import { ConfirmPasswordMatch } from '../../../components/ConfirmPasswordMatch';
 import { FieldError } from '../FiledError';
+import { composerErrorMessage } from '../../../features/room/composerSendError';
 import { UIAFlowOverlay } from '../../../components/UIAFlowOverlay';
 import { getLoginPath, withSearchParam } from '../../pathUtils';
 import { LoginPathSearchParams } from '../../paths';
@@ -274,12 +275,10 @@ export function PasswordResetForm({ defaultEmail }: PasswordResetFormProps) {
         />
         {passwordEmailState.status === AsyncStatus.Error && (
           <FieldError
-            message={
-              passwordEmailState.error.message &&
-              !/^M_[A-Z0-9_]+/.test(passwordEmailState.error.message)
-                ? passwordEmailState.error.message
-                : 'Could not send the reset email. Check your address and try again.'
-            }
+            message={composerErrorMessage(
+              passwordEmailState.error,
+              'Could not send the reset email. Check your address and try again.'
+            )}
           />
         )}
       </Box>
@@ -324,11 +323,10 @@ export function PasswordResetForm({ defaultEmail }: PasswordResetFormProps) {
       </ConfirmPasswordMatch>
       {resetPasswordError && (
         <FieldError
-          message={
-            resetPasswordError.message && !/^M_[A-Z0-9_]+/.test(resetPasswordError.message)
-              ? resetPasswordError.message
-              : 'Could not reset your password. Try again.'
-          }
+          message={composerErrorMessage(
+            resetPasswordError,
+            'Could not reset your password. Try again.'
+          )}
         />
       )}
       <span data-spacing-node />

@@ -77,7 +77,12 @@ function CreateRoomModal({ state }: CreateRoomModalProps) {
                     direction="Column"
                     gap="500"
                   >
-                    <CreateRoomForm space={space} onCreate={closeDialog} defaultType={type} />
+                    <CreateRoomForm
+                      space={space}
+                      onCreate={closeDialog}
+                      onCancel={closeDialog}
+                      defaultType={type}
+                    />
                   </Box>
                 </Scroll>
               </Box>

@@ -15,8 +15,9 @@ import { composerErrorMessage } from '../room/composerSendError';
 
 type CreateChatProps = {
   defaultUserId?: string;
+  onCancel?: () => void;
 };
-export function CreateChat({ defaultUserId }: CreateChatProps) {
+export function CreateChat({ defaultUserId, onCancel }: CreateChatProps) {
   const alive = useAlive();
   const navigate = useNavigate();
 
@@ -134,7 +135,21 @@ export function CreateChat({ defaultUserId }: CreateChatProps) {
           </Text>
         </Box>
       )}
-      <Box shrink="No" direction="Column" gap="200">
+      <Box shrink="No" gap="200" justifyContent="End" wrap="Wrap">
+        {onCancel && (
+          <Button
+            type="button"
+            size="500"
+            variant="Secondary"
+            fill="Soft"
+            outlined
+            radii="400"
+            disabled={disabled}
+            onClick={onCancel}
+          >
+            <Text size="B500">Cancel</Text>
+          </Button>
+        )}
         <Button
           type="submit"
           size="500"

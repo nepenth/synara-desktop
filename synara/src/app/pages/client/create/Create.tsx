@@ -1,4 +1,5 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Box, Icon, Icons, Scroll } from 'folds';
 import {
   Page,
@@ -9,10 +10,19 @@ import {
 } from '../../../components/page';
 import { CreateSpaceForm } from '../../../features/create-space';
 import { useRoomNavigate } from '../../../hooks/useRoomNavigate';
+import { getHomePath } from '../../pathUtils';
 import { ShowRoomListHeader } from '../../../features/room-list-pane/RoomListToggleButton';
 
 export function Create() {
   const { navigateSpace } = useRoomNavigate();
+  const navigate = useNavigate();
+  const handleCancel = () => {
+    if (typeof window !== 'undefined' && window.history.state?.idx > 0) {
+      navigate(-1);
+    } else {
+      navigate(getHomePath());
+    }
+  };
 
   return (
     <Page>
@@ -28,7 +38,7 @@ export function Create() {
                     title="Create Space"
                     subTitle="Build a space for your community."
                   />
-                  <CreateSpaceForm onCreate={navigateSpace} />
+                  <CreateSpaceForm onCreate={navigateSpace} onCancel={handleCancel} />
                 </Box>
               </PageHeroSection>
             </PageContentCenter>

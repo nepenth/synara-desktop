@@ -186,7 +186,7 @@ struct RootShellView: View {
             .environment(\.synaraThemeBaseHex, themePaint.baseHex)
         }
         .alert("Verification action failed", isPresented: cryptoVerificationActionErrorBinding) {
-            Button("OK", role: .cancel) {
+            Button("Dismiss", role: .cancel) {
                 cryptoVerificationActionError = nil
             }
         } message: {
@@ -214,7 +214,7 @@ struct RootShellView: View {
                     signOut(confirmedSignOut)
                 }
             }
-            Button("OK", role: .cancel) {
+            Button("Dismiss", role: .cancel) {
                 signOutError = nil
             }
         } message: {

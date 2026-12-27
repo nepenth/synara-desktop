@@ -955,7 +955,7 @@ struct RoomTimelineView: View {
             get: { timelineActionMessage != nil },
             set: { if !$0 { timelineActionMessage = nil } }
         )) {
-            Button("OK") { timelineActionMessage = nil }
+            Button("Dismiss", role: .cancel) { timelineActionMessage = nil }
         } message: {
             Text(timelineActionMessage ?? "")
         }
@@ -963,7 +963,7 @@ struct RoomTimelineView: View {
             get: { agentActionMessage != nil },
             set: { if !$0 { agentActionMessage = nil } }
         )) {
-            Button("OK") {
+            Button("Dismiss", role: .cancel) {
                 agentActionMessage = nil
             }
         } message: {
@@ -973,7 +973,7 @@ struct RoomTimelineView: View {
             get: { cryptoActionMessage != nil },
             set: { if !$0 { cryptoActionMessage = nil } }
         )) {
-            Button("OK") {
+            Button("Dismiss", role: .cancel) {
                 cryptoActionMessage = nil
             }
         } message: {
@@ -983,7 +983,7 @@ struct RoomTimelineView: View {
             get: { roomNotesActionMessage != nil },
             set: { if !$0 { roomNotesActionMessage = nil } }
         )) {
-            Button("OK") { roomNotesActionMessage = nil }
+            Button("Dismiss", role: .cancel) { roomNotesActionMessage = nil }
         } message: {
             Text(roomNotesActionMessage ?? "")
         }
@@ -1246,7 +1246,7 @@ struct RoomTimelineView: View {
                                 CryptoRecoveryBanner(
                                     status: cryptoStatus.observing(items),
                                     onRetry: retryDecryption,
-                                    onReviewSecurity: { environment.router.route(to: .settings) },
+                                    onReviewSecurity: { environment.router.openSettings(page: .security) },
                                     onDismiss: { isCryptoBannerDismissed = true }
                                 )
                             }
@@ -1637,7 +1637,7 @@ struct RoomTimelineView: View {
             CryptoRecoveryBanner(
                 status: status,
                 onRetry: retryDecryption,
-                onReviewSecurity: { environment.router.route(to: .settings) },
+                onReviewSecurity: { environment.router.openSettings(page: .security) },
                 onDismiss: { isCryptoBannerDismissed = true }
             )
             .padding(.horizontal, timelineHorizontalPadding)
@@ -5412,7 +5412,7 @@ struct ThreadTimelineView: View {
             MediaViewer(resource: resource)
         }
         .alert("Personal Notes", isPresented: notesActionMessageBinding) {
-            Button("OK", role: .cancel) { notesActionMessage = nil }
+            Button("Dismiss", role: .cancel) { notesActionMessage = nil }
         } message: {
             Text(notesActionMessage ?? String(localized: "Try again."))
         }
@@ -5430,6 +5430,8 @@ struct ThreadTimelineView: View {
                 onDismiss: { reactionsTarget = nil }
             )
             .environment(\.appEnvironment, environment)
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
         .sheet(item: $forwardTarget) { item in
             TimelineForwardSheet(
@@ -5446,6 +5448,8 @@ struct ThreadTimelineView: View {
                     )
                 }
             )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
         .timelineRedactConfirmation($redactConfirmation) { item in
             applyAction(.redact, to: item)
@@ -5485,7 +5489,7 @@ struct ThreadTimelineView: View {
             get: { timelineActionMessage != nil },
             set: { if !$0 { timelineActionMessage = nil } }
         )) {
-            Button("OK") { timelineActionMessage = nil }
+            Button("Dismiss", role: .cancel) { timelineActionMessage = nil }
         } message: {
             Text(timelineActionMessage ?? "")
         }

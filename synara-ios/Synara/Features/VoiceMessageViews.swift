@@ -232,6 +232,19 @@ struct TimelineAudioPlayerView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(resource.isVoiceMessage ? "Voice message timeline" : "Audio timeline")
         .accessibilityValue(timeLabel)
+        .accessibilityAdjustableAction { direction in
+            let current = Double(progress)
+            let next: Double
+            switch direction {
+            case .increment:
+                next = min(1.0, current + 0.1)
+            case .decrement:
+                next = max(0.0, current - 0.1)
+            @unknown default:
+                return
+            }
+            coordinator.seek(handleID: resource.id, fraction: next)
+        }
     }
 }
 

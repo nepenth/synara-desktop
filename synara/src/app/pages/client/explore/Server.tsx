@@ -291,6 +291,7 @@ function LimitButton({ limit, onLimitChange }: LimitButtonProps) {
     if (!limitInput) return;
     const newLimit = limitInput.value.trim();
     if (!newLimit) return;
+    setMenuAnchor(undefined);
     onLimitChange(newLimit);
   };
 
@@ -558,7 +559,8 @@ export function PublicRooms() {
       <PageHeader balance>
         {isSearch ? (
           <>
-            <Box grow="Yes" basis="No">
+            <Box grow="Yes" basis="No" alignItems="Center" gap="200">
+              <ShowRoomListButton />
               <Button
                 className={depthCss.quietInteractiveSurface}
                 size="300"

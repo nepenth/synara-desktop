@@ -8,6 +8,7 @@ enum SynaraHaptics {
         case lightImpact
         case success
         case warning
+        case error
         case selection
     }
 
@@ -30,6 +31,10 @@ enum SynaraHaptics {
             let generator = UINotificationFeedbackGenerator()
             generator.prepare()
             generator.notificationOccurred(.warning)
+        case .error:
+            let generator = UINotificationFeedbackGenerator()
+            generator.prepare()
+            generator.notificationOccurred(.error)
         case .selection:
             let generator = UISelectionFeedbackGenerator()
             generator.prepare()
@@ -70,6 +75,8 @@ private struct SynaraHapticFeedbackModifier: ViewModifier {
             return .success
         case .warning:
             return .warning
+        case .error:
+            return .error
         case .selection:
             return .selection
         }

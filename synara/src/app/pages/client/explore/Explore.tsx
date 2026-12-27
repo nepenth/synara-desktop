@@ -56,8 +56,6 @@ export function AddServer() {
     evt.preventDefault();
     const server = getInputServer();
     if (!server) return;
-    // explore(server);
-
     navigate(getExploreServerPath(server));
     setDialog(false);
   };
@@ -122,14 +120,19 @@ export function AddServer() {
                     aria-label="Server Name"
                   />
                 </Box>
-                <Box direction="Column" gap="200">
+                <Box justifyContent="End" gap="200">
                   <Button
-                    className={depthCss.quietInteractiveSurface}
-                    type="submit"
-                    variant="Primary"
-                    fill="Solid"
+                    type="button"
+                    variant="Secondary"
+                    fill="Soft"
+                    outlined
+                    radii="300"
+                    onClick={() => setDialog(false)}
                   >
-                    <Text size="B400">View</Text>
+                    <Text size="B400">Cancel</Text>
+                  </Button>
+                  <Button type="submit" variant="Primary" fill="Solid" radii="300">
+                    <Text size="B400">View server</Text>
                   </Button>
                 </Box>
               </Box>
@@ -178,6 +181,10 @@ export function Explore() {
 
   const featuredSelected = useExploreFeaturedSelected();
   const selectedServer = useExploreServer();
+  const displayServers =
+    selectedServer && selectedServer !== userServer && !servers.includes(selectedServer)
+      ? [...servers, selectedServer]
+      : servers;
 
   return (
     <PageNav
@@ -233,14 +240,14 @@ export function Explore() {
               </NavItem>
             )}
           </NavCategory>
-          {servers.length > 0 && (
+          {displayServers.length > 0 && (
             <NavCategory>
               <NavCategoryHeader>
                 <Text size="O400" style={{ paddingLeft: config.space.S200 }}>
                   Servers
                 </Text>
               </NavCategoryHeader>
-              {servers.map((server) => (
+              {displayServers.map((server) => (
                 <NavItem
                   key={server}
                   variant="Surface"

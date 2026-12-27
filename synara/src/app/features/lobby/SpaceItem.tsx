@@ -505,7 +505,7 @@ export const SpaceItemCard = as<'div', SpaceItemCardProps>(
                   <UnjoinedSpaceProfile
                     roomId={roomId}
                     via={item.content.via}
-                    name={summary.name || summary.canonical_alias || roomId}
+                    name={summary.name || summary.canonical_alias || 'Unnamed space'}
                     avatarUrl={
                       summary?.avatar_url
                         ? resolveMatrixThumbnailUrl(summary.avatar_url, 96, {

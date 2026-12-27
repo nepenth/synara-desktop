@@ -180,8 +180,8 @@ function RoomProfileError({ roomId, suggested, inaccessibleRoom, via }: RoomProf
               <Text size="L400">Inaccessible</Text>
             </Badge>
           ) : (
-            <Text size="T200" truncate>
-              {roomId}
+            <Text size="T200" priority="300" truncate>
+              Room details unavailable
             </Text>
           )}
         </Box>
@@ -428,7 +428,7 @@ export const RoomItemCard = as<'div', RoomItemCardProps>(
                 <RoomProfile
                   roomId={roomId}
                   roomType={summary.room_type}
-                  name={summary.name || summary.canonical_alias || roomId}
+                  name={summary.name || summary.canonical_alias || 'Unnamed room'}
                   topic={summary.topic}
                   avatarUrl={
                     summary?.avatar_url

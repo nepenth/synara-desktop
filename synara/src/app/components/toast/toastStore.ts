@@ -9,16 +9,28 @@ import { OriginRect, recentInteractionOrigin } from '../../utils/interactionOrig
 
 export type ToastTone = 'success' | 'info' | 'warning' | 'critical';
 
+export type ToastAction = {
+  label: string;
+  onClick: () => void;
+};
+
 export type Toast = {
   id: number;
   message: string;
   tone?: ToastTone;
+  action?: ToastAction;
+  /** Optional explicit duration override in milliseconds. */
+  durationMs?: number;
   /** Where it was caused, in viewport pixels; undefined when nothing was pressed. */
   origin: OriginRect | undefined;
 };
 
-/** How long a toast stays before it fades. */
+/** How long a standard confirmation toast stays before it fades. */
 export const TOAST_VISIBLE_MS = 2200;
+/** How long a critical toast stays visible before fading. */
+export const TOAST_CRITICAL_VISIBLE_MS = 5000;
+/** Minimum duration for actionable / Undo toasts (ADR 0007 §3). */
+export const TOAST_UNDO_VISIBLE_MS = 8000;
 
 export const MAX_TOAST_MESSAGE_CHARS = 80;
 
@@ -49,9 +61,22 @@ export const currentToast = (): Toast | undefined => current;
  */
 export const showToast = (
   message: string,
-  options: { origin?: OriginRect | null; now?: number; tone?: ToastTone } = {}
+  options: {
+    origin?: OriginRect | null;
+    now?: number;
+    tone?: ToastTone;
+    action?: ToastAction;
+    durationMs?: number;
+  } = {}
 ): number => {
-  const text = [...message.trim()].slice(0, MAX_TOAST_MESSAGE_CHARS).join('');
+  const chars = [...message.trim()];
+  const text =
+    chars.length > MAX_TOAST_MESSAGE_CHARS
+      ? `${chars
+          .slice(0, MAX_TOAST_MESSAGE_CHARS - 1)
+          .join('')
+          .trimEnd()}…`
+      : chars.join('');
   if (!text) return 0;
   const now = options.now ?? (typeof performance === 'undefined' ? 0 : performance.now());
   const origin = options.origin === undefined ? recentInteractionOrigin(now) : options.origin;
@@ -61,6 +86,8 @@ export const showToast = (
     id,
     message: text,
     ...(options.tone ? { tone: options.tone } : {}),
+    ...(options.action ? { action: options.action } : {}),
+    ...(options.durationMs !== undefined ? { durationMs: options.durationMs } : {}),
     origin: origin ?? undefined,
   });
   return id;

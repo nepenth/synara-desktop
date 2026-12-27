@@ -75,7 +75,7 @@ function CreateSpaceModal({ state }: CreateSpaceModalProps) {
                     direction="Column"
                     gap="500"
                   >
-                    <CreateSpaceForm space={space} onCreate={closeDialog} />
+                    <CreateSpaceForm space={space} onCreate={closeDialog} onCancel={closeDialog} />
                   </Box>
                 </Scroll>
               </Box>

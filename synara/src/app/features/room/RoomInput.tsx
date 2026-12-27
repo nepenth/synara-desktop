@@ -38,6 +38,7 @@ import {
 } from 'folds';
 import FocusTrap from '../../components/FocusTrap';
 import { InlineMessage } from '../../components/inline-message';
+import { showToast } from '../../components/toast';
 
 import { requestRoomLatestAfterSend } from './nativeTimelineNavigation';
 import { useComposerTimelineSelection } from './useComposerTimelineSelection';
@@ -514,6 +515,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
     const [pollAnswers, setPollAnswers] = useState(['', '']);
     const [pollMaxSelections, setPollMaxSelections] = useState(DEFAULT_POLL_SELECTIONS);
     const [pollError, setPollError] = useState<string>();
+    const [pollSending, setPollSending] = useState(false);
     const gifProviderAvailable = gifPickerEnabled(clientConfig.gifPicker);
     const gifPickerAvailable = gifSearchAvailable(clientConfig.gifPicker, gifSearchEnabled);
     const gifOnboardingVisible =
@@ -1110,7 +1112,12 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
         .filter((f) => !claimedTransactionIdsRef.current.has(f.transactionId));
       for (const fileItem of files) {
         const upload = store.get(roomUploadAtomFamily(fileItem.file));
-        if (upload.status === UploadStatus.Error) return upload.error.message;
+        if (upload.status === UploadStatus.Error) {
+          return composerErrorMessage(
+            upload.error,
+            'An attachment could not be uploaded. Remove it or try again.'
+          );
+        }
         if (fileItem.originalFile.size > attachmentLimit) {
           return attachmentTooLargeMessage(
             fileItem.originalFile.name,
@@ -1480,6 +1487,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
     }, [pollAnswers]);
 
     const handleSendPoll = async () => {
+      if (pollSending) return;
       setPollError(undefined);
       const poll = normalizePollParts(pollQuestion, pollAnswers, pollMaxSelections);
       if (!poll) {
@@ -1488,6 +1496,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
         );
         return;
       }
+      setPollSending(true);
       try {
         const sendRelation = nativeComposerSendRelation(replyDraft, threadRootEventId);
         const owner = await sendPollWithNativeDesktopOwner({
@@ -1512,15 +1521,23 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
         setPollMaxSelections(DEFAULT_POLL_SELECTIONS);
         setPollAnchor(undefined);
         await clearReplyDraftAfterSend(sendRelation.draftRevision, () => {
-          setPollError(
+          showToast(
             t(
               'composer.reply_clear_after_send_failed',
               'Poll sent, but the reply state could not be cleared.'
-            )
+            ),
+            { tone: 'warning' }
           );
         });
-      } catch {
-        setPollError(t('modernization.poll.send_failed', 'Could not send poll.'));
+      } catch (error) {
+        setPollError(
+          composerErrorMessage(
+            error,
+            t('modernization.poll.send_failed', 'Could not send poll. Try again.')
+          )
+        );
+      } finally {
+        setPollSending(false);
       }
     };
 
@@ -2255,137 +2272,161 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
                   {null}
                 </PopOut>
               )}
-              <PopOut
-                offset={16}
-                alignOffset={-44}
-                position="Top"
-                align="End"
-                anchor={pollAnchor}
-                content={
+              <Overlay open={Boolean(pollAnchor)} backdrop={<OverlayBackdrop />}>
+                <OverlayCenter>
                   <FocusTrap
                     focusTrapOptions={{
                       initialFocus: false,
-                      onDeactivate: () => setPollAnchor(undefined),
-                      clickOutsideDeactivates: true,
-                      escapeDeactivates: stopPropagation,
-                      returnFocusOnDeactivate: false,
+                      onDeactivate: () => {
+                        if (!pollSending) setPollAnchor(undefined);
+                      },
+                      clickOutsideDeactivates: !pollSending,
+                      escapeDeactivates: (evt) => {
+                        if (pollSending) return false;
+                        return stopPropagation(evt);
+                      },
                     }}
                   >
-                    <Box
-                      className={depthCss.floatingSurface}
-                      direction="Column"
-                      gap="300"
-                      style={{
-                        padding: config.space.S400,
-                        width: toRem(320),
-                        borderRadius: config.radii.R400,
-                      }}
-                      role="dialog"
+                    <Dialog
+                      variant="Surface"
+                      style={{ width: `min(${toRem(420)}, calc(100vw - ${toRem(32)}))` }}
                       aria-label={t('modernization.poll.create_aria_label', 'Create poll')}
                     >
-                      <Text as="h3" size="H5">
-                        {t('modernization.poll.create_title', 'Create Poll')}
-                      </Text>
-                      <Input
-                        size="300"
-                        radii="300"
-                        variant="Background"
-                        outlined
-                        value={pollQuestion}
-                        onChange={(evt) => setPollQuestion(evt.currentTarget.value)}
-                        placeholder={t('modernization.poll.question_placeholder', 'Question')}
-                        aria-label={t('modernization.poll.question_aria_label', 'Poll question')}
-                      />
-                      <Input
-                        size="300"
-                        radii="300"
-                        variant="Background"
-                        outlined
-                        type="number"
-                        min={DEFAULT_POLL_SELECTIONS}
-                        max={Math.min(MAX_POLL_SELECTIONS, pollAnswers.length)}
-                        value={pollMaxSelections}
-                        onChange={handlePollMaxSelectionsChange}
-                        placeholder={t('modernization.poll.max_aria_label', 'Max selections')}
-                        aria-label={t('modernization.poll.max_aria_label', 'Max selections')}
-                      />
-                      <Text size="T200" priority="300">
-                        {t('modernization.poll.max_description', {
-                          count: pollMaxSelections,
-                          defaultValue: 'Participants can choose up to {{count}} option(s).',
-                        })}
-                      </Text>
-                      {pollAnswers.map((answer, index) => (
+                      <Box
+                        as="form"
+                        onSubmit={(evt) => {
+                          evt.preventDefault();
+                          void handleSendPoll();
+                        }}
+                        direction="Column"
+                        gap="300"
+                        style={{ padding: config.space.S400 }}
+                      >
+                        <Text as="h3" size="H4">
+                          {t('modernization.poll.create_title', 'Create poll')}
+                        </Text>
                         <Input
-                          // eslint-disable-next-line react/no-array-index-key
-                          key={index}
                           size="300"
                           radii="300"
                           variant="Background"
                           outlined
-                          data-answer-index={index}
-                          value={answer}
-                          onChange={handlePollAnswerChange}
-                          placeholder={t('modernization.poll.answer_placeholder', {
-                            count: index + 1,
-                            defaultValue: 'Option {{count}}',
-                          })}
-                          aria-label={t('modernization.poll.answer_aria_label', {
-                            count: index + 1,
-                            defaultValue: 'Poll option {{count}}',
-                          })}
+                          autoFocus
+                          disabled={pollSending}
+                          value={pollQuestion}
+                          onChange={(evt) => setPollQuestion(evt.currentTarget.value)}
+                          placeholder={t('modernization.poll.question_placeholder', 'Question')}
+                          aria-label={t('modernization.poll.question_aria_label', 'Poll question')}
                         />
-                      ))}
-                      <Box gap="200">
-                        <Button
+                        <Input
                           size="300"
-                          variant="Secondary"
-                          fill="Soft"
-                          outlined
                           radii="300"
-                          onClick={() => setPollAnswers((current) => [...current, ''])}
-                        >
-                          <Text size="B300">
-                            {t('modernization.poll.add_option', 'Add option')}
-                          </Text>
-                        </Button>
-                        {pollAnswers.length > 2 && (
+                          variant="Background"
+                          outlined
+                          disabled={pollSending}
+                          type="number"
+                          min={DEFAULT_POLL_SELECTIONS}
+                          max={Math.min(MAX_POLL_SELECTIONS, pollAnswers.length)}
+                          value={pollMaxSelections}
+                          onChange={handlePollMaxSelectionsChange}
+                          placeholder={t('modernization.poll.max_aria_label', 'Max selections')}
+                          aria-label={t('modernization.poll.max_aria_label', 'Max selections')}
+                        />
+                        <Text size="T200" priority="300">
+                          {t('modernization.poll.max_description', {
+                            count: pollMaxSelections,
+                            defaultValue: 'Participants can choose up to {{count}} option(s).',
+                          })}
+                        </Text>
+                        {pollAnswers.map((answer, index) => (
+                          <Input
+                            // eslint-disable-next-line react/no-array-index-key
+                            key={index}
+                            size="300"
+                            radii="300"
+                            variant="Background"
+                            outlined
+                            disabled={pollSending}
+                            data-answer-index={index}
+                            value={answer}
+                            onChange={handlePollAnswerChange}
+                            placeholder={t('modernization.poll.answer_placeholder', {
+                              count: index + 1,
+                              defaultValue: 'Option {{count}}',
+                            })}
+                            aria-label={t('modernization.poll.answer_aria_label', {
+                              count: index + 1,
+                              defaultValue: 'Poll option {{count}}',
+                            })}
+                          />
+                        ))}
+                        <Box gap="200">
                           <Button
+                            type="button"
                             size="300"
                             variant="Secondary"
                             fill="Soft"
                             outlined
                             radii="300"
-                            onClick={() => setPollAnswers((current) => current.slice(0, -1))}
+                            disabled={pollSending}
+                            onClick={() => setPollAnswers((current) => [...current, ''])}
                           >
                             <Text size="B300">
-                              {t('modernization.poll.remove_option', 'Remove option')}
+                              {t('modernization.poll.add_option', 'Add option')}
                             </Text>
                           </Button>
-                        )}
+                          {pollAnswers.length > 2 && (
+                            <Button
+                              type="button"
+                              size="300"
+                              variant="Secondary"
+                              fill="Soft"
+                              outlined
+                              radii="300"
+                              disabled={pollSending}
+                              onClick={() => setPollAnswers((current) => current.slice(0, -1))}
+                            >
+                              <Text size="B300">
+                                {t('modernization.poll.remove_option', 'Remove option')}
+                              </Text>
+                            </Button>
+                          )}
+                        </Box>
+                        {pollError && <InlineMessage tone="critical">{pollError}</InlineMessage>}
+                        <Box justifyContent="End" gap="200">
+                          <Button
+                            type="button"
+                            size="300"
+                            variant="Secondary"
+                            fill="Soft"
+                            outlined
+                            radii="300"
+                            disabled={pollSending}
+                            onClick={() => setPollAnchor(undefined)}
+                          >
+                            <Text size="B300">{t('modernization.poll.cancel', 'Cancel')}</Text>
+                          </Button>
+                          <Button
+                            type="submit"
+                            size="300"
+                            variant="Primary"
+                            radii="300"
+                            disabled={pollSending}
+                            before={
+                              pollSending && <Spinner size="100" variant="Primary" fill="Solid" />
+                            }
+                          >
+                            <Text size="B300">
+                              {pollSending
+                                ? t('modernization.poll.sending', 'Sending…')
+                                : t('modernization.poll.send', 'Send poll')}
+                            </Text>
+                          </Button>
+                        </Box>
                       </Box>
-                      {pollError && <InlineMessage tone="critical">{pollError}</InlineMessage>}
-                      <Box justifyContent="End" gap="200">
-                        <Button
-                          size="300"
-                          variant="Secondary"
-                          fill="Soft"
-                          outlined
-                          radii="300"
-                          onClick={() => setPollAnchor(undefined)}
-                        >
-                          <Text size="B300">{t('modernization.poll.cancel', 'Cancel')}</Text>
-                        </Button>
-                        <Button size="300" variant="Primary" onClick={handleSendPoll}>
-                          <Text size="B300">{t('modernization.poll.send', 'Send poll')}</Text>
-                        </Button>
-                      </Box>
-                    </Box>
+                    </Dialog>
                   </FocusTrap>
-                }
-              >
-                {null}
-              </PopOut>
+                </OverlayCenter>
+              </Overlay>
               {canSend || voiceComposer.recording ? (
                 <IconButton
                   className={css.ComposerSendReady}

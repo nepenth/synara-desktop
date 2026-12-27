@@ -256,6 +256,11 @@ struct SynaraSettingsCanvas: View {
                 selection = page
             }
         }
+        .onChange(of: selection) { newSelection in
+            if layout == .split, let page = newSelection, router.settingsPath.last != page {
+                router.settingsPath = [page]
+            }
+        }
     }
 }
 

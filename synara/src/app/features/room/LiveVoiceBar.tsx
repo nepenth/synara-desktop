@@ -24,6 +24,7 @@ import {
   useIsLiveVoiceConfigured,
   useLiveVoiceSnapshot,
 } from './LiveVoiceController';
+import { portalOpen } from '../desktop-keyboard/appShortcutHandlers';
 import { composerErrorMessage } from './composerSendError';
 import * as css from './LiveVoiceBar.css';
 
@@ -283,7 +284,7 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
     const onPointerUp = () => releasePtt();
     const onKeyDown = (evt: KeyboardEvent) => {
       if (evt.code !== 'Space' || evt.repeat || evt.metaKey || evt.ctrlKey || evt.altKey) return;
-      if (isSpaceShortcutBlockedByFocus()) return;
+      if (portalOpen() || isSpaceShortcutBlockedByFocus()) return;
       evt.preventDefault();
       pressPtt();
     };

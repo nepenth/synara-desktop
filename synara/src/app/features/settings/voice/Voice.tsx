@@ -2,7 +2,11 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { Badge, Box, Button, Icon, Icons, Input, Switch, Text } from 'folds';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SettingTile } from '../../../components/setting-tile';
-import { SettingsPage, SettingsSection } from '../../../components/settings-layout';
+import {
+  SettingsPage,
+  SettingsSection,
+  useSettingsDirty,
+} from '../../../components/settings-layout';
 import { SynaraSegmentedControl } from '../../../components/ui';
 import { PasswordInput } from '../../../components/password-input';
 import { InlineMessage } from '../../../components/inline-message';
@@ -194,19 +198,12 @@ function LiveVoiceConnectionSection({ requestClose }: { requestClose: () => void
     };
   }, []);
 
-  if (!isSynaraDesktop()) return null;
-
   const trimmedUrl = endpointUrl.trim();
   const urlValid = isValidLiveVoiceEndpointUrl(trimmedUrl);
   const trimmedModel = model.trim();
   const modelValid = !trimmedModel || normalizeVoiceModel(trimmedModel) === trimmedModel;
   const trimmedVoice = voice.trim();
   const voiceValid = !trimmedVoice || normalizeVoiceId(trimmedVoice) === trimmedVoice;
-  const discoveredVoices = capabilities?.voices ?? [];
-  const voiceIsCustom =
-    trimmedVoice.length > 0 && !discoveredVoices.some((opt) => opt.id === trimmedVoice);
-  const displayCustomVoiceInput =
-    discoveredVoices.length === 0 || showCustomVoiceInput || voiceIsCustom;
   const isDirty =
     bearerToken.trim().length > 0 ||
     protocol !== savedSnapshot.protocol ||
@@ -217,6 +214,15 @@ function LiveVoiceConnectionSection({ requestClose }: { requestClose: () => void
     autoSpeakAgentReplies !== savedSnapshot.autoSpeakAgentReplies ||
     roomReplyDetail !== savedSnapshot.roomReplyDetail ||
     roomInstructions !== savedSnapshot.roomInstructions;
+  useSettingsDirty('voice', isSynaraDesktop() && isDirty);
+
+  if (!isSynaraDesktop()) return null;
+
+  const discoveredVoices = capabilities?.voices ?? [];
+  const voiceIsCustom =
+    trimmedVoice.length > 0 && !discoveredVoices.some((opt) => opt.id === trimmedVoice);
+  const displayCustomVoiceInput =
+    discoveredVoices.length === 0 || showCustomVoiceInput || voiceIsCustom;
 
   const handleProtocolSwitch = (nextProtocol: LiveVoiceProtocol) => {
     if (nextProtocol === protocol) return;

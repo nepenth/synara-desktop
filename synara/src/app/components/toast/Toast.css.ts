@@ -20,6 +20,7 @@ export const Toast = style([
     visibility: 'hidden',
     selectors: {
       '&[data-placed="true"]': { visibility: 'visible' },
+      '&[data-interactive="true"]': { pointerEvents: 'auto' },
     },
   },
 ]);

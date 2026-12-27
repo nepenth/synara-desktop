@@ -1,7 +1,8 @@
-import React, { PointerEventHandler, useRef, useState } from 'react';
+import React, { PointerEventHandler, useEffect, useRef, useState } from 'react';
 import { Box, Header, Icon, IconButton, Icons, Line, Scroll, Text, config, toRem } from 'folds';
 import { ContainerColor } from '../../styles/ContainerColor.css';
 import * as depthCss from '../../styles/Depth.css';
+import { portalOpen } from '../desktop-keyboard/appShortcutHandlers';
 import type { EventedRoomReading } from '../../utils/roomEvents';
 import { RoomNotesPanel } from './room-notes/RoomNotesPanel';
 import { RoomPinMenu } from './room-pin-menu';
@@ -86,10 +87,55 @@ const MAX_PANEL_WIDTH = 760;
 const clampWidth = (value: number, min: number): number =>
   Math.min(Math.max(value, min), Math.min(MAX_PANEL_WIDTH, Math.max(min, window.innerWidth - 360)));
 
+const PANEL_WIDTHS_STORAGE_KEY = 'synara.roomSidePanel.widths';
+
+const loadStoredPanelWidths = (): Record<RoomSidePanelType, number> => {
+  if (typeof window === 'undefined') return DEFAULT_PANEL_WIDTH;
+  try {
+    const raw = window.sessionStorage.getItem(PANEL_WIDTHS_STORAGE_KEY);
+    if (!raw) return DEFAULT_PANEL_WIDTH;
+    const parsed = JSON.parse(raw) as Partial<Record<RoomSidePanelType, unknown>>;
+    const next = { ...DEFAULT_PANEL_WIDTH };
+    (Object.keys(DEFAULT_PANEL_WIDTH) as RoomSidePanelType[]).forEach((key) => {
+      const value = parsed[key];
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        next[key] = Math.min(Math.max(value, MIN_PANEL_WIDTH[key]), MAX_PANEL_WIDTH);
+      }
+    });
+    return next;
+  } catch {
+    return DEFAULT_PANEL_WIDTH;
+  }
+};
+
 export function RoomSidePanel({ room, activePanel, requestClose, overlay }: RoomSidePanelProps) {
-  const [widths, setWidths] = useState(DEFAULT_PANEL_WIDTH);
+  const [widths, setWidths] = useState<Record<RoomSidePanelType, number>>(loadStoredPanelWidths);
+  const panelRef = useRef<HTMLDivElement>(null);
   const width = widths[activePanel];
   const minWidth = MIN_PANEL_WIDTH[activePanel];
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(PANEL_WIDTHS_STORAGE_KEY, JSON.stringify(widths));
+    } catch {
+      // Ignore storage quota or private browsing errors.
+    }
+  }, [widths]);
+
+  useEffect(() => {
+    if (overlay) return undefined;
+    const onKeyDown = (evt: KeyboardEvent) => {
+      if (evt.key !== 'Escape' || evt.defaultPrevented || portalOpen()) return;
+      const active = document.activeElement;
+      if (active instanceof Node && panelRef.current?.contains(active)) {
+        evt.preventDefault();
+        evt.stopPropagation();
+        requestClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [overlay, requestClose]);
 
   const handleResizePointerDown: PointerEventHandler<HTMLDivElement> = (evt) => {
     evt.preventDefault();
@@ -121,6 +167,7 @@ export function RoomSidePanel({ room, activePanel, requestClose, overlay }: Room
 
   return (
     <Box
+      ref={panelRef}
       className={ContainerColor({ variant: 'Background' })}
       shrink="No"
       style={

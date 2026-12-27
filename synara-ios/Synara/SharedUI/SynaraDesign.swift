@@ -1936,12 +1936,16 @@ struct SynaraErrorState: View {
     var body: some View {
         VStack(spacing: SynaraSpacing.large) {
             SynaraEmptyState(title: title, systemImage: "exclamationmark.triangle", message: message)
+                .fixedSize(horizontal: false, vertical: true)
 
             if let retry {
                 Button("Retry", action: retry)
                     .buttonStyle(.borderedProminent)
+                    .frame(minHeight: SynaraHitTarget.minimum)
             }
         }
+        .padding(SynaraSpacing.xLarge)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

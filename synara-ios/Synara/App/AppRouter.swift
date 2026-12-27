@@ -49,11 +49,26 @@ final class AppRouter: ObservableObject {
                 roomsPath = [destination]
             }
         case .thread:
-            selectedTab = .rooms
-            if roomsPath.isEmpty {
-                roomsPath = [route]
-            } else {
-                roomsPath.append(route)
+            switch selectedTab {
+            case .activity:
+                if activityPath.isEmpty {
+                    activityPath = [route]
+                } else {
+                    activityPath.append(route)
+                }
+            case .later:
+                if laterPath.isEmpty {
+                    laterPath = [route]
+                } else {
+                    laterPath.append(route)
+                }
+            default:
+                selectedTab = .rooms
+                if roomsPath.isEmpty {
+                    roomsPath = [route]
+                } else {
+                    roomsPath.append(route)
+                }
             }
         case .settings:
             selectedTab = .settings
@@ -95,6 +110,8 @@ final class AppRouter: ObservableObject {
             }
         case .settings:
             route(to: .settings, sessionIsSignedIn: sessionIsSignedIn)
+        case .settingsPage(let page):
+            openSettings(page: page, sessionIsSignedIn: sessionIsSignedIn)
         case .activity:
             route(to: .activity, sessionIsSignedIn: sessionIsSignedIn)
         case .later:

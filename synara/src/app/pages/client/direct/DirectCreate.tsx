@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Box, Icon, IconButton, Icons, Scroll } from 'folds';
 import { getDirectCreateSearchParams } from '../../pathSearchParam';
-import { getDirectRoomPath } from '../../pathUtils';
+import { getDirectRoomPath, getHomePath } from '../../pathUtils';
 import { getDMRoomFor } from '../../../utils/matrix';
 import { useDirectRooms } from './useDirectRooms';
 import { ScreenSize, useScreenSizeContext } from '../../../hooks/useScreenSize';
@@ -29,6 +29,13 @@ export function DirectCreate() {
   const { userId } = getDirectCreateSearchParams(searchParams);
 
   const directs = useDirectRooms();
+  const handleCancel = () => {
+    if (typeof window !== 'undefined' && window.history.state?.idx > 0) {
+      navigate(-1);
+    } else {
+      navigate(getHomePath());
+    }
+  };
 
   useEffect(() => {
     if (userId) {
@@ -66,7 +73,7 @@ export function DirectCreate() {
                     title="Create Chat"
                     subTitle="Start a private, encrypted chat by entering a user ID."
                   />
-                  <CreateChat defaultUserId={userId} />
+                  <CreateChat defaultUserId={userId} onCancel={handleCancel} />
                 </Box>
               </PageHeroSection>
             </PageContentCenter>

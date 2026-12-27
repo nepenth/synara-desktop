@@ -1,7 +1,11 @@
 import React, {
+  createContext,
   KeyboardEvent,
   MutableRefObject,
   ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
   useId,
   useMemo,
   useRef,
@@ -21,6 +25,7 @@ import {
   Text,
 } from 'folds';
 import { Modal } from '../modal-dialog';
+import { ConfirmDialog } from '../confirm-dialog';
 import classNames from 'classnames';
 import FocusTrap from '../FocusTrap';
 import { PageHeader, PageNav, PageNavContent, PageNavHeader } from '../page';
@@ -42,6 +47,23 @@ import {
 
 export * from './settingsSearch';
 
+type SettingsDirtyContextValue = {
+  setDirty: (key: string, dirty: boolean) => void;
+  requestCloseGuarded: () => void;
+};
+
+const SettingsDirtyContext = createContext<SettingsDirtyContextValue | null>(null);
+
+/** Registers whether a settings page currently has unsaved edits. */
+export function useSettingsDirty(key: string, dirty: boolean) {
+  const ctx = useContext(SettingsDirtyContext);
+  useEffect(() => {
+    if (!ctx) return undefined;
+    ctx.setDirty(key, dirty);
+    return () => ctx.setDirty(key, false);
+  }, [ctx, key, dirty]);
+}
+
 type SettingsModalProps = {
   requestClose: () => void;
   children: ReactNode;
@@ -49,29 +71,72 @@ type SettingsModalProps = {
 
 /** The dialog every settings surface (App, Room, Space) opens in. */
 export function SettingsModal({ requestClose, children }: SettingsModalProps) {
+  const dirtyKeysRef = useRef(new Set<string>());
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  const setDirty = useCallback((key: string, dirty: boolean) => {
+    if (dirty) dirtyKeysRef.current.add(key);
+    else dirtyKeysRef.current.delete(key);
+  }, []);
+
+  const requestCloseGuarded = useCallback(() => {
+    if (dirtyKeysRef.current.size > 0) {
+      setConfirmDiscard(true);
+      return;
+    }
+    requestClose();
+  }, [requestClose]);
+
+  const contextValue = useMemo(
+    () => ({ setDirty, requestCloseGuarded }),
+    [setDirty, requestCloseGuarded]
+  );
+
   return (
-    <Overlay open backdrop={<OverlayBackdrop />}>
-      <OverlayCenter>
-        <FocusTrap
-          focusTrapOptions={{
-            initialFocus: false,
-            clickOutsideDeactivates: true,
-            onDeactivate: requestClose,
-            escapeDeactivates: stopPropagation,
-          }}
-        >
-          {/* Named explicitly: its first header is the open page ("General"), not the dialog. */}
-          <Modal
-            size="500"
-            variant="Background"
-            className={css.SettingsModal}
-            aria-label="Settings"
+    <SettingsDirtyContext.Provider value={contextValue}>
+      <Overlay open backdrop={<OverlayBackdrop />}>
+        <OverlayCenter>
+          <FocusTrap
+            active={!confirmDiscard}
+            focusTrapOptions={{
+              initialFocus: false,
+              clickOutsideDeactivates: true,
+              onDeactivate: () => {
+                if (!confirmDiscard) {
+                  requestCloseGuarded();
+                }
+              },
+              escapeDeactivates: stopPropagation,
+            }}
           >
-            {children}
-          </Modal>
-        </FocusTrap>
-      </OverlayCenter>
-    </Overlay>
+            {/* Named explicitly: its first header is the open page ("General"), not the dialog. */}
+            <Modal
+              size="500"
+              variant="Background"
+              className={css.SettingsModal}
+              aria-label="Settings"
+            >
+              {children}
+            </Modal>
+          </FocusTrap>
+        </OverlayCenter>
+      </Overlay>
+      {confirmDiscard && (
+        <ConfirmDialog
+          title="Discard unsaved changes?"
+          description="You have unsaved changes in Settings. Closing now will discard them."
+          confirmLabel="Discard changes"
+          cancelLabel="Keep editing"
+          tone="critical"
+          onConfirm={() => {
+            dirtyKeysRef.current.clear();
+            setConfirmDiscard(false);
+            requestClose();
+          }}
+          onCancel={() => setConfirmDiscard(false)}
+        />
+      )}
+    </SettingsDirtyContext.Provider>
   );
 }
 
