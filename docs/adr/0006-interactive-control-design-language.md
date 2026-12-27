@@ -1,8 +1,8 @@
 # ADR 0006: Unified Interface Design System, Spacing Grid, and Interactive Control Architecture
 
-Status: Accepted (Settings pilot complete and verified; app-wide Beta rollout underway).
+Status: Proposed
 
-Last reviewed: 2026-12-26.
+Last reviewed: 2026-12-27.
 
 ## Context
 
@@ -104,7 +104,7 @@ Interactive boundaries and passive structural dividers MUST NEVER share the same
 
 - **Primary Action (Filled):** Solid `Primary` fill with `OnMain` contrast label. Reserved strictly for the preferred CTA or active dirty-form submit (`Start Live Voice`, `Enable`, dirty `Save`). **Never assign the Primary role to a destructive action.**
 - **Secondary / Row Action (Elevated Tonal Push-Button):** Distinct pressable plane (`--synara-control-button-bg`), resting shadow/highlight, optional compact leading icon (`16px`, optically quieter at `~0.82` opacity) only where it speeds scanning.
-- **Destructive Action (Critical Tonal in-page · Critical Solid inside `ConfirmDialog`):** In-page destructive triggers (`Clear token`, `Remove`, `Reset identity`, `End call`) use a Critical-tinted container with high-contrast critical label and critical-mixed outline. High-impact or irreversible removals (`Clear token`, `Remove email`, `Remove CA`, `Remove agent widget`, `Reload application`, `Reset identity`, `Clear diagnostics`) require confirmation via the shared confirmation dialog (`ConfirmDialog` / `.confirmationDialog`), where **`Cancel` takes initial keyboard focus** and the final irreversible commit button inside the dialog may use **Critical Solid** fill for unmistakable visual weight.
+- **Destructive Action (Critical Tonal in-page · Critical Solid inside `ConfirmDialog`):** In-page destructive triggers (`Clear token`, `Remove`, `Reset identity`, `End call`) use a Critical-tinted container with high-contrast critical label and critical-mixed outline. Which actions use immediate Undo vs. confirmation follows the shared **Destructive Action & Undo Table** in [ADR 0007 §3](0007-holistic-ux-interaction-architecture.md#3-shared-destructive-action--undo-table-plus-mandatory-lifecycle-states): Tier B (hard-to-undo/disruptive) and Tier C (irreversible/high-blast-radius) actions require confirmation via the shared confirmation dialog (`ConfirmDialog` / `.confirmationDialog`), where **`Cancel` takes initial keyboard focus** and the final irreversible commit button inside the dialog uses **Critical Solid** fill for unmistakable visual weight.
 - **Value Pop-Up Picker (4+ mutually exclusive options or wide labels):** On Desktop, Input Well surface with ≥ 3:1 interactive outline, comfortable minimum width (`160px`), `36px` height, and a trailing **up/down dual chevron (`ArrowUpDown`)** to distinguish value pickers from downward command menus; open menus show an explicit active checkmark. On mobile, use native menu pickers with visible labels rather than custom chevrons.
 - **Segmented Selector (2–3 exclusive options):** Connected recessed track (`4px` inset, `12px` radius, ≥ 3:1 outline), equal-width balanced segments where labels are concise (`≤ 12` chars), **accent-tinted active thumb (`8px` radius) + leading checkmark (`✓`)**, **zero horizontal width jitter on switch** (via stacked sizer cell), and Arrow / Home / End keyboard navigation.
 - **Switch (immediate boolean):** Always `Primary` accent when enabled; off-state track carries a ≥ 3:1 interactive outline.
@@ -147,16 +147,17 @@ Every surface adopting this design system MUST pass all four OS accessibility mo
 - Use `fill="None"` borderless buttons or clickable `<Chip>` elements for in-row actions or choice selectors.
 - Render non-interactive status chips as `<button>` elements.
 - Rely on color alone to distinguish selected, error, or destructive states.
-- Trigger irreversible destructive actions without a confirmation dialog (with `Cancel` taking initial focus).
+- Trigger Tier B (hard-to-undo/disruptive) or Tier C (irreversible/high-blast-radius) actions from [ADR 0007 §3](0007-holistic-ux-interaction-architecture.md#3-shared-destructive-action--undo-table-plus-mandatory-lifecycle-states) without a confirmation dialog (`Cancel` taking initial focus); conversely, never add unnecessary modal confirmations to Tier A reversible actions that belong on immediate Undo.
 - Break Settings search-index parity, inventory contracts, or system accessibility modes.
 
 ## Rollout Plan
 
 1. **Draft & Pilot (Complete):** Applied the unified 4px/8px scale, surface ladder, control primitives, and layout polish across App Settings and Room/Space Settings on Desktop (plus aligned iOS native Settings), verified by automated guardrails and Light/Dark visual review.
-2. **Acceptance (Complete):** Promoted from `Proposed` to `Accepted` in [docs/adr/README.md](README.md).
-3. **App-Wide Alignment (In Progress):** Migrating remaining surfaces (safety/accessibility sweep, auth, shell/navigation, timelines, composers, side panels, viewers, Live Voice, inbox/explore/lobby, approvals, modals, and app-wide CI guardrails) per [docs/ux-audit/adr-0006-app-wide-beta-plan.md](../ux-audit/adr-0006-app-wide-beta-plan.md).
+2. **App-Wide Alignment (Beta Complete):** Migrated remaining surfaces (safety/accessibility sweep, auth, shell/navigation, timelines, composers, side panels, viewers, Live Voice, inbox/explore/lobby, approvals, modals, and app-wide CI guardrails) per [docs/ux-audit/adr-0006-app-wide-beta-plan.md](../ux-audit/adr-0006-app-wide-beta-plan.md).
+3. **Joint Acceptance (Pending):** Held in `Proposed` alongside [ADR 0007](0007-holistic-ux-interaction-architecture.md) until the 100% end-to-end holistic UX audit and compiled-app visual review complete.
 
 ## Related documents
 
+- [ADR 0007: Holistic UX Philosophy, Interaction Architecture, and End-to-End Surface Patterns](0007-holistic-ux-interaction-architecture.md)
 - [Settings design language reference](../settings-design-language.md)
 - [Settings information architecture](../settings-information-architecture.md)

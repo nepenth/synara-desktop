@@ -1,7 +1,7 @@
 # ADR 0006 App-Wide Alignment Audit & Beta Rollout Plan (Desktop + iOS)
 
 **Status:** Implemented across Phases 0a–6 on `feat/adr-0006-beta-rollout` (`4bba2dbb` Phase 0a, `3419183e` Phase 0b, `b0237c3d` Phase 0c, `d6112894` Phase 1, `513b8ef8` Phase 2, `955c71f5` Phase 3, `4d458784` Phase 4, `c9e64aea` Phase 5, plus Phase 6 repo-wide Desktop + iOS CI guardrails & full E2E verification; each phase peer-reviewed via Grok 4.7 xhigh)
-**Target Specification:** [ADR 0006: Unified Interface Design System, Spacing Grid, and Interactive Control Architecture](../adr/0006-interactive-control-design-language.md) (`Accepted`; Phases 0a–6 implemented)
+**Target Specification:** [ADR 0006: Unified Interface Design System, Spacing Grid, and Interactive Control Architecture](../adr/0006-interactive-control-design-language.md) (`Proposed` — Phases 0a–6 implemented; held for joint acceptance alongside [ADR 0007](../adr/0007-holistic-ux-interaction-architecture.md) after holistic UX audit & compiled-app visual review)
 **Audit Date:** 2026-12-26
 **Scope:** 100% UI-file coverage audit across **1,223 non-test Desktop TS/TSX files** (431 UI `.tsx`/`.css.ts` files) and **167 iOS Swift files** (every SwiftUI `View`, `ViewModifier`, `ButtonStyle`, and `UIViewRepresentable` accounted for), cross-checked against existing Desktop & iOS CI guardrails.
 
