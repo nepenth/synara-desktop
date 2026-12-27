@@ -120,47 +120,39 @@ export function BackupRestoreTile() {
           {status.deviceState.replaceAll('_', ' ')}
         </Text>
       )}
-      <Box as="form" onSubmit={handleSubmit} direction="Column" gap="100">
-        <Text size="L400">
-          {action === 'setup_required' ? 'New Recovery Passphrase' : 'Recovery Key or Passphrase'}
+      {action === 'setup_required' ? (
+        <Text size="T200" priority="300">
+          Set up recovery above to create and connect your encrypted key backup.
         </Text>
-        <Box gap="200" alignItems="End">
-          <Box grow="Yes">
-            <PasswordInput
-              name="recoveryInput"
-              size="400"
-              variant="Secondary"
-              radii="300"
-              required
-              readOnly={working}
-            />
-          </Box>
-          {action === 'setup_required' && (
+      ) : (
+        <Box as="form" onSubmit={handleSubmit} direction="Column" gap="100">
+          <Text size="L400">Recovery Key or Passphrase</Text>
+          <Box gap="200" alignItems="End">
             <Box grow="Yes">
               <PasswordInput
-                name="confirmRecoveryInput"
-                aria-label="Confirm recovery passphrase"
+                name="recoveryInput"
                 size="400"
-                variant="Secondary"
+                variant="Background"
+                outlined
                 radii="300"
                 required
                 readOnly={working}
-                onChange={(event) => event.currentTarget.setCustomValidity('')}
               />
             </Box>
-          )}
-          <Button
-            type="submit"
-            size="400"
-            variant={action === 'repair_required' ? 'Warning' : 'Success'}
-            radii="300"
-            disabled={working}
-            before={working ? <Spinner size="100" variant="Secondary" fill="Soft" /> : undefined}
-          >
-            <Text size="B300">{nativeBackupActionLabel(action)}</Text>
-          </Button>
+            <Button
+              type="submit"
+              size="400"
+              variant={action === 'repair_required' ? 'Warning' : 'Primary'}
+              fill="Solid"
+              radii="300"
+              disabled={working}
+              before={working ? <Spinner size="100" variant="Primary" fill="Solid" /> : undefined}
+            >
+              <Text size="B300">{nativeBackupActionLabel(action)}</Text>
+            </Button>
+          </Box>
         </Box>
-      </Box>
+      )}
       {operationState.status === AsyncStatus.Success && operationState.data && (
         <BackupRecoveryKeyBox recoveryKey={operationState.data} />
       )}

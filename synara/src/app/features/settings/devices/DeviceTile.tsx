@@ -114,7 +114,10 @@ function DeviceDetails({
       )}
       {typeof device.deviceId === 'string' && (
         <Text className={BreakWord} size="T200" priority="300">
-          Session ID: <i>{device.deviceId}</i>
+          Session ID:{' '}
+          <code style={{ userSelect: 'all', fontFamily: 'var(--font-mono)' }}>
+            {device.deviceId}
+          </code>
         </Text>
       )}
       {typeof device.ed25519Fingerprint === 'string' && (
@@ -123,7 +126,7 @@ function DeviceDetails({
           <code
             style={{
               userSelect: 'all',
-              fontFamily: 'inherit',
+              fontFamily: 'var(--font-mono)',
               fontStyle: 'normal',
             }}
           >
@@ -135,7 +138,10 @@ function DeviceDetails({
       {typeof lastSeenTs === 'number' && <DeviceActiveTime ts={lastSeenTs} />}
       {typeof device.lastSeenIp === 'string' && (
         <Text className={BreakWord} size="T200" priority="300">
-          IP address: <i>{device.lastSeenIp}</i>
+          IP address:{' '}
+          <code style={{ userSelect: 'all', fontFamily: 'var(--font-mono)' }}>
+            {device.lastSeenIp}
+          </code>
         </Text>
       )}
     </>

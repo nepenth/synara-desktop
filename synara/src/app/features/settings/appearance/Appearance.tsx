@@ -86,6 +86,7 @@ import {
   DEFAULT_THEME_BASE_COLOR,
   deriveThemeSurfaceRamp,
   normalizeThemeBaseColor,
+  shouldApplyDerivedThemeRamp,
   THEME_BASE_PRESETS,
 } from '../../../utils/themeBase';
 import { SettingsPage, SettingsSection } from '../../../components/settings-layout';
@@ -453,6 +454,7 @@ function ColorControls({
   wellLabel,
   hexLabel,
   resetLabel,
+  disabled = false,
 }: {
   value: string;
   presets?: ReadonlyArray<{ id: string; label: string; hex: string }>;
@@ -462,6 +464,7 @@ function ColorControls({
   wellLabel: string;
   hexLabel: string;
   resetLabel: string;
+  disabled?: boolean;
 }) {
   const [draft, setDraft] = useState(value);
   const [invalidHex, setInvalidHex] = useState(false);
@@ -500,8 +503,13 @@ function ColorControls({
                   className={SettingsThemeSwatch}
                   aria-label={preset.label}
                   aria-pressed={selected}
+                  disabled={disabled}
                   onClick={() => onChange(preset.hex)}
-                  style={{ background: preset.hex }}
+                  style={{
+                    background: preset.hex,
+                    opacity: disabled ? 0.5 : 1,
+                    cursor: disabled ? 'not-allowed' : 'pointer',
+                  }}
                 />
               );
             })}
@@ -512,6 +520,7 @@ function ColorControls({
             type="color"
             className={SettingsThemeSwatchOutline}
             value={value}
+            disabled={disabled}
             onChange={(evt) => onChange(evt.currentTarget.value)}
             aria-label={wellLabel}
             style={{
@@ -521,7 +530,8 @@ function ColorControls({
               border: 0,
               borderRadius: config.radii.R300,
               background: 'transparent',
-              cursor: 'pointer',
+              opacity: disabled ? 0.5 : 1,
+              cursor: disabled ? 'not-allowed' : 'pointer',
             }}
           />
           <Input
@@ -529,6 +539,7 @@ function ColorControls({
             radii="300"
             variant="Secondary"
             outlined
+            disabled={disabled}
             value={draft}
             onChange={(evt) => {
               const next = evt.currentTarget.value;
@@ -566,7 +577,7 @@ function ColorControls({
             outlined
             before={<Icon size="100" src={Icons.Reload} />}
             onClick={onReset}
-            disabled={!canReset}
+            disabled={disabled || !canReset}
           >
             <Text size="B300">{resetLabel}</Text>
           </Button>
@@ -627,6 +638,10 @@ function Appearance() {
   const [themeBaseColor, setThemeBaseColor] = useSetting(settingsAtom, 'themeBaseColor');
   const [themePreset, setThemePreset] = useSetting(settingsAtom, 'themePreset');
   const [ambientAtmosphere, setAmbientAtmosphere] = useSetting(settingsAtom, 'ambientAtmosphere');
+  const [followSystemPalette] = useSetting(settingsAtom, 'followSystemPalette');
+  const { palette: systemPalette } = useSystemPalette();
+  const derivedRampDisabled =
+    !shouldApplyDerivedThemeRamp(activeTheme.id) || (followSystemPalette && !!systemPalette);
   const activePreset = resolveCuratedTheme(themePreset);
   const accentColor =
     normalizeAccentColor(customAccentColor) ?? themeDefaultAccentColor(activeTheme.kind);
@@ -698,16 +713,29 @@ function Appearance() {
           title="Curated palettes"
           description="Perceptually balanced Obsidian themes tuned for long reading and agent triage. Surfaces stay solid by default."
         >
+          {derivedRampDisabled && (
+            <Box style={{ paddingTop: config.space.S200 }}>
+              <InlineMessage tone="info">
+                Curated palettes and base color apply to the default Dark and Light themes when
+                Follow system theme colors is off.
+              </InlineMessage>
+            </Box>
+          )}
           <Box style={{ paddingTop: config.space.S200 }}>
             <div className={ThemeSpecimenGrid} role="group" aria-label="Curated themes">
               {CURATED_THEMES.map((preset) => {
-                const selected = activePreset.id === preset.id && !themeBaseColor;
+                const selected =
+                  !derivedRampDisabled && activePreset.id === preset.id && !themeBaseColor;
                 return (
                   <button
                     key={preset.id}
                     type="button"
                     className={ThemeSpecimenCard}
                     aria-pressed={selected}
+                    disabled={derivedRampDisabled}
+                    style={
+                      derivedRampDisabled ? { opacity: 0.55, cursor: 'not-allowed' } : undefined
+                    }
                     onClick={() => selectCuratedPreset(preset.id)}
                   >
                     <div
@@ -772,6 +800,7 @@ function Appearance() {
             <ColorControls
               value={baseColor}
               presets={THEME_BASE_PRESETS}
+              disabled={derivedRampDisabled}
               onChange={(hex) => {
                 const next = normalizeThemeBaseColor(hex);
                 if (next) setThemeBaseColor(next);

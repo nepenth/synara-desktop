@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 import {
   Box,
+  Button,
   Chip,
   config,
   Icon,
@@ -188,19 +189,21 @@ export function Members({ requestClose }: MembersProps) {
             outlined
             after={
               result && (
-                <Chip
-                  variant={result.items.length > 0 ? 'Success' : 'Critical'}
+                <Button
+                  type="button"
+                  variant={result.items.length > 0 ? 'Secondary' : 'Critical'}
+                  fill="Soft"
                   outlined
-                  size="400"
-                  radii="Pill"
-                  aria-pressed
+                  size="300"
+                  radii="300"
+                  aria-label="Clear member search"
                   onClick={handleSearchReset}
                   after={<Icon size="50" src={Icons.Cross} />}
                 >
                   <Text size="B300">
-                    {result.items.length === 0 ? 'No Results' : `${result.items.length} Results`}
+                    {result.items.length === 0 ? 'No results' : `${result.items.length} results`}
                   </Text>
-                </Chip>
+                </Button>
               )
             }
           />

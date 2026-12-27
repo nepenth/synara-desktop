@@ -2,7 +2,6 @@ import React, { FormEventHandler, useCallback, useEffect, useState } from 'react
 import {
   Box,
   Button,
-  Chip,
   color,
   config,
   Icon,
@@ -240,14 +239,19 @@ export function CreateRoomForm({
         <Box gap="200" alignItems="End">
           <Text size="L400">Options</Text>
           <Box grow="Yes" justifyContent="End">
-            <Chip
-              radii="Pill"
+            <Button
+              type="button"
+              size="300"
+              radii="300"
+              variant="Secondary"
+              fill="Soft"
+              outlined
+              aria-expanded={advance}
               before={<Icon src={advance ? Icons.ChevronTop : Icons.ChevronBottom} size="50" />}
               onClick={() => setAdvance(!advance)}
-              type="button"
             >
-              <Text size="T200">Advanced Options</Text>
-            </Chip>
+              <Text size="B300">Advanced options</Text>
+            </Button>
           </Box>
         </Box>
         {allowAdditionalCreators && (
@@ -287,7 +291,7 @@ export function CreateRoomForm({
               {encryptedStateEventsSetting && encryption && type !== CreateRoomType.VoiceRoom && (
                 <SettingTile
                   title="Encrypt state events"
-                  description="Experimental MSC4362. Older clients will not see this room's name, topic, or avatar. Agent widgets that need plaintext custom state will break. Cannot be turned off later. Call rooms cannot opt in."
+                  description="Experimental. Older clients will not see this room's name, topic, or avatar. Agent widgets that need plaintext custom state will break. Cannot be turned off later. Call rooms cannot opt in."
                   after={
                     <Switch
                       variant="Primary"

@@ -363,14 +363,18 @@ export function PowersEditor({ powerLevels, requestClose }: PowersEditorProps) {
       <PageHeader outlined={false} balance>
         <Box alignItems="Center" grow="Yes" gap="200">
           <Box alignItems="Inherit" grow="Yes" gap="200">
-            <Chip
-              size="500"
-              radii="Pill"
+            <Button
+              type="button"
+              size="400"
+              radii="300"
+              variant="Secondary"
+              fill="Soft"
+              outlined
               onClick={requestClose}
               before={<Icon size="100" src={Icons.ArrowLeft} />}
             >
-              <Text size="T300">Permissions</Text>
-            </Chip>
+              <Text size="B400">Permissions</Text>
+            </Button>
           </Box>
           <Box shrink="No">
             <IconButton onClick={requestClose} variant="Surface" aria-label="Close">

@@ -201,6 +201,8 @@ struct SettingsView: View {
     @Environment(\.appEnvironment) private var environment
   @State private var state: SettingsState = .idle
     @State private var searchQuery = ""
+    @State private var accountDisplayName: String?
+    @State private var accountVerification: SynaraCryptoVerificationStatus = .unknown
     @State private var logoutAttempt = 0
     @State private var inFlightLogout: Task<Void, Error>?
     @StateObject private var logoutConfirmation = SignOutConfirmationModel()
@@ -230,6 +232,19 @@ struct SettingsView: View {
         }
         .navigationTitle("Settings")
         .searchable(text: $searchQuery, prompt: "Search settings")
+        .task {
+            if case .signedIn = environment.session.currentState {
+                async let profile = environment.matrix.ownProfile()
+                async let crypto = environment.sessionCrypto.refresh()
+                let resolvedProfile = await profile
+                let resolvedCrypto = await crypto
+                await MainActor.run {
+                    let trimmed = resolvedProfile?.displayName?.trimmingCharacters(in: .whitespacesAndNewlines)
+                    accountDisplayName = (trimmed?.isEmpty == false) ? trimmed : nil
+                    accountVerification = resolvedCrypto.verification
+                }
+            }
+        }
         .accessibilityIdentifier("SettingsScreen")
     }
 
@@ -260,10 +275,20 @@ struct SettingsView: View {
                     switch environment.session.currentState {
                     case .signedIn(let session):
                         NavigationLink(value: SettingsPage.account) {
+                            let fallbackName = session.userID
+                                .dropFirst(session.userID.hasPrefix("@") ? 1 : 0)
+                                .split(separator: ":")
+                                .first
+                                .map(String.init) ?? session.userID
                             SettingsSummaryRow(
-                                title: session.userID,
-                                subtitle: session.homeserverURL.host ?? session.homeserverURL.absoluteString,
-                                systemImage: SettingsPage.account.systemImage
+                                title: accountDisplayName ?? fallbackName,
+                                subtitle: session.userID,
+                                systemImage: SettingsPage.account.systemImage,
+                                avatarInitial: SynaraRoomGlyph.initial(
+                                    for: accountDisplayName ?? fallbackName,
+                                    fallbackID: session.userID
+                                ),
+                                verification: accountVerification
                             )
                         }
                         .accessibilityIdentifier(SettingsPage.account.linkIdentifier)
@@ -2385,6 +2410,7 @@ private struct NotificationDiagnosticsSettingsView: View {
 /// address, so each keeps its own footer. Was "GIFs & Link Previews".
 private struct RichLinkSettingsView: View {
     @Environment(\.appEnvironment) private var environment
+    @State private var loadMediaAutomatically = true
     @State private var inlineGifLinks = true
     @State private var gifSearch = true
     @State private var xEmbeds = true
@@ -2397,6 +2423,19 @@ private struct RichLinkSettingsView: View {
 
     var body: some View {
         Form {
+            Section {
+                Toggle("Load media automatically", isOn: $loadMediaAutomatically)
+                    .accessibilityIdentifier("MediaLoadAutomaticallyToggle")
+                    .onChange(of: loadMediaAutomatically) { value in
+                        guard didLoad else { return }
+                        environment.settings.set(value, for: RichLinkSettings.loadMediaAutomaticallyKey)
+                    }
+            } header: {
+                Text("Media")
+            } footer: {
+                Text("Download and show photos and media in rooms automatically. Turn off to load media only when you tap it.")
+            }
+
             Section {
                 Toggle("GIF search", isOn: Binding(
                     get: { gifSearchConfigured && gifSearch },
@@ -2486,6 +2525,7 @@ private struct RichLinkSettingsView: View {
         .synaraSettingsChrome()
         .accessibilityIdentifier(SettingsPage.mediaLinks.screenIdentifier)
         .onAppear {
+            loadMediaAutomatically = environment.settings.bool(for: RichLinkSettings.loadMediaAutomaticallyKey)
             inlineGifLinks = environment.settings.bool(for: RichLinkSettings.inlineGifLinksKey)
             gifSearch = environment.settings.bool(for: RichLinkSettings.gifSearchKey)
             xEmbeds = environment.settings.bool(for: RichLinkSettings.xEmbedsKey)
@@ -2562,12 +2602,33 @@ private struct GeneralSettingsView: View {
 /// Security & recovery.
 private struct MessagesSettingsView: View {
     @Environment(\.appEnvironment) private var environment
+    @State private var hideMembershipChanges = false
+    @State private var hideProfileChanges = false
     @State private var syncDrafts = true
     @State private var didLoadSyncDrafts = false
     @State private var draftKeyState: DraftSyncKeyState?
 
     var body: some View {
         Form {
+            Section {
+                Toggle("Hide membership changes", isOn: $hideMembershipChanges)
+                    .accessibilityIdentifier("MessagesHideMembershipChangesToggle")
+                    .onChange(of: hideMembershipChanges) { value in
+                        guard didLoadSyncDrafts else { return }
+                        environment.settings.set(value, for: RichLinkSettings.hideMembershipChangesKey)
+                    }
+                Toggle("Hide profile changes", isOn: $hideProfileChanges)
+                    .accessibilityIdentifier("MessagesHideProfileChangesToggle")
+                    .onChange(of: hideProfileChanges) { value in
+                        guard didLoadSyncDrafts else { return }
+                        environment.settings.set(value, for: RichLinkSettings.hideProfileChangesKey)
+                    }
+            } header: {
+                Text("Timeline")
+            } footer: {
+                Text("Keep busy rooms focused by hiding join, leave, display name, and avatar change notices.")
+            }
+
             Section {
                 Toggle("Sync drafts across devices", isOn: $syncDrafts)
                     .accessibilityIdentifier("SyncDraftsToggle")
@@ -2601,6 +2662,8 @@ private struct MessagesSettingsView: View {
             }
         }
         .onAppear {
+            hideMembershipChanges = environment.settings.bool(for: RichLinkSettings.hideMembershipChangesKey)
+            hideProfileChanges = environment.settings.bool(for: RichLinkSettings.hideProfileChangesKey)
             syncDrafts = environment.settings.bool(for: DraftSyncSettings.syncDraftsKey)
             DispatchQueue.main.async {
                 didLoadSyncDrafts = true
@@ -3205,6 +3268,7 @@ struct RecoverySetupSection: View {
     @State private var recoveryPassphraseConfirmation = ""
     @State private var accountPassword = ""
     @State private var copiedRecoveryKey = false
+    @State private var isRecoveryKeyRevealed = false
 
     var body: some View {
         Section {
@@ -3269,10 +3333,19 @@ struct RecoverySetupSection: View {
                     .font(SynaraTypography.supporting)
                     .foregroundStyle(SynaraColor.primaryText)
                     .accessibilityIdentifier("RecoveryKeyReadyText")
-                Text(key)
+                Text(isRecoveryKeyRevealed ? key : "•••• •••• •••• •••• •••• •••• •••• ••••")
                     .font(.system(.body, design: .monospaced))
                     .textSelection(.enabled)
                     .accessibilityIdentifier("GeneratedRecoveryKeyText")
+                Button {
+                    isRecoveryKeyRevealed.toggle()
+                } label: {
+                    Label(
+                        isRecoveryKeyRevealed ? String(localized: "Hide key") : String(localized: "Reveal key"),
+                        systemImage: isRecoveryKeyRevealed ? "eye.slash" : "eye"
+                    )
+                }
+                .accessibilityIdentifier("RecoveryKeyRevealToggleButton")
                 Button {
                     RecoveryKeyPasteboard.copy(key)
                     copiedRecoveryKey = true
@@ -3282,6 +3355,7 @@ struct RecoverySetupSection: View {
                 .accessibilityIdentifier("CopyRecoveryKeyButton")
                 Button("Done") {
                     copiedRecoveryKey = false
+                    isRecoveryKeyRevealed = false
                     flow.acknowledgeKey()
                 }
                 .accessibilityIdentifier("RecoveryKeyDoneButton")
@@ -3844,18 +3918,45 @@ private struct SettingsSummaryRow: View {
     let title: String
     let subtitle: String
     let systemImage: String
+    var avatarInitial: String? = nil
+    var verification: SynaraCryptoVerificationStatus = .unknown
 
     var body: some View {
         HStack(spacing: SynaraSpacing.medium) {
-            Image(systemName: systemImage)
-                .font(.title2)
-                .foregroundStyle(SynaraColor.accent)
-                .frame(width: 32, height: 32)
+            if let avatarInitial {
+                ZStack {
+                    Circle()
+                        .fill(SynaraColor.accentFill.opacity(0.16))
+                    Text(avatarInitial)
+                        .font(SynaraTypography.emphasis)
+                        .foregroundStyle(SynaraColor.accentText)
+                }
+                .frame(width: 40, height: 40)
+                .accessibilityHidden(true)
+            } else {
+                Image(systemName: systemImage)
+                    .font(.title2)
+                    .foregroundStyle(SynaraColor.accent)
+                    .frame(width: 32, height: 32)
+            }
             VStack(alignment: .leading, spacing: SynaraSpacing.xSmall) {
-                Text(title)
-                    .font(SynaraTypography.body)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                HStack(spacing: SynaraSpacing.xSmall) {
+                    Text(title)
+                        .font(SynaraTypography.body.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    if verification == .verified {
+                        Image(systemName: "checkmark.shield.fill")
+                            .font(.caption)
+                            .foregroundStyle(SynaraColor.successText)
+                            .accessibilityLabel("Verified session")
+                    } else if verification == .unverified {
+                        Image(systemName: "exclamationmark.shield.fill")
+                            .font(.caption)
+                            .foregroundStyle(SynaraColor.warningText)
+                            .accessibilityLabel("Session needs verification")
+                    }
+                }
                 Text(subtitle)
                     .font(SynaraTypography.supporting)
                     .foregroundStyle(SynaraColor.secondaryText)

@@ -34,7 +34,8 @@ export const SettingsTonalButton = style({
     'background-color 120ms ease-out, border-color 120ms ease-out, box-shadow 120ms ease-out, opacity 120ms ease-out',
   selectors: {
     '&:not(:disabled):not([aria-disabled=true]):hover': {
-      backgroundColor: 'var(--synara-control-button-hover-bg, var(--synara-control-tonal-hover-bg))',
+      backgroundColor:
+        'var(--synara-control-button-hover-bg, var(--synara-control-tonal-hover-bg))',
       borderColor: 'var(--synara-control-outline-hover)',
       boxShadow: 'var(--synara-control-button-shadow-hover, var(--synara-control-shadow-hover))',
     },
@@ -191,7 +192,7 @@ export const ThemeSpecimenCard = style({
   padding: 0,
   overflow: 'hidden',
   borderRadius: toRem(12),
-  border: `${config.borderWidth.B300} solid var(--synara-card-border, ${color.Surface.ContainerLine})`,
+  border: `${config.borderWidth.B300} solid var(--synara-control-outline, ${color.Surface.ContainerLine})`,
   backgroundColor: `var(--synara-well-background, ${color.Surface.Container})`,
   color: 'var(--synara-content-heading)',
   cursor: 'pointer',

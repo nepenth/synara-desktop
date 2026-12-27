@@ -19,6 +19,7 @@ import { InlineMessage } from '../../components/inline-message';
 import { useSetting } from '../../state/hooks/settings';
 import { settingsAtom } from '../../state/settings';
 import { useOpenAppSettings } from '../../state/appSettings';
+import { isSynaraDesktop } from '../../utils/desktop';
 import { SettingsPages } from '../settings/settingsPages';
 import {
   listExperimentalWidgets,
@@ -59,7 +60,12 @@ export function RoomWidgetsPanel({ roomId, requestClose }: RoomWidgetsPanelProps
         agentWidgetEntries,
         experimentalWidgetsEnabled
       );
-      setWidgets(snapshot?.widgets ?? []);
+      if (isSynaraDesktop() && snapshot === undefined) {
+        setError('Could not load widgets for this room. Try again.');
+        setWidgets([]);
+      } else {
+        setWidgets(snapshot?.widgets ?? []);
+      }
     } catch {
       setError('Could not load widgets for this room. Try again.');
     } finally {

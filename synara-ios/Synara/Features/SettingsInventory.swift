@@ -324,6 +324,12 @@ enum SettingsInventory {
             ]),
         ]),
         SettingsInventoryPage(page: .messages, placement: .group(.chat), sections: [
+            Section(title: "Timeline", rows: [
+                Row(title: "Hide membership changes", identifier: "MessagesHideMembershipChangesToggle",
+                    key: RichLinkSettings.hideMembershipChangesKey),
+                Row(title: "Hide profile changes", identifier: "MessagesHideProfileChangesToggle",
+                    key: RichLinkSettings.hideProfileChangesKey),
+            ]),
             Section(title: "Drafts", rows: [
                 Row(title: "Sync drafts across devices", identifier: "SyncDraftsToggle",
                     key: DraftSyncSettings.syncDraftsKey, stores: "core: draft sync, drafts key state (hint)",
@@ -331,6 +337,10 @@ enum SettingsInventory {
             ]),
         ]),
         SettingsInventoryPage(page: .mediaLinks, placement: .group(.chat), sections: [
+            Section(title: "Media", rows: [
+                Row(title: "Load media automatically", identifier: "MediaLoadAutomaticallyToggle",
+                    key: RichLinkSettings.loadMediaAutomaticallyKey),
+            ]),
             Section(title: "GIFs", rows: [
                 Row(title: "GIF search", identifier: "RichLinkGifSearchToggle", key: RichLinkSettings.gifSearchKey,
                     was: "GIFs & Link Previews"),

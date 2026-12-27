@@ -111,6 +111,7 @@ export function RoomSettings({ initialPage, requestClose }: RoomSettingsProps) {
     () =>
       commonSettingsSearchIndex('room', {
         general: RoomSettingsPage.GeneralPage,
+        members: RoomSettingsPage.MembersPage,
         permissions: RoomSettingsPage.PermissionsPage,
         emojis: RoomSettingsPage.EmojisStickersPage,
         developer: RoomSettingsPage.DeveloperToolsPage,

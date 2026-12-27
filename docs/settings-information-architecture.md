@@ -131,8 +131,8 @@ Account; Log out is the last row.
 | App      | General             | Date & time                                                                                |
 | App      | Appearance          | Theme · Text · Message display                                                             |
 | App      | Notifications       | Permission · Direct messages · Rooms · Mentions · Keywords · Agent approvals · Previews · Troubleshooting |
-| Chat     | Messages            | Drafts                                                                                     |
-| Chat     | Media & links       | GIFs · Links                                                                               |
+| Chat     | Messages            | Timeline · Drafts                                                                          |
+| Chat     | Media & links       | Media · GIFs · Links                                                                       |
 | Chat     | Voice               | Direct Live Voice · Live Voice · Voice & microphone · Room replies & instructions          |
 | Chat     | Privacy             | Activity · Blocked users                                                                   |
 | Account  | Security & recovery | Verification · Recovery · Danger zone                                                      |

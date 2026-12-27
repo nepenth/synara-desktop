@@ -109,3 +109,76 @@ test('shared foundations maintain reduced-transparency, high-contrast, toast ton
   assert.match(segmentedCss, /data-disabled=true/);
   assert.match(widgets, /<Switch[\s\S]*?variant="Primary"/);
 });
+
+test('ADR 0007 OS approval notifications exclude Approve always and in-app card requires confirmation', () => {
+  const approvalsUtil = read('src/app/utils/agentApprovals.ts');
+  const approvalCard = read('src/app/components/agent-approval/AgentApprovalCard.tsx');
+
+  assert.match(approvalsUtil, /reason:\s*'approve-always-requires-in-app-confirmation'/);
+  assert.match(approvalCard, /confirmApproveAlways/);
+  assert.match(approvalCard, /Confirm approve always/);
+});
+
+test('ADR 0007 active Live Voice mic visibility, attribution, privacy masking, and UTD recovery invariants hold', () => {
+  const generalVoice = read('src/app/features/room/GeneralLiveVoiceModal.tsx');
+  const voiceBar = read('src/app/features/room/LiveVoiceBar.tsx');
+  const voiceController = read('src/app/features/room/LiveVoiceController.tsx');
+  const secretStorage = read('src/app/components/SecretStorage.tsx');
+  const backupRestore = read('src/app/components/BackupRestore.tsx');
+  const timeline = read('src/app/features/room/NativeTimelinePresenter.tsx');
+  const shortcuts = read('src/app/features/desktop-keyboard/DesktopAppShortcuts.tsx');
+  const toastHost = read('src/app/components/toast/ToastHost.tsx');
+  const widgets = read('src/app/features/room/RoomWidgetsPanel.tsx');
+
+  // Floating pill stays visible for active room sessions too (not gated solely on general sessions)
+  assert.match(generalVoice, /isRoomSession/);
+  assert.match(voiceBar, /Delegating ·/);
+  assert.match(voiceController, /tone:\s*'critical'/);
+
+  // Recovery keys are masked by default with explicit reveal/hide controls
+  assert.match(secretStorage, /revealed \? 'Hide' : 'Reveal'/);
+  assert.match(backupRestore, /Reveal key/);
+  assert.match(backupRestore, /Hide key/);
+
+  // UTD messages offer inline recovery instead of a dead passive string
+  assert.match(timeline, /Verify device|Restore from Recovery/);
+
+  // Shortcuts defer to open alertdialogs; critical toasts mount role="alert" conditionally
+  assert.match(shortcuts, /\[role="alertdialog"\]/);
+  assert.match(toastHost, /role="alert"/);
+  assert.doesNotMatch(widgets, /Allow sending m\.room\.message/);
+});
+
+test('ADR 0007 user-facing copy stays free of internal type leaks, raw jargon, and known typos', () => {
+  const checkedFiles = [
+    'src/app/pages/client/inbox/Notifications.tsx',
+    'src/app/pages/auth/register/PasswordRegisterForm.tsx',
+    'src/app/features/lobby/SpaceHierarchy.tsx',
+    'src/app/features/common-settings/permissions/Powers.tsx',
+    'src/app/components/join-address-prompt/JoinAddressPrompt.tsx',
+    'src/app/features/room-settings/permissions/usePermissionItems.ts',
+    'src/app/features/space-settings/permissions/usePermissionItems.ts',
+    'src/app/features/settings/advanced/Advanced.tsx',
+    'src/app/features/settings/appearance/Appearance.tsx',
+    'src/app/features/create-chat/CreateChat.tsx',
+    'src/app/features/create-room/CreateRoom.tsx',
+    'src/app/features/common-settings/general/RoomEncryption.tsx',
+  ];
+  const bannedCopy = [
+    /NotificationsRoomReading Tombstone/,
+    /please choosing more strong/i,
+    /does not contains/i,
+    /Founding members has/i,
+    /Addresses looks like/i,
+    /Change All Permission\b/,
+    /Experimental MSC4362/,
+    /OKLCH-calibrated/,
+  ];
+
+  for (const relPath of checkedFiles) {
+    const src = read(relPath);
+    for (const pattern of bannedCopy) {
+      assert.doesNotMatch(src, pattern, `${relPath} must not contain banned copy ${pattern}`);
+    }
+  }
+});

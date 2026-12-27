@@ -2,6 +2,7 @@ import type { SettingsSearchEntry } from '../../components/settings-layout/setti
 
 export type CommonSettingsPages<T> = {
   general: T;
+  members: T;
   permissions: T;
   emojis: T;
   developer: T;
@@ -105,6 +106,14 @@ export const commonSettingsSearchIndex = <T>(
       synonyms: ['upgrade', 'room version', 'version'],
     },
 
+    // Members
+    {
+      page: pages.members,
+      title: 'Members',
+      description: `View and manage members of this ${noun}.`,
+      synonyms: ['people', 'users', 'participants', 'kick', 'ban', 'invite'],
+    },
+
     // Permissions
     {
       page: pages.permissions,
@@ -162,9 +171,9 @@ export const commonSettingsSearchIndex = <T>(
     },
     {
       page: pages.developer,
-      title: 'Room ID',
+      title: kind === 'space' ? 'Space ID' : 'Room ID',
       description: `The ${noun}'s internal ID.`,
-      synonyms: ['id', 'identifier'],
+      synonyms: ['id', 'identifier', 'room id', 'space id'],
     },
     {
       page: pages.developer,

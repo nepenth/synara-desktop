@@ -371,6 +371,21 @@ export function SettingsNav<T>({
             placeholder="Search settings"
             aria-label="Search settings"
             before={<Icon src={Icons.Search} size="50" />}
+            after={
+              query ? (
+                <IconButton
+                  type="button"
+                  size="300"
+                  variant="Surface"
+                  fill="None"
+                  radii="300"
+                  aria-label="Clear search"
+                  onClick={() => setQuery('')}
+                >
+                  <Icon src={Icons.Cross} size="50" />
+                </IconButton>
+              ) : undefined
+            }
           />
         </div>
       )}

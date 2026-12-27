@@ -223,7 +223,7 @@ export const SpaceHierarchy = forwardRef<HTMLDivElement, SpaceHierarchyProps>(
                   No Rooms
                 </Text>
                 <Text align="Center" size="T300" priority="300">
-                  This space does not contains rooms yet.
+                  This space does not contain any rooms yet.
                 </Text>
               </Box>
             </SequenceCard>

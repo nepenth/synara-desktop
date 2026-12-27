@@ -396,7 +396,7 @@ export function PasswordRegisterForm({
                   <FieldError
                     message={
                       registerError.message ||
-                      'Weak Password. Password rejected by server please choosing more strong Password.'
+                      'Password is too weak. Choose a stronger password and try again.'
                     }
                   />
                 )}
@@ -404,7 +404,7 @@ export function PasswordRegisterForm({
                   <FieldError
                     message={
                       registerError.message ||
-                      'Short Password. Password rejected by server please choosing more long Password.'
+                      'Password is too short. Choose a longer password and try again.'
                     }
                   />
                 )}

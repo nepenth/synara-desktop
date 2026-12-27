@@ -122,6 +122,7 @@ export function useSyncedRoomDraft({
   }, []);
   /** Markdown just applied from a peer; its change event is not a local edit. */
   const appliedRef = useRef<string | undefined>(undefined);
+  const writeSeqRef = useRef(0);
   const replyRef = useRef(replyToEventId);
   // Updated on commit, not in render: the write made when the composer
   // leaves a room (an effect cleanup) must carry that room's reply target.
@@ -251,6 +252,7 @@ export function useSyncedRoomDraft({
       flush: boolean
     ) => {
       const key = `${target.roomId}\u0000${target.slot}`;
+      const seq = ++writeSeqRef.current;
       // A clear is written at once; queued text needs a flush later.
       unsyncedRef.current = !!value && !flush;
       void enqueueWrite(async () => {
@@ -266,9 +268,9 @@ export function useSyncedRoomDraft({
           : await clearSyncedDraft(target.roomId, target.slot);
         if (updatedAt !== undefined && targetKeyRef.current === key) {
           stampRef.current = updatedAt;
-          // Once Core confirms the write and no newer local edits occurred,
+          // Once Core confirms the latest write and no newer local edits occurred,
           // mark the composer clean so later remote edits can apply while idle.
-          if (!editedRef.current && !uncheckedRef.current) {
+          if (writeSeqRef.current === seq && !editedRef.current && !uncheckedRef.current) {
             dirtyRef.current = false;
           }
         }
@@ -364,8 +366,7 @@ export function useSyncedRoomDraft({
     dirtyRef.current = false;
     unsyncedRef.current = false;
     editedRef.current = false;
-    write({ roomId, slot }, undefined, '', true);
-  }, [editor, roomId, slot, write]);
+  }, [editor]);
 
   return useMemo(
     () => ({ noteChange, persist, prompt, takeRemote, keepLocal, discardLocal }),

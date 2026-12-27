@@ -37,11 +37,11 @@ test('the header shows the pinned tools; the rest are in More options', async ({
   await shot(page, 'room-header-default');
 
   await more(page).click();
-  await expect(tools(page).locator('[data-room-menu-tool]')).toHaveCount(8);
+  await expect(tools(page).locator('[data-room-menu-tool]')).toHaveCount(7);
   for (const name of ['Search', 'Threads', 'Members']) {
     await expect(star(page, name)).toHaveAttribute('aria-pressed', 'true');
   }
-  for (const name of ['Call', 'Widgets', 'Pinned Messages', 'Links & Files', 'Personal Notes']) {
+  for (const name of ['Widgets', 'Pinned Messages', 'Links & Files', 'Personal Notes']) {
     await expect(star(page, name)).toHaveAttribute('aria-pressed', 'false');
   }
   await shot(page, 'room-header-more');
@@ -69,11 +69,6 @@ test('a star keeps a tool in the header, another press takes it out, and the cho
 
   await page.reload();
   await expect.poll(() => shown(page)).toEqual(['search', 'pins', 'members']);
-
-  // Call still works from More options, opening its menu there.
-  await more(page).click();
-  await tools(page).getByRole('button', { name: 'Call', exact: true }).click();
-  await expect(page.getByRole('button', { name: /Start call/ })).toBeVisible();
 });
 
 test('a tool that is open but not in the header puts a dot on More options', async ({ page }) => {
@@ -104,7 +99,7 @@ test('a narrow header drops pinned tools one at a time and never overflows', asy
   await page.addInitScript(() =>
     localStorage.setItem(
       'synara.roomHeaderTools',
-      JSON.stringify(['call', 'widgets', 'search', 'threads', 'pins', 'shared', 'notes', 'members'])
+      JSON.stringify(['widgets', 'search', 'threads', 'pins', 'shared', 'notes', 'members'])
     )
   );
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -135,9 +130,9 @@ test('a narrow header drops pinned tools one at a time and never overflows', asy
       `no horizontal overflow at ${width}px`
     ).toBe(true);
   }
-  // Call is the last to go; the least important went first.
+  // Search is kept ahead of secondary tools; Widgets drops first.
   const narrow = await shown(page);
-  expect(narrow[0]).toBe('call');
+  expect(narrow[0]).toBe('search');
   expect(narrow).not.toContain('widgets');
   expect(narrow.length).toBeLessThan(all.length);
   await shot(page, 'room-header-narrow');

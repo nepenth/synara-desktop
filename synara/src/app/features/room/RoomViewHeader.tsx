@@ -534,7 +534,9 @@ export function RoomViewHeader({
   const notesSummary = getRoomNotesSummary(notesContent, room.roomId);
   const name = useRoomName(room);
   const topic = useRoomTopic(room);
-  const glyph = roomGlyphFor(useNativeRoomSummary(room.roomId), name);
+  const nativeSummary = useNativeRoomSummary(room.roomId);
+  const glyph = roomGlyphFor(nativeSummary, name);
+  const hasActiveCall = (nativeSummary?.activeCallParticipantCount ?? 0) > 0;
 
   const [peopleDrawer, setPeopleDrawer] = useSetting(settingsAtom, 'isPeopleDrawer');
   // With a room's own toggle (Room), what is on screen; else the drawer setting.
@@ -597,16 +599,17 @@ export function RoomViewHeader({
   const showMembersButton = !!onToggleMembers || screenSize === ScreenSize.Desktop;
   const pinnedLabel = pinnedCount > 0 ? `Pinned Messages, ${pinnedCount}` : 'Pinned Messages';
 
+  const callTool: RoomHeaderTool = {
+    id: 'call',
+    name: 'Call',
+    label: 'Call',
+    tooltip: 'Call',
+    icon: Icons.Phone,
+    headerPressed: !!callMenuAnchor,
+    onSelect: (anchor) => setCallMenuAnchor(anchor),
+  };
   const tools: RoomHeaderTool[] = [
-    {
-      id: 'call',
-      name: 'Call',
-      label: 'Call',
-      tooltip: 'Call',
-      icon: Icons.Phone,
-      headerPressed: !!callMenuAnchor,
-      onSelect: (anchor) => setCallMenuAnchor(anchor),
-    },
+    ...(hasActiveCall ? [callTool] : []),
     ...(isSynaraDesktop() && onToggleSidePanel
       ? [
           {

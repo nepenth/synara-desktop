@@ -176,7 +176,7 @@ export function RoomEncryption({ permissions }: RoomEncryptionProps) {
       {showStateOptIn && (
         <SettingTile
           title="Encrypt state events"
-          description="Experimental MSC4362. Older clients will not see this room's name, topic, or avatar. Cannot be disabled after opt-in. This device will still decrypt rooms that already have the flag if you turn the account setting off."
+          description="Experimental. Older clients will not see this room's name, topic, or avatar. Cannot be disabled after opt-in. This device will still decrypt rooms that already have the flag if you turn the account setting off."
           after={
             <Button
               className={SettingsTonalButton}

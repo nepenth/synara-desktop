@@ -86,6 +86,8 @@ private struct AccountMenuSheet: View {
     @StateObject private var logoutConfirmation = SignOutConfirmationModel()
     @State private var isLoggingOut = false
     @State private var logoutError: String?
+    @State private var displayName: String?
+    @State private var verification: SynaraCryptoVerificationStatus = .unknown
 
     var body: some View {
         NavigationStack {
@@ -93,8 +95,47 @@ private struct AccountMenuSheet: View {
                 Section("Account") {
                     switch environment.session.currentState {
                     case .signedIn(let session):
-                        AccountMenuInfoRow(title: String(localized: "User"), value: session.userID)
-                            .accessibilityIdentifier("AccountMenuUserRow")
+                        let fallbackName = session.userID
+                            .dropFirst(session.userID.hasPrefix("@") ? 1 : 0)
+                            .split(separator: ":")
+                            .first
+                            .map(String.init) ?? session.userID
+                        let shownName = displayName ?? fallbackName
+                        HStack(spacing: SynaraSpacing.medium) {
+                            ZStack {
+                                Circle()
+                                    .fill(SynaraColor.accentFill.opacity(0.16))
+                                Text(SynaraRoomGlyph.initial(for: shownName, fallbackID: session.userID))
+                                    .font(SynaraTypography.emphasis)
+                                    .foregroundStyle(SynaraColor.accentText)
+                            }
+                            .frame(width: 40, height: 40)
+                            .accessibilityHidden(true)
+
+                            VStack(alignment: .leading, spacing: SynaraSpacing.xSmall) {
+                                HStack(spacing: SynaraSpacing.xSmall) {
+                                    Text(shownName)
+                                        .font(SynaraTypography.body.weight(.semibold))
+                                        .lineLimit(1)
+                                    if verification == .verified {
+                                        Image(systemName: "checkmark.shield.fill")
+                                            .font(.caption)
+                                            .foregroundStyle(SynaraColor.successText)
+                                            .accessibilityLabel("Verified session")
+                                    } else if verification == .unverified {
+                                        Image(systemName: "exclamationmark.shield.fill")
+                                            .font(.caption)
+                                            .foregroundStyle(SynaraColor.warningText)
+                                            .accessibilityLabel("Session needs verification")
+                                    }
+                                }
+                                Text(session.userID)
+                                    .font(SynaraTypography.supporting)
+                                    .foregroundStyle(SynaraColor.secondaryText)
+                                    .lineLimit(1)
+                            }
+                        }
+                        .accessibilityIdentifier("AccountMenuUserRow")
                         AccountMenuInfoRow(
                             title: String(localized: "Homeserver"),
                             value: session.homeserverURL.host ?? session.homeserverURL.absoluteString
@@ -133,14 +174,26 @@ private struct AccountMenuSheet: View {
 
                 if let logoutError {
                     Section {
-                        Text(logoutError)
-                            .foregroundStyle(SynaraColor.criticalText)
+                        SynaraInlineMessage(tone: .critical, message: logoutError)
                             .accessibilityIdentifier("AccountMenuLogoutErrorText")
                     }
                 }
             }
             .navigationTitle("Account")
             .accessibilityIdentifier("AccountMenuSheet")
+            .task {
+                if case .signedIn = environment.session.currentState {
+                    async let profile = environment.matrix.ownProfile()
+                    async let crypto = environment.sessionCrypto.refresh()
+                    let resolvedProfile = await profile
+                    let resolvedCrypto = await crypto
+                    await MainActor.run {
+                        let trimmed = resolvedProfile?.displayName?.trimmingCharacters(in: .whitespacesAndNewlines)
+                        displayName = (trimmed?.isEmpty == false) ? trimmed : nil
+                        verification = resolvedCrypto.verification
+                    }
+                }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") {

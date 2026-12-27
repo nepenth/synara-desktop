@@ -140,7 +140,7 @@ export function Powers({ powerLevels, permissionGroups, onEdit }: PowersProps) {
         >
           <SettingTile
             title="Founders"
-            description="Founding members has all permissions and can only be changed during upgrade."
+            description="Founding members have all permissions and can only be changed during a room upgrade."
           />
 
           <SettingTile>

@@ -131,8 +131,7 @@ function RemoveMenuItem({
           busy={removeState.status === AsyncStatus.Loading}
           error={
             removeState.status === AsyncStatus.Error
-              ? (removeState.error instanceof Error ? removeState.error.message : undefined) ||
-                'Could not remove this item from the space. Try again.'
+              ? 'Could not remove this item from the space. Try again.'
               : undefined
           }
           onConfirm={() => {

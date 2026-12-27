@@ -323,7 +323,7 @@ const assertIndexed = <T>(
 };
 
 test('the Room and Space settings indexes list every title their pages render', () => {
-  const pages = { general: 0, permissions: 2, emojis: 3, developer: 4 };
+  const pages = { general: 0, members: 1, permissions: 2, emojis: 3, developer: 4 };
   (['room', 'space'] as const).forEach((kind) => {
     const index = commonSettingsSearchIndex(kind, pages);
     assertIndexed(`src/app/features/${kind}-settings/general`, pages.general, index);
@@ -340,11 +340,13 @@ test('the Room and Space settings indexes list every title their pages render', 
 });
 
 test('Room and Space indexes name their own access and upgrade rows', () => {
-  const pages = { general: 0, permissions: 2, emojis: 3, developer: 4 };
+  const pages = { general: 0, members: 1, permissions: 2, emojis: 3, developer: 4 };
   const room = commonSettingsSearchIndex('room', pages).map((entry) => entry.title);
   const space = commonSettingsSearchIndex('space', pages).map((entry) => entry.title);
   assert.ok(room.includes('Room Access') && room.includes('Upgrade Room'));
   assert.ok(space.includes('Space Access') && space.includes('Upgrade Space'));
   assert.ok(room.includes('Room Encryption') && room.includes('Message History Visibility'));
   assert.ok(!space.includes('Room Encryption') && !space.includes('Message History Visibility'));
+  assert.ok(room.includes('Members') && space.includes('Members'));
+  assert.ok(room.includes('Room ID') && space.includes('Space ID'));
 });

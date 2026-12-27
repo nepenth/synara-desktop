@@ -73,8 +73,10 @@ final class SettingsInventoryTests: XCTestCase {
                 + " AgentNotifyCommentaryToggle, AgentNotifyFinalResponsesToggle, RefreshAgentNotificationPreferencesButton]"
                 + " | Previews [LockScreenMessagePreviewsToggle]"
                 + " | Troubleshooting [NotificationDiagnosticsLink]",
-            "messages: Drafts [SyncDraftsToggle]",
-            "mediaLinks: GIFs [RichLinkGifSearchToggle, RichLinkInlineGifToggle]"
+            "messages: Timeline [MessagesHideMembershipChangesToggle, MessagesHideProfileChangesToggle]"
+                + " | Drafts [SyncDraftsToggle]",
+            "mediaLinks: Media [MediaLoadAutomaticallyToggle]"
+                + " | GIFs [RichLinkGifSearchToggle, RichLinkInlineGifToggle]"
                 + " | Links [RichLinkLinkPreviewsPicker, RichLinkXPostsToggle, RichLinkFacebookVideosToggle, RichLinkShortenLinksToggle]",
             "voice: Direct Live Voice [LiveVoiceStartGeneralButton]"
                 + " | Live Voice [LiveVoiceProtocolPicker, LiveVoiceEndpointURLField, LiveVoiceModelField, LiveVoiceBearerTokenField, LiveVoiceSaveTokenButton, LiveVoiceClearTokenButton]"
@@ -125,7 +127,10 @@ final class SettingsInventoryTests: XCTestCase {
             "ApprovalNotificationDetailsToggle": "synara.settings.showApprovalNotificationDetails",
             "ApproveOnceWithoutUnlockToggle": "synara.settings.approveOnceWithoutUnlock",
             "LockScreenMessagePreviewsToggle": "synara.settings.lockScreenMessagePreviews",
+            "MessagesHideMembershipChangesToggle": "synara.settings.hideMembershipChanges",
+            "MessagesHideProfileChangesToggle": "synara.settings.hideProfileChanges",
             "SyncDraftsToggle": "synara.settings.syncDrafts",
+            "MediaLoadAutomaticallyToggle": "synara.settings.loadMediaAutomatically",
             "RichLinkGifSearchToggle": "synara.settings.gifSearch",
             "RichLinkInlineGifToggle": "synara.settings.inlineGifLinks",
             "RichLinkLinkPreviewsPicker": "synara.settings.linkPreviewsMode",

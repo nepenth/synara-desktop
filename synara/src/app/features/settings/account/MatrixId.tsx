@@ -37,7 +37,15 @@ export function MatrixId() {
         gap="400"
       >
         <SettingTile
-          title={userId}
+          title={
+            <Text
+              as="span"
+              size="T300"
+              style={{ fontFamily: 'var(--font-mono)', userSelect: 'all' }}
+            >
+              {userId}
+            </Text>
+          }
           after={
             <Button
               className={SettingsTonalButton}

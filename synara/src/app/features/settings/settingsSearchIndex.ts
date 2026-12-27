@@ -884,7 +884,7 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
     section: 'Experimental',
     title: 'Encrypted state events (experimental)',
     description:
-      'MSC4362. Older clients will not see room name, topic, or avatar. This cannot be turned off for rooms that already opted in; this device will still decrypt those rooms.',
+      'Experimental. Older clients will not see room name, topic, or avatar. This cannot be turned off for rooms that already opted in; this device will still decrypt those rooms.',
     synonyms: ['msc4362', 'state encryption'],
   },
   {

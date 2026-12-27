@@ -2,7 +2,6 @@ import React, { FormEventHandler, useCallback, useEffect, useState } from 'react
 import {
   Box,
   Button,
-  Chip,
   color,
   config,
   Icon,
@@ -191,14 +190,19 @@ export function CreateSpaceForm({
         <Box gap="200" alignItems="End">
           <Text size="L400">Options</Text>
           <Box grow="Yes" justifyContent="End">
-            <Chip
-              radii="Pill"
+            <Button
+              type="button"
+              size="300"
+              radii="300"
+              variant="Secondary"
+              fill="Soft"
+              outlined
+              aria-expanded={advance}
               before={<Icon src={advance ? Icons.ChevronTop : Icons.ChevronBottom} size="50" />}
               onClick={() => setAdvance(!advance)}
-              type="button"
             >
-              <Text size="T200">Advanced Options</Text>
-            </Chip>
+              <Text size="B300">Advanced options</Text>
+            </Button>
           </Box>
         </Box>
         {allowAdditionalCreators && (

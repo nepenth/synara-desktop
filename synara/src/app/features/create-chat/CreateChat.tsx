@@ -114,7 +114,7 @@ export function CreateChat({ defaultUserId, onCancel }: CreateChatProps) {
           {encryptedStateEventsSetting && encryption && (
             <SettingTile
               title="Encrypt state events"
-              description="Experimental MSC4362. Older clients will not see this chat's name or avatar. Cannot be turned off later."
+              description="Experimental. Older clients will not see this chat's name or avatar. Cannot be turned off later."
               after={
                 <Switch
                   variant="Primary"
