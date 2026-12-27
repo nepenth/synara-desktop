@@ -259,7 +259,6 @@ function ThirdPartyProtocolsSelector({
       }
     >
       <Button
-        className={depthCss.quietInteractiveSurface}
         onClick={handleOpenMenu}
         aria-haspopup="menu"
         aria-expanded={!!menuAnchor}
@@ -323,7 +322,6 @@ function LimitButton({ limit, onLimitChange }: LimitButtonProps) {
                 <Text size="L400">Presets</Text>
                 <Box gap="100" wrap="Wrap">
                   <Button
-                    className={depthCss.quietInteractiveSurface}
                     size="300"
                     variant={limit === 24 ? 'Primary' : 'Secondary'}
                     fill="Soft"
@@ -336,7 +334,6 @@ function LimitButton({ limit, onLimitChange }: LimitButtonProps) {
                     <Text size="B300">24</Text>
                   </Button>
                   <Button
-                    className={depthCss.quietInteractiveSurface}
                     size="300"
                     variant={limit === 48 ? 'Primary' : 'Secondary'}
                     fill="Soft"
@@ -349,7 +346,6 @@ function LimitButton({ limit, onLimitChange }: LimitButtonProps) {
                     <Text size="B300">48</Text>
                   </Button>
                   <Button
-                    className={depthCss.quietInteractiveSurface}
                     size="300"
                     variant={limit === 96 ? 'Primary' : 'Secondary'}
                     fill="Soft"
@@ -562,7 +558,6 @@ export function PublicRooms() {
             <Box grow="Yes" basis="No" alignItems="Center" gap="200">
               <ShowRoomListButton />
               <Button
-                className={depthCss.quietInteractiveSurface}
                 size="300"
                 variant="Secondary"
                 fill="Soft"

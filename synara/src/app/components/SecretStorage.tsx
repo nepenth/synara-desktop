@@ -20,6 +20,7 @@ import { composerErrorMessage } from '../features/room/composerSendError';
 
 function RecoveryKeyReveal({ recoveryKey, onDone }: { recoveryKey: string; onDone: () => void }) {
   const [copied, setCopied] = useState(false);
+  const [revealed, setRevealed] = useState(false);
 
   const handleCopy = () => {
     void copyToClipboard(recoveryKey).then((ok) => {
@@ -55,17 +56,32 @@ function RecoveryKeyReveal({ recoveryKey, onDone }: { recoveryKey: string; onDon
         continue.
       </InlineMessage>
       <Box
+        alignItems="Center"
+        justifyContent="SpaceBetween"
+        gap="200"
         style={{
           padding: config.space.S300,
           borderRadius: config.radii.R300,
           backgroundColor: 'var(--synara-well-background, transparent)',
           border: `1px solid var(--synara-control-outline, currentColor)`,
-          userSelect: 'all',
+          userSelect: revealed ? 'all' : 'none',
         }}
       >
         <Text size="T200" style={{ fontFamily: 'var(--font-mono)', wordBreak: 'break-all' }}>
-          {recoveryKey}
+          {revealed ? recoveryKey : '•••• •••• •••• •••• •••• •••• •••• ••••'}
         </Text>
+        <Button
+          type="button"
+          size="300"
+          radii="300"
+          variant="Secondary"
+          fill="Soft"
+          outlined
+          before={<Icon size="100" src={revealed ? Icons.EyeBlind : Icons.Eye} />}
+          onClick={() => setRevealed((prev) => !prev)}
+        >
+          <Text size="B300">{revealed ? 'Hide' : 'Reveal'}</Text>
+        </Button>
       </Box>
       <Box gap="200" wrap="Wrap">
         <Button

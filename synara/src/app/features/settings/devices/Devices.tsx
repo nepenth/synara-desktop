@@ -154,6 +154,7 @@ export function SecurityRecovery({ requestClose }: DevicesProps) {
                   nativeStatus={crossSigning.nativeStatus}
                   loading={crossSigning.loading}
                   error={crossSigning.error}
+                  onRetry={crossSigning.refresh}
                 />
                 {crossSigningActive && (
                   <Box gap="200" alignItems="Center">

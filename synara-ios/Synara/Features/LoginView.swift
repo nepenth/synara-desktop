@@ -208,6 +208,8 @@ struct LoginView: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
+        .frame(maxWidth: SynaraMetrics.readableSettingsWidth)
+        .frame(maxWidth: .infinity)
         .navigationTitle(LoginCopy.title)
         .accessibilityIdentifier("LoginScreen")
         .confirmationDialog(
@@ -219,7 +221,7 @@ struct LoginView: View {
                 resetLocalDataAndLogin(ConfirmedStoreReset())
             }
         } message: {
-            Text("Synara deletes this account's saved data on this iPhone, then signs in again. Rooms come back from your homeserver; use your recovery key afterwards to read older encrypted messages.")
+            Text("Synara deletes this account's saved data on this device, then signs in again. Rooms come back from your homeserver; use your recovery key afterwards to read older encrypted messages.")
         }
     }
 

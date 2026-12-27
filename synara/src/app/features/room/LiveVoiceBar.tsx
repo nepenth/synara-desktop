@@ -24,6 +24,7 @@ import {
   useIsLiveVoiceConfigured,
   useLiveVoiceSnapshot,
 } from './LiveVoiceController';
+import { getNativeRoom } from '../../native/nativeSession';
 import { portalOpen } from '../desktop-keyboard/appShortcutHandlers';
 import { composerErrorMessage } from './composerSendError';
 import * as css from './LiveVoiceBar.css';
@@ -410,12 +411,19 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
             ? 'muted'
             : 'listening';
 
+  const activeRoomName = status?.activeRoomId
+    ? getNativeRoom(status.activeRoomId)?.name?.trim()
+    : undefined;
+  const currentRoomName = getNativeRoom(roomId)?.name?.trim();
+
   const statusLabel = isRoomError
     ? 'Live Voice error'
     : isStandaloneGeneral
       ? 'Live Voice · Direct active'
       : isLiveElsewhere
-        ? 'Live Voice active in another room'
+        ? activeRoomName
+          ? `Live Voice active in ${activeRoomName}`
+          : 'Live Voice active in another room'
         : isConnectingHere
           ? 'Connecting…'
           : isSummarySession
@@ -423,14 +431,22 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
               ? 'Reading Voice Summary'
               : 'Summarizing…'
             : effectivePlayback
-              ? 'Speaking'
+              ? currentRoomName
+                ? `Speaking · ${currentRoomName}`
+                : 'Speaking'
               : pttEnabled
                 ? status?.pttActive
-                  ? 'Listening'
-                  : 'Ready'
+                  ? currentRoomName
+                    ? `Delegating · ${currentRoomName}`
+                    : 'Listening'
+                  : currentRoomName
+                    ? `Ready · ${currentRoomName}`
+                    : 'Ready'
                 : muted
                   ? 'Microphone muted'
-                  : 'Listening';
+                  : currentRoomName
+                    ? `Delegating · ${currentRoomName}`
+                    : 'Listening';
 
   const replyDetailLabel =
     status?.roomReplyDetail === 'brief'

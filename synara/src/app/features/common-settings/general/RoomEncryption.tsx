@@ -149,6 +149,14 @@ export function RoomEncryption({ permissions }: RoomEncryptionProps) {
             busyLabel="Enabling…"
             tone="primary"
             busy={enabling}
+            error={
+              enableState.status === AsyncStatus.Error
+                ? composerErrorMessage(
+                    enableState.error,
+                    'Could not enable room encryption. Try again.'
+                  )
+                : undefined
+            }
             onConfirm={handleEnable}
             onCancel={() => setPrompt(false)}
           />

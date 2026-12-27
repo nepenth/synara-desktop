@@ -343,7 +343,7 @@ export function RoomNotesPanel({ room, requestClose, embedded }: RoomNotesPanelP
         <Box grow="Yes" direction="Column">
           <Text size="H4">Personal Notes</Text>
           <Text size="T200" priority="300" truncate>
-            {room.name ?? room.roomId}
+            {room.name || 'Untitled room'}
           </Text>
         </Box>
         <IconButton

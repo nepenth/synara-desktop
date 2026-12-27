@@ -2,7 +2,6 @@ import React, { RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Button, Chip, Icon, Icons, Input, Scroll, Spinner, Text, config } from 'folds';
 import { SynaraButton, SynaraSegmentedControl } from '../../components/ui';
 import { InlineMessage } from '../../components/inline-message';
-import { quietInteractiveSurface } from '../../styles/Depth.css';
 import { Page, PageHeader, useHasCollapsibleRoomList } from '../../components/page';
 import { AgentApprovalCard } from '../../components/agent-approval/AgentApprovalCard';
 import { formatCoreAgentApprovalPrompt } from '../../utils/agentApprovals';
@@ -257,7 +256,6 @@ export function ApprovalsView({
                         </Text>
                       </Chip>
                       <Button
-                        className={quietInteractiveSurface}
                         size="300"
                         radii="300"
                         variant="Secondary"

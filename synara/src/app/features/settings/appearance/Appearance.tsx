@@ -696,7 +696,7 @@ function Appearance() {
       <SequenceCard className={SequenceCardStyle} variant="SurfaceVariant" direction="Column">
         <SettingTile
           title="Curated palettes"
-          description="OKLCH-calibrated Obsidian themes tuned for long reading and agent triage. Surfaces stay solid by default."
+          description="Perceptually balanced Obsidian themes tuned for long reading and agent triage. Surfaces stay solid by default."
         >
           <Box style={{ paddingTop: config.space.S200 }}>
             <div className={ThemeSpecimenGrid} role="group" aria-label="Curated themes">
@@ -755,7 +755,7 @@ function Appearance() {
       <SequenceCard className={SequenceCardStyle} variant="SurfaceVariant" direction="Column">
         <SettingTile
           title="Monochrome mode"
-          description="Render the interface in greyscale, keeping only the accent color."
+          description="Render the entire interface in greyscale."
           after={<Switch variant="Primary" value={monochromeMode} onChange={setMonochromeMode} />}
         />
       </SequenceCard>

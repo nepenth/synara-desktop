@@ -36,36 +36,40 @@ export const commonSettingsSearchIndex = <T>(
       description: `Who can join the ${noun}.`,
       synonyms: ['join rule', 'public', 'private', 'invite only', 'knock', 'restricted'],
     },
-    {
-      page: pages.general,
-      title: 'Message History Visibility',
-      description: 'Who can read past messages.',
-      synonyms: ['history', 'visibility', 'past messages', 'shared'],
-    },
-    {
-      page: pages.general,
-      title: 'Message retention',
-      description: 'How long messages are kept.',
-      synonyms: ['retention', 'expiry', 'delete', 'lifetime'],
-    },
-    {
-      page: pages.general,
-      title: 'Room Encryption',
-      description: 'End-to-end encryption for messages.',
-      synonyms: ['encryption', 'e2ee', 'encrypted'],
-    },
-    {
-      page: pages.general,
-      title: 'Encrypted state events',
-      description: 'Whether state events such as the name and topic are encrypted.',
-      synonyms: ['msc4362', 'state encryption'],
-    },
-    {
-      page: pages.general,
-      title: 'Encrypt state events',
-      description: 'Encrypt the name, topic and avatar.',
-      synonyms: ['msc4362', 'state encryption'],
-    },
+    ...(kind === 'room'
+      ? [
+          {
+            page: pages.general,
+            title: 'Message History Visibility',
+            description: 'Who can read past messages.',
+            synonyms: ['history', 'visibility', 'past messages', 'shared'],
+          },
+          {
+            page: pages.general,
+            title: 'Message retention',
+            description: 'How long messages are kept.',
+            synonyms: ['retention', 'expiry', 'delete', 'lifetime'],
+          },
+          {
+            page: pages.general,
+            title: 'Room Encryption',
+            description: 'End-to-end encryption for messages.',
+            synonyms: ['encryption', 'e2ee', 'encrypted'],
+          },
+          {
+            page: pages.general,
+            title: 'Encrypted state events',
+            description: 'Whether state events such as the name and topic are encrypted.',
+            synonyms: ['msc4362', 'state encryption'],
+          },
+          {
+            page: pages.general,
+            title: 'Encrypt state events',
+            description: 'Encrypt the name, topic and avatar.',
+            synonyms: ['msc4362', 'state encryption'],
+          },
+        ]
+      : []),
     {
       page: pages.general,
       title: 'Publish to Directory',

@@ -251,11 +251,36 @@ struct LiveVoiceBarView: View {
         await service.syncBearerToken(using: environment.matrix, boundOrigin: configuredOriginKey())
     }
 
+    private var currentRoomDisplayName: String? {
+        guard let name = environment.roomList.roomDisplayName(roomID: roomID)?
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+            name.isEmpty == false else {
+            return nil
+        }
+        return name
+    }
+
+    private var activeOtherRoomDisplayName: String? {
+        guard let otherID = service.activeRoomID,
+            let name = environment.roomList.roomDisplayName(roomID: otherID)?
+                .trimmingCharacters(in: .whitespacesAndNewlines),
+            name.isEmpty == false else {
+            return nil
+        }
+        return name
+    }
+
     @ViewBuilder
     private var activeElsewhereBanner: some View {
-        let subtitle = service.isStandaloneSession
-            ? String(localized: "Direct session active")
-            : String(localized: "Active in another room")
+        let subtitle: String = {
+            if service.isStandaloneSession {
+                return String(localized: "Direct session active")
+            }
+            if let roomName = activeOtherRoomDisplayName {
+                return String(localized: "Active in \(roomName)")
+            }
+            return String(localized: "Active in another room")
+        }()
 
         VStack(alignment: .leading, spacing: SynaraSpacing.small) {
             HStack(spacing: SynaraSpacing.small) {
@@ -693,26 +718,38 @@ struct LiveVoiceBarView: View {
         case .disconnected:
             return String(localized: "Live Voice")
         case .connecting:
-            return String(localized: "Connecting…")
+            let base = String(localized: "Connecting…")
+            if let roomName = currentRoomDisplayName {
+                return "\(base) · \(roomName)"
+            }
+            return base
         case .connected:
+            let base: String
             if service.activeMode == .qa {
-                return service.isDownlinkPlaying
+                base = service.isDownlinkPlaying
                     ? String(localized: "Reading summary")
                     : String(localized: "Summarizing…")
-            }
-            if service.isDownlinkPlaying {
-                return String(localized: "Speaking")
-            }
-            if service.isPushToTalk {
-                return service.isPushToTalkPressed
+            } else if service.isDownlinkPlaying {
+                base = String(localized: "Speaking")
+            } else if service.isPushToTalk {
+                base = service.isPushToTalkPressed
                     ? String(localized: "Listening")
                     : String(localized: "Ready")
+            } else {
+                base = service.isMuted
+                    ? String(localized: "Muted")
+                    : String(localized: "Listening")
             }
-            return service.isMuted
-                ? String(localized: "Muted")
-                : String(localized: "Listening")
+            if let roomName = currentRoomDisplayName {
+                return "\(base) · \(roomName)"
+            }
+            return base
         case .paused:
-            return String(localized: "Paused")
+            let base = String(localized: "Paused")
+            if let roomName = currentRoomDisplayName {
+                return "\(base) · \(roomName)"
+            }
+            return base
         case .error:
             return String(localized: "Live Voice error")
         }
@@ -935,12 +972,30 @@ struct GeneralLiveVoiceSheet: View {
                     }
 
                     if isConfigured == false {
-                        Text("Configure a Live Voice endpoint in Settings › Voice to start a direct conversation.")
-                            .font(SynaraTypography.supporting)
-                            .foregroundStyle(SynaraColor.secondaryText)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, SynaraSpacing.medium)
+                        VStack(spacing: SynaraSpacing.medium) {
+                            Text("Configure a Live Voice endpoint in Settings › Voice to start a direct conversation.")
+                                .font(SynaraTypography.supporting)
+                                .foregroundStyle(SynaraColor.secondaryText)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.horizontal, SynaraSpacing.medium)
+
+                            Button {
+                                SynaraHaptics.trigger(.lightImpact)
+                                dismiss()
+                                environment.router.openSettings(page: .voice)
+                            } label: {
+                                Label("Open Voice settings", systemImage: "gearshape")
+                                    .font(SynaraTypography.body.weight(.semibold))
+                                    .foregroundStyle(Color.white)
+                                    .padding(.horizontal, SynaraSpacing.large)
+                                    .frame(minHeight: SynaraHitTarget.minimum)
+                                    .background(liveVoiceAccentFill)
+                                    .clipShape(Capsule(style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("GeneralLiveVoiceOpenSettingsButton")
+                        }
                     }
                 }
                 .frame(maxWidth: SynaraMetrics.readableSettingsWidth)
@@ -1377,6 +1432,7 @@ struct GeneralLiveVoiceSheet: View {
 /// is visible so the user never sees duplicate banners or stacked End buttons.
 struct ActiveGeneralLiveVoicePill: View {
     let onOpen: () -> Void
+    @Environment(\.appEnvironment) private var environment
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ObservedObject private var service = LiveVoiceService.shared
 
@@ -1446,7 +1502,16 @@ struct ActiveGeneralLiveVoicePill: View {
 
     private var pillStatusSubtitle: String {
         let isRoom = service.isStandaloneSession == false && service.activeRoomID != nil
-        let scope = isRoom ? String(localized: "Room") : String(localized: "Direct")
+        let resolvedRoomName: String? = {
+            guard isRoom, let roomID = service.activeRoomID,
+                let name = environment.roomList.roomDisplayName(roomID: roomID)?
+                    .trimmingCharacters(in: .whitespacesAndNewlines),
+                name.isEmpty == false else {
+                return nil
+            }
+            return name
+        }()
+        let scope = isRoom ? (resolvedRoomName ?? String(localized: "Room")) : String(localized: "Direct")
         if service.state == .connecting {
             return String(localized: "Connecting · \(scope)")
         }
@@ -1457,7 +1522,7 @@ struct ActiveGeneralLiveVoicePill: View {
             return String(localized: "Muted · \(scope)")
         }
         return isRoom
-            ? String(localized: "Room · Tap to return")
+            ? String(localized: "\(scope) · Tap to return")
             : String(localized: "Direct · Tap to open")
     }
 

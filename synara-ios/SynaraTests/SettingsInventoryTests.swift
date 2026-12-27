@@ -89,8 +89,7 @@ final class SettingsInventoryTests: XCTestCase {
                 + " RecoveryKeyField, RecoverKeysButton, SetUpRecoveryButton]"
                 + " | Danger zone [ResetIdentityButton]",
             "sessions: Sessions [SettingsCurrentSessionRow, SettingsSessionRow-, VerifySessionButton-,"
-                + " SignOutSessionButton-, RefreshSessionsButton]"
-                + " | This session [AccountVerifyThisDeviceButton, AccountRetryVerificationAvailabilityButton]",
+                + " SignOutSessionButton-, RefreshSessionsButton]",
             "advanced: Calls [SettingsRtcTransportsDiagnostic, SettingsRtcTransportsRefresh]"
                 + " | Security details [SecuritySessionStorageRow, SecurityMatrixSDKRow]",
             "diagnostics: Delivery [PushRegistrationStatusRow, PushRegistrationButton]"

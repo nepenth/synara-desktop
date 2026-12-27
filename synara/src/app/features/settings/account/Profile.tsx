@@ -6,26 +6,10 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import {
-  Box,
-  Text,
-  IconButton,
-  Icon,
-  Icons,
-  Input,
-  Avatar,
-  Button,
-  Overlay,
-  OverlayBackdrop,
-  OverlayCenter,
-  config,
-  Spinner,
-} from 'folds';
-import { Modal } from '../../../components/modal-dialog';
+import { Box, Text, IconButton, Icon, Icons, Input, Avatar, Button, config, Spinner } from 'folds';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { InlineMessage } from '../../../components/inline-message';
 import { SynaraSegmentedControl } from '../../../components/ui';
-import FocusTrap from '../../../components/FocusTrap';
 import { SequenceCard } from '../../../components/sequence-card';
 import {
   SequenceCardStyle,
@@ -40,10 +24,6 @@ import { UserAvatar, avatarLadderStyle } from '../../../components/user-avatar';
 import { nameInitials } from '../../../utils/common';
 import { AsyncStatus, useAsyncCallback } from '../../../hooks/useAsyncCallback';
 import { useFilePicker } from '../../../hooks/useFilePicker';
-import { useObjectURL } from '../../../hooks/useObjectURL';
-import { stopPropagation } from '../../../utils/keyboard';
-import { ImageEditor } from '../../../components/image-editor';
-import { ModalWide } from '../../../styles/Modal.css';
 import { createUploadAtom, UploadSuccess } from '../../../state/upload';
 import { CompactUploadCardRenderer } from '../../../components/upload-card';
 import { useCapabilities } from '../../../hooks/useCapabilities';
@@ -79,7 +59,6 @@ function ProfileAvatar({ profile, userId }: ProfileProps) {
   const avatarUrl = profile.avatarUrl;
 
   const [imageFile, setImageFile] = useState<File>();
-  const imageFileURL = useObjectURL(imageFile);
   const [nativeUploading, setNativeUploading] = useState(false);
   const [nativeUploadError, setNativeUploadError] = useState<string>();
   const uploadAtom = useMemo(() => {
@@ -151,8 +130,10 @@ function ProfileAvatar({ profile, userId }: ProfileProps) {
   }, [imageFile, handleRemoveUpload]);
 
   const [removingAvatar, setRemovingAvatar] = useState(false);
+  const [removeAvatarError, setRemoveAvatarError] = useState<string>();
   const handleRemoveAvatar = async () => {
     setRemovingAvatar(true);
+    setRemoveAvatarError(undefined);
     try {
       const result = await setOwnAvatarNative('');
       if (result === 'legacy') {
@@ -162,8 +143,7 @@ function ProfileAvatar({ profile, userId }: ProfileProps) {
       setAlertRemove(false);
       setNativeUploadError(undefined);
     } catch (error) {
-      setAlertRemove(false);
-      setNativeUploadError(profileWriteErrorMessage(error));
+      setRemoveAvatarError(profileWriteErrorMessage(error));
     } finally {
       setRemovingAvatar(false);
     }
@@ -234,29 +214,6 @@ function ProfileAvatar({ profile, userId }: ProfileProps) {
 
       {nativeUploadError && <InlineMessage tone="critical">{nativeUploadError}</InlineMessage>}
 
-      {imageFileURL && (
-        <Overlay open={false} backdrop={<OverlayBackdrop />}>
-          <OverlayCenter>
-            <FocusTrap
-              focusTrapOptions={{
-                initialFocus: false,
-                onDeactivate: handleRemoveUpload,
-                clickOutsideDeactivates: true,
-                escapeDeactivates: stopPropagation,
-              }}
-            >
-              <Modal className={ModalWide} variant="Surface" size="500">
-                <ImageEditor
-                  name={imageFile?.name ?? 'Unnamed'}
-                  url={imageFileURL}
-                  requestClose={handleRemoveUpload}
-                />
-              </Modal>
-            </FocusTrap>
-          </OverlayCenter>
-        </Overlay>
-      )}
-
       {alertRemove && (
         <ConfirmDialog
           title="Remove your avatar?"
@@ -265,8 +222,12 @@ function ProfileAvatar({ profile, userId }: ProfileProps) {
           busyLabel="Removing…"
           tone="critical"
           busy={removingAvatar}
+          error={removeAvatarError}
           onConfirm={() => void handleRemoveAvatar()}
-          onCancel={() => setAlertRemove(false)}
+          onCancel={() => {
+            setAlertRemove(false);
+            setRemoveAvatarError(undefined);
+          }}
         />
       )}
     </SettingTile>
@@ -425,7 +386,9 @@ function ProfilePresence({ userId }: { userId: string }) {
         </Box>
         {failed && (
           <InlineMessage tone="critical">
-            Synara could not load your presence. Try again.
+            {changeState.status === AsyncStatus.Error
+              ? 'Synara could not update your presence. Try again.'
+              : 'Synara could not load your presence. Try again.'}
           </InlineMessage>
         )}
       </Box>

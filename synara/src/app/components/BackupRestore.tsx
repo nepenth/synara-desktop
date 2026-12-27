@@ -180,6 +180,7 @@ export function BackupRestoreTile() {
 
 function BackupRecoveryKeyBox({ recoveryKey }: { recoveryKey: string }) {
   const [copied, setCopied] = useState(false);
+  const [revealed, setRevealed] = useState(false);
 
   return (
     <Box direction="Column" gap="200">
@@ -192,11 +193,11 @@ function BackupRecoveryKeyBox({ recoveryKey }: { recoveryKey: string }) {
           borderRadius: config.radii.R300,
           backgroundColor: 'var(--synara-well-background, transparent)',
           border: '1px solid var(--synara-control-outline, currentColor)',
-          userSelect: 'all',
+          userSelect: revealed ? 'all' : 'none',
         }}
       >
         <Text size="T200" style={{ fontFamily: 'var(--font-mono)', wordBreak: 'break-all' }}>
-          {recoveryKey}
+          {revealed ? recoveryKey : '•••• •••• •••• •••• •••• •••• •••• ••••'}
         </Text>
       </Box>
       <Box gap="200" wrap="Wrap">
@@ -213,7 +214,7 @@ function BackupRecoveryKeyBox({ recoveryKey }: { recoveryKey: string }) {
                 setCopied(true);
                 showToast('Recovery key copied.', { tone: 'success' });
               } else {
-                showToast('Could not copy recovery key. Select it above and copy manually.', {
+                showToast('Could not copy recovery key. Reveal and copy it manually.', {
                   tone: 'critical',
                 });
               }
@@ -221,6 +222,18 @@ function BackupRecoveryKeyBox({ recoveryKey }: { recoveryKey: string }) {
           }}
         >
           <Text size="B300">{copied ? 'Copied' : 'Copy recovery key'}</Text>
+        </Button>
+        <Button
+          type="button"
+          size="300"
+          radii="300"
+          variant="Secondary"
+          fill="Soft"
+          outlined
+          aria-pressed={revealed}
+          onClick={() => setRevealed((prev) => !prev)}
+        >
+          <Text size="B300">{revealed ? 'Hide key' : 'Reveal key'}</Text>
         </Button>
       </Box>
     </Box>

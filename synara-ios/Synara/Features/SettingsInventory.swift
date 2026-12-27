@@ -442,12 +442,6 @@ enum SettingsInventory {
                 Row(title: "Refresh sessions", identifier: "RefreshSessionsButton", stores: "reads the device list",
                     was: "Account (toolbar)"),
             ]),
-            Section(title: "This session", rows: [
-                Row(title: "Verify this device", identifier: "AccountVerifyThisDeviceButton",
-                    stores: "device verification request", was: "Account"),
-                Row(title: "Retry availability check", identifier: "AccountRetryVerificationAvailabilityButton",
-                    stores: "reads the device list", was: "Account"),
-            ]),
         ]),
         SettingsInventoryPage(page: .advanced, placement: .group(.advanced), sections: [
             Section(title: "Calls", rows: [

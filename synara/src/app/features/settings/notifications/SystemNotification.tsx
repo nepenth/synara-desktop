@@ -3,6 +3,7 @@ import { Text, Switch, Button } from 'folds';
 import { InlineMessage } from '../../../components/inline-message';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle, SettingsTonalButton } from '../styles.css';
+import { isMacOS } from '../../../utils/user-agent';
 import { SettingTile } from '../../../components/setting-tile';
 import { useSetting } from '../../../state/hooks/settings';
 import { settingsAtom } from '../../../state/settings';
@@ -56,7 +57,9 @@ export function SystemNotification() {
         setPlatformNotifPermission(permission);
         if (permission === 'granted' && notifPermission !== 'granted') setShowNotifications(true);
         setPermissionMessage(
-          'Notification permission checked. Critical Alerts depend on macOS permission and support in this build.'
+          isMacOS()
+            ? 'Notification permission checked. Critical Alerts depend on macOS permission and support in this build.'
+            : 'Notification permission checked. Delivery depends on your system notification settings.'
         );
       } else if ('Notification' in window) {
         const permission = await window.Notification.requestPermission();
@@ -123,7 +126,11 @@ export function SystemNotification() {
         {platformNotifications && notifPermission !== 'prompt' && (
           <SettingTile
             title="Notification permission"
-            description="On supported macOS builds, requesting permission also lets you opt into Critical Alerts for verified agent approvals. Your macOS notification settings control which alerts can be delivered."
+            description={
+              isMacOS()
+                ? 'On supported macOS builds, requesting permission also lets you opt into Critical Alerts for verified agent approvals. Your macOS notification settings control which alerts can be delivered.'
+                : 'Request system notification permission again if alerts are not arriving. Your system notification settings control which alerts can be delivered.'
+            }
             after={
               <Button
                 className={SettingsTonalButton}

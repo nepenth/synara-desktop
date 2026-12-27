@@ -298,13 +298,20 @@ struct RoomListView: View {
         }
         .safeAreaInset(edge: .bottom) {
             if let membershipError {
-                Text(membershipError)
-                    .font(SynaraTypography.supporting)
-                    .foregroundStyle(SynaraColor.criticalText)
-                    .padding(SynaraSpacing.medium)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(SynaraColor.secondarySurface)
-                    .accessibilityIdentifier("RoomMembershipErrorText")
+                HStack(alignment: .center, spacing: SynaraSpacing.small) {
+                    SynaraInlineMessage(tone: .critical, message: membershipError)
+                        .accessibilityIdentifier("RoomMembershipErrorText")
+                    Button("Dismiss") {
+                        self.membershipError = nil
+                    }
+                    .font(SynaraTypography.chipLabel)
+                    .foregroundStyle(SynaraColor.primaryText)
+                    .frame(minHeight: SynaraHitTarget.minimum)
+                    .accessibilityIdentifier("RoomMembershipErrorDismissButton")
+                }
+                .padding(.horizontal, SynaraSpacing.medium)
+                .padding(.vertical, SynaraSpacing.small)
+                .background(SynaraColor.secondarySurface)
             }
         }
         .background {

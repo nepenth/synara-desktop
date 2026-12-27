@@ -118,7 +118,6 @@ function OrderButton({ order, onChange, recentOnly }: OrderButtonProps) {
       }
     >
       <Button
-        className={depthCss.quietInteractiveSurface}
         variant="Secondary"
         fill="Soft"
         outlined
@@ -472,6 +471,22 @@ export function SearchFilters({
     setToText('');
     onDateRangeChange();
   };
+  const hasActiveFilters = Boolean(
+    (selectedRooms && selectedRooms.length > 0) ||
+    (type && type !== MessageSearchTypeFilter.All) ||
+    (senders && senders.length > 0) ||
+    fromDate ||
+    toDate
+  );
+  const handleClearAllFilters = () => {
+    onSelectedRoomsChange(undefined);
+    onTypeChange(MessageSearchTypeFilter.All);
+    setSenderText('');
+    onSendersChange(undefined);
+    setFromText('');
+    setToText('');
+    onDateRangeChange(undefined, undefined);
+  };
 
   return (
     <Box direction="Column" gap="100">
@@ -557,6 +572,19 @@ export function SearchFilters({
           );
         })}
         <OrderButton order={order} onChange={onOrderChange} recentOnly={recentOnly} />
+        {hasActiveFilters && (
+          <Button
+            type="button"
+            size="300"
+            radii="300"
+            variant="Secondary"
+            fill="Soft"
+            outlined
+            onClick={handleClearAllFilters}
+          >
+            <Text size="B300">{t('modernization.search.clear_filters', 'Clear filters')}</Text>
+          </Button>
+        )}
       </Box>
       <Box gap="200" wrap="Wrap" alignItems="End">
         <Box as="form" onSubmit={handleSenderSubmit} gap="100" alignItems="End">
@@ -588,7 +616,6 @@ export function SearchFilters({
             </datalist>
           </Box>
           <Button
-            className={depthCss.quietInteractiveSurface}
             size="300"
             radii="300"
             variant="Secondary"
@@ -600,7 +627,6 @@ export function SearchFilters({
             <Text size="B300">{t('modernization.search.apply', 'Apply')}</Text>
           </Button>
           <Button
-            className={depthCss.quietInteractiveSurface}
             size="300"
             radii="300"
             variant="Secondary"
@@ -647,7 +673,6 @@ export function SearchFilters({
             />
           </Box>
           <Button
-            className={depthCss.quietInteractiveSurface}
             size="300"
             radii="300"
             variant="Secondary"
@@ -659,7 +684,6 @@ export function SearchFilters({
             <Text size="B300">{t('modernization.search.apply_dates', 'Apply dates')}</Text>
           </Button>
           <Button
-            className={depthCss.quietInteractiveSurface}
             size="300"
             radii="300"
             variant={isLastNDaysDateRange(fromDate, toDate, 7) ? 'Success' : 'Secondary'}
@@ -677,7 +701,6 @@ export function SearchFilters({
             <Text size="B300">{t('modernization.search.last_seven_days', 'Last 7 days')}</Text>
           </Button>
           <Button
-            className={depthCss.quietInteractiveSurface}
             size="300"
             radii="300"
             variant="Secondary"

@@ -737,7 +737,7 @@ function LiveVoiceConnectionSection({ requestClose }: { requestClose: () => void
           }
         />
 
-        <Box direction="Column" gap="100">
+        <Box direction="Column" gap="100" data-setting-title="Room instructions">
           <Box justifyContent="SpaceBetween" alignItems="Center" gap="200">
             <Text as="label" size="L400" priority="300" htmlFor={roomInstructionsId}>
               Room instructions (optional)

@@ -149,7 +149,7 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
     section: 'Theme',
     title: 'Curated palettes',
     description:
-      'OKLCH-calibrated Obsidian themes tuned for long reading and agent triage. Surfaces stay solid by default.',
+      'Perceptually balanced Obsidian themes tuned for long reading and agent triage. Surfaces stay solid by default.',
     synonyms: [
       'moon haze',
       'kyoto dusk',
@@ -174,7 +174,7 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
     page: P.AppearancePage,
     section: 'Theme',
     title: 'Monochrome mode',
-    description: 'Render the interface in greyscale, keeping only the accent color.',
+    description: 'Render the entire interface in greyscale.',
     synonyms: ['greyscale', 'grayscale', 'black and white'],
   },
   {

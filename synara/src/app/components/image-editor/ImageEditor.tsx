@@ -1,6 +1,6 @@
 import React from 'react';
 import classNames from 'classnames';
-import { Box, Button, Header, Icon, IconButton, Icons, Text, as } from 'folds';
+import { Box, Header, Icon, IconButton, Icons, Text, as } from 'folds';
 import * as css from './ImageEditor.css';
 
 export type ImageEditorProps = {
@@ -10,42 +10,26 @@ export type ImageEditorProps = {
 };
 
 export const ImageEditor = as<'div', ImageEditorProps>(
-  ({ className, name, url, requestClose, ...props }, ref) => {
-    const handleApply = () => {
-      //
-    };
-
-    return (
-      <Box
-        className={classNames(css.ImageEditor, className)}
-        direction="Column"
-        {...props}
-        ref={ref}
-      >
-        <Header className={css.ImageEditorHeader} size="400">
-          <Box grow="Yes" alignItems="Center" gap="200">
-            <IconButton size="300" radii="300" onClick={requestClose} aria-label="Back">
-              <Icon size="50" src={Icons.ArrowLeft} />
-            </IconButton>
-            <Text size="T300" truncate>
-              Image Editor
-            </Text>
-          </Box>
-          <Box shrink="No" alignItems="Center" gap="200">
-            <Button size="300" variant="Primary" fill="Solid" radii="300" onClick={handleApply}>
-              <Text size="B300">Save</Text>
-            </Button>
-          </Box>
-        </Header>
-        <Box
-          grow="Yes"
-          className={css.ImageEditorContent}
-          justifyContent="Center"
-          alignItems="Center"
-        >
-          <img className={css.Image} src={url} alt={name} />
+  ({ className, name, url, requestClose, ...props }, ref) => (
+    <Box className={classNames(css.ImageEditor, className)} direction="Column" {...props} ref={ref}>
+      <Header className={css.ImageEditorHeader} size="400">
+        <Box grow="Yes" alignItems="Center" gap="200">
+          <IconButton size="300" radii="300" onClick={requestClose} aria-label="Back">
+            <Icon size="50" src={Icons.ArrowLeft} />
+          </IconButton>
+          <Text size="T300" truncate>
+            Image preview
+          </Text>
         </Box>
+      </Header>
+      <Box
+        grow="Yes"
+        className={css.ImageEditorContent}
+        justifyContent="Center"
+        alignItems="Center"
+      >
+        <img className={css.Image} src={url} alt={name} />
       </Box>
-    );
-  }
+    </Box>
+  )
 );

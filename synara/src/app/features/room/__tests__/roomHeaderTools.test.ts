@@ -12,10 +12,9 @@ import {
 
 const ALL: RoomHeaderToolId[] = [...ROOM_HEADER_TOOL_IDS];
 
-test('the default header keeps Call, Search, Threads and Members', () => {
-  assert.deepEqual(DEFAULT_PINNED_ROOM_HEADER_TOOLS, ['call', 'search', 'threads', 'members']);
+test('the default header keeps Search, Threads and Members (Call stays unpinned until active)', () => {
+  assert.deepEqual(DEFAULT_PINNED_ROOM_HEADER_TOOLS, ['search', 'threads', 'members']);
   assert.deepEqual(visibleRoomHeaderTools(DEFAULT_PINNED_ROOM_HEADER_TOOLS, ALL, 900), [
-    'call',
     'search',
     'threads',
     'members',

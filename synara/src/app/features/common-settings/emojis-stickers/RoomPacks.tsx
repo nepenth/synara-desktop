@@ -49,6 +49,7 @@ type CreatePackTileProps = {
   roomId: string;
 };
 function CreatePackTile({ packs, roomId }: CreatePackTileProps) {
+  const room = useRoom();
   const alive = useAlive();
 
   const [addState, addPack] = useAsyncCallback<void, MatrixError, [string, string]>(
@@ -105,7 +106,14 @@ function CreatePackTile({ packs, roomId }: CreatePackTileProps) {
       direction="Column"
       gap="400"
     >
-      <SettingTile title="New Pack" description="Add a custom emoji pack to use in this room.">
+      <SettingTile
+        title="New Pack"
+        description={
+          room.isSpaceRoom()
+            ? 'Add a custom emoji pack to use in this space.'
+            : 'Add a custom emoji pack to use in this room.'
+        }
+      >
         <Box
           style={{ marginTop: config.space.S200 }}
           as="form"
@@ -377,7 +385,11 @@ export function RoomPacks({ onViewPack }: RoomPacksProps) {
       {confirmDeleteOpen && (
         <ConfirmDialog
           title={`Delete ${removedPacks.length} selected ${removedPacks.length === 1 ? 'pack' : 'packs'}?`}
-          description="Removed emoji packs will no longer be available in this room."
+          description={
+            room.isSpaceRoom()
+              ? 'Removed emoji packs will no longer be available in this space.'
+              : 'Removed emoji packs will no longer be available in this room.'
+          }
           confirmLabel="Delete"
           busyLabel="Deleting…"
           tone="critical"

@@ -294,12 +294,25 @@ test('every App Settings page file is listed as a page source', () => {
   });
 });
 
-const assertIndexed = <T>(dir: string, page: T | T[], index: SettingsSearchEntry<T>[]) => {
+const ROOM_ONLY_COMMON_GENERAL_FILES = new Set([
+  'RoomEncryption.tsx',
+  'RoomHistoryVisibility.tsx',
+  'RoomRetention.tsx',
+]);
+
+const assertIndexed = <T>(
+  dir: string,
+  page: T | T[],
+  index: SettingsSearchEntry<T>[],
+  skipBasenames?: Set<string>
+) => {
   const pages = Array.isArray(page) ? page : [page];
   const indexed = new Set(
     index.filter((entry) => pages.includes(entry.page)).map((entry) => entry.title)
   );
   walk(dir).forEach((file) => {
+    const base = file.split('/').pop() ?? file;
+    if (skipBasenames?.has(base)) return;
     scanSettingTitles(readFileSync(file, 'utf8')).forEach(({ candidates }) => {
       assert.ok(
         candidates.some((candidate) => indexed.has(candidate)),
@@ -314,7 +327,12 @@ test('the Room and Space settings indexes list every title their pages render', 
   (['room', 'space'] as const).forEach((kind) => {
     const index = commonSettingsSearchIndex(kind, pages);
     assertIndexed(`src/app/features/${kind}-settings/general`, pages.general, index);
-    assertIndexed('src/app/features/common-settings/general', pages.general, index);
+    assertIndexed(
+      'src/app/features/common-settings/general',
+      pages.general,
+      index,
+      kind === 'space' ? ROOM_ONLY_COMMON_GENERAL_FILES : undefined
+    );
     assertIndexed('src/app/features/common-settings/permissions', pages.permissions, index);
     assertIndexed('src/app/features/common-settings/emojis-stickers', pages.emojis, index);
     assertIndexed('src/app/features/common-settings/developer-tools', pages.developer, index);
@@ -327,4 +345,6 @@ test('Room and Space indexes name their own access and upgrade rows', () => {
   const space = commonSettingsSearchIndex('space', pages).map((entry) => entry.title);
   assert.ok(room.includes('Room Access') && room.includes('Upgrade Room'));
   assert.ok(space.includes('Space Access') && space.includes('Upgrade Space'));
+  assert.ok(room.includes('Room Encryption') && room.includes('Message History Visibility'));
+  assert.ok(!space.includes('Room Encryption') && !space.includes('Message History Visibility'));
 });

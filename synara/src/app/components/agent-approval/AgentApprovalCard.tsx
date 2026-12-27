@@ -328,6 +328,11 @@ export function AgentApprovalCard({
             Open the room message to approve by reaction.
           </Text>
         )}
+        {target && !target.coreEligible && !isResolved && !isExpired && (
+          <InlineMessage tone="info" role="status">
+            Open this room in the Synara desktop app to approve this request.
+          </InlineMessage>
+        )}
         {target?.canSendReaction === false && (
           <InlineMessage tone="critical" role="status">
             You do not have permission to react in this room.

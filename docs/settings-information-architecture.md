@@ -28,7 +28,7 @@ Room and space settings (`features/common-settings`, `room-settings`,
 
 | Group    | Page                      | Sections                                                                     |
 | -------- | ------------------------- | ---------------------------------------------------------------------------- |
-| App      | General                   | Updates (desktop app) · Date & time · Keyboard shortcuts                     |
+| App      | General                   | Updates (desktop app) · Date & time · Room list · Keyboard shortcuts         |
 | App      | Appearance                | Theme · Text · Message display · Window (Linux shell)                        |
 | App      | Notifications             | System · Agent notifications · Direct messages · Rooms · Mentions · Keywords |
 | Chat     | Messages                  | Composer · Timeline · Drafts                                                 |
@@ -136,7 +136,7 @@ Account; Log out is the last row.
 | Chat     | Voice               | Direct Live Voice · Live Voice · Voice & microphone · Room replies & instructions          |
 | Chat     | Privacy             | Activity · Blocked users                                                                   |
 | Account  | Security & recovery | Verification · Recovery · Danger zone                                                      |
-| Account  | Sessions            | Sessions · This session                                                                    |
+| Account  | Sessions            | Sessions                                                                                   |
 | Advanced | Advanced            | Calls · Security details                                                                   |
 | Advanced | Diagnostics         | Delivery · Local delivery diagnostics                                                      |
 | Advanced | About               | Build · Links (What's new, Licenses, Privacy policy, Support)                              |

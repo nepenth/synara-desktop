@@ -325,9 +325,14 @@ export function PasswordLoginForm({ defaultUsername, defaultEmail }: PasswordLog
           outlined
           required
         />
-        <Box alignItems="Start" justifyContent="SpaceBetween" gap="200">
+        <Box direction="Column" gap="200">
+          <Box justifyContent="End">
+            <Text as="span" size="T200" priority="400" align="Right">
+              <Link to={getResetPasswordPath(server)}>Forgot Password?</Link>
+            </Text>
+          </Box>
           {loginState.status === AsyncStatus.Error && (
-            <>
+            <Box direction="Column" gap="200">
               {loginState.error.errcode === LoginError.Forbidden && (
                 <FieldError message="Invalid Username or Password." />
               )}
@@ -372,13 +377,8 @@ export function PasswordLoginForm({ defaultUsername, defaultEmail }: PasswordLog
                   rebuilt. Sign in again to try the normal native login path.
                 </Text>
               )}
-            </>
+            </Box>
           )}
-          <Box grow="Yes" shrink="No" justifyContent="End">
-            <Text as="span" size="T200" priority="400" align="Right">
-              <Link to={getResetPasswordPath(server)}>Forgot Password?</Link>
-            </Text>
-          </Box>
         </Box>
       </Box>
       {loginState.status === AsyncStatus.Success && handoffFailed && (

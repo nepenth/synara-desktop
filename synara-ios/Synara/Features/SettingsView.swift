@@ -199,7 +199,8 @@ struct SettingsView: View {
     /// Split-canvas selection (iPad). Nil on iPhone, where rows push.
     var selection: Binding<SettingsPage?>? = nil
     @Environment(\.appEnvironment) private var environment
-    @State private var state: SettingsState = .idle
+  @State private var state: SettingsState = .idle
+    @State private var searchQuery = ""
     @State private var logoutAttempt = 0
     @State private var inFlightLogout: Task<Void, Error>?
     @StateObject private var logoutConfirmation = SignOutConfirmationModel()
@@ -228,35 +229,81 @@ struct SettingsView: View {
                 .ignoresSafeArea()
         }
         .navigationTitle("Settings")
+        .searchable(text: $searchQuery, prompt: "Search settings")
         .accessibilityIdentifier("SettingsScreen")
+    }
+
+    private var trimmedSearchQuery: String {
+        searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func matchingPages(in pages: [SettingsPage]) -> [SettingsPage] {
+        guard trimmedSearchQuery.isEmpty == false else { return pages }
+        return pages.filter { page in
+            if page.title.localizedCaseInsensitiveContains(trimmedSearchQuery) {
+                return true
+            }
+            guard let inventoryPage = SettingsInventory.pages.first(where: { $0.page == page }) else {
+                return false
+            }
+            return inventoryPage.sections.contains { section in
+                section.title.localizedCaseInsensitiveContains(trimmedSearchQuery)
+                    || section.rows.contains { $0.title.localizedCaseInsensitiveContains(trimmedSearchQuery) }
+            }
+        }
     }
 
     @ViewBuilder
     private var rows: some View {
-            Section {
-                switch environment.session.currentState {
-                case .signedIn(let session):
-                    NavigationLink(value: SettingsPage.account) {
-                        SettingsSummaryRow(
-                            title: session.userID,
-                            subtitle: session.homeserverURL.host ?? session.homeserverURL.absoluteString,
-                            systemImage: SettingsPage.account.systemImage
-                        )
+            if trimmedSearchQuery.isEmpty {
+                Section {
+                    switch environment.session.currentState {
+                    case .signedIn(let session):
+                        NavigationLink(value: SettingsPage.account) {
+                            SettingsSummaryRow(
+                                title: session.userID,
+                                subtitle: session.homeserverURL.host ?? session.homeserverURL.absoluteString,
+                                systemImage: SettingsPage.account.systemImage
+                            )
+                        }
+                        .accessibilityIdentifier(SettingsPage.account.linkIdentifier)
+                    case .signedOut:
+                        Text("Not signed in")
+                            .foregroundStyle(SynaraColor.secondaryText)
+                            .accessibilityIdentifier("SettingsAccountSignedOut")
                     }
-                    .accessibilityIdentifier(SettingsPage.account.linkIdentifier)
-                case .signedOut:
-                    Text("Not signed in")
-                        .foregroundStyle(SynaraColor.secondaryText)
-                        .accessibilityIdentifier("SettingsAccountSignedOut")
                 }
             }
 
             // App, Chat, Account, Advanced: built from the inventory, so the
             // list and `SettingsInventoryTests` cannot drift apart.
-            ForEach(SettingsInventory.rootGroups) { entry in
-                Section(entry.group.title) {
-                    ForEach(entry.pages) { page in
-                        SettingsPageLink(page: page)
+            let filteredGroups = SettingsInventory.rootGroups.compactMap { entry -> (group: SettingsGroup, pages: [SettingsPage])? in
+                let matched = matchingPages(in: entry.pages)
+                return matched.isEmpty ? nil : (entry.group, matched)
+            }
+            if filteredGroups.isEmpty && trimmedSearchQuery.isEmpty == false {
+                Section {
+                    VStack(alignment: .leading, spacing: SynaraSpacing.small) {
+                        Text("No matching settings")
+                            .font(SynaraTypography.emphasis)
+                            .foregroundStyle(SynaraColor.primaryText)
+                        Text("Try a different term or clear your search.")
+                            .font(SynaraTypography.supporting)
+                            .foregroundStyle(SynaraColor.secondaryText)
+                        Button("Clear search") {
+                            searchQuery = ""
+                        }
+                        .buttonStyle(.bordered)
+                        .frame(minHeight: SynaraHitTarget.minimum)
+                    }
+                    .padding(.vertical, SynaraSpacing.xSmall)
+                }
+            } else {
+                ForEach(filteredGroups, id: \.group) { entry in
+                    Section(entry.group.title) {
+                        ForEach(entry.pages) { page in
+                            SettingsPageLink(page: page)
+                        }
                     }
                 }
             }
@@ -562,8 +609,16 @@ private struct AccountSettingsView: View {
                 Button("Remove email", role: .destructive) {
                     pendingEmailRemoval = nil
                     Task {
-                        _ = await environment.matrix.deleteThreepidEmail(address)
+                        let removed = await environment.matrix.deleteThreepidEmail(address)
                         emails = await environment.matrix.threepidEmails()
+                        await MainActor.run {
+                            if removed {
+                                emailMessage = String(localized: "Email removed.")
+                            } else {
+                                SynaraHaptics.trigger(.error)
+                                emailMessage = String(localized: "Could not remove email address. Try again.")
+                            }
+                        }
                     }
                 }
             }
@@ -818,44 +873,6 @@ private struct SessionsSettingsView: View {
                 Text("Sessions")
             } footer: {
                 Text("Log out a session to revoke it on the homeserver. This device uses Log out instead.")
-            }
-
-            if sessionCrypto.showsVerifyThisDevice {
-                Section {
-                    Button {
-                        isRequestingVerification = true
-                        verificationMessage = nil
-                        Task {
-                            let result = await environment.crypto.requestDeviceVerification()
-                            await MainActor.run {
-                                verificationMessage = result.message
-                                isRequestingVerification = false
-                            }
-                        }
-                    } label: {
-                        if isRequestingVerification {
-                            ProgressView()
-                        } else {
-                            Text("Verify this device")
-                        }
-                    }
-                    .disabled(isRequestingVerification || sessionCrypto.enablesVerifyThisDevice == false)
-                    .accessibilityIdentifier("AccountVerifyThisDeviceButton")
-
-                    if sessionCrypto.status.hasDevicesToVerifyAgainst == nil {
-                        Button("Retry availability check") {
-                            Task {
-                                await sessionCrypto.refresh(store: environment.sessionCrypto)
-                            }
-                        }
-                        .disabled(isRequestingVerification)
-                        .accessibilityIdentifier("AccountRetryVerificationAvailabilityButton")
-                    }
-                } header: {
-                    Text("This session")
-                } footer: {
-                    Text(sessionCrypto.verificationAvailabilityMessage)
-                }
             }
 
             if let signOutMessage {
@@ -3985,7 +4002,7 @@ private struct AboutSettingsView: View {
             Section {
                 SynaraProductHeader(
                     title: "Synara",
-                    subtitle: String(localized: "A Matrix client for iOS, macOS, and Linux."),
+                    subtitle: String(localized: "A Matrix client for iOS, macOS, Windows, and Linux."),
                     markSize: SynaraBrandMark.secondaryHeroSize
                 )
                 .accessibilityIdentifier("AboutSummary")

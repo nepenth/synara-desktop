@@ -271,7 +271,7 @@ export function LiveVoiceController() {
                 : 'Delegated voice request to room'
             );
           } catch {
-            showToast('Failed to send delegated voice request');
+            showToast('Failed to send delegated voice request', { tone: 'critical' });
           }
         })();
       }),

@@ -1829,39 +1829,63 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
         )}
         {syncedDraft.prompt && (
           <Box
-            gap="200"
-            alignItems="Center"
+            direction="Column"
+            gap="100"
             role="status"
             style={{ padding: `0 ${config.space.S300} ${config.space.S200}` }}
           >
-            <Box grow="Yes">
-              <Text size="T200" priority="300">
-                {syncedDraft.prompt.truncated
-                  ? t(
-                      'composer.synced_draft.prompt_truncated',
-                      'Draft updated on another device (too long to sync in full).'
-                    )
-                  : t('composer.synced_draft.prompt', 'Draft updated on another device.')}
-              </Text>
+            <Box gap="200" alignItems="Center" wrap="Wrap">
+              <Box grow="Yes" direction="Column" gap="100">
+                <Text size="T200" priority="300">
+                  {syncedDraft.prompt.truncated
+                    ? t(
+                        'composer.synced_draft.prompt_truncated',
+                        'Draft updated on another device (too long to sync in full).'
+                      )
+                    : t('composer.synced_draft.prompt', 'Draft updated on another device.')}
+                </Text>
+                {syncedDraft.prompt.markdown && syncedDraft.prompt.markdown.trim().length > 0 && (
+                  <Text size="T200" priority="400" truncate>
+                    “{syncedDraft.prompt.markdown.trim().slice(0, 140)}”
+                  </Text>
+                )}
+              </Box>
+              <Box gap="100" alignItems="Center">
+                <Button
+                  type="button"
+                  size="300"
+                  radii="300"
+                  variant="Primary"
+                  fill="Soft"
+                  outlined
+                  onClick={syncedDraft.takeRemote}
+                >
+                  <Text size="B300">{t('composer.synced_draft.use', 'Use it')}</Text>
+                </Button>
+                <Button
+                  type="button"
+                  size="300"
+                  radii="300"
+                  variant="Secondary"
+                  fill="Soft"
+                  outlined
+                  onClick={syncedDraft.keepLocal}
+                >
+                  <Text size="B300">{t('composer.synced_draft.keep', 'Keep mine')}</Text>
+                </Button>
+                <Button
+                  type="button"
+                  size="300"
+                  radii="300"
+                  variant="Critical"
+                  fill="Soft"
+                  outlined
+                  onClick={syncedDraft.discardLocal}
+                >
+                  <Text size="B300">{t('composer.synced_draft.discard', 'Discard draft')}</Text>
+                </Button>
+              </Box>
             </Box>
-            <Button
-              size="300"
-              radii="300"
-              variant="Primary"
-              fill="Soft"
-              onClick={syncedDraft.takeRemote}
-            >
-              <Text size="B300">{t('composer.synced_draft.use', 'Use it')}</Text>
-            </Button>
-            <Button
-              size="300"
-              radii="300"
-              variant="Secondary"
-              fill="Soft"
-              onClick={syncedDraft.keepLocal}
-            >
-              <Text size="B300">{t('composer.synced_draft.keep', 'Keep mine')}</Text>
-            </Button>
           </Box>
         )}
         {waitingSends > 0 && (

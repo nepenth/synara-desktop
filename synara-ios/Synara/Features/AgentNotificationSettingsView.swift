@@ -55,7 +55,7 @@ final class AgentNotificationPreferencesEditor: ObservableObject {
         guard next != preferences else { return true }
         preferences = next
         message = nil
-        guard isSaving == false else { return true }
+        guard isSaving == false else { return false }
         isSaving = true
         defer { isSaving = false }
         while let target = preferences, target != saved {
@@ -109,7 +109,10 @@ struct AgentNotificationSettingsView: View {
                         .accessibilityLabel("Agent Matrix user ID")
                         .accessibilityIdentifier("AgentNotificationUserIDField")
                     Button("Add agent", action: addAgent)
-                        .disabled(agentID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(
+                            editor.isSaving
+                                || agentID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        )
                         .accessibilityIdentifier("AgentNotificationAddButton")
                 }
             } header: {
@@ -195,6 +198,7 @@ struct AgentNotificationSettingsView: View {
     }
 
     private func addAgent() {
+        guard editor.isSaving == false else { return }
         let id = agentID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard id.isEmpty == false else { return }
         guard id.hasPrefix("@"), id.contains(":"), id.count >= 4 else {

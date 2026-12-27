@@ -368,7 +368,12 @@ function PresetDateFormat({ value, onChange }: PresetDateFormatProps) {
 
 function SelectDateFormat() {
   const [dateFormatString, setDateFormatString] = useSetting(settingsAtom, 'dateFormatString');
-  const [selectedDateFormat, setSelectedDateFormat] = useState(dateFormatString);
+  const dateFormatItems = useDateFormatItems();
+  const [selectedDateFormat, setSelectedDateFormat] = useState(() =>
+    dateFormatItems.some((item) => item.format === dateFormatString && item.format !== '')
+      ? dateFormatString
+      : ''
+  );
   const customDateFormat = selectedDateFormat === '';
 
   const handlePresetChange = (format: string) => {

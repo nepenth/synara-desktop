@@ -75,6 +75,8 @@ export type SyncedRoomDraft = {
   prompt?: RemoteDraft;
   takeRemote: () => void;
   keepLocal: () => void;
+  /** Dismiss the prompt and discard the local draft. */
+  discardLocal: () => void;
 };
 
 /**
@@ -262,7 +264,14 @@ export function useSyncedRoomDraft({
               flush,
             })
           : await clearSyncedDraft(target.roomId, target.slot);
-        if (updatedAt !== undefined && targetKeyRef.current === key) stampRef.current = updatedAt;
+        if (updatedAt !== undefined && targetKeyRef.current === key) {
+          stampRef.current = updatedAt;
+          // Once Core confirms the write and no newer local edits occurred,
+          // mark the composer clean so later remote edits can apply while idle.
+          if (!editedRef.current && !uncheckedRef.current) {
+            dirtyRef.current = false;
+          }
+        }
       });
     },
     [enqueueWrite]
@@ -346,8 +355,20 @@ export function useSyncedRoomDraft({
     write({ roomId, slot }, value, currentMarkdown(), true);
   }, [currentMarkdown, editor, roomId, slot, write]);
 
+  const discardLocal = useCallback(() => {
+    setPrompt(undefined);
+    resetEditor(editor);
+    resetEditorHistory(editor);
+    appliedRef.current = '';
+    baselineRef.current = undefined;
+    dirtyRef.current = false;
+    unsyncedRef.current = false;
+    editedRef.current = false;
+    write({ roomId, slot }, undefined, '', true);
+  }, [editor, roomId, slot, write]);
+
   return useMemo(
-    () => ({ noteChange, persist, prompt, takeRemote, keepLocal }),
-    [keepLocal, noteChange, persist, prompt, takeRemote]
+    () => ({ noteChange, persist, prompt, takeRemote, keepLocal, discardLocal }),
+    [discardLocal, keepLocal, noteChange, persist, prompt, takeRemote]
   );
 }
