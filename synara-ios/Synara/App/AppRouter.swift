@@ -67,6 +67,15 @@ final class AppRouter: ObservableObject {
         }
     }
 
+    func openSettings(page: SettingsPage, sessionIsSignedIn: Bool = true) {
+        guard sessionIsSignedIn else {
+            pendingDeepLink = .settings
+            return
+        }
+        selectedTab = .settings
+        settingsPath = [page]
+    }
+
     func routeToNotificationFallback() {
         selectedTab = .activity
     }

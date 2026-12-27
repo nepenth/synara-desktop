@@ -8,6 +8,7 @@ import { copyToClipboard } from '../utils/dom';
 import { AsyncStatus, useAsyncCallback } from '../hooks/useAsyncCallback';
 import { useNativeSecretStorage } from '../hooks/useNativeSecretStorage';
 import {
+  announceNativeSecretStorageChanged,
   bootstrapNativeSecretStorage,
   NativeSecretStorageSetup,
   NativeSecretStorageStatus,
@@ -21,9 +22,16 @@ function RecoveryKeyReveal({ recoveryKey, onDone }: { recoveryKey: string; onDon
   const [copied, setCopied] = useState(false);
 
   const handleCopy = () => {
-    copyToClipboard(recoveryKey);
-    setCopied(true);
-    showToast('Recovery key copied.', { tone: 'success' });
+    void copyToClipboard(recoveryKey).then((ok) => {
+      if (ok) {
+        setCopied(true);
+        showToast('Recovery key copied.', { tone: 'success' });
+      } else {
+        showToast('Could not copy recovery key. Select it above and copy manually.', {
+          tone: 'critical',
+        });
+      }
+    });
   };
 
   const handleDownload = () => {
@@ -32,9 +40,12 @@ function RecoveryKeyReveal({ recoveryKey, onDone }: { recoveryKey: string; onDon
     const link = document.createElement('a');
     link.href = url;
     link.download = 'synara-recovery-key.txt';
+    link.style.display = 'none';
+    document.body.append(link);
     link.click();
-    URL.revokeObjectURL(url);
-    showToast('Recovery key saved.', { tone: 'success' });
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    showToast('Recovery key download started.', { tone: 'success' });
   };
 
   return (
@@ -97,7 +108,7 @@ function RecoveryKeyReveal({ recoveryKey, onDone }: { recoveryKey: string; onDon
 }
 
 type NativeSecretStorageActionProps = {
-  status: NativeSecretStorageStatus;
+  status?: NativeSecretStorageStatus;
   onComplete?: (result: NativeSecretStorageSetup) => void;
   onPendingKeyChange?: (pending: boolean) => void;
   allowReset?: boolean;
@@ -112,7 +123,7 @@ export function NativeSecretStorageAction({
   const [resetting, setResetting] = useState(false);
   const [confirmReplace, setConfirmReplace] = useState(false);
   const [pendingKeyResult, setPendingKeyResult] = useState<NativeSecretStorageSetup | null>(null);
-  const action = resetting ? 'reset' : status.action;
+  const action = resetting ? 'reset' : (status?.action ?? 'none');
   const [operationState, runOperation] = useAsyncCallback<
     NativeSecretStorageSetup,
     Error,
@@ -120,9 +131,11 @@ export function NativeSecretStorageAction({
   >(
     useCallback(
       async (value) => {
-        if (action === 'bootstrap_required') return bootstrapNativeSecretStorage(value);
+        if (action === 'bootstrap_required') {
+          return bootstrapNativeSecretStorage(value, { deferAnnounce: true });
+        }
         if (action === 'unlock_required') return unlockNativeSecretStorage(value);
-        return resetNativeSecretStorage(value);
+        return resetNativeSecretStorage(value, { deferAnnounce: true });
       },
       [action]
     )
@@ -151,6 +164,9 @@ export function NativeSecretStorageAction({
           setPendingKeyResult(result);
           onPendingKeyChange?.(true);
         } else {
+          if (action !== 'unlock_required') {
+            announceNativeSecretStorageChanged();
+          }
           setResetting(false);
           onComplete?.(result);
         }
@@ -167,10 +183,15 @@ export function NativeSecretStorageAction({
           setPendingKeyResult(null);
           onPendingKeyChange?.(false);
           setResetting(false);
+          announceNativeSecretStorageChanged();
           onComplete?.(completed);
         }}
       />
     );
+  }
+
+  if (!status) {
+    return null;
   }
 
   if (action === 'none' && !resetting) {
@@ -281,22 +302,13 @@ export function NativeSecretStorageAction({
           )}
         </InlineMessage>
       )}
-      {operationState.status === AsyncStatus.Success && operationState.data.recoveryKey && (
-        <Box direction="Column" gap="100">
-          <InlineMessage tone="success">
-            Recovery is ready. Copy this key now. Synara does not save it to Downloads.
-          </InlineMessage>
-          <Text size="T200" style={{ wordBreak: 'break-all' }}>
-            {operationState.data.recoveryKey}
-          </Text>
-        </Box>
-      )}
     </Box>
   );
 }
 
 export function NativeSecretStorageTile() {
   const { status, loading, error, refresh } = useNativeSecretStorage();
+  const [holdingKey, setHoldingKey] = useState(false);
 
   return (
     <InfoCard
@@ -328,22 +340,24 @@ export function NativeSecretStorageTile() {
               {status.missingSecrets.length === 1 ? '' : 's'}.
             </Text>
           )}
-          {status.action === 'bootstrap_required' && !status.bootstrapReady ? (
-            <Text size="T200">
-              Set up device verification first so its identity can be protected by secret storage.
-            </Text>
-          ) : (
-            <NativeSecretStorageAction
-              status={status}
-              allowReset
-              onComplete={() => {
-                refresh();
-              }}
-            />
-          )}
         </>
       )}
-      {error && <InlineMessage tone="critical">{error}</InlineMessage>}
+      {status?.action === 'bootstrap_required' && !status.bootstrapReady && !holdingKey ? (
+        <Text size="T200">
+          Set up device verification first so its identity can be protected by secret storage.
+        </Text>
+      ) : status || holdingKey ? (
+        <NativeSecretStorageAction
+          status={status}
+          allowReset
+          onPendingKeyChange={setHoldingKey}
+          onComplete={() => {
+            setHoldingKey(false);
+            refresh();
+          }}
+        />
+      ) : null}
+      {error && !holdingKey && <InlineMessage tone="critical">{error}</InlineMessage>}
     </InfoCard>
   );
 }
@@ -370,7 +384,7 @@ export function NativeSecretStorageGate({
   if ((status && !status.unlocked) || holdingKey) {
     return (
       <NativeSecretStorageAction
-        status={status!}
+        status={status}
         onPendingKeyChange={setHoldingKey}
         onComplete={() => {
           setHoldingKey(false);

@@ -60,7 +60,7 @@ export function JoinBeforeNavigate({
           </Box>
           <Box grow="Yes" justifyContent="Center" alignItems="Center" gap="200">
             <Text size="H3" truncate>
-              {roomIdOrAlias}
+              {roomIdOrAlias.startsWith('!') ? 'Join room' : roomIdOrAlias}
             </Text>
           </Box>
         </Box>

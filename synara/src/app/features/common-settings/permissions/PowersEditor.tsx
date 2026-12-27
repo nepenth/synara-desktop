@@ -534,25 +534,26 @@ export function PowersEditor({ powerLevels, requestClose }: PowersEditorProps) {
                     right: 0,
                     zIndex: 1,
                   }}
-                  variant="Success"
+                  variant={applyState.status === AsyncStatus.Error ? 'Critical' : 'SurfaceVariant'}
                 >
                   <Box alignItems="Center" gap="400">
                     <Box grow="Yes" direction="Column">
                       {applyState.status === AsyncStatus.Error ? (
-                        <Text size="T200">
-                          <b>Failed to apply changes! Please try again.</b>
+                        <Text size="T200" role="alert">
+                          <b>Couldn’t apply role changes. Try again.</b>
                         </Text>
                       ) : (
                         <Text size="T200">
-                          <b>Changes saved! Apply when ready.</b>
+                          <b>You have unsaved role changes.</b>
                         </Text>
                       )}
                     </Box>
                     <Box shrink="No" gap="200">
                       <Button
                         size="300"
-                        variant="Success"
-                        fill="None"
+                        variant="Secondary"
+                        fill="Soft"
+                        outlined
                         radii="300"
                         disabled={applyingChanges}
                         onClick={resetChanges}
@@ -561,15 +562,15 @@ export function PowersEditor({ powerLevels, requestClose }: PowersEditorProps) {
                       </Button>
                       <Button
                         size="300"
-                        variant="Success"
+                        variant="Primary"
                         radii="300"
                         disabled={applyingChanges}
                         before={
-                          applyingChanges && <Spinner variant="Success" fill="Solid" size="100" />
+                          applyingChanges && <Spinner variant="Primary" fill="Solid" size="100" />
                         }
                         onClick={handleApplyChanges}
                       >
-                        <Text size="B300">Apply Changes</Text>
+                        <Text size="B300">Apply changes</Text>
                       </Button>
                     </Box>
                   </Box>

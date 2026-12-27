@@ -74,7 +74,6 @@ function RoomJoinButton({ roomId, via }: RoomJoinButtonProps) {
                     'Synara could not join this room. Try again.'
                   )}
                 </Text>
-                <Text size="T200">{joinState.error.name}</Text>
               </Box>
             </Tooltip>
           }

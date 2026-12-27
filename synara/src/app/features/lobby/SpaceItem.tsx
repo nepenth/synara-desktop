@@ -160,7 +160,7 @@ function UnjoinedSpaceProfile({
         {joinState.status === AsyncStatus.Error && (
           <Badge variant="Critical" fill="Soft" radii="Pill" outlined>
             <Text size="L400" truncate>
-              {joinState.error.name}
+              Could not join
             </Text>
           </Badge>
         )}

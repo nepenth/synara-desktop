@@ -115,7 +115,7 @@ function LaterItemCard({ item }: LaterItemCardProps) {
         msgtype?: unknown;
       }
     | undefined;
-  const preview = getEventPreview(event?.getType(), eventContent, item.eventId);
+  const preview = getEventPreview(event?.getType(), eventContent, 'Saved message');
 
   const openEventId = getThreadRootEventId(event) ?? item.eventId;
   const handleOpen = () => navigateRoom(item.roomId, openEventId);
@@ -167,7 +167,7 @@ function LaterItemCard({ item }: LaterItemCardProps) {
         <Box direction="Column" gap="100" grow="Yes" style={{ minWidth: 0 }}>
           <Box gap="200" alignItems="Center">
             <Text size="H5" truncate>
-              {room?.name ?? item.roomId}
+              {room?.name ?? 'Unknown room'}
             </Text>
             <Chip
               as="span"

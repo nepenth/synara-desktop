@@ -11,6 +11,7 @@ import type { OAuthServerSummaryDto } from './nativeLoginFlows';
 import { OAuthLoginError, cancelOAuthLoginNative, loginWithOAuthNative } from './oauthLogin';
 import { useAuthServerReady, usePickedAuthServer } from '../authServerResolution';
 import { FieldError } from '../FiledError';
+import { composerErrorMessage } from '../../../features/room/composerSendError';
 
 type OAuthLoginSectionProps = {
   oauth: OAuthServerSummaryDto;
@@ -51,10 +52,10 @@ export function OAuthLoginSection({ oauth }: OAuthLoginSectionProps) {
     } catch (error) {
       if (error instanceof OAuthLoginError && error.cancelled) {
         setErrorMessage(undefined);
-      } else if (error instanceof Error) {
-        setErrorMessage(error.message);
       } else {
-        setErrorMessage('Could not complete browser sign-in. Please try again.');
+        setErrorMessage(
+          composerErrorMessage(error, 'Could not complete browser sign-in. Try again.')
+        );
       }
     } finally {
       setInFlight(false);

@@ -105,7 +105,11 @@ function EmailVerifyDialog({
           </Text>
           {(errorCode || errorMessage) && (
             <FieldError
-              message={`${errorCode ? `${errorCode}: ` : ''}${errorMessage ?? 'Email has not been verified yet.'}`}
+              message={
+                errorMessage && !/^M_[A-Z0-9_]+/.test(errorMessage)
+                  ? errorMessage
+                  : 'Your email has not been verified yet. Open the link in your inbox and try again.'
+              }
             />
           )}
         </Box>
@@ -223,7 +227,8 @@ export function PasswordResetForm({ defaultEmail }: PasswordResetFormProps) {
   };
 
   const handleCancel = () => {
-    window.location.reload();
+    setFormData(undefined);
+    setVerifyError(undefined);
   };
 
   const handleContinue = () => {
@@ -268,7 +273,14 @@ export function PasswordResetForm({ defaultEmail }: PasswordResetFormProps) {
           outlined
         />
         {passwordEmailState.status === AsyncStatus.Error && (
-          <FieldError message={passwordEmailState.error.message || 'Failed to send reset email.'} />
+          <FieldError
+            message={
+              passwordEmailState.error.message &&
+              !/^M_[A-Z0-9_]+/.test(passwordEmailState.error.message)
+                ? passwordEmailState.error.message
+                : 'Could not send the reset email. Check your address and try again.'
+            }
+          />
         )}
       </Box>
       <ConfirmPasswordMatch initialValue>
@@ -311,7 +323,13 @@ export function PasswordResetForm({ defaultEmail }: PasswordResetFormProps) {
         )}
       </ConfirmPasswordMatch>
       {resetPasswordError && (
-        <FieldError message={resetPasswordError.message || 'Failed to reset password.'} />
+        <FieldError
+          message={
+            resetPasswordError.message && !/^M_[A-Z0-9_]+/.test(resetPasswordError.message)
+              ? resetPasswordError.message
+              : 'Could not reset your password. Try again.'
+          }
+        />
       )}
       <span data-spacing-node />
       <Button type="submit" variant="Primary" size="500" disabled={!serverReady}>

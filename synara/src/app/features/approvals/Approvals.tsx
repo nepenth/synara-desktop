@@ -296,6 +296,7 @@ export function ApprovalsView({
                         eventId: item.eventId,
                         coreEligible: true,
                         canSendReaction: item.canSendReaction,
+                        expiresAt: item.expiresAt,
                       }}
                       onDecision={() => handleDecision(item)}
                     />

@@ -211,7 +211,7 @@ export function LobbyHeader({ showProfile, powerLevels }: LobbyHeaderProps) {
           basis={showMobileBack ? 'Yes' : 'No'}
           justifyContent="End"
         >
-          {screenSize !== ScreenSize.Mobile && (
+          {screenSize === ScreenSize.Desktop && (
             <TooltipProvider
               position="Bottom"
               offset={4}

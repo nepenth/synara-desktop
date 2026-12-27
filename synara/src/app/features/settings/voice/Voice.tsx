@@ -36,6 +36,7 @@ import {
   updateLiveVoiceStatusSnapshot,
 } from '../../room/LiveVoiceController';
 import { LiveVoiceWaveformGlyph } from '../../room/LiveVoiceBar';
+import { composerErrorMessage } from '../../room/composerSendError';
 import * as css from './Voice.css';
 
 function tokenSyncBadgeCopy(state: LiveVoiceTokenSyncState, hasToken: boolean): string {
@@ -265,9 +266,13 @@ function LiveVoiceConnectionSection({ requestClose }: { requestClose: () => void
       }
     } catch (err: unknown) {
       if (probeGenRef.current !== gen) return;
-      const msg = err instanceof Error ? err.message : String(err);
       setProbeMessage(null);
-      setError(msg || 'Could not reach voice endpoint.');
+      setError(
+        composerErrorMessage(
+          err,
+          'Could not reach the voice endpoint. Check the URL and try again.'
+        )
+      );
     } finally {
       if (probeGenRef.current === gen) {
         setProbing(false);
@@ -312,8 +317,7 @@ function LiveVoiceConnectionSection({ requestClose }: { requestClose: () => void
         setSavedNotice('Token cleared');
         return true;
       } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : String(err);
-        setError(msg || 'Failed to clear Live Voice token');
+        setError(composerErrorMessage(err, 'Could not clear the Live Voice token. Try again.'));
         return false;
       } finally {
         setSaving(false);
@@ -393,8 +397,7 @@ function LiveVoiceConnectionSection({ requestClose }: { requestClose: () => void
       }
       return true;
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setError(msg || 'Failed to save Live Voice settings');
+      setError(composerErrorMessage(err, 'Could not save Live Voice settings. Try again.'));
       return false;
     } finally {
       setSaving(false);

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button, Text, config, Box } from 'folds';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
-import type { MatrixError } from '../../../utils/matrix';
+import { composerErrorMessage } from '../../room/composerSendError';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../../room-settings/styles.css';
 import { SettingTile } from '../../../components/setting-tile';
@@ -81,7 +81,7 @@ function RoomUpgradeDialog({ requestClose }: { requestClose: () => void }) {
       busy={upgrading}
       error={
         upgradeState.status === AsyncStatus.Error
-          ? (upgradeState.error as MatrixError).message
+          ? composerErrorMessage(upgradeState.error, 'Could not upgrade this room. Try again.')
           : undefined
       }
       onConfirm={handleUpgradeRoom}

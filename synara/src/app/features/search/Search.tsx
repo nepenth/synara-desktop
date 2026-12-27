@@ -524,13 +524,13 @@ export function Search({ requestClose }: SearchProps) {
                                     <b>{dmUserServer}</b>
                                   </Text>
                                 )}
-                                {!dm && perfectOrphanParent && (
-                                  <Text size="T200" priority="300" truncate>
-                                    <b>
-                                      {getRoom(perfectOrphanParent)?.name ?? perfectOrphanParent}
-                                    </b>
-                                  </Text>
-                                )}
+                                {!dm &&
+                                  perfectOrphanParent &&
+                                  getRoom(perfectOrphanParent)?.name && (
+                                    <Text size="T200" priority="300" truncate>
+                                      <b>{getRoom(perfectOrphanParent)?.name}</b>
+                                    </Text>
+                                  )}
                                 {unread && (
                                   <UnreadBadgeCenter>
                                     <UnreadBadge
@@ -582,11 +582,14 @@ export function Search({ requestClose }: SearchProps) {
                                     : dmUsername}
                                 </Text>
                               )}
-                              {!dm && perfectParent && perfectParent !== perfectOrphanParent && (
-                                <Text size="T200" priority="300" truncate>
-                                  — {getRoom(perfectParent)?.name ?? perfectParent}
-                                </Text>
-                              )}
+                              {!dm &&
+                                perfectParent &&
+                                perfectParent !== perfectOrphanParent &&
+                                getRoom(perfectParent)?.name && (
+                                  <Text size="T200" priority="300" truncate>
+                                    — {getRoom(perfectParent)?.name}
+                                  </Text>
+                                )}
                             </Box>
                           </MenuItem>
                         );

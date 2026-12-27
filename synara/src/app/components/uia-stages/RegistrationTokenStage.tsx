@@ -102,8 +102,12 @@ export function RegistrationTokenStageDialog({
     return (
       <RegistrationTokenErrorDialog
         defaultToken={token}
-        title={errorCode}
-        message={error ?? 'Invalid registration token provided.'}
+        title="Registration token not accepted"
+        message={
+          error && !/^M_[A-Z0-9_]+/.test(error)
+            ? error
+            : 'That registration token was not accepted. Check it and try again.'
+        }
         onRetry={handleSubmit}
         onCancel={onCancel}
       />
@@ -114,8 +118,8 @@ export function RegistrationTokenStageDialog({
     return (
       <RegistrationTokenErrorDialog
         defaultToken={token}
-        title="Registration Token"
-        message="Please submit registration token provided by you homeserver admin."
+        title="Registration token"
+        message="Enter the registration token provided by your homeserver administrator."
         onRetry={handleSubmit}
         onCancel={onCancel}
       />

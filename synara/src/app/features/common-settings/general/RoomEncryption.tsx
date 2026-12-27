@@ -1,8 +1,8 @@
 import { Badge, Button, Spinner, Text } from 'folds';
 import React, { useCallback, useState } from 'react';
-import type { MatrixError } from '../../../utils/matrix';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { InlineMessage } from '../../../components/inline-message';
+import { composerErrorMessage } from '../../room/composerSendError';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../../room-settings/styles.css';
 import { SettingsTonalButton } from '../../settings/styles.css';
@@ -133,7 +133,10 @@ export function RoomEncryption({ permissions }: RoomEncryptionProps) {
       >
         {enableState.status === AsyncStatus.Error && (
           <InlineMessage tone="critical">
-            {(enableState.error as MatrixError).message}
+            {composerErrorMessage(
+              enableState.error,
+              'Could not enable room encryption. Try again.'
+            )}
           </InlineMessage>
         )}
         {prompt && (
@@ -182,7 +185,10 @@ export function RoomEncryption({ permissions }: RoomEncryptionProps) {
         >
           {optInState.status === AsyncStatus.Error && (
             <InlineMessage tone="critical">
-              {(optInState.error as MatrixError).message}
+              {composerErrorMessage(
+                optInState.error,
+                'Could not enable encrypted state events. Try again.'
+              )}
             </InlineMessage>
           )}
           {optInPrompt && (

@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo } from 'react';
-import { Box, Text, color } from 'folds';
+import { Box, Button, Text } from 'folds';
 import { Link, useSearchParams } from 'react-router-dom';
+import { InlineMessage } from '../../../components/inline-message';
+import { composerErrorMessage } from '../../../features/room/composerSendError';
 import { useAuthServer } from '../../../hooks/useAuthServer';
 import { AsyncStatus, useAsyncCallback } from '../../../hooks/useAsyncCallback';
 import { useAutoDiscoveryInfo } from '../../../hooks/useAutoDiscoveryInfo';
@@ -53,13 +55,29 @@ export function Register() {
 
   if (flowsState.status === AsyncStatus.Error) {
     return (
-      <Box direction="Column" gap="500">
+      <Box direction="Column" gap="400">
         <Text size="H2" priority="400">
           Register
         </Text>
-        <Text style={{ color: color.Critical.Main }} size="T300">
-          {flowsState.error.message || 'Failed to load registration options.'}
-        </Text>
+        <InlineMessage tone="critical" role="alert">
+          {composerErrorMessage(
+            flowsState.error,
+            'Could not load registration options from this homeserver. Try again.'
+          )}
+        </InlineMessage>
+        <Box gap="200">
+          <Button
+            type="button"
+            variant="Secondary"
+            fill="Soft"
+            outlined
+            radii="300"
+            size="300"
+            onClick={() => loadFlows()}
+          >
+            <Text size="B300">Retry</Text>
+          </Button>
+        </Box>
         <Text align="Center">
           Already have an account? <Link to={getLoginPath(server)}>Sign in</Link>
         </Text>
@@ -80,19 +98,19 @@ export function Register() {
         </Text>
       </div>
       {registerFlows.status === 'registration_disabled' && (
-        <Text style={{ color: color.Critical.Main }} size="T300">
-          Registration has been disabled on this homeserver.
-        </Text>
+        <InlineMessage tone="critical" role="alert">
+          Registration is disabled on this homeserver.
+        </InlineMessage>
       )}
       {registerFlows.status === 'rate_limited' && (
-        <Text style={{ color: color.Critical.Main }} size="T300">
-          You have been rate-limited! Please try after some time.
-        </Text>
+        <InlineMessage tone="critical" role="alert">
+          Too many registration attempts. Wait a moment and try again.
+        </InlineMessage>
       )}
       {registerFlows.status === 'invalid_request' && (
-        <Text style={{ color: color.Critical.Main }} size="T300">
-          Invalid Request! Failed to get any registration options.
-        </Text>
+        <InlineMessage tone="critical" role="alert">
+          Could not load registration options from this homeserver. Try again.
+        </InlineMessage>
       )}
       {registerFlows.status === 'flow_required' && (
         <>
@@ -102,9 +120,9 @@ export function Register() {
           >
             {(supportedFlows) =>
               supportedFlows.length === 0 ? (
-                <Text style={{ color: color.Critical.Main }} size="T300">
-                  This application does not support registration on this homeserver.
-                </Text>
+                <InlineMessage tone="critical" role="alert">
+                  Synara does not support registration on this homeserver.
+                </InlineMessage>
               ) : (
                 <PasswordRegisterForm
                   authData={uiaAuthDataFromProbe(registerFlows)}

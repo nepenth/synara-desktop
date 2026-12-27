@@ -25,6 +25,7 @@ import { useUIACompleted, useUIAFlow, useUIAParams } from '../../../hooks/useUIA
 import { AsyncStatus, useAsyncCallback } from '../../../hooks/useAsyncCallback';
 import { useAutoDiscoveryInfo } from '../../../hooks/useAutoDiscoveryInfo';
 import { FieldError } from '../FiledError';
+import { composerErrorMessage } from '../../../features/room/composerSendError';
 import {
   AutoDummyStageDialog,
   AutoTermsStageDialog,
@@ -134,8 +135,9 @@ function RegisterUIAFlow({
   registerEmailState,
   registerEmail,
   onRegisterStage,
+  onCancel,
   homeserverBaseUrl,
-}: RegisterUIAFlowProps) {
+}: RegisterUIAFlowProps & { onCancel: () => void }) {
   const completed = useUIACompleted(authData);
   const { getStageToComplete } = useUIAFlow(authData, flow);
 
@@ -149,8 +151,8 @@ function RegisterUIAFlow({
   );
 
   const handleCancel = useCallback(() => {
-    window.location.reload();
-  }, []);
+    onCancel();
+  }, [onCancel]);
 
   if (!stageToComplete) return null;
   return (
@@ -506,7 +508,12 @@ export function PasswordRegisterForm({
           <FieldError message="Failed to register. This application does not support a required authentication stage." />
         )}
         {registerError?.code === RegisterErrorCode.Unknown && (
-          <FieldError message={registerError.message || 'Failed to register. Unknown Reason.'} />
+          <FieldError
+            message={composerErrorMessage(
+              registerError,
+              'Registration could not be completed. Check your details and try again.'
+            )}
+          />
         )}
         {accountCreated && handoffFailed && (
           <Box role="alert" direction="Column" gap="200">
@@ -539,6 +546,11 @@ export function PasswordRegisterForm({
           registerEmail={registerEmail}
           registerEmailState={registerEmailState}
           onRegisterStage={handleStage}
+          onCancel={() => {
+            setOngoingFlow(undefined);
+            setOngoingAuthData(undefined);
+            setFormData(undefined);
+          }}
           homeserverBaseUrl={baseUrl}
         />
       )}

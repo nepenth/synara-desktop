@@ -139,8 +139,8 @@ export function EmailStageDialog({
   if (emailTokenState.status === AsyncStatus.Error) {
     return (
       <EmailErrorDialog
-        title="Verify Email"
-        message={emailTokenState.error.message || 'Failed to send verification Email request.'}
+        title="Verify email"
+        message="Could not send the verification email. Check your address and try again."
         defaultEmail={email}
         onRetry={handleEmailSubmit}
         onCancel={onCancel}
@@ -158,7 +158,13 @@ export function EmailStageDialog({
             </Text>
             <Text>{`Please check your email "${emailTokenState.data.email}" and validate before continuing further.`}</Text>
 
-            {errorCode && <InlineMessage tone="critical">{`${errorCode}: ${error}`}</InlineMessage>}
+            {errorCode && (
+              <InlineMessage tone="critical">
+                {error && !/^M_[A-Z0-9_]+/.test(error)
+                  ? error
+                  : 'Your email has not been verified yet. Open the link in your inbox and try again.'}
+              </InlineMessage>
+            )}
           </Box>
           <Button variant="Primary" onClick={() => handleSubmit(emailTokenState.data.sid)}>
             <Text as="span" size="B400">

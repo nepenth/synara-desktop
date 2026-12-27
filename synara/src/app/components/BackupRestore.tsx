@@ -208,9 +208,16 @@ function BackupRecoveryKeyBox({ recoveryKey }: { recoveryKey: string }) {
           fill="Solid"
           before={<Icon size="100" src={copied ? Icons.Check : Icons.Link} />}
           onClick={() => {
-            copyToClipboard(recoveryKey);
-            setCopied(true);
-            showToast('Recovery key copied.', { tone: 'success' });
+            void copyToClipboard(recoveryKey).then((ok) => {
+              if (ok) {
+                setCopied(true);
+                showToast('Recovery key copied.', { tone: 'success' });
+              } else {
+                showToast('Could not copy recovery key. Select it above and copy manually.', {
+                  tone: 'critical',
+                });
+              }
+            });
           }}
         >
           <Text size="B300">{copied ? 'Copied' : 'Copy recovery key'}</Text>

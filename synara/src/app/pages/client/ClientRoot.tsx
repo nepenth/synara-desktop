@@ -1,6 +1,7 @@
 import {
   Box,
   Button,
+  color,
   config,
   Dialog,
   Icon,
@@ -39,6 +40,7 @@ import {
 import { SplashScreen } from '../../components/splash-screen';
 import { LogoutDialog } from '../../components/LogoutDialog';
 import { InlineMessage } from '../../components/inline-message';
+import { ContainerColor } from '../../styles/ContainerColor.css';
 import { takeSignInNotice } from '../../state/signInNotice';
 import { SynaraMark } from '../auth/SynaraMark';
 import { ServerConfigsLoader } from '../../components/ServerConfigsLoader';
@@ -527,10 +529,18 @@ export function ClientRoot({ children }: ClientRootProps) {
       {loadedSession && <SyncStatus session={loadedSession} />}
       {splashView === 'client' && <SignInNotice />}
       {sessionSaveFailed && (
-        <Text role="alert">
-          Your refreshed session could not be saved. Check free disk space and unlock your system
-          keychain. Keep Synara open until this warning clears.
-        </Text>
+        <Box
+          className={ContainerColor({ variant: 'Critical' })}
+          style={{
+            padding: `${config.space.S200} ${config.space.S400}`,
+            borderBottom: `${config.borderWidth.B300} solid ${color.Critical.ContainerLine}`,
+          }}
+        >
+          <InlineMessage tone="critical">
+            Your refreshed session could not be saved. Check free disk space and unlock your system
+            keychain. Keep Synara open until this warning clears.
+          </InlineMessage>
+        </Box>
       )}
       {loading && (
         <ClientRootOptions

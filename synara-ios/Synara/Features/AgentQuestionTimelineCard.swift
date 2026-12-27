@@ -87,16 +87,16 @@ struct AgentQuestionTimelineCard: View {
         .accessibilityLabel(String(localized: "Question from the agent"))
         .accessibilityIdentifier("AgentQuestionCard-\(eventID)")
         .task(id: question.expiresAt) {
-            guard let expiresAt = question.expiresAt, localAnswer == nil else { return }
-            let remaining = expiresAt.timeIntervalSinceNow
-            if remaining <= 0 {
-                now = Date()
-                return
+            guard let expiresAt = question.expiresAt else { return }
+            while Task.isCancelled == false, localAnswer == nil {
+                let remaining = expiresAt.timeIntervalSinceNow
+                if remaining <= 0 {
+                    now = Date()
+                    return
+                }
+                let chunkSeconds = min(remaining + 0.05, 3_600)
+                try? await Task.sleep(nanoseconds: UInt64(chunkSeconds * 1_000_000_000))
             }
-            let nanos = UInt64(min(remaining + 0.05, 86_400) * 1_000_000_000)
-            try? await Task.sleep(nanoseconds: nanos)
-            guard Task.isCancelled == false else { return }
-            now = Date()
         }
     }
 

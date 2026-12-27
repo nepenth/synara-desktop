@@ -43,6 +43,7 @@ import { InboxNotificationsPathSearchParams } from '../../paths';
 import { AsyncStatus, useAsyncCallback } from '../../../hooks/useAsyncCallback';
 import { SequenceCard } from '../../../components/sequence-card';
 import { InlineMessage } from '../../../components/inline-message';
+import { composerErrorMessage } from '../../../features/room/composerSendError';
 import { SynaraSegmentedControl } from '../../../components/ui';
 import { RoomAvatar, RoomIcon } from '../../../components/room-avatar';
 import {
@@ -394,7 +395,9 @@ function RoomNotificationsGroupBody({
         return (
           <Box grow="Yes" direction="Column">
             <Text size="T400" priority="300">
-              NotificationsRoomReading Tombstone. {content.body}
+              {content.body
+                ? `This room was upgraded. ${content.body}`
+                : 'This room was upgraded to a newer version.'}
             </Text>
           </Box>
         );
@@ -408,8 +411,7 @@ function RoomNotificationsGroupBody({
       return (
         <Box grow="Yes" direction="Column">
           <Text size="T400" priority="300">
-            <code className={customHtmlCss.Code}>{event.type}</code>
-            {' event'}
+            Unsupported event
           </Text>
         </Box>
       );
@@ -845,16 +847,31 @@ export function Notifications() {
                   )}
                 {timelineState.status === AsyncStatus.Error && (
                   <Box
-                    className={ContainerColor({ variant: 'Critical' })}
+                    className={ContainerColor({ variant: 'SurfaceVariant' })}
                     style={{
-                      padding: config.space.S300,
+                      padding: config.space.S400,
                       borderRadius: config.radii.R400,
                     }}
                     direction="Column"
                     gap="200"
+                    alignItems="Start"
                   >
-                    <Text size="L400">{(timelineState.error as Error).name}</Text>
-                    <Text size="T300">{(timelineState.error as Error).message}</Text>
+                    <InlineMessage tone="critical" role="alert">
+                      {composerErrorMessage(
+                        timelineState.error,
+                        'Could not load notifications. Try again.'
+                      )}
+                    </InlineMessage>
+                    <Button
+                      size="300"
+                      radii="300"
+                      variant="Secondary"
+                      fill="Soft"
+                      outlined
+                      onClick={() => void loadTimeline()}
+                    >
+                      <Text size="B300">Retry</Text>
+                    </Button>
                   </Box>
                 )}
               </Box>

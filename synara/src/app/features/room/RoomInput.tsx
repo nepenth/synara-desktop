@@ -443,7 +443,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
 
     const [uploadBoard, setUploadBoard] = useState(true);
     const [selectedFiles, setSelectedFiles] = useAtom(roomIdToUploadItemsAtomFamily(draftKey));
-    const [nativeComposerSend, setNativeComposerSend] = useState(false);
+    const [nativeComposerSend, setNativeComposerSend] = useState<boolean | undefined>(undefined);
     const uploadFamilyObserverAtom = createUploadFamilyObserverAtom(
       roomUploadAtomFamily,
       selectedFiles.map((f) => f.file)
@@ -537,7 +537,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
     const voiceComposer = useRoomVoiceComposer({
       roomId,
       isDirect: direct,
-      nativeReady: nativeComposerSend,
+      nativeReady: Boolean(nativeComposerSend),
       replyRelation: voiceReplyRelation,
       clearReplyDraftAfterSend,
       onError: setSendError,
@@ -1675,10 +1675,9 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
                 <UploadBoardContent>
                   {Array.from(selectedFiles)
                     .reverse()
-                    .map((fileItem, index) => (
+                    .map((fileItem) => (
                       <UploadCardRenderer
-                        // eslint-disable-next-line react/no-array-index-key
-                        key={index}
+                        key={fileItem.transactionId}
                         isEncrypted={!!fileItem.encInfo}
                         nativeComposerSend={nativeComposerSend}
                         sendState={uploadSendState(fileItem.transactionId)}

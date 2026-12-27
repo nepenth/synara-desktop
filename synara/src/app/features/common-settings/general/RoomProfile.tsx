@@ -2,11 +2,11 @@ import { Avatar, Box, Button, Icon, Icons, Input, Spinner, Text, TextArea } from
 import React, { FormEventHandler, useCallback, useMemo, useState } from 'react';
 import { useAtomValue } from 'jotai';
 import classNames from 'classnames';
-import type { MatrixError } from '../../../utils/matrix';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../../room-settings/styles.css';
 import { SettingsDestructiveButton, SettingsTonalButton } from '../../settings/styles.css';
 import { InlineMessage } from '../../../components/inline-message';
+import { composerErrorMessage } from '../../room/composerSendError';
 import { useRoom } from '../../../hooks/useRoom';
 import {
   useRoomAvatar,
@@ -246,7 +246,9 @@ export function RoomProfileEdit({
         />
       </Box>
       {submitState.status === AsyncStatus.Error && (
-        <InlineMessage tone="critical">{(submitState.error as MatrixError).message}</InlineMessage>
+        <InlineMessage tone="critical">
+          {composerErrorMessage(submitState.error, 'Could not update room profile. Try again.')}
+        </InlineMessage>
       )}
       <Box gap="300">
         <Button

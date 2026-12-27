@@ -141,7 +141,8 @@ import colorMXID from '../../../util/colorMXID';
 import { nameInitials } from '../../utils/common';
 import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desktop';
 import { stopPropagation } from '../../utils/keyboard';
-import { formatCoreAgentApprovalPrompt } from '../../utils/agentApprovals';
+import { AGENT_APPROVAL_TTL_MS, formatCoreAgentApprovalPrompt } from '../../utils/agentApprovals';
+import { composerErrorMessage } from './composerSendError';
 import { NativeFormattedBody, useNativePermalink } from './nativeTimelineFormattedBody';
 import { NativePlainMessageBody, NativeTimelineLinkUnfurl } from './nativeLinkUnfurlCard';
 import {
@@ -853,8 +854,9 @@ const NativeTimelineRowActions = ({
               }
             })
             .catch((err: unknown) => {
-              const msg = err instanceof Error ? err.message : String(err);
-              showToast(msg || 'Voice summary failed');
+              showToast(composerErrorMessage(err, 'Could not start Voice Summary. Try again.'), {
+                tone: 'critical',
+              });
             });
         }}
       >
@@ -1643,8 +1645,10 @@ const NativeTimelineRowActionSurface = ({
                         }
                       })
                       .catch((err: unknown) => {
-                        const msg = err instanceof Error ? err.message : String(err);
-                        showToast(msg || 'Voice summary failed');
+                        showToast(
+                          composerErrorMessage(err, 'Could not start Voice Summary. Try again.'),
+                          { tone: 'critical' }
+                        );
                       });
                   }}
                 >
@@ -2870,6 +2874,9 @@ const NativeTimelineRowImpl = ({
                         canSendReaction: capabilities?.react,
                         coreEligible: true,
                         decision: row.agentApprovalDecision,
+                        expiresAt: originServerTs
+                          ? originServerTs + AGENT_APPROVAL_TTL_MS
+                          : undefined,
                       }}
                     />
                   ) : agentQuestion ? (

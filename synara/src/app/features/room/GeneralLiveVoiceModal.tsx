@@ -28,6 +28,7 @@ import {
 import { useRoomNavigate } from '../../hooks/useRoomNavigate';
 import { getNativeRoom } from '../../native/nativeSession';
 import { LiveVoiceWaveformGlyph } from './LiveVoiceBar';
+import { composerErrorMessage } from './composerSendError';
 import * as css from './GeneralLiveVoiceModal.css';
 
 const ORB_BAR_WEIGHTS = [0.38, 0.72, 1.0, 0.86, 0.62, 0.9, 0.44];
@@ -161,7 +162,7 @@ export function GeneralLiveVoiceModal() {
       const next = await startLiveVoice({ mode: 'general' });
       if (next) updateLiveVoiceStatusSnapshot(next);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not start Live Voice.', {
+      showToast(composerErrorMessage(err, 'Could not start Live Voice. Try again.'), {
         tone: 'critical',
       });
     } finally {
@@ -474,7 +475,12 @@ export function GeneralLiveVoiceModal() {
               {isGeneralError && status?.lastError ? (
                 <div className={css.ErrorCard} role="alert">
                   <Icon size="100" src={Icons.Warning} />
-                  <span>{status.lastError}</span>
+                  <span>
+                    {composerErrorMessage(
+                      status.lastError,
+                      'Live Voice encountered a connection error.'
+                    )}
+                  </span>
                 </div>
               ) : null}
 

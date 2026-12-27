@@ -50,7 +50,25 @@ export function AppErrorFallback({
                 {description}
               </Text>
             )}
-            <InlineMessage tone="critical">{message}</InlineMessage>
+            <InlineMessage tone="critical">
+              Synara hit an unexpected error while displaying this view. Try again or return home.
+            </InlineMessage>
+            {message && (
+              <details>
+                <summary style={{ cursor: 'pointer' }}>
+                  <Text as="span" size="T200" priority="300">
+                    Technical details
+                  </Text>
+                </summary>
+                <Text
+                  size="T200"
+                  priority="300"
+                  style={{ fontFamily: 'var(--font-mono)', wordBreak: 'break-word' }}
+                >
+                  {message}
+                </Text>
+              </details>
+            )}
             <Box gap="200" wrap="Wrap">
               {onRetry && (
                 <Button variant="Primary" onClick={onRetry}>

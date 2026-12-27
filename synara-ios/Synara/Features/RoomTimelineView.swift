@@ -8898,6 +8898,7 @@ private struct TimelineRow: View {
         } else if let approvalPrompt {
             // Only a request still waiting on you carries the critical plane.
             let isPending = item.agentApprovalDecision == nil
+            let approvalExpiresAt = item.timestamp.addingTimeInterval(300)
             SynaraMessageBubble(
                 alignment: bubbleAlignment,
                 variant: isPending ? .critical : .standard,
@@ -8910,6 +8911,7 @@ private struct TimelineRow: View {
                     prompt: approvalPrompt,
                     eventID: item.eventID,
                     decision: item.agentApprovalDecision,
+                    expiresAt: approvalExpiresAt,
                     isBusy: isAgentApprovalBusy,
                     onReaction: onAgentApprovalReaction
                 )
@@ -8994,7 +8996,7 @@ private struct TimelineRow: View {
                         .font(SynaraTypography.messageBody)
                         .foregroundStyle(SynaraColor.secondaryText)
                         Button {
-                            environment.router.route(to: .settings)
+                            environment.router.openSettings(page: .security)
                         } label: {
                             Text("Verify device")
                                 .font(SynaraTypography.chipLabel)
@@ -10564,24 +10566,56 @@ private struct AgentApprovalPromptTimelineCard: View {
     let eventID: String
     /// This account's own terminal reaction, projected by Core.
     let decision: SynaraAgentApprovalCardDecision?
+    var expiresAt: Date? = nil
     var isBusy: Bool = false
     let onReaction: (String) -> Void
     @State private var confirmApproveAlways = false
+    @State private var now = Date()
+
+    private var isExpired: Bool {
+        guard decision == nil, let expiresAt else { return false }
+        return now >= expiresAt
+    }
+
+    private var countdownLabel: String? {
+        guard decision == nil, let expiresAt else { return nil }
+        let seconds = max(0, Int(ceil(expiresAt.timeIntervalSince(now))))
+        if seconds == 0 { return String(localized: "Expired") }
+        if seconds < 60 { return "\(seconds)s left" }
+        let minutes = seconds / 60
+        let rem = seconds % 60
+        return rem == 0 ? "\(minutes)m left" : "\(minutes)m \(rem)s left"
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: SynaraSpacing.medium) {
             HStack(alignment: .top, spacing: SynaraSpacing.small) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(SynaraColor.critical)
+                    .foregroundStyle(isExpired ? SynaraColor.secondaryText : SynaraColor.critical)
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: SynaraSpacing.xSmall) {
-                    Text(prompt.title)
-                        .font(SynaraTypography.emphasis)
-                        .foregroundStyle(SynaraColor.primaryText)
-                        .lineLimit(2)
-                        .accessibilityIdentifier("AgentApprovalPromptTitle-\(eventID)")
+                    HStack(alignment: .firstTextBaseline, spacing: SynaraSpacing.small) {
+                        Text(prompt.title)
+                            .font(SynaraTypography.emphasis)
+                            .foregroundStyle(SynaraColor.primaryText)
+                            .lineLimit(2)
+                            .accessibilityIdentifier("AgentApprovalPromptTitle-\(eventID)")
+                        Spacer(minLength: 0)
+                        if let countdownLabel {
+                            Text(countdownLabel)
+                                .font(SynaraTypography.chipLabel)
+                                .foregroundStyle(isExpired ? SynaraColor.secondaryText : SynaraColor.warningText)
+                                .padding(.horizontal, SynaraSpacing.small)
+                                .padding(.vertical, 2)
+                                .background(
+                                    (isExpired ? SynaraColor.mutedControl : SynaraColor.warning.opacity(0.16)),
+                                    in: Capsule()
+                                )
+                                .accessibilityIdentifier("AgentApprovalPromptCountdown-\(eventID)")
+                        }
+                    }
                     Text(prompt.body)
                         .font(SynaraTypography.messageMeta)
                         .foregroundStyle(SynaraColor.secondaryText)
@@ -10613,6 +10647,12 @@ private struct AgentApprovalPromptTimelineCard: View {
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("AgentApprovalPromptDecision-\(eventID)")
+            } else if isExpired {
+                Text("This approval request has expired.")
+                    .font(SynaraTypography.messageMeta)
+                    .foregroundStyle(SynaraColor.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("AgentApprovalPromptExpired-\(eventID)")
             } else {
                 if confirmApproveAlways {
                     VStack(alignment: .leading, spacing: SynaraSpacing.small) {
@@ -10669,6 +10709,24 @@ private struct AgentApprovalPromptTimelineCard: View {
                     .font(SynaraTypography.messageMeta)
                     .foregroundStyle(SynaraColor.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .onChange(of: isExpired) { expired in
+            if expired {
+                confirmApproveAlways = false
+            }
+        }
+        .task(id: expiresAt) {
+            guard decision == nil, let expiresAt else { return }
+            while Task.isCancelled == false, decision == nil {
+                let current = Date()
+                now = current
+                let remaining = expiresAt.timeIntervalSince(current)
+                if remaining <= 0 {
+                    return
+                }
+                let step = min(remaining + 0.05, 1.0)
+                try? await Task.sleep(nanoseconds: UInt64(step * 1_000_000_000))
             }
         }
     }
@@ -12439,6 +12497,7 @@ private struct MediaViewer: View {
     @Environment(\.appEnvironment) private var environment
     @State private var image: UIImage?
     @State private var previewFileURL: URL?
+    @State private var previewTempDirURL: URL?
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var scale: CGFloat = 1
@@ -12487,11 +12546,6 @@ private struct MediaViewer: View {
         .task(id: resource.id) {
             await loadMedia()
         }
-        .onDisappear {
-            if let previewFileURL {
-                try? FileManager.default.removeItem(at: previewFileURL)
-            }
-        }
         .accessibilityIdentifier("MediaViewer")
     }
 
@@ -12506,22 +12560,59 @@ private struct MediaViewer: View {
                 .foregroundStyle(SynaraColor.secondaryText)
                 .multilineTextAlignment(.center)
             Button("Retry") {
+                guard isLoading == false else { return }
                 Task { await loadMedia() }
             }
             .buttonStyle(.bordered)
+            .disabled(isLoading)
             .frame(minHeight: SynaraHitTarget.minimum)
         }
         .padding(SynaraSpacing.xLarge)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    private static func pruneStalePreviewDirectories() {
+        let fm = FileManager.default
+        let tempRoot = fm.temporaryDirectory
+        guard let entries = try? fm.contentsOfDirectory(
+            at: tempRoot,
+            includingPropertiesForKeys: [.contentModificationDateKey],
+            options: [.skipsHiddenFiles]
+        ) else { return }
+        let cutoff = Date().addingTimeInterval(-600)
+        for url in entries where url.lastPathComponent.hasPrefix("synara-media-preview-") {
+            let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+            if modified < cutoff {
+                try? fm.removeItem(at: url)
+            }
+        }
+    }
+
+    private func resolvedPreviewFilename() -> String {
+        let raw = (resource.filename as NSString).lastPathComponent
+        let baseName = raw.isEmpty ? "synara-attachment" : raw
+        let existingExt = (baseName as NSString).pathExtension
+        if existingExt.isEmpty == false {
+            return baseName
+        }
+        if let mimeType = resource.resolvedMimeType,
+           let ext = UTType(mimeType: mimeType)?.preferredFilenameExtension,
+           ext.isEmpty == false {
+            return "\(baseName).\(ext)"
+        }
+        return baseName
+    }
+
     @MainActor
     private func loadMedia() async {
+        guard isLoading == false else { return }
         image = nil
-        if let previousURL = previewFileURL {
-            try? FileManager.default.removeItem(at: previousURL)
+        if let previousDir = previewTempDirURL {
+            try? FileManager.default.removeItem(at: previousDir)
+            previewTempDirURL = nil
             previewFileURL = nil
         }
+        Self.pruneStalePreviewDirectories()
         errorMessage = nil
         scale = 1
         lastScale = 1
@@ -12544,16 +12635,17 @@ private struct MediaViewer: View {
             return
         }
 
-        let sanitizedFilename = (resource.filename as NSString).lastPathComponent
-        let fileName = sanitizedFilename.isEmpty ? "synara-attachment" : sanitizedFilename
+        let fileName = resolvedPreviewFilename()
         let tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("synara-media-preview-\(UUID().uuidString)", isDirectory: true)
         let tempURL = tempDir.appendingPathComponent(fileName)
         do {
             try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
             try data.write(to: tempURL, options: .atomic)
+            previewTempDirURL = tempDir
             previewFileURL = tempURL
         } catch {
+            try? FileManager.default.removeItem(at: tempDir)
             // Non-fatal for image display; fallback handled below for non-image files.
         }
 

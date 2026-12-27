@@ -116,18 +116,21 @@ export function DesktopAppShortcuts() {
           else toggleSettings();
           return true;
         // Home and Activity reopen where the user last was in them, as
-        // their bar buttons do.
+        // their bar buttons do. Never fire behind open modals/dialogs.
         case 'go-home': {
+          if (portalOpen()) return false;
           const last = navToActivePathAtom && store.get(navToActivePathAtom).get('home');
           navigate(last ? joinPathComponent(last) : getHomePath());
           return true;
         }
         case 'go-activity': {
+          if (portalOpen()) return false;
           const last = navToActivePathAtom && store.get(navToActivePathAtom).get('inbox');
           navigate(last ? joinPathComponent(last) : getInboxNotificationsPath());
           return true;
         }
         case 'go-approvals':
+          if (portalOpen()) return false;
           navigateToApprovals();
           return true;
         case 'search':
@@ -143,6 +146,7 @@ export function DesktopAppShortcuts() {
         case 'next-room':
         case 'previous-unread-room':
         case 'next-unread-room':
+          if (portalOpen()) return false;
           return goToRoom(action);
         case 'focus-next-region':
         case 'focus-previous-region':
@@ -152,6 +156,7 @@ export function DesktopAppShortcuts() {
         case 'open-space-switcher':
           return runAppShortcutHandler(action);
         case 'toggle-room-list':
+          if (portalOpen()) return false;
           toggleRoomList({ revealFocus: true });
           return true;
         default:

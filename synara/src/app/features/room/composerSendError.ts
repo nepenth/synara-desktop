@@ -121,9 +121,31 @@ export const diagnosticMessage = (diagnosticId: string): string | undefined => {
   return DIAGNOSTIC_SUFFIX_MESSAGES.find(([suffix]) => diagnosticId.endsWith(suffix))?.[1];
 };
 
-// Internal renderer copy ("Native Matrix … is unavailable.") names an
-// implementation detail; it is replaced instead of shown.
-const isInternalCopy = (message: string): boolean => /\bnative\b/i.test(message);
+// Internal renderer copy ("Native Matrix … is unavailable.") or raw protocol/runtime
+// error codes (`M_*`, JS exception prefixes) are technical details, not user copy.
+const isInternalCopy = (message: string): boolean =>
+  /\bnative\b/i.test(message) ||
+  /\bM_[A-Z0-9_]{3,}\b/.test(message) ||
+  /^(?:TypeError|ReferenceError|SyntaxError|RangeError|URIError|DOMException):/.test(
+    message.trim()
+  ) ||
+  /\b(?:reqwest|hyper|tonic|tokio|panicked at|stack backtrace)\b/i.test(message);
+
+const MATRIX_ERRCODE_MESSAGES: Record<string, string> = {
+  M_FORBIDDEN: 'You do not have permission to do that.',
+  M_UNKNOWN_TOKEN: 'Your session has expired. Sign in again and retry.',
+  M_LIMIT_EXCEEDED: 'Your homeserver is limiting requests. Wait a moment and try again.',
+  M_NOT_FOUND: 'The requested item could not be found on your homeserver.',
+  M_TOO_LARGE: 'That request is larger than your homeserver allows.',
+  M_USER_IN_USE: 'That username is already taken.',
+  M_INVALID_USERNAME: 'That username is not valid on this homeserver.',
+  M_THREEPID_IN_USE: 'That email address is already linked to an account.',
+  M_THREEPID_NOT_FOUND: 'That email address could not be verified.',
+  M_THREEPID_AUTH_FAILED: 'Email verification failed. Request a new code and try again.',
+  M_WEAK_PASSWORD: 'Choose a stronger password and try again.',
+  M_BAD_JSON: 'Your homeserver rejected the request format. Try again.',
+  M_UNSUPPORTED_ROOM_VERSION: 'Your homeserver does not support that room version.',
+};
 
 /**
  * A specific, actionable sentence for a composer failure. Accepts an Error,
@@ -137,6 +159,10 @@ export const composerErrorMessage = (error: unknown, fallback: string): string =
   const diagnosticId = coreDiagnosticId(error);
   if (diagnosticId) {
     return diagnosticMessage(diagnosticId) ?? `${fallback} (Error code: ${diagnosticId})`;
+  }
+  if (isRecord(error) && typeof error.errcode === 'string') {
+    const mapped = MATRIX_ERRCODE_MESSAGES[error.errcode];
+    if (mapped) return mapped;
   }
   const message =
     typeof error === 'string'

@@ -18,6 +18,7 @@ import { SettingsQuietControl } from '../../settings/styles.css';
 import { SelectChevron, SelectTrigger } from '../../settings/SettingsSelectButton.css';
 import { SettingTile } from '../../../components/setting-tile';
 import { InlineMessage } from '../../../components/inline-message';
+import { composerErrorMessage } from '../../room/composerSendError';
 import { useRoom } from '../../../hooks/useRoom';
 import { StateEvent } from '../../../../types/matrix/room';
 import { AsyncStatus, useAsyncCallback } from '../../../hooks/useAsyncCallback';
@@ -176,7 +177,10 @@ export function RoomHistoryVisibility({ permissions }: RoomHistoryVisibilityProp
       >
         {submitState.status === AsyncStatus.Error && (
           <InlineMessage tone="critical">
-            {(submitState.error as { message: string }).message}
+            {composerErrorMessage(
+              submitState.error,
+              'Could not update message history visibility. Try again.'
+            )}
           </InlineMessage>
         )}
       </SettingTile>

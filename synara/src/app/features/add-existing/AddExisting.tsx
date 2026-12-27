@@ -341,7 +341,9 @@ export function AddExistingModal({ parentId, space, requestClose }: AddExistingM
                           right: 0,
                           zIndex: 1,
                         }}
-                        variant="Success"
+                        variant={
+                          applyState.status === AsyncStatus.Error ? 'Critical' : 'SurfaceVariant'
+                        }
                       >
                         <Box alignItems="Center" gap="400">
                           <Box grow="Yes" direction="Column">
@@ -355,15 +357,20 @@ export function AddExistingModal({ parentId, space, requestClose }: AddExistingM
                               </Text>
                             ) : (
                               <Text size="T200">
-                                <b>Apply when ready. ({selected.length} Selected)</b>
+                                <b>
+                                  {selected.length === 1
+                                    ? '1 item selected. Apply when ready.'
+                                    : `${selected.length} items selected. Apply when ready.`}
+                                </b>
                               </Text>
                             )}
                           </Box>
                           <Box shrink="No" gap="200">
                             <Button
                               size="300"
-                              variant="Success"
-                              fill="None"
+                              variant="Secondary"
+                              fill="Soft"
+                              outlined
                               radii="300"
                               disabled={applyingChanges}
                               onClick={resetChanges}
@@ -372,7 +379,7 @@ export function AddExistingModal({ parentId, space, requestClose }: AddExistingM
                             </Button>
                             <Button
                               size="300"
-                              variant="Success"
+                              variant="Primary"
                               radii="300"
                               disabled={applyingChanges}
                               before={

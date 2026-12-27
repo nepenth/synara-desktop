@@ -55,6 +55,8 @@ import {
 } from './nativeRoomDirectoryOwner';
 import type { DirectoryProtocolInstance, DirectoryRoomType } from '../../../features/matrix-dto';
 import { ShowRoomListButton } from '../../../features/room-list-pane/RoomListToggleButton';
+import { InlineMessage } from '../../../components/inline-message';
+import { composerErrorMessage } from '../../../features/room/composerSendError';
 
 const useServerSearchParams = (searchParams: URLSearchParams): ExploreServerPathSearchParams =>
   useMemo(
@@ -462,7 +464,7 @@ export function PublicRooms() {
     if (scroll) scroll.scrollTop = 0;
   }, []);
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: [
       server,
       'roomDirectory',
@@ -678,9 +680,28 @@ export function PublicRooms() {
                     </RoomCardGrid>
                   )}
                   {error && (
-                    <Box direction="Column" className={css.PublicRoomsError} gap="200" role="alert">
-                      <Text size="L400">{error.name}</Text>
-                      <Text size="T300">{error.message}</Text>
+                    <Box
+                      direction="Column"
+                      className={css.PublicRoomsError}
+                      gap="200"
+                      alignItems="Start"
+                    >
+                      <InlineMessage tone="critical" role="alert">
+                        {composerErrorMessage(
+                          error,
+                          'Could not load rooms from this server. Try again.'
+                        )}
+                      </InlineMessage>
+                      <Button
+                        size="300"
+                        radii="300"
+                        variant="Secondary"
+                        fill="Soft"
+                        outlined
+                        onClick={() => void refetch()}
+                      >
+                        <Text size="B300">Retry</Text>
+                      </Button>
                     </Box>
                   )}
                   {!error &&

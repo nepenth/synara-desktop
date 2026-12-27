@@ -13,6 +13,8 @@ import { SequenceCard } from '../../components/sequence-card';
 import { useRoomNavigate } from '../../hooks/useRoomNavigate';
 import { ScrollTopContainer } from '../../components/scroll-top-container';
 import { ContainerColor } from '../../styles/ContainerColor.css';
+import { InlineMessage } from '../../components/inline-message';
+import { composerErrorMessage } from '../room/composerSendError';
 import * as depthCss from '../../styles/Depth.css';
 import { decodeSearchParamValueArray, encodeSearchParamValueArray } from '../../pages/pathUtils';
 import { useRooms } from '../../state/hooks/roomList';
@@ -466,16 +468,17 @@ export function MessageSearch({
 
       {error && (
         <Box
-          className={ContainerColor({ variant: 'Critical' })}
           style={{
             padding: config.space.S300,
             borderRadius: config.radii.R400,
           }}
           direction="Column"
           gap="200"
+          alignItems="Start"
         >
-          <Text size="L400">{error.name}</Text>
-          <Text size="T300">{error.message}</Text>
+          <InlineMessage tone="critical">
+            {composerErrorMessage(error, 'Could not search messages. Try again.')}
+          </InlineMessage>
         </Box>
       )}
     </Box>

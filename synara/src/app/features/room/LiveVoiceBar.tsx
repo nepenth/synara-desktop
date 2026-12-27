@@ -24,6 +24,7 @@ import {
   useIsLiveVoiceConfigured,
   useLiveVoiceSnapshot,
 } from './LiveVoiceController';
+import { composerErrorMessage } from './composerSendError';
 import * as css from './LiveVoiceBar.css';
 
 type LiveVoiceBarProps = {
@@ -127,7 +128,7 @@ export function LiveVoiceHeaderButton({ roomId }: { roomId: string }) {
         if (next) updateLiveVoiceStatusSnapshot(next);
       }
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not toggle Live Voice.', {
+      showToast(composerErrorMessage(err, 'Could not toggle Live Voice. Try again.'), {
         tone: 'critical',
       });
     } finally {
@@ -312,7 +313,7 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
       const next = await startLiveVoice({ roomId, mode: 'delegation' });
       if (next) updateLiveVoiceStatusSnapshot(next);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not start Live Voice.', {
+      showToast(composerErrorMessage(err, 'Could not start Live Voice. Try again.'), {
         tone: 'critical',
       });
     } finally {
@@ -469,7 +470,7 @@ export function LiveVoiceBar({ roomId, threadRootEventId }: LiveVoiceBarProps) {
           <div className={css.CaptionText}>{caption}</div>
         ) : isRoomError && status?.lastError ? (
           <div className={css.CaptionText} role="alert">
-            {status.lastError}
+            {composerErrorMessage(status.lastError, 'Live Voice encountered a connection error.')}
           </div>
         ) : null}
       </div>
