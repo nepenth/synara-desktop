@@ -158,16 +158,22 @@ export function Diagnostics({ requestClose }: DiagnosticsProps) {
   };
 
   const [confirmClear, setConfirmClear] = useState(false);
+  const [clearError, setClearError] = useState<string>();
   const handleClear = async () => {
-    setConfirmClear(false);
     setBusyAction('clear');
+    setClearError(undefined);
     setFeedback(undefined);
     try {
       const cleared = await clearPlatformDiagnostics();
-      setFeedback(cleared ? 'Diagnostics cleared.' : 'Diagnostics could not be cleared.');
+      if (cleared) {
+        setConfirmClear(false);
+        setFeedback('Diagnostics cleared.');
+      } else {
+        setClearError('Diagnostics could not be cleared. Try again.');
+      }
       await refreshStatus();
     } catch {
-      setFeedback('Diagnostics could not be cleared.');
+      setClearError('Diagnostics could not be cleared. Try again.');
     } finally {
       setBusyAction(undefined);
     }
@@ -317,13 +323,20 @@ export function Diagnostics({ requestClose }: DiagnosticsProps) {
               fill="Soft"
               outlined
               radii="300"
-              disabled={reportActionsDisabled}
-              onClick={() => setConfirmClear(true)}
+              disabled={reportActionsDisabled || (status?.entryCount ?? 0) === 0}
+              onClick={() => {
+                setClearError(undefined);
+                setConfirmClear(true);
+              }}
             >
               <Text size="B300">{busyAction === 'clear' ? 'Clearing…' : 'Clear records'}</Text>
             </Button>
           </Box>
-          {feedback && <InlineMessage tone="info">{feedback}</InlineMessage>}
+          {feedback && (
+            <InlineMessage tone={/could not|not saved/i.test(feedback) ? 'critical' : 'info'}>
+              {feedback}
+            </InlineMessage>
+          )}
         </SequenceCard>
       </SettingsSection>
 
@@ -331,7 +344,10 @@ export function Diagnostics({ requestClose }: DiagnosticsProps) {
         <ConfirmDialog
           title="Clear diagnostic records?"
           description="Reports stored on this device are deleted. Nothing is sent anywhere."
-          confirmLabel="Clear"
+          confirmLabel="Clear records"
+          busyLabel="Clearing…"
+          busy={busyAction === 'clear'}
+          error={clearError}
           tone="critical"
           onConfirm={() => void handleClear()}
           onCancel={() => setConfirmClear(false)}

@@ -217,9 +217,12 @@ export function useSyncedRoomDraft({
     async (fetchFresh: boolean) => {
       const markdown = currentMarkdown();
       settle(markdown, isEmptyEditor(editor));
+      const hasLocalDraft = dirtyRef.current && markdown.trim().length > 0;
       const typing =
-        dirtyRef.current &&
-        (ReactEditor.isFocused(editor) || Date.now() - lastTypedAtRef.current < ACTIVE_TYPING_MS);
+        hasLocalDraft ||
+        (dirtyRef.current &&
+          (ReactEditor.isFocused(editor) ||
+            Date.now() - lastTypedAtRef.current < ACTIVE_TYPING_MS));
       const resolution = await resolveSyncedDraft(
         roomId,
         slot,

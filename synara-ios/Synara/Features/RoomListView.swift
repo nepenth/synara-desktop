@@ -1135,6 +1135,11 @@ struct RoomListView: View {
                         systemImage: room.isMuted ? "bell" : "bell.slash"
                     )
                 }
+                Button(role: .destructive) {
+                    roomPendingLeave = room
+                } label: {
+                    Label("Leave room", systemImage: "rectangle.portrait.and.arrow.right")
+                }
             }
         }
     }

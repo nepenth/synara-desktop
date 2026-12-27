@@ -246,6 +246,9 @@ function PinnedMessage({
         />
       )}
       {renderContent(pinnedEvent.getType(), false, pinnedEvent, displayName, getContent)}
+      {unpinState.status === AsyncStatus.Error && (
+        <InlineMessage tone="critical">Couldn’t unpin this message. Try again.</InlineMessage>
+      )}
     </ModernLayout>
   );
 }

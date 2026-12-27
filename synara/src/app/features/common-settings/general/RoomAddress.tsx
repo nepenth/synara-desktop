@@ -17,6 +17,7 @@ import type { MatrixError } from '../../../utils/matrix';
 import { SettingTile } from '../../../components/setting-tile';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../../room-settings/styles.css';
+import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { useRoom } from '../../../hooks/useRoom';
 import {
   useLocalAliases,
@@ -252,8 +253,15 @@ function LocalAddressesList({
   const [publishState, publish] = useAsyncCallback(publishAliases);
   const [unpublishState, unpublish] = useAsyncCallback(unpublishAliases);
 
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
   const handleDelete = () => {
-    deleteAliases(selectedAliases).then(clearSelected);
+    deleteAliases(selectedAliases)
+      .then(() => {
+        setConfirmDelete(false);
+        clearSelected();
+      })
+      .catch(() => undefined);
   };
   const handlePublish = () => {
     publish(selectedAliases).then(clearSelected);
@@ -325,7 +333,7 @@ function LocalAddressesList({
               radii="300"
               outlined
               disabled={loading}
-              onClick={handleDelete}
+              onClick={() => setConfirmDelete(true)}
               before={
                 deleteState.status === AsyncStatus.Loading && (
                   <Spinner size="100" variant="Critical" />
@@ -336,6 +344,23 @@ function LocalAddressesList({
             </Button>
           </Box>
         </Box>
+      )}
+      {confirmDelete && (
+        <ConfirmDialog
+          title={`Remove ${selectedAliases.length} ${selectedAliases.length === 1 ? 'address' : 'addresses'}?`}
+          description="Removed addresses will no longer link to this room."
+          confirmLabel="Remove addresses"
+          busyLabel="Removing…"
+          busy={deleteState.status === AsyncStatus.Loading}
+          error={
+            deleteState.status === AsyncStatus.Error
+              ? 'Could not remove the selected addresses. Try again.'
+              : undefined
+          }
+          tone="critical"
+          onConfirm={handleDelete}
+          onCancel={() => setConfirmDelete(false)}
+        />
       )}
       {localAliases.map((alias) => {
         const published = publishedAliases.includes(alias);

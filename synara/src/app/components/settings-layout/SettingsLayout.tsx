@@ -50,6 +50,7 @@ export * from './settingsSearch';
 type SettingsDirtyContextValue = {
   setDirty: (key: string, dirty: boolean) => void;
   requestCloseGuarded: () => void;
+  runGuarded: (action: () => void) => void;
 };
 
 const SettingsDirtyContext = createContext<SettingsDirtyContextValue | null>(null);
@@ -64,6 +65,27 @@ export function useSettingsDirty(key: string, dirty: boolean) {
   }, [ctx, key, dirty]);
 }
 
+/** Returns a close handler that asks before discarding unsaved edits inside SettingsModal. */
+export function useSettingsRequestClose(fallbackClose: () => void): () => void {
+  const ctx = useContext(SettingsDirtyContext);
+  return ctx?.requestCloseGuarded ?? fallbackClose;
+}
+
+/** Guards a settings navigation action (e.g. switching page) when current page has unsaved edits. */
+export function useSettingsGuardAction(): (action: () => void) => void {
+  const ctx = useContext(SettingsDirtyContext);
+  return useCallback(
+    (action: () => void) => {
+      if (ctx) {
+        ctx.runGuarded(action);
+      } else {
+        action();
+      }
+    },
+    [ctx]
+  );
+}
+
 type SettingsModalProps = {
   requestClose: () => void;
   children: ReactNode;
@@ -72,6 +94,7 @@ type SettingsModalProps = {
 /** The dialog every settings surface (App, Room, Space) opens in. */
 export function SettingsModal({ requestClose, children }: SettingsModalProps) {
   const dirtyKeysRef = useRef(new Set<string>());
+  const pendingActionRef = useRef<(() => void) | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   const setDirty = useCallback((key: string, dirty: boolean) => {
@@ -79,17 +102,28 @@ export function SettingsModal({ requestClose, children }: SettingsModalProps) {
     else dirtyKeysRef.current.delete(key);
   }, []);
 
-  const requestCloseGuarded = useCallback(() => {
+  const runGuarded = useCallback((action: () => void) => {
     if (dirtyKeysRef.current.size > 0) {
+      pendingActionRef.current = action;
       setConfirmDiscard(true);
       return;
     }
-    requestClose();
-  }, [requestClose]);
+    action();
+  }, []);
+
+  const requestCloseGuarded = useCallback(() => {
+    runGuarded(requestClose);
+  }, [requestClose, runGuarded]);
+
+  useEffect(() => {
+    const onShortcutClose = () => requestCloseGuarded();
+    window.addEventListener('synara-settings-request-close', onShortcutClose);
+    return () => window.removeEventListener('synara-settings-request-close', onShortcutClose);
+  }, [requestCloseGuarded]);
 
   const contextValue = useMemo(
-    () => ({ setDirty, requestCloseGuarded }),
-    [setDirty, requestCloseGuarded]
+    () => ({ setDirty, requestCloseGuarded, runGuarded }),
+    [setDirty, requestCloseGuarded, runGuarded]
   );
 
   return (
@@ -97,16 +131,29 @@ export function SettingsModal({ requestClose, children }: SettingsModalProps) {
       <Overlay open backdrop={<OverlayBackdrop />}>
         <OverlayCenter>
           <FocusTrap
-            active={!confirmDiscard}
             focusTrapOptions={{
               initialFocus: false,
-              clickOutsideDeactivates: true,
-              onDeactivate: () => {
-                if (!confirmDiscard) {
-                  requestCloseGuarded();
+              clickOutsideDeactivates: (evt) => {
+                if (dirtyKeysRef.current.size > 0) {
+                  evt.preventDefault();
+                  evt.stopPropagation();
+                  pendingActionRef.current = requestClose;
+                  setConfirmDiscard(true);
+                  return false;
                 }
+                return true;
               },
-              escapeDeactivates: stopPropagation,
+              onDeactivate: requestClose,
+              escapeDeactivates: (evt) => {
+                if (dirtyKeysRef.current.size > 0) {
+                  evt.preventDefault();
+                  evt.stopPropagation();
+                  pendingActionRef.current = requestClose;
+                  setConfirmDiscard(true);
+                  return false;
+                }
+                return stopPropagation(evt);
+              },
             }}
           >
             {/* Named explicitly: its first header is the open page ("General"), not the dialog. */}
@@ -124,16 +171,21 @@ export function SettingsModal({ requestClose, children }: SettingsModalProps) {
       {confirmDiscard && (
         <ConfirmDialog
           title="Discard unsaved changes?"
-          description="You have unsaved changes in Settings. Closing now will discard them."
+          description="You have unsaved changes in Settings. Continuing will discard them."
           confirmLabel="Discard changes"
           cancelLabel="Keep editing"
           tone="critical"
           onConfirm={() => {
+            const action = pendingActionRef.current ?? requestClose;
+            pendingActionRef.current = null;
             dirtyKeysRef.current.clear();
             setConfirmDiscard(false);
-            requestClose();
+            action();
           }}
-          onCancel={() => setConfirmDiscard(false)}
+          onCancel={() => {
+            pendingActionRef.current = null;
+            setConfirmDiscard(false);
+          }}
         />
       )}
     </SettingsDirtyContext.Provider>

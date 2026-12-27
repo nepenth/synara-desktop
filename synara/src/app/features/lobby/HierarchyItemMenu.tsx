@@ -20,6 +20,7 @@ import { MSpaceChildContent } from '../../../types/matrix/room';
 import { AsyncStatus, useAsyncCallback } from '../../hooks/useAsyncCallback';
 import { removeSpaceChild, setSpaceChild } from './nativeSpaceChild';
 import { ConfirmDialog } from '../../components/confirm-dialog';
+import { showToast } from '../../components/toast';
 import { UseStateProvider } from '../../components/UseStateProvider';
 import { LeaveSpacePrompt } from '../../components/leave-space-prompt';
 import { LeaveRoomPrompt } from '../../components/leave-room-prompt';
@@ -56,6 +57,8 @@ function SuggestMenuItem({
   useEffect(() => {
     if (toggleState.status === AsyncStatus.Success) {
       requestClose();
+    } else if (toggleState.status === AsyncStatus.Error) {
+      showToast('Could not update suggested status. Try again.', { tone: 'critical' });
     }
   }, [requestClose, toggleState]);
 

@@ -13,11 +13,11 @@ import {
   Spinner,
   Text,
   as,
-  color,
   config,
 } from 'folds';
 import * as css from './ReactionViewer.css';
 import { Reaction } from '../../../components/message';
+import { InlineMessage } from '../../../components/inline-message';
 import { getShortcodeForEmoji } from '../../../plugins/emoji';
 import { UserAvatar, avatarLadderStyle } from '../../../components/user-avatar';
 import { useMediaAuthentication } from '../../../hooks/useMediaAuthentication';
@@ -81,11 +81,17 @@ export const ReactionViewer = as<'div', ReactionViewerProps>(
     const [redactError, setRedactError] = useState<string>();
 
     // The pill's spelling can change while the viewer is open (a sender
-    // adds the U+FE0F form); keep the selection on the same emoji.
-    const selectedReaction = findReactionByKey(reactions, selectedKey);
+    // adds the U+FE0F form), or the last reaction for that key may be removed.
+    const selectedReaction = findReactionByKey(reactions, selectedKey) ?? reactions[0];
+    const effectiveSelectedKey = selectedReaction?.key ?? '';
     const selectedSenders = selectedReaction?.senders ?? [];
     const senderNames = useReactionSenderNames();
-    const selectedShortcode = getShortcodeForEmoji(selectedKey) ?? selectedKey;
+    const shortcode = getShortcodeForEmoji(effectiveSelectedKey);
+    const reactionTitle = shortcode
+      ? `Reacted with :${shortcode}:`
+      : effectiveSelectedKey
+        ? `Reacted with ${effectiveSelectedKey}`
+        : 'Reactions';
 
     const handleRedactReaction = async (key: string, reactionEventId: string | undefined) => {
       if (!resolvedRoomId || !targetEventId || !reactionEventId) return;
@@ -132,7 +138,9 @@ export const ReactionViewer = as<'div', ReactionViewerProps>(
         <Box grow="Yes" direction="Column">
           <Header className={css.Header} variant="Surface" size="600">
             <Box grow="Yes">
-              <Text size="H3" truncate>{`Reacted with :${selectedShortcode}:`}</Text>
+              <Text size="H3" truncate>
+                {reactionTitle}
+              </Text>
             </Box>
             <IconButton size="300" onClick={requestClose} aria-label="Close">
               <Icon src={Icons.Cross} />
@@ -140,9 +148,7 @@ export const ReactionViewer = as<'div', ReactionViewerProps>(
           </Header>
           {redactError && (
             <Box style={{ padding: `0 ${config.space.S400}` }}>
-              <Text size="T200" style={{ color: color.Critical.Main }}>
-                {redactError}
-              </Text>
+              <InlineMessage tone="critical">{redactError}</InlineMessage>
             </Box>
           )}
 

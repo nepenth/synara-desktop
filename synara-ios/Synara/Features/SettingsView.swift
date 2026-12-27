@@ -1919,17 +1919,30 @@ private struct NotificationSettingsView: View {
                 }
                 .accessibilityIdentifier("NotificationPermissionStatus")
 
-                Button {
-                    requestNotifications()
-                } label: {
-                    if isRequestingNotifications {
-                        ProgressView()
-                    } else {
-                        Text(notificationStatus == .notDetermined ? "Enable notifications" : "Request notification permission")
+                if notificationStatus == .denied {
+                    Button {
+                        #if canImport(UIKit)
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            UIApplication.shared.open(url)
+                        }
+                        #endif
+                    } label: {
+                        Text("Open iOS Settings")
                     }
+                    .accessibilityIdentifier("NotificationOpenSystemSettingsButton")
+                } else {
+                    Button {
+                        requestNotifications()
+                    } label: {
+                        if isRequestingNotifications {
+                            ProgressView()
+                        } else {
+                            Text(notificationStatus == .notDetermined ? "Enable notifications" : "Request notification permission")
+                        }
+                    }
+                    .disabled(isRequestingNotifications)
+                    .accessibilityIdentifier("NotificationPermissionButton")
                 }
-                .disabled(isRequestingNotifications)
-                .accessibilityIdentifier("NotificationPermissionButton")
             }
 
             pushRuleSections

@@ -88,13 +88,15 @@ export function RoomEncryption({ permissions }: RoomEncryptionProps) {
   const [optInPrompt, setOptInPrompt] = useState(false);
 
   const handleEnable = () => {
-    enable();
-    setPrompt(false);
+    enable()
+      .then(() => setPrompt(false))
+      .catch(() => undefined);
   };
 
   const handleOptIn = () => {
-    optIn();
-    setOptInPrompt(false);
+    optIn()
+      .then(() => setOptInPrompt(false))
+      .catch(() => undefined);
   };
 
   return (
@@ -199,6 +201,14 @@ export function RoomEncryption({ permissions }: RoomEncryptionProps) {
               busyLabel="Enabling…"
               tone="primary"
               busy={optingIn}
+              error={
+                optInState.status === AsyncStatus.Error
+                  ? composerErrorMessage(
+                      optInState.error,
+                      'Could not enable encrypted state events. Try again.'
+                    )
+                  : undefined
+              }
               onConfirm={handleOptIn}
               onCancel={() => setOptInPrompt(false)}
             />

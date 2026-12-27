@@ -153,6 +153,7 @@ function RoomNoteItem({
             onClick={handleToggleTodo}
             size="300"
             variant="Primary"
+            aria-label={item.completedAt ? 'Mark ToDo active' : 'Complete ToDo'}
           />
         )}
         <Chip
@@ -187,7 +188,7 @@ function RoomNoteItem({
         <Box alignItems="Center" gap="200">
           <Text size="T200" priority="300" truncate>
             {senderName ? `${senderName} · ` : ''}
-            {item.eventTs ? formatNoteTime(item.eventTs) : item.eventId}
+            {item.eventTs ? formatNoteTime(item.eventTs) : 'Saved message'}
           </Text>
         </Box>
       )}

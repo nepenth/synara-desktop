@@ -41,16 +41,21 @@ final class AgentNotificationPreferencesEditor: ObservableObject {
 
     /// Applies the edit and saves. Edits made while a save is in flight are
     /// sent after it, newest last.
+    func setValidationError(_ text: String) {
+        message = text
+    }
+
+    @discardableResult
     func update(
         _ change: (inout Preferences) -> Void,
         save: @escaping (Preferences) async throws -> Preferences
-    ) async {
-        guard var next = preferences else { return }
+    ) async -> Bool {
+        guard var next = preferences else { return false }
         change(&next)
-        guard next != preferences else { return }
+        guard next != preferences else { return true }
         preferences = next
         message = nil
-        guard isSaving == false else { return }
+        guard isSaving == false else { return true }
         isSaving = true
         defer { isSaving = false }
         while let target = preferences, target != saved {
@@ -64,9 +69,10 @@ final class AgentNotificationPreferencesEditor: ObservableObject {
             } catch {
                 preferences = saved
                 message = Self.saveFailedMessage
-                return
+                return false
             }
         }
+        return true
     }
 }
 
@@ -190,11 +196,20 @@ struct AgentNotificationSettingsView: View {
 
     private func addAgent() {
         let id = agentID.trimmingCharacters(in: .whitespacesAndNewlines)
-        agentID = ""
         guard id.isEmpty == false else { return }
-        apply { preferences in
-            if preferences.agentUserIDs.contains(id) == false {
-                preferences.agentUserIDs.append(id)
+        guard id.hasPrefix("@"), id.contains(":"), id.count >= 4 else {
+            editor.setValidationError(String(localized: "Enter a full Matrix user ID like @agent:example.org."))
+            return
+        }
+        let matrix = environment.matrix
+        Task {
+            let saved = await editor.update({ preferences in
+                if preferences.agentUserIDs.contains(id) == false {
+                    preferences.agentUserIDs.append(id)
+                }
+            }) { try await matrix.setAgentNotificationPreferences($0) }
+            if saved {
+                agentID = ""
             }
         }
     }

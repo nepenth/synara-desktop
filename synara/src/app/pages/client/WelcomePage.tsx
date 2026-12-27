@@ -1,7 +1,9 @@
 import React, { MouseEvent } from 'react';
-import { Box, Text, color, config, toRem } from 'folds';
+import { useNavigate } from 'react-router-dom';
+import { Box, Button, Icon, Icons, Text, color, config, toRem } from 'folds';
 import { Page } from '../../components/page';
 import { SynaraMark } from '../auth/SynaraMark';
+import { getDirectCreatePath, getExplorePath, getHomeCreatePath } from '../pathUtils';
 import {
   APP_VERSION,
   SYNARA_BUYMEACOFFEE_URL,
@@ -31,6 +33,8 @@ function ExternalLink({
 }
 
 export function WelcomePage() {
+  const navigate = useNavigate();
+
   return (
     <Page>
       <ShowRoomListHeader />
@@ -63,8 +67,45 @@ export function WelcomePage() {
             </Box>
           </Box>
           <Text size="T300" priority="400">
-            Pick a room or direct message from the sidebar.
+            Pick a room or direct message from the sidebar, or start a new conversation.
           </Text>
+          <Box gap="200" wrap="Wrap" justifyContent="Center">
+            <Button
+              type="button"
+              size="300"
+              radii="300"
+              variant="Primary"
+              fill="Solid"
+              before={<Icon size="100" src={Icons.Plus} />}
+              onClick={() => navigate(getHomeCreatePath())}
+            >
+              <Text size="B300">Create room</Text>
+            </Button>
+            <Button
+              type="button"
+              size="300"
+              radii="300"
+              variant="Secondary"
+              fill="Soft"
+              outlined
+              before={<Icon size="100" src={Icons.User} />}
+              onClick={() => navigate(getDirectCreatePath())}
+            >
+              <Text size="B300">New message</Text>
+            </Button>
+            <Button
+              type="button"
+              size="300"
+              radii="300"
+              variant="Secondary"
+              fill="Soft"
+              outlined
+              before={<Icon size="100" src={Icons.Explore} />}
+              onClick={() => navigate(getExplorePath())}
+            >
+              <Text size="B300">Explore rooms</Text>
+            </Button>
+          </Box>
           <Box
             as="nav"
             aria-label="Synara links"

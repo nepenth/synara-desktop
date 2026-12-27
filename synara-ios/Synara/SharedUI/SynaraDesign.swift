@@ -1928,6 +1928,62 @@ struct SynaraTimelineSkeletonList: View {
     }
 }
 
+struct SynaraInlineMessage: View {
+    enum Tone {
+        case critical
+        case warning
+        case info
+        case success
+
+        var systemImage: String {
+            switch self {
+            case .critical, .warning: return "exclamationmark.triangle.fill"
+            case .info: return "info.circle.fill"
+            case .success: return "checkmark.circle.fill"
+            }
+        }
+
+        var foreground: Color {
+            switch self {
+            case .critical: return SynaraColor.criticalText
+            case .warning: return SynaraColor.warningText
+            case .info: return SynaraColor.accentText
+            case .success: return SynaraColor.successText
+            }
+        }
+
+        var fill: Color {
+            switch self {
+            case .critical: return SynaraColor.critical.opacity(0.12)
+            case .warning: return SynaraColor.warning.opacity(0.14)
+            case .info: return SynaraColor.accent.opacity(0.12)
+            case .success: return SynaraColor.success.opacity(0.12)
+            }
+        }
+    }
+
+    let tone: Tone
+    let message: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: SynaraSpacing.small) {
+            Image(systemName: tone.systemImage)
+                .font(SynaraTypography.supporting)
+                .foregroundStyle(tone.foreground)
+                .accessibilityHidden(true)
+            Text(message)
+                .font(SynaraTypography.supporting)
+                .foregroundStyle(tone.foreground)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, SynaraSpacing.medium)
+        .padding(.vertical, SynaraSpacing.small)
+        .background(tone.fill, in: RoundedRectangle(cornerRadius: SynaraRadius.control, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
 struct SynaraErrorState: View {
     let title: String
     let message: String

@@ -111,17 +111,14 @@ export function DesktopAppShortcuts() {
           return true;
         case 'settings':
         case 'go-settings': {
-          // Toggles, like the account avatar: a second press closes Settings,
-          // returning to the prior route when history exists. Never stack over
-          // another modal dialog such as ConfirmDialog.
+          // Never open or close Settings while a confirmation / alertdialog is active.
+          if (typeof document !== 'undefined' && document.querySelector('[role="alertdialog"]')) {
+            return false;
+          }
           const appSettingsOpen = Boolean(store.get(appSettingsAtom));
           if (!settingsRoute && !appSettingsOpen && portalOpen()) return false;
-          if (settingsRoute) {
-            if (typeof window !== 'undefined' && window.history.state?.idx > 0) {
-              navigate(-1);
-            } else {
-              navigate(getHomePath());
-            }
+          if (settingsRoute || appSettingsOpen) {
+            window.dispatchEvent(new CustomEvent('synara-settings-request-close'));
           } else {
             toggleSettings();
           }

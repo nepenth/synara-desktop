@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, Icon, Icons, Text } from 'folds';
+import { Button, Icon, IconButton, Icons, Text } from 'folds';
 import { TRANSIENT_MOTION, transientMotionAllowed } from '../../utils/motion';
 import { toastPlacement, type ToastPlacement } from './toastPlacement';
 import {
@@ -103,7 +103,7 @@ function ToastView({ toast }: { toast: Toast }) {
       <Text className={css.ToastText} size="T300">
         {toast.message}
       </Text>
-      {toast.action && (
+      {toast.action ? (
         <Button
           type="button"
           size="300"
@@ -118,7 +118,19 @@ function ToastView({ toast }: { toast: Toast }) {
         >
           <Text size="B300">{toast.action.label}</Text>
         </Button>
-      )}
+      ) : interactive ? (
+        <IconButton
+          type="button"
+          size="300"
+          radii="Pill"
+          variant="Surface"
+          fill="None"
+          aria-label="Dismiss notification"
+          onClick={() => dismissToast(toast.id)}
+        >
+          <Icon size="100" src={Icons.Cross} />
+        </IconButton>
+      ) : null}
     </div>
   );
 }
@@ -136,13 +148,16 @@ export function ToastHost() {
   const toast = useSyncExternalStore(subscribeToast, currentToast, currentToast);
   const isCritical = toast?.tone === 'critical';
   return createPortal(
-    <div
-      role={isCritical ? 'alert' : 'status'}
-      aria-live={isCritical ? 'assertive' : 'polite'}
-      aria-atomic="true"
-    >
-      {toast && <ToastView key={toast.id} toast={toast} />}
-    </div>,
+    <>
+      <div role="status" aria-live="polite" aria-atomic="true">
+        {toast && !isCritical && <ToastView key={toast.id} toast={toast} />}
+      </div>
+      {toast && isCritical && (
+        <div role="alert" aria-live="assertive" aria-atomic="true">
+          <ToastView key={toast.id} toast={toast} />
+        </div>
+      )}
+    </>,
     document.body
   );
 }

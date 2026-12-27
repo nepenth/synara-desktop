@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Box, config, Icon, Icons, Line, Text } from 'folds';
+import { Box, Button, config, Icon, Icons, Line, Text } from 'folds';
 import type { NativeSession } from '../../native/nativeSession';
 import { useSyncState } from '../../hooks/useSyncState';
 import { ContainerColor } from '../../styles/ContainerColor.css';
@@ -69,40 +69,66 @@ export function SyncStatus({ session }: SyncStatusProps) {
   );
   const bannerVariant = getSyncStatusBannerVariant(currentSyncState, signedInSession);
 
-  const banners: React.ReactElement[] = [];
+  const banners: Array<{
+    key: string;
+    variant: 'Warning' | 'Critical' | 'Success';
+    element: React.ReactElement;
+  }> = [];
   if (slidingSyncCapable === false) {
-    banners.push(
-      <Box
-        key="capability"
-        role="status"
-        aria-live="polite"
-        className={ContainerColor({ variant: 'Warning' })}
-        style={{ padding: `${config.space.S100} ${config.space.S300}` }}
-        alignItems="Center"
-        justifyContent="Center"
-        gap="200"
-      >
-        <Icon size="100" src={Icons.Warning} aria-hidden />
-        <Text size="L400">{getSlidingSyncCapabilityBannerCopy()}</Text>
-      </Box>
-    );
+    banners.push({
+      key: 'capability',
+      variant: 'Warning',
+      element: (
+        <Box
+          role="status"
+          aria-live="polite"
+          className={ContainerColor({ variant: 'Warning' })}
+          style={{ padding: `${config.space.S100} ${config.space.S300}` }}
+          alignItems="Center"
+          justifyContent="Center"
+          gap="200"
+        >
+          <Icon size="100" src={Icons.Warning} aria-hidden />
+          <Text size="L400">{getSlidingSyncCapabilityBannerCopy()}</Text>
+        </Box>
+      ),
+    });
   }
   if (bannerCopy && bannerVariant) {
-    banners.push(
-      <Box
-        key="connection"
-        role="status"
-        aria-live={bannerVariant === 'Critical' ? 'assertive' : 'polite'}
-        className={ContainerColor({ variant: bannerVariant })}
-        style={{ padding: `${config.space.S100} ${config.space.S300}` }}
-        alignItems="Center"
-        justifyContent="Center"
-        gap="200"
-      >
-        <Icon size="100" src={Icons.Warning} aria-hidden />
-        <Text size="L400">{bannerCopy}</Text>
-      </Box>
-    );
+    banners.push({
+      key: 'connection',
+      variant: bannerVariant,
+      element: (
+        <Box
+          role="status"
+          aria-live={bannerVariant === 'Critical' ? 'assertive' : 'polite'}
+          className={ContainerColor({ variant: bannerVariant })}
+          style={{ padding: `${config.space.S100} ${config.space.S300}` }}
+          alignItems="Center"
+          justifyContent="Center"
+          gap="300"
+          wrap="Wrap"
+        >
+          <Box alignItems="Center" gap="200">
+            <Icon size="100" src={Icons.Warning} aria-hidden />
+            <Text size="L400">{bannerCopy}</Text>
+          </Box>
+          {bannerVariant === 'Critical' && (
+            <Button
+              type="button"
+              size="300"
+              radii="300"
+              variant="Secondary"
+              fill="Soft"
+              outlined
+              onClick={() => void session.retrySyncNow().catch(() => undefined)}
+            >
+              <Text size="B300">Reconnect</Text>
+            </Button>
+          )}
+        </Box>
+      ),
+    });
   }
   const beam = <ConnectionBeam phase={beamPhase} />;
   if (banners.length === 0) {
@@ -112,10 +138,10 @@ export function SyncStatus({ session }: SyncStatusProps) {
   return (
     <Box direction="Column" shrink="No">
       {beam}
-      {banners.map((banner, idx) => (
-        <Box key={idx} direction="Column" shrink="No">
-          {banner}
-          <Line variant={idx === 0 ? 'Warning' : (bannerVariant ?? 'Warning')} size="300" />
+      {banners.map((banner) => (
+        <Box key={banner.key} direction="Column" shrink="No">
+          {banner.element}
+          <Line variant={banner.variant} size="300" />
         </Box>
       ))}
     </Box>

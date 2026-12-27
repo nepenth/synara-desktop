@@ -69,6 +69,8 @@ import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desk
 import { getSettings } from '../../state/settings';
 
 import { nativeSession } from '../../native/nativeSession';
+import { useOpenAppSettings } from '../../state/appSettings';
+import { SettingsPages } from '../../features/settings/settingsPages';
 import { composerErrorMessage } from '../../features/room/composerSendError';
 import { LiveVoiceController } from '../../features/room/LiveVoiceController';
 function ClientRootLoading({ status }: { status: string }) {
@@ -336,6 +338,7 @@ export function ClientRoot({ children }: ClientRootProps) {
   const [logoutError, setLogoutError] = useState<string>();
   const [loggingOut, setLoggingOut] = useState(false);
   const [sessionSaveFailed, setSessionSaveFailed] = useState(false);
+  const openAppSettings = useOpenAppSettings();
   // Every Log Out button opens the confirmation; only LogoutDialog's confirm
   // deletes local data.
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
@@ -552,9 +555,9 @@ export function ClientRoot({ children }: ClientRootProps) {
               variant="Secondary"
               fill="Soft"
               outlined
-              onClick={() => window.location.reload()}
+              onClick={() => openAppSettings({ page: SettingsPages.DiagnosticsPage })}
             >
-              <Text size="B300">Reload session</Text>
+              <Text size="B300">Open Diagnostics</Text>
             </Button>
           </Box>
         </Box>

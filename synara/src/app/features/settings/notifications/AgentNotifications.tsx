@@ -11,6 +11,7 @@ import {
 } from './nativeAgentNotificationPreferences';
 import { SettingsSection } from '../../../components/settings-layout';
 import { composerErrorMessage } from '../../room/composerSendError';
+import { isUserId } from '../../../utils/matrix';
 import { InlineMessage } from '../../../components/inline-message';
 import { useSetting } from '../../../state/hooks/settings';
 import { settingsAtom } from '../../../state/settings';
@@ -95,6 +96,7 @@ export function AgentNotifications() {
     try {
       setDraft(await saveAgentNotificationPreferences(next));
       setMessage({ tone: 'success', text: 'Saved to your account.' });
+      return true;
     } catch (error) {
       setDraft(previous);
       setMessage({
@@ -104,6 +106,7 @@ export function AgentNotifications() {
           'Synara could not save your agent notification settings. Try again.'
         ),
       });
+      return false;
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -166,9 +169,21 @@ export function AgentNotifications() {
                 onSubmit={(event) => {
                   event.preventDefault();
                   const id = agentId.trim();
-                  if (id && !draft.agentUserIds.includes(id))
-                    void save({ ...draft, agentUserIds: [...draft.agentUserIds, id] });
-                  setAgentId('');
+                  if (!id) return;
+                  if (!isUserId(id)) {
+                    setMessage({
+                      tone: 'critical',
+                      text: 'Enter a full Matrix user ID like @agent:example.org.',
+                    });
+                    return;
+                  }
+                  if (draft.agentUserIds.includes(id)) {
+                    setAgentId('');
+                    return;
+                  }
+                  void save({ ...draft, agentUserIds: [...draft.agentUserIds, id] }).then((ok) => {
+                    if (ok) setAgentId('');
+                  });
                 }}
               >
                 <Box grow="Yes" direction="Column" gap="100">

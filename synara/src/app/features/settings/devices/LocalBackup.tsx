@@ -20,6 +20,7 @@ import { InlineMessage } from '../../../components/inline-message';
 
 function NativeExportKeys() {
   const alive = useAlive();
+  const [mismatchError, setMismatchError] = useState(false);
   const [result, setResult] = useState<NativeRoomKeyTransferResult>();
   const [exportState, exportKeys] = useAsyncCallback<void, Error, [string]>(
     useCallback(async (passphrase) => {
@@ -35,13 +36,19 @@ function NativeExportKeys() {
       passwordInput: HTMLInputElement;
       confirmPasswordInput: HTMLInputElement;
     };
-    if (passwordInput.value !== confirmPasswordInput.value) return;
-    exportKeys(passwordInput.value).then(() => {
-      if (alive()) {
-        passwordInput.value = '';
-        confirmPasswordInput.value = '';
-      }
-    });
+    if (passwordInput.value !== confirmPasswordInput.value) {
+      setMismatchError(true);
+      return;
+    }
+    setMismatchError(false);
+    exportKeys(passwordInput.value)
+      .then(() => {
+        if (alive()) {
+          passwordInput.value = '';
+          confirmPasswordInput.value = '';
+        }
+      })
+      .catch(() => undefined);
   };
 
   return (
@@ -101,6 +108,11 @@ function NativeExportKeys() {
             </Text>
           </Button>
         </Box>
+        {mismatchError && (
+          <InlineMessage tone="critical">
+            Passwords do not match. Check both fields and try again.
+          </InlineMessage>
+        )}
         {result && (
           <InlineMessage tone="success">
             Exported {result.keysProcessed} keys from {result.roomsTouched} rooms to{' '}

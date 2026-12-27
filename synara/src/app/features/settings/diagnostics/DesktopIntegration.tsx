@@ -111,11 +111,14 @@ function SecretStoreTile() {
   useEffect(() => {
     let active = true;
 
-    platformSessionStore.getStatus().then((nextStatus) => {
-      if (!active) return;
-      setStatus(nextStatus);
-      setNativeStoreError(getSessionBootstrapResult().nativeStoreError);
-    });
+    platformSessionStore
+      .getStatus()
+      .then((nextStatus) => {
+        if (!active) return;
+        setStatus(nextStatus);
+        setNativeStoreError(getSessionBootstrapResult().nativeStoreError);
+      })
+      .catch(() => undefined);
 
     return () => {
       active = false;
@@ -182,10 +185,14 @@ export function DesktopIntegrationSection() {
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
-      const nextStatus = await getPlatformIntegrationStatus();
-      if (!cancelled) setStatus(nextStatus);
+      try {
+        const nextStatus = await getPlatformIntegrationStatus();
+        if (!cancelled) setStatus(nextStatus);
+      } catch {
+        // Keep default fallback status when integration probe is unavailable.
+      }
     };
-    load();
+    void load();
     return () => {
       cancelled = true;
     };

@@ -30,6 +30,7 @@ export function X509IdentityCard() {
     label: string;
     fingerprint: string;
   } | null>(null);
+  const [confirmReloadSession, setConfirmReloadSession] = useState(false);
   const [status, setStatus] = useState<NativeX509IdentityStatus>(EMPTY_STATUS);
   const [busy, setBusy] = useState(false);
   const [removingCa, setRemovingCa] = useState(false);
@@ -148,7 +149,12 @@ export function X509IdentityCard() {
           <Text size="B300">{status.signerImported ? 'Replace signer' : 'Import signer'}</Text>
         </Button>
         {status.reloadRequired && (
-          <Button size="300" radii="300" variant="Primary" onClick={() => reloadNativeSession()}>
+          <Button
+            size="300"
+            radii="300"
+            variant="Primary"
+            onClick={() => setConfirmReloadSession(true)}
+          >
             <Text size="B300">Reload session</Text>
           </Button>
         )}
@@ -202,6 +208,19 @@ export function X509IdentityCard() {
         </Text>
       )}
       {error && <InlineMessage tone="critical">{error}</InlineMessage>}
+      {confirmReloadSession && (
+        <ConfirmDialog
+          title="Reload session?"
+          description="Reloading applies your X.509 certificate settings and briefly reconnects Synara."
+          confirmLabel="Reload session"
+          tone="primary"
+          onConfirm={() => {
+            setConfirmReloadSession(false);
+            reloadNativeSession();
+          }}
+          onCancel={() => setConfirmReloadSession(false)}
+        />
+      )}
       {confirmRemoveCa && (
         <ConfirmDialog
           title={`Remove certificate authority "${confirmRemoveCa.label}"?`}

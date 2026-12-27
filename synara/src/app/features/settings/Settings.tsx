@@ -3,7 +3,13 @@ import { Avatar, Button, Icon, IconButton, Icons, Text } from 'folds';
 import { General } from './general';
 import { AppearancePage as AppearanceSettings } from './appearance';
 import { PageRoot } from '../../components/page';
-import { revealSetting, SettingsNav, SettingsNavGroup } from '../../components/settings-layout';
+import {
+  revealSetting,
+  SettingsNav,
+  SettingsNavGroup,
+  useSettingsGuardAction,
+  useSettingsRequestClose,
+} from '../../components/settings-layout';
 import { ScreenSize, useScreenSizeContext } from '../../hooks/useScreenSize';
 import { Account } from './account';
 import { useUserProfile } from '../../hooks/useUserProfile';
@@ -240,12 +246,20 @@ export function Settings({ initialPage, initialSetting, requestClose }: Settings
     if (initialSetting) revealSetting(initialSetting);
   }, [initialSetting]);
 
+  const guardedRequestClose = useSettingsRequestClose(requestClose);
+  const guardAction = useSettingsGuardAction();
+
+  const handleSelectPage = (nextPage: SettingsPages) => {
+    if (nextPage === activePage) return;
+    guardAction(() => setActivePage(nextPage));
+  };
+
   const handlePageRequestClose = () => {
     if (screenSize === ScreenSize.Mobile) {
-      setActivePage(undefined);
+      guardAction(() => setActivePage(undefined));
       return;
     }
-    requestClose();
+    guardedRequestClose();
   };
 
   return (
@@ -271,7 +285,7 @@ export function Settings({ initialPage, initialSetting, requestClose }: Settings
               screenSize === ScreenSize.Mobile ? (
                 <IconButton
                   className={depthCss.quietInteractiveSurface}
-                  onClick={requestClose}
+                  onClick={guardedRequestClose}
                   variant="Surface"
                   fill="None"
                   aria-label="Close"
@@ -283,7 +297,7 @@ export function Settings({ initialPage, initialSetting, requestClose }: Settings
             groups={navGroups}
             searchIndex={searchIndex}
             active={activePage}
-            onSelect={setActivePage}
+            onSelect={handleSelectPage}
             footer={
               <UseStateProvider initial={false}>
                 {(logout, setLogout) => (

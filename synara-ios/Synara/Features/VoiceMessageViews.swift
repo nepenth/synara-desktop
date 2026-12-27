@@ -315,7 +315,7 @@ struct VoiceRecorderComposerBar: View {
             Button(action: onSend) {
                 ZStack {
                     Circle()
-                        .fill(SynaraColor.accent)
+                        .fill(SynaraColor.accentFill)
                         .frame(width: 36, height: 36)
                     if isSending {
                         ProgressView()

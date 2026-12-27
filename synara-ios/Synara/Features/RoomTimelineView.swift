@@ -1950,7 +1950,7 @@ struct RoomTimelineView: View {
                     proxy.scrollTo(eventID, anchor: anchor)
                 }
             }
-            if animated {
+            if animated && accessibilityReduceMotion == false {
                 withAnimation(.easeInOut(duration: 0.2)) {
                     scroll()
                 }
@@ -10157,7 +10157,7 @@ private struct TimelineForwardSheet: View {
                 Alert(
                     title: Text("Cannot Forward"),
                     message: Text(message),
-                    dismissButton: .cancel(Text("OK"))
+                    dismissButton: .cancel(Text("Dismiss"))
                 )
             }
         }
@@ -11455,7 +11455,7 @@ private struct ComposerView: View {
     }
 
     private var sendButtonTint: Color {
-        canSubmit && isBusy == false ? SynaraColor.accent : SynaraColor.secondarySurface
+        canSubmit && isBusy == false ? SynaraColor.accentFill : SynaraColor.secondarySurface
     }
 
     /// A send or a command in flight.

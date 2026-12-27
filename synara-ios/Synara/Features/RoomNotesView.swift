@@ -306,6 +306,7 @@ struct RoomNotesView: View {
                 isDraftFocused = false
             }
         case .failure(let error):
+            SynaraHaptics.trigger(.error)
             errorMessage = error.errorDescription ?? String(localized: "Personal notes could not be synced.")
         }
     }

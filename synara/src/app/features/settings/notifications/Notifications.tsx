@@ -119,7 +119,7 @@ function NativeModePicker({
   );
 }
 
-type PushRuleSection = 'defaults' | 'mentions' | 'keywords';
+type PushRuleSection = 'defaults' | 'room-defaults' | 'mentions' | 'keywords';
 
 function SectionError({ message }: { message?: string }) {
   if (!message) return null;
@@ -175,8 +175,10 @@ function NativePushRulesEditor() {
     writeError?.section === section ? writeError.message : undefined;
 
   const setDefault = (encrypted: boolean, oneToOne: boolean, mode: NativePushRuleMode) => {
-    save('defaults', "Couldn't change this notification setting. Try again.", () =>
-      nativePushRulesSetDefault(encrypted, oneToOne, mode)
+    save(
+      oneToOne ? 'defaults' : 'room-defaults',
+      "Couldn't change this notification setting. Try again.",
+      () => nativePushRulesSetDefault(encrypted, oneToOne, mode)
     );
   };
 
@@ -221,6 +223,7 @@ function NativePushRulesEditor() {
         {modeRow('Encrypted', 'Encrypted rooms', snapshot?.groupEncrypted, (mode) =>
           setDefault(true, false, mode)
         )}
+        <SectionError message={sectionError('room-defaults')} />
       </SettingsSection>
 
       <SettingsSection title="Mentions" description="Always notify when a message mentions you.">

@@ -292,6 +292,7 @@ export function Devices({ requestClose }: DevicesProps) {
     otherDevices,
     refreshDeviceList,
     verificationStatus,
+    snapshotFailed,
     snapshotPending,
   } = useDeviceSnapshotState();
 
@@ -316,17 +317,50 @@ export function Devices({ requestClose }: DevicesProps) {
               options={<DeviceLogoutBtn />}
             ></DeviceTile>
           </SequenceCard>
+        ) : snapshotFailed ? (
+          <SequenceCard
+            className={SequenceCardStyle}
+            variant="SurfaceVariant"
+            direction="Column"
+            gap="300"
+          >
+            <InlineMessage tone="critical">
+              Couldn’t load your active sessions. Check your connection and try again.
+            </InlineMessage>
+            <Box>
+              <Button
+                type="button"
+                size="300"
+                radii="300"
+                variant="Secondary"
+                fill="Soft"
+                outlined
+                onClick={() => void refreshDeviceList()}
+              >
+                <Text size="B300">Retry</Text>
+              </Button>
+            </Box>
+          </SequenceCard>
         ) : (
           <DeviceTilePlaceholder />
         )}
       </SettingsSection>
       {snapshotPending && <DevicesPlaceholder />}
-      {otherDevices && (
+      {otherDevices && otherDevices.length > 0 && (
         <OtherDevices
           devices={otherDevices}
           refreshDeviceList={refreshDeviceList}
           showVerification={verificationStatus === 'verified'}
         />
+      )}
+      {otherDevices && otherDevices.length === 0 && (
+        <SettingsSection title="Other sessions">
+          <SequenceCard className={SequenceCardStyle} variant="SurfaceVariant" direction="Column">
+            <Text size="T300" priority="300">
+              No other active sessions on this account.
+            </Text>
+          </SequenceCard>
+        </SettingsSection>
       )}
       <LocalBackup />
     </SettingsPage>

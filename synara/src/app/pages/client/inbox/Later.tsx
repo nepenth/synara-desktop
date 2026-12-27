@@ -482,10 +482,15 @@ export function Later() {
                       : t('modernization.later.empty', 'No saved messages or reminders.')}
                   </Text>
                   <Text size="T200" priority="300">
-                    {t(
-                      'modernization.later.empty_description',
-                      'Use a message menu to save something for later or set a reminder.'
-                    )}
+                    {showDone
+                      ? t(
+                          'modernization.later.empty_done_description',
+                          'Items you mark as done will appear here.'
+                        )
+                      : t(
+                          'modernization.later.empty_description',
+                          'Use a message menu to save something for later or set a reminder.'
+                        )}
                   </Text>
                 </SequenceCard>
               )}
