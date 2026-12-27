@@ -1,22 +1,6 @@
 import React, { memo, useCallback, useMemo, useState } from 'react';
-import FocusTrap from '../FocusTrap';
-import {
-  Box,
-  Button,
-  Chip,
-  Header,
-  Icon,
-  IconButton,
-  Icons,
-  Overlay,
-  OverlayBackdrop,
-  OverlayCenter,
-  Text,
-  color,
-  config,
-  toRem,
-} from 'folds';
-import { Dialog } from '../modal-dialog';
+import { Box, Button, Chip, Icon, Icons, Text, color, config, toRem } from 'folds';
+import { ConfirmDialog } from '../confirm-dialog';
 import { InlineMessage } from '../inline-message';
 import { useTranslation } from 'react-i18next';
 import { HermesAgentPayload, HermesCodeBlock, hermesPayloadToMarkdown } from '../../utils/hermes';
@@ -272,78 +256,26 @@ export const HermesAgentCard = memo(({ payload }: HermesAgentCardProps) => {
       }}
     >
       {pendingUrlAction ? (
-        <Overlay open backdrop={<OverlayBackdrop />}>
-          <OverlayCenter>
-            <FocusTrap
-              focusTrapOptions={{
-                initialFocus: false,
-                clickOutsideDeactivates: true,
-                escapeDeactivates: true,
-              }}
-            >
-              <Dialog variant="Primary">
-                <Header
-                  style={{
-                    padding: `0 ${config.space.S200} 0 ${config.space.S400}`,
-                    borderBottomWidth: config.borderWidth.B300,
-                  }}
-                  variant="Surface"
-                  size="300"
-                >
-                  <Box grow="Yes">
-                    <Text as="h2" size="H4">
-                      {t('modernization.hermes.confirm_action', 'Open link')}
-                    </Text>
-                  </Box>
-                  <IconButton
-                    size="300"
-                    onClick={handleActionOpenCancel}
-                    radii="300"
-                    aria-label="Close"
-                  >
-                    <Icon src={Icons.Cross} />
-                  </IconButton>
-                </Header>
-                <Box style={{ padding: config.space.S400 }} direction="Column" gap="400">
-                  <Text priority="400">
-                    {t('modernization.hermes.confirm_action_description', {
-                      title: pendingActionTitle,
-                      defaultValue: `Open "${pendingActionTitle}" in an external browser?`,
-                    })}
-                  </Text>
-                  <Text size="T200" priority="300" style={{ wordBreak: 'break-word' }}>
-                    {pendingActionUrl}
-                  </Text>
-                  <Box direction="Row" gap="200" justifyContent="End">
-                    <Button
-                      variant="Secondary"
-                      fill="Soft"
-                      outlined
-                      size="300"
-                      radii="300"
-                      onClick={handleActionOpenCancel}
-                    >
-                      <Text size="B300">
-                        {t('modernization.hermes.confirm_action_cancel', 'Cancel')}
-                      </Text>
-                    </Button>
-                    <Button
-                      variant="Primary"
-                      fill="Solid"
-                      size="300"
-                      radii="300"
-                      onClick={handleActionOpenConfirmed}
-                    >
-                      <Text size="B300">
-                        {t('modernization.hermes.confirm_action_open', 'Open')}
-                      </Text>
-                    </Button>
-                  </Box>
-                </Box>
-              </Dialog>
-            </FocusTrap>
-          </OverlayCenter>
-        </Overlay>
+        <ConfirmDialog
+          title={t('modernization.hermes.confirm_action', 'Open external link?')}
+          description={t('modernization.hermes.confirm_action_description', {
+            title: pendingActionTitle,
+            defaultValue: `Open "${pendingActionTitle}" in your external browser?`,
+          })}
+          confirmLabel={t('modernization.hermes.confirm_action_open', 'Open link')}
+          cancelLabel={t('modernization.hermes.confirm_action_cancel', 'Cancel')}
+          tone="primary"
+          onConfirm={handleActionOpenConfirmed}
+          onCancel={handleActionOpenCancel}
+        >
+          <Text
+            size="T200"
+            priority="300"
+            style={{ fontFamily: 'var(--font-mono)', wordBreak: 'break-all' }}
+          >
+            {pendingActionUrl}
+          </Text>
+        </ConfirmDialog>
       ) : null}
 
       <Box justifyContent="SpaceBetween" alignItems="Start" gap="300">

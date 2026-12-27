@@ -1431,11 +1431,7 @@ struct ActiveGeneralLiveVoicePill: View {
                         .font(SynaraTypography.supporting.weight(.semibold))
                         .foregroundStyle(SynaraColor.primaryText)
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
-                    Text(service.isDownlinkPlaying
-                         ? String(localized: "Speaking · Direct")
-                         : (service.state == .connecting
-                            ? String(localized: "Connecting…")
-                            : String(localized: "Direct · Tap to open")))
+                    Text(pillStatusSubtitle)
                         .font(SynaraTypography.fineMeta)
                         .foregroundStyle(SynaraColor.secondaryText)
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
@@ -1446,6 +1442,23 @@ struct ActiveGeneralLiveVoicePill: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("ActiveGeneralLiveVoiceOpenButton")
+    }
+
+    private var pillStatusSubtitle: String {
+        let isRoom = service.isStandaloneSession == false && service.activeRoomID != nil
+        let scope = isRoom ? String(localized: "Room") : String(localized: "Direct")
+        if service.state == .connecting {
+            return String(localized: "Connecting · \(scope)")
+        }
+        if service.isDownlinkPlaying {
+            return String(localized: "Speaking · \(scope)")
+        }
+        if service.isPushToTalk == false && service.isMuted {
+            return String(localized: "Muted · \(scope)")
+        }
+        return isRoom
+            ? String(localized: "Room · Tap to return")
+            : String(localized: "Direct · Tap to open")
     }
 
     private func endButton(fullWidth: Bool) -> some View {

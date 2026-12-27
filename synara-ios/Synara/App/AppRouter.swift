@@ -63,7 +63,7 @@ final class AppRouter: ObservableObject {
             activityPath = []
         case .later:
             selectedTab = .later
-            laterPath = [route]
+            laterPath = []
         }
     }
 

@@ -224,14 +224,33 @@ struct RoomListView: View {
                             .listRowBackground(SynaraChrome.roomList)
                         }
 
-                        if searchQuery.isEmpty == false && filteredRooms.isEmpty {
-                            SynaraEmptyState(
-                                title: String(localized: "No Matching Rooms"),
-                                systemImage: "magnifyingglass",
-                                message: String(localized: "Try another room name or message preview."),
-                                paintsBackground: false
-                            )
+                        if filteredRooms.isEmpty {
+                            let isSearchEmpty = searchQuery.isEmpty == false
+                            VStack(spacing: SynaraSpacing.medium) {
+                                SynaraEmptyState(
+                                    title: isSearchEmpty
+                                        ? String(localized: "No matching rooms")
+                                        : String(localized: "No rooms match this filter"),
+                                    systemImage: isSearchEmpty ? "magnifyingglass" : "line.3.horizontal.decrease.circle",
+                                    message: isSearchEmpty
+                                        ? String(localized: "Try another room name or message preview.")
+                                        : String(localized: "Clear your active filter or space selection to see all rooms."),
+                                    paintsBackground: false
+                                )
+                                .fixedSize(horizontal: false, vertical: true)
+
+                                Button(String(localized: "Clear filters")) {
+                                    searchQuery = ""
+                                    selectedFilter = .all
+                                    selectedSpaceID = nil
+                                }
+                                .buttonStyle(.bordered)
+                                .frame(minHeight: SynaraHitTarget.minimum)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, SynaraSpacing.xLarge)
                             .listRowInsets(EdgeInsets())
+                            .listRowSeparator(.hidden)
                             .listRowBackground(SynaraChrome.roomList)
                         }
 
@@ -431,7 +450,7 @@ struct RoomListView: View {
 
     private var isLiveVoiceConfigured: Bool {
         _ = settingsRevision
-        return LiveVoiceSettings.isConfigured(in: environment.settings) || liveVoice.isStandaloneSession
+        return LiveVoiceSettings.isConfigured(in: environment.settings) || liveVoice.state != .disconnected
     }
 
     /// One 44 pt header row (account mark, title menu, voice, search, new room), the
@@ -455,7 +474,7 @@ struct RoomListView: View {
                     SynaraHaptics.trigger(.lightImpact)
                     environment.router.present(.generalVoice)
                 } : nil,
-                isGeneralVoiceActive: liveVoice.isStandaloneSession,
+                isGeneralVoiceActive: liveVoice.state != .disconnected,
                 onSearch: { presentSearch() },
                 onNewRoom: { isRoomManagementSheetPresented = true },
                 onNewFolder: foldersReadOnly ? nil : { folderPrompt = .create(roomID: nil) }

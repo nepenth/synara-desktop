@@ -68,7 +68,7 @@ function PreviewVideo({ fileItem }: PreviewVideoProps) {
 
 type MediaPreviewProps = {
   fileItem: TUploadItem;
-  onSpoiler: (marked: boolean) => void;
+  onSpoiler?: (marked: boolean) => void;
   children: ReactNode;
 };
 function MediaPreview({ fileItem, onSpoiler, children }: MediaPreviewProps) {
@@ -85,26 +85,28 @@ function MediaPreview({ fileItem, onSpoiler, children }: MediaPreviewProps) {
       }}
     >
       {children}
-      <Box
-        justifyContent="End"
-        style={{
-          position: 'absolute',
-          bottom: config.space.S100,
-          left: config.space.S100,
-          right: config.space.S100,
-        }}
-      >
-        <Chip
-          variant={metadata.markedAsSpoiler ? 'Warning' : 'Secondary'}
-          fill="Soft"
-          radii="Pill"
-          aria-pressed={metadata.markedAsSpoiler}
-          before={<Icon src={Icons.EyeBlind} size="50" />}
-          onClick={() => onSpoiler(!metadata.markedAsSpoiler)}
+      {onSpoiler && (
+        <Box
+          justifyContent="End"
+          style={{
+            position: 'absolute',
+            bottom: config.space.S100,
+            left: config.space.S100,
+            right: config.space.S100,
+          }}
         >
-          <Text size="B300">Spoiler</Text>
-        </Chip>
-      </Box>
+          <Chip
+            variant={metadata.markedAsSpoiler ? 'Warning' : 'Secondary'}
+            fill="Soft"
+            radii="Pill"
+            aria-pressed={metadata.markedAsSpoiler}
+            before={<Icon src={Icons.EyeBlind} size="50" />}
+            onClick={() => onSpoiler(!metadata.markedAsSpoiler)}
+          >
+            <Text size="B300">Spoiler</Text>
+          </Chip>
+        </Box>
+      )}
     </Box>
   ) : null;
 }
@@ -221,12 +223,18 @@ export function UploadCardRenderer({
       bottom={
         <>
           {fileItem.originalFile.type.startsWith('image') && (
-            <MediaPreview fileItem={fileItem} onSpoiler={handleSpoiler}>
+            <MediaPreview
+              fileItem={fileItem}
+              onSpoiler={nativeComposerSend ? undefined : handleSpoiler}
+            >
               <PreviewImage fileItem={fileItem} />
             </MediaPreview>
           )}
           {fileItem.originalFile.type.startsWith('video') && (
-            <MediaPreview fileItem={fileItem} onSpoiler={handleSpoiler}>
+            <MediaPreview
+              fileItem={fileItem}
+              onSpoiler={nativeComposerSend ? undefined : handleSpoiler}
+            >
               <PreviewVideo fileItem={fileItem} />
             </MediaPreview>
           )}

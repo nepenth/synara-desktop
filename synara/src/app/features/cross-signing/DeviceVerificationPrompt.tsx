@@ -15,6 +15,7 @@ import {
   Text,
 } from 'folds';
 import { Dialog } from '../../components/modal-dialog';
+import { InlineMessage } from '../../components/inline-message';
 import FocusTrap from '../../components/FocusTrap';
 import { NativeSecretStorageAction } from '../../components/SecretStorage';
 import { useNativeSecretStorage } from '../../hooks/useNativeSecretStorage';
@@ -30,10 +31,22 @@ import {
 import { useBlockWhatsNew } from '../../state/whatsNew';
 
 function RecoveryKeyStep() {
-  const { status, loading, refresh } = useNativeSecretStorage();
+  const { status, loading, error, refresh } = useNativeSecretStorage();
   if (loading && !status) return <Spinner size="200" variant="Secondary" />;
-  if (status?.unlocked) return <Text size="T300">{VERIFY_DEVICE_PROMPT_COPY.verified}</Text>;
-  if (status?.action !== 'unlock_required') {
+  if (error || !status) {
+    return (
+      <Box direction="Column" gap="200" alignItems="Start">
+        <InlineMessage tone="critical">
+          Couldn’t check recovery status for this account. Try again.
+        </InlineMessage>
+        <Button size="300" radii="300" variant="Secondary" fill="Soft" outlined onClick={refresh}>
+          <Text size="B300">Retry</Text>
+        </Button>
+      </Box>
+    );
+  }
+  if (status.unlocked) return <Text size="T300">{VERIFY_DEVICE_PROMPT_COPY.verified}</Text>;
+  if (status.action !== 'unlock_required') {
     return <Text size="T300">{VERIFY_DEVICE_PROMPT_COPY.noRecovery}</Text>;
   }
   return <NativeSecretStorageAction status={status} onComplete={refresh} />;
@@ -145,7 +158,19 @@ export function DeviceVerificationPromptRenderer() {
                   <Text size="B300">{IDENTITY_RESET_COPY.title}</Text>
                 </Button>
               </Box>
-              <Box justifyContent="End">
+              <Box justifyContent={view === 'recovery' ? 'SpaceBetween' : 'End'} gap="200">
+                {view === 'recovery' && (
+                  <Button
+                    size="300"
+                    radii="300"
+                    variant="Secondary"
+                    fill="Soft"
+                    outlined
+                    onClick={() => setView('choices')}
+                  >
+                    <Text size="B300">Back</Text>
+                  </Button>
+                )}
                 <Button
                   size="300"
                   radii="300"

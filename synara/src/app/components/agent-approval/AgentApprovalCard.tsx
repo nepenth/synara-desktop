@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Box, Icon, IconSrc, Icons, Spinner, Text, config, toRem } from 'folds';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { Badge, Box, Icon, IconSrc, Icons, Spinner, Text, config, toRem } from 'folds';
 import { SynaraButton } from '../ui';
 import { InlineMessage } from '../inline-message';
+import { ApprovalInboxContext } from '../../features/approvals/ApprovalInboxProvider';
 import {
   AGENT_APPROVAL_REACTION_APPROVE_ALWAYS,
   AGENT_APPROVAL_REACTION_APPROVE_ONCE,
@@ -24,7 +25,18 @@ export type AgentApprovalTarget = {
   coreEligible?: boolean;
   /** This account's own decision, projected by Core from its terminal reaction. */
   decision?: AgentApprovalOwnDecision;
+  /** Optional UTC expiry timestamp (ms) when projected directly. */
+  expiresAt?: number;
 };
+
+function formatApprovalCountdown(expiresAt: number, now: number): string {
+  const seconds = Math.max(0, Math.ceil((expiresAt - now) / 1000));
+  if (seconds === 0) return 'Expired';
+  if (seconds < 60) return `${seconds}s left`;
+  const minutes = Math.floor(seconds / 60);
+  const rem = seconds % 60;
+  return rem === 0 ? `${minutes}m left` : `${minutes}m ${rem}s left`;
+}
 
 type AgentApprovalCardProps = {
   prompt: AgentApprovalPrompt;
@@ -73,11 +85,13 @@ export function AgentApprovalCard({
   onDecision,
   appearance = 'timeline',
 }: AgentApprovalCardProps) {
+  const inbox = useContext(ApprovalInboxContext);
   const [busyKey, setBusyKey] = useState<string>();
   const [sentKey, setSentKey] = useState<string>();
   const [decisionStatus, setDecisionStatus] = useState<'applied' | 'already_decided'>();
   const [error, setError] = useState<string>();
   const [confirmApproveAlways, setConfirmApproveAlways] = useState(false);
+  const [now, setNow] = useState(Date.now);
   const cancelConfirmRef = useRef<HTMLButtonElement>(null);
   const approveAlwaysRef = useRef<HTMLButtonElement>(null);
   const wasConfirming = useRef(false);
@@ -86,16 +100,46 @@ export function AgentApprovalCard({
     else if (wasConfirming.current) approveAlwaysRef.current?.focus();
     wasConfirming.current = confirmApproveAlways;
   }, [confirmApproveAlways]);
-  const canReact = Boolean(target?.coreEligible === true && target.canSendReaction !== false);
+
+  const inboxItem =
+    target && inbox
+      ? (inbox.items.find(
+          (item) => item.roomId === target.roomId && item.eventId === target.eventId
+        ) ??
+        inbox.recentItems.find(
+          (item) => item.roomId === target.roomId && item.eventId === target.eventId
+        ))
+      : undefined;
+  const expiresAt = target?.expiresAt ?? inboxItem?.expiresAt;
   const coreDecision = target?.decision;
-  const disabled = !canReact || Boolean(busyKey || sentKey || coreDecision);
   const isResolved = Boolean(sentKey || coreDecision);
+  const isExpired =
+    !isResolved &&
+    ((inboxItem && inboxItem.status === 'expired') ||
+      (expiresAt !== undefined && now >= expiresAt));
+
+  useEffect(() => {
+    if (isResolved || expiresAt === undefined || now >= expiresAt) return undefined;
+    const tick = () => setNow(Date.now());
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [expiresAt, isResolved, now]);
+
+  useEffect(() => {
+    if (isExpired && confirmApproveAlways) {
+      setConfirmApproveAlways(false);
+    }
+  }, [isExpired, confirmApproveAlways]);
+
+  const canReact = Boolean(target?.coreEligible === true && target.canSendReaction !== false);
+  const disabled = !canReact || isExpired || Boolean(busyKey || sentKey || coreDecision);
 
   const submitDecision = useCallback(
     async (action: ApprovalAction) => {
       if (
         !target?.coreEligible ||
         target.canSendReaction === false ||
+        isExpired ||
         busyKey ||
         sentKey ||
         target.decision
@@ -120,12 +164,19 @@ export function AgentApprovalCard({
         setBusyKey(undefined);
       }
     },
-    [target, busyKey, sentKey, onDecision]
+    [target, isExpired, busyKey, sentKey, onDecision]
   );
 
   const handleReact = useCallback(
     async (action: ApprovalAction) => {
-      if (!target?.coreEligible || target.canSendReaction === false || busyKey || sentKey) return;
+      if (
+        !target?.coreEligible ||
+        target.canSendReaction === false ||
+        isExpired ||
+        busyKey ||
+        sentKey
+      )
+        return;
 
       // Permanent approval requires an explicit second confirmation step.
       if (action.key === AGENT_APPROVAL_REACTION_APPROVE_ALWAYS && !confirmApproveAlways) {
@@ -140,7 +191,7 @@ export function AgentApprovalCard({
 
       await submitDecision(action);
     },
-    [target, busyKey, sentKey, confirmApproveAlways, submitDecision]
+    [target, isExpired, busyKey, sentKey, confirmApproveAlways, submitDecision]
   );
 
   return (
@@ -154,13 +205,20 @@ export function AgentApprovalCard({
       }}
     >
       <Box direction="Column" gap="100" style={{ minWidth: 0 }}>
-        {appearance === 'inbox' ? (
-          <Text size="T300" className={css.PromptTitle}>
-            {prompt.title}
-          </Text>
-        ) : (
-          <Text size="H5">{prompt.title}</Text>
-        )}
+        <Box justifyContent="SpaceBetween" alignItems="Center" gap="200" wrap="Wrap">
+          {appearance === 'inbox' ? (
+            <Text size="T300" className={css.PromptTitle}>
+              {prompt.title}
+            </Text>
+          ) : (
+            <Text size="H5">{prompt.title}</Text>
+          )}
+          {appearance === 'timeline' && !isResolved && expiresAt !== undefined && (
+            <Badge variant={isExpired ? 'Secondary' : 'Warning'} fill="Soft" radii="Pill" outlined>
+              <Text size="L400">{formatApprovalCountdown(expiresAt, now)}</Text>
+            </Badge>
+          )}
+        </Box>
         <Text priority="400">{prompt.body}</Text>
       </Box>
 
@@ -227,7 +285,7 @@ export function AgentApprovalCard({
           </Box>
         )}
 
-        {!isResolved && (
+        {!isResolved && !isExpired && (
           <Box gap="200" wrap="Wrap" alignItems="Center">
             {APPROVAL_ACTIONS.map((action) => {
               const isAlways = action.key === AGENT_APPROVAL_REACTION_APPROVE_ALWAYS;
@@ -275,7 +333,12 @@ export function AgentApprovalCard({
             You do not have permission to react in this room.
           </InlineMessage>
         )}
-        {!isResolved && (
+        {isExpired && (
+          <Text size="T300" priority="400" role="status">
+            This approval request has expired.
+          </Text>
+        )}
+        {!isResolved && !isExpired && (
           <details className={css.MoreWays}>
             <summary className={css.MoreWaysSummary}>
               <Text as="span" size="T200" priority="300">

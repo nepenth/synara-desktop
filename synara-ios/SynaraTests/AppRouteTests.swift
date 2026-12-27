@@ -204,7 +204,7 @@ final class AppRouteTests: XCTestCase {
 
         XCTAssertTrue(opened)
         XCTAssertEqual(router.selectedTab, .later)
-        XCTAssertEqual(router.laterPath, [.later])
+        XCTAssertTrue(router.laterPath.isEmpty)
     }
 
     func testDeepLinkRoutesNotificationsSurface() throws {

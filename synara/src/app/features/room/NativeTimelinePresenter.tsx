@@ -155,7 +155,25 @@ import { xStatusId } from '../../utils/xEmbed';
 import { firstTimelinePreviewUrl, shouldSkipMessageUnfurl } from './nativeLinkUnfurl';
 import { copyRichTextToClipboard } from '../../utils/dom';
 import { showToast } from '../../components/toast';
+import { useOpenAppSettings } from '../../state/appSettings';
+import { verificationSettingsLocation } from '../settings/settingsPages';
 import { prepareNativeFormattedBody } from './nativeTimelineRichText';
+
+function NativeTimelineUtdRecoveryButton() {
+  const openAppSettings = useOpenAppSettings();
+  return (
+    <Button
+      size="300"
+      radii="300"
+      variant="Secondary"
+      fill="Soft"
+      outlined
+      onClick={() => openAppSettings(verificationSettingsLocation('this-device'))}
+    >
+      <Text size="B300">Verify device</Text>
+    </Button>
+  );
+}
 import {
   estimateNativeTimelineRowSize,
   NATIVE_TIMELINE_DEFAULT_ROW_ESTIMATE_PX,
@@ -3175,7 +3193,7 @@ const NativeTimelineRowImpl = ({
           <Box className={rowClassName}>
             <Box gap="300" alignItems="Start">
               <Box className={htmlCss.MessageGutter} />
-              <Box gap="200" alignItems="Center" className={htmlCss.SystemNotice}>
+              <Box gap="200" alignItems="Center" wrap="Wrap" className={htmlCss.SystemNotice}>
                 <Icon src={Icons.Lock} size="50" />
                 <Text as="span" size="T300">
                   {t(
@@ -3183,6 +3201,7 @@ const NativeTimelineRowImpl = ({
                     'This encrypted message is not available on this device.'
                   )}
                 </Text>
+                <NativeTimelineUtdRecoveryButton />
               </Box>
             </Box>
           </Box>

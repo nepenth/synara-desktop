@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Box, Icon, Icons, Input, Spinner, Text, config, toRem } from 'folds';
 import { SynaraButton } from '../ui';
@@ -73,8 +73,22 @@ export function AgentQuestionCard({
   const [selection, setSelection] = useState<number[]>([]);
   const [otherText, setOtherText] = useState('');
   const [error, setError] = useState<string>();
+  const [now, setNow] = useState(Date.now);
+
+  useEffect(() => {
+    const expiresAtMs = question.expiresAtMs;
+    if (expiresAtMs === undefined || localAnswer) return undefined;
+    const remaining = expiresAtMs - Date.now();
+    if (remaining <= 0) {
+      setNow(Date.now());
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setNow(Date.now()), remaining + 50);
+    return () => window.clearTimeout(timer);
+  }, [question.expiresAtMs, localAnswer]);
+
   const settlement = settleAgentQuestion(question, {
-    now: Date.now(),
+    now,
     ownReplyBody,
     localAnswer,
   });

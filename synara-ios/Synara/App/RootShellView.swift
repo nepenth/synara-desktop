@@ -35,17 +35,27 @@ struct RootShellView: View {
     }
 
     var body: some View {
+        let showFloatingLiveVoicePill =
+            liveVoice.state != .disconnected
+            && router.sheetDestination != .generalVoice
+            && liveVoice.visibleRoomBarCount == 0
         content
             .overlay(alignment: .bottom) {
-                if liveVoice.isStandaloneSession && router.sheetDestination != .generalVoice && liveVoice.visibleRoomBarCount == 0 {
+                if showFloatingLiveVoicePill {
                     ActiveGeneralLiveVoicePill {
-                        router.present(.generalVoice)
+                        if liveVoice.isStandaloneSession {
+                            router.present(.generalVoice)
+                        } else if let activeRoomID = liveVoice.activeRoomID {
+                            router.route(to: .room(id: activeRoomID, title: nil))
+                        } else {
+                            router.present(.generalVoice)
+                        }
                     }
                     .padding(.bottom, max(tabBarScrollTailHeight + SynaraSpacing.small, SynaraSpacing.large))
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
-            .animation(.easeInOut(duration: 0.2), value: liveVoice.isStandaloneSession)
+            .animation(.easeInOut(duration: 0.2), value: showFloatingLiveVoicePill)
             .sheet(item: $router.sheetDestination) { destination in
                 // Sheets are hosted outside the presenting view's subtree, so the
                 // live environment must be injected here explicitly; otherwise the

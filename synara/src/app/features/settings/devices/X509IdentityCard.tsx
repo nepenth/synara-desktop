@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Box, Button, Spinner, Switch, Text } from 'folds';
 import { SettingTile } from '../../../components/setting-tile';
-import { AsyncStatus, useAsyncCallback } from '../../../hooks/useAsyncCallback';
+import { composerErrorMessage } from '../../room/composerSendError';
 import {
   getNativeX509IdentityStatus,
   importNativeX509Ca,
@@ -30,51 +30,74 @@ export function X509IdentityCard() {
     label: string;
     fingerprint: string;
   } | null>(null);
-  const [loadState, loadStatus] = useAsyncCallback<NativeX509IdentityStatus, Error, []>(
-    useCallback(() => getNativeX509IdentityStatus(), [])
+  const [status, setStatus] = useState<NativeX509IdentityStatus>(EMPTY_STATUS);
+  const [busy, setBusy] = useState(false);
+  const [removingCa, setRemovingCa] = useState(false);
+  const [error, setError] = useState<string>();
+  const requestIdRef = useRef(0);
+
+  const runAction = useCallback(
+    async (
+      fn: () => Promise<NativeX509IdentityStatus>,
+      fallbackError: string,
+      options?: { isRemove?: boolean; onSuccess?: () => void }
+    ) => {
+      const requestId = ++requestIdRef.current;
+      setBusy(true);
+      if (options?.isRemove) setRemovingCa(true);
+      setError(undefined);
+      try {
+        const next = await fn();
+        if (requestId === requestIdRef.current) {
+          setStatus(next);
+          options?.onSuccess?.();
+        }
+      } catch (err) {
+        if (requestId === requestIdRef.current) {
+          setError(composerErrorMessage(err, fallbackError));
+        }
+      } finally {
+        if (requestId === requestIdRef.current) {
+          setBusy(false);
+          if (options?.isRemove) setRemovingCa(false);
+        }
+      }
+    },
+    []
   );
-  const [enableState, setEnabled] = useAsyncCallback<NativeX509IdentityStatus, Error, [boolean]>(
-    useCallback((enabled: boolean) => setNativeX509IdentityEnabled(enabled), [])
+
+  const loadStatus = useCallback(
+    () => runAction(() => getNativeX509IdentityStatus(), 'Could not load X.509 identity status.'),
+    [runAction]
   );
-  const [importState, importCa] = useAsyncCallback<NativeX509IdentityStatus, Error, []>(
-    useCallback(() => importNativeX509Ca(), [])
+  const setEnabled = useCallback(
+    (enabled: boolean) =>
+      runAction(
+        () => setNativeX509IdentityEnabled(enabled),
+        'Could not update X.509 identity setting.'
+      ),
+    [runAction]
   );
-  const [removeState, removeCa] = useAsyncCallback<NativeX509IdentityStatus, Error, [string]>(
-    useCallback(async (fingerprint: string) => {
-      const next = await removeNativeX509Ca(fingerprint);
-      setConfirmRemoveCa(null);
-      return next;
-    }, [])
+  const importCa = useCallback(
+    () => runAction(() => importNativeX509Ca(), 'Could not import certificate authority.'),
+    [runAction]
   );
-  const [signerState, importSigner] = useAsyncCallback<NativeX509IdentityStatus, Error, []>(
-    useCallback(() => importNativeX509Signer(), [])
+  const removeCa = useCallback(
+    (fingerprint: string) =>
+      runAction(() => removeNativeX509Ca(fingerprint), 'Could not remove certificate authority.', {
+        isRemove: true,
+        onSuccess: () => setConfirmRemoveCa(null),
+      }),
+    [runAction]
+  );
+  const importSigner = useCallback(
+    () => runAction(() => importNativeX509Signer(), 'Could not import signing certificate.'),
+    [runAction]
   );
 
   useEffect(() => {
     void loadStatus();
   }, [loadStatus]);
-
-  const status =
-    (enableState.status === AsyncStatus.Success && enableState.data) ||
-    (importState.status === AsyncStatus.Success && importState.data) ||
-    (removeState.status === AsyncStatus.Success && removeState.data) ||
-    (signerState.status === AsyncStatus.Success && signerState.data) ||
-    (loadState.status === AsyncStatus.Success ? loadState.data : EMPTY_STATUS);
-
-  const busy =
-    loadState.status === AsyncStatus.Loading ||
-    enableState.status === AsyncStatus.Loading ||
-    importState.status === AsyncStatus.Loading ||
-    removeState.status === AsyncStatus.Loading ||
-    signerState.status === AsyncStatus.Loading;
-
-  const error =
-    (enableState.status === AsyncStatus.Error && enableState.error.message) ||
-    (importState.status === AsyncStatus.Error && importState.error.message) ||
-    (removeState.status === AsyncStatus.Error && removeState.error.message) ||
-    (signerState.status === AsyncStatus.Error && signerState.error.message) ||
-    (loadState.status === AsyncStatus.Error && loadState.error.message) ||
-    undefined;
 
   const enableHint = !status.hasCa
     ? 'Import a certificate authority first. Turning this on without a CA does nothing.'
@@ -186,7 +209,8 @@ export function X509IdentityCard() {
           confirmLabel="Remove CA"
           busyLabel="Removing…"
           tone="critical"
-          busy={removeState.status === AsyncStatus.Loading}
+          busy={removingCa}
+          error={removingCa ? undefined : error}
           onConfirm={() => void removeCa(confirmRemoveCa.fingerprint)}
           onCancel={() => setConfirmRemoveCa(null)}
         />

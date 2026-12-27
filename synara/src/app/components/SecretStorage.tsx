@@ -1,8 +1,10 @@
 import React, { FormEventHandler, ReactNode, useCallback, useState } from 'react';
-import { Box, Text, Button, Spinner } from 'folds';
+import { Box, Text, Button, Icon, Icons, Spinner, config } from 'folds';
 import { PasswordInput } from './password-input';
 import { InlineMessage } from './inline-message';
 import { ConfirmDialog } from './confirm-dialog';
+import { showToast } from './toast';
+import { copyToClipboard } from '../utils/dom';
 import { AsyncStatus, useAsyncCallback } from '../hooks/useAsyncCallback';
 import { useNativeSecretStorage } from '../hooks/useNativeSecretStorage';
 import {
@@ -15,19 +17,101 @@ import {
 import { InfoCard } from './info-card';
 import { composerErrorMessage } from '../features/room/composerSendError';
 
+function RecoveryKeyReveal({ recoveryKey, onDone }: { recoveryKey: string; onDone: () => void }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = () => {
+    copyToClipboard(recoveryKey);
+    setCopied(true);
+    showToast('Recovery key copied.', { tone: 'success' });
+  };
+
+  const handleDownload = () => {
+    const blob = new Blob([`${recoveryKey}\n`], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'synara-recovery-key.txt';
+    link.click();
+    URL.revokeObjectURL(url);
+    showToast('Recovery key saved.', { tone: 'success' });
+  };
+
+  return (
+    <Box direction="Column" gap="200">
+      <InlineMessage tone="success">
+        Recovery is ready. Copy or save this recovery key now — it will not be shown again once you
+        continue.
+      </InlineMessage>
+      <Box
+        style={{
+          padding: config.space.S300,
+          borderRadius: config.radii.R300,
+          backgroundColor: 'var(--synara-well-background, transparent)',
+          border: `1px solid var(--synara-control-outline, currentColor)`,
+          userSelect: 'all',
+        }}
+      >
+        <Text size="T200" style={{ fontFamily: 'var(--font-mono)', wordBreak: 'break-all' }}>
+          {recoveryKey}
+        </Text>
+      </Box>
+      <Box gap="200" wrap="Wrap">
+        <Button
+          type="button"
+          size="300"
+          radii="300"
+          variant="Primary"
+          fill="Solid"
+          before={<Icon size="100" src={copied ? Icons.Check : Icons.Link} />}
+          onClick={handleCopy}
+        >
+          <Text size="B300">{copied ? 'Copied' : 'Copy recovery key'}</Text>
+        </Button>
+        <Button
+          type="button"
+          size="300"
+          radii="300"
+          variant="Secondary"
+          fill="Soft"
+          outlined
+          before={<Icon size="100" src={Icons.Download} />}
+          onClick={handleDownload}
+        >
+          <Text size="B300">Save key file</Text>
+        </Button>
+        <Button
+          type="button"
+          size="300"
+          radii="300"
+          variant="Secondary"
+          fill="Soft"
+          outlined
+          onClick={onDone}
+        >
+          <Text size="B300">I’ve saved my recovery key</Text>
+        </Button>
+      </Box>
+    </Box>
+  );
+}
+
 type NativeSecretStorageActionProps = {
   status: NativeSecretStorageStatus;
   onComplete?: (result: NativeSecretStorageSetup) => void;
+  onPendingKeyChange?: (pending: boolean) => void;
   allowReset?: boolean;
 };
 
 export function NativeSecretStorageAction({
   status,
   onComplete,
+  onPendingKeyChange,
   allowReset = false,
 }: NativeSecretStorageActionProps) {
   const [resetting, setResetting] = useState(false);
   const [confirmReplace, setConfirmReplace] = useState(false);
+  const [pendingKeyResult, setPendingKeyResult] = useState<NativeSecretStorageSetup | null>(null);
   const action = resetting ? 'reset' : status.action;
   const [operationState, runOperation] = useAsyncCallback<
     NativeSecretStorageSetup,
@@ -63,11 +147,31 @@ export function NativeSecretStorageAction({
       .then((result) => {
         input.value = '';
         if (confirm) confirm.value = '';
-        setResetting(false);
-        onComplete?.(result);
+        if (result.recoveryKey) {
+          setPendingKeyResult(result);
+          onPendingKeyChange?.(true);
+        } else {
+          setResetting(false);
+          onComplete?.(result);
+        }
       })
       .catch(() => undefined);
   };
+
+  if (pendingKeyResult?.recoveryKey) {
+    return (
+      <RecoveryKeyReveal
+        recoveryKey={pendingKeyResult.recoveryKey}
+        onDone={() => {
+          const completed = pendingKeyResult;
+          setPendingKeyResult(null);
+          onPendingKeyChange?.(false);
+          setResetting(false);
+          onComplete?.(completed);
+        }}
+      />
+    );
+  }
 
   if (action === 'none' && !resetting) {
     return allowReset ? (
@@ -80,13 +184,13 @@ export function NativeSecretStorageAction({
           variant="Warning"
           onClick={() => setConfirmReplace(true)}
         >
-          <Text size="B300">Replace Recovery Key</Text>
+          <Text size="B300">Replace recovery key</Text>
         </Button>
         {confirmReplace && (
           <ConfirmDialog
             title="Replace recovery key?"
             description="Creating a new recovery key replaces the previous backup key on this account. Save the new recovery key safely so you do not lose access to encrypted message history."
-            confirmLabel="Continue"
+            confirmLabel="Replace recovery key"
             tone="critical"
             onConfirm={() => {
               setConfirmReplace(false);
@@ -104,7 +208,7 @@ export function NativeSecretStorageAction({
       <Text size="T200">
         {action === 'unlock_required'
           ? 'Enter your recovery key or recovery passphrase to import encrypted account secrets into this device.'
-          : 'Choose a recovery passphrase. Synara will also save a private recovery-key document directly to Downloads.'}
+          : 'Choose a recovery passphrase. Synara will display your one-time recovery key next so you can copy or save it safely.'}
       </Text>
       <Box direction="Column" gap="100">
         <Text as="label" htmlFor="secret-storage-passphrase" size="L400">
@@ -250,16 +354,30 @@ export function NativeSecretStorageGate({
   children: (refresh: () => void) => ReactNode;
 }) {
   const { status, loading, error, refresh } = useNativeSecretStorage();
-  if (loading) return <Spinner size="200" variant="Secondary" />;
-  if (error || !status) {
+  const [holdingKey, setHoldingKey] = useState(false);
+
+  if (loading && !holdingKey) return <Spinner size="200" variant="Secondary" />;
+  if ((error || !status) && !holdingKey) {
     return (
-      <InlineMessage tone="critical">
-        Synara could not reach secret storage. Restart Synara and try again.
-      </InlineMessage>
+      <Box direction="Column" gap="200" alignItems="Start">
+        <InlineMessage tone="critical">Couldn’t check recovery status. Try again.</InlineMessage>
+        <Button size="300" radii="300" variant="Secondary" fill="Soft" outlined onClick={refresh}>
+          <Text size="B300">Retry</Text>
+        </Button>
+      </Box>
     );
   }
-  if (!status.unlocked) {
-    return <NativeSecretStorageAction status={status} onComplete={refresh} />;
+  if ((status && !status.unlocked) || holdingKey) {
+    return (
+      <NativeSecretStorageAction
+        status={status!}
+        onPendingKeyChange={setHoldingKey}
+        onComplete={() => {
+          setHoldingKey(false);
+          refresh();
+        }}
+      />
+    );
   }
   return <>{children(refresh)}</>;
 }

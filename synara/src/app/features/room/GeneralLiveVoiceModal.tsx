@@ -25,6 +25,8 @@ import {
   useHasMountedRoomVoiceBar,
   useLiveVoiceSnapshot,
 } from './LiveVoiceController';
+import { useRoomNavigate } from '../../hooks/useRoomNavigate';
+import { getNativeRoom } from '../../native/nativeSession';
 import { LiveVoiceWaveformGlyph } from './LiveVoiceBar';
 import * as css from './GeneralLiveVoiceModal.css';
 
@@ -63,6 +65,7 @@ function isSpaceBlocked(): boolean {
 export function GeneralLiveVoiceModal() {
   const isOpen = useGeneralLiveVoiceOpen();
   const hasMountedRoomBar = useHasMountedRoomVoiceBar();
+  const { navigateRoom } = useRoomNavigate();
   const { status, level, playbackActive } = useLiveVoiceSnapshot();
   const [caption, setCaption] = useState('');
   const [busy, setBusy] = useState(false);
@@ -77,6 +80,13 @@ export function GeneralLiveVoiceModal() {
   const isGeneralLive =
     status?.state === 'live' && status.activeMode === 'general' && !status.activeRoomId;
   const isGeneralSession = isGeneralLive || isGeneralConnecting;
+  const activeRoomId = status?.activeRoomId ?? null;
+  const isRoomConnecting = status?.state === 'connecting' && Boolean(activeRoomId);
+  const isRoomLive = status?.state === 'live' && Boolean(activeRoomId);
+  const isRoomSession = isRoomLive || isRoomConnecting;
+  const activeRoomName = activeRoomId
+    ? getNativeRoom(activeRoomId)?.name?.trim() || 'Active room'
+    : undefined;
   const isGeneralError =
     status?.state === 'error' &&
     Boolean(status.lastError) &&
@@ -275,38 +285,68 @@ export function GeneralLiveVoiceModal() {
 
   if (!isSynaraDesktop()) return null;
 
-  // Minimized floating pill: ONLY show when no room LiveVoiceBar is mounted so we
-  // never overlap the Room Composer or show redundant active-call controls.
+  // Minimized floating pill: show whenever ANY Live Voice session (Direct OR
+  // room delegation) is live/connecting and no room LiveVoiceBar is mounted so
+  // an active microphone is never invisible.
   if (!isOpen) {
-    if (!isGeneralSession || hasMountedRoomBar) return null;
+    if ((!isGeneralSession && !isRoomSession) || hasMountedRoomBar) return null;
+    const isConnecting = isGeneralConnecting || isRoomConnecting;
+    const scopeLabel = isRoomSession ? (activeRoomName ?? 'Active room') : 'Direct';
+    const pillSubtitle = isConnecting
+      ? `Connecting · ${scopeLabel}`
+      : effectivePlayback
+        ? `Speaking · ${scopeLabel}`
+        : !pttEnabled && muted
+          ? `Muted · ${scopeLabel}`
+          : isRoomSession
+            ? `${scopeLabel} · Return to room`
+            : 'Direct · Click to open';
+
     return createPortal(
       <div
         className={css.FloatingPill}
         role="region"
-        aria-label="Active Live Voice conversation"
+        aria-label={
+          isRoomSession
+            ? `Active Live Voice session in ${scopeLabel}`
+            : 'Active Live Voice conversation'
+        }
         data-testid="general-live-voice-pill"
       >
         <button
           type="button"
           className={css.FloatingPillOpen}
-          onClick={() => openGeneralLiveVoice()}
+          onClick={() => {
+            if (isRoomSession && activeRoomId) {
+              navigateRoom(activeRoomId);
+            } else {
+              openGeneralLiveVoice();
+            }
+          }}
         >
           <span className={css.FloatingPillGlyph} aria-hidden="true">
             <LiveVoiceWaveformGlyph size={15} />
           </span>
           <div>
-            <Text size="T300" style={{ fontWeight: 650 }}>
+            <Text size="T300" style={{ fontWeight: 600 }}>
               Live Voice
             </Text>
             <Text size="T200" priority="300">
-              {isGeneralConnecting
-                ? 'Connecting…'
-                : effectivePlayback
-                  ? 'Speaking · Direct'
-                  : 'Direct · Click to open'}
+              {pillSubtitle}
             </Text>
           </div>
         </button>
+        {!pttEnabled && !isConnecting && (
+          <button
+            type="button"
+            className={css.HeaderButton}
+            data-active={muted}
+            aria-pressed={muted}
+            onClick={() => void handleToggleMute()}
+          >
+            {muted ? 'Unmute' : 'Mute'}
+          </button>
+        )}
         <button
           type="button"
           className={css.FloatingPillEnd}

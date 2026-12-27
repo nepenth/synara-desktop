@@ -1,7 +1,10 @@
-import React, { FormEventHandler, useCallback } from 'react';
-import { Badge, Box, Button, color, Spinner, Text } from 'folds';
+import React, { FormEventHandler, useCallback, useState } from 'react';
+import { Badge, Box, Button, color, config, Icon, Icons, Spinner, Text } from 'folds';
 import { InlineMessage } from './inline-message';
 import { InfoCard } from './info-card';
+import { showToast } from './toast';
+import { copyToClipboard } from '../utils/dom';
+import { composerErrorMessage } from '../features/room/composerSendError';
 import { AsyncStatus, useAsyncCallback } from '../hooks/useAsyncCallback';
 import { useNativeKeyBackup } from '../hooks/useNativeKeyBackup';
 import {
@@ -159,20 +162,60 @@ export function BackupRestoreTile() {
         </Box>
       </Box>
       {operationState.status === AsyncStatus.Success && operationState.data && (
-        <Box direction="Column" gap="100">
-          <InlineMessage tone="success">
-            Backup is ready. Copy this recovery key now and keep it somewhere safe.
-          </InlineMessage>
-          <Text size="T200" style={{ wordBreak: 'break-all' }}>
-            {operationState.data}
-          </Text>
-        </Box>
+        <BackupRecoveryKeyBox recoveryKey={operationState.data} />
       )}
       {(error || operationState.status === AsyncStatus.Error) && (
         <InlineMessage tone="critical">
-          {operationState.status === AsyncStatus.Error ? operationState.error.message : error}
+          {operationState.status === AsyncStatus.Error
+            ? composerErrorMessage(
+                operationState.error,
+                'Could not update encryption backup. Try again.'
+              )
+            : error}
         </InlineMessage>
       )}
     </InfoCard>
+  );
+}
+
+function BackupRecoveryKeyBox({ recoveryKey }: { recoveryKey: string }) {
+  const [copied, setCopied] = useState(false);
+
+  return (
+    <Box direction="Column" gap="200">
+      <InlineMessage tone="success">
+        Backup is ready. Copy this recovery key now and keep it somewhere safe.
+      </InlineMessage>
+      <Box
+        style={{
+          padding: config.space.S300,
+          borderRadius: config.radii.R300,
+          backgroundColor: 'var(--synara-well-background, transparent)',
+          border: '1px solid var(--synara-control-outline, currentColor)',
+          userSelect: 'all',
+        }}
+      >
+        <Text size="T200" style={{ fontFamily: 'var(--font-mono)', wordBreak: 'break-all' }}>
+          {recoveryKey}
+        </Text>
+      </Box>
+      <Box gap="200" wrap="Wrap">
+        <Button
+          type="button"
+          size="300"
+          radii="300"
+          variant="Primary"
+          fill="Solid"
+          before={<Icon size="100" src={copied ? Icons.Check : Icons.Link} />}
+          onClick={() => {
+            copyToClipboard(recoveryKey);
+            setCopied(true);
+            showToast('Recovery key copied.', { tone: 'success' });
+          }}
+        >
+          <Text size="B300">{copied ? 'Copied' : 'Copy recovery key'}</Text>
+        </Button>
+      </Box>
+    </Box>
   );
 }

@@ -17,11 +17,12 @@ struct AgentQuestionTimelineCard: View {
     @State private var localAnswer: SynaraAgentQuestionAnswer?
     @State private var selection: [UInt32] = []
     @State private var otherText = ""
+    @State private var now = Date()
 
     private var settlement: SynaraAgentQuestionSettlement {
         SynaraAgentQuestionPresentation.settle(
             question,
-            now: Date(),
+            now: now,
             ownReplyBody: ownReplyBody,
             localAnswer: localAnswer
         )
@@ -85,6 +86,18 @@ struct AgentQuestionTimelineCard: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(String(localized: "Question from the agent"))
         .accessibilityIdentifier("AgentQuestionCard-\(eventID)")
+        .task(id: question.expiresAt) {
+            guard let expiresAt = question.expiresAt, localAnswer == nil else { return }
+            let remaining = expiresAt.timeIntervalSinceNow
+            if remaining <= 0 {
+                now = Date()
+                return
+            }
+            let nanos = UInt64(min(remaining + 0.05, 86_400) * 1_000_000_000)
+            try? await Task.sleep(nanoseconds: nanos)
+            guard Task.isCancelled == false else { return }
+            now = Date()
+        }
     }
 
     // MARK: Controls

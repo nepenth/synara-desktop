@@ -463,67 +463,120 @@ function ColorControls({
   hexLabel: string;
   resetLabel: string;
 }) {
+  const [draft, setDraft] = useState(value);
+  const [invalidHex, setInvalidHex] = useState(false);
+
+  useEffect(() => {
+    setDraft(value);
+    setInvalidHex(false);
+  }, [value]);
+
+  const commitDraft = (raw: string) => {
+    const trimmed = raw.trim();
+    const withHash = trimmed.startsWith('#') ? trimmed : `#${trimmed}`;
+    if (/^#[0-9a-fA-F]{6}$/.test(withHash)) {
+      setInvalidHex(false);
+      onChange(withHash.toLowerCase());
+      setDraft(withHash.toLowerCase());
+    } else if (!trimmed) {
+      setInvalidHex(false);
+      setDraft(value);
+    } else {
+      setInvalidHex(true);
+    }
+  };
+
   return (
-    <Box gap="200" wrap="Wrap" alignItems="Center">
-      {presets && presets.length > 0 && (
-        <Box gap="100" wrap="Wrap" alignItems="Center">
-          {presets.map((preset) => {
-            const selected = value === preset.hex;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                className={SettingsThemeSwatch}
-                aria-label={preset.label}
-                aria-pressed={selected}
-                onClick={() => onChange(preset.hex)}
-                style={{ background: preset.hex }}
-              />
-            );
-          })}
+    <Box direction="Column" gap="100">
+      <Box gap="200" wrap="Wrap" alignItems="Center">
+        {presets && presets.length > 0 && (
+          <Box gap="100" wrap="Wrap" alignItems="Center">
+            {presets.map((preset) => {
+              const selected = value === preset.hex;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className={SettingsThemeSwatch}
+                  aria-label={preset.label}
+                  aria-pressed={selected}
+                  onClick={() => onChange(preset.hex)}
+                  style={{ background: preset.hex }}
+                />
+              );
+            })}
+          </Box>
+        )}
+        <Box gap="100" alignItems="Center">
+          <input
+            type="color"
+            className={SettingsThemeSwatchOutline}
+            value={value}
+            onChange={(evt) => onChange(evt.currentTarget.value)}
+            aria-label={wellLabel}
+            style={{
+              width: toRem(28),
+              height: toRem(28),
+              padding: 0,
+              border: 0,
+              borderRadius: config.radii.R300,
+              background: 'transparent',
+              cursor: 'pointer',
+            }}
+          />
+          <Input
+            size="300"
+            radii="300"
+            variant="Secondary"
+            outlined
+            value={draft}
+            onChange={(evt) => {
+              const next = evt.currentTarget.value;
+              setDraft(next);
+              const trimmed = next.trim();
+              const withHash = trimmed.startsWith('#') ? trimmed : `#${trimmed}`;
+              if (/^#[0-9a-fA-F]{6}$/.test(withHash)) {
+                setInvalidHex(false);
+                onChange(withHash.toLowerCase());
+              } else {
+                setInvalidHex(false);
+              }
+            }}
+            onBlur={() => commitDraft(draft)}
+            onKeyDown={(evt) => {
+              if (evt.key === 'Enter') {
+                evt.preventDefault();
+                commitDraft(draft);
+              } else if (evt.key === 'Escape') {
+                evt.preventDefault();
+                setDraft(value);
+                setInvalidHex(false);
+              }
+            }}
+            aria-label={hexLabel}
+            aria-invalid={invalidHex || undefined}
+            style={{ width: toRem(112), fontFamily: 'var(--font-mono)' }}
+          />
+          <Button
+            className={SettingsTonalButton}
+            size="300"
+            radii="300"
+            variant="Secondary"
+            fill="Soft"
+            outlined
+            before={<Icon size="100" src={Icons.Reload} />}
+            onClick={onReset}
+            disabled={!canReset}
+          >
+            <Text size="B300">{resetLabel}</Text>
+          </Button>
         </Box>
-      )}
-      <Box gap="100" alignItems="Center">
-        <input
-          type="color"
-          className={SettingsThemeSwatchOutline}
-          value={value}
-          onChange={(evt) => onChange(evt.currentTarget.value)}
-          aria-label={wellLabel}
-          style={{
-            width: toRem(28),
-            height: toRem(28),
-            padding: 0,
-            border: 0,
-            borderRadius: config.radii.R300,
-            background: 'transparent',
-            cursor: 'pointer',
-          }}
-        />
-        <Input
-          size="300"
-          radii="300"
-          variant="Secondary"
-          outlined
-          value={value}
-          onChange={(evt) => onChange(evt.currentTarget.value)}
-          aria-label={hexLabel}
-          style={{ width: toRem(112), fontFamily: 'var(--font-mono)' }}
-        />
-        <Button
-          className={SettingsTonalButton}
-          size="300"
-          radii="300"
-          variant="Secondary"
-          fill="Soft"
-          outlined
-          before={<Icon size="100" src={Icons.Reload} />}
-          onClick={onReset}
-          disabled={!canReset}
-        >
-          <Text size="B300">{resetLabel}</Text>
-        </Button>
       </Box>
+      {invalidHex && (
+        <Text size="T200" priority="300" role="alert">
+          Enter a 6-digit hex color like #3b82f6.
+        </Text>
+      )}
     </Box>
   );
 }

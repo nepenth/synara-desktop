@@ -1,4 +1,5 @@
 import PhotosUI
+import QuickLook
 import SwiftUI
 import SynaraCore
 import UniformTypeIdentifiers
@@ -1341,6 +1342,7 @@ struct RoomTimelineView: View {
                                     onAgentApprovalReaction: { actionIdentifier in
                                         submitAgentApprovalDecision(actionIdentifier: actionIdentifier, sourceEventID: item.eventID)
                                     },
+                                    isAgentApprovalBusy: inFlightTimelineActionKeys.contains("approval:\(item.eventID)"),
                                     onRetryFailedSend: {
                                         retryFailedMessage(item)
                                     },
@@ -4616,7 +4618,14 @@ struct RoomTimelineView: View {
         decision: SynaraAgentApprovalDecision,
         sourceEventID: String?
     ) {
+        let inFlightKey = "agent-card:\(sourceEventID ?? action.id)"
+        guard inFlightTimelineActionKeys.insert(inFlightKey).inserted else { return }
         Task {
+            defer {
+                Task { @MainActor in
+                    inFlightTimelineActionKeys.remove(inFlightKey)
+                }
+            }
             do {
                 try await environment.agentApprovals.submit(
                     SynaraAgentApprovalRequest(
@@ -4648,7 +4657,14 @@ struct RoomTimelineView: View {
     }
 
     private func submitAgentApprovalDecision(actionIdentifier: String, sourceEventID: String) {
+        let inFlightKey = "approval:\(sourceEventID)"
+        guard inFlightTimelineActionKeys.insert(inFlightKey).inserted else { return }
         Task {
+            defer {
+                Task { @MainActor in
+                    inFlightTimelineActionKeys.remove(inFlightKey)
+                }
+            }
             do {
                 let outcome = try await environment.agentApprovalDecisions.submitDecision(
                     SynaraAgentApprovalPromptDecisionRequest(
@@ -8234,6 +8250,7 @@ private struct TimelineRow: View {
     let onOpenMedia: (MediaResource) -> Void
     let onAgentAction: (SynaraAgentCardAction) -> Void
     let onAgentApprovalReaction: (String) -> Void
+    var isAgentApprovalBusy: Bool = false
     let onRetryFailedSend: () -> Void
     var onDiscardFailedSend: () -> Void = {}
     /// Display names for this message's reaction senders, by user id.
@@ -8893,6 +8910,7 @@ private struct TimelineRow: View {
                     prompt: approvalPrompt,
                     eventID: item.eventID,
                     decision: item.agentApprovalDecision,
+                    isBusy: isAgentApprovalBusy,
                     onReaction: onAgentApprovalReaction
                 )
             }
@@ -8968,12 +8986,23 @@ private struct TimelineRow: View {
                     showsBackground: true,
                     deliveryStatus: nil
                 ) {
-                    Label(
-                        "Encrypted content unavailable. Actions and media downloads are blocked until keys are available.",
-                        systemImage: "lock"
-                    )
-                    .font(SynaraTypography.messageBody)
-                    .foregroundStyle(SynaraColor.secondaryText)
+                    VStack(alignment: .leading, spacing: SynaraSpacing.small) {
+                        Label(
+                            "This encrypted message is not available on this device yet.",
+                            systemImage: "lock"
+                        )
+                        .font(SynaraTypography.messageBody)
+                        .foregroundStyle(SynaraColor.secondaryText)
+                        Button {
+                            environment.router.route(to: .settings)
+                        } label: {
+                            Text("Verify device")
+                                .font(SynaraTypography.chipLabel)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .frame(minHeight: SynaraHitTarget.minimum, alignment: .leading)
+                    }
                 }
             case let .agentCard(card):
                 SynaraMessageBubble(
@@ -10535,6 +10564,7 @@ private struct AgentApprovalPromptTimelineCard: View {
     let eventID: String
     /// This account's own terminal reaction, projected by Core.
     let decision: SynaraAgentApprovalCardDecision?
+    var isBusy: Bool = false
     let onReaction: (String) -> Void
     @State private var confirmApproveAlways = false
 
@@ -10603,6 +10633,7 @@ private struct AgentApprovalPromptTimelineCard: View {
                             .buttonStyle(.bordered)
                             .tint(SynaraColor.secondaryText)
                             .frame(minHeight: SynaraHitTarget.minimum)
+                            .disabled(isBusy)
 
                             Button("Confirm approve always", role: .destructive) {
                                 confirmApproveAlways = false
@@ -10611,6 +10642,7 @@ private struct AgentApprovalPromptTimelineCard: View {
                             .buttonStyle(.bordered)
                             .tint(SynaraColor.criticalText)
                             .frame(minHeight: SynaraHitTarget.minimum)
+                            .disabled(isBusy)
                             .accessibilityIdentifier("AgentApprovalPromptConfirmApproveAlways-\(eventID)")
                         }
                     }
@@ -10672,6 +10704,7 @@ private struct AgentApprovalPromptTimelineCard: View {
     @ViewBuilder
     private func actionButton(_ action: SynaraAgentApprovalPromptReaction, stacked: Bool) -> some View {
         let button = Button {
+            guard isBusy == false else { return }
             if action == .approveAlways {
                 confirmApproveAlways = true
             } else {
@@ -10679,8 +10712,14 @@ private struct AgentApprovalPromptTimelineCard: View {
                 onReaction(action.actionIdentifier)
             }
         } label: {
-            Label(action.title, systemImage: action.systemImage)
-                .labelStyle(.titleAndIcon)
+            HStack(spacing: SynaraSpacing.xSmall) {
+                if isBusy {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+                Label(action.title, systemImage: action.systemImage)
+                    .labelStyle(.titleAndIcon)
+            }
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(stacked ? 2 : 1)
                 .multilineTextAlignment(.leading)
@@ -10689,6 +10728,7 @@ private struct AgentApprovalPromptTimelineCard: View {
                 .contentShape(Rectangle())
                 .foregroundStyle(action == .approveOnce ? Color.white : action.labelTint)
         }
+        .disabled(isBusy)
         .controlSize(.large)
         .tint(action == .approveOnce ? SynaraColor.accentFill : action.buttonTint)
         .accessibilityLabel(action.accessibilityTitle)
@@ -12398,6 +12438,7 @@ private struct MediaViewer: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.appEnvironment) private var environment
     @State private var image: UIImage?
+    @State private var previewFileURL: URL?
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var scale: CGFloat = 1
@@ -12410,10 +12451,13 @@ private struct MediaViewer: View {
                     mediaErrorView(message: errorMessage)
                 } else if let image {
                     ZoomableMediaImage(image: image, scale: $scale, lastScale: $lastScale)
+                } else if let previewFileURL {
+                    QuickLookMediaPreview(url: previewFileURL)
+                        .ignoresSafeArea(edges: .bottom)
                 } else if isLoading {
                     VStack(spacing: SynaraSpacing.medium) {
                         ProgressView()
-                        Text("Loading media...")
+                        Text("Loading media…")
                             .font(SynaraTypography.supporting)
                             .foregroundStyle(SynaraColor.secondaryText)
                     }
@@ -12422,7 +12466,6 @@ private struct MediaViewer: View {
                     mediaErrorView(message: String(localized: "Media could not be loaded."))
                 }
             }
-            .padding(.horizontal, resource.isImageMedia ? 0 : SynaraSpacing.xLarge)
             .navigationTitle(resource.safeDescription)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -12431,10 +12474,23 @@ private struct MediaViewer: View {
                         dismiss()
                     }
                 }
+                if let previewFileURL {
+                    ToolbarItem(placement: .primaryAction) {
+                        ShareLink(item: previewFileURL) {
+                            Image(systemName: "square.and.arrow.up")
+                        }
+                        .accessibilityLabel("Share or save file")
+                    }
+                }
             }
         }
         .task(id: resource.id) {
             await loadMedia()
+        }
+        .onDisappear {
+            if let previewFileURL {
+                try? FileManager.default.removeItem(at: previewFileURL)
+            }
         }
         .accessibilityIdentifier("MediaViewer")
     }
@@ -12443,12 +12499,17 @@ private struct MediaViewer: View {
     private func mediaErrorView(message: String) -> some View {
         VStack(spacing: SynaraSpacing.large) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 48, weight: .semibold))
+                .font(.largeTitle.weight(.semibold))
                 .foregroundStyle(SynaraColor.warning)
             Text(message)
                 .font(SynaraTypography.supporting)
                 .foregroundStyle(SynaraColor.secondaryText)
                 .multilineTextAlignment(.center)
+            Button("Retry") {
+                Task { await loadMedia() }
+            }
+            .buttonStyle(.bordered)
+            .frame(minHeight: SynaraHitTarget.minimum)
         }
         .padding(SynaraSpacing.xLarge)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -12457,6 +12518,10 @@ private struct MediaViewer: View {
     @MainActor
     private func loadMedia() async {
         image = nil
+        if let previousURL = previewFileURL {
+            try? FileManager.default.removeItem(at: previousURL)
+            previewFileURL = nil
+        }
         errorMessage = nil
         scale = 1
         lastScale = 1
@@ -12478,18 +12543,73 @@ private struct MediaViewer: View {
             errorMessage = String(localized: "Media could not be loaded.")
             return
         }
-        let loadedImage: UIImage?
-        if resource.isAnimatedImageMedia {
-            loadedImage = await AnimatedImageDecoder.decode(data, limits: .fullScreen)
-        } else {
-            loadedImage = UIImage(data: data)
-        }
-        guard let loadedImage else {
-            errorMessage = String(localized: "Media could not be loaded.")
-            return
+
+        let sanitizedFilename = (resource.filename as NSString).lastPathComponent
+        let fileName = sanitizedFilename.isEmpty ? "synara-attachment" : sanitizedFilename
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("synara-media-preview-\(UUID().uuidString)", isDirectory: true)
+        let tempURL = tempDir.appendingPathComponent(fileName)
+        do {
+            try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+            try data.write(to: tempURL, options: .atomic)
+            previewFileURL = tempURL
+        } catch {
+            // Non-fatal for image display; fallback handled below for non-image files.
         }
 
-        image = loadedImage
+        if resource.isImageMedia {
+            let loadedImage: UIImage?
+            if resource.isAnimatedImageMedia {
+                loadedImage = await AnimatedImageDecoder.decode(data, limits: .fullScreen)
+            } else {
+                loadedImage = UIImage(data: data)
+            }
+            if let loadedImage {
+                image = loadedImage
+                return
+            }
+        }
+
+        if previewFileURL == nil {
+            errorMessage = String(localized: "This file could not be opened.")
+        }
+    }
+}
+
+private struct QuickLookMediaPreview: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(url: url)
+    }
+
+    func makeUIViewController(context: Context) -> QLPreviewController {
+        let controller = QLPreviewController()
+        controller.dataSource = context.coordinator
+        return controller
+    }
+
+    func updateUIViewController(_ uiViewController: QLPreviewController, context: Context) {
+        if context.coordinator.url != url {
+            context.coordinator.url = url
+            uiViewController.reloadData()
+        }
+    }
+
+    final class Coordinator: NSObject, QLPreviewControllerDataSource {
+        var url: URL
+
+        init(url: URL) {
+            self.url = url
+        }
+
+        func numberOfPreviewItems(in controller: QLPreviewController) -> Int {
+            1
+        }
+
+        func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> any QLPreviewItem {
+            url as NSURL
+        }
     }
 }
 
