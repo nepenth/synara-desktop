@@ -2,7 +2,7 @@
 import React from 'react';
 import FileSaver from 'file-saver';
 import classNames from 'classnames';
-import { Box, Chip, Header, Icon, IconButton, Icons, Text, as } from 'folds';
+import { Box, Button, Header, Icon, IconButton, Icons, Text, as } from 'folds';
 import * as css from './ImageViewer.css';
 import { useZoom } from '../../hooks/useZoom';
 import { usePan } from '../../hooks/usePan';
@@ -56,9 +56,19 @@ export const ImageViewer = as<'div', ImageViewerProps>(
             >
               <Icon size="50" src={Icons.Minus} />
             </IconButton>
-            <Chip variant="SurfaceVariant" radii="Pill" onClick={() => setZoom(zoom === 1 ? 2 : 1)}>
-              <Text size="B300">{Math.round(zoom * 100)}%</Text>
-            </Chip>
+            <Button
+              size="300"
+              variant="Secondary"
+              fill="Soft"
+              outlined
+              radii="300"
+              onClick={() => setZoom(zoom === 1 ? 2 : 1)}
+              aria-label={`Zoom ${Math.round(zoom * 100)}%`}
+            >
+              <Text size="B300" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                {Math.round(zoom * 100)}%
+              </Text>
+            </Button>
             <IconButton
               variant={zoom > 1 ? 'Success' : 'SurfaceVariant'}
               outlined={zoom > 1}
@@ -69,14 +79,16 @@ export const ImageViewer = as<'div', ImageViewerProps>(
             >
               <Icon size="50" src={Icons.Plus} />
             </IconButton>
-            <Chip
+            <Button
+              size="300"
               variant="Primary"
+              fill="Solid"
               onClick={handleDownload}
               radii="300"
               before={<Icon size="50" src={Icons.Download} />}
             >
               <Text size="B300">Download</Text>
-            </Chip>
+            </Button>
           </Box>
         </Header>
         <Box

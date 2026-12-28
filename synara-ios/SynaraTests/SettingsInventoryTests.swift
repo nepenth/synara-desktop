@@ -73,10 +73,15 @@ final class SettingsInventoryTests: XCTestCase {
                 + " AgentNotifyCommentaryToggle, AgentNotifyFinalResponsesToggle, RefreshAgentNotificationPreferencesButton]"
                 + " | Previews [LockScreenMessagePreviewsToggle]"
                 + " | Troubleshooting [NotificationDiagnosticsLink]",
-            "messages: Drafts [SyncDraftsToggle]",
-            "mediaLinks: GIFs [RichLinkGifSearchToggle, RichLinkInlineGifToggle]"
+            "messages: Timeline [MessagesHideMembershipChangesToggle, MessagesHideProfileChangesToggle]"
+                + " | Drafts [SyncDraftsToggle]",
+            "mediaLinks: Media [MediaLoadAutomaticallyToggle]"
+                + " | GIFs [RichLinkGifSearchToggle, RichLinkInlineGifToggle]"
                 + " | Links [RichLinkLinkPreviewsPicker, RichLinkXPostsToggle, RichLinkFacebookVideosToggle, RichLinkShortenLinksToggle]",
-            "voice: Live voice [LiveVoiceProtocolPicker, LiveVoiceEndpointURLField, LiveVoiceModelField, LiveVoiceBearerTokenField, LiveVoiceSaveTokenButton, LiveVoiceClearTokenButton, LiveVoiceProbeButton, LiveVoiceStartGeneralButton, LiveVoiceVoiceIDField, LiveVoicePushToTalkToggle, LiveVoiceAutoSpeakToggle, LiveVoiceRoomReplyDetailPicker, LiveVoiceRoomInstructionsField]",
+            "voice: Direct Live Voice [LiveVoiceStartGeneralButton]"
+                + " | Live Voice [LiveVoiceProtocolPicker, LiveVoiceEndpointURLField, LiveVoiceModelField, LiveVoiceBearerTokenField, LiveVoiceSaveTokenButton, LiveVoiceClearTokenButton]"
+                + " | Voice & microphone [LiveVoiceProbeButton, LiveVoiceVoiceIDField, LiveVoicePushToTalkToggle]"
+                + " | Room replies & instructions [LiveVoiceAutoSpeakToggle, LiveVoiceRoomReplyDetailPicker, LiveVoiceRoomInstructionsField]",
             "privacy: Activity [AppearanceHideActivityToggle]"
                 + " | Blocked users [SettingsBlockedUser-, SettingsIgnoreUserField, SettingsBlockUserButton]",
             "security: Verification [SecurityDeviceVerificationRow, SecurityCrossSigningRow,"
@@ -86,8 +91,7 @@ final class SettingsInventoryTests: XCTestCase {
                 + " RecoveryKeyField, RecoverKeysButton, SetUpRecoveryButton]"
                 + " | Danger zone [ResetIdentityButton]",
             "sessions: Sessions [SettingsCurrentSessionRow, SettingsSessionRow-, VerifySessionButton-,"
-                + " SignOutSessionButton-, RefreshSessionsButton]"
-                + " | This session [AccountVerifyThisDeviceButton, AccountRetryVerificationAvailabilityButton]",
+                + " SignOutSessionButton-, RefreshSessionsButton]",
             "advanced: Calls [SettingsRtcTransportsDiagnostic, SettingsRtcTransportsRefresh]"
                 + " | Security details [SecuritySessionStorageRow, SecurityMatrixSDKRow]",
             "diagnostics: Delivery [PushRegistrationStatusRow, PushRegistrationButton]"
@@ -123,7 +127,10 @@ final class SettingsInventoryTests: XCTestCase {
             "ApprovalNotificationDetailsToggle": "synara.settings.showApprovalNotificationDetails",
             "ApproveOnceWithoutUnlockToggle": "synara.settings.approveOnceWithoutUnlock",
             "LockScreenMessagePreviewsToggle": "synara.settings.lockScreenMessagePreviews",
+            "MessagesHideMembershipChangesToggle": "synara.settings.hideMembershipChanges",
+            "MessagesHideProfileChangesToggle": "synara.settings.hideProfileChanges",
             "SyncDraftsToggle": "synara.settings.syncDrafts",
+            "MediaLoadAutomaticallyToggle": "synara.settings.loadMediaAutomatically",
             "RichLinkGifSearchToggle": "synara.settings.gifSearch",
             "RichLinkInlineGifToggle": "synara.settings.inlineGifLinks",
             "RichLinkLinkPreviewsPicker": "synara.settings.linkPreviewsMode",
@@ -196,6 +203,9 @@ final class SettingsInventoryTests: XCTestCase {
             SynaraSharedConstants.approveOnceWithoutUnlockKey: "SynaraSharedConstants.approveOnceWithoutUnlockKey",
             SynaraSharedConstants.lockScreenMessagePreviewsKey: "SynaraSharedConstants.lockScreenMessagePreviewsKey",
             DraftSyncSettings.syncDraftsKey: "DraftSyncSettings.syncDraftsKey",
+            RichLinkSettings.hideMembershipChangesKey: "RichLinkSettings.hideMembershipChangesKey",
+            RichLinkSettings.hideProfileChangesKey: "RichLinkSettings.hideProfileChangesKey",
+            RichLinkSettings.loadMediaAutomaticallyKey: "RichLinkSettings.loadMediaAutomaticallyKey",
             RichLinkSettings.gifSearchKey: "RichLinkSettings.gifSearchKey",
             RichLinkSettings.inlineGifLinksKey: "RichLinkSettings.inlineGifLinksKey",
             RichLinkSettings.linkPreviewsModeKey: "RichLinkSettings.linkPreviewsModeKey",

@@ -11,75 +11,67 @@ export const PresetChip = style({
   appearance: 'none',
   display: 'inline-flex',
   alignItems: 'center',
-  gap: toRem(6),
-  padding: `${toRem(7)} ${toRem(12)}`,
-  borderRadius: toRem(999),
-  border: `1px solid ${color.SurfaceVariant.ContainerLine}`,
-  background: color.Surface.Container,
-  color: color.Surface.OnContainer,
+  gap: toRem(8),
+  padding: `${toRem(8)} ${toRem(12)}`,
+  borderRadius: 'var(--synara-radius-pill, 9999px)',
+  border: `${config.borderWidth.B300} solid var(--synara-control-outline, ${color.SurfaceVariant.ContainerLine})`,
+  backgroundColor: 'var(--synara-control-button-bg, var(--synara-control-tonal-bg))',
+  color: 'var(--synara-content-heading)',
   fontSize: toRem(13),
   fontWeight: 500,
   cursor: 'pointer',
   transition: 'border-color 140ms ease, background-color 140ms ease, color 140ms ease',
   selectors: {
     '&:hover': {
-      background: color.Surface.ContainerHover,
+      backgroundColor:
+        'var(--synara-control-button-hover-bg, var(--synara-control-tonal-hover-bg))',
+      borderColor: 'var(--synara-control-outline-hover)',
+    },
+    '&:focus-visible': {
+      outline: `${config.borderWidth.B600} solid ${color.Primary.Main}`,
+      outlineOffset: toRem(2),
     },
     '&[aria-pressed="true"]': {
-      borderColor: 'color-mix(in srgb, var(--tc-primary-high, #22d3ee) 65%, transparent)',
-      background: 'color-mix(in srgb, var(--bg-primary, #22d3ee) 16%, transparent)',
-      color: 'var(--tc-surface-high)',
+      borderColor: color.Primary.ContainerLine,
+      backgroundColor: color.Primary.Container,
+      color: color.Primary.OnContainer,
       fontWeight: 600,
     },
   },
 });
 
 export const PresetDot = style({
-  width: toRem(7),
-  height: toRem(7),
+  width: toRem(8),
+  height: toRem(8),
   borderRadius: '50%',
-  background: 'currentColor',
+  backgroundColor: 'currentColor',
   opacity: 0.4,
   selectors: {
     [`${PresetChip}[aria-pressed="true"] &`]: {
-      background: '#22d3ee',
+      backgroundColor: color.Primary.Main,
       opacity: 1,
     },
   },
 });
 
-export const SegmentedControl = style({
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: toRem(2),
-  padding: toRem(3),
-  borderRadius: toRem(10),
-  border: `1px solid ${color.SurfaceVariant.ContainerLine}`,
-  background: color.Surface.Container,
-  flexShrink: 0,
-});
-
-export const SegmentButton = style({
+export const TextLinkButton = style({
   appearance: 'none',
   border: 'none',
-  borderRadius: toRem(7),
-  padding: `${toRem(6)} ${toRem(12)}`,
+  padding: 0,
   background: 'transparent',
-  color: color.Surface.OnContainer,
-  opacity: 0.72,
+  color: color.Primary.Main,
   fontSize: toRem(13),
-  fontWeight: 500,
+  fontWeight: 600,
   cursor: 'pointer',
-  transition: 'background-color 140ms ease, opacity 140ms ease, color 140ms ease',
+  alignSelf: 'flex-start',
   selectors: {
     '&:hover': {
-      opacity: 1,
+      textDecoration: 'underline',
     },
-    '&[aria-pressed="true"]': {
-      background: 'color-mix(in srgb, var(--bg-primary, #22d3ee) 20%, transparent)',
-      color: 'var(--tc-surface-high)',
-      opacity: 1,
-      fontWeight: 600,
+    '&:focus-visible': {
+      outline: `${config.borderWidth.B600} solid ${color.Primary.Main}`,
+      outlineOffset: toRem(2),
+      borderRadius: toRem(4),
     },
   },
 });
@@ -87,53 +79,57 @@ export const SegmentButton = style({
 export const SyncStatusPill = style({
   display: 'inline-flex',
   alignItems: 'center',
-  gap: toRem(6),
-  padding: `${toRem(3)} ${toRem(9)}`,
-  borderRadius: toRem(999),
+  gap: toRem(8),
+  padding: `${toRem(4)} ${toRem(12)}`,
+  borderRadius: 'var(--synara-radius-pill, 9999px)',
   fontSize: toRem(11),
   fontWeight: 600,
   letterSpacing: '0.01em',
-  border: `1px solid ${color.SurfaceVariant.ContainerLine}`,
-  background: color.Surface.Container,
-  color: color.Surface.OnContainer,
+  border: `${config.borderWidth.B300} solid ${color.SurfaceVariant.ContainerLine}`,
+  backgroundColor: color.Surface.Container,
+  color: 'var(--synara-content-secondary)',
   selectors: {
     '&[data-sync="synced"]': {
-      borderColor: 'color-mix(in srgb, #22d3ee 45%, transparent)',
-      background: 'color-mix(in srgb, #22d3ee 12%, transparent)',
-      color: '#22d3ee',
+      borderColor: color.Success.ContainerLine,
+      backgroundColor: color.Success.Container,
+      color: color.Success.OnContainer,
     },
     '&[data-sync="local_only"]': {
-      borderColor: 'color-mix(in srgb, #f59e0b 45%, transparent)',
-      background: 'color-mix(in srgb, #f59e0b 12%, transparent)',
-      color: '#f59e0b',
+      borderColor: color.Warning.ContainerLine,
+      backgroundColor: color.Warning.Container,
+      color: color.Warning.OnContainer,
     },
   },
 });
 
 export const SyncDot = style({
-  width: toRem(6),
-  height: toRem(6),
+  width: toRem(8),
+  height: toRem(8),
   borderRadius: '50%',
-  background: 'currentColor',
+  backgroundColor: 'currentColor',
 });
 
 export const InstructionsTextarea = style({
   width: '100%',
   minHeight: toRem(88),
   resize: 'vertical',
-  padding: `${toRem(10)} ${toRem(12)}`,
-  borderRadius: toRem(8),
-  border: `1px solid ${color.SurfaceVariant.ContainerLine}`,
-  background: color.Background.Container,
-  color: color.Background.OnContainer,
+  padding: `${toRem(12)} ${toRem(12)}`,
+  borderRadius: 'var(--synara-radius-md, 8px)',
+  border: `${config.borderWidth.B300} solid var(--synara-control-outline, ${color.SurfaceVariant.ContainerLine})`,
+  backgroundColor: 'var(--synara-control-field-bg, var(--synara-well-background))',
+  color: 'var(--synara-content-primary)',
   fontFamily: 'inherit',
   fontSize: toRem(13),
-  lineHeight: 1.45,
+  lineHeight: 1.5,
   boxSizing: 'border-box',
   selectors: {
     '&:focus': {
-      outline: 'none',
-      borderColor: 'color-mix(in srgb, var(--tc-primary-high, #22d3ee) 70%, transparent)',
+      borderColor: color.Primary.Main,
+    },
+    '&:focus-visible': {
+      outline: `${config.borderWidth.B500} solid ${color.Primary.Main}`,
+      outlineOffset: toRem(2),
+      borderColor: color.Primary.Main,
     },
   },
 });

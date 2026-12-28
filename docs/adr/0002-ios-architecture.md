@@ -2,7 +2,7 @@
 
 Originally accepted: 2026-05-26.
 
-Last reviewed: 2026-09-01.
+Last reviewed: 2026-12-27.
 
 Status: accepted as amended by [ADR 0003](0003-shared-native-rust-core.md).
 
@@ -27,7 +27,8 @@ ADR.
 ### Swift/iOS owns
 
 - SwiftUI views, navigation, layout, gestures, selection, accessibility, and
-  Dynamic Type;
+  Dynamic Type (governed by [ADR 0006](0006-interactive-control-design-language.md)
+  and [ADR 0007](0007-holistic-ux-interaction-architecture.md));
 - app and scene lifecycle observations;
 - Keychain and protected platform storage adapters;
 - APNs registration, notification routing, NSE lifecycle, badges, and taps;

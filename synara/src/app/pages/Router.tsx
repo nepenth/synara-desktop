@@ -1,4 +1,5 @@
 import React from 'react';
+import { Box, Button, Text } from 'folds';
 import {
   Outlet,
   Route,
@@ -110,7 +111,13 @@ function SettingsRoute() {
   const navigate = useNavigate();
   const { page } = useParams();
   const [searchParams] = useSearchParams();
-  const closeSettings = () => navigate(getHomePath());
+  const closeSettings = () => {
+    if (typeof window !== 'undefined' && window.history.state?.idx > 0) {
+      navigate(-1);
+    } else {
+      navigate(getHomePath());
+    }
+  };
   const initialPage = settingsPageFromSlug(page);
   const initialSetting = searchParams.get('setting') ?? undefined;
 
@@ -412,7 +419,15 @@ export const createRouter = (clientConfig: ClientConfig) => {
           <Route path={_LATER_PATH} element={<Later />} />
         </Route>
       </Route>
-      <Route path="/*" element={<p>Page not found</p>} />
+      <Route
+        path="/*"
+        element={
+          <>
+            <UnAuthRouteThemeManager />
+            <NotFoundPage />
+          </>
+        }
+      />
     </Route>
   );
 
@@ -423,3 +438,33 @@ export const createRouter = (clientConfig: ClientConfig) => {
     basename: import.meta.env.BASE_URL,
   });
 };
+
+function NotFoundPage() {
+  const navigate = useNavigate();
+  return (
+    <Box
+      grow="Yes"
+      direction="Column"
+      alignItems="Center"
+      justifyContent="Center"
+      gap="400"
+      style={{ minHeight: '100%', padding: '24px' }}
+    >
+      <Text as="h1" size="H3">
+        Page not found
+      </Text>
+      <Text size="T300" priority="300">
+        The link you opened doesn’t match a screen in Synara.
+      </Text>
+      <Button
+        variant="Primary"
+        fill="Solid"
+        size="400"
+        radii="300"
+        onClick={() => navigate(getHomePath())}
+      >
+        <Text size="B400">Go home</Text>
+      </Button>
+    </Box>
+  );
+}

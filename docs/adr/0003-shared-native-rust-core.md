@@ -2,7 +2,7 @@
 
 Originally accepted: 2026-08-10.
 
-Last reviewed: 2026-09-01.
+Last reviewed: 2026-12-27.
 
 Status: accepted; architectural source shape implemented on `main`.
 
@@ -28,9 +28,10 @@ transport-independent Matrix/application authority for all supported clients.
 It depends on `matrix-rust-sdk` and exposes typed operations, models, and event
 streams through thin platform adapters:
 
-1. **Desktop:** `src-tauri/` calls Core in-process and owns macOS/Linux shell,
-   credential, notification, window, file, and byte-transfer integrations.
-   `synara/` owns React presentation and composer/viewport behavior.
+1. **Desktop:** `src-tauri/` calls Core in-process and owns macOS, Linux, and
+   Windows shell, credential, notification, window, file, and byte-transfer
+   integrations. `synara/` owns React presentation and composer/viewport
+   behavior.
 2. **iOS:** generated project-owned UniFFI bindings expose Core to SwiftUI.
    Swift owns Apple UI and services. The notification extension receives only
    its deliberately narrow store/preview surface and never starts full sync.
@@ -54,7 +55,7 @@ session, sync, crypto, room, timeline, account-data, or Matrix-write authority.
 ## Current evidence
 
 - `crates/synara-core/` contains shared lifecycle and product domains over
-  matrix-sdk 0.19.1.
+  `matrix-sdk` 0.21.0 (pinned in the root `Cargo.toml`).
 - `src-tauri/Cargo.toml` depends on the local Core crate.
 - `crates/synara-core-bindgen/` generates the iOS binding package/XCFramework.
 - Product Swift services import `SynaraCore`; direct `MatrixRustSDK` source
@@ -75,7 +76,10 @@ session, sync, crypto, room, timeline, account-data, or Matrix-write authority.
 - FFI/IPC schema design, cancellation, streaming, versioning, and platform
   lifecycle adapters remain real costs and must be justified per boundary.
 - [ADR 0004](0004-rust-language-boundaries.md) decides what belongs in Core;
-  [ADR 0005](0005-native-media-handle-channel.md) defines the media byte path.
+  [ADR 0005](0005-native-media-handle-channel.md) defines the media byte path;
+  [ADR 0006](0006-interactive-control-design-language.md) and
+  [ADR 0007](0007-holistic-ux-interaction-architecture.md) govern platform UI
+  and end-to-end UX above this Core boundary.
 
 ## Historical implementation phases
 

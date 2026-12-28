@@ -2,7 +2,6 @@ import React, { FormEventHandler, useCallback, useEffect, useState } from 'react
 import {
   Box,
   Button,
-  Chip,
   color,
   config,
   Icon,
@@ -50,8 +49,14 @@ type CreateSpaceFormProps = {
   defaultAccess?: CreateRoomAccess;
   space?: RoomReading;
   onCreate?: (roomId: string) => void;
+  onCancel?: () => void;
 };
-export function CreateSpaceForm({ defaultAccess, space, onCreate }: CreateSpaceFormProps) {
+export function CreateSpaceForm({
+  defaultAccess,
+  space,
+  onCreate,
+  onCancel,
+}: CreateSpaceFormProps) {
   const alive = useAlive();
 
   const capabilities = useCapabilities();
@@ -147,25 +152,33 @@ export function CreateSpaceForm({ defaultAccess, space, onCreate }: CreateSpaceF
         />
       </Box>
       <Box shrink="No" direction="Column" gap="100">
-        <Text size="L400">Name</Text>
+        <Text as="label" htmlFor="create-space-name-input" size="L400">
+          Name
+        </Text>
         <Input
+          id="create-space-name-input"
           required
           before={<Icon size="100" src={getCreateSpaceAccessToIcon(access)} />}
           name="nameInput"
           autoFocus
           size="500"
           variant="SurfaceVariant"
+          outlined
           radii="400"
           autoComplete="off"
           disabled={disabled}
         />
       </Box>
       <Box shrink="No" direction="Column" gap="100">
-        <Text size="L400">Topic (Optional)</Text>
+        <Text as="label" htmlFor="create-space-topic-input" size="L400">
+          Topic (Optional)
+        </Text>
         <TextArea
+          id="create-space-topic-input"
           name="topicTextAria"
           size="500"
           variant="SurfaceVariant"
+          outlined
           radii="400"
           disabled={disabled}
         />
@@ -177,14 +190,19 @@ export function CreateSpaceForm({ defaultAccess, space, onCreate }: CreateSpaceF
         <Box gap="200" alignItems="End">
           <Text size="L400">Options</Text>
           <Box grow="Yes" justifyContent="End">
-            <Chip
-              radii="Pill"
+            <Button
+              type="button"
+              size="300"
+              radii="300"
+              variant="Secondary"
+              fill="Soft"
+              outlined
+              aria-expanded={advance}
               before={<Icon src={advance ? Icons.ChevronTop : Icons.ChevronBottom} size="50" />}
               onClick={() => setAdvance(!advance)}
-              type="button"
             >
-              <Text size="T200">Advanced Options</Text>
-            </Chip>
+              <Text size="B300">Advanced options</Text>
+            </Button>
           </Box>
         </Box>
         {allowAdditionalCreators && (
@@ -255,7 +273,21 @@ export function CreateSpaceForm({ defaultAccess, space, onCreate }: CreateSpaceF
           </Text>
         </Box>
       )}
-      <Box shrink="No" direction="Column" gap="200">
+      <Box shrink="No" gap="200" justifyContent="End" wrap="Wrap">
+        {onCancel && (
+          <Button
+            type="button"
+            size="500"
+            variant="Secondary"
+            fill="Soft"
+            outlined
+            radii="400"
+            disabled={disabled}
+            onClick={onCancel}
+          >
+            <Text size="B500">Cancel</Text>
+          </Button>
+        )}
         <Button
           type="submit"
           size="500"

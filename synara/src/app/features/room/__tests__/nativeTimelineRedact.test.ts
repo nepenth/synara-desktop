@@ -86,14 +86,14 @@ test('the row menu asks before redacting and keeps the guard and error copy', ()
 test('the confirmation is an alertdialog named by its question with Cancel as default', () => {
   assert.equal(REDACT_CONFIRM_COPY.question, "Remove this message? This can't be undone.");
   assert.equal(REDACT_CONFIRM_COPY.remove, 'Remove');
-  assert.match(dialog, /import \{ Dialog \} from '\.\.\/\.\.\/components\/modal-dialog';/);
-  assert.match(dialog, /role="alertdialog"\s+aria-labelledby=\{questionId\}/);
-  assert.match(dialog, /<Text id=\{questionId\}/);
-  assert.match(dialog, /onDeactivate: onCancel,\s+clickOutsideDeactivates: true,/);
-  assert.match(dialog, /escapeDeactivates: stopPropagation/);
-  assert.match(dialog, /setReturnFocus: false/);
-  assert.match(dialog, /<Button variant="Critical" onClick=\{onRemove\}>/);
-  assert.match(dialog, /onClick=\{onCancel\} autoFocus>/);
+  assert.match(dialog, /import \{ ConfirmDialog \} from '\.\.\/\.\.\/components\/confirm-dialog';/);
+  assert.match(dialog, /title=\{REDACT_CONFIRM_COPY\.question\}/);
+  assert.match(dialog, /confirmLabel=\{REDACT_CONFIRM_COPY\.remove\}/);
+  assert.match(dialog, /cancelLabel=\{REDACT_CONFIRM_COPY\.cancel\}/);
+  assert.match(dialog, /tone="critical"/);
+  assert.match(dialog, /setReturnFocus=\{false\}/);
+  assert.match(dialog, /onConfirm=\{onRemove\}/);
+  assert.match(dialog, /onCancel=\{onCancel\}/);
   // No reason field yet.
   assert.doesNotMatch(dialog, /<textarea|<Input|reason/i);
 });

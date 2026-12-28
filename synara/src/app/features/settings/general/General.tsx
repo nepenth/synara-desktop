@@ -32,7 +32,8 @@ import { SettingTile } from '../../../components/setting-tile';
 import { isMacOS } from '../../../utils/user-agent';
 import { stopPropagation } from '../../../utils/keyboard';
 import { useDateFormatItems } from '../../../hooks/useDateFormat';
-import { SequenceCardStyle, SettingsQuietControl } from '../styles.css';
+import { SequenceCardStyle, SettingsQuietControl, SettingsTonalButton } from '../styles.css';
+import { SettingsSelectButton } from '../SettingsSelectButton';
 import {
   getPlatformIntegrationStatus,
   buildShortcutFailureMessage,
@@ -195,7 +196,6 @@ function DateHint({ hasChanges, handleReset }: DateHintProps) {
       {hasChanges ? (
         <IconButton
           className={SettingsQuietControl}
-          tabIndex={-1}
           onClick={handleReset}
           type="reset"
           variant="Secondary"
@@ -209,7 +209,6 @@ function DateHint({ hasChanges, handleReset }: DateHintProps) {
       ) : (
         <IconButton
           className={SettingsQuietControl}
-          tabIndex={-1}
           onClick={handleOpenMenu}
           type="button"
           variant="Secondary"
@@ -271,17 +270,18 @@ function CustomDateFormat({ value, onChange }: CustomDateFormatProps) {
             maxLength={16}
             autoComplete="off"
             variant="Secondary"
+            outlined
             radii="300"
             style={{ paddingRight: config.space.S200 }}
             after={<DateHint hasChanges={hasChanges} handleReset={handleReset} />}
           />
         </Box>
         <Button
-          className={SettingsQuietControl}
+          className={hasChanges ? undefined : SettingsTonalButton}
           size="400"
-          variant={hasChanges ? 'Success' : 'Secondary'}
-          fill="Soft"
-          outlined
+          variant={hasChanges ? 'Primary' : 'Secondary'}
+          fill={hasChanges ? 'Solid' : 'Soft'}
+          outlined={!hasChanges}
           radii="300"
           disabled={!hasChanges}
           type="submit"
@@ -315,22 +315,12 @@ function PresetDateFormat({ value, onChange }: PresetDateFormatProps) {
 
   return (
     <>
-      <Button
-        className={SettingsQuietControl}
-        size="300"
-        variant="Secondary"
-        outlined
-        fill="None"
-        radii="300"
-        after={<Icon size="300" src={Icons.ChevronBottom} />}
+      <SettingsSelectButton
+        ariaLabel="Date format"
+        label={getDisplayDate(dateFormatItems.find((i) => i.format === value)?.format ?? value)}
+        expanded={menuCords !== undefined}
         onClick={handleMenu}
-        aria-haspopup="menu"
-        aria-expanded={menuCords !== undefined}
-      >
-        <Text size="T300">
-          {getDisplayDate(dateFormatItems.find((i) => i.format === value)?.format ?? value)}
-        </Text>
-      </Button>
+      />
       <PopOut
         anchor={menuCords}
         offset={5}
@@ -378,7 +368,12 @@ function PresetDateFormat({ value, onChange }: PresetDateFormatProps) {
 
 function SelectDateFormat() {
   const [dateFormatString, setDateFormatString] = useSetting(settingsAtom, 'dateFormatString');
-  const [selectedDateFormat, setSelectedDateFormat] = useState(dateFormatString);
+  const dateFormatItems = useDateFormatItems();
+  const [selectedDateFormat, setSelectedDateFormat] = useState(() =>
+    dateFormatItems.some((item) => item.format === dateFormatString && item.format !== '')
+      ? dateFormatString
+      : ''
+  );
   const customDateFormat = selectedDateFormat === '';
 
   const handlePresetChange = (format: string) => {
@@ -539,7 +534,7 @@ function DesktopShortcutsSection() {
                   radii="300"
                   variant="Secondary"
                   outlined
-                  style={{ width: toRem(180) }}
+                  style={{ width: toRem(192) }}
                   aria-label={field.label}
                   value={field.value}
                   onChange={(evt) => {
@@ -557,11 +552,11 @@ function DesktopShortcutsSection() {
           <SettingTile
             after={
               <Button
-                className={SettingsQuietControl}
+                className={hasChanges ? undefined : SettingsTonalButton}
                 size="300"
                 radii="300"
                 variant={hasChanges ? 'Primary' : 'Secondary'}
-                fill={hasChanges ? 'Soft' : 'None'}
+                fill={hasChanges ? 'Solid' : 'Soft'}
                 outlined={!hasChanges}
                 disabled={!shortcutsSupported || saving || !hasChanges || !!applyError}
                 type="submit"
@@ -722,11 +717,15 @@ function RoomListSettingsSection() {
                       {RECENT_PINNED_DAY_OPTIONS.map((days) => (
                         <MenuItem
                           key={days}
+                          className={SettingsQuietControl}
                           variant="Surface"
                           fill="None"
                           size="300"
                           radii="300"
                           aria-pressed={clampedDays === days}
+                          after={
+                            clampedDays === days ? <Icon size="100" src={Icons.Check} /> : undefined
+                          }
                           onClick={() => {
                             setRecentPinnedDays(days);
                             setDaysMenuAnchor(undefined);
@@ -742,19 +741,13 @@ function RoomListSettingsSection() {
                 </FocusTrap>
               }
             >
-              <Button
-                variant="Secondary"
-                fill="Soft"
-                size="300"
-                radii="300"
+              <SettingsSelectButton
+                ariaLabel="Recent activity window"
+                label={formatRecentDays(clampedDays)}
+                expanded={daysMenuAnchor !== undefined}
                 disabled={!recentPinnedEnabled}
                 onClick={handleOpenDaysMenu}
-                after={<Icon size="100" src={Icons.ChevronBottom} />}
-              >
-                <Text as="span" size="B300">
-                  {formatRecentDays(clampedDays)}
-                </Text>
-              </Button>
+              />
             </PopOut>
           }
         />

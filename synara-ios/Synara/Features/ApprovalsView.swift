@@ -76,9 +76,9 @@ struct ApprovalsView: View {
                             .listRowSeparator(.hidden)
                             .listRowInsets(
                                 EdgeInsets(
-                                    top: 3,
+                                    top: SynaraSpacing.xSmall,
                                     leading: SynaraSpacing.large,
-                                    bottom: 3,
+                                    bottom: SynaraSpacing.xSmall,
                                     trailing: SynaraSpacing.large
                                 )
                             )
@@ -223,54 +223,99 @@ private enum ApprovalsFilter: Hashable {
 }
 
 private struct ApprovalsRow: View {
+    @Environment(\.appEnvironment) private var environment
     let item: AgentApprovalInboxRecord
     let roomName: String
     let showsDecision: Bool
 
     var body: some View {
-        NavigationLink(
-            value: AppRoute.room(id: item.roomId, eventID: item.eventId, title: roomName)
-        ) {
-            VStack(alignment: .leading, spacing: SynaraSpacing.xSmall) {
-                HStack {
-                    Text(roomName)
-                        .font(SynaraTypography.body.weight(.semibold))
-                        .foregroundStyle(SynaraColor.headingText)
-                        .lineLimit(1)
-                    Spacer(minLength: SynaraSpacing.small)
-                    Text(statusLabel)
-                        .font(SynaraTypography.supporting.weight(.semibold))
-                        .foregroundStyle(statusTint)
-                }
-                Text(item.sender)
-                    .font(SynaraTypography.messageMeta)
-                    .foregroundStyle(SynaraColor.secondaryText)
-                    .lineLimit(1)
-                if let summary = item.summary, summary.isEmpty == false {
-                    Text(summary)
-                        .font(.system(.caption, design: .monospaced))
-                        .foregroundStyle(SynaraColor.primaryText)
-                        .lineLimit(3)
-                } else {
-                    Text(item.body)
-                        .font(SynaraTypography.roomPreview)
+        TimelineView(.periodic(from: .now, by: showsDecision ? 60 : 1)) { context in
+            let nowMs = context.date.timeIntervalSince1970 * 1000
+            let isExpiredLive = !showsDecision && item.status == .pending && nowMs >= item.expiresAt
+            Button {
+                environment.router.route(
+                    to: .room(id: item.roomId, eventID: item.eventId, title: roomName)
+                )
+            } label: {
+                VStack(alignment: .leading, spacing: SynaraSpacing.xSmall) {
+                    HStack {
+                        Text(roomName)
+                            .font(SynaraTypography.body.weight(.semibold))
+                            .foregroundStyle(SynaraColor.headingText)
+                            .lineLimit(1)
+                        Spacer(minLength: SynaraSpacing.small)
+                        Label(
+                            liveStatusLabel(nowMs: nowMs, isExpiredLive: isExpiredLive),
+                            systemImage: liveStatusSystemImage(isExpiredLive: isExpiredLive)
+                        )
+                            .font(SynaraTypography.supporting.weight(.semibold))
+                            .foregroundStyle(
+                                (item.status == .expired || isExpiredLive)
+                                    ? SynaraColor.secondaryText
+                                    : SynaraColor.primaryText
+                            )
+                    }
+                    Text(item.sender)
+                        .font(SynaraTypography.monoBody)
                         .foregroundStyle(SynaraColor.secondaryText)
-                        .lineLimit(3)
+                        .lineLimit(1)
+                    if let summary = item.summary, summary.isEmpty == false {
+                        Text(summary)
+                            .font(.system(.caption, design: .monospaced))
+                            .foregroundStyle(SynaraColor.primaryText)
+                            .lineLimit(3)
+                    } else {
+                        Text(item.body)
+                            .font(SynaraTypography.roomPreview)
+                            .foregroundStyle(SynaraColor.secondaryText)
+                            .lineLimit(3)
+                    }
+                    if let decidedAt = item.decidedAt {
+                        Text("Decided \(formatted(decidedAt))")
+                            .font(SynaraTypography.messageMeta)
+                            .foregroundStyle(SynaraColor.tertiaryText)
+                    }
+                    Text("Open message")
+                        .font(SynaraTypography.supporting)
+                        .foregroundStyle(SynaraColor.secondaryText)
                 }
-                if let decidedAt = item.decidedAt {
-                    Text("Decided \(formatted(decidedAt))")
-                        .font(SynaraTypography.messageMeta)
-                        .foregroundStyle(SynaraColor.tertiaryText)
-                }
-                Text("Open message")
-                    .font(SynaraTypography.supporting)
-                    .foregroundStyle(SynaraColor.secondaryText)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, SynaraSpacing.xSmall)
+                .contentShape(Rectangle())
             }
-            .padding(.vertical, SynaraSpacing.xSmall)
+            .buttonStyle(.plain)
+            .accessibilityLabel(accessibilityLabel)
+            .accessibilityHint("Opens the original message")
+            .accessibilityIdentifier("ApprovalsRow-\(item.roomId)-\(item.eventId)")
         }
-        .accessibilityLabel(accessibilityLabel)
-        .accessibilityHint("Opens the original message")
-        .accessibilityIdentifier("ApprovalsRow-\(item.roomId)-\(item.eventId)")
+    }
+
+    private func liveStatusLabel(nowMs: Double, isExpiredLive: Bool) -> String {
+        if showsDecision {
+            return statusLabel
+        }
+        if isExpiredLive || item.status == .expired {
+            return String(localized: "Expired")
+        }
+        let seconds = max(0, Int(ceil((item.expiresAt - nowMs) / 1000)))
+        if seconds == 0 {
+            return String(localized: "Expired")
+        }
+        if seconds < 60 {
+            return String(localized: "\(seconds)s left")
+        }
+        let minutes = seconds / 60
+        let rem = seconds % 60
+        return rem == 0
+            ? String(localized: "\(minutes)m left")
+            : String(localized: "\(minutes)m \(rem)s left")
+    }
+
+    private func liveStatusSystemImage(isExpiredLive: Bool) -> String {
+        if isExpiredLive {
+            return "clock.badge.xmark"
+        }
+        return statusSystemImage
     }
 
     private var statusLabel: String {
@@ -285,6 +330,27 @@ private struct ApprovalsRow: View {
 
     private var statusTint: Color {
         item.status == .expired ? SynaraColor.secondaryText : SynaraColor.primaryText
+    }
+
+    private var statusSystemImage: String {
+        if showsDecision {
+            switch item.status {
+            case .expired:
+                return "clock.badge.xmark"
+            case .decided:
+                switch item.decision {
+                case .deny:
+                    return "xmark.circle.fill"
+                case .approveOnce, .approveAlways:
+                    return "checkmark.circle.fill"
+                case nil:
+                    return "checkmark.circle"
+                }
+            case .pending:
+                return "clock"
+            }
+        }
+        return "clock"
     }
 
     private var accessibilityLabel: String {

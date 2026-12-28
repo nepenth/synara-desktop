@@ -60,7 +60,9 @@ struct GifPickerSheet: View {
         maxFrames: 48,
         maxDecodedBytes: 4 * 1024 * 1024
     )
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 3)
+    private let columns = [
+        GridItem(.adaptive(minimum: 108, maximum: 160), spacing: SynaraSpacing.small)
+    ]
 
     init(provider: KlipyGifProvider, initialQuery: String = "", onSelect: @escaping (GifResult) -> Void) {
         self.provider = provider
@@ -85,7 +87,7 @@ struct GifPickerSheet: View {
                 }
 
                 ScrollView {
-                    LazyVGrid(columns: columns, spacing: 6) {
+                    LazyVGrid(columns: columns, spacing: SynaraSpacing.small) {
                         ForEach(results) { gif in
                             cell(for: gif)
                                 .onAppear {
@@ -162,6 +164,8 @@ struct GifPickerSheet: View {
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(SynaraColor.tertiaryText)
+                        .frame(minWidth: SynaraHitTarget.minimum, minHeight: SynaraHitTarget.minimum)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("Clear search"))
@@ -171,7 +175,12 @@ struct GifPickerSheet: View {
         .frame(minHeight: SynaraHitTarget.minimum)
         .background(
             RoundedRectangle(cornerRadius: SynaraRadius.control, style: .continuous)
-                .fill(SynaraColor.secondarySurface)
+                .fill(SynaraColor.inputWell)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: SynaraRadius.control, style: .continuous)
+                .stroke(SynaraColor.controlOutline, lineWidth: 1)
+                .allowsHitTesting(false)
         )
     }
 
@@ -202,9 +211,9 @@ struct GifPickerSheet: View {
     @ViewBuilder
     private var statusView: some View {
         if let errorMessage {
-            Text(errorMessage)
+            Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
                 .font(SynaraTypography.supporting)
-                .foregroundStyle(SynaraColor.secondaryText)
+                .foregroundStyle(SynaraColor.criticalText)
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("GifPickerError")
         } else if isLoading {

@@ -40,7 +40,7 @@ test('notification settings show write and load failures where the user acted', 
   const switcher = readFileSync('src/app/components/RoomNotificationSwitcher.tsx', 'utf8');
   // The menu closes only after the mode is saved.
   assert.match(switcher, /setMode\(mode\)\.then\(handleClose, \(\) => setFailedMode\(mode\)\)/);
-  assert.match(switcher, /role="alert"/);
+  assert.match(switcher, /<InlineMessage tone="critical">/);
   assert.match(switcher, /useRoomsNotificationPreferencesLoadFailed/);
 
   const settings = readFileSync(

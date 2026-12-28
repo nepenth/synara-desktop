@@ -2,6 +2,7 @@ import React, {
   KeyboardEventHandler,
   MouseEventHandler,
   forwardRef,
+  useId,
   useRef,
   useState,
 } from 'react';
@@ -389,6 +390,7 @@ function RoomNavItemImpl({
   favoriteMarker,
   sectionKey,
 }: RoomNavItemProps) {
+  const menuId = useId();
   const [hover, setHover] = useState(false);
   const { hoverProps } = useHover({ onHoverChange: setHover });
   const { focusWithinProps } = useFocusWithin({ onFocusWithinChange: setHover });
@@ -577,7 +579,7 @@ function RoomNavItemImpl({
       </NavLink>
       <NavItemOptions>
         <PopOut
-          id={`menu-${room.roomId}`}
+          id={`menu-${menuId}`}
           aria-expanded={!!menuAnchor}
           anchor={menuAnchor}
           offset={menuAnchor?.width === 0 ? 0 : undefined}

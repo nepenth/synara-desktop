@@ -1,4 +1,4 @@
-import React, { FormEventHandler, useCallback, useMemo, useState } from 'react';
+import React, { FormEventHandler, useCallback, useId, useMemo, useState } from 'react';
 import {
   Box,
   Text,
@@ -10,7 +10,6 @@ import {
   Icons,
   Input,
   TextArea,
-  Chip,
 } from 'folds';
 import { nameInitials } from '../../utils/common';
 import { BreakWord } from '../../styles/Text.css';
@@ -68,7 +67,8 @@ export function ImagePackProfile({ meta, canEdit, onEdit }: ImagePackProfileProp
         </Box>
         {canEdit && (
           <Box gap="200">
-            <Chip
+            <Button
+              size="300"
               variant="Secondary"
               fill="Soft"
               radii="300"
@@ -77,7 +77,7 @@ export function ImagePackProfile({ meta, canEdit, onEdit }: ImagePackProfileProp
               outlined
             >
               <Text size="B300">Edit</Text>
-            </Chip>
+            </Button>
           </Box>
         )}
       </Box>
@@ -94,6 +94,8 @@ type ImagePackProfileEditProps = {
   onSave: (meta: PackMetaReader) => void;
 };
 export function ImagePackProfileEdit({ meta, onCancel, onSave }: ImagePackProfileEditProps) {
+  const nameInputId = useId();
+  const attributionId = useId();
   const useAuthentication = useMediaAuthentication();
   const [avatar, setAvatar] = useState(meta.avatar);
 
@@ -160,6 +162,7 @@ export function ImagePackProfileEdit({ meta, onCancel, onSave }: ImagePackProfil
                 size="300"
                 variant="Secondary"
                 fill="Soft"
+                outlined
                 radii="300"
                 onClick={() => pickFile('image/*')}
               >
@@ -169,8 +172,9 @@ export function ImagePackProfileEdit({ meta, onCancel, onSave }: ImagePackProfil
                 <Button
                   type="button"
                   size="300"
-                  variant="Success"
-                  fill="None"
+                  variant="Secondary"
+                  fill="Soft"
+                  outlined
                   radii="300"
                   onClick={() => setAvatar(meta.avatar)}
                 >
@@ -182,7 +186,8 @@ export function ImagePackProfileEdit({ meta, onCancel, onSave }: ImagePackProfil
                   type="button"
                   size="300"
                   variant="Critical"
-                  fill="None"
+                  fill="Soft"
+                  outlined
                   radii="300"
                   onClick={() => setAvatar(undefined)}
                 >
@@ -197,31 +202,53 @@ export function ImagePackProfileEdit({ meta, onCancel, onSave }: ImagePackProfil
         </Box>
       </Box>
       <Box direction="Inherit" gap="100">
-        <Text size="L400">Name</Text>
-        <Input name="nameInput" defaultValue={meta.name} variant="Secondary" radii="300" required />
+        <Text as="label" htmlFor={nameInputId} size="L400">
+          Name
+        </Text>
+        <Input
+          id={nameInputId}
+          name="nameInput"
+          defaultValue={meta.name}
+          variant="Background"
+          outlined
+          radii="300"
+          required
+        />
       </Box>
       <Box direction="Inherit" gap="100">
-        <Text size="L400">Attribution</Text>
+        <Text as="label" htmlFor={attributionId} size="L400">
+          Attribution
+        </Text>
         <TextArea
+          id={attributionId}
           name="attributionTextArea"
           defaultValue={meta.attribution}
-          variant="Secondary"
+          variant="Background"
+          outlined
           radii="300"
         />
       </Box>
       <Box gap="300">
-        <Button type="submit" variant="Success" size="300" radii="300" disabled={uploadingAvatar}>
-          <Text size="B300">Save</Text>
-        </Button>
         <Button
           type="reset"
           onClick={onCancel}
           variant="Secondary"
           fill="Soft"
+          outlined
           size="300"
           radii="300"
         >
           <Text size="B300">Cancel</Text>
+        </Button>
+        <Button
+          type="submit"
+          variant="Primary"
+          fill="Solid"
+          size="300"
+          radii="300"
+          disabled={uploadingAvatar}
+        >
+          <Text size="B300">Save</Text>
         </Button>
       </Box>
     </Box>

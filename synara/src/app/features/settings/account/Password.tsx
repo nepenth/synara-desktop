@@ -1,7 +1,7 @@
 import React, { FormEventHandler, useId, useState } from 'react';
-import { Box, Button, Spinner, Switch, Text } from 'folds';
+import { Box, Button, Icon, Icons, Spinner, Switch, Text } from 'folds';
 import { SequenceCard } from '../../../components/sequence-card';
-import { SequenceCardStyle, SettingsQuietControl } from '../styles.css';
+import { SequenceCardStyle, SettingsTonalButton } from '../styles.css';
 import { SettingTile } from '../../../components/setting-tile';
 import { SettingsSection } from '../../../components/settings-layout';
 import { PasswordInput } from '../../../components/password-input';
@@ -46,12 +46,13 @@ export function Password() {
             description="Your homeserver manages your password on its account page."
             after={
               <Button
-                className={SettingsQuietControl}
+                className={SettingsTonalButton}
                 size="300"
                 variant="Secondary"
                 fill="Soft"
                 outlined
                 radii="300"
+                after={<Icon size="100" src={Icons.External} />}
                 onClick={openAccountPage}
               >
                 <Text size="B300">Open account page</Text>
@@ -96,7 +97,13 @@ export function Password() {
         gap="400"
       >
         <SettingTile title="Change password" description="Confirm with your current password.">
-          <Box as="form" direction="Column" gap="300" onSubmit={handleSubmit}>
+          <Box
+            as="form"
+            direction="Column"
+            gap="300"
+            style={{ paddingTop: 12 }}
+            onSubmit={handleSubmit}
+          >
             <Box direction="Column" gap="100">
               <Text as="label" size="L400" priority="300" htmlFor={currentId}>
                 Current password
@@ -157,24 +164,33 @@ export function Password() {
             </Box>
             <Box alignItems="Center" gap="300">
               <Button
-                className={SettingsQuietControl}
+                className={
+                  currentPassword && newPassword && confirmPassword
+                    ? undefined
+                    : SettingsTonalButton
+                }
                 type="submit"
                 size="400"
-                variant="Secondary"
-                fill="Soft"
-                outlined
+                variant={
+                  currentPassword && newPassword && confirmPassword ? 'Primary' : 'Secondary'
+                }
+                fill={currentPassword && newPassword && confirmPassword ? 'Solid' : 'Soft'}
+                outlined={!(currentPassword && newPassword && confirmPassword)}
                 radii="300"
-                disabled={saving}
+                disabled={saving || !currentPassword || !newPassword || !confirmPassword}
               >
                 {saving && <Spinner variant="Secondary" size="300" />}
                 <Text size="B400">Update password</Text>
               </Button>
               {managedElsewhere && accountPage && (
                 <Button
+                  className={SettingsTonalButton}
                   size="400"
                   variant="Secondary"
-                  fill="None"
+                  fill="Soft"
+                  outlined
                   radii="300"
+                  after={<Icon size="100" src={Icons.External} />}
                   onClick={openAccountPage}
                 >
                   <Text size="B400">Open account page</Text>

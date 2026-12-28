@@ -19,9 +19,11 @@ import {
   Avatar,
   Box,
   Button,
+  Checkbox,
   Icon,
   IconButton,
   Icons,
+  Input,
   Menu,
   MenuItem,
   Line,
@@ -33,6 +35,7 @@ import {
   Scroll,
   Spinner,
   Text,
+  TextArea,
   Tooltip,
   TooltipProvider,
   config,
@@ -138,7 +141,8 @@ import colorMXID from '../../../util/colorMXID';
 import { nameInitials } from '../../utils/common';
 import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desktop';
 import { stopPropagation } from '../../utils/keyboard';
-import { formatCoreAgentApprovalPrompt } from '../../utils/agentApprovals';
+import { AGENT_APPROVAL_TTL_MS, formatCoreAgentApprovalPrompt } from '../../utils/agentApprovals';
+import { composerErrorMessage } from './composerSendError';
 import { NativeFormattedBody, useNativePermalink } from './nativeTimelineFormattedBody';
 import { NativePlainMessageBody, NativeTimelineLinkUnfurl } from './nativeLinkUnfurlCard';
 import {
@@ -152,7 +156,25 @@ import { xStatusId } from '../../utils/xEmbed';
 import { firstTimelinePreviewUrl, shouldSkipMessageUnfurl } from './nativeLinkUnfurl';
 import { copyRichTextToClipboard } from '../../utils/dom';
 import { showToast } from '../../components/toast';
+import { useOpenAppSettings } from '../../state/appSettings';
+import { verificationSettingsLocation } from '../settings/settingsPages';
 import { prepareNativeFormattedBody } from './nativeTimelineRichText';
+
+function NativeTimelineUtdRecoveryButton() {
+  const openAppSettings = useOpenAppSettings();
+  return (
+    <Button
+      size="300"
+      radii="300"
+      variant="Secondary"
+      fill="Soft"
+      outlined
+      onClick={() => openAppSettings(verificationSettingsLocation('this-device'))}
+    >
+      <Text size="B300">Verify device</Text>
+    </Button>
+  );
+}
 import {
   estimateNativeTimelineRowSize,
   NATIVE_TIMELINE_DEFAULT_ROW_ESTIMATE_PX,
@@ -832,8 +854,9 @@ const NativeTimelineRowActions = ({
               }
             })
             .catch((err: unknown) => {
-              const msg = err instanceof Error ? err.message : String(err);
-              showToast(msg || 'Voice summary failed');
+              showToast(composerErrorMessage(err, 'Could not start Voice Summary. Try again.'), {
+                tone: 'critical',
+              });
             });
         }}
       >
@@ -1142,12 +1165,16 @@ const NativeTimelineRowActions = ({
         )}
       </Box>
       {reporting && (
-        <Box direction="Column" gap="100">
-          <textarea
+        <Box direction="Column" gap="200">
+          <TextArea
             value={reportReason}
             onChange={(event) => setReportReason(event.target.value)}
             maxLength={512}
             rows={3}
+            size="300"
+            variant="Secondary"
+            radii="300"
+            outlined
             style={{ width: '100%', resize: 'vertical' }}
             aria-label="Optional report reason"
             placeholder="Reason (optional)"
@@ -1155,65 +1182,96 @@ const NativeTimelineRowActions = ({
             disabled={pendingProductAction !== undefined}
           />
           <Text size="T200">This report is sent to your homeserver administrators.</Text>
-          <Box gap="100">
+          <Box gap="200" justifyContent="End">
+            <Button
+              size="300"
+              variant="Secondary"
+              fill="Soft"
+              outlined
+              radii="300"
+              onClick={() => setReporting(false)}
+              disabled={pendingProductAction !== undefined}
+            >
+              <Text size="B300">Cancel</Text>
+            </Button>
             <Button
               size="300"
               variant="Critical"
+              fill="Soft"
+              outlined
+              radii="300"
               onClick={() => void submitReport()}
               disabled={pendingProductAction !== undefined}
             >
-              {pendingProductAction === 'report' ? 'Reporting…' : 'Send report'}
+              <Text size="B300">
+                {pendingProductAction === 'report' ? 'Reporting…' : 'Send report'}
+              </Text>
             </Button>
           </Box>
         </Box>
       )}
       {forwarding && (
-        <Box direction="Column" gap="100">
+        <Box direction="Column" gap="200">
           {forwardConfirm ? (
-            <Box direction="Column" gap="100">
+            <Box direction="Column" gap="200">
               <Text size="T200">
                 Forward from an encrypted room into {forwardConfirm.name || forwardConfirm.roomId}{' '}
                 (not encrypted)? The forwarded copy will not be protected by room encryption.
               </Text>
-              <Box gap="100">
+              <Box gap="200" justifyContent="End">
                 <Button
                   size="300"
-                  onClick={() => void sendForward(forwardConfirm.roomId, true)}
-                  disabled={pendingProductAction !== undefined}
-                >
-                  {pendingProductAction === 'forward' ? 'Forwarding…' : 'Forward anyway'}
-                </Button>
-                <Button
-                  size="300"
+                  variant="Secondary"
                   fill="Soft"
+                  outlined
+                  radii="300"
+                  autoFocus
                   onClick={() => setForwardConfirm(null)}
                   disabled={pendingProductAction !== undefined}
                 >
-                  Cancel
+                  <Text size="B300">Cancel</Text>
+                </Button>
+                <Button
+                  size="300"
+                  variant="Critical"
+                  fill="Soft"
+                  outlined
+                  radii="300"
+                  onClick={() => void sendForward(forwardConfirm.roomId, true)}
+                  disabled={pendingProductAction !== undefined}
+                >
+                  <Text size="B300">
+                    {pendingProductAction === 'forward' ? 'Forwarding…' : 'Forward anyway'}
+                  </Text>
                 </Button>
               </Box>
             </Box>
           ) : (
             <>
-              <input
+              <Input
                 value={forwardQuery}
                 onChange={(event) => setForwardQuery(event.target.value)}
                 placeholder="Filter rooms by name or id"
+                size="300"
+                variant="Secondary"
+                radii="300"
+                outlined
                 style={{ width: '100%' }}
                 aria-label="Forward target room filter"
                 autoFocus
                 disabled={pendingProductAction !== undefined}
               />
               {forwardCanQuote && (
-                <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <input
-                    type="checkbox"
+                <Box as="label" gap="200" alignItems="Center" style={{ cursor: 'pointer' }}>
+                  <Checkbox
+                    variant="Primary"
+                    size="50"
                     checked={forwardAsQuote}
-                    onChange={(event) => setForwardAsQuote(event.target.checked)}
+                    onClick={() => setForwardAsQuote((current) => !current)}
                     disabled={pendingProductAction !== undefined}
                   />
                   <Text size="T200">Forward as quote</Text>
-                </label>
+                </Box>
               )}
               <Box direction="Column" gap="100" style={{ maxHeight: 180, overflow: 'auto' }}>
                 {forwardTargets.length === 0 ? (
@@ -1587,8 +1645,10 @@ const NativeTimelineRowActionSurface = ({
                         }
                       })
                       .catch((err: unknown) => {
-                        const msg = err instanceof Error ? err.message : String(err);
-                        showToast(msg || 'Voice summary failed');
+                        showToast(
+                          composerErrorMessage(err, 'Could not start Voice Summary. Try again.'),
+                          { tone: 'critical' }
+                        );
                       });
                   }}
                 >
@@ -2814,6 +2874,9 @@ const NativeTimelineRowImpl = ({
                         canSendReaction: capabilities?.react,
                         coreEligible: true,
                         decision: row.agentApprovalDecision,
+                        expiresAt: originServerTs
+                          ? originServerTs + AGENT_APPROVAL_TTL_MS
+                          : undefined,
                       }}
                     />
                   ) : agentQuestion ? (
@@ -3137,7 +3200,7 @@ const NativeTimelineRowImpl = ({
           <Box className={rowClassName}>
             <Box gap="300" alignItems="Start">
               <Box className={htmlCss.MessageGutter} />
-              <Box gap="200" alignItems="Center" className={htmlCss.SystemNotice}>
+              <Box gap="200" alignItems="Center" wrap="Wrap" className={htmlCss.SystemNotice}>
                 <Icon src={Icons.Lock} size="50" />
                 <Text as="span" size="T300">
                   {t(
@@ -3145,6 +3208,7 @@ const NativeTimelineRowImpl = ({
                     'This encrypted message is not available on this device.'
                   )}
                 </Text>
+                <NativeTimelineUtdRecoveryButton />
               </Box>
             </Box>
           </Box>

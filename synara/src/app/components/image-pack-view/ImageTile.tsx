@@ -1,5 +1,5 @@
 import React, { FormEventHandler, ReactNode, useMemo } from 'react';
-import { Box, Button, Chip, Icon, Icons, Input, Text } from 'folds';
+import { Box, Button, Icon, IconButton, Icons, Input, Text } from 'folds';
 import * as css from './style.css';
 import { PackImageReader } from '../../plugins/custom-emoji';
 import { SettingTile } from '../setting-tile';
@@ -47,22 +47,41 @@ export function ImageTile({
       after={
         canEdit ? (
           <Box shrink="No" alignItems="Center" gap="200">
-            <Chip
-              variant={deleted ? 'Critical' : 'Secondary'}
-              fill="None"
-              radii="Pill"
-              onClick={() => onDeleteToggle?.(defaultShortcode)}
-            >
-              {deleted ? <Text size="B300">Undo</Text> : <Icon size="50" src={Icons.Delete} />}
-            </Chip>
-            {!deleted && (
-              <Chip
+            {deleted ? (
+              <Button
+                size="300"
                 variant="Secondary"
-                radii="Pill"
+                fill="Soft"
+                outlined
+                radii="300"
+                onClick={() => onDeleteToggle?.(defaultShortcode)}
+              >
+                <Text size="B300">Undo</Text>
+              </Button>
+            ) : (
+              <IconButton
+                size="300"
+                variant="Critical"
+                fill="Soft"
+                outlined
+                radii="300"
+                aria-label={`Delete ${image.shortcode}`}
+                onClick={() => onDeleteToggle?.(defaultShortcode)}
+              >
+                <Icon size="100" src={Icons.Delete} />
+              </IconButton>
+            )}
+            {!deleted && (
+              <Button
+                size="300"
+                variant="Secondary"
+                fill="Soft"
+                outlined
+                radii="300"
                 onClick={() => onEdit?.(defaultShortcode, image)}
               >
                 <Text size="B300">Edit</Text>
-              </Chip>
+              </Button>
             )}
           </Box>
         ) : undefined
@@ -144,7 +163,8 @@ export function ImageTileEdit({
             before={<Text size="L400">Shortcode:</Text>}
             defaultValue={image.shortcode}
             name="shortcodeInput"
-            variant="Secondary"
+            variant="Background"
+            outlined
             size="300"
             radii="0"
             required
@@ -154,25 +174,27 @@ export function ImageTileEdit({
             before={<Text size="L400">Body:</Text>}
             defaultValue={image.body}
             name="bodyInput"
-            variant="Secondary"
+            variant="Background"
+            outlined
             size="300"
             radii="0"
           />
         </Box>
         <Box gap="200">
           <Box grow="Yes" />
-          <Button type="submit" variant="Success" size="300" radii="300">
-            <Text size="B300">Save</Text>
-          </Button>
           <Button
             type="reset"
             variant="Secondary"
             fill="Soft"
+            outlined
             size="300"
             radii="300"
             onClick={() => onCancel(defaultShortcode)}
           >
             <Text size="B300">Cancel</Text>
+          </Button>
+          <Button type="submit" variant="Primary" fill="Solid" size="300" radii="300">
+            <Text size="B300">Save</Text>
           </Button>
         </Box>
       </Box>

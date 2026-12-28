@@ -324,6 +324,12 @@ enum SettingsInventory {
             ]),
         ]),
         SettingsInventoryPage(page: .messages, placement: .group(.chat), sections: [
+            Section(title: "Timeline", rows: [
+                Row(title: "Hide membership changes", identifier: "MessagesHideMembershipChangesToggle",
+                    key: RichLinkSettings.hideMembershipChangesKey),
+                Row(title: "Hide profile changes", identifier: "MessagesHideProfileChangesToggle",
+                    key: RichLinkSettings.hideProfileChangesKey),
+            ]),
             Section(title: "Drafts", rows: [
                 Row(title: "Sync drafts across devices", identifier: "SyncDraftsToggle",
                     key: DraftSyncSettings.syncDraftsKey, stores: "core: draft sync, drafts key state (hint)",
@@ -331,6 +337,10 @@ enum SettingsInventory {
             ]),
         ]),
         SettingsInventoryPage(page: .mediaLinks, placement: .group(.chat), sections: [
+            Section(title: "Media", rows: [
+                Row(title: "Load media automatically", identifier: "MediaLoadAutomaticallyToggle",
+                    key: RichLinkSettings.loadMediaAutomaticallyKey),
+            ]),
             Section(title: "GIFs", rows: [
                 Row(title: "GIF search", identifier: "RichLinkGifSearchToggle", key: RichLinkSettings.gifSearchKey,
                     was: "GIFs & Link Previews"),
@@ -349,7 +359,11 @@ enum SettingsInventory {
             ]),
         ]),
         SettingsInventoryPage(page: .voice, placement: .group(.chat), sections: [
-            Section(title: "Live voice", rows: [
+            Section(title: "Direct Live Voice", rows: [
+                Row(title: "Start Live Voice", identifier: "LiveVoiceStartGeneralButton",
+                    stores: "standalone live voice session"),
+            ]),
+            Section(title: "Live Voice", rows: [
                 Row(title: "Protocol", identifier: "LiveVoiceProtocolPicker",
                     key: LiveVoiceSettings.protocolKey),
                 Row(title: "Endpoint URL", identifier: "LiveVoiceEndpointURLField",
@@ -362,19 +376,21 @@ enum SettingsInventory {
                     stores: "keychain + E2EE account data: in.synara.live_voice.token"),
                 Row(title: "Clear token", identifier: "LiveVoiceClearTokenButton",
                     stores: "keychain + E2EE account data: in.synara.live_voice.token (clear)"),
+            ]),
+            Section(title: "Voice & microphone", rows: [
                 Row(title: "Test & refresh voices", identifier: "LiveVoiceProbeButton",
                     stores: "ephemeral capability probe"),
-                Row(title: "Start voice conversation", identifier: "LiveVoiceStartGeneralButton",
-                    stores: "standalone live voice session"),
                 Row(title: "Voice ID", identifier: "LiveVoiceVoiceIDField",
                     key: LiveVoiceSettings.voicePresetKey),
                 Row(title: "Microphone mode", identifier: "LiveVoicePushToTalkToggle",
                     key: LiveVoiceSettings.pushToTalkKey),
+            ]),
+            Section(title: "Room replies & instructions", rows: [
                 Row(title: "Read agent replies aloud", identifier: "LiveVoiceAutoSpeakToggle",
                     key: LiveVoiceSettings.autoSpeakAgentRepliesKey),
                 Row(title: "Room reply summary depth", identifier: "LiveVoiceRoomReplyDetailPicker",
                     key: LiveVoiceSettings.roomReplyDetailKey),
-                Row(title: "Room facilitator instructions", identifier: "LiveVoiceRoomInstructionsField",
+                Row(title: "Room instructions", identifier: "LiveVoiceRoomInstructionsField",
                     key: LiveVoiceSettings.roomInstructionsKey),
             ]),
         ]),
@@ -435,12 +451,6 @@ enum SettingsInventory {
                     was: "Account › Sessions"),
                 Row(title: "Refresh sessions", identifier: "RefreshSessionsButton", stores: "reads the device list",
                     was: "Account (toolbar)"),
-            ]),
-            Section(title: "This session", rows: [
-                Row(title: "Verify this device", identifier: "AccountVerifyThisDeviceButton",
-                    stores: "device verification request", was: "Account"),
-                Row(title: "Retry availability check", identifier: "AccountRetryVerificationAvailabilityButton",
-                    stores: "reads the device list", was: "Account"),
             ]),
         ]),
         SettingsInventoryPage(page: .advanced, placement: .group(.advanced), sections: [

@@ -1,22 +1,12 @@
-import {
-  Avatar,
-  Box,
-  Button,
-  Chip,
-  color,
-  Icon,
-  Icons,
-  Input,
-  Spinner,
-  Text,
-  TextArea,
-} from 'folds';
+import { Avatar, Box, Button, Icon, Icons, Input, Spinner, Text, TextArea } from 'folds';
 import React, { FormEventHandler, useCallback, useMemo, useState } from 'react';
 import { useAtomValue } from 'jotai';
 import classNames from 'classnames';
-import type { MatrixError } from '../../../utils/matrix';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../../room-settings/styles.css';
+import { SettingsDestructiveButton, SettingsTonalButton } from '../../settings/styles.css';
+import { InlineMessage } from '../../../components/inline-message';
+import { composerErrorMessage } from '../../room/composerSendError';
 import { useRoom } from '../../../hooks/useRoom';
 import {
   useRoomAvatar,
@@ -167,11 +157,14 @@ export function RoomProfileEdit({
           ) : (
             <Box gap="200">
               <Button
+                className={SettingsTonalButton}
                 type="button"
                 size="300"
                 variant="Secondary"
                 fill="Soft"
+                outlined
                 radii="300"
+                before={<Icon size="100" src={Icons.Photo} />}
                 disabled={!canEditAvatar || submitting}
                 onClick={() => pickFile('image/*')}
               >
@@ -179,11 +172,14 @@ export function RoomProfileEdit({
               </Button>
               {!roomAvatar && avatar && (
                 <Button
+                  className={SettingsTonalButton}
                   type="button"
                   size="300"
-                  variant="Success"
-                  fill="None"
+                  variant="Secondary"
+                  fill="Soft"
+                  outlined
                   radii="300"
+                  before={<Icon size="100" src={Icons.Reload} />}
                   disabled={!canEditAvatar || submitting}
                   onClick={() => setRoomAvatar(avatar)}
                 >
@@ -192,11 +188,14 @@ export function RoomProfileEdit({
               )}
               {roomAvatar && (
                 <Button
+                  className={SettingsDestructiveButton}
                   type="button"
                   size="300"
                   variant="Critical"
-                  fill="None"
+                  fill="Soft"
+                  outlined
                   radii="300"
+                  before={<Icon size="100" src={Icons.Delete} />}
                   disabled={!canEditAvatar || submitting}
                   onClick={() => setRoomAvatar(undefined)}
                 >
@@ -230,6 +229,7 @@ export function RoomProfileEdit({
           name="nameInput"
           defaultValue={name}
           variant="Secondary"
+          outlined
           radii="300"
           readOnly={!canEditName || submitting}
         />
@@ -240,14 +240,15 @@ export function RoomProfileEdit({
           name="topicTextArea"
           defaultValue={topic}
           variant="Secondary"
+          outlined
           radii="300"
           readOnly={!canEditTopic || submitting}
         />
       </Box>
       {submitState.status === AsyncStatus.Error && (
-        <Text size="T200" style={{ color: color.Critical.Main }}>
-          {(submitState.error as MatrixError).message}
-        </Text>
+        <InlineMessage tone="critical">
+          {composerErrorMessage(submitState.error, 'Could not update room profile. Try again.')}
+        </InlineMessage>
       )}
       <Box gap="300">
         <Button
@@ -261,10 +262,12 @@ export function RoomProfileEdit({
           <Text size="B300">Save</Text>
         </Button>
         <Button
+          className={SettingsTonalButton}
           type="reset"
           onClick={onClose}
           variant="Secondary"
           fill="Soft"
+          outlined
           size="300"
           radii="300"
         >
@@ -335,16 +338,18 @@ export function RoomProfile({ permissions }: RoomProfileProps) {
               </Box>
               {canEdit && (
                 <Box gap="200">
-                  <Chip
+                  <Button
+                    className={SettingsTonalButton}
+                    size="300"
                     variant="Secondary"
                     fill="Soft"
-                    radii="300"
-                    before={<Icon size="50" src={Icons.Pencil} />}
-                    onClick={() => setEdit(true)}
                     outlined
+                    radii="300"
+                    before={<Icon size="100" src={Icons.Pencil} />}
+                    onClick={() => setEdit(true)}
                   >
                     <Text size="B300">Edit</Text>
-                  </Chip>
+                  </Button>
                 </Box>
               )}
             </Box>

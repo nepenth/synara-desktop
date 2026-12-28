@@ -41,7 +41,7 @@ const invokeNativeSecretStorage = async <T>(
   }
 };
 
-const announceStatusChange = (): void => {
+export const announceNativeSecretStorageChanged = (): void => {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event(NATIVE_SECRET_STORAGE_CHANGED));
   }
@@ -51,14 +51,17 @@ export const getNativeSecretStorageStatus = (): Promise<NativeSecretStorageStatu
   invokeNativeSecretStorage('matrix_secret_storage_status');
 
 export const bootstrapNativeSecretStorage = async (
-  passphrase: string
+  passphrase: string,
+  options?: { deferAnnounce?: boolean }
 ): Promise<NativeSecretStorageSetup> => {
   const result = await invokeNativeSecretStorage<NativeSecretStorageSetup>(
     'matrix_secret_storage_bootstrap',
     { passphrase },
     'Secret storage setup failed. Check encryption backup status and try again.'
   );
-  announceStatusChange();
+  if (!options?.deferAnnounce) {
+    announceNativeSecretStorageChanged();
+  }
   return result;
 };
 
@@ -70,18 +73,21 @@ export const unlockNativeSecretStorage = async (
     { recoverySecret },
     'Secret storage unlock failed. Check your recovery key or passphrase and try again.'
   );
-  announceStatusChange();
+  announceNativeSecretStorageChanged();
   return result;
 };
 
 export const resetNativeSecretStorage = async (
-  passphrase: string
+  passphrase: string,
+  options?: { deferAnnounce?: boolean }
 ): Promise<NativeSecretStorageSetup> => {
   const result = await invokeNativeSecretStorage<NativeSecretStorageSetup>(
     'matrix_secret_storage_reset',
     { passphrase },
     'Secret storage reset failed. Unlock secret storage and try again.'
   );
-  announceStatusChange();
+  if (!options?.deferAnnounce) {
+    announceNativeSecretStorageChanged();
+  }
   return result;
 };

@@ -146,6 +146,7 @@ export const AccountMenu = forwardRef<HTMLDivElement, AccountMenuProps>(
               <Box gap="100" alignItems="Center">
                 <Input
                   variant="Secondary"
+                  outlined
                   size="300"
                   radii="300"
                   placeholder="😀"
@@ -157,6 +158,7 @@ export const AccountMenu = forwardRef<HTMLDivElement, AccountMenuProps>(
                 />
                 <Input
                   variant="Secondary"
+                  outlined
                   size="300"
                   radii="300"
                   placeholder="What are you doing?"
@@ -174,7 +176,8 @@ export const AccountMenu = forwardRef<HTMLDivElement, AccountMenuProps>(
                   type="button"
                   size="300"
                   variant="Secondary"
-                  fill="None"
+                  fill="Soft"
+                  outlined
                   radii="300"
                   disabled={busy === 'status'}
                   onClick={() => setEditingStatus(false)}
@@ -186,7 +189,11 @@ export const AccountMenu = forwardRef<HTMLDivElement, AccountMenuProps>(
                   size="300"
                   variant="Primary"
                   radii="300"
-                  disabled={busy === 'status'}
+                  disabled={
+                    busy === 'status' ||
+                    (emoji.trim() === (own.status?.emoji ?? '') &&
+                      text.trim() === (own.status?.text ?? ''))
+                  }
                 >
                   <Text size="B300">Save</Text>
                 </Button>

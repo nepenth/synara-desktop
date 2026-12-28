@@ -1,4 +1,5 @@
 import PhotosUI
+import QuickLook
 import SwiftUI
 import SynaraCore
 import UniformTypeIdentifiers
@@ -954,7 +955,7 @@ struct RoomTimelineView: View {
             get: { timelineActionMessage != nil },
             set: { if !$0 { timelineActionMessage = nil } }
         )) {
-            Button("OK") { timelineActionMessage = nil }
+            Button("Dismiss", role: .cancel) { timelineActionMessage = nil }
         } message: {
             Text(timelineActionMessage ?? "")
         }
@@ -962,7 +963,7 @@ struct RoomTimelineView: View {
             get: { agentActionMessage != nil },
             set: { if !$0 { agentActionMessage = nil } }
         )) {
-            Button("OK") {
+            Button("Dismiss", role: .cancel) {
                 agentActionMessage = nil
             }
         } message: {
@@ -972,7 +973,7 @@ struct RoomTimelineView: View {
             get: { cryptoActionMessage != nil },
             set: { if !$0 { cryptoActionMessage = nil } }
         )) {
-            Button("OK") {
+            Button("Dismiss", role: .cancel) {
                 cryptoActionMessage = nil
             }
         } message: {
@@ -982,7 +983,7 @@ struct RoomTimelineView: View {
             get: { roomNotesActionMessage != nil },
             set: { if !$0 { roomNotesActionMessage = nil } }
         )) {
-            Button("OK") { roomNotesActionMessage = nil }
+            Button("Dismiss", role: .cancel) { roomNotesActionMessage = nil }
         } message: {
             Text(roomNotesActionMessage ?? "")
         }
@@ -1245,7 +1246,7 @@ struct RoomTimelineView: View {
                                 CryptoRecoveryBanner(
                                     status: cryptoStatus.observing(items),
                                     onRetry: retryDecryption,
-                                    onReviewSecurity: { environment.router.route(to: .settings) },
+                                    onReviewSecurity: { environment.router.openSettings(page: .security) },
                                     onDismiss: { isCryptoBannerDismissed = true }
                                 )
                             }
@@ -1341,6 +1342,7 @@ struct RoomTimelineView: View {
                                     onAgentApprovalReaction: { actionIdentifier in
                                         submitAgentApprovalDecision(actionIdentifier: actionIdentifier, sourceEventID: item.eventID)
                                     },
+                                    isAgentApprovalBusy: inFlightTimelineActionKeys.contains("approval:\(item.eventID)"),
                                     onRetryFailedSend: {
                                         retryFailedMessage(item)
                                     },
@@ -1635,7 +1637,7 @@ struct RoomTimelineView: View {
             CryptoRecoveryBanner(
                 status: status,
                 onRetry: retryDecryption,
-                onReviewSecurity: { environment.router.route(to: .settings) },
+                onReviewSecurity: { environment.router.openSettings(page: .security) },
                 onDismiss: { isCryptoBannerDismissed = true }
             )
             .padding(.horizontal, timelineHorizontalPadding)
@@ -1948,7 +1950,7 @@ struct RoomTimelineView: View {
                     proxy.scrollTo(eventID, anchor: anchor)
                 }
             }
-            if animated {
+            if animated && accessibilityReduceMotion == false {
                 withAnimation(.easeInOut(duration: 0.2)) {
                     scroll()
                 }
@@ -4616,7 +4618,14 @@ struct RoomTimelineView: View {
         decision: SynaraAgentApprovalDecision,
         sourceEventID: String?
     ) {
+        let inFlightKey = "agent-card:\(sourceEventID ?? action.id)"
+        guard inFlightTimelineActionKeys.insert(inFlightKey).inserted else { return }
         Task {
+            defer {
+                Task { @MainActor in
+                    inFlightTimelineActionKeys.remove(inFlightKey)
+                }
+            }
             do {
                 try await environment.agentApprovals.submit(
                     SynaraAgentApprovalRequest(
@@ -4648,7 +4657,14 @@ struct RoomTimelineView: View {
     }
 
     private func submitAgentApprovalDecision(actionIdentifier: String, sourceEventID: String) {
+        let inFlightKey = "approval:\(sourceEventID)"
+        guard inFlightTimelineActionKeys.insert(inFlightKey).inserted else { return }
         Task {
+            defer {
+                Task { @MainActor in
+                    inFlightTimelineActionKeys.remove(inFlightKey)
+                }
+            }
             do {
                 let outcome = try await environment.agentApprovalDecisions.submitDecision(
                     SynaraAgentApprovalPromptDecisionRequest(
@@ -4899,14 +4915,22 @@ private struct TimelineTypingDots: View {
 private struct JumpToLatestButton: View {
     let isLoading: Bool
     let action: () -> Void
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         Button(action: action) {
             ZStack {
-                Circle()
-                    .fill(.ultraThinMaterial)
-                Circle()
-                    .stroke(SynaraColor.separator.opacity(0.8), lineWidth: 1)
+                if reduceTransparency {
+                    Circle()
+                        .fill(SynaraColor.elevatedSurface)
+                    Circle()
+                        .stroke(SynaraColor.controlOutline, lineWidth: 1)
+                } else {
+                    Circle()
+                        .fill(.ultraThinMaterial)
+                    Circle()
+                        .stroke(SynaraColor.separator.opacity(0.8), lineWidth: 1)
+                }
                 if isLoading {
                     ProgressView()
                         .controlSize(.small)
@@ -4931,6 +4955,7 @@ private struct JumpToLatestButton: View {
 struct JumpToLastReadButton: View {
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         Button(action: action) {
@@ -4944,13 +4969,19 @@ struct JumpToLastReadButton: View {
                 }
                 .padding(.horizontal, SynaraSpacing.medium)
                 .frame(minHeight: SynaraHitTarget.minimum)
-                .background(
-                    Capsule()
-                        .fill(.ultraThinMaterial)
-                )
+                .background {
+                    if reduceTransparency {
+                        Capsule().fill(SynaraColor.elevatedSurface)
+                    } else {
+                        Capsule().fill(.ultraThinMaterial)
+                    }
+                }
                 .overlay(
                     Capsule()
-                        .stroke(SynaraColor.separator.opacity(0.8), lineWidth: 1)
+                        .stroke(
+                            reduceTransparency ? SynaraColor.controlOutline : SynaraColor.separator.opacity(0.8),
+                            lineWidth: 1
+                        )
                 )
                 .foregroundStyle(SynaraColor.accentText)
                 .shadow(color: .black.opacity(0.12), radius: 10, x: 0, y: 4)
@@ -4958,10 +4989,13 @@ struct JumpToLastReadButton: View {
                 // At accessibility sizes the titled pill spans most of the
                 // width over the messages; match Jump to latest instead.
                 ZStack {
-                    Circle()
-                        .fill(.ultraThinMaterial)
-                    Circle()
-                        .stroke(SynaraColor.separator.opacity(0.8), lineWidth: 1)
+                    if reduceTransparency {
+                        Circle().fill(SynaraColor.elevatedSurface)
+                        Circle().stroke(SynaraColor.controlOutline, lineWidth: 1)
+                    } else {
+                        Circle().fill(.ultraThinMaterial)
+                        Circle().stroke(SynaraColor.separator.opacity(0.8), lineWidth: 1)
+                    }
                     Image(systemName: "arrow.up.to.line")
                         .font(.system(size: 17, weight: .bold))
                 }
@@ -5378,7 +5412,7 @@ struct ThreadTimelineView: View {
             MediaViewer(resource: resource)
         }
         .alert("Personal Notes", isPresented: notesActionMessageBinding) {
-            Button("OK", role: .cancel) { notesActionMessage = nil }
+            Button("Dismiss", role: .cancel) { notesActionMessage = nil }
         } message: {
             Text(notesActionMessage ?? String(localized: "Try again."))
         }
@@ -5396,6 +5430,8 @@ struct ThreadTimelineView: View {
                 onDismiss: { reactionsTarget = nil }
             )
             .environment(\.appEnvironment, environment)
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
         .sheet(item: $forwardTarget) { item in
             TimelineForwardSheet(
@@ -5412,6 +5448,8 @@ struct ThreadTimelineView: View {
                     )
                 }
             )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
         .timelineRedactConfirmation($redactConfirmation) { item in
             applyAction(.redact, to: item)
@@ -5451,7 +5489,7 @@ struct ThreadTimelineView: View {
             get: { timelineActionMessage != nil },
             set: { if !$0 { timelineActionMessage = nil } }
         )) {
-            Button("OK") { timelineActionMessage = nil }
+            Button("Dismiss", role: .cancel) { timelineActionMessage = nil }
         } message: {
             Text(timelineActionMessage ?? "")
         }
@@ -7461,10 +7499,15 @@ private struct RoomDetailsView: View {
     @State private var selectedAvatarPhoto: PhotosPickerItem?
     @State private var inviteUserID = ""
     @State private var notificationMode: SynaraRoomNotificationMode = .default
+    @State private var lastConfirmedNotificationMode: SynaraRoomNotificationMode = .default
+    @State private var lastConfirmedNotificationModeRequestID = 0
+    @State private var notificationModeRequestID = 0
+    @State private var inFlightNotificationModeRequests = 0
     @State private var isApplyingLoadedNotificationMode = false
     @State private var message: String?
     @State private var isLoading = false
     @State private var isLeaveConfirmationPresented = false
+    @State private var isRemoveAvatarConfirmationPresented = false
 
     var body: some View {
         NavigationStack {
@@ -7607,9 +7650,11 @@ private struct RoomDetailsView: View {
                     }
                     .disabled(details?.canEditAvatar != true || isLoading)
                     .accessibilityIdentifier("RoomAvatarUploadButton")
-                    Button("Remove Avatar", role: .destructive, action: removeAvatar)
-                        .disabled(details?.canEditAvatar != true || isLoading || details?.avatarURL == nil)
-                        .accessibilityIdentifier("RoomAvatarRemoveButton")
+                    Button("Remove Avatar", role: .destructive) {
+                        isRemoveAvatarConfirmationPresented = true
+                    }
+                    .disabled(details?.canEditAvatar != true || isLoading || details?.avatarURL == nil)
+                    .accessibilityIdentifier("RoomAvatarRemoveButton")
                 }
 
                 Section("Danger Zone") {
@@ -7633,7 +7678,23 @@ private struct RoomDetailsView: View {
                         .accessibilityIdentifier("RoomProfileSaveButton")
                 }
             }
-            .confirmationDialog("Leave this room?", isPresented: $isLeaveConfirmationPresented) {
+            .confirmationDialog(
+                "Remove room avatar?",
+                isPresented: $isRemoveAvatarConfirmationPresented,
+                titleVisibility: .visible
+            ) {
+                Button("Remove Avatar", role: .destructive) {
+                    removeAvatar()
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This clears the room's avatar for all members.")
+            }
+            .confirmationDialog(
+                "Leave this room?",
+                isPresented: $isLeaveConfirmationPresented,
+                titleVisibility: .visible
+            ) {
                 Button("Leave Room", role: .destructive) {
                     leaveRoom()
                 }
@@ -7654,12 +7715,25 @@ private struct RoomDetailsView: View {
     }
 
     private func loadDetails() async {
+        let (requestIDAtStart, inFlightAtStart) = await MainActor.run {
+            (notificationModeRequestID, inFlightNotificationModeRequests)
+        }
         let loadedDetails = await environment.roomManagement.roomDetails(roomID: roomID)
         await MainActor.run {
             details = loadedDetails
-            isApplyingLoadedNotificationMode = true
-            notificationMode = loadedDetails?.notificationMode ?? .default
-            isApplyingLoadedNotificationMode = false
+            let loadedMode = loadedDetails?.notificationMode ?? .default
+            if inFlightAtStart == 0 && lastConfirmedNotificationModeRequestID <= requestIDAtStart {
+                lastConfirmedNotificationMode = loadedMode
+                lastConfirmedNotificationModeRequestID = requestIDAtStart
+            }
+            if notificationModeRequestID == requestIDAtStart
+                && inFlightAtStart == 0
+                && inFlightNotificationModeRequests == 0
+            {
+                isApplyingLoadedNotificationMode = true
+                notificationMode = loadedMode
+                isApplyingLoadedNotificationMode = false
+            }
             profileName = loadedDetails?.name ?? fallbackTitle
             profileTopic = loadedDetails?.topic ?? ""
             let aliases = loadedDetails?.aliases ?? []
@@ -7766,14 +7840,28 @@ private struct RoomDetailsView: View {
     }
 
     private func updateNotificationMode(_ mode: SynaraRoomNotificationMode) {
+        notificationModeRequestID &+= 1
+        inFlightNotificationModeRequests += 1
+        let requestID = notificationModeRequestID
         Task {
             do {
                 try await environment.roomManagement.setNotificationMode(mode, roomID: roomID)
                 await MainActor.run {
+                    inFlightNotificationModeRequests = max(0, inFlightNotificationModeRequests - 1)
+                    if requestID > lastConfirmedNotificationModeRequestID {
+                        lastConfirmedNotificationModeRequestID = requestID
+                        lastConfirmedNotificationMode = mode
+                    }
+                    guard requestID == notificationModeRequestID else { return }
                     message = String(localized: "Notification mode updated.")
                 }
             } catch {
                 await MainActor.run {
+                    inFlightNotificationModeRequests = max(0, inFlightNotificationModeRequests - 1)
+                    guard requestID == notificationModeRequestID else { return }
+                    isApplyingLoadedNotificationMode = true
+                    notificationMode = lastConfirmedNotificationMode
+                    isApplyingLoadedNotificationMode = false
                     message = RoomManagementError.failed.localizedDescription
                 }
             }
@@ -7937,7 +8025,7 @@ private struct RoomMemberPresenceRow: View {
                 if userStatus?.inCall != nil {
                     Text("In a call")
                         .font(SynaraTypography.supporting)
-                        .foregroundStyle(SynaraColor.accent)
+                        .foregroundStyle(SynaraColor.accentText)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -7980,6 +8068,7 @@ private struct PermissionInfo: View {
             SynaraStatusChip(
                 title: allowed ? String(localized: "Allowed") : String(localized: "Restricted"),
                 tint: allowed ? SynaraColor.success : SynaraColor.warning,
+                textColor: allowed ? SynaraColor.successText : SynaraColor.warningText,
                 systemImage: allowed ? "checkmark.circle" : "lock"
             )
         }
@@ -8030,6 +8119,7 @@ private struct CryptoRecoveryBanner: View {
                         .font(SynaraTypography.chipLabel)
                         .foregroundStyle(SynaraColor.secondaryText)
                         .frame(width: 24, height: 24)
+                        .contentShape(Rectangle().inset(by: -10))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Dismiss encryption banner")
@@ -8164,6 +8254,7 @@ private struct TimelineRow: View {
     let onOpenMedia: (MediaResource) -> Void
     let onAgentAction: (SynaraAgentCardAction) -> Void
     let onAgentApprovalReaction: (String) -> Void
+    var isAgentApprovalBusy: Bool = false
     let onRetryFailedSend: () -> Void
     var onDiscardFailedSend: () -> Void = {}
     /// Display names for this message's reaction senders, by user id.
@@ -8198,11 +8289,40 @@ private struct TimelineRow: View {
     @ScaledMetric(relativeTo: .footnote) private var reactionPillHeight = ReactionPill.baseHeight
     @ScaledMetric(relativeTo: .body) private var reactionPillEmojiSize = ReactionPill.baseEmojiSize
 
+    @State private var settingsVersion = 0
+    @State private var manuallyLoadedMedia = false
+
+    private var shouldHideSystemNotice: Bool {
+        _ = settingsVersion
+        switch item.systemNoticeCategory {
+        case .profile:
+            return environment.settings.bool(for: RichLinkSettings.hideProfileChangesKey)
+        case .membership:
+            return environment.settings.bool(for: RichLinkSettings.hideMembershipChangesKey)
+        case .state:
+            return false
+        }
+    }
+
+    private var shouldAutoLoadMedia: Bool {
+        _ = settingsVersion
+        return environment.settings.bool(for: RichLinkSettings.loadMediaAutomaticallyKey)
+    }
+
     var body: some View {
-        if case let .systemNotice(text) = item.kind {
-            TimelineSystemNoticeRow(text: text, timestamp: item.timestamp, eventID: item.eventID)
-        } else {
-            messageRow
+        Group {
+            if case let .systemNotice(text) = item.kind {
+                if shouldHideSystemNotice {
+                    EmptyView()
+                } else {
+                    TimelineSystemNoticeRow(text: text, timestamp: item.timestamp, eventID: item.eventID)
+                }
+            } else {
+                messageRow
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .synaraSettingsDidChange)) { _ in
+            settingsVersion &+= 1
         }
     }
 
@@ -8811,6 +8931,7 @@ private struct TimelineRow: View {
         } else if let approvalPrompt {
             // Only a request still waiting on you carries the critical plane.
             let isPending = item.agentApprovalDecision == nil
+            let approvalExpiresAt = item.timestamp.addingTimeInterval(300)
             SynaraMessageBubble(
                 alignment: bubbleAlignment,
                 variant: isPending ? .critical : .standard,
@@ -8823,6 +8944,8 @@ private struct TimelineRow: View {
                     prompt: approvalPrompt,
                     eventID: item.eventID,
                     decision: item.agentApprovalDecision,
+                    expiresAt: approvalExpiresAt,
+                    isBusy: isAgentApprovalBusy,
                     onReaction: onAgentApprovalReaction
                 )
             }
@@ -8898,12 +9021,23 @@ private struct TimelineRow: View {
                     showsBackground: true,
                     deliveryStatus: nil
                 ) {
-                    Label(
-                        "Encrypted content unavailable. Actions and media downloads are blocked until keys are available.",
-                        systemImage: "lock"
-                    )
-                    .font(SynaraTypography.messageBody)
-                    .foregroundStyle(SynaraColor.secondaryText)
+                    VStack(alignment: .leading, spacing: SynaraSpacing.small) {
+                        Label(
+                            "This encrypted message is not available on this device yet.",
+                            systemImage: "lock"
+                        )
+                        .font(SynaraTypography.messageBody)
+                        .foregroundStyle(SynaraColor.secondaryText)
+                        Button {
+                            environment.router.openSettings(page: .security)
+                        } label: {
+                            Text("Verify device")
+                                .font(SynaraTypography.chipLabel)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .frame(minHeight: SynaraHitTarget.minimum, alignment: .leading)
+                    }
                 }
             case let .agentCard(card):
                 SynaraMessageBubble(
@@ -9058,12 +9192,28 @@ private struct TimelineRow: View {
                 )
                 .accessibilityIdentifier("AudioPlayer-\(resource.filename)")
             } else {
+                let needsTapToLoad = resource.isImageMedia
+                    && resource.authenticatedURL != nil
+                    && shouldAutoLoadMedia == false
+                    && manuallyLoadedMedia == false
                 Button {
-                    onOpenMedia(resource)
+                    if needsTapToLoad {
+                        manuallyLoadedMedia = true
+                    } else {
+                        onOpenMedia(resource)
+                    }
                 } label: {
-                    MediaAttachmentCard(resource: resource)
+                    MediaAttachmentCard(
+                        resource: resource,
+                        shouldLoadThumbnail: needsTapToLoad == false
+                    )
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(
+                    needsTapToLoad
+                        ? String(localized: "Load image \(resource.filename)")
+                        : resource.filename
+                )
                 .accessibilityIdentifier("MediaPlaceholder-\(resource.filename)")
             }
         case .redacted:
@@ -9186,7 +9336,12 @@ private struct TimelineRow: View {
                 .padding(.horizontal, ReactionPill.horizontalPadding + 2)
                 .frame(minHeight: reactionPillHeight)
                 .background(ReactionPill.fill, in: Capsule())
-                .contentShape(Capsule())
+                .overlay(
+                    Capsule()
+                        .stroke(SynaraColor.controlOutline, lineWidth: 1)
+                        .allowsHitTesting(false)
+                )
+                .contentShape(Rectangle().inset(by: -8))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Add Reaction")
@@ -9414,6 +9569,7 @@ private struct TimelineRow: View {
 
 private struct MediaAttachmentCard: View {
     let resource: MediaResource
+    var shouldLoadThumbnail: Bool = true
     @Environment(\.appEnvironment) private var environment
     @State private var thumbnailImage: UIImage?
     @State private var isLoadingThumbnail = false
@@ -9531,6 +9687,20 @@ private struct MediaAttachmentCard: View {
                 unavailableImagePlaceholder
                 ProgressView()
             }
+        } else if shouldLoadThumbnail == false {
+            ZStack {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(SynaraColor.secondarySurface)
+                VStack(spacing: SynaraSpacing.small) {
+                    Image(systemName: "arrow.down.circle")
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(SynaraColor.accentText)
+                    Text("Load image")
+                        .font(SynaraTypography.chipLabel)
+                        .foregroundStyle(SynaraColor.primaryText)
+                }
+                .padding(SynaraSpacing.medium)
+            }
         } else {
             unavailableImagePlaceholder
         }
@@ -9547,7 +9717,7 @@ private struct MediaAttachmentCard: View {
     }
 
     private var thumbnailTaskID: String {
-        "\(resource.id)|\(resource.authenticatedURL?.absoluteString ?? "unavailable")|\(resource.isEncrypted)"
+        "\(resource.id)|\(resource.authenticatedURL?.absoluteString ?? "unavailable")|\(resource.isEncrypted)|\(shouldLoadThumbnail)"
     }
 
     @MainActor
@@ -9555,7 +9725,8 @@ private struct MediaAttachmentCard: View {
         thumbnailImage = nil
         isLoadingThumbnail = false
 
-        guard resource.isImageMedia,
+        guard shouldLoadThumbnail,
+              resource.isImageMedia,
               resource.isEncrypted == false,
               resource.authenticatedURL != nil
         else {
@@ -10047,7 +10218,7 @@ private struct TimelineForwardSheet: View {
                 Alert(
                     title: Text("Cannot Forward"),
                     message: Text(message),
-                    dismissButton: .cancel(Text("OK"))
+                    dismissButton: .cancel(Text("Dismiss"))
                 )
             }
         }
@@ -10151,7 +10322,7 @@ private struct ReactionPill: View {
             // reacted); a long press shows who reacted. Plain gestures, not a
             // Button, so finishing a long press never also toggles.
             pill
-                .contentShape(Capsule())
+                .contentShape(Rectangle().inset(by: -8))
                 .onTapGesture(perform: activate)
                 .onLongPressGesture(minimumDuration: 0.4) {
                     onShowSenders?()
@@ -10201,9 +10372,9 @@ private struct ReactionPill: View {
         .background(isSelected ? SynaraColor.accent.opacity(0.18) : Self.fill)
         .clipShape(Capsule())
         .overlay {
-            if isSelected {
-                Capsule().strokeBorder(SynaraColor.accent, lineWidth: 1)
-            }
+            Capsule()
+                .strokeBorder(isSelected ? SynaraColor.accent : SynaraColor.controlOutline, lineWidth: 1)
+                .allowsHitTesting(false)
         }
         .synaraReactionPop(animationIndex: animationIndex, animationKey: reactionAnimationKey)
     }
@@ -10460,23 +10631,56 @@ private struct AgentApprovalPromptTimelineCard: View {
     let eventID: String
     /// This account's own terminal reaction, projected by Core.
     let decision: SynaraAgentApprovalCardDecision?
+    var expiresAt: Date? = nil
+    var isBusy: Bool = false
     let onReaction: (String) -> Void
     @State private var confirmApproveAlways = false
+    @State private var now = Date()
+
+    private var isExpired: Bool {
+        guard decision == nil, let expiresAt else { return false }
+        return now >= expiresAt
+    }
+
+    private var countdownLabel: String? {
+        guard decision == nil, let expiresAt else { return nil }
+        let seconds = max(0, Int(ceil(expiresAt.timeIntervalSince(now))))
+        if seconds == 0 { return String(localized: "Expired") }
+        if seconds < 60 { return "\(seconds)s left" }
+        let minutes = seconds / 60
+        let rem = seconds % 60
+        return rem == 0 ? "\(minutes)m left" : "\(minutes)m \(rem)s left"
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: SynaraSpacing.medium) {
             HStack(alignment: .top, spacing: SynaraSpacing.small) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(SynaraColor.critical)
+                    .foregroundStyle(isExpired ? SynaraColor.secondaryText : SynaraColor.critical)
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: SynaraSpacing.xSmall) {
-                    Text(prompt.title)
-                        .font(SynaraTypography.emphasis)
-                        .foregroundStyle(SynaraColor.primaryText)
-                        .lineLimit(2)
-                        .accessibilityIdentifier("AgentApprovalPromptTitle-\(eventID)")
+                    HStack(alignment: .firstTextBaseline, spacing: SynaraSpacing.small) {
+                        Text(prompt.title)
+                            .font(SynaraTypography.emphasis)
+                            .foregroundStyle(SynaraColor.primaryText)
+                            .lineLimit(2)
+                            .accessibilityIdentifier("AgentApprovalPromptTitle-\(eventID)")
+                        Spacer(minLength: 0)
+                        if let countdownLabel {
+                            Text(countdownLabel)
+                                .font(SynaraTypography.chipLabel)
+                                .foregroundStyle(isExpired ? SynaraColor.secondaryText : SynaraColor.warningText)
+                                .padding(.horizontal, SynaraSpacing.small)
+                                .padding(.vertical, 2)
+                                .background(
+                                    (isExpired ? SynaraColor.mutedControl : SynaraColor.warning.opacity(0.16)),
+                                    in: Capsule()
+                                )
+                                .accessibilityIdentifier("AgentApprovalPromptCountdown-\(eventID)")
+                        }
+                    }
                     Text(prompt.body)
                         .font(SynaraTypography.messageMeta)
                         .foregroundStyle(SynaraColor.secondaryText)
@@ -10508,27 +10712,43 @@ private struct AgentApprovalPromptTimelineCard: View {
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("AgentApprovalPromptDecision-\(eventID)")
+            } else if isExpired {
+                Text("This approval request has expired.")
+                    .font(SynaraTypography.messageMeta)
+                    .foregroundStyle(SynaraColor.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("AgentApprovalPromptExpired-\(eventID)")
             } else {
                 if confirmApproveAlways {
                     VStack(alignment: .leading, spacing: SynaraSpacing.small) {
-                        Text("Approve always permanently trusts this command pattern. Confirm only if you intend to allow it without future prompts.")
-                            .font(SynaraTypography.messageMeta)
-                            .foregroundStyle(SynaraColor.criticalText)
-                            .fixedSize(horizontal: false, vertical: true)
+                        HStack(alignment: .firstTextBaseline, spacing: SynaraSpacing.xSmall) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(SynaraTypography.messageMeta)
+                                .foregroundStyle(SynaraColor.criticalText)
+                                .accessibilityHidden(true)
+                            Text("Approve always permanently trusts this command pattern. Confirm only if you intend to allow it without future prompts.")
+                                .font(SynaraTypography.messageMeta)
+                                .foregroundStyle(SynaraColor.criticalText)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                         HStack(spacing: SynaraSpacing.small) {
-                            Button("Confirm approve always") {
-                                confirmApproveAlways = false
-                                onReaction(SynaraAgentApprovalPromptReaction.approveAlways.actionIdentifier)
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .tint(SynaraColor.critical)
-                            .accessibilityIdentifier("AgentApprovalPromptConfirmApproveAlways-\(eventID)")
-
                             Button("Cancel") {
                                 confirmApproveAlways = false
                             }
                             .buttonStyle(.bordered)
                             .tint(SynaraColor.secondaryText)
+                            .frame(minHeight: SynaraHitTarget.minimum)
+                            .disabled(isBusy)
+
+                            Button("Confirm approve always", role: .destructive) {
+                                confirmApproveAlways = false
+                                onReaction(SynaraAgentApprovalPromptReaction.approveAlways.actionIdentifier)
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(SynaraColor.criticalText)
+                            .frame(minHeight: SynaraHitTarget.minimum)
+                            .disabled(isBusy)
+                            .accessibilityIdentifier("AgentApprovalPromptConfirmApproveAlways-\(eventID)")
                         }
                     }
                 }
@@ -10554,6 +10774,24 @@ private struct AgentApprovalPromptTimelineCard: View {
                     .font(SynaraTypography.messageMeta)
                     .foregroundStyle(SynaraColor.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .onChange(of: isExpired) { expired in
+            if expired {
+                confirmApproveAlways = false
+            }
+        }
+        .task(id: expiresAt) {
+            guard decision == nil, let expiresAt else { return }
+            while Task.isCancelled == false, decision == nil {
+                let current = Date()
+                now = current
+                let remaining = expiresAt.timeIntervalSince(current)
+                if remaining <= 0 {
+                    return
+                }
+                let step = min(remaining + 0.05, 1.0)
+                try? await Task.sleep(nanoseconds: UInt64(step * 1_000_000_000))
             }
         }
     }
@@ -10589,6 +10827,7 @@ private struct AgentApprovalPromptTimelineCard: View {
     @ViewBuilder
     private func actionButton(_ action: SynaraAgentApprovalPromptReaction, stacked: Bool) -> some View {
         let button = Button {
+            guard isBusy == false else { return }
             if action == .approveAlways {
                 confirmApproveAlways = true
             } else {
@@ -10596,8 +10835,14 @@ private struct AgentApprovalPromptTimelineCard: View {
                 onReaction(action.actionIdentifier)
             }
         } label: {
-            Label(action.title, systemImage: action.systemImage)
-                .labelStyle(.titleAndIcon)
+            HStack(spacing: SynaraSpacing.xSmall) {
+                if isBusy {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+                Label(action.title, systemImage: action.systemImage)
+                    .labelStyle(.titleAndIcon)
+            }
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(stacked ? 2 : 1)
                 .multilineTextAlignment(.leading)
@@ -10606,6 +10851,7 @@ private struct AgentApprovalPromptTimelineCard: View {
                 .contentShape(Rectangle())
                 .foregroundStyle(action == .approveOnce ? Color.white : action.labelTint)
         }
+        .disabled(isBusy)
         .controlSize(.large)
         .tint(action == .approveOnce ? SynaraColor.accentFill : action.buttonTint)
         .accessibilityLabel(action.accessibilityTitle)
@@ -11270,7 +11516,7 @@ private struct ComposerView: View {
     }
 
     private var sendButtonTint: Color {
-        canSubmit && isBusy == false ? SynaraColor.accent : SynaraColor.secondarySurface
+        canSubmit && isBusy == false ? SynaraColor.accentFill : SynaraColor.secondarySurface
     }
 
     /// A send or a command in flight.
@@ -12152,9 +12398,11 @@ private struct ComposerAttachmentDraftChip: View {
 
             Button(action: onRemove) {
                 Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.body.weight(.semibold))
                     .symbolRenderingMode(.palette)
                     .foregroundStyle(Color.white, Color.black.opacity(0.72))
+                    .frame(width: 22, height: 22)
+                    .contentShape(Rectangle().inset(by: -11))
             }
             .buttonStyle(.plain)
             .disabled(isSending)
@@ -12228,10 +12476,10 @@ private struct AttachmentOptionLabel: View {
         .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
         .padding(.horizontal, SynaraSpacing.medium)
         .background(SynaraColor.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 14)
-                .stroke(SynaraColor.separator.opacity(0.45), lineWidth: 0.5)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(SynaraColor.controlOutline, lineWidth: 1)
                 .allowsHitTesting(false)
         )
     }
@@ -12241,11 +12489,11 @@ private struct AttachmentOptionLabel: View {
     private var icon: some View {
         if option.kind == .gif {
             Text(verbatim: "GIF")
-                .font(.system(size: 10, weight: .heavy))
+                .font(SynaraTypography.fineMetaBold)
                 .accessibilityHidden(true)
         } else {
             Image(systemName: option.systemImage)
-                .font(.system(size: 18, weight: .semibold))
+                .font(.headline)
         }
     }
 }
@@ -12313,6 +12561,8 @@ private struct MediaViewer: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.appEnvironment) private var environment
     @State private var image: UIImage?
+    @State private var previewFileURL: URL?
+    @State private var previewTempDirURL: URL?
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var scale: CGFloat = 1
@@ -12325,10 +12575,13 @@ private struct MediaViewer: View {
                     mediaErrorView(message: errorMessage)
                 } else if let image {
                     ZoomableMediaImage(image: image, scale: $scale, lastScale: $lastScale)
+                } else if let previewFileURL {
+                    QuickLookMediaPreview(url: previewFileURL)
+                        .ignoresSafeArea(edges: .bottom)
                 } else if isLoading {
                     VStack(spacing: SynaraSpacing.medium) {
                         ProgressView()
-                        Text("Loading media...")
+                        Text("Loading media…")
                             .font(SynaraTypography.supporting)
                             .foregroundStyle(SynaraColor.secondaryText)
                     }
@@ -12337,13 +12590,20 @@ private struct MediaViewer: View {
                     mediaErrorView(message: String(localized: "Media could not be loaded."))
                 }
             }
-            .padding(.horizontal, resource.isImageMedia ? 0 : SynaraSpacing.xLarge)
             .navigationTitle(resource.safeDescription)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") {
                         dismiss()
+                    }
+                }
+                if let previewFileURL {
+                    ToolbarItem(placement: .primaryAction) {
+                        ShareLink(item: previewFileURL) {
+                            Image(systemName: "square.and.arrow.up")
+                        }
+                        .accessibilityLabel("Share or save file")
                     }
                 }
             }
@@ -12358,20 +12618,66 @@ private struct MediaViewer: View {
     private func mediaErrorView(message: String) -> some View {
         VStack(spacing: SynaraSpacing.large) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 48, weight: .semibold))
+                .font(.largeTitle.weight(.semibold))
                 .foregroundStyle(SynaraColor.warning)
             Text(message)
                 .font(SynaraTypography.supporting)
                 .foregroundStyle(SynaraColor.secondaryText)
                 .multilineTextAlignment(.center)
+            Button("Retry") {
+                guard isLoading == false else { return }
+                Task { await loadMedia() }
+            }
+            .buttonStyle(.bordered)
+            .disabled(isLoading)
+            .frame(minHeight: SynaraHitTarget.minimum)
         }
         .padding(SynaraSpacing.xLarge)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    private static func pruneStalePreviewDirectories() {
+        let fm = FileManager.default
+        let tempRoot = fm.temporaryDirectory
+        guard let entries = try? fm.contentsOfDirectory(
+            at: tempRoot,
+            includingPropertiesForKeys: [.contentModificationDateKey],
+            options: [.skipsHiddenFiles]
+        ) else { return }
+        let cutoff = Date().addingTimeInterval(-600)
+        for url in entries where url.lastPathComponent.hasPrefix("synara-media-preview-") {
+            let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+            if modified < cutoff {
+                try? fm.removeItem(at: url)
+            }
+        }
+    }
+
+    private func resolvedPreviewFilename() -> String {
+        let raw = (resource.filename as NSString).lastPathComponent
+        let baseName = raw.isEmpty ? "synara-attachment" : raw
+        let existingExt = (baseName as NSString).pathExtension
+        if existingExt.isEmpty == false {
+            return baseName
+        }
+        if let mimeType = resource.resolvedMimeType,
+           let ext = UTType(mimeType: mimeType)?.preferredFilenameExtension,
+           ext.isEmpty == false {
+            return "\(baseName).\(ext)"
+        }
+        return baseName
+    }
+
     @MainActor
     private func loadMedia() async {
+        guard isLoading == false else { return }
         image = nil
+        if let previousDir = previewTempDirURL {
+            try? FileManager.default.removeItem(at: previousDir)
+            previewTempDirURL = nil
+            previewFileURL = nil
+        }
+        Self.pruneStalePreviewDirectories()
         errorMessage = nil
         scale = 1
         lastScale = 1
@@ -12393,18 +12699,74 @@ private struct MediaViewer: View {
             errorMessage = String(localized: "Media could not be loaded.")
             return
         }
-        let loadedImage: UIImage?
-        if resource.isAnimatedImageMedia {
-            loadedImage = await AnimatedImageDecoder.decode(data, limits: .fullScreen)
-        } else {
-            loadedImage = UIImage(data: data)
-        }
-        guard let loadedImage else {
-            errorMessage = String(localized: "Media could not be loaded.")
-            return
+
+        let fileName = resolvedPreviewFilename()
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("synara-media-preview-\(UUID().uuidString)", isDirectory: true)
+        let tempURL = tempDir.appendingPathComponent(fileName)
+        do {
+            try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+            try data.write(to: tempURL, options: .atomic)
+            previewTempDirURL = tempDir
+            previewFileURL = tempURL
+        } catch {
+            try? FileManager.default.removeItem(at: tempDir)
+            // Non-fatal for image display; fallback handled below for non-image files.
         }
 
-        image = loadedImage
+        if resource.isImageMedia {
+            let loadedImage: UIImage?
+            if resource.isAnimatedImageMedia {
+                loadedImage = await AnimatedImageDecoder.decode(data, limits: .fullScreen)
+            } else {
+                loadedImage = UIImage(data: data)
+            }
+            if let loadedImage {
+                image = loadedImage
+                return
+            }
+        }
+
+        if previewFileURL == nil {
+            errorMessage = String(localized: "This file could not be opened.")
+        }
+    }
+}
+
+private struct QuickLookMediaPreview: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(url: url)
+    }
+
+    func makeUIViewController(context: Context) -> QLPreviewController {
+        let controller = QLPreviewController()
+        controller.dataSource = context.coordinator
+        return controller
+    }
+
+    func updateUIViewController(_ uiViewController: QLPreviewController, context: Context) {
+        if context.coordinator.url != url {
+            context.coordinator.url = url
+            uiViewController.reloadData()
+        }
+    }
+
+    final class Coordinator: NSObject, QLPreviewControllerDataSource {
+        var url: URL
+
+        init(url: URL) {
+            self.url = url
+        }
+
+        func numberOfPreviewItems(in controller: QLPreviewController) -> Int {
+            1
+        }
+
+        func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> any QLPreviewItem {
+            url as NSURL
+        }
     }
 }
 

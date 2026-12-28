@@ -1,25 +1,18 @@
 import {
   Box,
-  Button,
   Chip,
   config,
-  Header,
   Icon,
-  IconButton,
   Icons,
   Line,
   Menu,
   MenuItem,
-  Overlay,
-  OverlayBackdrop,
-  OverlayCenter,
   PopOut,
   RectCords,
   Spinner,
   Text,
   toRem,
 } from 'folds';
-import { Dialog } from '../modal-dialog';
 import React, { MouseEventHandler, useCallback, useState } from 'react';
 import FocusTrap from '../FocusTrap';
 import { isKeyHotkey } from 'is-hotkey';
@@ -45,6 +38,7 @@ import { useMemberPowerCompare } from '../../hooks/useMemberPowerCompare';
 import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desktop';
 import { setPowerLevelWithNativeOwner } from '../nativeRoomModerationOwner';
 import { getSafeMyUserId } from '../../state/nativeIdentity';
+import { ConfirmDialog } from '../confirm-dialog';
 import { composerErrorMessage } from '../../features/room/composerSendError';
 
 type SelfDemoteAlertProps = {
@@ -54,46 +48,14 @@ type SelfDemoteAlertProps = {
 };
 function SelfDemoteAlert({ power, onCancel, onChange }: SelfDemoteAlertProps) {
   return (
-    <Overlay open backdrop={<OverlayBackdrop />}>
-      <OverlayCenter>
-        <FocusTrap
-          focusTrapOptions={{
-            initialFocus: false,
-            onDeactivate: onCancel,
-            clickOutsideDeactivates: true,
-            escapeDeactivates: stopPropagation,
-          }}
-        >
-          <Dialog variant="Surface">
-            <Header
-              style={{ padding: `0 ${config.space.S200} 0 ${config.space.S400}` }}
-              variant="Surface"
-              size="500"
-            >
-              <Box grow="Yes">
-                <Text size="H4">Self Demotion</Text>
-              </Box>
-              <IconButton size="300" onClick={onCancel} radii="300" aria-label="Close">
-                <Icon src={Icons.Cross} />
-              </IconButton>
-            </Header>
-            <Box style={{ padding: config.space.S400, paddingTop: 0 }} direction="Column" gap="500">
-              <Box direction="Column" gap="200">
-                <Text priority="400">
-                  You are about to demote yourself! You will not be able to regain this power
-                  yourself. Are you sure?
-                </Text>
-              </Box>
-              <Box direction="Column" gap="200">
-                <Button type="submit" variant="Warning" onClick={() => onChange(power)}>
-                  <Text size="B400">Demote</Text>
-                </Button>
-              </Box>
-            </Box>
-          </Dialog>
-        </FocusTrap>
-      </OverlayCenter>
-    </Overlay>
+    <ConfirmDialog
+      title="Self Demotion"
+      description="You are about to demote yourself! You will not be able to regain this power yourself. Are you sure?"
+      confirmLabel="Demote"
+      tone="critical"
+      onConfirm={() => onChange(power)}
+      onCancel={onCancel}
+    />
   );
 }
 
@@ -104,46 +66,14 @@ type SharedPowerAlertProps = {
 };
 function SharedPowerAlert({ power, onCancel, onChange }: SharedPowerAlertProps) {
   return (
-    <Overlay open backdrop={<OverlayBackdrop />}>
-      <OverlayCenter>
-        <FocusTrap
-          focusTrapOptions={{
-            initialFocus: false,
-            onDeactivate: onCancel,
-            clickOutsideDeactivates: true,
-            escapeDeactivates: stopPropagation,
-          }}
-        >
-          <Dialog variant="Surface">
-            <Header
-              style={{ padding: `0 ${config.space.S200} 0 ${config.space.S400}` }}
-              variant="Surface"
-              size="500"
-            >
-              <Box grow="Yes">
-                <Text size="H4">Shared Power</Text>
-              </Box>
-              <IconButton size="300" onClick={onCancel} radii="300" aria-label="Close">
-                <Icon src={Icons.Cross} />
-              </IconButton>
-            </Header>
-            <Box style={{ padding: config.space.S400, paddingTop: 0 }} direction="Column" gap="500">
-              <Box direction="Column" gap="200">
-                <Text priority="400">
-                  You are promoting the user to have the same power as yourself! You will not be
-                  able to change their power afterward. Are you sure?
-                </Text>
-              </Box>
-              <Box direction="Column" gap="200">
-                <Button type="submit" variant="Warning" onClick={() => onChange(power)}>
-                  <Text size="B400">Promote</Text>
-                </Button>
-              </Box>
-            </Box>
-          </Dialog>
-        </FocusTrap>
-      </OverlayCenter>
-    </Overlay>
+    <ConfirmDialog
+      title="Shared Power"
+      description="You are promoting the user to have the same power as yourself! You will not be able to change their power afterward. Are you sure?"
+      confirmLabel="Promote"
+      tone="critical"
+      onConfirm={() => onChange(power)}
+      onCancel={onCancel}
+    />
   );
 }
 
@@ -281,9 +211,12 @@ export function PowerChip({ userId }: { userId: string }) {
                       aria-pressed={selected}
                       before={<PowerColorBadge color={powerTag.color} />}
                       after={
-                        powerTagIconSrc ? (
-                          <PowerIcon size="50" iconSrc={powerTagIconSrc} />
-                        ) : undefined
+                        <Box alignItems="Center" gap="100">
+                          {powerTagIconSrc ? (
+                            <PowerIcon size="50" iconSrc={powerTagIconSrc} />
+                          ) : null}
+                          {selected ? <Icon size="100" src={Icons.Check} /> : null}
+                        </Box>
                       }
                       onClick={
                         canChangePowers && canAssignPower
@@ -342,7 +275,8 @@ export function PowerChip({ userId }: { userId: string }) {
           }
           after={tagIconSrc ? <PowerIcon size="50" iconSrc={tagIconSrc} /> : undefined}
           onClick={open}
-          aria-pressed={!!cords}
+          aria-haspopup="menu"
+          aria-expanded={!!cords}
         >
           <Text size="B300" truncate>
             {tag.name}

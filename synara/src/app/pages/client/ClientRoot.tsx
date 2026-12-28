@@ -1,6 +1,7 @@
 import {
   Box,
   Button,
+  color,
   config,
   Dialog,
   Icon,
@@ -39,6 +40,7 @@ import {
 import { SplashScreen } from '../../components/splash-screen';
 import { LogoutDialog } from '../../components/LogoutDialog';
 import { InlineMessage } from '../../components/inline-message';
+import { ContainerColor } from '../../styles/ContainerColor.css';
 import { takeSignInNotice } from '../../state/signInNotice';
 import { SynaraMark } from '../auth/SynaraMark';
 import { ServerConfigsLoader } from '../../components/ServerConfigsLoader';
@@ -67,6 +69,8 @@ import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desk
 import { getSettings } from '../../state/settings';
 
 import { nativeSession } from '../../native/nativeSession';
+import { useOpenAppSettings } from '../../state/appSettings';
+import { SettingsPages } from '../../features/settings/settingsPages';
 import { composerErrorMessage } from '../../features/room/composerSendError';
 import { LiveVoiceController } from '../../features/room/LiveVoiceController';
 function ClientRootLoading({ status }: { status: string }) {
@@ -334,6 +338,7 @@ export function ClientRoot({ children }: ClientRootProps) {
   const [logoutError, setLogoutError] = useState<string>();
   const [loggingOut, setLoggingOut] = useState(false);
   const [sessionSaveFailed, setSessionSaveFailed] = useState(false);
+  const openAppSettings = useOpenAppSettings();
   // Every Log Out button opens the confirmation; only LogoutDialog's confirm
   // deletes local data.
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
@@ -527,10 +532,35 @@ export function ClientRoot({ children }: ClientRootProps) {
       {loadedSession && <SyncStatus session={loadedSession} />}
       {splashView === 'client' && <SignInNotice />}
       {sessionSaveFailed && (
-        <Text role="alert">
-          Your refreshed session could not be saved. Check free disk space and unlock your system
-          keychain. Keep Synara open until this warning clears.
-        </Text>
+        <Box
+          className={ContainerColor({ variant: 'Critical' })}
+          alignItems="Center"
+          justifyContent="SpaceBetween"
+          gap="300"
+          wrap="Wrap"
+          style={{
+            padding: `${config.space.S200} ${config.space.S400}`,
+            borderBottom: `${config.borderWidth.B300} solid ${color.Critical.ContainerLine}`,
+          }}
+        >
+          <InlineMessage tone="critical">
+            Your refreshed session could not be saved. Check free disk space and unlock your system
+            keychain. Keep Synara open until this warning clears.
+          </InlineMessage>
+          <Box gap="200" shrink="No">
+            <Button
+              type="button"
+              size="300"
+              radii="300"
+              variant="Secondary"
+              fill="Soft"
+              outlined
+              onClick={() => openAppSettings({ page: SettingsPages.DiagnosticsPage })}
+            >
+              <Text size="B300">Open Diagnostics</Text>
+            </Button>
+          </Box>
+        </Box>
       )}
       {loading && (
         <ClientRootOptions
@@ -545,7 +575,10 @@ export function ClientRoot({ children }: ClientRootProps) {
         <SplashScreen>
           <Box direction="Column" grow="Yes" alignItems="Center" justifyContent="Center" gap="400">
             <Dialog>
-              <Box direction="Column" gap="400" style={{ padding: config.space.S400 }}>
+              <Box direction="Column" gap="400" style={{ padding: config.space.S500 }}>
+                <Text as="h2" size="H4">
+                  {continuityError ? 'Account Safety Check Failed' : 'Could Not Start Session'}
+                </Text>
                 {loadState.status === AsyncStatus.Error && (
                   <Text>
                     {composerErrorMessage(
@@ -582,7 +615,13 @@ export function ClientRoot({ children }: ClientRootProps) {
                         </Text>
                       </Button>
                     )}
-                    <Button variant="Critical" onClick={requestLogout} disabled={loggingOut}>
+                    <Button
+                      variant="Critical"
+                      fill="Soft"
+                      outlined
+                      onClick={requestLogout}
+                      disabled={loggingOut}
+                    >
                       <Text as="span" size="B400">
                         Log Out and Delete Local Encryption Data
                       </Text>
@@ -592,7 +631,7 @@ export function ClientRoot({ children }: ClientRootProps) {
                   <>
                     {syncRecoveryError && <Text role="alert">{syncRecoveryError}</Text>}
                     <Button
-                      variant="Critical"
+                      variant="Primary"
                       disabled={syncRetryPending}
                       onClick={
                         loadedSession ? () => void handleSyncRecoveryRetry() : retryLoadMatrix
@@ -613,8 +652,10 @@ export function ClientRoot({ children }: ClientRootProps) {
         <SplashScreen>
           <Box direction="Column" grow="Yes" alignItems="Center" justifyContent="Center" gap="400">
             <Dialog>
-              <Box direction="Column" gap="400" style={{ padding: config.space.S400 }}>
-                <Text>Sync is taking longer than expected.</Text>
+              <Box direction="Column" gap="400" style={{ padding: config.space.S500 }}>
+                <Text as="h2" size="H4">
+                  Sync is taking longer than expected.
+                </Text>
                 {logoutError && <Text role="alert">{logoutError}</Text>}
                 {syncRecoveryError && <Text role="alert">{syncRecoveryError}</Text>}
                 <Text size="T300" priority="400">
@@ -633,13 +674,24 @@ export function ClientRoot({ children }: ClientRootProps) {
                   </Text>
                 </Button>
                 {loadedSession && (
-                  <Button variant="Secondary" onClick={() => void reloadApplication()}>
+                  <Button
+                    variant="Secondary"
+                    fill="Soft"
+                    outlined
+                    onClick={() => void reloadApplication()}
+                  >
                     <Text as="span" size="B400">
                       Reload Application
                     </Text>
                   </Button>
                 )}
-                <Button variant="Critical" onClick={requestLogout} disabled={loggingOut}>
+                <Button
+                  variant="Critical"
+                  fill="Soft"
+                  outlined
+                  onClick={requestLogout}
+                  disabled={loggingOut}
+                >
                   <Text as="span" size="B400">
                     Log Out
                   </Text>

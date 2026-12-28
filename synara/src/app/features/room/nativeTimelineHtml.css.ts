@@ -382,6 +382,12 @@ export const UnsentAction = style({
   color: 'var(--synara-message-foreground)',
   padding: `${config.space.S100} ${config.space.S200}`,
   cursor: 'pointer',
+  selectors: {
+    '&:focus-visible': {
+      outline: `2px solid ${color.Primary.Main}`,
+      outlineOffset: 2,
+    },
+  },
 });
 
 export const MessageBody = style({
@@ -408,7 +414,7 @@ export const FormattedBody = style({
 
 export const SpoilerButton = style({
   display: 'inline',
-  padding: `0 ${toRem(5)}`,
+  padding: `0 ${config.space.S100}`,
   border: `1px solid var(--synara-rich-text-spoiler-border)`,
   borderRadius: config.radii.R300,
   background: 'var(--synara-rich-text-spoiler-background)',
@@ -527,6 +533,12 @@ export const SenderAvatarButton = style({
   background: 'none',
   lineHeight: 0,
   cursor: 'pointer',
+  selectors: {
+    '&:focus-visible': {
+      outline: `2px solid ${color.Primary.Main}`,
+      outlineOffset: 2,
+    },
+  },
 });
 
 export const Metadata = style({
@@ -665,15 +677,16 @@ export const DayHeaderRule = style({
 export const ReactionPill = style({
   display: 'inline-flex',
   alignItems: 'center',
-  gap: toRem(5),
+  gap: config.space.S100,
   height: toRem(28),
-  padding: `0 ${toRem(9)}`,
+  padding: `0 ${config.space.S200}`,
   border: `${config.borderWidth.B300} solid transparent`,
   borderRadius: config.radii.Pill,
   backgroundColor: 'color-mix(in srgb, var(--synara-content-heading) 8%, transparent)',
   color: 'var(--synara-content-heading)',
   fontSize: toRem(13),
   fontWeight: 600,
+  fontVariantNumeric: 'tabular-nums',
   lineHeight: 1,
   cursor: 'pointer',
   selectors: {
@@ -686,6 +699,11 @@ export const ReactionPill = style({
     },
     '&:disabled': {
       cursor: 'default',
+    },
+  },
+  '@media': {
+    '(prefers-contrast: more)': {
+      borderColor: 'var(--synara-depth-contrast-edge)',
     },
   },
 });
@@ -708,7 +726,7 @@ export const ReactionEmoji = style({
 
 export const AddReactionPill = style({
   color: 'var(--synara-content-secondary)',
-  padding: `0 ${toRem(7)}`,
+  padding: `0 ${config.space.S200}`,
 });
 
 /** The unread divider: a thin Critical rule with its caption at the right end (Slack-style). */
@@ -789,8 +807,14 @@ export const CodeCopyButton = style({
   letterSpacing: '0.02em',
   cursor: 'pointer',
   userSelect: 'none',
-  ':hover': {
-    color: 'var(--synara-content-primary)',
+  selectors: {
+    '&:hover': {
+      color: 'var(--synara-content-primary)',
+    },
+    '&:focus-visible': {
+      outline: `2px solid ${color.Primary.Main}`,
+      outlineOffset: 1,
+    },
   },
 });
 

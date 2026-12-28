@@ -2,6 +2,7 @@ import React, { MouseEventHandler, ReactNode, useCallback, useRef, useState } fr
 import {
   Box,
   Avatar,
+  Button,
   Text,
   Chip,
   Icon,
@@ -27,6 +28,7 @@ import { getRoomAvatarUrl } from '../../utils/room';
 import { AsyncStatus, useAsyncCallback } from '../../hooks/useAsyncCallback';
 import * as css from './SpaceItem.css';
 import * as styleCss from './style.css';
+import * as depthCss from '../../styles/Depth.css';
 import { useDraggableItem } from './DnD';
 import { stopPropagation } from '../../utils/keyboard';
 import { useMediaAuthentication } from '../../hooks/useMediaAuthentication';
@@ -119,10 +121,13 @@ function UnjoinedSpaceProfile({
 
   const canJoin = joinState.status === AsyncStatus.Idle || joinState.status === AsyncStatus.Error;
   return (
-    <Chip
-      className={css.HeaderChip}
-      variant="Surface"
-      size="500"
+    <Button
+      className={classNames(css.HeaderChip, depthCss.quietInteractiveSurface)}
+      variant="Secondary"
+      fill="Soft"
+      outlined
+      size="400"
+      radii="400"
       onClick={join}
       disabled={!canJoin}
       before={
@@ -155,12 +160,12 @@ function UnjoinedSpaceProfile({
         {joinState.status === AsyncStatus.Error && (
           <Badge variant="Critical" fill="Soft" radii="Pill" outlined>
             <Text size="L400" truncate>
-              {joinState.error.name}
+              Could not join
             </Text>
           </Badge>
         )}
       </Box>
-    </Chip>
+    </Button>
   );
 }
 
@@ -183,12 +188,16 @@ function SpaceProfile({
   handleClose,
 }: SpaceProfileProps) {
   return (
-    <Chip
+    <Button
       data-category-id={categoryId}
       onClick={handleClose}
-      className={css.HeaderChip}
-      variant="Surface"
-      size="500"
+      aria-expanded={!closed}
+      className={classNames(css.HeaderChip, depthCss.quietInteractiveSurface)}
+      variant="Secondary"
+      fill="Soft"
+      outlined
+      size="400"
+      radii="400"
       before={
         <Avatar size="200" radii="300">
           <RoomAvatar
@@ -215,7 +224,7 @@ function SpaceProfile({
           </Badge>
         )}
       </Box>
-    </Chip>
+    </Button>
   );
 }
 
@@ -226,12 +235,16 @@ type RootSpaceProfileProps = {
 };
 function RootSpaceProfile({ closed, categoryId, handleClose }: RootSpaceProfileProps) {
   return (
-    <Chip
+    <Button
       data-category-id={categoryId}
       onClick={handleClose}
-      className={css.HeaderChip}
-      variant="Surface"
-      size="500"
+      aria-expanded={!closed}
+      className={classNames(css.HeaderChip, depthCss.quietInteractiveSurface)}
+      variant="Secondary"
+      fill="Soft"
+      outlined
+      size="400"
+      radii="400"
       after={<Icon src={closed ? Icons.ChevronRight : Icons.ChevronBottom} size="50" />}
     >
       <Box alignItems="Center" gap="200">
@@ -239,7 +252,7 @@ function RootSpaceProfile({ closed, categoryId, handleClose }: RootSpaceProfileP
           Rooms
         </Text>
       </Box>
-    </Chip>
+    </Button>
   );
 }
 
@@ -305,15 +318,19 @@ function AddRoomButton({ item }: { item: HierarchyItem }) {
         </FocusTrap>
       }
     >
-      <Chip
+      <Button
+        className={depthCss.quietInteractiveSurface}
         variant="Primary"
-        radii="Pill"
+        fill="Solid"
+        size="300"
+        radii="400"
         before={<Icon src={Icons.Plus} size="50" />}
         onClick={handleAddRoom}
-        aria-pressed={!!cords}
+        aria-haspopup="menu"
+        aria-expanded={!!cords}
       >
         <Text size="B300">Add Room</Text>
-      </Chip>
+      </Button>
       {addExisting && (
         <AddExistingModal parentId={item.roomId} requestClose={() => setAddExisting(false)} />
       )}
@@ -372,15 +389,20 @@ function AddSpaceButton({ item }: { item: HierarchyItem }) {
         </FocusTrap>
       }
     >
-      <Chip
-        variant="SurfaceVariant"
-        radii="Pill"
+      <Button
+        className={depthCss.quietInteractiveSurface}
+        variant="Secondary"
+        fill="Soft"
+        outlined
+        size="300"
+        radii="400"
         before={<Icon src={Icons.Plus} size="50" />}
         onClick={handleAddSpace}
-        aria-pressed={!!cords}
+        aria-haspopup="menu"
+        aria-expanded={!!cords}
       >
         <Text size="B300">Add Space</Text>
-      </Chip>
+      </Button>
       {addExisting && (
         <AddExistingModal space parentId={item.roomId} requestClose={() => setAddExisting(false)} />
       )}
@@ -483,7 +505,7 @@ export const SpaceItemCard = as<'div', SpaceItemCardProps>(
                   <UnjoinedSpaceProfile
                     roomId={roomId}
                     via={item.content.via}
-                    name={summary.name || summary.canonical_alias || roomId}
+                    name={summary.name || summary.canonical_alias || 'Unnamed space'}
                     avatarUrl={
                       summary?.avatar_url
                         ? resolveMatrixThumbnailUrl(summary.avatar_url, 96, {

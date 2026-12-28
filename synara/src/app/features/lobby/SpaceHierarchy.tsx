@@ -37,6 +37,9 @@ type SpaceHierarchyProps = {
   togglePinToSidebar: (roomId: string) => void;
   onSpacesFound: (spaceItems: SpaceHierarchyRoom[]) => void;
   onOpenRoom: MouseEventHandler<HTMLButtonElement>;
+  onMoveRoom?: (item: HierarchyItemRoom, afterItem: HierarchyItem) => void;
+  onMoveSpaceUp?: () => void;
+  onMoveSpaceDown?: () => void;
 };
 export const SpaceHierarchy = forwardRef<HTMLDivElement, SpaceHierarchyProps>(
   (
@@ -60,6 +63,9 @@ export const SpaceHierarchy = forwardRef<HTMLDivElement, SpaceHierarchyProps>(
       togglePinToSidebar,
       onOpenRoom,
       onSpacesFound,
+      onMoveRoom,
+      onMoveSpaceUp,
+      onMoveSpaceDown,
     },
     ref
   ) => {
@@ -125,6 +131,8 @@ export const SpaceHierarchy = forwardRef<HTMLDivElement, SpaceHierarchyProps>(
                 canEditChild={!!parentPermissions?.stateEvent(StateEvent.SpaceChild)}
                 pinned={pinned}
                 onTogglePin={togglePinToSidebar}
+                onMoveUp={!disabledReorder ? onMoveSpaceUp : undefined}
+                onMoveDown={!disabledReorder ? onMoveSpaceDown : undefined}
               />
             )
           }
@@ -172,6 +180,17 @@ export const SpaceHierarchy = forwardRef<HTMLDivElement, SpaceHierarchyProps>(
                       powerLevels={roomPowerLevels}
                       joined={allJoinedRooms.has(roomItem.roomId)}
                       canEditChild={!!spacePermissions?.stateEvent(StateEvent.SpaceChild)}
+                      onMoveUp={
+                        !disabledReorder && onMoveRoom && index > 0
+                          ? () =>
+                              onMoveRoom(roomItem, index === 1 ? spaceItem : childItems[index - 2])
+                          : undefined
+                      }
+                      onMoveDown={
+                        !disabledReorder && onMoveRoom && index < childItems.length - 1
+                          ? () => onMoveRoom(roomItem, childItems[index + 1])
+                          : undefined
+                      }
                     />
                   }
                   after={
@@ -204,7 +223,7 @@ export const SpaceHierarchy = forwardRef<HTMLDivElement, SpaceHierarchyProps>(
                   No Rooms
                 </Text>
                 <Text align="Center" size="T300" priority="300">
-                  This space does not contains rooms yet.
+                  This space does not contain any rooms yet.
                 </Text>
               </Box>
             </SequenceCard>

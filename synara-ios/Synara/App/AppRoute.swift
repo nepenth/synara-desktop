@@ -45,8 +45,28 @@ enum AppRoute: Hashable {
 enum AppDeepLink: Equatable {
     case room(id: String, eventID: String? = nil)
     case settings
+    case settingsPage(SettingsPage)
     case activity
     case later
+
+    private static func parseSettingsPage(_ slug: String) -> SettingsPage? {
+        switch slug.lowercased() {
+        case "account": return .account
+        case "general": return .general
+        case "appearance": return .appearance
+        case "notifications": return .notifications
+        case "messages": return .messages
+        case "media", "media-links", "medialinks": return .mediaLinks
+        case "voice": return .voice
+        case "privacy": return .privacy
+        case "security", "recovery", "verification": return .security
+        case "sessions", "devices": return .sessions
+        case "advanced": return .advanced
+        case "diagnostics": return .diagnostics
+        case "about": return .about
+        default: return nil
+        }
+    }
 
     init?(url: URL) {
         let scheme = url.scheme?.lowercased()
@@ -76,8 +96,20 @@ enum AppDeepLink: Equatable {
             return nil
         }
 
-        if host == "settings" || pathComponents.first?.lowercased() == "settings" {
-            self = .settings
+        if host == "settings" {
+            if let slug = pathComponents.first, let page = Self.parseSettingsPage(slug) {
+                self = .settingsPage(page)
+            } else {
+                self = .settings
+            }
+            return
+        }
+        if pathComponents.first?.lowercased() == "settings" {
+            if let slug = pathComponents.dropFirst().first, let page = Self.parseSettingsPage(slug) {
+                self = .settingsPage(page)
+            } else {
+                self = .settings
+            }
             return
         }
 

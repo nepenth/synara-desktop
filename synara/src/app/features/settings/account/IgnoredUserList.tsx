@@ -10,7 +10,7 @@ import { Box, Button, Chip, Icon, Icons, Input, Spinner, Text } from 'folds';
 import { InlineMessage } from '../../../components/inline-message';
 import { SettingsSection } from '../../../components/settings-layout';
 import { SequenceCard } from '../../../components/sequence-card';
-import { SequenceCardStyle, SettingsQuietControl } from '../styles.css';
+import { SequenceCardStyle, SettingsInputChip, SettingsTonalButton } from '../styles.css';
 import { SettingTile } from '../../../components/setting-tile';
 import { AsyncStatus, useAsyncCallback } from '../../../hooks/useAsyncCallback';
 import { isUserId } from '../../../utils/matrix';
@@ -77,19 +77,21 @@ function NativeIgnoreUserInput({ onIgnore }: { onIgnore: (userId: string) => Pro
             value={userId}
             onChange={handleChange}
             variant="Secondary"
+            outlined
             radii="300"
             readOnly={ignoring}
           />
         </Box>
         <Button
-          className={SettingsQuietControl}
+          className={SettingsTonalButton}
           size="400"
           variant="Secondary"
           fill="Soft"
           outlined
           radii="300"
+          before={!ignoring ? <Icon size="100" src={Icons.Prohibited} /> : undefined}
           type="submit"
-          disabled={ignoring}
+          disabled={ignoring || !userId.trim()}
         >
           {ignoring && <Spinner variant="Secondary" size="300" />}
           <Text size="B400">Block</Text>
@@ -153,12 +155,13 @@ function NativeIgnoredUserList() {
                   <InlineError message="Couldn't load your blocked users. The list below may be incomplete." />
                 </Box>
                 <Button
-                  className={SettingsQuietControl}
+                  className={SettingsTonalButton}
                   size="300"
                   variant="Secondary"
                   fill="Soft"
                   outlined
                   radii="300"
+                  before={<Icon size="100" src={Icons.Reload} />}
                   onClick={reload}
                 >
                   <Text size="B300">Retry</Text>
@@ -202,9 +205,10 @@ function NativeIgnoredUserChip({
   return (
     <Box direction="Column" gap="100">
       <Chip
-        className={SettingsQuietControl}
+        className={SettingsInputChip}
         variant="Secondary"
-        fill="None"
+        fill="Soft"
+        outlined
         radii="Pill"
         after={
           unIgnoring ? (

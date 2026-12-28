@@ -5,7 +5,7 @@ import { SequenceCard } from '../../../components/sequence-card';
 import { SettingTile } from '../../../components/setting-tile';
 import { InlineMessage } from '../../../components/inline-message';
 import { SettingsSection } from '../../../components/settings-layout';
-import { SequenceCardStyle, SettingsQuietControl } from '../styles.css';
+import { SequenceCardStyle, SettingsTonalButton } from '../styles.css';
 import {
   getPlatformIntegrationStatus,
   getPlatformSecretStoreSessionPersistence,
@@ -111,11 +111,14 @@ function SecretStoreTile() {
   useEffect(() => {
     let active = true;
 
-    platformSessionStore.getStatus().then((nextStatus) => {
-      if (!active) return;
-      setStatus(nextStatus);
-      setNativeStoreError(getSessionBootstrapResult().nativeStoreError);
-    });
+    platformSessionStore
+      .getStatus()
+      .then((nextStatus) => {
+        if (!active) return;
+        setStatus(nextStatus);
+        setNativeStoreError(getSessionBootstrapResult().nativeStoreError);
+      })
+      .catch(() => undefined);
 
     return () => {
       active = false;
@@ -147,7 +150,7 @@ function SecretStoreTile() {
         title={t('modernization.settings.secret_store.status_title', 'Native session store')}
         description={details}
         after={
-          <Chip variant={badgeVariant} radii="Pill" outlined>
+          <Chip as="span" variant={badgeVariant} radii="Pill" outlined>
             <Text size="B300">{statusLabel}</Text>
           </Chip>
         }
@@ -182,10 +185,14 @@ export function DesktopIntegrationSection() {
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
-      const nextStatus = await getPlatformIntegrationStatus();
-      if (!cancelled) setStatus(nextStatus);
+      try {
+        const nextStatus = await getPlatformIntegrationStatus();
+        if (!cancelled) setStatus(nextStatus);
+      } catch {
+        // Keep default fallback status when integration probe is unavailable.
+      }
     };
-    load();
+    void load();
     return () => {
       cancelled = true;
     };
@@ -208,10 +215,11 @@ export function DesktopIntegrationSection() {
       description={`${formatSessionLabel(status)} · ${formatDistroLabel(status)}`}
       after={
         <Button
-          className={SettingsQuietControl}
+          className={SettingsTonalButton}
           size="300"
           variant="Secondary"
-          fill="None"
+          fill="Soft"
+          outlined
           radii="300"
           onClick={copyDiagnostics}
         >

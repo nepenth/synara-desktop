@@ -3,6 +3,7 @@ import React, {
   KeyboardEventHandler,
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
 } from 'react';
@@ -16,6 +17,7 @@ import { getSafeMyUserId } from '../../state/nativeIdentity';
 import { checkAliasAvailability } from '../../native/nativeRoomExtras';
 
 export function CreateRoomAliasInput({ disabled }: { disabled?: boolean }) {
+  const aliasInputId = useId();
   const aliasInputRef = useRef<HTMLInputElement>(null);
   const [aliasAvail, setAliasAvail] = useState<AsyncState<boolean, Error>>({
     status: AsyncStatus.Idle,
@@ -66,11 +68,14 @@ export function CreateRoomAliasInput({ disabled }: { disabled?: boolean }) {
 
   return (
     <Box shrink="No" direction="Column" gap="100">
-      <Text size="L400">Address (Optional)</Text>
+      <Text as="label" htmlFor={aliasInputId} size="L400">
+        Address (Optional)
+      </Text>
       <Text size="T200" priority="300">
         Pick an unique address to make it discoverable.
       </Text>
       <Input
+        id={aliasInputId}
         ref={aliasInputRef}
         onChange={handleAliasChange}
         before={
@@ -89,6 +94,7 @@ export function CreateRoomAliasInput({ disabled }: { disabled?: boolean }) {
         name="aliasInput"
         size="500"
         variant={aliasAvailable === true ? 'Success' : 'SurfaceVariant'}
+        outlined
         radii="400"
         autoComplete="off"
         disabled={disabled}

@@ -138,6 +138,9 @@ enum RichLinkSettings {
     static let linkPreviewsKey = "synara.settings.linkPreviews"
     /// Desktop `linkPreviews` 3-way mode (`trusted`, `always`, `never`).
     static let linkPreviewsModeKey = "synara.settings.linkPreviewsMode"
+    static let loadMediaAutomaticallyKey = "synara.settings.loadMediaAutomatically"
+    static let hideMembershipChangesKey = "synara.settings.hideMembershipChanges"
+    static let hideProfileChangesKey = "synara.settings.hideProfileChanges"
 
     static var registeredDefaults: [String: Bool] {
         [
@@ -146,6 +149,8 @@ enum RichLinkSettings {
             xEmbedsKey: true,
             facebookEmbedsKey: true,
             linkPreviewsKey: true,
+            loadMediaAutomaticallyKey: true,
+            hideProfileChangesKey: true,
             DraftSyncSettings.syncDraftsKey: true,
             SynaraShortLinks.settingKey: true,
         ]

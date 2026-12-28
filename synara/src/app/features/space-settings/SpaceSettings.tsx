@@ -111,6 +111,7 @@ export function SpaceSettings({ initialPage, requestClose }: SpaceSettingsProps)
     () =>
       commonSettingsSearchIndex('space', {
         general: SpaceSettingsPage.GeneralPage,
+        members: SpaceSettingsPage.MembersPage,
         permissions: SpaceSettingsPage.PermissionsPage,
         emojis: SpaceSettingsPage.EmojisStickersPage,
         developer: SpaceSettingsPage.DeveloperToolsPage,

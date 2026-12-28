@@ -41,16 +41,21 @@ final class AgentNotificationPreferencesEditor: ObservableObject {
 
     /// Applies the edit and saves. Edits made while a save is in flight are
     /// sent after it, newest last.
+    func setValidationError(_ text: String) {
+        message = text
+    }
+
+    @discardableResult
     func update(
         _ change: (inout Preferences) -> Void,
         save: @escaping (Preferences) async throws -> Preferences
-    ) async {
-        guard var next = preferences else { return }
+    ) async -> Bool {
+        guard var next = preferences else { return false }
         change(&next)
-        guard next != preferences else { return }
+        guard next != preferences else { return true }
         preferences = next
         message = nil
-        guard isSaving == false else { return }
+        guard isSaving == false else { return false }
         isSaving = true
         defer { isSaving = false }
         while let target = preferences, target != saved {
@@ -64,9 +69,10 @@ final class AgentNotificationPreferencesEditor: ObservableObject {
             } catch {
                 preferences = saved
                 message = Self.saveFailedMessage
-                return
+                return false
             }
         }
+        return true
     }
 }
 
@@ -82,14 +88,12 @@ struct AgentNotificationSettingsView: View {
                 if editor.isLoading && editor.preferences == nil { ProgressView("Loading settings…") }
                 if let preferences = editor.preferences {
                     ForEach(preferences.agentUserIDs, id: \.self) { id in
-                        HStack {
-                            Text(id)
-                                .textSelection(.enabled)
-                            Spacer()
-                            Button("Remove", role: .destructive) {
-                                apply { $0.agentUserIDs.removeAll { $0 == id } }
-                            }
-                            .accessibilityLabel("Remove \(id)")
+                        SettingsRemovableRow(
+                            title: id,
+                            accessibilityLabel: "Remove \(id)",
+                            isMonospaced: true
+                        ) {
+                            apply { $0.agentUserIDs.removeAll { $0 == id } }
                         }
                         .accessibilityIdentifier("AgentNotificationAgent-\(id)")
                     }
@@ -105,7 +109,10 @@ struct AgentNotificationSettingsView: View {
                         .accessibilityLabel("Agent Matrix user ID")
                         .accessibilityIdentifier("AgentNotificationUserIDField")
                     Button("Add agent", action: addAgent)
-                        .disabled(agentID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(
+                            editor.isSaving
+                                || agentID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        )
                         .accessibilityIdentifier("AgentNotificationAddButton")
                 }
             } header: {
@@ -144,13 +151,22 @@ struct AgentNotificationSettingsView: View {
                 .disabled(editor.isSaving || editor.isLoading)
                 .accessibilityIdentifier("RefreshAgentNotificationPreferencesButton")
                 if let message = editor.message {
-                    Text(message)
-                        .foregroundStyle(
-                            message == AgentNotificationPreferencesEditor.savedMessage
-                                ? SynaraColor.secondaryText
-                                : SynaraColor.criticalText
-                        )
-                        .accessibilityIdentifier("AgentNotificationPreferencesStatus")
+                    let isError = message != AgentNotificationPreferencesEditor.savedMessage
+                    HStack(alignment: .firstTextBaseline, spacing: SynaraSpacing.xSmall) {
+                        if isError {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(SynaraTypography.supporting)
+                                .foregroundStyle(SynaraColor.criticalText)
+                                .accessibilityHidden(true)
+                        }
+                        Text(message)
+                            .foregroundStyle(
+                                isError
+                                    ? SynaraColor.criticalText
+                                    : SynaraColor.secondaryText
+                            )
+                    }
+                    .accessibilityIdentifier("AgentNotificationPreferencesStatus")
                 }
             } footer: {
                 Text("Changes save to your account as you make them. Some encrypted alerts may still show as generic activity, even with previews hidden.")
@@ -182,12 +198,22 @@ struct AgentNotificationSettingsView: View {
     }
 
     private func addAgent() {
+        guard editor.isSaving == false else { return }
         let id = agentID.trimmingCharacters(in: .whitespacesAndNewlines)
-        agentID = ""
         guard id.isEmpty == false else { return }
-        apply { preferences in
-            if preferences.agentUserIDs.contains(id) == false {
-                preferences.agentUserIDs.append(id)
+        guard id.hasPrefix("@"), id.contains(":"), id.count >= 4 else {
+            editor.setValidationError(String(localized: "Enter a full Matrix user ID like @agent:example.org."))
+            return
+        }
+        let matrix = environment.matrix
+        Task {
+            let saved = await editor.update({ preferences in
+                if preferences.agentUserIDs.contains(id) == false {
+                    preferences.agentUserIDs.append(id)
+                }
+            }) { try await matrix.setAgentNotificationPreferences($0) }
+            if saved {
+                agentID = ""
             }
         }
     }

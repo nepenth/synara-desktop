@@ -104,7 +104,7 @@ struct RoomListView: View {
                             SynaraHaptics.trigger(.lightImpact)
                             environment.router.present(.generalVoice)
                         } label: {
-                            Label("Start Voice Conversation", systemImage: "waveform")
+                            Label("Start Live Voice", systemImage: "waveform")
                         }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("RoomListEmptyGeneralVoiceButton")
@@ -121,7 +121,7 @@ struct RoomListView: View {
                             SynaraHaptics.trigger(.lightImpact)
                             environment.router.present(.generalVoice)
                         } label: {
-                            Label("Start Voice Conversation", systemImage: "waveform")
+                            Label("Start Live Voice", systemImage: "waveform")
                         }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("RoomListFailedGeneralVoiceButton")
@@ -224,14 +224,33 @@ struct RoomListView: View {
                             .listRowBackground(SynaraChrome.roomList)
                         }
 
-                        if searchQuery.isEmpty == false && filteredRooms.isEmpty {
-                            SynaraEmptyState(
-                                title: String(localized: "No Matching Rooms"),
-                                systemImage: "magnifyingglass",
-                                message: String(localized: "Try another room name or message preview."),
-                                paintsBackground: false
-                            )
+                        if filteredRooms.isEmpty {
+                            let isSearchEmpty = searchQuery.isEmpty == false
+                            VStack(spacing: SynaraSpacing.medium) {
+                                SynaraEmptyState(
+                                    title: isSearchEmpty
+                                        ? String(localized: "No matching rooms")
+                                        : String(localized: "No rooms match this filter"),
+                                    systemImage: isSearchEmpty ? "magnifyingglass" : "line.3.horizontal.decrease.circle",
+                                    message: isSearchEmpty
+                                        ? String(localized: "Try another room name or message preview.")
+                                        : String(localized: "Clear your active filter or space selection to see all rooms."),
+                                    paintsBackground: false
+                                )
+                                .fixedSize(horizontal: false, vertical: true)
+
+                                Button(String(localized: "Clear filters")) {
+                                    searchQuery = ""
+                                    selectedFilter = .all
+                                    selectedSpaceID = nil
+                                }
+                                .buttonStyle(.bordered)
+                                .frame(minHeight: SynaraHitTarget.minimum)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, SynaraSpacing.xLarge)
                             .listRowInsets(EdgeInsets())
+                            .listRowSeparator(.hidden)
                             .listRowBackground(SynaraChrome.roomList)
                         }
 
@@ -279,13 +298,20 @@ struct RoomListView: View {
         }
         .safeAreaInset(edge: .bottom) {
             if let membershipError {
-                Text(membershipError)
-                    .font(SynaraTypography.supporting)
-                    .foregroundStyle(SynaraColor.criticalText)
-                    .padding(SynaraSpacing.medium)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(SynaraColor.secondarySurface)
-                    .accessibilityIdentifier("RoomMembershipErrorText")
+                HStack(alignment: .center, spacing: SynaraSpacing.small) {
+                    SynaraInlineMessage(tone: .critical, message: membershipError)
+                        .accessibilityIdentifier("RoomMembershipErrorText")
+                    Button("Dismiss") {
+                        self.membershipError = nil
+                    }
+                    .font(SynaraTypography.chipLabel)
+                    .foregroundStyle(SynaraColor.primaryText)
+                    .frame(minHeight: SynaraHitTarget.minimum)
+                    .accessibilityIdentifier("RoomMembershipErrorDismissButton")
+                }
+                .padding(.horizontal, SynaraSpacing.medium)
+                .padding(.vertical, SynaraSpacing.small)
+                .background(SynaraColor.secondarySurface)
             }
         }
         .background {
@@ -394,7 +420,7 @@ struct RoomListView: View {
                 }
             )
         ) {
-            Button("OK", role: .cancel) {
+            Button("Dismiss", role: .cancel) {
                 folderError = nil
             }
         }
@@ -431,7 +457,7 @@ struct RoomListView: View {
 
     private var isLiveVoiceConfigured: Bool {
         _ = settingsRevision
-        return LiveVoiceSettings.isConfigured(in: environment.settings) || liveVoice.isStandaloneSession
+        return LiveVoiceSettings.isConfigured(in: environment.settings) || liveVoice.state != .disconnected
     }
 
     /// One 44 pt header row (account mark, title menu, voice, search, new room), the
@@ -455,7 +481,7 @@ struct RoomListView: View {
                     SynaraHaptics.trigger(.lightImpact)
                     environment.router.present(.generalVoice)
                 } : nil,
-                isGeneralVoiceActive: liveVoice.isStandaloneSession,
+                isGeneralVoiceActive: liveVoice.state != .disconnected,
                 onSearch: { presentSearch() },
                 onNewRoom: { isRoomManagementSheetPresented = true },
                 onNewFolder: foldersReadOnly ? nil : { folderPrompt = .create(roomID: nil) }
@@ -606,7 +632,7 @@ struct RoomListView: View {
                             .font(SynaraTypography.sectionCaption.weight(.bold))
                             .foregroundStyle(SynaraColor.secondaryText)
                             .frame(width: 36, height: 28)
-                            .contentShape(Rectangle())
+                            .contentShape(Rectangle().inset(by: -8))
                     }
                     .accessibilityLabel(Text("\(folder.name) folder options"))
                     .accessibilityIdentifier("RoomListFolderMenu-\(folder.id)")
@@ -1116,6 +1142,11 @@ struct RoomListView: View {
                         systemImage: room.isMuted ? "bell" : "bell.slash"
                     )
                 }
+                Button(role: .destructive) {
+                    roomPendingLeave = room
+                } label: {
+                    Label("Leave room", systemImage: "rectangle.portrait.and.arrow.right")
+                }
             }
         }
     }
@@ -1371,12 +1402,12 @@ private struct RoomListHeader: View {
                             .frame(width: SynaraHitTarget.minimum, height: SynaraHitTarget.minimum)
                             .foregroundStyle(
                                 isGeneralVoiceActive
-                                    ? Color(red: 0.13, green: 0.83, blue: 0.93)
+                                    ? SynaraColor.agentText
                                     : SynaraColor.accent
                             )
                         if isGeneralVoiceActive {
                             Circle()
-                                .fill(Color(red: 0.13, green: 0.83, blue: 0.93))
+                                .fill(SynaraColor.agentText)
                                 .frame(width: 7, height: 7)
                                 .offset(x: -9, y: 10)
                         }
@@ -1386,8 +1417,8 @@ private struct RoomListHeader: View {
                 .contentShape(Rectangle())
                 .accessibilityLabel(
                     isGeneralVoiceActive
-                        ? String(localized: "Open active Voice Conversation")
-                        : String(localized: "Start Voice Conversation")
+                        ? String(localized: "Open active Live Voice")
+                        : String(localized: "Start Live Voice")
                 )
                 .accessibilityIdentifier("RoomHeaderGeneralVoiceButton")
             }
@@ -1980,16 +2011,23 @@ private struct RoomSearchField: View {
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(SynaraColor.tertiaryText)
+                        .frame(minWidth: SynaraHitTarget.minimum, minHeight: SynaraHitTarget.minimum)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear room search")
             }
         }
-        .padding(SynaraSpacing.medium)
+        .padding(.horizontal, SynaraSpacing.medium)
         .frame(minHeight: SynaraHitTarget.minimum)
         .background(
-            SynaraColor.mutedControl.opacity(0.6),
+            SynaraColor.inputWell,
             in: RoundedRectangle(cornerRadius: SynaraRadius.control, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: SynaraRadius.control, style: .continuous)
+                .stroke(SynaraColor.controlOutline, lineWidth: 1)
+                .allowsHitTesting(false)
         )
         .contentShape(Rectangle())
         .onTapGesture {
@@ -2105,8 +2143,8 @@ private struct RoomListRow: View {
                     if room.hasActiveCall {
                         Text(room.liveCallChipLabel)
                             .font(SynaraTypography.chipLabel)
-                            .foregroundStyle(SynaraColor.accent)
-                            .padding(.horizontal, 6)
+                            .foregroundStyle(SynaraColor.accentText)
+                            .padding(.horizontal, SynaraSpacing.small)
                             .padding(.vertical, 2)
                             .background(SynaraColor.accent.opacity(0.12), in: Capsule())
                             .accessibilityLabel(room.liveCallChipLabel)
@@ -2114,8 +2152,8 @@ private struct RoomListRow: View {
                     } else if peerInCall {
                         Text("In a call")
                             .font(SynaraTypography.chipLabel)
-                            .foregroundStyle(SynaraColor.accent)
-                            .padding(.horizontal, 6)
+                            .foregroundStyle(SynaraColor.accentText)
+                            .padding(.horizontal, SynaraSpacing.small)
                             .padding(.vertical, 2)
                             .background(SynaraColor.accent.opacity(0.12), in: Capsule())
                             .accessibilityLabel("In a call")

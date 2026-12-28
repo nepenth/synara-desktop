@@ -7,6 +7,7 @@ import { build } from 'esbuild';
 
 const tests = [
   'src/app/styles/__tests__/quietDepthSourceGuard.test.ts',
+  'src/app/styles/__tests__/designLanguageGuard.test.ts',
   'src/app/styles/__tests__/motionSourceGuard.test.ts',
   'src/app/utils/__tests__/motionPolicy.test.ts',
   'src/app/utils/__tests__/transientMotion.test.ts',
@@ -87,6 +88,7 @@ const tests = [
   'src/app/utils/__tests__/interfaceFonts.test.ts',
   'src/app/utils/__tests__/tilingMode.test.ts',
   'src/app/hooks/__tests__/screenSize.test.ts',
+  'src/app/hooks/__tests__/windowSizeClass.test.ts',
   'src/app/utils/__tests__/a11yContrast.test.ts',
   'src/app/components/__tests__/dialogFocusSemantics.test.ts',
   'src/app/components/__tests__/iconButtonLabelGuard.test.ts',
@@ -233,6 +235,7 @@ const tests = [
   'src/app/features/verification/__tests__/nativeVerification.test.ts',
   'src/app/features/cross-signing/__tests__/nativeCrossSigning.test.ts',
   'src/app/features/cross-signing/__tests__/nativeIdentityReset.test.ts',
+  'src/app/features/settings/__tests__/settingsDesignLanguageGuard.test.ts',
   'src/app/features/settings/devices/__tests__/deviceVerificationPresentation.test.ts',
   'src/app/features/settings/devices/__tests__/nativeDeviceSnapshot.test.ts',
   'src/app/features/settings/devices/__tests__/nativeX509Identity.test.ts',

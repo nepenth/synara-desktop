@@ -55,9 +55,10 @@ export function ServerPicker({
   };
 
   const handleKeyDown: KeyboardEventHandler<HTMLInputElement> = (evt) => {
-    if (evt.key === 'ArrowDown') {
+    if (evt.key === 'ArrowDown' && serverList.length > 0) {
       evt.preventDefault();
-      setServerMenuAnchor(undefined);
+      const target = evt.currentTarget.parentElement ?? evt.currentTarget;
+      setServerMenuAnchor(target.getBoundingClientRect());
     }
     if (evt.key === 'Enter') {
       evt.preventDefault();
@@ -124,6 +125,11 @@ export function ServerPicker({
                         radii="300"
                         aria-pressed={serverName === server}
                         data-server={serverName}
+                        after={
+                          serverName === server ? (
+                            <Icon size="100" src={Icons.Check} aria-hidden />
+                          ) : undefined
+                        }
                         onClick={handleServerSelect}
                       >
                         <Text>{serverName}</Text>
@@ -139,10 +145,11 @@ export function ServerPicker({
               variant={allowCustomServer ? 'Background' : 'Surface'}
               size="300"
               aria-label="Homeserver list"
-              aria-pressed={!!serverMenuAnchor}
+              aria-haspopup="menu"
+              aria-expanded={!!serverMenuAnchor}
               radii="300"
             >
-              <Icon src={Icons.ChevronBottom} />
+              <Icon src={Icons.ArrowUpDown} />
             </IconButton>
           </PopOut>
         )

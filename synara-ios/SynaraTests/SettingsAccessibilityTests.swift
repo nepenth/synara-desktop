@@ -514,7 +514,7 @@ final class HitTargetAndDynamicTypeLayoutTests: XCTestCase {
             forTextStyle: .caption1,
             compatibleWith: UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
         )
-        XCTAssertGreaterThanOrEqual(regular.height, 32)
+        XCTAssertGreaterThanOrEqual(regular.height, SynaraHitTarget.minimum)
         XCTAssertGreaterThan(ax5.height, regular.height)
         XCTAssertGreaterThanOrEqual(ax5.height, font.lineHeight)
     }
@@ -553,5 +553,138 @@ final class LoginFormTests: XCTestCase {
     func testCopyServesFirstTimeUsers() {
         XCTAssertFalse(LoginCopy.title.localizedCaseInsensitiveContains("welcome back"))
         XCTAssertFalse(LoginCopy.subtitle.localizedCaseInsensitiveContains("restore"))
+    }
+}
+
+// MARK: - ADR 0006 Design Language Guard
+
+final class DesignLanguageGuardTests: XCTestCase {
+    func testCanonicalSpacingRadiusAndHitTargetTokens() {
+        XCTAssertEqual(SynaraSpacing.xSmall, 4)
+        XCTAssertEqual(SynaraSpacing.small, 8)
+        XCTAssertEqual(SynaraSpacing.medium, 12)
+        XCTAssertEqual(SynaraSpacing.large, 16)
+        XCTAssertEqual(SynaraSpacing.xLarge, 24)
+
+        XCTAssertEqual(SynaraRadius.small, 4)
+        XCTAssertEqual(SynaraRadius.control, 8)
+        XCTAssertEqual(SynaraRadius.card, 12)
+        XCTAssertEqual(SynaraRadius.composer, 22)
+
+        XCTAssertEqual(SynaraHitTarget.minimum, 44)
+        XCTAssertEqual(SynaraMetrics.readableSettingsWidth, 720)
+    }
+
+    func testADR0006SourceInvariants() throws {
+        let testsFile = URL(fileURLWithPath: #filePath)
+        let synaraRoot = testsFile
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Synara")
+
+        let liveVoice = try String(
+            contentsOf: synaraRoot.appendingPathComponent("Features/LiveVoiceBarView.swift"),
+            encoding: .utf8
+        )
+        XCTAssertFalse(
+            liveVoice.contains(".font(.system(size:"),
+            "LiveVoiceBarView must use Dynamic Type text styles instead of fixed point sizes"
+        )
+        XCTAssertTrue(liveVoice.contains(".pickerStyle(.segmented)"))
+        XCTAssertTrue(liveVoice.contains("readableSettingsWidth"))
+        XCTAssertFalse(liveVoice.contains("warningText.opacity(0.45)"))
+        XCTAssertFalse(liveVoice.contains("liveVoiceAccentText.opacity(0.45)"))
+
+        let design = try String(
+            contentsOf: synaraRoot.appendingPathComponent("SharedUI/SynaraDesign.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(design.contains("static var controlOutline: Color"))
+        XCTAssertTrue(design.contains("static var inputWell: Color"))
+        XCTAssertTrue(design.contains("static var pushButton: Color"))
+        XCTAssertTrue(design.contains("accessibilityReduceTransparency"))
+
+        let presence = try String(
+            contentsOf: synaraRoot.appendingPathComponent("SharedUI/SynaraRoomAvatar.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(presence.contains("accessibilityDifferentiateWithoutColor"))
+    }
+
+    func testADR0007HolisticGuardrails() throws {
+        // OS approval notifications never expose Approve always
+        let lockActions = SynaraNotificationActionContract.agentApprovalActions(approveOnceWithoutUnlock: false)
+        let unlockActions = SynaraNotificationActionContract.agentApprovalActions(approveOnceWithoutUnlock: true)
+        XCTAssertFalse(
+            lockActions.contains { $0.identifier == SynaraNotificationActionContract.approveAlwaysIdentifier },
+            "Approve always must never appear in OS notification actions"
+        )
+        XCTAssertFalse(
+            unlockActions.contains { $0.identifier == SynaraNotificationActionContract.approveAlwaysIdentifier },
+            "Approve always must never appear in OS notification actions"
+        )
+
+        let testsFile = URL(fileURLWithPath: #filePath)
+        let synaraRoot = testsFile
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Synara")
+
+        let liveVoice = try String(
+            contentsOf: synaraRoot.appendingPathComponent("Features/LiveVoiceBarView.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(liveVoice.contains("currentRoomDisplayName"))
+        XCTAssertTrue(liveVoice.contains("activeOtherRoomDisplayName"))
+        XCTAssertTrue(liveVoice.contains("GeneralLiveVoiceOpenSettingsButton"))
+
+        let nav = try String(
+            contentsOf: synaraRoot.appendingPathComponent("SharedUI/SynaraNavigation.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(nav.contains("SafeInteractivePopDelegate"))
+        XCTAssertTrue(nav.contains("objc_setAssociatedObject"))
+
+        let design = try String(
+            contentsOf: synaraRoot.appendingPathComponent("SharedUI/SynaraDesign.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(design.contains("struct SynaraInlineMessage"))
+        XCTAssertTrue(design.contains("static var accentFill"))
+
+        let haptics = try String(
+            contentsOf: synaraRoot.appendingPathComponent("SharedUI/SynaraHaptics.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(haptics.contains("case error"))
+
+        let roomList = try String(
+            contentsOf: synaraRoot.appendingPathComponent("Features/RoomListView.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(roomList.contains("SynaraInlineMessage(tone: .critical"))
+        XCTAssertTrue(roomList.contains("RoomMembershipErrorDismissButton"))
+
+        let login = try String(
+            contentsOf: synaraRoot.appendingPathComponent("Features/LoginView.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(login.contains("readableSettingsWidth"))
+        XCTAssertFalse(login.contains("on this iPhone"))
+
+        let settings = try String(
+            contentsOf: synaraRoot.appendingPathComponent("Features/SettingsView.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(settings.contains(".searchable("))
+        XCTAssertTrue(settings.contains("RecoveryKeyRevealToggleButton"))
+        XCTAssertFalse(settings.contains("AccountVerifyThisDeviceButton"))
+
+        let agentSettings = try String(
+            contentsOf: synaraRoot.appendingPathComponent("Features/AgentNotificationSettingsView.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(agentSettings.contains("guard isSaving == false else { return false }"))
+        XCTAssertTrue(agentSettings.contains("editor.isSaving"))
     }
 }

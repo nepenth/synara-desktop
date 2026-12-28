@@ -2,7 +2,6 @@ import React, { FormEventHandler, useCallback, useEffect, useState } from 'react
 import {
   Box,
   Button,
-  Chip,
   color,
   config,
   Icon,
@@ -72,12 +71,14 @@ type CreateRoomFormProps = {
   defaultType?: CreateRoomType;
   space?: RoomReading;
   onCreate?: (roomId: string) => void;
+  onCancel?: () => void;
 };
 export function CreateRoomForm({
   defaultAccess,
   defaultType,
   space,
   onCreate,
+  onCancel,
 }: CreateRoomFormProps) {
   const alive = useAlive();
 
@@ -200,25 +201,33 @@ export function CreateRoomForm({
         />
       </Box>
       <Box shrink="No" direction="Column" gap="100">
-        <Text size="L400">Name</Text>
+        <Text as="label" htmlFor="create-room-name-input" size="L400">
+          Name
+        </Text>
         <Input
+          id="create-room-name-input"
           required
           before={<Icon size="100" src={getCreateRoomAccessToIcon(access, type)} />}
           name="nameInput"
           autoFocus
           size="500"
           variant="SurfaceVariant"
+          outlined
           radii="400"
           autoComplete="off"
           disabled={disabled}
         />
       </Box>
       <Box shrink="No" direction="Column" gap="100">
-        <Text size="L400">Topic (Optional)</Text>
+        <Text as="label" htmlFor="create-room-topic-input" size="L400">
+          Topic (Optional)
+        </Text>
         <TextArea
+          id="create-room-topic-input"
           name="topicTextAria"
           size="500"
           variant="SurfaceVariant"
+          outlined
           radii="400"
           disabled={disabled}
         />
@@ -230,14 +239,19 @@ export function CreateRoomForm({
         <Box gap="200" alignItems="End">
           <Text size="L400">Options</Text>
           <Box grow="Yes" justifyContent="End">
-            <Chip
-              radii="Pill"
+            <Button
+              type="button"
+              size="300"
+              radii="300"
+              variant="Secondary"
+              fill="Soft"
+              outlined
+              aria-expanded={advance}
               before={<Icon src={advance ? Icons.ChevronTop : Icons.ChevronBottom} size="50" />}
               onClick={() => setAdvance(!advance)}
-              type="button"
             >
-              <Text size="T200">Advanced Options</Text>
-            </Chip>
+              <Text size="B300">Advanced options</Text>
+            </Button>
           </Box>
         </Box>
         {allowAdditionalCreators && (
@@ -277,7 +291,7 @@ export function CreateRoomForm({
               {encryptedStateEventsSetting && encryption && type !== CreateRoomType.VoiceRoom && (
                 <SettingTile
                   title="Encrypt state events"
-                  description="Experimental MSC4362. Older clients will not see this room's name, topic, or avatar. Agent widgets that need plaintext custom state will break. Cannot be turned off later. Call rooms cannot opt in."
+                  description="Experimental. Older clients will not see this room's name, topic, or avatar. Agent widgets that need plaintext custom state will break. Cannot be turned off later. Call rooms cannot opt in."
                   after={
                     <Switch
                       variant="Primary"
@@ -350,7 +364,21 @@ export function CreateRoomForm({
           </Text>
         </Box>
       )}
-      <Box shrink="No" direction="Column" gap="200">
+      <Box shrink="No" gap="200" justifyContent="End" wrap="Wrap">
+        {onCancel && (
+          <Button
+            type="button"
+            size="500"
+            variant="Secondary"
+            fill="Soft"
+            outlined
+            radii="400"
+            disabled={disabled}
+            onClick={onCancel}
+          >
+            <Text size="B500">Cancel</Text>
+          </Button>
+        )}
         <Button
           type="submit"
           size="500"

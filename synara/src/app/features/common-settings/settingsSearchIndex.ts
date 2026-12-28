@@ -2,6 +2,7 @@ import type { SettingsSearchEntry } from '../../components/settings-layout/setti
 
 export type CommonSettingsPages<T> = {
   general: T;
+  members: T;
   permissions: T;
   emojis: T;
   developer: T;
@@ -36,36 +37,40 @@ export const commonSettingsSearchIndex = <T>(
       description: `Who can join the ${noun}.`,
       synonyms: ['join rule', 'public', 'private', 'invite only', 'knock', 'restricted'],
     },
-    {
-      page: pages.general,
-      title: 'Message History Visibility',
-      description: 'Who can read past messages.',
-      synonyms: ['history', 'visibility', 'past messages', 'shared'],
-    },
-    {
-      page: pages.general,
-      title: 'Message retention',
-      description: 'How long messages are kept.',
-      synonyms: ['retention', 'expiry', 'delete', 'lifetime'],
-    },
-    {
-      page: pages.general,
-      title: 'Room Encryption',
-      description: 'End-to-end encryption for messages.',
-      synonyms: ['encryption', 'e2ee', 'encrypted'],
-    },
-    {
-      page: pages.general,
-      title: 'Encrypted state events',
-      description: 'Whether state events such as the name and topic are encrypted.',
-      synonyms: ['msc4362', 'state encryption'],
-    },
-    {
-      page: pages.general,
-      title: 'Encrypt state events',
-      description: 'Encrypt the name, topic and avatar.',
-      synonyms: ['msc4362', 'state encryption'],
-    },
+    ...(kind === 'room'
+      ? [
+          {
+            page: pages.general,
+            title: 'Message History Visibility',
+            description: 'Who can read past messages.',
+            synonyms: ['history', 'visibility', 'past messages', 'shared'],
+          },
+          {
+            page: pages.general,
+            title: 'Message retention',
+            description: 'How long messages are kept.',
+            synonyms: ['retention', 'expiry', 'delete', 'lifetime'],
+          },
+          {
+            page: pages.general,
+            title: 'Room Encryption',
+            description: 'End-to-end encryption for messages.',
+            synonyms: ['encryption', 'e2ee', 'encrypted'],
+          },
+          {
+            page: pages.general,
+            title: 'Encrypted state events',
+            description: 'Whether state events such as the name and topic are encrypted.',
+            synonyms: ['msc4362', 'state encryption'],
+          },
+          {
+            page: pages.general,
+            title: 'Encrypt state events',
+            description: 'Encrypt the name, topic and avatar.',
+            synonyms: ['msc4362', 'state encryption'],
+          },
+        ]
+      : []),
     {
       page: pages.general,
       title: 'Publish to Directory',
@@ -99,6 +104,14 @@ export const commonSettingsSearchIndex = <T>(
       title: kind === 'space' ? 'Upgrade Space' : 'Upgrade Room',
       description: `Move the ${noun} to a newer room version.`,
       synonyms: ['upgrade', 'room version', 'version'],
+    },
+
+    // Members
+    {
+      page: pages.members,
+      title: 'Members',
+      description: `View and manage members of this ${noun}.`,
+      synonyms: ['people', 'users', 'participants', 'kick', 'ban', 'invite'],
     },
 
     // Permissions
@@ -158,9 +171,9 @@ export const commonSettingsSearchIndex = <T>(
     },
     {
       page: pages.developer,
-      title: 'Room ID',
+      title: kind === 'space' ? 'Space ID' : 'Room ID',
       description: `The ${noun}'s internal ID.`,
-      synonyms: ['id', 'identifier'],
+      synonyms: ['id', 'identifier', 'room id', 'space id'],
     },
     {
       page: pages.developer,

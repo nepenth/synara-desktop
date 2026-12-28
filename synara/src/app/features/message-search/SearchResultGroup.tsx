@@ -3,7 +3,7 @@ import React, { MouseEventHandler, useMemo } from 'react';
 import type { useRoomEvent } from '../../hooks/useRoomEvent';
 import type { RoomReading } from '../../utils/room';
 import type { EventedRoomReading } from '../../utils/roomEvents';
-import { Avatar, Box, Chip, Header, Icon, Icons, Text, config } from 'folds';
+import { Avatar, Box, Button, Header, Icon, Icons, Text, config } from 'folds';
 import * as depthCss from '../../styles/Depth.css';
 import { makeHighlightRegex } from '../../utils/highlightText';
 import { NativeRoomPermalinks } from '../room/NativeRoomPermalinks';
@@ -289,15 +289,18 @@ function SearchResultGroupBody({
                     />
                   </Box>
                   <Box shrink="No" gap="200" alignItems="Center">
-                    <Chip
+                    <Button
                       className={depthCss.quietInteractiveSurface}
                       data-event-id={mainEventId}
                       onClick={handleOpenClick}
                       variant="Secondary"
-                      radii="400"
+                      fill="Soft"
+                      outlined
+                      size="300"
+                      radii="300"
                     >
-                      <Text size="T200">Open</Text>
-                    </Chip>
+                      <Text size="B300">Open</Text>
+                    </Button>
                   </Box>
                 </Box>
                 {replyEventId && (

@@ -9,7 +9,7 @@ import { isSynaraDesktop, listen } from '../../utils/desktop';
 import { isLinuxOS, isMacOS } from '../../utils/user-agent';
 import { getHomePath, getInboxNotificationsPath, joinPathComponent } from '../../pages/pathUtils';
 import { SETTINGS_PATH } from '../../pages/paths';
-import { useToggleAppSettings } from '../../state/appSettings';
+import { appSettingsAtom, useToggleAppSettings } from '../../state/appSettings';
 import { useOptionalNavToActivePathAtom } from '../../state/hooks/navToActivePath';
 import { useNavigateToApprovals } from '../../hooks/useNavigateToApprovals';
 import { useToggleRoomList } from '../room-list-pane/useRoomListPane';
@@ -110,24 +110,36 @@ export function DesktopAppShortcuts() {
           setPageZoom(nextPageZoom(pageZoom, action));
           return true;
         case 'settings':
-        case 'go-settings':
-          // Toggles, like the account avatar: a second press closes Settings.
-          if (settingsRoute) navigate(getHomePath());
-          else toggleSettings();
+        case 'go-settings': {
+          // Never open or close Settings while a confirmation / alertdialog is active.
+          if (typeof document !== 'undefined' && document.querySelector('[role="alertdialog"]')) {
+            return false;
+          }
+          const appSettingsOpen = Boolean(store.get(appSettingsAtom));
+          if (!settingsRoute && !appSettingsOpen && portalOpen()) return false;
+          if (settingsRoute || appSettingsOpen) {
+            window.dispatchEvent(new CustomEvent('synara-settings-request-close'));
+          } else {
+            toggleSettings();
+          }
           return true;
+        }
         // Home and Activity reopen where the user last was in them, as
-        // their bar buttons do.
+        // their bar buttons do. Never fire behind open modals/dialogs.
         case 'go-home': {
+          if (portalOpen()) return false;
           const last = navToActivePathAtom && store.get(navToActivePathAtom).get('home');
           navigate(last ? joinPathComponent(last) : getHomePath());
           return true;
         }
         case 'go-activity': {
+          if (portalOpen()) return false;
           const last = navToActivePathAtom && store.get(navToActivePathAtom).get('inbox');
           navigate(last ? joinPathComponent(last) : getInboxNotificationsPath());
           return true;
         }
         case 'go-approvals':
+          if (portalOpen()) return false;
           navigateToApprovals();
           return true;
         case 'search':
@@ -143,6 +155,7 @@ export function DesktopAppShortcuts() {
         case 'next-room':
         case 'previous-unread-room':
         case 'next-unread-room':
+          if (portalOpen()) return false;
           return goToRoom(action);
         case 'focus-next-region':
         case 'focus-previous-region':
@@ -152,6 +165,7 @@ export function DesktopAppShortcuts() {
         case 'open-space-switcher':
           return runAppShortcutHandler(action);
         case 'toggle-room-list':
+          if (portalOpen()) return false;
           toggleRoomList({ revealFocus: true });
           return true;
         default:
@@ -220,6 +234,12 @@ export function DesktopAppShortcuts() {
       disposed = true;
       void unlisten?.();
     };
+  }, []);
+
+  useEffect(() => {
+    const onOpenHelp = () => setHelpOpen(true);
+    window.addEventListener('synara-open-shortcut-help', onOpenHelp);
+    return () => window.removeEventListener('synara-open-shortcut-help', onOpenHelp);
   }, []);
 
   return helpOpen ? (

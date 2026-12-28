@@ -21,7 +21,6 @@ export const ROOM_HEADER_TOOL_IDS = [
 export type RoomHeaderToolId = (typeof ROOM_HEADER_TOOL_IDS)[number];
 
 export const DEFAULT_PINNED_ROOM_HEADER_TOOLS: readonly RoomHeaderToolId[] = [
-  'call',
   'search',
   'threads',
   'members',

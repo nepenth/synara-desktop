@@ -86,6 +86,7 @@ function RoomFolderNameDialog({ request, onDone }: NameDialogProps) {
           size="400"
           radii="300"
           variant="Background"
+          outlined
           value={name}
           maxLength={ROOM_FOLDER_NAME_MAX * 2}
           placeholder="Work"

@@ -47,6 +47,19 @@ function WhatsNewSection() {
   );
 }
 
+function ExternalCreditLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <a
+      href={href}
+      onClick={(evt) => openExternalUrlFromClick(evt, href)}
+      rel="noreferrer noopener"
+      target="_blank"
+    >
+      {children}
+    </a>
+  );
+}
+
 type AboutProps = {
   requestClose: () => void;
 };
@@ -162,166 +175,106 @@ export function About({ requestClose }: AboutProps) {
             <li>
               <Text size="T300">
                 Synara is © 2026 Whyland Creative LLC and licensed under{' '}
-                <a
-                  href={`${SYNARA_SOURCE_CODE_URL}/blob/main/LICENSE`}
-                  rel="noreferrer noopener"
-                  target="_blank"
-                >
+                <ExternalCreditLink href={`${SYNARA_SOURCE_CODE_URL}/blob/main/LICENSE`}>
                   AGPL-3.0-only
-                </a>
+                </ExternalCreditLink>
                 , without warranty. Portions of the desktop UI derive from{' '}
-                <a
-                  href="https://github.com/cinnyapp/cinny"
-                  rel="noreferrer noopener"
-                  target="_blank"
-                >
+                <ExternalCreditLink href="https://github.com/cinnyapp/cinny">
                   Cinny
-                </a>
+                </ExternalCreditLink>
                 ; see{' '}
-                <a
-                  href={`${SYNARA_SOURCE_CODE_URL}/blob/main/NOTICE`}
-                  rel="noreferrer noopener"
-                  target="_blank"
-                >
+                <ExternalCreditLink href={`${SYNARA_SOURCE_CODE_URL}/blob/main/NOTICE`}>
                   NOTICE
-                </a>{' '}
+                </ExternalCreditLink>{' '}
                 for full attribution.
               </Text>
             </li>
             <li>
               <Text size="T300">
                 The{' '}
-                <a
-                  href="https://github.com/matrix-org/matrix-rust-sdk"
-                  rel="noreferrer noopener"
-                  target="_blank"
-                >
+                <ExternalCreditLink href="https://github.com/matrix-org/matrix-rust-sdk">
                   Matrix Rust SDK
-                </a>{' '}
+                </ExternalCreditLink>{' '}
                 is ©{' '}
-                <a href="https://matrix.org/foundation" rel="noreferrer noopener" target="_blank">
+                <ExternalCreditLink href="https://matrix.org/foundation">
                   The Matrix.org Foundation C.I.C
-                </a>{' '}
+                </ExternalCreditLink>{' '}
                 and contributors, used under the terms of{' '}
-                <a
-                  href="http://www.apache.org/licenses/LICENSE-2.0"
-                  rel="noreferrer noopener"
-                  target="_blank"
-                >
+                <ExternalCreditLink href="https://www.apache.org/licenses/LICENSE-2.0">
                   Apache 2.0
-                </a>{' '}
+                </ExternalCreditLink>{' '}
                 or{' '}
-                <a
-                  href="https://opensource.org/license/mit"
-                  rel="noreferrer noopener"
-                  target="_blank"
-                >
+                <ExternalCreditLink href="https://opensource.org/license/mit">
                   MIT
-                </a>
+                </ExternalCreditLink>
                 .
               </Text>
             </li>
             <li>
               <Text size="T300">
-                <a
-                  href="https://github.com/cinnyapp/folds"
-                  rel="noreferrer noopener"
-                  target="_blank"
-                >
+                <ExternalCreditLink href="https://github.com/cinnyapp/folds">
                   folds
-                </a>{' '}
+                </ExternalCreditLink>{' '}
                 is © the Cinny authors, used under the terms of{' '}
-                <a
-                  href="https://www.apache.org/licenses/LICENSE-2.0"
-                  rel="noreferrer noopener"
-                  target="_blank"
-                >
+                <ExternalCreditLink href="https://www.apache.org/licenses/LICENSE-2.0">
                   Apache 2.0
-                </a>
+                </ExternalCreditLink>
                 .
               </Text>
             </li>
             <li>
               <Text size="T300">
-                The{' '}
-                <a href="https://rsms.me/inter/" rel="noreferrer noopener" target="_blank">
-                  Inter
-                </a>{' '}
+                The <ExternalCreditLink href="https://rsms.me/inter/">Inter</ExternalCreditLink>{' '}
                 typeface is © 2016 The Inter Project Authors, used under the{' '}
-                <a href="https://openfontlicense.org/" rel="noreferrer noopener" target="_blank">
+                <ExternalCreditLink href="https://openfontlicense.org/">
                   SIL Open Font License 1.1
-                </a>
+                </ExternalCreditLink>
                 .
               </Text>
             </li>
             <li>
               <Text size="T300">
                 The{' '}
-                <a
-                  href="https://github.com/mozilla/twemoji-colr"
-                  target="_blank"
-                  rel="noreferrer noopener"
-                >
+                <ExternalCreditLink href="https://github.com/mozilla/twemoji-colr">
                   twemoji-colr
-                </a>{' '}
+                </ExternalCreditLink>{' '}
                 font is ©{' '}
-                <a href="https://mozilla.org/" target="_blank" rel="noreferrer noopener">
+                <ExternalCreditLink href="https://mozilla.org/">
                   Mozilla Foundation
-                </a>{' '}
+                </ExternalCreditLink>{' '}
                 used under the terms of{' '}
-                <a
-                  href="http://www.apache.org/licenses/LICENSE-2.0"
-                  target="_blank"
-                  rel="noreferrer noopener"
-                >
+                <ExternalCreditLink href="https://www.apache.org/licenses/LICENSE-2.0">
                   Apache 2.0
-                </a>
+                </ExternalCreditLink>
                 .
               </Text>
             </li>
             <li>
               <Text size="T300">
                 The{' '}
-                <a href="https://twemoji.twitter.com" target="_blank" rel="noreferrer noopener">
-                  Twemoji
-                </a>{' '}
+                <ExternalCreditLink href="https://twemoji.twitter.com">Twemoji</ExternalCreditLink>{' '}
                 emoji art is ©{' '}
-                <a href="https://twemoji.twitter.com" target="_blank" rel="noreferrer noopener">
+                <ExternalCreditLink href="https://twemoji.twitter.com">
                   Twitter, Inc and other contributors
-                </a>{' '}
+                </ExternalCreditLink>{' '}
                 used under the terms of{' '}
-                <a
-                  href="https://creativecommons.org/licenses/by/4.0/"
-                  target="_blank"
-                  rel="noreferrer noopener"
-                >
+                <ExternalCreditLink href="https://creativecommons.org/licenses/by/4.0/">
                   CC-BY 4.0
-                </a>
+                </ExternalCreditLink>
                 .
               </Text>
             </li>
             <li>
               <Text size="T300">
                 The{' '}
-                <a
-                  href="https://material.io/design/sound/sound-resources.html"
-                  target="_blank"
-                  rel="noreferrer noopener"
-                >
+                <ExternalCreditLink href="https://material.io/design/sound/sound-resources.html">
                   Material sound resources
-                </a>{' '}
-                are ©{' '}
-                <a href="https://google.com" target="_blank" rel="noreferrer noopener">
-                  Google
-                </a>{' '}
-                used under the terms of{' '}
-                <a
-                  href="https://creativecommons.org/licenses/by/4.0/"
-                  target="_blank"
-                  rel="noreferrer noopener"
-                >
+                </ExternalCreditLink>{' '}
+                are © <ExternalCreditLink href="https://google.com">Google</ExternalCreditLink> used
+                under the terms of{' '}
+                <ExternalCreditLink href="https://creativecommons.org/licenses/by/4.0/">
                   CC-BY 4.0
-                </a>
+                </ExternalCreditLink>
                 .
               </Text>
             </li>

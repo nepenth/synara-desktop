@@ -130,12 +130,14 @@ type EnableVerificationProps = {
   nativeStatus?: NativeCrossSigningStatus;
   loading?: boolean;
   error?: string;
+  onRetry?: () => void;
 };
 export function EnableVerification({
   visible,
   nativeStatus,
   loading,
   error,
+  onRetry,
 }: EnableVerificationProps) {
   return (
     <NativeEnableVerification
@@ -143,6 +145,7 @@ export function EnableVerification({
       status={nativeStatus}
       loading={loading}
       error={error}
+      onRetry={onRetry}
     />
   );
 }
@@ -152,11 +155,13 @@ function NativeEnableVerification({
   status,
   loading,
   error,
+  onRetry,
 }: {
   visible: boolean;
   status?: NativeCrossSigningStatus;
   loading?: boolean;
   error?: string;
+  onRetry?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   // Escape and clicking outside close the setup dialog, except while a step runs.
@@ -165,9 +170,28 @@ function NativeEnableVerification({
   if (loading && !status) return <Spinner size="200" variant="Secondary" />;
   if (error || status?.readiness === 'unavailable') {
     return (
-      <InlineMessage tone="critical">
-        Synara could not check cross-signing. Restart Synara and try again.
-      </InlineMessage>
+      <Box direction="Column" gap="200">
+        <InlineMessage tone="critical">
+          Synara could not check cross-signing. Try again.
+        </InlineMessage>
+        {onRetry && (
+          <Box>
+            <Button
+              type="button"
+              size="300"
+              radii="300"
+              variant="Secondary"
+              fill="Soft"
+              outlined
+              onClick={onRetry}
+            >
+              <Text as="span" size="B300">
+                Retry
+              </Text>
+            </Button>
+          </Box>
+        )}
+      </Box>
     );
   }
   if (status?.bootstrap === 'not_needed') {

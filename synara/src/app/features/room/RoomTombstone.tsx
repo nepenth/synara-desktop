@@ -1,5 +1,6 @@
 import React, { useCallback } from 'react';
-import { Box, Button, Spinner, Text, color } from 'folds';
+import { Box, Button, Spinner, Text } from 'folds';
+import { InlineMessage } from '../../components/inline-message';
 
 import * as css from './RoomTombstone.css';
 import { AsyncStatus, useAsyncCallback } from '../../hooks/useAsyncCallback';
@@ -41,18 +42,18 @@ export function RoomTombstone({ roomId, body, replacementRoomId }: RoomTombstone
       <Box direction="Column" grow="Yes">
         <Text size="T400">{body || 'This room has been replaced and is no longer active.'}</Text>
         {joinState.status === AsyncStatus.Error && (
-          <Text style={{ color: color.Critical.Main }} size="T200">
+          <InlineMessage tone="critical">
             {composerErrorMessage(
               joinState.error,
               'Synara could not join the new room. Try again.'
             )}
-          </Text>
+          </InlineMessage>
         )}
       </Box>
       <Box shrink="No">
         {replacementRoom?.getMyMembership() === Membership.Join ||
         joinState.status === AsyncStatus.Success ? (
-          <Button onClick={handleOpen} size="300" variant="Success" fill="Solid" radii="300">
+          <Button onClick={handleOpen} size="300" variant="Primary" fill="Solid" radii="300">
             <Text size="B300">Open New Room</Text>
           </Button>
         ) : (

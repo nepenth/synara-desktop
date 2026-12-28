@@ -149,7 +149,7 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
     section: 'Theme',
     title: 'Curated palettes',
     description:
-      'OKLCH-calibrated Obsidian themes tuned for long reading and agent triage. Surfaces stay solid by default.',
+      'Perceptually balanced Obsidian themes tuned for long reading and agent triage. Surfaces stay solid by default.',
     synonyms: [
       'moon haze',
       'kyoto dusk',
@@ -174,7 +174,7 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
     page: P.AppearancePage,
     section: 'Theme',
     title: 'Monochrome mode',
-    description: 'Render the interface in greyscale, keeping only the accent color.',
+    description: 'Render the entire interface in greyscale.',
     synonyms: ['greyscale', 'grayscale', 'black and white'],
   },
   {
@@ -226,7 +226,8 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
     page: P.AppearancePage,
     section: 'Text',
     title: 'Page zoom',
-    description: 'Scale the whole interface, from 75% to 200%. Press Enter to apply.',
+    description:
+      'Scale the whole interface, from 75% to 200%. Changes apply when you press Enter or leave the field.',
     synonyms: ['zoom', 'scale', 'size', 'bigger', 'smaller', 'font size'],
   },
   {
@@ -529,19 +530,28 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
   // Voice
   {
     page: P.VoicePage,
-    section: 'Live voice',
-    title: 'Live voice',
+    section: 'Live Voice',
+    title: 'Live Voice',
     description:
-      'Connect any OpenAI Realtime or Gemini Live full-duplex omni voice endpoint for live conversation, room delegation, and one-click Voice Summary.',
+      'Connect any OpenAI Realtime or Gemini Live endpoint for direct conversation, room voice delegation, and one-click Voice Summary.',
     synonyms: ['openai realtime', 'gemini live', 'omni voice', 'voice summary', 'beta'],
     when: 'synaraDesktop',
   },
   {
     page: P.VoicePage,
-    section: 'Live voice',
+    section: 'Live Voice',
+    title: 'Direct Live Voice',
+    description:
+      "Talk directly with your configured voice endpoint outside any Matrix room, or start a room session from any room's header.",
+    synonyms: ['live voice', 'direct', 'start voice', 'conversation', 'call'],
+    when: 'synaraDesktop',
+  },
+  {
+    page: P.VoicePage,
+    section: 'Live Voice',
     title: 'Voice endpoint',
     description:
-      'Your protocol, endpoint URL, model, and preferences sync across your Synara devices via Matrix account data. Your API key / access token is encrypted with Matrix Secret Storage (Recovery) and falls back to the local OS keyring if Recovery is locked.',
+      'Protocol, endpoint URL, model, and preferences sync across your Synara devices via Matrix account data. Your API key is encrypted with Matrix Secret Storage (Recovery) and falls back to the local OS keyring if Recovery is locked.',
     synonyms: [
       'websocket',
       'wss',
@@ -559,7 +569,7 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
   },
   {
     page: P.VoicePage,
-    section: 'Live voice',
+    section: 'Live Voice',
     title: 'Protocol',
     description:
       "OpenAI Realtime works with OpenAI, xAI Grok Voice, vLLM, LiteLLM, and self-hosted Realtime gateways. Gemini Live connects directly to Google's BidiGenerateContent API.",
@@ -568,25 +578,25 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
   },
   {
     page: P.VoicePage,
-    section: 'Live voice',
+    section: 'Live Voice',
     title: 'Voice',
     description:
-      "Use the endpoint's default voice, pick a voice discovered from your server, or enter any model-supported voice ID.",
+      "Use the endpoint's default voice, pick a voice discovered from your server, or enter a custom voice ID.",
     synonyms: ['voice id', 'voice preset', 'discover voices', 'speaker', 'alloy', 'puck', 'voice'],
     when: 'synaraDesktop',
   },
   {
     page: P.VoicePage,
-    section: 'Live voice',
+    section: 'Live Voice',
     title: 'Microphone mode',
     description:
-      'Choose between Hold to talk (hold the Talk button or Spacebar) and Open mic (mic stays open and auto-mutes while the assistant speaks).',
+      'Choose Push-to-talk (hold the Talk button or Spacebar) or Hands-free (mic stays open and auto-mutes while the assistant speaks).',
     synonyms: ['hold to talk', 'push to talk', 'ptt', 'open mic', 'hands free', 'spacebar'],
     when: 'synaraDesktop',
   },
   {
     page: P.VoicePage,
-    section: 'Live voice',
+    section: 'Live Voice',
     title: 'Read agent replies aloud',
     description:
       'While a Live Voice call is active in a room, automatically speak newly arriving replies and approval prompts from your configured agent accounts.',
@@ -595,19 +605,19 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
   },
   {
     page: P.VoicePage,
-    section: 'Live voice',
+    section: 'Live Voice',
     title: 'Room reply summary depth',
     description:
-      'Control how thoroughly the voice facilitator summarizes incoming room agent replies (Brief: short 1–3 sentence headline; Balanced: scales naturally with technical depth; Detailed: thorough technical walkthrough).',
+      'Control how thoroughly Live Voice summarizes incoming room agent replies (Brief: 1–3 sentence headline; Balanced: scales naturally with technical depth; Detailed: thorough walkthrough).',
     synonyms: ['brief', 'balanced', 'detailed', 'summary depth', 'facilitator', 'relay', 'hermes'],
     when: 'synaraDesktop',
   },
   {
     page: P.VoicePage,
-    section: 'Live voice',
-    title: 'Room facilitator instructions',
+    section: 'Live Voice',
+    title: 'Room instructions',
     description:
-      'Optional extra guidance appended to Synara’s Matrix room voice facilitator prompt, synced across devices.',
+      'Optional extra guidance appended to Synara’s room Live Voice prompt, synced across devices.',
     synonyms: ['custom instructions', 'system prompt', 'facilitator', 'relay', 'hermes', 'room'],
     when: 'synaraDesktop',
   },
@@ -768,7 +778,7 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
   },
   {
     page: P.SecurityPage,
-    section: 'Certificate-verified identities',
+    section: 'Certificate identities',
     title: 'Certificate-verified identities',
     synonyms: ['x.509', 'x509', 'certificate', 'ca'],
     when: 'nativeSession',
@@ -874,7 +884,7 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
     section: 'Experimental',
     title: 'Encrypted state events (experimental)',
     description:
-      'MSC4362. Older clients will not see room name, topic, or avatar. This cannot be turned off for rooms that already opted in; this device will still decrypt those rooms.',
+      'Experimental. Older clients will not see room name, topic, or avatar. This cannot be turned off for rooms that already opted in; this device will still decrypt those rooms.',
     synonyms: ['msc4362', 'state encryption'],
   },
   {

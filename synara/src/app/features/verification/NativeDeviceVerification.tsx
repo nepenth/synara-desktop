@@ -129,6 +129,7 @@ function NativeQr({
         <Button
           variant="Secondary"
           fill="Soft"
+          outlined
           disabled={submitting}
           onClick={() => {
             setSubmitting(true);
@@ -261,7 +262,11 @@ function NativeSas({
           justifyContent="Center"
         >
           {decimals.map((decimal) => (
-            <Text key={decimal} size="H3">
+            <Text
+              key={decimal}
+              size="H3"
+              style={{ fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums' }}
+            >
               {decimal}
             </Text>
           ))}
@@ -270,7 +275,7 @@ function NativeSas({
       <Box gap="200" wrap="Wrap">
         <Button
           variant="Critical"
-          fill="None"
+          fill="Soft"
           outlined
           disabled={submitting || !hasCodes}
           onClick={() => void act(mismatchNativeVerification)}
@@ -446,7 +451,40 @@ export function NativeDeviceVerification({
               {request.phase === 'requested' &&
                 (request.direction === 'incoming' ? (
                   <>
-                    <Text>Accept this verification request to compare security codes.</Text>
+                    <Box direction="Column" gap="200">
+                      <Text>
+                        Accept this verification request to compare security codes with the
+                        requesting device.
+                      </Text>
+                      {(request.otherUserId || request.otherDeviceId) && (
+                        <Box direction="Column" gap="100">
+                          {request.otherUserId && (
+                            <Text size="T200" priority="300">
+                              Account:{' '}
+                              <Text
+                                as="span"
+                                size="T200"
+                                style={{ fontFamily: 'var(--font-mono)' }}
+                              >
+                                {request.otherUserId}
+                              </Text>
+                            </Text>
+                          )}
+                          {request.otherDeviceId && (
+                            <Text size="T200" priority="300">
+                              Device ID:{' '}
+                              <Text
+                                as="span"
+                                size="T200"
+                                style={{ fontFamily: 'var(--font-mono)' }}
+                              >
+                                {request.otherDeviceId}
+                              </Text>
+                            </Text>
+                          )}
+                        </Box>
+                      )}
+                    </Box>
                     <Button variant="Primary" disabled={working} onClick={() => void accept()}>
                       <Text size="B400">Accept</Text>
                     </Button>

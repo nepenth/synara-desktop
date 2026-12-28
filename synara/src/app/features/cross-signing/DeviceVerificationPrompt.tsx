@@ -15,6 +15,7 @@ import {
   Text,
 } from 'folds';
 import { Dialog } from '../../components/modal-dialog';
+import { InlineMessage } from '../../components/inline-message';
 import FocusTrap from '../../components/FocusTrap';
 import { NativeSecretStorageAction } from '../../components/SecretStorage';
 import { useNativeSecretStorage } from '../../hooks/useNativeSecretStorage';
@@ -30,10 +31,22 @@ import {
 import { useBlockWhatsNew } from '../../state/whatsNew';
 
 function RecoveryKeyStep() {
-  const { status, loading, refresh } = useNativeSecretStorage();
+  const { status, loading, error, refresh } = useNativeSecretStorage();
   if (loading && !status) return <Spinner size="200" variant="Secondary" />;
-  if (status?.unlocked) return <Text size="T300">{VERIFY_DEVICE_PROMPT_COPY.verified}</Text>;
-  if (status?.action !== 'unlock_required') {
+  if (error || !status) {
+    return (
+      <Box direction="Column" gap="200" alignItems="Start">
+        <InlineMessage tone="critical">
+          Couldn’t check recovery status for this account. Try again.
+        </InlineMessage>
+        <Button size="300" radii="300" variant="Secondary" fill="Soft" outlined onClick={refresh}>
+          <Text size="B300">Retry</Text>
+        </Button>
+      </Box>
+    );
+  }
+  if (status.unlocked) return <Text size="T300">{VERIFY_DEVICE_PROMPT_COPY.verified}</Text>;
+  if (status.action !== 'unlock_required') {
     return <Text size="T300">{VERIFY_DEVICE_PROMPT_COPY.noRecovery}</Text>;
   }
   return <NativeSecretStorageAction status={status} onComplete={refresh} />;
@@ -119,21 +132,54 @@ export function DeviceVerificationPromptRenderer() {
               ) : (
                 <Box direction="Column" gap="200" alignItems="Start">
                   <NativeStartVerification onExit={() => choose('hidden')} />
-                  <Button variant="Secondary" fill="Soft" onClick={() => choose('recovery')}>
-                    <Text size="B400">{VERIFY_DEVICE_PROMPT_COPY.recoveryKey}</Text>
+                  <Button
+                    size="300"
+                    radii="300"
+                    variant="Secondary"
+                    fill="Soft"
+                    outlined
+                    onClick={() => choose('recovery')}
+                  >
+                    <Text size="B300">{VERIFY_DEVICE_PROMPT_COPY.recoveryKey}</Text>
                   </Button>
                 </Box>
               )}
               <Line variant="Surface" size="300" />
               <Box direction="Column" gap="200" alignItems="Start">
                 <Text size="T200">{VERIFY_DEVICE_PROMPT_COPY.cantVerify}</Text>
-                <Button variant="Critical" fill="Soft" onClick={() => choose('reset')}>
-                  <Text size="B400">{IDENTITY_RESET_COPY.title}</Text>
+                <Button
+                  size="300"
+                  radii="300"
+                  variant="Critical"
+                  fill="Soft"
+                  outlined
+                  onClick={() => choose('reset')}
+                >
+                  <Text size="B300">{IDENTITY_RESET_COPY.title}</Text>
                 </Button>
               </Box>
-              <Box justifyContent="End">
-                <Button variant="Secondary" fill="None" onClick={() => choose('hidden')}>
-                  <Text size="B400">
+              <Box justifyContent={view === 'recovery' ? 'SpaceBetween' : 'End'} gap="200">
+                {view === 'recovery' && (
+                  <Button
+                    size="300"
+                    radii="300"
+                    variant="Secondary"
+                    fill="Soft"
+                    outlined
+                    onClick={() => setView('choices')}
+                  >
+                    <Text size="B300">Back</Text>
+                  </Button>
+                )}
+                <Button
+                  size="300"
+                  radii="300"
+                  variant="Secondary"
+                  fill="Soft"
+                  outlined
+                  onClick={() => choose('hidden')}
+                >
+                  <Text size="B300">
                     {view === 'recovery' ? 'Done' : VERIFY_DEVICE_PROMPT_COPY.later}
                   </Text>
                 </Button>

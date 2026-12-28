@@ -31,6 +31,7 @@ import {
   MenuItem,
 } from 'folds';
 import { Dialog } from '../modal-dialog';
+import { showToast } from '../toast';
 
 import { isKeyHotkey } from 'is-hotkey';
 import FocusTrap from '../FocusTrap';
@@ -188,12 +189,16 @@ export function InviteUserPrompt({ room, requestClose }: InviteUserProps) {
     const reasonInput = target?.reasonInput as HTMLTextAreaElement | undefined;
     const reason = reasonInput?.value.trim();
 
-    invite(validUserId, reason || undefined).then(() => {
-      if (alive()) {
-        handleReset();
-        if (reasonInput) reasonInput.value = '';
-      }
-    });
+    const invitedUserId = validUserId;
+    invite(invitedUserId, reason || undefined)
+      .then(() => {
+        if (alive()) {
+          handleReset();
+          if (reasonInput) reasonInput.value = '';
+          showToast(`Invited ${invitedUserId}.`, { tone: 'success' });
+        }
+      })
+      .catch(() => undefined);
   };
 
   const handleSearchChange: ChangeEventHandler<HTMLInputElement> = (evt) => {
@@ -226,7 +231,9 @@ export function InviteUserPrompt({ room, requestClose }: InviteUserProps) {
   };
 
   const handleKeyDown: KeyboardEventHandler<HTMLInputElement> = (evt) => {
-    if (isKeyHotkey('escape', evt)) {
+    if (isKeyHotkey('escape', evt) && searchItems.length > 0) {
+      evt.preventDefault();
+      evt.stopPropagation();
       resetSearch();
       cancelDirectorySearch();
       return;
@@ -275,9 +282,12 @@ export function InviteUserPrompt({ room, requestClose }: InviteUserProps) {
                 gap="400"
               >
                 <Box direction="Column" gap="100">
-                  <Text size="L400">User ID</Text>
+                  <Text as="label" htmlFor="invite-user-id-input" size="L400">
+                    User ID
+                  </Text>
                   <div>
                     <Input
+                      id="invite-user-id-input"
                       size="500"
                       ref={inputRef}
                       onChange={handleSearchChange}
@@ -285,6 +295,7 @@ export function InviteUserPrompt({ room, requestClose }: InviteUserProps) {
                       placeholder="@username:server"
                       name="userIdInput"
                       variant="Background"
+                      outlined
                       disabled={inviting}
                       autoComplete="off"
                       required
@@ -350,11 +361,15 @@ export function InviteUserPrompt({ room, requestClose }: InviteUserProps) {
                   </div>
                 </Box>
                 <Box direction="Column" gap="100">
-                  <Text size="L400">Reason (Optional)</Text>
+                  <Text as="label" htmlFor="invite-user-reason-input" size="L400">
+                    Reason (Optional)
+                  </Text>
                   <TextArea
+                    id="invite-user-reason-input"
                     size="500"
                     name="reasonInput"
                     variant="Background"
+                    outlined
                     rows={4}
                     resize="None"
                   />

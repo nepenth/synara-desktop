@@ -2,7 +2,6 @@ import React, { FormEventHandler, MouseEventHandler, useCallback, useMemo, useSt
 import {
   Box,
   Text,
-  Chip,
   Icon,
   Icons,
   IconButton,
@@ -155,7 +154,7 @@ function EditPower({ maxPower, power, tag, onSave, onClose }: EditPowerProps) {
               required
             />
           </Box>
-          <Box style={{ maxWidth: toRem(74) }} grow="Yes" direction="Column" gap="100">
+          <Box style={{ maxWidth: toRem(80) }} grow="Yes" direction="Column" gap="100">
             <Text size="L400">Power</Text>
             <Input
               defaultValue={power}
@@ -363,14 +362,18 @@ export function PowersEditor({ powerLevels, requestClose }: PowersEditorProps) {
       <PageHeader outlined={false} balance>
         <Box alignItems="Center" grow="Yes" gap="200">
           <Box alignItems="Inherit" grow="Yes" gap="200">
-            <Chip
-              size="500"
-              radii="Pill"
+            <Button
+              type="button"
+              size="400"
+              radii="300"
+              variant="Secondary"
+              fill="Soft"
+              outlined
               onClick={requestClose}
               before={<Icon size="100" src={Icons.ArrowLeft} />}
             >
-              <Text size="T300">Permissions</Text>
-            </Chip>
+              <Text size="B400">Permissions</Text>
+            </Button>
           </Box>
           <Box shrink="No">
             <IconButton onClick={requestClose} variant="Surface" aria-label="Close">
@@ -459,14 +462,18 @@ export function PowersEditor({ powerLevels, requestClose }: PowersEditorProps) {
                               }
                               after={
                                 deleted.has(power) ? (
-                                  <Chip
+                                  <Button
+                                    type="button"
+                                    size="300"
                                     variant="Critical"
-                                    radii="Pill"
+                                    fill="Soft"
+                                    outlined
+                                    radii="300"
                                     disabled={applyingChanges}
                                     onClick={() => handleToggleDelete(power)}
                                   >
                                     <Text size="B300">Undo</Text>
-                                  </Chip>
+                                  </Button>
                                 ) : (
                                   <Box shrink="No" alignItems="Center" gap="200">
                                     <TooltipProvider
@@ -486,11 +493,14 @@ export function PowersEditor({ powerLevels, requestClose }: PowersEditorProps) {
                                       }
                                     >
                                       {(triggerRef) => (
-                                        <Chip
+                                        <IconButton
                                           ref={triggerRef}
-                                          variant="Secondary"
-                                          fill="None"
-                                          radii="Pill"
+                                          type="button"
+                                          size="300"
+                                          variant={usedPowers.has(power) ? 'Secondary' : 'Critical'}
+                                          fill="Soft"
+                                          outlined
+                                          radii="300"
                                           disabled={applyingChanges}
                                           aria-label={`Delete ${tag.name}`}
                                           aria-disabled={usedPowers.has(power)}
@@ -500,18 +510,22 @@ export function PowersEditor({ powerLevels, requestClose }: PowersEditorProps) {
                                               : () => handleToggleDelete(power)
                                           }
                                         >
-                                          <Icon size="50" src={Icons.Delete} />
-                                        </Chip>
+                                          <Icon size="100" src={Icons.Delete} />
+                                        </IconButton>
                                       )}
                                     </TooltipProvider>
-                                    <Chip
+                                    <Button
+                                      type="button"
+                                      size="300"
                                       variant="Secondary"
-                                      radii="Pill"
+                                      fill="Soft"
+                                      outlined
+                                      radii="300"
                                       disabled={applyingChanges}
                                       onClick={() => setEdit(true)}
                                     >
                                       <Text size="B300">Edit</Text>
-                                    </Chip>
+                                    </Button>
                                   </Box>
                                 )
                               }
@@ -534,25 +548,26 @@ export function PowersEditor({ powerLevels, requestClose }: PowersEditorProps) {
                     right: 0,
                     zIndex: 1,
                   }}
-                  variant="Success"
+                  variant={applyState.status === AsyncStatus.Error ? 'Critical' : 'SurfaceVariant'}
                 >
                   <Box alignItems="Center" gap="400">
                     <Box grow="Yes" direction="Column">
                       {applyState.status === AsyncStatus.Error ? (
-                        <Text size="T200">
-                          <b>Failed to apply changes! Please try again.</b>
+                        <Text size="T200" role="alert">
+                          <b>Couldn’t apply role changes. Try again.</b>
                         </Text>
                       ) : (
                         <Text size="T200">
-                          <b>Changes saved! Apply when ready.</b>
+                          <b>You have unsaved role changes.</b>
                         </Text>
                       )}
                     </Box>
                     <Box shrink="No" gap="200">
                       <Button
                         size="300"
-                        variant="Success"
-                        fill="None"
+                        variant="Secondary"
+                        fill="Soft"
+                        outlined
                         radii="300"
                         disabled={applyingChanges}
                         onClick={resetChanges}
@@ -561,15 +576,15 @@ export function PowersEditor({ powerLevels, requestClose }: PowersEditorProps) {
                       </Button>
                       <Button
                         size="300"
-                        variant="Success"
+                        variant="Primary"
                         radii="300"
                         disabled={applyingChanges}
                         before={
-                          applyingChanges && <Spinner variant="Success" fill="Solid" size="100" />
+                          applyingChanges && <Spinner variant="Primary" fill="Solid" size="100" />
                         }
                         onClick={handleApplyChanges}
                       >
-                        <Text size="B300">Apply Changes</Text>
+                        <Text size="B300">Apply changes</Text>
                       </Button>
                     </Box>
                   </Box>

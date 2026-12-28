@@ -221,6 +221,53 @@ globalStyle(`${SectionCardRows} [data-sequence-card] + [data-sequence-card]`, {
   borderTopColor: color.SurfaceVariant.ContainerLine,
 });
 
+// ADR 0006: Outlined text/password/textarea input wells inside Settings cards.
+// Pure white in Light mode, distinctly recessed well in Dark mode, >=3:1 resting outline,
+// crisp 2px Primary border on focus, unmistakable muted disabled state.
+globalStyle(
+  `${SectionCardRows} div:has(> input:not([type="color"]):not([type="checkbox"]):not([type="radio"])), ${SectionCardRows} textarea`,
+  {
+    backgroundColor: 'var(--synara-control-field-bg)',
+    border: `${config.borderWidth.B300} solid var(--synara-control-outline)`,
+    borderRadius: toRem(8),
+    boxShadow: 'inset 0 1px 2px var(--synara-depth-well-inset)',
+    transition:
+      'border-color 120ms ease-out, box-shadow 120ms ease-out, background-color 120ms ease-out',
+  }
+);
+
+globalStyle(
+  `${SectionCardRows} div:has(> input:not([type="color"]):not([type="checkbox"]):not([type="radio"]):not(:disabled):not([readonly])):hover, ${SectionCardRows} textarea:not(:disabled):not([readonly]):hover`,
+  {
+    borderColor: 'var(--synara-control-outline-hover)',
+  }
+);
+
+globalStyle(
+  `${SectionCardRows} div:has(> input:not([type="color"]):not([type="checkbox"]):not([type="radio"])):focus-within, ${SectionCardRows} textarea:focus-visible`,
+  {
+    borderColor: color.Primary.Main,
+    boxShadow: `inset 0 0 0 1px ${color.Primary.Main}, 0 0 0 3px color-mix(in srgb, ${color.Primary.Main} 18%, transparent)`,
+    outline: 'none',
+  }
+);
+
+globalStyle(`${SectionCardRows} div:has(> input:disabled), ${SectionCardRows} textarea:disabled`, {
+  backgroundColor: 'var(--synara-control-field-disabled-bg)',
+  borderColor: 'var(--synara-control-outline-disabled)',
+  boxShadow: 'none',
+  opacity: 0.62,
+});
+
+// ADR 0006: Off-state switches carry a >=3:1 interactive outline on their track.
+globalStyle(`${SectionCardRows} button[role="switch"][aria-checked="false"]:not(:disabled)`, {
+  borderColor: 'var(--synara-control-outline)',
+});
+
+globalStyle(`${SectionCardRows} button[role="switch"]:disabled`, {
+  opacity: 0.45,
+});
+
 // Plain text or status lines placed directly in a section get row padding.
 globalStyle(`${SectionCardRows} > :not([data-sequence-card])`, {
   paddingTop: config.space.S300,

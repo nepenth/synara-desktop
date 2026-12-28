@@ -3,8 +3,8 @@ import React, { forwardRef, MouseEventHandler, useCallback, useMemo, useRef } fr
 import {
   Avatar,
   Box,
+  Button,
   Chip,
-  color,
   config,
   Header,
   Icon,
@@ -21,6 +21,7 @@ import { useRoomPinnedEvents } from '../../../hooks/useRoomPinnedEvents';
 import { type NativePinnedEventItem, useNativePinnedEvents } from '../nativePinnedEvents';
 import * as css from './RoomPinMenu.css';
 import { SequenceCard } from '../../../components/sequence-card';
+import { InlineMessage } from '../../../components/inline-message';
 import { useRoomEvent } from '../../../hooks/useRoomEvent';
 import { useMediaAuthentication } from '../../../hooks/useMediaAuthentication';
 import {
@@ -138,17 +139,26 @@ function PinnedMessage({
 
   const renderOptions = () => (
     <Box shrink="No" gap="200" alignItems="Center">
-      <Chip data-event-id={eventId} onClick={handleOpenClick} variant="Secondary" radii="Pill">
-        <Text size="T200">Open</Text>
-      </Chip>
+      <Button
+        data-event-id={eventId}
+        onClick={handleOpenClick}
+        variant="Secondary"
+        fill="Soft"
+        outlined
+        size="300"
+        radii="300"
+      >
+        <Text size="B300">Open</Text>
+      </Button>
       {canPinEvent && (
         <IconButton
           data-event-id={eventId}
           variant="Secondary"
           size="300"
-          radii="Pill"
+          radii="300"
           onClick={unpinState.status === AsyncStatus.Loading ? undefined : handleUnpinClick}
           aria-label="Unpin message"
+          disabled={unpinState.status === AsyncStatus.Loading}
           aria-disabled={unpinState.status === AsyncStatus.Loading}
         >
           {unpinState.status === AsyncStatus.Loading ? (
@@ -165,8 +175,8 @@ function PinnedMessage({
   if (pinnedEvent === null)
     return (
       <Box gap="300" justifyContent="SpaceBetween" alignItems="Center">
-        <Box>
-          <Text style={{ color: color.Critical.Main }}>Failed to load message!</Text>
+        <Box grow="Yes">
+          <InlineMessage tone="critical">Failed to load message!</InlineMessage>
         </Box>
         {renderOptions()}
       </Box>
@@ -236,6 +246,9 @@ function PinnedMessage({
         />
       )}
       {renderContent(pinnedEvent.getType(), false, pinnedEvent, displayName, getContent)}
+      {unpinState.status === AsyncStatus.Error && (
+        <InlineMessage tone="critical">Couldn’t unpin this message. Try again.</InlineMessage>
+      )}
     </ModernLayout>
   );
 }
@@ -270,28 +283,32 @@ function NativePinnedMessage({
 
   const renderOptions = () => (
     <Box shrink="No" gap="200" alignItems="Center">
-      <Chip
+      <Button
         data-event-id={item.eventId}
         onClick={(evt) => {
           evt.stopPropagation();
           onOpen(room.roomId, item.eventId);
         }}
         variant="Secondary"
-        radii="Pill"
+        fill="Soft"
+        outlined
+        size="300"
+        radii="300"
       >
-        <Text size="T200">Open</Text>
-      </Chip>
+        <Text size="B300">Open</Text>
+      </Button>
       {canPinEvent && (
         <IconButton
           data-event-id={item.eventId}
           variant="Secondary"
           size="300"
-          radii="Pill"
+          radii="300"
           onClick={(evt) => {
             evt.stopPropagation();
             unpin();
           }}
           aria-label="Unpin message"
+          disabled={unpinState.status === AsyncStatus.Loading}
           aria-disabled={unpinState.status === AsyncStatus.Loading}
         >
           {unpinState.status === AsyncStatus.Loading ? (
@@ -307,8 +324,8 @@ function NativePinnedMessage({
   if (missing) {
     return (
       <Box gap="300" justifyContent="SpaceBetween" alignItems="Center">
-        <Box>
-          <Text style={{ color: color.Critical.Main }}>Failed to load message!</Text>
+        <Box grow="Yes">
+          <InlineMessage tone="critical">Failed to load message!</InlineMessage>
         </Box>
         {renderOptions()}
       </Box>
@@ -340,7 +357,7 @@ function NativePinnedMessage({
       {reactions.length > 0 && (
         <Box gap="100" wrap="Wrap">
           {reactions.map((reaction) => (
-            <Chip key={reaction.key} variant="Secondary" radii="Pill">
+            <Chip as="span" key={reaction.key} variant="Secondary" radii="Pill">
               <Text size="T200">
                 {reaction.key} {reaction.count}
               </Text>
@@ -657,8 +674,8 @@ export const RoomPinMenu = forwardRef<HTMLDivElement, RoomPinMenuProps>(
                     className={ContainerColor({ variant: 'SurfaceVariant' })}
                     style={{
                       marginBottom: config.space.S200,
-                      padding: `${config.space.S700} ${config.space.S400} ${toRem(60)}`,
-                      borderRadius: config.radii.R300,
+                      padding: `${config.space.S700} ${config.space.S400}`,
+                      borderRadius: config.radii.R400,
                     }}
                     grow="Yes"
                     direction="Column"

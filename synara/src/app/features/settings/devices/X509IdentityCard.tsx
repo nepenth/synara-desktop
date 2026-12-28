@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect } from 'react';
-import { Box, Button, Chip, color, Spinner, Switch, Text } from 'folds';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Box, Button, Spinner, Switch, Text } from 'folds';
 import { SettingTile } from '../../../components/setting-tile';
-import { AsyncStatus, useAsyncCallback } from '../../../hooks/useAsyncCallback';
+import { composerErrorMessage } from '../../room/composerSendError';
 import {
   getNativeX509IdentityStatus,
   importNativeX509Ca,
@@ -11,7 +11,9 @@ import {
   setNativeX509IdentityEnabled,
   type NativeX509IdentityStatus,
 } from './nativeX509Identity';
-import { SettingsSection } from '../../../components/settings-layout';
+import { InlineMessage } from '../../../components/inline-message';
+import { ConfirmDialog } from '../../../components/confirm-dialog';
+import { SettingsDestructiveButton, SettingsTonalButton } from '../styles.css';
 
 const EMPTY_STATUS: NativeX509IdentityStatus = {
   enabled: false,
@@ -24,47 +26,79 @@ const EMPTY_STATUS: NativeX509IdentityStatus = {
 };
 
 export function X509IdentityCard() {
-  const [loadState, loadStatus] = useAsyncCallback<NativeX509IdentityStatus, Error, []>(
-    useCallback(() => getNativeX509IdentityStatus(), [])
+  const [confirmRemoveCa, setConfirmRemoveCa] = useState<{
+    label: string;
+    fingerprint: string;
+  } | null>(null);
+  const [confirmReloadSession, setConfirmReloadSession] = useState(false);
+  const [status, setStatus] = useState<NativeX509IdentityStatus>(EMPTY_STATUS);
+  const [busy, setBusy] = useState(false);
+  const [removingCa, setRemovingCa] = useState(false);
+  const [error, setError] = useState<string>();
+  const requestIdRef = useRef(0);
+
+  const runAction = useCallback(
+    async (
+      fn: () => Promise<NativeX509IdentityStatus>,
+      fallbackError: string,
+      options?: { isRemove?: boolean; onSuccess?: () => void }
+    ) => {
+      const requestId = ++requestIdRef.current;
+      setBusy(true);
+      if (options?.isRemove) setRemovingCa(true);
+      setError(undefined);
+      try {
+        const next = await fn();
+        if (requestId === requestIdRef.current) {
+          setStatus(next);
+          options?.onSuccess?.();
+        }
+      } catch (err) {
+        if (requestId === requestIdRef.current) {
+          setError(composerErrorMessage(err, fallbackError));
+        }
+      } finally {
+        if (requestId === requestIdRef.current) {
+          setBusy(false);
+          if (options?.isRemove) setRemovingCa(false);
+        }
+      }
+    },
+    []
   );
-  const [enableState, setEnabled] = useAsyncCallback<NativeX509IdentityStatus, Error, [boolean]>(
-    useCallback((enabled: boolean) => setNativeX509IdentityEnabled(enabled), [])
+
+  const loadStatus = useCallback(
+    () => runAction(() => getNativeX509IdentityStatus(), 'Could not load X.509 identity status.'),
+    [runAction]
   );
-  const [importState, importCa] = useAsyncCallback<NativeX509IdentityStatus, Error, []>(
-    useCallback(() => importNativeX509Ca(), [])
+  const setEnabled = useCallback(
+    (enabled: boolean) =>
+      runAction(
+        () => setNativeX509IdentityEnabled(enabled),
+        'Could not update X.509 identity setting.'
+      ),
+    [runAction]
   );
-  const [removeState, removeCa] = useAsyncCallback<NativeX509IdentityStatus, Error, [string]>(
-    useCallback((fingerprint: string) => removeNativeX509Ca(fingerprint), [])
+  const importCa = useCallback(
+    () => runAction(() => importNativeX509Ca(), 'Could not import certificate authority.'),
+    [runAction]
   );
-  const [signerState, importSigner] = useAsyncCallback<NativeX509IdentityStatus, Error, []>(
-    useCallback(() => importNativeX509Signer(), [])
+  const removeCa = useCallback(
+    (fingerprint: string) =>
+      runAction(() => removeNativeX509Ca(fingerprint), 'Could not remove certificate authority.', {
+        isRemove: true,
+        onSuccess: () => setConfirmRemoveCa(null),
+      }),
+    [runAction]
+  );
+  const importSigner = useCallback(
+    () => runAction(() => importNativeX509Signer(), 'Could not import signing certificate.'),
+    [runAction]
   );
 
   useEffect(() => {
     void loadStatus();
   }, [loadStatus]);
-
-  const status =
-    (enableState.status === AsyncStatus.Success && enableState.data) ||
-    (importState.status === AsyncStatus.Success && importState.data) ||
-    (removeState.status === AsyncStatus.Success && removeState.data) ||
-    (signerState.status === AsyncStatus.Success && signerState.data) ||
-    (loadState.status === AsyncStatus.Success ? loadState.data : EMPTY_STATUS);
-
-  const busy =
-    loadState.status === AsyncStatus.Loading ||
-    enableState.status === AsyncStatus.Loading ||
-    importState.status === AsyncStatus.Loading ||
-    removeState.status === AsyncStatus.Loading ||
-    signerState.status === AsyncStatus.Loading;
-
-  const error =
-    (enableState.status === AsyncStatus.Error && enableState.error.message) ||
-    (importState.status === AsyncStatus.Error && importState.error.message) ||
-    (removeState.status === AsyncStatus.Error && removeState.error.message) ||
-    (signerState.status === AsyncStatus.Error && signerState.error.message) ||
-    (loadState.status === AsyncStatus.Error && loadState.error.message) ||
-    undefined;
 
   const enableHint = !status.hasCa
     ? 'Import a certificate authority first. Turning this on without a CA does nothing.'
@@ -91,27 +125,36 @@ export function X509IdentityCard() {
       )}
       <Box gap="200" wrap="Wrap">
         <Button
+          className={SettingsTonalButton}
           size="300"
           radii="300"
           variant="Secondary"
           fill="Soft"
+          outlined
           disabled={busy}
           onClick={() => void importCa()}
         >
           <Text size="B300">Import CA</Text>
         </Button>
         <Button
+          className={SettingsTonalButton}
           size="300"
           radii="300"
           variant="Secondary"
           fill="Soft"
+          outlined
           disabled={busy}
           onClick={() => void importSigner()}
         >
           <Text size="B300">{status.signerImported ? 'Replace signer' : 'Import signer'}</Text>
         </Button>
         {status.reloadRequired && (
-          <Button size="300" radii="300" variant="Primary" onClick={() => reloadNativeSession()}>
+          <Button
+            size="300"
+            radii="300"
+            variant="Primary"
+            onClick={() => setConfirmReloadSession(true)}
+          >
             <Text size="B300">Reload session</Text>
           </Button>
         )}
@@ -129,19 +172,24 @@ export function X509IdentityCard() {
                   {ca.fingerprint}
                 </Text>
               </Text>
-              <Chip
-                variant="Secondary"
-                radii="Pill"
-                onClick={() => void removeCa(ca.fingerprint)}
+              <Button
+                className={SettingsDestructiveButton}
+                size="300"
+                variant="Critical"
+                fill="Soft"
+                outlined
+                radii="300"
+                onClick={() => setConfirmRemoveCa({ label: ca.label, fingerprint: ca.fingerprint })}
                 disabled={busy}
+                aria-label={`Remove certificate authority ${ca.label}`}
               >
                 <Text size="B300">Remove</Text>
-              </Chip>
+              </Button>
             </Box>
           ))}
         </Box>
       )}
-      <SettingsSection title="Certificate-verified identities">
+      <SettingTile title="Certificate-verified identities">
         {status.certificateVerifiedIdentities.length === 0 ? (
           <Text size="T200" priority="300">
             None while this is off, or no CA-signed users are in joined rooms yet.
@@ -153,16 +201,38 @@ export function X509IdentityCard() {
             </Text>
           ))
         )}
-      </SettingsSection>
+      </SettingTile>
       {status.verifierConfigured && (
         <Text size="T200" priority="300">
           This session is currently using the imported CA for identity trust.
         </Text>
       )}
-      {error && (
-        <Text size="T200" style={{ color: color.Critical.Main }}>
-          {error}
-        </Text>
+      {error && <InlineMessage tone="critical">{error}</InlineMessage>}
+      {confirmReloadSession && (
+        <ConfirmDialog
+          title="Reload session?"
+          description="Reloading applies your X.509 certificate settings and briefly reconnects Synara."
+          confirmLabel="Reload session"
+          tone="primary"
+          onConfirm={() => {
+            setConfirmReloadSession(false);
+            reloadNativeSession();
+          }}
+          onCancel={() => setConfirmReloadSession(false)}
+        />
+      )}
+      {confirmRemoveCa && (
+        <ConfirmDialog
+          title={`Remove certificate authority "${confirmRemoveCa.label}"?`}
+          description="Users verified solely through this certificate authority will no longer be trusted automatically after the next session reload."
+          confirmLabel="Remove CA"
+          busyLabel="Removing…"
+          tone="critical"
+          busy={removingCa}
+          error={removingCa ? undefined : error}
+          onConfirm={() => void removeCa(confirmRemoveCa.fingerprint)}
+          onCancel={() => setConfirmRemoveCa(null)}
+        />
       )}
     </Box>
   );

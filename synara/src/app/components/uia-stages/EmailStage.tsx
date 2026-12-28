@@ -1,5 +1,7 @@
 import React, { useEffect, useCallback, FormEventHandler } from 'react';
-import { Dialog, Text, Box, Button, config, Input, color, Spinner } from 'folds';
+import { Text, Box, Button, config, Input, color, Spinner } from 'folds';
+import { Dialog } from '../modal-dialog';
+import { InlineMessage } from '../inline-message';
 import { AuthStageType } from '../../utils/matrix-uia';
 import { StageComponentProps } from './types';
 import { AsyncState, AsyncStatus } from '../../hooks/useAsyncCallback';
@@ -47,12 +49,20 @@ function EmailErrorDialog({
         gap="400"
       >
         <Box direction="Column" gap="100">
-          <Text size="H4">{title}</Text>
+          <Text as="h2" size="H4">
+            {title}
+          </Text>
           <Text>{message}</Text>
-          <Text as="label" size="L400" style={{ paddingTop: config.space.S400 }}>
+          <Text
+            as="label"
+            htmlFor="uia-retry-email-input"
+            size="L400"
+            style={{ paddingTop: config.space.S400 }}
+          >
             Email
           </Text>
           <Input
+            id="uia-retry-email-input"
             name="retryEmailInput"
             variant="Background"
             size="500"
@@ -66,7 +76,7 @@ function EmailErrorDialog({
             Send Verification Email
           </Text>
         </Button>
-        <Button variant="Critical" fill="None" outlined type="button" onClick={onCancel}>
+        <Button variant="Secondary" fill="Soft" outlined type="button" onClick={onCancel}>
           <Text as="span" size="B400">
             Cancel
           </Text>
@@ -129,8 +139,8 @@ export function EmailStageDialog({
   if (emailTokenState.status === AsyncStatus.Error) {
     return (
       <EmailErrorDialog
-        title="Verify Email"
-        message={emailTokenState.error.message || 'Failed to send verification Email request.'}
+        title="Verify email"
+        message="Could not send the verification email. Check your address and try again."
         defaultEmail={email}
         onRetry={handleEmailSubmit}
         onCancel={onCancel}
@@ -143,11 +153,17 @@ export function EmailStageDialog({
       <Dialog>
         <Box style={{ padding: config.space.S400 }} direction="Column" gap="400">
           <Box direction="Column" gap="100">
-            <Text size="H4">Verification Request Sent</Text>
+            <Text as="h2" size="H4">
+              Verification Request Sent
+            </Text>
             <Text>{`Please check your email "${emailTokenState.data.email}" and validate before continuing further.`}</Text>
 
             {errorCode && (
-              <Text style={{ color: color.Critical.Main }}>{`${errorCode}: ${error}`}</Text>
+              <InlineMessage tone="critical">
+                {error && !/^M_[A-Z0-9_]+/.test(error)
+                  ? error
+                  : 'Your email has not been verified yet. Open the link in your inbox and try again.'}
+              </InlineMessage>
             )}
           </Box>
           <Button variant="Primary" onClick={() => handleSubmit(emailTokenState.data.sid)}>

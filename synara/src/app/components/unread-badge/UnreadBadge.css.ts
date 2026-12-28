@@ -37,10 +37,16 @@ export const DotBadge = style({
 export const MentionRole = style({
   backgroundColor: color.Critical.Main,
   color: color.Critical.OnMain,
+  '@media': {
+    '(prefers-contrast: more)': {
+      boxShadow: `0 0 0 ${config.borderWidth.B300} ${color.Critical.OnMain}`,
+    },
+  },
 });
 
-/** Plain unread counts (Inbox, DM rows): neutral so red stays for attention. */
+/** Plain unread counts (Inbox, DM rows): neutral hollow-edged pill so mention vs neutral does not rely on color alone. */
 export const NeutralRole = style({
-  backgroundColor: color.Secondary.Main,
-  color: color.Secondary.OnMain,
+  backgroundColor: color.Secondary.Container,
+  color: color.Secondary.OnContainer,
+  border: `${config.borderWidth.B300} solid ${color.Secondary.ContainerLine}`,
 });

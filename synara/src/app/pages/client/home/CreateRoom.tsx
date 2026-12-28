@@ -1,4 +1,5 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Box, Icon, Icons, Scroll, IconButton } from 'folds';
 import {
   Page,
@@ -13,14 +14,23 @@ import { ScreenSize, useScreenSizeContext } from '../../../hooks/useScreenSize';
 import { BackRouteHandler } from '../../../components/BackRouteHandler';
 import { CreateRoomForm } from '../../../features/create-room';
 import { useRoomNavigate } from '../../../hooks/useRoomNavigate';
+import { getHomePath } from '../../pathUtils';
 import { ShowRoomListHeader } from '../../../features/room-list-pane/RoomListToggleButton';
 
 export function HomeCreateRoom() {
   const screenSize = useScreenSizeContext();
   const hasCollapsibleRoomList = useHasCollapsibleRoomList();
   const showMobileBack = screenSize === ScreenSize.Mobile && !hasCollapsibleRoomList;
+  const navigate = useNavigate();
 
   const { navigateRoom } = useRoomNavigate();
+  const handleCancel = () => {
+    if (typeof window !== 'undefined' && window.history.state?.idx > 0) {
+      navigate(-1);
+    } else {
+      navigate(getHomePath());
+    }
+  };
 
   return (
     <Page>
@@ -49,7 +59,7 @@ export function HomeCreateRoom() {
                     title="Create Room"
                     subTitle="Build a Room for Real-Time Conversations."
                   />
-                  <CreateRoomForm onCreate={navigateRoom} />
+                  <CreateRoomForm onCreate={navigateRoom} onCancel={handleCancel} />
                 </Box>
               </PageHeroSection>
             </PageContentCenter>

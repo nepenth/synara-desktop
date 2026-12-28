@@ -2,7 +2,7 @@
 
 Originally accepted: 2026-05-26.
 
-Last reviewed: 2026-09-01.
+Last reviewed: 2026-12-27.
 
 Status: accepted and implemented.
 
@@ -20,7 +20,8 @@ synara-desktop/
 ```
 
 The repository owns application source, shared contracts, generated-binding
-inputs, CI policy, versioning, and release gates for macOS, Linux, and iOS.
+inputs, CI policy, versioning, and release gates for macOS, Linux, Windows
+(secondary desktop target), and iOS.
 Generated XCFrameworks and Swift bindings are build outputs, not a second source
 repository.
 

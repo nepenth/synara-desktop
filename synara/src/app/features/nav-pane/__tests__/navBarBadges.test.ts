@@ -79,7 +79,7 @@ test('Approvals: count, coverage and the partial or unavailable warning', () => 
   );
   const partial = approvalsBarState({ ...base, pendingCount: 2, incomplete: true });
   assert.equal(partial.label, 'Approvals · 2+ pending · partial coverage');
-  assert.deepEqual(partial.badge, { kind: 'status', text: '2+', tone: 'Success' });
+  assert.deepEqual(partial.badge, { kind: 'status', text: '2+', tone: 'Warning' });
   const partialEmpty = approvalsBarState({ ...base, incomplete: true });
   assert.equal(partialEmpty.label, 'Approvals · partial coverage');
   assert.deepEqual(partialEmpty.badge, { kind: 'status', text: '!', tone: 'Warning' });

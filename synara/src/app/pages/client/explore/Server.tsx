@@ -11,7 +11,6 @@ import React, {
 import {
   Box,
   Button,
-  Chip,
   Icon,
   IconButton,
   Icons,
@@ -56,6 +55,8 @@ import {
 } from './nativeRoomDirectoryOwner';
 import type { DirectoryProtocolInstance, DirectoryRoomType } from '../../../features/matrix-dto';
 import { ShowRoomListButton } from '../../../features/room-list-pane/RoomListToggleButton';
+import { InlineMessage } from '../../../components/inline-message';
+import { composerErrorMessage } from '../../../features/room/composerSendError';
 
 const useServerSearchParams = (searchParams: URLSearchParams): ExploreServerPathSearchParams =>
   useMemo(
@@ -124,6 +125,7 @@ function Search({ active, loading, searchInputRef, onSearch, onReset }: SearchPr
         name="searchInput"
         size="500"
         variant="Background"
+        outlined
         placeholder="Search for keyword"
         before={
           active && loading ? (
@@ -134,31 +136,30 @@ function Search({ active, loading, searchInputRef, onSearch, onReset }: SearchPr
         }
         after={
           active ? (
-            <Chip
+            <Button
               className={depthCss.quietInteractiveSurface}
               type="button"
               variant="Secondary"
-              fill="None"
-              size="400"
-              radii="Pill"
+              fill="Soft"
+              size="300"
+              radii="300"
               outlined
               after={<Icon size="50" src={Icons.Cross} />}
               onClick={onReset}
             >
               <Text size="B300">Clear</Text>
-            </Chip>
+            </Button>
           ) : (
-            <Chip
+            <Button
               className={depthCss.quietInteractiveSurface}
               type="submit"
               variant="Primary"
-              fill="Soft"
-              size="400"
-              radii="Pill"
-              outlined
+              fill="Solid"
+              size="300"
+              radii="300"
             >
               <Text size="B300">Enter</Text>
-            </Chip>
+            </Button>
           )
         }
       />
@@ -257,21 +258,21 @@ function ThirdPartyProtocolsSelector({
         </FocusTrap>
       }
     >
-      <Chip
-        className={depthCss.quietInteractiveSurface}
+      <Button
         onClick={handleOpenMenu}
         aria-haspopup="menu"
         aria-expanded={!!menuAnchor}
-        radii="Pill"
-        size="400"
-        variant="Surface"
-        fill="None"
-        after={<Icon size="100" src={Icons.ChevronBottom} />}
+        radii="300"
+        size="300"
+        variant="Secondary"
+        fill="Soft"
+        outlined
+        after={<Icon size="100" src={Icons.ArrowUpDown} />}
       >
-        <Text size="T200" truncate>
+        <Text size="B300" truncate>
           {selectedInstance?.description ?? DEFAULT_INSTANCE_NAME}
         </Text>
-      </Chip>
+      </Button>
     </PopOut>
   );
 }
@@ -289,6 +290,7 @@ function LimitButton({ limit, onLimitChange }: LimitButtonProps) {
     if (!limitInput) return;
     const newLimit = limitInput.value.trim();
     if (!newLimit) return;
+    setMenuAnchor(undefined);
     onLimitChange(newLimit);
   };
 
@@ -319,39 +321,42 @@ function LimitButton({ limit, onLimitChange }: LimitButtonProps) {
               <Box direction="Column" gap="100">
                 <Text size="L400">Presets</Text>
                 <Box gap="100" wrap="Wrap">
-                  <Chip
-                    className={depthCss.quietInteractiveSurface}
-                    variant="Surface"
-                    fill="None"
+                  <Button
+                    size="300"
+                    variant={limit === 24 ? 'Primary' : 'Secondary'}
+                    fill="Soft"
+                    outlined
                     onClick={() => setLimit('24')}
                     aria-pressed={limit === 24}
                     before={limit === 24 ? <Icon size="100" src={Icons.Check} /> : undefined}
-                    radii="Pill"
+                    radii="300"
                   >
-                    <Text size="T200">24</Text>
-                  </Chip>
-                  <Chip
-                    className={depthCss.quietInteractiveSurface}
-                    variant="Surface"
-                    fill="None"
+                    <Text size="B300">24</Text>
+                  </Button>
+                  <Button
+                    size="300"
+                    variant={limit === 48 ? 'Primary' : 'Secondary'}
+                    fill="Soft"
+                    outlined
                     onClick={() => setLimit('48')}
                     aria-pressed={limit === 48}
                     before={limit === 48 ? <Icon size="100" src={Icons.Check} /> : undefined}
-                    radii="Pill"
+                    radii="300"
                   >
-                    <Text size="T200">48</Text>
-                  </Chip>
-                  <Chip
-                    className={depthCss.quietInteractiveSurface}
-                    variant="Surface"
-                    fill="None"
+                    <Text size="B300">48</Text>
+                  </Button>
+                  <Button
+                    size="300"
+                    variant={limit === 96 ? 'Primary' : 'Secondary'}
+                    fill="Soft"
+                    outlined
                     onClick={() => setLimit('96')}
                     aria-pressed={limit === 96}
                     before={limit === 96 ? <Icon size="100" src={Icons.Check} /> : undefined}
-                    radii="Pill"
+                    radii="300"
                   >
-                    <Text size="T200">96</Text>
-                  </Chip>
+                    <Text size="B300">96</Text>
+                  </Button>
                 </Box>
               </Box>
               <Box as="form" onSubmit={handleLimitSubmit} direction="Column" gap="300">
@@ -386,20 +391,21 @@ function LimitButton({ limit, onLimitChange }: LimitButtonProps) {
         </FocusTrap>
       }
     >
-      <Chip
+      <Button
         className={depthCss.quietInteractiveSurface}
         onClick={handleOpenMenu}
         aria-haspopup="dialog"
         aria-expanded={!!menuAnchor}
         aria-label={`Page limit: ${limit}`}
-        radii="Pill"
-        size="400"
-        variant="Surface"
-        fill="None"
+        radii="400"
+        size="300"
+        variant="Secondary"
+        fill="Soft"
+        outlined
         after={<Icon size="100" src={Icons.ChevronBottom} />}
       >
-        <Text size="T200" truncate>{`Page Limit: ${limit}`}</Text>
-      </Chip>
+        <Text size="B300" truncate>{`Page Limit: ${limit}`}</Text>
+      </Button>
     </PopOut>
   );
 }
@@ -455,7 +461,7 @@ export function PublicRooms() {
     if (scroll) scroll.scrollTop = 0;
   }, []);
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: [
       server,
       'roomDirectory',
@@ -549,18 +555,19 @@ export function PublicRooms() {
       <PageHeader balance>
         {isSearch ? (
           <>
-            <Box grow="Yes" basis="No">
-              <Chip
-                className={depthCss.quietInteractiveSurface}
-                size="500"
-                variant="Surface"
-                fill="None"
-                radii="Pill"
+            <Box grow="Yes" basis="No" alignItems="Center" gap="200">
+              <ShowRoomListButton />
+              <Button
+                size="300"
+                variant="Secondary"
+                fill="Soft"
+                outlined
+                radii="400"
                 before={<Icon size="100" src={Icons.ArrowLeft} />}
                 onClick={handleSearchClear}
               >
-                <Text size="T300">{server}</Text>
-              </Chip>
+                <Text size="B300">{server}</Text>
+              </Button>
             </Box>
 
             <Box grow="No" justifyContent="Center" alignItems="Center" gap="200">
@@ -623,23 +630,25 @@ export function PublicRooms() {
                     )}
                     <Box gap="200" wrap="Wrap" style={{ minWidth: 0 }}>
                       {roomTypeFilters.map((filter) => (
-                        <Chip
+                        <Button
                           className={depthCss.quietInteractiveSurface}
                           key={filter.title}
+                          size="300"
+                          radii="300"
                           onClick={handleRoomFilterClick}
                           data-room-filter={filter.value}
-                          variant="Surface"
-                          fill="None"
+                          variant={filter.value === selectedRoomType ? 'Primary' : 'Secondary'}
+                          fill="Soft"
                           aria-pressed={filter.value === selectedRoomType}
                           before={
-                            filter.value === selectedRoomType && (
+                            filter.value === selectedRoomType ? (
                               <Icon size="100" src={Icons.Check} />
-                            )
+                            ) : undefined
                           }
                           outlined
                         >
-                          <Text size="T200">{filter.title}</Text>
-                        </Chip>
+                          <Text size="B300">{filter.title}</Text>
+                        </Button>
                       ))}
                       {userServer === server && (
                         <>
@@ -668,9 +677,28 @@ export function PublicRooms() {
                     </RoomCardGrid>
                   )}
                   {error && (
-                    <Box direction="Column" className={css.PublicRoomsError} gap="200" role="alert">
-                      <Text size="L400">{error.name}</Text>
-                      <Text size="T300">{error.message}</Text>
+                    <Box
+                      direction="Column"
+                      className={css.PublicRoomsError}
+                      gap="200"
+                      alignItems="Start"
+                    >
+                      <InlineMessage tone="critical" role="alert">
+                        {composerErrorMessage(
+                          error,
+                          'Could not load rooms from this server. Try again.'
+                        )}
+                      </InlineMessage>
+                      <Button
+                        size="300"
+                        radii="300"
+                        variant="Secondary"
+                        fill="Soft"
+                        outlined
+                        onClick={() => void refetch()}
+                      >
+                        <Text size="B300">Retry</Text>
+                      </Button>
                     </Box>
                   )}
                   {!error &&

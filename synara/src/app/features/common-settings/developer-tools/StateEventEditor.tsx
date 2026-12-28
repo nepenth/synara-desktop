@@ -5,14 +5,14 @@ import {
   Icon,
   Icons,
   IconButton,
-  Chip,
   Scroll,
   config,
   TextArea as TextAreaComponent,
-  color,
   Spinner,
   Button,
 } from 'folds';
+import { InlineMessage } from '../../../components/inline-message';
+import { SettingsTonalButton } from '../../settings/styles.css';
 import type { MatrixError } from '../../../utils/matrix';
 import { Page, PageHeader } from '../../../components/page';
 import { SequenceCard } from '../../../components/sequence-card';
@@ -134,7 +134,7 @@ function StateEventEdit({ type, stateKey, content, requestClose }: StateEventEdi
             after={
               <Box gap="200">
                 <Button
-                  variant="Success"
+                  variant="Primary"
                   size="300"
                   radii="300"
                   type="submit"
@@ -144,8 +144,10 @@ function StateEventEdit({ type, stateKey, content, requestClose }: StateEventEdi
                   <Text size="B300">Save</Text>
                 </Button>
                 <Button
+                  className={SettingsTonalButton}
                   variant="Secondary"
                   fill="Soft"
+                  outlined
                   size="300"
                   radii="300"
                   onClick={requestClose}
@@ -159,23 +161,27 @@ function StateEventEdit({ type, stateKey, content, requestClose }: StateEventEdi
         </SequenceCard>
 
         {submitState.status === AsyncStatus.Error && (
-          <Text size="T200" style={{ color: color.Critical.Main }}>
-            <b>
-              {composerErrorMessage(
-                submitState.error,
-                'Synara could not save the state event. Try again.'
-              )}
-            </b>
-          </Text>
+          <InlineMessage tone="critical">
+            {composerErrorMessage(
+              submitState.error,
+              'Synara could not save the state event. Try again.'
+            )}
+          </InlineMessage>
         )}
       </Box>
       <Box grow="Yes" direction="Column" gap="100">
         <Box shrink="No">
-          <Text size="L400">JSON Content</Text>
+          <Text as="label" htmlFor="state-event-edit-json" size="L400">
+            JSON Content
+          </Text>
         </Box>
         <TextAreaComponent
+          id="state-event-edit-json"
           ref={textAreaRef}
           name="contentTextArea"
+          variant="Secondary"
+          outlined
+          radii="300"
           style={{ fontFamily: 'var(--font-mono)' }}
           onKeyDown={handleKeyDown}
           defaultValue={defaultContentStr}
@@ -185,11 +191,9 @@ function StateEventEdit({ type, stateKey, content, requestClose }: StateEventEdi
           readOnly={submitting}
         />
         {jsonError && (
-          <Text size="T200" style={{ color: color.Critical.Main }}>
-            <b>
-              {jsonError.name}: {jsonError.message}
-            </b>
-          </Text>
+          <InlineMessage tone="critical">
+            {jsonError.name}: {jsonError.message}
+          </InlineMessage>
         )}
       </Box>
     </Box>
@@ -211,15 +215,17 @@ function StateEventView({ content, eventJSONStr, onEditContent }: StateEventView
           </Box>
           {onEditContent && (
             <Box shrink="No" gap="200">
-              <Chip
+              <Button
+                className={SettingsTonalButton}
                 variant="Secondary"
                 fill="Soft"
+                size="300"
                 radii="300"
                 outlined
                 onClick={() => onEditContent(content)}
               >
                 <Text size="B300">Edit</Text>
-              </Chip>
+              </Button>
             </Box>
           )}
         </Box>
@@ -271,14 +277,18 @@ export function StateEventEditor({ type, stateKey, requestClose }: StateEventEdi
       <PageHeader outlined={false} balance>
         <Box alignItems="Center" grow="Yes" gap="200">
           <Box alignItems="Inherit" grow="Yes" gap="200">
-            <Chip
-              size="500"
-              radii="Pill"
+            <Button
+              className={SettingsTonalButton}
+              variant="Secondary"
+              fill="Soft"
+              size="300"
+              radii="300"
+              outlined
               onClick={requestClose}
               before={<Icon size="100" src={Icons.ArrowLeft} />}
             >
-              <Text size="T300">Developer Tools</Text>
-            </Chip>
+              <Text size="B300">Developer Tools</Text>
+            </Button>
           </Box>
           <Box shrink="No">
             <IconButton onClick={requestClose} variant="Surface" aria-label="Close">

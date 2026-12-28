@@ -1,5 +1,6 @@
 import React from 'react';
-import { Box, color, Spinner, Switch, Text } from 'folds';
+import { Box, Spinner, Switch } from 'folds';
+import { InlineMessage } from '../../../components/inline-message';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../../room-settings/styles.css';
 import { SettingTile } from '../../../components/setting-tile';
@@ -63,6 +64,7 @@ export function RoomPublish({ permissions, roomId, isSpace }: RoomPublishProps) 
             {loading && <Spinner variant="Secondary" />}
             {!loading && visibilityState.status === AsyncStatus.Success && (
               <Switch
+                variant="Primary"
                 aria-label="Publish to Directory"
                 value={visibilityState.data}
                 onChange={toggleVisibility}
@@ -72,11 +74,7 @@ export function RoomPublish({ permissions, roomId, isSpace }: RoomPublishProps) 
           </Box>
         }
       >
-        {errorMessage && (
-          <Text style={{ color: color.Critical.Main }} size="T200">
-            {errorMessage}
-          </Text>
-        )}
+        {errorMessage && <InlineMessage tone="critical">{errorMessage}</InlineMessage>}
       </SettingTile>
     </SequenceCard>
   );

@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo } from 'react';
-import { color, Text } from 'folds';
 import { useAtomValue } from 'jotai';
+import { InlineMessage } from '../../../components/inline-message';
+import { composerErrorMessage } from '../../room/composerSendError';
 import {
   ExtendedJoinRules,
   JoinRulesSwitcher,
@@ -27,7 +28,6 @@ import {
   knockSupported,
   restrictedSupported,
 } from '../../../utils/matrix';
-import type { MatrixError } from '../../../utils/matrix';
 import { RoomPermissionsAPI } from '../../../hooks/useRoomPermissions';
 import { invokeDesktopWithAvailability } from '../../../utils/desktop';
 import { isNativeMatrixSession } from '../../verification/nativeVerification';
@@ -80,7 +80,7 @@ export function RoomJoinRules({ permissions }: RoomJoinRulesProps) {
   const subspacesScope = useRecursiveChildSpaceScopeFactory(roomIdToParents);
   const subspaces = useSpaceChildren(allRoomsAtom, space?.roomId ?? '', subspacesScope);
 
-  const canEdit = permissions.stateEvent(StateEvent.RoomHistoryVisibility);
+  const canEdit = permissions.stateEvent(StateEvent.RoomJoinRules);
 
   const joinRuleEvent = useStateEvent(room, StateEvent.RoomJoinRules);
   const content = joinRuleEvent?.getContent<RoomJoinRulesEventContent>();
@@ -190,9 +190,9 @@ export function RoomJoinRules({ permissions }: RoomJoinRulesProps) {
         }
       >
         {submitState.status === AsyncStatus.Error && (
-          <Text style={{ color: color.Critical.Main }} size="T200">
-            {(submitState.error as MatrixError).message}
-          </Text>
+          <InlineMessage tone="critical">
+            {composerErrorMessage(submitState.error, 'Could not update room access. Try again.')}
+          </InlineMessage>
         )}
       </SettingTile>
     </SequenceCard>

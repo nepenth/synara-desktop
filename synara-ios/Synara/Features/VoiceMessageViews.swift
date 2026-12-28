@@ -142,11 +142,18 @@ struct TimelineAudioPlayerView: View {
                 } label: {
                     Text(speedLabel)
                         .font(SynaraTypography.messageMeta.monospacedDigit().weight(.semibold))
-                        .foregroundStyle(SynaraColor.secondaryText)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
-                        .background(SynaraColor.secondarySurface)
-                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .foregroundStyle(SynaraColor.primaryText)
+                        .padding(.horizontal, SynaraSpacing.small)
+                        .padding(.vertical, SynaraSpacing.xSmall)
+                        .background(SynaraColor.pushButton)
+                        .clipShape(RoundedRectangle(cornerRadius: SynaraRadius.control, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: SynaraRadius.control, style: .continuous)
+                                .stroke(SynaraColor.controlOutline, lineWidth: 1)
+                                .allowsHitTesting(false)
+                        )
+                        .frame(minWidth: SynaraHitTarget.minimum, minHeight: SynaraHitTarget.minimum)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Playback speed \(speedLabel)")
@@ -155,9 +162,10 @@ struct TimelineAudioPlayerView: View {
                     onOpenMedia(resource)
                 } label: {
                     Image(systemName: "square.and.arrow.down")
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.callout.weight(.medium))
                         .foregroundStyle(SynaraColor.secondaryText)
-                        .frame(width: 34, height: 34)
+                        .frame(minWidth: SynaraHitTarget.minimum, minHeight: SynaraHitTarget.minimum)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Download \(resource.safeDescription)")
@@ -224,6 +232,19 @@ struct TimelineAudioPlayerView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(resource.isVoiceMessage ? "Voice message timeline" : "Audio timeline")
         .accessibilityValue(timeLabel)
+        .accessibilityAdjustableAction { direction in
+            let current = Double(progress)
+            let next: Double
+            switch direction {
+            case .increment:
+                next = min(1.0, current + 0.1)
+            case .decrement:
+                next = max(0.0, current - 0.1)
+            @unknown default:
+                return
+            }
+            coordinator.seek(handleID: resource.id, fraction: next)
+        }
     }
 }
 
@@ -273,17 +294,18 @@ struct VoiceRecorderComposerBar: View {
                     .font(SynaraTypography.messageMeta)
                     .foregroundStyle(SynaraColor.secondaryText)
                     .lineLimit(1)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
+                    .padding(.horizontal, SynaraSpacing.small)
+                    .padding(.vertical, SynaraSpacing.xSmall)
                     .background(SynaraColor.surface)
                     .clipShape(Capsule(style: .continuous))
             }
 
             Button(action: onCancel) {
                 Image(systemName: "trash")
-                    .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(SynaraColor.secondaryText)
-                    .frame(width: 36, height: 36)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(SynaraColor.criticalText)
+                    .frame(minWidth: SynaraHitTarget.minimum, minHeight: SynaraHitTarget.minimum)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .disabled(isSending)
@@ -293,19 +315,20 @@ struct VoiceRecorderComposerBar: View {
             Button(action: onSend) {
                 ZStack {
                     Circle()
-                        .fill(SynaraColor.accent)
-                        .frame(width: 34, height: 34)
+                        .fill(SynaraColor.accentFill)
+                        .frame(width: 36, height: 36)
                     if isSending {
                         ProgressView()
                             .controlSize(.small)
                             .tint(Color.white)
                     } else {
                         Image(systemName: "paperplane.fill")
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.callout.weight(.semibold))
                             .foregroundStyle(Color.white)
                     }
                 }
-                .frame(width: 44, height: 44)
+                .frame(minWidth: SynaraHitTarget.minimum, minHeight: SynaraHitTarget.minimum)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .disabled(isSending)

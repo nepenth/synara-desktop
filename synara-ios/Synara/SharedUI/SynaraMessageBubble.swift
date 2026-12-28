@@ -158,6 +158,8 @@ struct SynaraMessageBubble<Content: View>: View {
                 .padding(.vertical, SynaraSpacing.xSmall)
                 .background(SynaraColor.secondaryText.opacity(0.12))
                 .clipShape(Capsule())
+                .frame(minHeight: SynaraHitTarget.minimum)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Discard unsent message")
@@ -177,6 +179,8 @@ struct SynaraMessageBubble<Content: View>: View {
         if let onRetryFailedSend {
             Button(action: onRetryFailedSend) {
                 chip
+                    .frame(minHeight: SynaraHitTarget.minimum)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Failed to send. Tap to retry.")

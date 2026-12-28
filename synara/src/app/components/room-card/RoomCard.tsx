@@ -115,14 +115,21 @@ function ErrorDialog({
           >
             <Dialog variant="Surface">
               <Box style={{ padding: config.space.S400 }} direction="Column" gap="400">
-                <Box direction="Column" gap="100">
-                  <Text>{title}</Text>
-                  <Text style={{ color: color.Critical.Main }} size="T300" priority="400">
+                <Box direction="Column" gap="200">
+                  <Text as="h2" size="H4">
+                    {title}
+                  </Text>
+                  <Text
+                    role="alert"
+                    style={{ color: color.Critical.Main }}
+                    size="T300"
+                    priority="400"
+                  >
                     {message}
                   </Text>
                 </Box>
-                <Button size="400" variant="Secondary" fill="Soft" onClick={closeError}>
-                  <Text size="B400">Cancel</Text>
+                <Button size="400" variant="Secondary" fill="Soft" outlined onClick={closeError}>
+                  <Text size="B400">Close</Text>
                 </Button>
               </Box>
             </Dialog>

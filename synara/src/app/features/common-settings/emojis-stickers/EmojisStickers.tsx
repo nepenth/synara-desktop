@@ -3,11 +3,14 @@ import { ImagePack } from '../../../plugins/custom-emoji';
 import { ImagePackView } from '../../../components/image-pack-view';
 import { RoomPacks } from './RoomPacks';
 import { SettingsPage } from '../../../components/settings-layout';
+import { useRoom } from '../../../hooks/useRoom';
 
 type EmojisStickersProps = {
   requestClose: () => void;
 };
 export function EmojisStickers({ requestClose }: EmojisStickersProps) {
+  const room = useRoom();
+  const isSpace = room.isSpaceRoom();
   const [imagePack, setImagePack] = useState<ImagePack>();
 
   const handleImagePackViewClose = () => {
@@ -21,7 +24,11 @@ export function EmojisStickers({ requestClose }: EmojisStickersProps) {
   return (
     <SettingsPage
       title="Custom Emoji"
-      description="Emoji and sticker packs available in this room."
+      description={
+        isSpace
+          ? 'Emoji and sticker packs available in this space.'
+          : 'Emoji and sticker packs available in this room.'
+      }
       requestClose={requestClose}
     >
       <RoomPacks onViewPack={setImagePack} />

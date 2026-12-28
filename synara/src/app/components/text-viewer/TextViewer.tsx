@@ -1,7 +1,7 @@
 /* eslint-disable jsx-a11y/no-noninteractive-element-interactions */
 import React, { ComponentProps, HTMLAttributes, Suspense, forwardRef, lazy } from 'react';
 import classNames from 'classnames';
-import { Box, Chip, Header, Icon, IconButton, Icons, Scroll, Text, as } from 'folds';
+import { Box, Button, Header, Icon, IconButton, Icons, Scroll, Text, as } from 'folds';
 import { ErrorBoundary } from 'react-error-boundary';
 import * as css from './TextViewer.css';
 import { copyToClipboard } from '../../utils/dom';
@@ -61,9 +61,9 @@ export const TextViewer = as<'div', TextViewerProps>(
             </Text>
           </Box>
           <Box shrink="No" alignItems="Center" gap="200">
-            <Chip variant="Primary" radii="300" onClick={handleCopy}>
+            <Button size="300" variant="Primary" fill="Solid" radii="300" onClick={handleCopy}>
               <Text size="B300">Copy All</Text>
-            </Chip>
+            </Button>
           </Box>
         </Header>
 

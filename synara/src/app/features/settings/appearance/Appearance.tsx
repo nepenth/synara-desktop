@@ -53,6 +53,7 @@ import {
   SettingsQuietControl,
   SettingsThemeSwatch,
   SettingsThemeSwatchOutline,
+  SettingsTonalButton,
   ThemeSpecimenActive,
   ThemeSpecimenBadge,
   ThemeSpecimenBody,
@@ -64,6 +65,8 @@ import {
   ThemeSpecimenStops,
   ThemeSpecimenSwatch,
 } from '../styles.css';
+import { SettingsSelectButton } from '../SettingsSelectButton';
+import { InlineMessage } from '../../../components/inline-message';
 import { SynaraSegmentedControl } from '../../../components/ui';
 import {
   CURATED_THEMES,
@@ -83,6 +86,7 @@ import {
   DEFAULT_THEME_BASE_COLOR,
   deriveThemeSurfaceRamp,
   normalizeThemeBaseColor,
+  shouldApplyDerivedThemeRamp,
   THEME_BASE_PRESETS,
 } from '../../../utils/themeBase';
 import { SettingsPage, SettingsSection } from '../../../components/settings-layout';
@@ -155,21 +159,13 @@ function SelectTheme({ kind, disabled }: { kind: ThemeKind; disabled?: boolean }
 
   return (
     <>
-      <Button
-        className={SettingsQuietControl}
-        size="300"
-        variant="Secondary"
-        outlined
-        fill="None"
-        radii="300"
-        after={<Icon size="300" src={Icons.ChevronBottom} />}
-        onClick={disabled ? undefined : handleThemeMenu}
+      <SettingsSelectButton
+        ariaLabel="Theme"
+        label={themeNames[selectedTheme.id] ?? selectedTheme.id}
+        expanded={menuCords !== undefined}
         disabled={disabled}
-        aria-haspopup="menu"
-        aria-expanded={menuCords !== undefined}
-      >
-        <Text size="T300">{themeNames[selectedTheme.id] ?? selectedTheme.id}</Text>
-      </Button>
+        onClick={handleThemeMenu}
+      />
       <PopOut
         anchor={menuCords}
         offset={5}
@@ -244,20 +240,12 @@ function SystemThemePreferences() {
             : 'Used while your system is in light mode.'
         }
         after={
-          <Button
-            className={SettingsQuietControl}
-            size="300"
-            variant="Secondary"
-            outlined
-            fill="None"
-            radii="300"
-            after={<Icon size="300" src={Icons.ChevronBottom} />}
+          <SettingsSelectButton
+            ariaLabel="Light theme"
+            label={themeNames[selectedLightTheme.id] ?? selectedLightTheme.id}
+            expanded={ltCords !== undefined}
             onClick={handleLightThemeMenu}
-            aria-haspopup="menu"
-            aria-expanded={ltCords !== undefined}
-          >
-            <Text size="T300">{themeNames[selectedLightTheme.id] ?? selectedLightTheme.id}</Text>
-          </Button>
+          />
         }
       />
       <PopOut
@@ -295,20 +283,12 @@ function SystemThemePreferences() {
             : 'Used while your system is in dark mode.'
         }
         after={
-          <Button
-            className={SettingsQuietControl}
-            size="300"
-            variant="Secondary"
-            outlined
-            fill="None"
-            radii="300"
-            after={<Icon size="300" src={Icons.ChevronBottom} />}
+          <SettingsSelectButton
+            ariaLabel="Dark theme"
+            label={themeNames[selectedDarkTheme.id] ?? selectedDarkTheme.id}
+            expanded={dtCords !== undefined}
             onClick={handleDarkThemeMenu}
-            aria-haspopup="menu"
-            aria-expanded={dtCords !== undefined}
-          >
-            <Text size="T300">{themeNames[selectedDarkTheme.id] ?? selectedDarkTheme.id}</Text>
-          </Button>
+          />
         }
       />
       <PopOut
@@ -346,11 +326,26 @@ function PageZoomInput() {
   const [pageZoom, setPageZoom] = useSetting(settingsAtom, 'pageZoom');
   const [currentZoom, setCurrentZoom] = useState(`${pageZoom}`);
 
+  useEffect(() => {
+    setCurrentZoom(`${pageZoom}`);
+  }, [pageZoom]);
+
+  const commitZoom = (rawValue: string) => {
+    const newZoom = parseInt(rawValue, 10);
+    if (Number.isNaN(newZoom)) {
+      setCurrentZoom(pageZoom.toString());
+      return;
+    }
+    const safeZoom = Math.max(Math.min(newZoom, 200), 75);
+    if (safeZoom !== pageZoom) setPageZoom(safeZoom);
+    setCurrentZoom(safeZoom.toString());
+  };
+
   const handleZoomChange: ChangeEventHandler<HTMLInputElement> = (evt) => {
     setCurrentZoom(evt.target.value);
   };
 
-  const handleZoomEnter: KeyboardEventHandler<HTMLInputElement> = (evt) => {
+  const handleZoomKeyDown: KeyboardEventHandler<HTMLInputElement> = (evt) => {
     if (isKeyHotkey('escape', evt)) {
       evt.stopPropagation();
       setCurrentZoom(pageZoom.toString());
@@ -360,17 +355,13 @@ function PageZoomInput() {
       'value' in evt.target &&
       typeof evt.target.value === 'string'
     ) {
-      const newZoom = parseInt(evt.target.value, 10);
-      if (Number.isNaN(newZoom)) return;
-      const safeZoom = Math.max(Math.min(newZoom, 200), 75);
-      setPageZoom(safeZoom);
-      setCurrentZoom(safeZoom.toString());
+      commitZoom(evt.target.value);
     }
   };
 
   return (
     <Input
-      style={{ width: toRem(100) }}
+      style={{ width: toRem(104) }}
       variant={pageZoom === parseInt(currentZoom, 10) ? 'Secondary' : 'Success'}
       size="300"
       radii="300"
@@ -380,7 +371,8 @@ function PageZoomInput() {
       max="200"
       value={currentZoom}
       onChange={handleZoomChange}
-      onKeyDown={handleZoomEnter}
+      onBlur={(evt) => commitZoom(evt.currentTarget.value)}
+      onKeyDown={handleZoomKeyDown}
       after={<Text size="T300">%</Text>}
       outlined
     />
@@ -462,6 +454,7 @@ function ColorControls({
   wellLabel,
   hexLabel,
   resetLabel,
+  disabled = false,
 }: {
   value: string;
   presets?: ReadonlyArray<{ id: string; label: string; hex: string }>;
@@ -471,66 +464,130 @@ function ColorControls({
   wellLabel: string;
   hexLabel: string;
   resetLabel: string;
+  disabled?: boolean;
 }) {
+  const [draft, setDraft] = useState(value);
+  const [invalidHex, setInvalidHex] = useState(false);
+
+  useEffect(() => {
+    setDraft(value);
+    setInvalidHex(false);
+  }, [value]);
+
+  const commitDraft = (raw: string) => {
+    const trimmed = raw.trim();
+    const withHash = trimmed.startsWith('#') ? trimmed : `#${trimmed}`;
+    if (/^#[0-9a-fA-F]{6}$/.test(withHash)) {
+      setInvalidHex(false);
+      onChange(withHash.toLowerCase());
+      setDraft(withHash.toLowerCase());
+    } else if (!trimmed) {
+      setInvalidHex(false);
+      setDraft(value);
+    } else {
+      setInvalidHex(true);
+    }
+  };
+
   return (
-    <Box gap="200" wrap="Wrap" alignItems="Center">
-      {presets && presets.length > 0 && (
-        <Box gap="100" wrap="Wrap" alignItems="Center">
-          {presets.map((preset) => {
-            const selected = value === preset.hex;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                className={SettingsThemeSwatch}
-                aria-label={preset.label}
-                aria-pressed={selected}
-                onClick={() => onChange(preset.hex)}
-                style={{ background: preset.hex }}
-              />
-            );
-          })}
+    <Box direction="Column" gap="100">
+      <Box gap="200" wrap="Wrap" alignItems="Center">
+        {presets && presets.length > 0 && (
+          <Box gap="100" wrap="Wrap" alignItems="Center">
+            {presets.map((preset) => {
+              const selected = value === preset.hex;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className={SettingsThemeSwatch}
+                  aria-label={preset.label}
+                  aria-pressed={selected}
+                  disabled={disabled}
+                  onClick={() => onChange(preset.hex)}
+                  style={{
+                    background: preset.hex,
+                    opacity: disabled ? 0.5 : 1,
+                    cursor: disabled ? 'not-allowed' : 'pointer',
+                  }}
+                />
+              );
+            })}
+          </Box>
+        )}
+        <Box gap="100" alignItems="Center">
+          <input
+            type="color"
+            className={SettingsThemeSwatchOutline}
+            value={value}
+            disabled={disabled}
+            onChange={(evt) => onChange(evt.currentTarget.value)}
+            aria-label={wellLabel}
+            style={{
+              width: toRem(28),
+              height: toRem(28),
+              padding: 0,
+              border: 0,
+              borderRadius: config.radii.R300,
+              background: 'transparent',
+              opacity: disabled ? 0.5 : 1,
+              cursor: disabled ? 'not-allowed' : 'pointer',
+            }}
+          />
+          <Input
+            size="300"
+            radii="300"
+            variant="Secondary"
+            outlined
+            disabled={disabled}
+            value={draft}
+            onChange={(evt) => {
+              const next = evt.currentTarget.value;
+              setDraft(next);
+              const trimmed = next.trim();
+              const withHash = trimmed.startsWith('#') ? trimmed : `#${trimmed}`;
+              if (/^#[0-9a-fA-F]{6}$/.test(withHash)) {
+                setInvalidHex(false);
+                onChange(withHash.toLowerCase());
+              } else {
+                setInvalidHex(false);
+              }
+            }}
+            onBlur={() => commitDraft(draft)}
+            onKeyDown={(evt) => {
+              if (evt.key === 'Enter') {
+                evt.preventDefault();
+                commitDraft(draft);
+              } else if (evt.key === 'Escape') {
+                evt.preventDefault();
+                setDraft(value);
+                setInvalidHex(false);
+              }
+            }}
+            aria-label={hexLabel}
+            aria-invalid={invalidHex || undefined}
+            style={{ width: toRem(112), fontFamily: 'var(--font-mono)' }}
+          />
+          <Button
+            className={SettingsTonalButton}
+            size="300"
+            radii="300"
+            variant="Secondary"
+            fill="Soft"
+            outlined
+            before={<Icon size="100" src={Icons.Reload} />}
+            onClick={onReset}
+            disabled={disabled || !canReset}
+          >
+            <Text size="B300">{resetLabel}</Text>
+          </Button>
         </Box>
-      )}
-      <Box gap="100" alignItems="Center">
-        <input
-          type="color"
-          className={SettingsThemeSwatchOutline}
-          value={value}
-          onChange={(evt) => onChange(evt.currentTarget.value)}
-          aria-label={wellLabel}
-          style={{
-            width: toRem(28),
-            height: toRem(28),
-            padding: 0,
-            border: 0,
-            borderRadius: config.radii.R300,
-            background: 'transparent',
-            cursor: 'pointer',
-          }}
-        />
-        <Input
-          size="300"
-          radii="300"
-          variant="Secondary"
-          outlined
-          value={value}
-          onChange={(evt) => onChange(evt.currentTarget.value)}
-          aria-label={hexLabel}
-          style={{ width: toRem(108), fontFamily: 'var(--font-mono)' }}
-        />
-        <Button
-          className={SettingsQuietControl}
-          size="300"
-          radii="300"
-          variant="Secondary"
-          fill="None"
-          onClick={onReset}
-          disabled={!canReset}
-        >
-          <Text size="B300">{resetLabel}</Text>
-        </Button>
       </Box>
+      {invalidHex && (
+        <Text size="T200" priority="300" role="alert">
+          Enter a 6-digit hex color like #3b82f6.
+        </Text>
+      )}
     </Box>
   );
 }
@@ -581,6 +638,10 @@ function Appearance() {
   const [themeBaseColor, setThemeBaseColor] = useSetting(settingsAtom, 'themeBaseColor');
   const [themePreset, setThemePreset] = useSetting(settingsAtom, 'themePreset');
   const [ambientAtmosphere, setAmbientAtmosphere] = useSetting(settingsAtom, 'ambientAtmosphere');
+  const [followSystemPalette] = useSetting(settingsAtom, 'followSystemPalette');
+  const { palette: systemPalette } = useSystemPalette();
+  const derivedRampDisabled =
+    !shouldApplyDerivedThemeRamp(activeTheme.id) || (followSystemPalette && !!systemPalette);
   const activePreset = resolveCuratedTheme(themePreset);
   const accentColor =
     normalizeAccentColor(customAccentColor) ?? themeDefaultAccentColor(activeTheme.kind);
@@ -650,18 +711,31 @@ function Appearance() {
       <SequenceCard className={SequenceCardStyle} variant="SurfaceVariant" direction="Column">
         <SettingTile
           title="Curated palettes"
-          description="OKLCH-calibrated Obsidian themes tuned for long reading and agent triage. Surfaces stay solid by default."
+          description="Perceptually balanced Obsidian themes tuned for long reading and agent triage. Surfaces stay solid by default."
         >
+          {derivedRampDisabled && (
+            <Box style={{ paddingTop: config.space.S200 }}>
+              <InlineMessage tone="info">
+                Curated palettes and base color apply to the default Dark and Light themes when
+                Follow system theme colors is off.
+              </InlineMessage>
+            </Box>
+          )}
           <Box style={{ paddingTop: config.space.S200 }}>
             <div className={ThemeSpecimenGrid} role="group" aria-label="Curated themes">
               {CURATED_THEMES.map((preset) => {
-                const selected = activePreset.id === preset.id && !themeBaseColor;
+                const selected =
+                  !derivedRampDisabled && activePreset.id === preset.id && !themeBaseColor;
                 return (
                   <button
                     key={preset.id}
                     type="button"
                     className={ThemeSpecimenCard}
                     aria-pressed={selected}
+                    disabled={derivedRampDisabled}
+                    style={
+                      derivedRampDisabled ? { opacity: 0.55, cursor: 'not-allowed' } : undefined
+                    }
                     onClick={() => selectCuratedPreset(preset.id)}
                   >
                     <div
@@ -709,7 +783,7 @@ function Appearance() {
       <SequenceCard className={SequenceCardStyle} variant="SurfaceVariant" direction="Column">
         <SettingTile
           title="Monochrome mode"
-          description="Render the interface in greyscale, keeping only the accent color."
+          description="Render the entire interface in greyscale."
           after={<Switch variant="Primary" value={monochromeMode} onChange={setMonochromeMode} />}
         />
       </SequenceCard>
@@ -726,6 +800,7 @@ function Appearance() {
             <ColorControls
               value={baseColor}
               presets={THEME_BASE_PRESETS}
+              disabled={derivedRampDisabled}
               onChange={(hex) => {
                 const next = normalizeThemeBaseColor(hex);
                 if (next) setThemeBaseColor(next);
@@ -936,32 +1011,15 @@ function TextAndZoom() {
           title="Message text"
           description="Adjust message prose brightness without changing navigation, metadata, or code colors."
           after={
-            <Box gap="100" role="group" aria-label="Message text brightness">
-              {MESSAGE_TEXT_TONES.map((tone) => (
-                <Button
-                  key={tone}
-                  className={SettingsQuietControl}
-                  size="300"
-                  radii="300"
-                  variant="Secondary"
-                  fill={messageTextTone === tone ? 'Soft' : 'None'}
-                  aria-pressed={messageTextTone === tone}
-                  before={
-                    <Icon
-                      size="100"
-                      src={Icons.Check}
-                      aria-hidden
-                      style={{ visibility: messageTextTone === tone ? 'visible' : 'hidden' }}
-                    />
-                  }
-                  onClick={() => setMessageTextTone(tone as MessageTextTone)}
-                >
-                  <Text size="B300">
-                    {tone === 'soft' ? 'Soft' : tone === 'balanced' ? 'Balanced' : 'Bright'}
-                  </Text>
-                </Button>
-              ))}
-            </Box>
+            <SegmentedChoice
+              label="Message text brightness"
+              value={messageTextTone}
+              options={MESSAGE_TEXT_TONES.map((tone) => ({
+                value: tone as MessageTextTone,
+                label: tone === 'soft' ? 'Soft' : tone === 'balanced' ? 'Balanced' : 'Bright',
+              }))}
+              onChange={setMessageTextTone}
+            />
           }
         />
       </SequenceCard>
@@ -971,7 +1029,7 @@ function TextAndZoom() {
       <SequenceCard className={SequenceCardStyle} variant="SurfaceVariant" direction="Column">
         <SettingTile
           title="Page zoom"
-          description="Scale the whole interface, from 75% to 200%. Press Enter to apply."
+          description="Scale the whole interface, from 75% to 200%. Changes apply when you press Enter or leave the field."
           after={<PageZoomInput />}
         />
       </SequenceCard>
@@ -995,22 +1053,12 @@ function SelectMessageLayout() {
 
   return (
     <>
-      <Button
-        className={SettingsQuietControl}
-        size="300"
-        variant="Secondary"
-        outlined
-        fill="None"
-        radii="300"
-        after={<Icon size="300" src={Icons.ChevronBottom} />}
+      <SettingsSelectButton
+        ariaLabel="Message layout"
+        label={messageLayoutItems.find((i) => i.layout === messageLayout)?.name ?? messageLayout}
+        expanded={menuCords !== undefined}
         onClick={handleMenu}
-        aria-haspopup="menu"
-        aria-expanded={menuCords !== undefined}
-      >
-        <Text size="T300">
-          {messageLayoutItems.find((i) => i.layout === messageLayout)?.name ?? messageLayout}
-        </Text>
-      </Button>
+      />
       <PopOut
         anchor={menuCords}
         offset={5}
@@ -1074,22 +1122,14 @@ function SelectMessageSpacing() {
 
   return (
     <>
-      <Button
-        className={SettingsQuietControl}
-        size="300"
-        variant="Secondary"
-        outlined
-        fill="None"
-        radii="300"
-        after={<Icon size="300" src={Icons.ChevronBottom} />}
+      <SettingsSelectButton
+        ariaLabel="Message spacing"
+        label={
+          messageSpacingItems.find((i) => i.spacing === messageSpacing)?.name ?? messageSpacing
+        }
+        expanded={menuCords !== undefined}
         onClick={handleMenu}
-        aria-haspopup="menu"
-        aria-expanded={menuCords !== undefined}
-      >
-        <Text size="T300">
-          {messageSpacingItems.find((i) => i.spacing === messageSpacing)?.name ?? messageSpacing}
-        </Text>
-      </Button>
+      />
       <PopOut
         anchor={menuCords}
         offset={5}
@@ -1295,18 +1335,20 @@ function HardwareAccelerationTile() {
         }
       >
         {note && (
-          <Text size="T200" role="status">
+          <InlineMessage tone={saveFailed || restart === 'failed' ? 'critical' : 'info'}>
             {note}
-          </Text>
+          </InlineMessage>
         )}
         {canRestart && (
           <Box>
             <Button
+              className={SettingsTonalButton}
               size="300"
               variant="Secondary"
-              fill="None"
+              fill="Soft"
               radii="300"
               outlined
+              before={<Icon size="100" src={Icons.Reload} />}
               onClick={handleRestart}
               disabled={restart === 'starting'}
               data-testid="hardware-acceleration-restart"

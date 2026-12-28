@@ -15,6 +15,7 @@ import {
 } from 'folds';
 import FocusTrap from './FocusTrap';
 import { stopPropagation } from '../utils/keyboard';
+import { SelectChevron, SelectTrigger } from '../features/settings/SettingsSelectButton.css';
 import { getRoomIconSrc } from '../utils/room';
 import {
   normalizeRoomJoinRulePresentation,
@@ -124,6 +125,11 @@ export function JoinRulesSwitcher<T extends ExtendedJoinRules[]>({
                       if (normalizedRule) handleChange(normalizedRule);
                     }}
                     before={<Icon size="100" src={icons[normalizedRule ?? 'restricted']} />}
+                    after={
+                      normalizedValue === normalizedRule ? (
+                        <Icon size="100" src={Icons.Check} />
+                      ) : undefined
+                    }
                     disabled={disabled || normalizedRule === null}
                   >
                     <Box grow="Yes">
@@ -140,17 +146,20 @@ export function JoinRulesSwitcher<T extends ExtendedJoinRules[]>({
       }
     >
       <Button
+        className={SelectTrigger}
         size="300"
         variant="Secondary"
         fill="Soft"
         radii="300"
         outlined
+        aria-haspopup="menu"
+        aria-expanded={cords !== undefined}
         before={<Icon size="100" src={icons[normalizedValue ?? 'restricted']} />}
         after={
           changing ? (
             <Spinner size="100" variant="Secondary" fill="Soft" />
           ) : (
-            <Icon size="100" src={Icons.ChevronBottom} />
+            <Icon size="100" src={Icons.ArrowUpDown} className={SelectChevron} />
           )
         }
         onClick={handleOpenMenu}

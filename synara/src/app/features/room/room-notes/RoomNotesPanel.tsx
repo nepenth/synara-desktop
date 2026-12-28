@@ -24,6 +24,9 @@ import {
   rankRoomNoteItem,
 } from '../../../utils/roomNotes';
 import { roomNotesContentAtom } from '../../../state/roomNotesList';
+import { ConfirmDialog } from '../../../components/confirm-dialog';
+import { InlineMessage } from '../../../components/inline-message';
+import { SynaraSegmentedControl } from '../../../components/ui';
 import {
   completeRoomTodoWithNativeOwner,
   deleteRoomNoteWithNativeOwner,
@@ -105,10 +108,17 @@ function RoomNoteItem({
       .finally(() => setBusy(false));
   };
 
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState<string>();
+
   const handleDelete = () => {
-    runAction(`Couldn't delete this ${itemLabel}. Try again.`, () =>
-      deleteRoomNoteWithNativeOwner(roomId, item.id)
-    );
+    if (busy) return;
+    setBusy(true);
+    setDeleteError(undefined);
+    deleteRoomNoteWithNativeOwner(roomId, item.id)
+      .then(() => setConfirmDelete(false))
+      .catch(() => setDeleteError(`Couldn't delete this ${itemLabel}. Try again.`))
+      .finally(() => setBusy(false));
   };
   const handleToggleTodo = () => {
     runAction(
@@ -143,9 +153,11 @@ function RoomNoteItem({
             onClick={handleToggleTodo}
             size="300"
             variant="Primary"
+            aria-label={item.completedAt ? 'Mark ToDo active' : 'Complete ToDo'}
           />
         )}
         <Chip
+          as="span"
           size="400"
           radii="Pill"
           variant={item.kind === 'todo' && item.completedAt ? 'Success' : 'Surface'}
@@ -176,7 +188,7 @@ function RoomNoteItem({
         <Box alignItems="Center" gap="200">
           <Text size="T200" priority="300" truncate>
             {senderName ? `${senderName} · ` : ''}
-            {item.eventTs ? formatNoteTime(item.eventTs) : item.eventId}
+            {item.eventTs ? formatNoteTime(item.eventTs) : 'Saved message'}
           </Text>
         </Box>
       )}
@@ -214,7 +226,8 @@ function RoomNoteItem({
               size="300"
               radii="300"
               variant="Secondary"
-              fill="None"
+              fill="Soft"
+              outlined
               onClick={handleOpenMessage}
             >
               <Text size="B300">Open</Text>
@@ -225,19 +238,35 @@ function RoomNoteItem({
             size="300"
             radii="300"
             variant="Critical"
-            fill="None"
+            fill="Soft"
+            outlined
             disabled={busy}
-            onClick={handleDelete}
+            onClick={() => {
+              setDeleteError(undefined);
+              setConfirmDelete(true);
+            }}
           >
             <Text size="B300">Delete</Text>
           </Button>
         </Box>
       </Box>
-      {actionError && (
-        <Text size="T200" role="alert" style={{ color: color.Critical.Main }}>
-          {actionError}
-        </Text>
+      {confirmDelete && (
+        <ConfirmDialog
+          title={`Delete this ${itemLabel}?`}
+          description="This permanently deletes the item from your private room notes."
+          confirmLabel="Delete"
+          busyLabel="Deleting…"
+          tone="critical"
+          busy={busy}
+          error={deleteError}
+          onConfirm={handleDelete}
+          onCancel={() => {
+            setDeleteError(undefined);
+            setConfirmDelete(false);
+          }}
+        />
       )}
+      {actionError && <InlineMessage tone="critical">{actionError}</InlineMessage>}
     </Box>
   );
 }
@@ -314,7 +343,7 @@ export function RoomNotesPanel({ room, requestClose, embedded }: RoomNotesPanelP
         <Box grow="Yes" direction="Column">
           <Text size="H4">Personal Notes</Text>
           <Text size="T200" priority="300" truncate>
-            {room.name ?? room.roomId}
+            {room.name || 'Untitled room'}
           </Text>
         </Box>
         <IconButton
@@ -337,34 +366,16 @@ export function RoomNotesPanel({ room, requestClose, embedded }: RoomNotesPanelP
         gap="300"
         onSubmit={handleSubmit}
       >
-        <Box className={css.KindSwitch} gap="100" role="group" aria-label="Item kind">
-          <Button
-            className={css.KindButton}
-            type="button"
-            size="300"
-            radii="300"
-            variant="Secondary"
-            fill={kind === 'note' ? 'Soft' : 'None'}
-            onClick={() => setKind('note')}
-            aria-pressed={kind === 'note'}
-            before={kind === 'note' ? <Icon size="100" src={Icons.Check} /> : undefined}
-          >
-            <Text size="B300">Note</Text>
-          </Button>
-          <Button
-            className={css.KindButton}
-            type="button"
-            size="300"
-            radii="300"
-            variant="Secondary"
-            fill={kind === 'todo' ? 'Soft' : 'None'}
-            onClick={() => setKind('todo')}
-            aria-pressed={kind === 'todo'}
-            before={kind === 'todo' ? <Icon size="100" src={Icons.Check} /> : undefined}
-          >
-            <Text size="B300">ToDo</Text>
-          </Button>
-        </Box>
+        <SynaraSegmentedControl
+          className={css.KindSwitch}
+          label="Item kind"
+          value={kind}
+          onChange={setKind}
+          options={[
+            { value: 'note', label: 'Note' },
+            { value: 'todo', label: 'ToDo' },
+          ]}
+        />
         <TextArea
           className={css.ComposerTextArea}
           required
@@ -383,18 +394,12 @@ export function RoomNotesPanel({ room, requestClose, embedded }: RoomNotesPanelP
           disabled={saving}
         />
         <Box alignItems="Center" gap="200" style={{ minWidth: 0 }}>
-          <Box grow="Yes">
-            {error && (
-              <Text size="T200" role="alert" style={{ color: color.Critical.Main }}>
-                {error}
-              </Text>
-            )}
-          </Box>
+          <Box grow="Yes">{error && <InlineMessage tone="critical">{error}</InlineMessage>}</Box>
           <Button
             className={css.AddAction}
             type="submit"
             variant="Primary"
-            fill="Soft"
+            fill="Solid"
             size="300"
             radii="300"
             disabled={saving || body.trim().length === 0}

@@ -1,21 +1,10 @@
 import React, { MouseEventHandler, useState } from 'react';
-import {
-  Box,
-  Button,
-  Chip,
-  config,
-  Icon,
-  Icons,
-  Menu,
-  PopOut,
-  RectCords,
-  Text,
-  toRem,
-} from 'folds';
+import { Box, Button, config, Icon, Icons, Menu, PopOut, RectCords, Text, toRem } from 'folds';
 import FocusTrap from '../FocusTrap';
 import { SettingTile } from '../setting-tile';
 import { SequenceCard } from '../sequence-card';
 import { stopPropagation } from '../../utils/keyboard';
+import * as depthCss from '../../styles/Depth.css';
 
 export function RoomVersionSelector({
   versions,
@@ -51,7 +40,7 @@ export function RoomVersionSelector({
         after={
           <PopOut
             anchor={menuCords}
-            offset={5}
+            offset={4}
             position="Bottom"
             align="End"
             content={
@@ -67,7 +56,7 @@ export function RoomVersionSelector({
                   escapeDeactivates: stopPropagation,
                 }}
               >
-                <Menu>
+                <Menu className={depthCss.floatingSurface}>
                   <Box
                     direction="Column"
                     gap="200"
@@ -76,19 +65,24 @@ export function RoomVersionSelector({
                     <Text size="L400">Versions</Text>
                     <Box wrap="Wrap" gap="100">
                       {versions.map((version) => (
-                        <Chip
+                        <Button
                           key={version}
-                          variant={value === version ? 'Primary' : 'SurfaceVariant'}
+                          size="300"
+                          variant={value === version ? 'Primary' : 'Secondary'}
+                          fill="Soft"
                           aria-pressed={value === version}
-                          outlined={value === version}
+                          outlined
                           radii="300"
+                          before={
+                            value === version ? <Icon size="50" src={Icons.Check} /> : undefined
+                          }
                           onClick={() => handleSelect(version)}
                           type="button"
                         >
-                          <Text truncate size="T300">
+                          <Text truncate size="B300">
                             {version}
                           </Text>
-                        </Chip>
+                        </Button>
                       ))}
                     </Box>
                   </Box>
@@ -102,9 +96,11 @@ export function RoomVersionSelector({
               size="300"
               variant="Secondary"
               fill="Soft"
+              outlined
               radii="300"
-              aria-pressed={!!menuCords}
-              before={<Icon size="50" src={menuCords ? Icons.ChevronTop : Icons.ChevronBottom} />}
+              aria-haspopup="menu"
+              aria-expanded={!!menuCords}
+              after={<Icon size="100" src={Icons.ArrowUpDown} />}
               disabled={disabled}
             >
               <Text size="B300">{value}</Text>

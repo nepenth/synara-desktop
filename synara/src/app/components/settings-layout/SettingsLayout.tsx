@@ -1,7 +1,11 @@
 import React, {
+  createContext,
   KeyboardEvent,
   MutableRefObject,
   ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
   useId,
   useMemo,
   useRef,
@@ -21,6 +25,7 @@ import {
   Text,
 } from 'folds';
 import { Modal } from '../modal-dialog';
+import { ConfirmDialog } from '../confirm-dialog';
 import classNames from 'classnames';
 import FocusTrap from '../FocusTrap';
 import { PageHeader, PageNav, PageNavContent, PageNavHeader } from '../page';
@@ -42,6 +47,45 @@ import {
 
 export * from './settingsSearch';
 
+type SettingsDirtyContextValue = {
+  setDirty: (key: string, dirty: boolean) => void;
+  requestCloseGuarded: () => void;
+  runGuarded: (action: () => void) => void;
+};
+
+const SettingsDirtyContext = createContext<SettingsDirtyContextValue | null>(null);
+
+/** Registers whether a settings page currently has unsaved edits. */
+export function useSettingsDirty(key: string, dirty: boolean) {
+  const ctx = useContext(SettingsDirtyContext);
+  useEffect(() => {
+    if (!ctx) return undefined;
+    ctx.setDirty(key, dirty);
+    return () => ctx.setDirty(key, false);
+  }, [ctx, key, dirty]);
+}
+
+/** Returns a close handler that asks before discarding unsaved edits inside SettingsModal. */
+export function useSettingsRequestClose(fallbackClose: () => void): () => void {
+  const ctx = useContext(SettingsDirtyContext);
+  return ctx?.requestCloseGuarded ?? fallbackClose;
+}
+
+/** Guards a settings navigation action (e.g. switching page) when current page has unsaved edits. */
+export function useSettingsGuardAction(): (action: () => void) => void {
+  const ctx = useContext(SettingsDirtyContext);
+  return useCallback(
+    (action: () => void) => {
+      if (ctx) {
+        ctx.runGuarded(action);
+      } else {
+        action();
+      }
+    },
+    [ctx]
+  );
+}
+
 type SettingsModalProps = {
   requestClose: () => void;
   children: ReactNode;
@@ -49,29 +93,102 @@ type SettingsModalProps = {
 
 /** The dialog every settings surface (App, Room, Space) opens in. */
 export function SettingsModal({ requestClose, children }: SettingsModalProps) {
+  const dirtyKeysRef = useRef(new Set<string>());
+  const pendingActionRef = useRef<(() => void) | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  const setDirty = useCallback((key: string, dirty: boolean) => {
+    if (dirty) dirtyKeysRef.current.add(key);
+    else dirtyKeysRef.current.delete(key);
+  }, []);
+
+  const runGuarded = useCallback((action: () => void) => {
+    if (dirtyKeysRef.current.size > 0) {
+      pendingActionRef.current = action;
+      setConfirmDiscard(true);
+      return;
+    }
+    action();
+  }, []);
+
+  const requestCloseGuarded = useCallback(() => {
+    runGuarded(requestClose);
+  }, [requestClose, runGuarded]);
+
+  useEffect(() => {
+    const onShortcutClose = () => requestCloseGuarded();
+    window.addEventListener('synara-settings-request-close', onShortcutClose);
+    return () => window.removeEventListener('synara-settings-request-close', onShortcutClose);
+  }, [requestCloseGuarded]);
+
+  const contextValue = useMemo(
+    () => ({ setDirty, requestCloseGuarded, runGuarded }),
+    [setDirty, requestCloseGuarded, runGuarded]
+  );
+
   return (
-    <Overlay open backdrop={<OverlayBackdrop />}>
-      <OverlayCenter>
-        <FocusTrap
-          focusTrapOptions={{
-            initialFocus: false,
-            clickOutsideDeactivates: true,
-            onDeactivate: requestClose,
-            escapeDeactivates: stopPropagation,
-          }}
-        >
-          {/* Named explicitly: its first header is the open page ("General"), not the dialog. */}
-          <Modal
-            size="500"
-            variant="Background"
-            className={css.SettingsModal}
-            aria-label="Settings"
+    <SettingsDirtyContext.Provider value={contextValue}>
+      <Overlay open backdrop={<OverlayBackdrop />}>
+        <OverlayCenter>
+          <FocusTrap
+            focusTrapOptions={{
+              initialFocus: false,
+              clickOutsideDeactivates: (evt) => {
+                if (dirtyKeysRef.current.size > 0) {
+                  evt.preventDefault();
+                  evt.stopPropagation();
+                  pendingActionRef.current = requestClose;
+                  setConfirmDiscard(true);
+                  return false;
+                }
+                return true;
+              },
+              onDeactivate: requestClose,
+              escapeDeactivates: (evt) => {
+                if (dirtyKeysRef.current.size > 0) {
+                  evt.preventDefault();
+                  evt.stopPropagation();
+                  pendingActionRef.current = requestClose;
+                  setConfirmDiscard(true);
+                  return false;
+                }
+                return stopPropagation(evt);
+              },
+            }}
           >
-            {children}
-          </Modal>
-        </FocusTrap>
-      </OverlayCenter>
-    </Overlay>
+            {/* Named explicitly: its first header is the open page ("General"), not the dialog. */}
+            <Modal
+              size="500"
+              variant="Background"
+              className={css.SettingsModal}
+              aria-label="Settings"
+            >
+              {children}
+            </Modal>
+          </FocusTrap>
+        </OverlayCenter>
+      </Overlay>
+      {confirmDiscard && (
+        <ConfirmDialog
+          title="Discard unsaved changes?"
+          description="You have unsaved changes in Settings. Continuing will discard them."
+          confirmLabel="Discard changes"
+          cancelLabel="Keep editing"
+          tone="critical"
+          onConfirm={() => {
+            const action = pendingActionRef.current ?? requestClose;
+            pendingActionRef.current = null;
+            dirtyKeysRef.current.clear();
+            setConfirmDiscard(false);
+            action();
+          }}
+          onCancel={() => {
+            pendingActionRef.current = null;
+            setConfirmDiscard(false);
+          }}
+        />
+      )}
+    </SettingsDirtyContext.Provider>
   );
 }
 
@@ -254,6 +371,21 @@ export function SettingsNav<T>({
             placeholder="Search settings"
             aria-label="Search settings"
             before={<Icon src={Icons.Search} size="50" />}
+            after={
+              query ? (
+                <IconButton
+                  type="button"
+                  size="300"
+                  variant="Surface"
+                  fill="None"
+                  radii="300"
+                  aria-label="Clear search"
+                  onClick={() => setQuery('')}
+                >
+                  <Icon src={Icons.Cross} size="50" />
+                </IconButton>
+              ) : undefined
+            }
           />
         </div>
       )}

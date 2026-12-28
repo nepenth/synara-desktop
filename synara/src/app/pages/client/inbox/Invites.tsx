@@ -4,7 +4,6 @@ import {
   Badge,
   Box,
   Button,
-  Chip,
   Icon,
   IconButton,
   Icons,
@@ -14,10 +13,12 @@ import {
   Scroll,
   Spinner,
   Text,
-  color,
   config,
 } from 'folds';
 import FocusTrap from '../../../components/FocusTrap';
+import { ConfirmDialog } from '../../../components/confirm-dialog';
+import { InlineMessage } from '../../../components/inline-message';
+import { SynaraSegmentedControl } from '../../../components/ui';
 import { useNavigate } from 'react-router-dom';
 import {
   Page,
@@ -88,9 +89,9 @@ const DECLINE_COPY: BulkFailureCopy = { done: 'Declined', verb: 'decline', noun:
 
 function BulkInviteError({ error }: { error: unknown }) {
   return (
-    <Text size="T200" role="alert" style={{ color: color.Critical.Main }}>
+    <InlineMessage tone="critical">
       {error instanceof BulkActionError ? error.message : "Couldn't finish this action. Try again."}
-    </Text>
+    </InlineMessage>
   );
 }
 
@@ -221,20 +222,20 @@ function InviteCard({
               </Overlay>
             </Box>
             {joinState.status === AsyncStatus.Error && (
-              <Text size="T200" style={{ color: color.Critical.Main }}>
+              <InlineMessage tone="critical">
                 {composerErrorMessage(
                   joinState.error,
                   'Synara could not accept the invite. Try again.'
                 )}
-              </Text>
+              </InlineMessage>
             )}
             {leaveState.status === AsyncStatus.Error && (
-              <Text size="T200" style={{ color: color.Critical.Main }}>
+              <InlineMessage tone="critical">
                 {composerErrorMessage(
                   leaveState.error,
                   'Synara could not decline the invite. Try again.'
                 )}
-              </Text>
+              </InlineMessage>
             )}
           </Box>
           <Box gap="200" shrink="No" alignItems="Center">
@@ -300,9 +301,9 @@ function InviteCard({
 }
 
 enum InviteFilter {
-  Known,
-  Unknown,
-  Spam,
+  Known = 'known',
+  Unknown = 'unknown',
+  Spam = 'spam',
 }
 type InviteFiltersProps = {
   filter: InviteFilter;
@@ -318,60 +319,27 @@ function InviteFilters({
   unknownInvites,
   spamInvites,
 }: InviteFiltersProps) {
-  const isKnown = filter === InviteFilter.Known;
-  const isUnknown = filter === InviteFilter.Unknown;
-  const isSpam = filter === InviteFilter.Spam;
-
   return (
     <Box gap="200">
-      <Chip
-        variant={isKnown ? 'Success' : 'Surface'}
-        aria-pressed={isKnown}
-        outlined={!isKnown}
-        onClick={() => onFilter(InviteFilter.Known)}
-        before={isKnown && <Icon size="100" src={Icons.Check} />}
-        after={
-          knownInvites.length > 0 && (
-            <Badge variant={isKnown ? 'Success' : 'Secondary'} fill="Solid" radii="Pill">
-              <Text size="L400">{knownInvites.length}</Text>
-            </Badge>
-          )
-        }
-      >
-        <Text size="T200">Primary</Text>
-      </Chip>
-      <Chip
-        variant={isUnknown ? 'Warning' : 'Surface'}
-        aria-pressed={isUnknown}
-        outlined={!isUnknown}
-        onClick={() => onFilter(InviteFilter.Unknown)}
-        before={isUnknown && <Icon size="100" src={Icons.Check} />}
-        after={
-          unknownInvites.length > 0 && (
-            <Badge variant={isUnknown ? 'Warning' : 'Secondary'} fill="Solid" radii="Pill">
-              <Text size="L400">{unknownInvites.length}</Text>
-            </Badge>
-          )
-        }
-      >
-        <Text size="T200">Public</Text>
-      </Chip>
-      <Chip
-        variant={isSpam ? 'Critical' : 'Surface'}
-        aria-pressed={isSpam}
-        outlined={!isSpam}
-        onClick={() => onFilter(InviteFilter.Spam)}
-        before={isSpam && <Icon size="100" src={Icons.Check} />}
-        after={
-          spamInvites.length > 0 && (
-            <Badge variant={isSpam ? 'Critical' : 'Secondary'} fill="Solid" radii="Pill">
-              <Text size="L400">{spamInvites.length}</Text>
-            </Badge>
-          )
-        }
-      >
-        <Text size="T200">Spam</Text>
-      </Chip>
+      <SynaraSegmentedControl
+        label="Filter invites"
+        value={filter}
+        onChange={onFilter}
+        options={[
+          {
+            value: InviteFilter.Known,
+            label: knownInvites.length > 0 ? `Primary (${knownInvites.length})` : 'Primary',
+          },
+          {
+            value: InviteFilter.Unknown,
+            label: unknownInvites.length > 0 ? `Public (${unknownInvites.length})` : 'Public',
+          },
+          {
+            value: InviteFilter.Spam,
+            label: spamInvites.length > 0 ? `Spam (${spamInvites.length})` : 'Spam',
+          },
+        ]}
+      />
     </Box>
   );
 }
@@ -452,9 +420,11 @@ function UnknownInvites({
   );
 
   const declining = declineAllStatus.status === AsyncStatus.Loading;
+  const [confirmDeclineAll, setConfirmDeclineAll] = useState(false);
   const handleDeclineAll = () => {
-    // The failure is rendered from `declineAllStatus`.
-    declineAll().catch(() => {});
+    declineAll()
+      .then(() => setConfirmDeclineAll(false))
+      .catch(() => {});
   };
 
   return (
@@ -463,18 +433,40 @@ function UnknownInvites({
         <Text size="H4">Public</Text>
         <Box>
           {invites.length > 0 && (
-            <Chip
-              variant="SurfaceVariant"
-              onClick={handleDeclineAll}
-              before={declining && <Spinner size="50" variant="Secondary" fill="Soft" />}
+            <Button
+              size="300"
+              variant="Critical"
+              fill="Soft"
+              outlined
+              radii="300"
+              onClick={() => setConfirmDeclineAll(true)}
+              before={declining && <Spinner size="100" variant="Critical" fill="Soft" />}
               disabled={declining}
-              radii="Pill"
             >
-              <Text size="T200">Decline All</Text>
-            </Chip>
+              <Text size="B300">Decline All</Text>
+            </Button>
           )}
         </Box>
       </Box>
+      {confirmDeclineAll && (
+        <ConfirmDialog
+          title="Decline all public invites?"
+          description={`This declines ${invites.length} public room ${invites.length === 1 ? 'invite' : 'invites'}. You will need a new invite or link to rejoin.`}
+          confirmLabel="Decline All"
+          busyLabel="Declining…"
+          tone="critical"
+          busy={declining}
+          error={
+            declineAllStatus.status === AsyncStatus.Error
+              ? (declineAllStatus.error instanceof Error
+                  ? declineAllStatus.error.message
+                  : undefined) || 'Could not decline all public invites. Try again.'
+              : undefined
+          }
+          onConfirm={handleDeclineAll}
+          onCancel={() => setConfirmDeclineAll(false)}
+        />
+      )}
       {declineAllStatus.status === AsyncStatus.Error && (
         <BulkInviteError error={declineAllStatus.error} />
       )}
@@ -579,19 +571,24 @@ function SpamInvites({
     }, [invites, nativeInviteCommand])
   );
 
+  const [confirmSpamAction, setConfirmSpamAction] = useState<'decline' | 'block' | null>(null);
   const declining = declineAllStatus.status === AsyncStatus.Loading;
   const reporting = reportAllStatus.status === AsyncStatus.Loading;
   const blocking = blockAllStatus.status === AsyncStatus.Loading;
   const loading = blocking || reporting || declining;
   // Each failure is rendered from its status below.
   const handleDeclineAll = () => {
-    declineAll().catch(() => {});
+    declineAll()
+      .then(() => setConfirmSpamAction(null))
+      .catch(() => {});
   };
   const handleReportAll = () => {
     reportAll().catch(() => {});
   };
   const handleBlockAll = () => {
-    blockAll().catch(() => {});
+    blockAll()
+      .then(() => setConfirmSpamAction(null))
+      .catch(() => {});
   };
 
   return (
@@ -615,10 +612,11 @@ function SpamInvites({
                   <Button
                     size="300"
                     variant="Critical"
-                    fill="Solid"
+                    fill="Soft"
+                    outlined
                     radii="300"
-                    onClick={handleDeclineAll}
-                    before={declining && <Spinner size="100" variant="Critical" fill="Solid" />}
+                    onClick={() => setConfirmSpamAction('decline')}
+                    before={declining && <Spinner size="100" variant="Critical" fill="Soft" />}
                     disabled={loading}
                   >
                     <Text size="B300" truncate>
@@ -629,10 +627,11 @@ function SpamInvites({
                     <Button
                       size="300"
                       variant="Secondary"
-                      fill="Solid"
+                      fill="Soft"
+                      outlined
                       radii="300"
                       onClick={handleReportAll}
-                      before={reporting && <Spinner size="100" variant="Secondary" fill="Solid" />}
+                      before={reporting && <Spinner size="100" variant="Secondary" fill="Soft" />}
                       disabled={loading}
                     >
                       <Text size="B300" truncate>
@@ -643,12 +642,13 @@ function SpamInvites({
                   {invites.some((invite) => invite.senderId && !invite.senderIgnored) && (
                     <Button
                       size="300"
-                      variant="Secondary"
-                      fill="Solid"
+                      variant="Critical"
+                      fill="Soft"
+                      outlined
                       radii="300"
                       disabled={loading}
-                      onClick={handleBlockAll}
-                      before={blocking && <Spinner size="100" variant="Secondary" fill="Solid" />}
+                      onClick={() => setConfirmSpamAction('block')}
+                      before={blocking && <Spinner size="100" variant="Critical" fill="Soft" />}
                     >
                       <Text size="B300" truncate>
                         Block All
@@ -656,6 +656,44 @@ function SpamInvites({
                     </Button>
                   )}
                 </Box>
+                {confirmSpamAction === 'decline' && (
+                  <ConfirmDialog
+                    title="Decline all spam invites?"
+                    description={`This declines all ${invites.length} flagged spam ${invites.length === 1 ? 'invite' : 'invites'}.`}
+                    confirmLabel="Decline All"
+                    busyLabel="Declining…"
+                    tone="critical"
+                    busy={declining}
+                    error={
+                      declineAllStatus.status === AsyncStatus.Error
+                        ? (declineAllStatus.error instanceof Error
+                            ? declineAllStatus.error.message
+                            : undefined) || 'Could not decline all spam invites. Try again.'
+                        : undefined
+                    }
+                    onConfirm={handleDeclineAll}
+                    onCancel={() => setConfirmSpamAction(null)}
+                  />
+                )}
+                {confirmSpamAction === 'block' && (
+                  <ConfirmDialog
+                    title="Block all spam senders?"
+                    description="This ignores every sender of these spam invites. You can unblock them later in Account › Blocked Users."
+                    confirmLabel="Block All"
+                    busyLabel="Blocking…"
+                    tone="critical"
+                    busy={blocking}
+                    error={
+                      blockAllStatus.status === AsyncStatus.Error
+                        ? (blockAllStatus.error instanceof Error
+                            ? blockAllStatus.error.message
+                            : undefined) || 'Could not block all spam senders. Try again.'
+                        : undefined
+                    }
+                    onConfirm={handleBlockAll}
+                    onCancel={() => setConfirmSpamAction(null)}
+                  />
+                )}
                 {declineAllStatus.status === AsyncStatus.Error && (
                   <BulkInviteError error={declineAllStatus.error} />
                 )}

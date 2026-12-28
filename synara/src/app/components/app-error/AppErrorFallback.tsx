@@ -1,5 +1,6 @@
 import React from 'react';
-import { Box, Button, Icon, IconButton, Icons, Text, color } from 'folds';
+import { Box, Button, Icon, IconButton, Icons, Text } from 'folds';
+import { InlineMessage } from '../inline-message';
 import { Page, PageContent, PageHeader } from '../page';
 import { ContainerColor } from '../../styles/ContainerColor.css';
 import { formatUnknownError } from './errorMessage';
@@ -28,7 +29,7 @@ export function AppErrorFallback({
       <PageHeader outlined={false}>
         <Box grow="Yes" gap="200">
           <Box grow="Yes" alignItems="Center" gap="200">
-            <Text size="H3" truncate>
+            <Text as="h1" size="H3" truncate>
               {title}
             </Text>
           </Box>
@@ -49,9 +50,25 @@ export function AppErrorFallback({
                 {description}
               </Text>
             )}
-            <Text size="T300" style={{ color: color.Critical.Main }}>
-              {message}
-            </Text>
+            <InlineMessage tone="critical">
+              Synara hit an unexpected error while displaying this view. Try again or return home.
+            </InlineMessage>
+            {message && (
+              <details>
+                <summary style={{ cursor: 'pointer' }}>
+                  <Text as="span" size="T200" priority="300">
+                    Technical details
+                  </Text>
+                </summary>
+                <Text
+                  size="T200"
+                  priority="300"
+                  style={{ fontFamily: 'var(--font-mono)', wordBreak: 'break-word' }}
+                >
+                  {message}
+                </Text>
+              </details>
+            )}
             <Box gap="200" wrap="Wrap">
               {onRetry && (
                 <Button variant="Primary" onClick={onRetry}>
@@ -59,12 +76,12 @@ export function AppErrorFallback({
                 </Button>
               )}
               {onHome && (
-                <Button variant="Secondary" fill="Soft" onClick={onHome}>
+                <Button variant="Secondary" fill="Soft" outlined onClick={onHome}>
                   <Text size="B400">Go home</Text>
                 </Button>
               )}
               {onClose && (
-                <Button variant="Secondary" fill="Soft" onClick={onClose}>
+                <Button variant="Secondary" fill="Soft" outlined onClick={onClose}>
                   <Text size="B400">Close</Text>
                 </Button>
               )}

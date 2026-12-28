@@ -1,7 +1,7 @@
 import React, { RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Button, Chip, Icon, Icons, Input, Scroll, Spinner, Text, config } from 'folds';
 import { SynaraButton, SynaraSegmentedControl } from '../../components/ui';
-import { quietInteractiveSurface } from '../../styles/Depth.css';
+import { InlineMessage } from '../../components/inline-message';
 import { Page, PageHeader, useHasCollapsibleRoomList } from '../../components/page';
 import { AgentApprovalCard } from '../../components/agent-approval/AgentApprovalCard';
 import { formatCoreAgentApprovalPrompt } from '../../utils/agentApprovals';
@@ -164,17 +164,15 @@ export function ApprovalsView({
         </Box>
       )}
       {error && (
-        <div className={css.Notice} role="alert">
-          <Text size="T300">{error} Displayed requests may be out of date.</Text>
-        </div>
+        <InlineMessage tone="critical">
+          {error} Displayed requests may be out of date.
+        </InlineMessage>
       )}
       {incomplete && !loading && (
-        <div className={css.Notice} role="status">
-          <Text size="T300">
-            Some rooms could not be fully checked. The pending count may be incomplete. Rooms are
-            retried automatically.
-          </Text>
-        </div>
+        <InlineMessage tone="info">
+          Some rooms could not be fully checked. The pending count may be incomplete. Rooms are
+          retried automatically.
+        </InlineMessage>
       )}
       {coverage === 'latest_event' && !loading && !incomplete && !error && (
         <Text size="T300" priority="300">
@@ -258,11 +256,11 @@ export function ApprovalsView({
                         </Text>
                       </Chip>
                       <Button
-                        className={quietInteractiveSurface}
                         size="300"
                         radii="300"
                         variant="Secondary"
-                        fill="None"
+                        fill="Soft"
+                        outlined
                         onClick={() => openMessage(item)}
                         disabled={!canOpenRoom}
                         title={
@@ -296,6 +294,7 @@ export function ApprovalsView({
                         eventId: item.eventId,
                         coreEligible: true,
                         canSendReaction: item.canSendReaction,
+                        expiresAt: item.expiresAt,
                       }}
                       onDecision={() => handleDecision(item)}
                     />

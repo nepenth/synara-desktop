@@ -67,10 +67,16 @@ export function DeveloperTools({ requestClose }: DeveloperToolsProps) {
     return <StateEventEditor {...openStateEvent} requestClose={handleClose} />;
   }
 
+  const isSpace = room.isSpaceRoom();
+
   return (
     <SettingsPage
       title="Developer Tools"
-      description="Room state and timeline tools. Changes here take effect immediately."
+      description={
+        isSpace
+          ? 'Space state and timeline tools. Changes here take effect immediately.'
+          : 'Room state and timeline tools. Changes here take effect immediately.'
+      }
       requestClose={requestClose}
     >
       <SettingsSection title="Options">
@@ -82,6 +88,7 @@ export function DeveloperTools({ requestClose }: DeveloperToolsProps) {
         >
           <SettingTile
             title="Enable Developer Tools"
+            description="Global setting across all rooms and spaces on this device."
             after={<Switch variant="Primary" value={developerTools} onChange={setDeveloperTools} />}
           />
         </SequenceCard>
@@ -92,8 +99,12 @@ export function DeveloperTools({ requestClose }: DeveloperToolsProps) {
           gap="400"
         >
           <SettingTile
-            title="Room ID"
-            description={`Copy room ID to clipboard. ("${room.roomId}")`}
+            title={isSpace ? 'Space ID' : 'Room ID'}
+            description={
+              isSpace
+                ? `Copy space ID to clipboard. ("${room.roomId}")`
+                : `Copy room ID to clipboard. ("${room.roomId}")`
+            }
             after={
               <Button
                 onClick={() => copyToClipboard(room.roomId ?? '<NO_ROOM_ID_FOUND>')}

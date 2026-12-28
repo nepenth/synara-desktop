@@ -1,5 +1,5 @@
 import React, { ReactNode, useCallback, useMemo, useRef, useState } from 'react';
-import { Box, Icon, Icons, PopOut, RectCords } from 'folds';
+import { Box, Icon, Icons, PopOut, RectCords, Text, Tooltip, TooltipProvider } from 'folds';
 import { useAtomValue } from 'jotai';
 import FocusTrap from '../../components/FocusTrap';
 import { PageNavHeader, usePageNavCollapsed } from '../../components/page';
@@ -20,7 +20,59 @@ import { useToggleRoomList } from '../room-list-pane/useRoomListPane';
 import { ROOM_LIST_PANE_ID } from '../room-list-pane/roomListPane';
 import { useMacOsOverlayActive } from '../desktop-titlebar/DesktopTitleBar';
 import { isLinuxOS, isMacOS } from '../../utils/user-agent';
+import {
+  openGeneralLiveVoice,
+  useIsLiveVoiceConfigured,
+  useLiveVoiceSnapshot,
+} from '../room/LiveVoiceController';
+import { LiveVoiceWaveformGlyph } from '../room/LiveVoiceBar';
+import * as depthCss from '../../styles/Depth.css';
 import * as css from './NavPane.css';
+
+/**
+ * Direct Live Voice utility trigger in the sidebar header (mirrors iOS
+ * RoomListHeader's top-bar waveform button and keeps NavBottomBar strictly
+ * for peer navigation destinations).
+ */
+function NavHeaderLiveVoiceButton() {
+  const configured = useIsLiveVoiceConfigured();
+  const { status } = useLiveVoiceSnapshot();
+  const isDirectLive =
+    (status?.state === 'live' || status?.state === 'connecting') &&
+    status.activeMode === 'general' &&
+    !status.activeRoomId;
+
+  if (!configured && !isDirectLive) return null;
+
+  const label = isDirectLive ? 'Open active Live Voice' : 'Start Live Voice';
+  return (
+    <TooltipProvider
+      position="Bottom"
+      offset={6}
+      tooltip={
+        <Tooltip>
+          <Text size="T300">{label}</Text>
+        </Tooltip>
+      }
+    >
+      {(triggerRef) => (
+        <button
+          ref={triggerRef}
+          type="button"
+          className={`${css.HeaderVoiceButton} ${depthCss.quietInteractiveSurface}`}
+          data-live={isDirectLive ? 'true' : undefined}
+          aria-label={label}
+          aria-haspopup="dialog"
+          data-testid="nav-header-live-voice"
+          onClick={() => openGeneralLiveVoice()}
+        >
+          <LiveVoiceWaveformGlyph size={16} />
+          {isDirectLive ? <span className={css.HeaderVoiceDot} aria-hidden="true" /> : null}
+        </button>
+      )}
+    </TooltipProvider>
+  );
+}
 
 type NavPaneHeaderProps = {
   /** The pane's title: "Home", a space, "Activity" or "Explore". */
@@ -160,11 +212,10 @@ export function NavPaneHeader({
           <div className={css.SubHeaderRow}>
             {switcherTrigger}
             <div className={css.SubHeaderSpacer} />
-            {actions && (
-              <Box shrink="No" gap="100">
-                {actions}
-              </Box>
-            )}
+            <Box shrink="No" gap="100" alignItems="Center">
+              <NavHeaderLiveVoiceButton />
+              {actions}
+            </Box>
           </div>
         </>
       ) : (
@@ -173,12 +224,11 @@ export function NavPaneHeader({
           <Box alignItems="Center" grow="Yes" gap="100" data-tauri-drag-region>
             {switcherTrigger}
             <div className={css.HeaderDragSpace} data-tauri-drag-region data-synara-window-drag />
-            {(chromeAction || actions) && (
-              <Box shrink="No" gap="100">
-                {chromeAction}
-                {actions}
-              </Box>
-            )}
+            <Box shrink="No" gap="100" alignItems="Center">
+              {chromeAction}
+              <NavHeaderLiveVoiceButton />
+              {actions}
+            </Box>
           </Box>
         </PageNavHeader>
       )}

@@ -4,14 +4,12 @@ import {
   Avatar,
   Box,
   Button,
-  Chip,
   Header,
   Icon,
   IconButton,
   Icons,
   Scroll,
   Text,
-  color,
   config,
   toRem,
 } from 'folds';
@@ -44,6 +42,9 @@ import { getMxIdLocalPart } from '../../../utils/matrix';
 import { InboxNotificationsPathSearchParams } from '../../paths';
 import { AsyncStatus, useAsyncCallback } from '../../../hooks/useAsyncCallback';
 import { SequenceCard } from '../../../components/sequence-card';
+import { InlineMessage } from '../../../components/inline-message';
+import { composerErrorMessage } from '../../../features/room/composerSendError';
+import { SynaraSegmentedControl } from '../../../components/ui';
 import { RoomAvatar, RoomIcon } from '../../../components/room-avatar';
 import {
   getEditedEvent,
@@ -394,7 +395,9 @@ function RoomNotificationsGroupBody({
         return (
           <Box grow="Yes" direction="Column">
             <Text size="T400" priority="300">
-              NotificationsRoomReading Tombstone. {content.body}
+              {content.body
+                ? `This room was upgraded. ${content.body}`
+                : 'This room was upgraded to a newer version.'}
             </Text>
           </Box>
         );
@@ -408,8 +411,7 @@ function RoomNotificationsGroupBody({
       return (
         <Box grow="Yes" direction="Column">
           <Text size="T400" priority="300">
-            <code className={customHtmlCss.Code}>{event.type}</code>
-            {' event'}
+            Unsupported event
           </Text>
         </Box>
       );
@@ -455,34 +457,42 @@ function RoomNotificationsGroupBody({
         <Box shrink="No" gap="100">
           <RoomNotificationModeSwitcher roomId={room.roomId} value={roomNotificationMode}>
             {(handleOpen, opened, changing) => (
-              <Chip
+              <Button
+                size="300"
                 variant={opened ? 'Primary' : 'Secondary'}
-                radii="Pill"
+                fill="Soft"
+                outlined
+                radii="300"
                 onClick={handleOpen}
+                aria-haspopup="menu"
+                aria-expanded={opened}
                 disabled={changing}
                 before={<Icon size="100" src={getRoomNotificationModeIcon(roomNotificationMode)} />}
               >
-                <Text size="T200">{t('modernization.notifications.notify', 'Notify')}</Text>
-              </Chip>
+                <Text size="B300">{t('modernization.notifications.notify', 'Notify')}</Text>
+              </Button>
             )}
           </RoomNotificationModeSwitcher>
           {unread && (
-            <Chip
-              variant="Primary"
-              radii="Pill"
+            <Button
+              size="300"
+              variant="Secondary"
+              fill="Soft"
+              outlined
+              radii="300"
               onClick={handleMarkAsRead}
               disabled={markReadState.status === AsyncStatus.Loading}
               before={<Icon size="100" src={Icons.CheckTwice} />}
             >
-              <Text size="T200">Mark as read</Text>
-            </Chip>
+              <Text size="B300">Mark as read</Text>
+            </Button>
           )}
         </Box>
       </Header>
       {markReadState.status === AsyncStatus.Error && (
-        <Text size="T200" role="alert" style={{ color: color.Critical.Main }}>
+        <InlineMessage tone="critical">
           Couldn&apos;t mark {room.name} as read. Try again.
-        </Text>
+        </InlineMessage>
       )}
       <Box direction="Column" gap="100">
         {notifications.map((notification) => {
@@ -554,14 +564,17 @@ function RoomNotificationsGroupBody({
                     />
                   </Box>
                   <Box shrink="No" gap="200" alignItems="Center">
-                    <Chip
+                    <Button
+                      size="300"
                       data-event-id={openEventId}
                       onClick={handleOpenClick}
                       variant="Secondary"
-                      radii="400"
+                      fill="Soft"
+                      outlined
+                      radii="300"
                     >
-                      <Text size="T200">Open</Text>
-                    </Chip>
+                      <Text size="B300">Open</Text>
+                    </Button>
                   </Box>
                 </Box>
                 {replyEventId && (
@@ -720,30 +733,22 @@ export function Notifications() {
                   <span data-spacing-node />
                   <Text size="L400">Filter</Text>
                   {/* Wraps to a second row in a narrow window rather than squeezing the labels. */}
-                  <Box gap="200" wrap="Wrap" style={{ whiteSpace: 'nowrap' }}>
-                    <Chip
-                      onClick={() => setOnlyHighlighted(false)}
-                      variant={!onlyHighlight ? 'Success' : 'Surface'}
-                      aria-pressed={!onlyHighlight}
-                      before={!onlyHighlight && <Icon size="100" src={Icons.Check} />}
-                      outlined
-                    >
-                      <Text size="T200">All Notifications</Text>
-                    </Chip>
-                    <Chip
-                      onClick={() => setOnlyHighlighted(true)}
-                      variant={onlyHighlight ? 'Success' : 'Surface'}
-                      aria-pressed={onlyHighlight}
-                      before={onlyHighlight && <Icon size="100" src={Icons.Check} />}
-                      outlined
-                    >
-                      <Text size="T200">Highlighted</Text>
-                    </Chip>
+                  <Box gap="200" wrap="Wrap" alignItems="Center" style={{ whiteSpace: 'nowrap' }}>
+                    <SynaraSegmentedControl
+                      label="Filter notifications"
+                      value={onlyHighlight ? 'highlighted' : 'all'}
+                      onChange={(next) => setOnlyHighlighted(next === 'highlighted')}
+                      options={[
+                        { value: 'all', label: 'All Notifications' },
+                        { value: 'highlighted', label: 'Highlighted' },
+                      ]}
+                    />
                     <Button
                       size="300"
-                      radii="Pill"
+                      radii="300"
                       variant="Secondary"
                       fill="Soft"
+                      outlined
                       onClick={markVisibleRead}
                       disabled={
                         notificationTimeline.groups.length === 0 ||
@@ -842,16 +847,31 @@ export function Notifications() {
                   )}
                 {timelineState.status === AsyncStatus.Error && (
                   <Box
-                    className={ContainerColor({ variant: 'Critical' })}
+                    className={ContainerColor({ variant: 'SurfaceVariant' })}
                     style={{
-                      padding: config.space.S300,
+                      padding: config.space.S400,
                       borderRadius: config.radii.R400,
                     }}
                     direction="Column"
                     gap="200"
+                    alignItems="Start"
                   >
-                    <Text size="L400">{(timelineState.error as Error).name}</Text>
-                    <Text size="T300">{(timelineState.error as Error).message}</Text>
+                    <InlineMessage tone="critical" role="alert">
+                      {composerErrorMessage(
+                        timelineState.error,
+                        'Could not load notifications. Try again.'
+                      )}
+                    </InlineMessage>
+                    <Button
+                      size="300"
+                      radii="300"
+                      variant="Secondary"
+                      fill="Soft"
+                      outlined
+                      onClick={() => void loadTimeline()}
+                    >
+                      <Text size="B300">Retry</Text>
+                    </Button>
                   </Box>
                 )}
               </Box>

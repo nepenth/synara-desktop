@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Box, Button, Switch, Text, Spinner } from 'folds';
 import { SequenceCard } from '../../../components/sequence-card';
-import { SequenceCardStyle } from '../styles.css';
+import { SequenceCardStyle, SettingsTonalButton } from '../styles.css';
+import { InlineMessage } from '../../../components/inline-message';
 import { SettingTile } from '../../../components/setting-tile';
 import { InfoCard } from '../../../components/info-card';
 import { useDeviceList, useSplitCurrentDevice } from '../../../hooks/useDeviceList';
@@ -94,10 +95,7 @@ function ExcludeUnverifiedDevicesTile() {
   return (
     <SettingTile
       title="Exclude unverified devices"
-      description={
-        error ??
-        'Only send new encrypted room keys to devices verified by their owner. Bots and accounts without cross-signing will not be able to read new encrypted messages while this is on.'
-      }
+      description="Only send new encrypted room keys to devices verified by their owner. Bots and accounts without cross-signing will not be able to read new encrypted messages while this is on."
       after={
         <Switch
           variant="Primary"
@@ -106,7 +104,9 @@ function ExcludeUnverifiedDevicesTile() {
           disabled={saving}
         />
       }
-    />
+    >
+      {error && <InlineMessage tone="critical">{error}</InlineMessage>}
+    </SettingTile>
   );
 }
 
@@ -154,6 +154,7 @@ export function SecurityRecovery({ requestClose }: DevicesProps) {
                   nativeStatus={crossSigning.nativeStatus}
                   loading={crossSigning.loading}
                   error={crossSigning.error}
+                  onRetry={crossSigning.refresh}
                 />
                 {crossSigningActive && (
                   <Box gap="200" alignItems="Center">
@@ -173,7 +174,11 @@ export function SecurityRecovery({ requestClose }: DevicesProps) {
               description={deviceLoadState.error}
               after={
                 <Button
+                  className={SettingsTonalButton}
                   size="300"
+                  variant="Secondary"
+                  fill="Soft"
+                  outlined
                   radii="300"
                   disabled={deviceLoadState.fetching}
                   before={
@@ -288,6 +293,7 @@ export function Devices({ requestClose }: DevicesProps) {
     otherDevices,
     refreshDeviceList,
     verificationStatus,
+    snapshotFailed,
     snapshotPending,
   } = useDeviceSnapshotState();
 
@@ -312,17 +318,50 @@ export function Devices({ requestClose }: DevicesProps) {
               options={<DeviceLogoutBtn />}
             ></DeviceTile>
           </SequenceCard>
+        ) : snapshotFailed ? (
+          <SequenceCard
+            className={SequenceCardStyle}
+            variant="SurfaceVariant"
+            direction="Column"
+            gap="300"
+          >
+            <InlineMessage tone="critical">
+              Couldn’t load your active sessions. Check your connection and try again.
+            </InlineMessage>
+            <Box>
+              <Button
+                type="button"
+                size="300"
+                radii="300"
+                variant="Secondary"
+                fill="Soft"
+                outlined
+                onClick={() => void refreshDeviceList()}
+              >
+                <Text size="B300">Retry</Text>
+              </Button>
+            </Box>
+          </SequenceCard>
         ) : (
           <DeviceTilePlaceholder />
         )}
       </SettingsSection>
       {snapshotPending && <DevicesPlaceholder />}
-      {otherDevices && (
+      {otherDevices && otherDevices.length > 0 && (
         <OtherDevices
           devices={otherDevices}
           refreshDeviceList={refreshDeviceList}
           showVerification={verificationStatus === 'verified'}
         />
+      )}
+      {otherDevices && otherDevices.length === 0 && (
+        <SettingsSection title="Other sessions">
+          <SequenceCard className={SequenceCardStyle} variant="SurfaceVariant" direction="Column">
+            <Text size="T300" priority="300">
+              No other active sessions on this account.
+            </Text>
+          </SequenceCard>
+        </SettingsSection>
       )}
       <LocalBackup />
     </SettingsPage>

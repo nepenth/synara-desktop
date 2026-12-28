@@ -1,5 +1,17 @@
 import React, { MouseEventHandler, useCallback, useMemo, useRef, useState } from 'react';
-import { Box, Chip, Icon, IconButton, Icons, Line, Scroll, Spinner, Text, config } from 'folds';
+import {
+  Box,
+  Chip,
+  Icon,
+  IconButton,
+  Icons,
+  Line,
+  Scroll,
+  Spinner,
+  Text,
+  color,
+  config,
+} from 'folds';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useAtom, useAtomValue } from 'jotai';
 import { useNavigate } from 'react-router-dom';
@@ -35,6 +47,7 @@ import { useCategoryHandler } from '../../hooks/useCategoryHandler';
 import { allRoomsAtom } from '../../state/room-list/roomList';
 import { getCanonicalAliasOrRoomId, rateLimitedActions } from '../../utils/matrix';
 import { bulkFailureMessage } from '../../utils/bulkActions';
+import { composerErrorMessage } from '../room/composerSendError';
 import { moveLobbyRoom } from './lobbyRoomMove';
 import { getSpaceRoomPath } from '../../pages/pathUtils';
 import { StateEvent } from '../../../types/matrix/room';
@@ -54,6 +67,7 @@ import { SpaceHierarchy } from './SpaceHierarchy';
 import { useGetRoom } from '../../hooks/useGetRoom';
 import { AsyncStatus, useAsyncCallback } from '../../hooks/useAsyncCallback';
 import { getRoomPermissionsAPI } from '../../hooks/useRoomPermissions';
+import { InlineMessage } from '../../components/inline-message';
 
 import { getNativeRoom } from '../../native/nativeSession';
 const useCanDropLobbyItem = (
@@ -272,7 +286,7 @@ export function Lobby() {
                 reorders.length,
                 failures.map(
                   ({ item: reorder }) =>
-                    getNativeRoom(reorder.item.roomId)?.name ?? reorder.item.roomId
+                    getNativeRoom(reorder.item.roomId)?.name ?? 'Untitled space'
                 ),
                 { done: 'Saved the position of', verb: 'move', noun: 'spaces' }
               )
@@ -332,7 +346,7 @@ export function Lobby() {
         await moveLobbyRoom(
           {
             roomId: item.roomId,
-            roomName: itemRoom?.name ?? item.roomId,
+            roomName: itemRoom?.name ?? 'Untitled room',
             fromParentId: item.parentId,
             toParentId: containerParentId,
             toParentName: getNativeRoom(containerParentId)?.name ?? 'the space',
@@ -359,7 +373,7 @@ export function Lobby() {
   const [lobbyError, setLobbyError] = useState<string>();
 
   const reportLobbyError = useCallback((error: unknown, fallback: string) => {
-    setLobbyError(error instanceof Error && error.message ? error.message : fallback);
+    setLobbyError(composerErrorMessage(error, fallback));
   }, []);
 
   useDnDMonitor(
@@ -501,6 +515,42 @@ export function Lobby() {
                             togglePinToSidebar={togglePinToSidebar}
                             onSpacesFound={handleSpacesFound}
                             onOpenRoom={handleOpenRoom}
+                            onMoveRoom={(roomItem, afterItem) => {
+                              setLobbyError(undefined);
+                              reorderRoom(roomItem, afterItem).catch((error) =>
+                                reportLobbyError(error, "Couldn't move this room. Try again.")
+                              );
+                            }}
+                            onMoveSpaceUp={
+                              vItem.index > 1
+                                ? () => {
+                                    const targetSpace = hierarchy[vItem.index - 2]?.space;
+                                    if (!targetSpace) return;
+                                    setLobbyError(undefined);
+                                    reorderSpace(item.space, targetSpace).catch((error) =>
+                                      reportLobbyError(
+                                        error,
+                                        "Couldn't save the new space order. Try again."
+                                      )
+                                    );
+                                  }
+                                : undefined
+                            }
+                            onMoveSpaceDown={
+                              vItem.index > 0 && vItem.index < hierarchy.length - 1
+                                ? () => {
+                                    const targetSpace = hierarchy[vItem.index + 1]?.space;
+                                    if (!targetSpace) return;
+                                    setLobbyError(undefined);
+                                    reorderSpace(item.space, targetSpace).catch((error) =>
+                                      reportLobbyError(
+                                        error,
+                                        "Couldn't save the new space order. Try again."
+                                      )
+                                    );
+                                  }
+                                : undefined
+                            }
                           />
                         </VirtualTile>
                       );
@@ -519,6 +569,7 @@ export function Lobby() {
                       justifyContent="Center"
                     >
                       <Chip
+                        as="span"
                         variant="Secondary"
                         outlined
                         radii="Pill"
@@ -530,7 +581,6 @@ export function Lobby() {
                   )}
                   {!reordering && lobbyError && (
                     <Box
-                      role="alert"
                       style={{
                         position: 'absolute',
                         bottom: config.space.S400,
@@ -541,17 +591,31 @@ export function Lobby() {
                       }}
                       justifyContent="Center"
                     >
-                      <Chip
-                        variant="Critical"
-                        outlined
-                        radii="Pill"
-                        style={{ height: 'auto', maxWidth: '100%' }}
-                        before={<Icon size="100" src={Icons.Warning} />}
-                        after={<Icon size="100" src={Icons.Cross} />}
-                        onClick={() => setLobbyError(undefined)}
+                      <Box
+                        alignItems="Center"
+                        gap="200"
+                        style={{
+                          maxWidth: '100%',
+                          padding: `${config.space.S100} ${config.space.S300}`,
+                          borderRadius: config.radii.R400,
+                          backgroundColor: color.Surface.Container,
+                          border: `${config.borderWidth.B300} solid ${color.Critical.ContainerLine}`,
+                        }}
                       >
-                        <Text size="L400">{lobbyError}</Text>
-                      </Chip>
+                        <InlineMessage tone="critical" role="alert">
+                          {lobbyError}
+                        </InlineMessage>
+                        <IconButton
+                          size="300"
+                          variant="Critical"
+                          fill="None"
+                          radii="300"
+                          aria-label="Dismiss error"
+                          onClick={() => setLobbyError(undefined)}
+                        >
+                          <Icon size="100" src={Icons.Cross} />
+                        </IconButton>
+                      </Box>
                     </Box>
                   )}
                 </PageContentCenter>

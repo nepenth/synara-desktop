@@ -75,6 +75,8 @@ export type SyncedRoomDraft = {
   prompt?: RemoteDraft;
   takeRemote: () => void;
   keepLocal: () => void;
+  /** Dismiss the prompt and discard the local draft. */
+  discardLocal: () => void;
 };
 
 /**
@@ -120,6 +122,7 @@ export function useSyncedRoomDraft({
   }, []);
   /** Markdown just applied from a peer; its change event is not a local edit. */
   const appliedRef = useRef<string | undefined>(undefined);
+  const writeSeqRef = useRef(0);
   const replyRef = useRef(replyToEventId);
   // Updated on commit, not in render: the write made when the composer
   // leaves a room (an effect cleanup) must carry that room's reply target.
@@ -217,9 +220,12 @@ export function useSyncedRoomDraft({
     async (fetchFresh: boolean) => {
       const markdown = currentMarkdown();
       settle(markdown, isEmptyEditor(editor));
+      const hasLocalDraft = dirtyRef.current && markdown.trim().length > 0;
       const typing =
-        dirtyRef.current &&
-        (ReactEditor.isFocused(editor) || Date.now() - lastTypedAtRef.current < ACTIVE_TYPING_MS);
+        hasLocalDraft ||
+        (dirtyRef.current &&
+          (ReactEditor.isFocused(editor) ||
+            Date.now() - lastTypedAtRef.current < ACTIVE_TYPING_MS));
       const resolution = await resolveSyncedDraft(
         roomId,
         slot,
@@ -246,6 +252,7 @@ export function useSyncedRoomDraft({
       flush: boolean
     ) => {
       const key = `${target.roomId}\u0000${target.slot}`;
+      const seq = ++writeSeqRef.current;
       // A clear is written at once; queued text needs a flush later.
       unsyncedRef.current = !!value && !flush;
       void enqueueWrite(async () => {
@@ -259,7 +266,14 @@ export function useSyncedRoomDraft({
               flush,
             })
           : await clearSyncedDraft(target.roomId, target.slot);
-        if (updatedAt !== undefined && targetKeyRef.current === key) stampRef.current = updatedAt;
+        if (updatedAt !== undefined && targetKeyRef.current === key) {
+          stampRef.current = updatedAt;
+          // Once Core confirms the latest write and no newer local edits occurred,
+          // mark the composer clean so later remote edits can apply while idle.
+          if (writeSeqRef.current === seq && !editedRef.current && !uncheckedRef.current) {
+            dirtyRef.current = false;
+          }
+        }
       });
     },
     [enqueueWrite]
@@ -343,8 +357,21 @@ export function useSyncedRoomDraft({
     write({ roomId, slot }, value, currentMarkdown(), true);
   }, [currentMarkdown, editor, roomId, slot, write]);
 
+  const discardLocal = useCallback(() => {
+    setPrompt(undefined);
+    // Mark empty as applied BEFORE resetting Slate so the synchronous onChange
+    // callback does not classify the local discard as a synced erase.
+    appliedRef.current = '';
+    baselineRef.current = undefined;
+    dirtyRef.current = false;
+    unsyncedRef.current = false;
+    editedRef.current = false;
+    resetEditor(editor);
+    resetEditorHistory(editor);
+  }, [editor]);
+
   return useMemo(
-    () => ({ noteChange, persist, prompt, takeRemote, keepLocal }),
-    [keepLocal, noteChange, persist, prompt, takeRemote]
+    () => ({ noteChange, persist, prompt, takeRemote, keepLocal, discardLocal }),
+    [discardLocal, keepLocal, noteChange, persist, prompt, takeRemote]
   );
 }

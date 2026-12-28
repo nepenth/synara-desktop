@@ -1,5 +1,5 @@
 import React, { RefObject, useEffect, useMemo, useRef } from 'react';
-import { Text, Box, Icon, Icons, config, Spinner, IconButton, Line, toRem } from 'folds';
+import { Text, Box, Button, Icon, Icons, config, Spinner, IconButton, Line, toRem } from 'folds';
 import { useAtomValue } from 'jotai';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -8,11 +8,15 @@ import { PageHero, PageHeroEmpty, PageHeroSection } from '../../components/page'
 import { _SearchPathSearchParams } from '../../pages/paths';
 import { useSetting } from '../../state/hooks/settings';
 import { settingsAtom } from '../../state/settings';
+import { useOpenAppSettings } from '../../state/appSettings';
+import { SettingsPages } from '../settings/settingsPages';
 import { isNativeMatrixSession } from '../verification/nativeVerification';
 import { SequenceCard } from '../../components/sequence-card';
 import { useRoomNavigate } from '../../hooks/useRoomNavigate';
 import { ScrollTopContainer } from '../../components/scroll-top-container';
 import { ContainerColor } from '../../styles/ContainerColor.css';
+import { InlineMessage } from '../../components/inline-message';
+import { composerErrorMessage } from '../room/composerSendError';
 import * as depthCss from '../../styles/Depth.css';
 import { decodeSearchParamValueArray, encodeSearchParamValueArray } from '../../pages/pathUtils';
 import { useRooms } from '../../state/hooks/roomList';
@@ -72,6 +76,7 @@ export function MessageSearch({
   const [mediaAutoLoad] = useSetting(settingsAtom, 'mediaAutoLoad');
   const [legacyUsernameColor] = useSetting(settingsAtom, 'legacyUsernameColor');
   const [indexedMessageSearch] = useSetting(settingsAtom, 'indexedMessageSearch');
+  const openAppSettings = useOpenAppSettings();
   const nativeSession = isNativeMatrixSession();
 
   const [hour24Clock] = useSetting(settingsAtom, 'hour24Clock');
@@ -338,6 +343,26 @@ export function MessageSearch({
           onSearch={handleSearch}
           onReset={handleSearchClear}
         />
+        {nativeSession && !indexedMessageSearch && !listingSearchEnabled && (
+          <Box>
+            <Button
+              type="button"
+              size="300"
+              radii="300"
+              variant="Secondary"
+              fill="Soft"
+              outlined
+              onClick={() =>
+                openAppSettings({
+                  page: SettingsPages.AdvancedPage,
+                  setting: 'Indexed message search',
+                })
+              }
+            >
+              <Text size="B300">Open settings</Text>
+            </Button>
+          </Box>
+        )}
         <SearchFilters
           defaultRoomsFilterName={defaultRoomsFilterName}
           allowGlobal={allowGlobal}
@@ -466,16 +491,17 @@ export function MessageSearch({
 
       {error && (
         <Box
-          className={ContainerColor({ variant: 'Critical' })}
           style={{
             padding: config.space.S300,
             borderRadius: config.radii.R400,
           }}
           direction="Column"
           gap="200"
+          alignItems="Start"
         >
-          <Text size="L400">{error.name}</Text>
-          <Text size="T300">{error.message}</Text>
+          <InlineMessage tone="critical">
+            {composerErrorMessage(error, 'Could not search messages. Try again.')}
+          </InlineMessage>
         </Box>
       )}
     </Box>

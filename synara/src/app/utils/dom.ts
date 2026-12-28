@@ -267,10 +267,16 @@ export const scrollToBottom = (scrollEl: HTMLElement, behavior?: 'auto' | 'insta
   });
 };
 
-export const copyToClipboard = (text: string) => {
-  if (navigator.clipboard) {
-    navigator.clipboard.writeText(text);
-  } else {
+export const copyToClipboard = async (text: string): Promise<boolean> => {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to execCommand fallback when clipboard permission is unavailable.
+    }
+  }
+  try {
     const host = document.body;
     const copyInput = document.createElement('input');
     copyInput.style.position = 'fixed';
@@ -280,8 +286,11 @@ export const copyToClipboard = (text: string) => {
 
     copyInput.select();
     copyInput.setSelectionRange(0, 99999);
-    document.execCommand('Copy');
+    const ok = document.execCommand('Copy');
     copyInput.remove();
+    return ok;
+  } catch {
+    return false;
   }
 };
 

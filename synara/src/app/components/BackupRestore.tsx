@@ -1,6 +1,10 @@
-import React, { FormEventHandler, useCallback } from 'react';
-import { Badge, Box, Button, color, Spinner, Text } from 'folds';
+import React, { FormEventHandler, useCallback, useState } from 'react';
+import { Badge, Box, Button, color, config, Icon, Icons, Spinner, Text } from 'folds';
+import { InlineMessage } from './inline-message';
 import { InfoCard } from './info-card';
+import { showToast } from './toast';
+import { copyToClipboard } from '../utils/dom';
+import { composerErrorMessage } from '../features/room/composerSendError';
 import { AsyncStatus, useAsyncCallback } from '../hooks/useAsyncCallback';
 import { useNativeKeyBackup } from '../hooks/useNativeKeyBackup';
 import {
@@ -116,64 +120,114 @@ export function BackupRestoreTile() {
           {status.deviceState.replaceAll('_', ' ')}
         </Text>
       )}
-      <Box as="form" onSubmit={handleSubmit} direction="Column" gap="100">
-        <Text size="L400">
-          {action === 'setup_required' ? 'New Recovery Passphrase' : 'Recovery Key or Passphrase'}
+      {action === 'setup_required' ? (
+        <Text size="T200" priority="300">
+          Set up recovery above to create and connect your encrypted key backup.
         </Text>
-        <Box gap="200" alignItems="End">
-          <Box grow="Yes">
-            <PasswordInput
-              name="recoveryInput"
-              size="400"
-              variant="Secondary"
-              radii="300"
-              required
-              readOnly={working}
-            />
-          </Box>
-          {action === 'setup_required' && (
+      ) : (
+        <Box as="form" onSubmit={handleSubmit} direction="Column" gap="100">
+          <Text size="L400">Recovery Key or Passphrase</Text>
+          <Box gap="200" alignItems="End">
             <Box grow="Yes">
               <PasswordInput
-                name="confirmRecoveryInput"
-                aria-label="Confirm recovery passphrase"
+                name="recoveryInput"
                 size="400"
-                variant="Secondary"
+                variant="Background"
+                outlined
                 radii="300"
                 required
                 readOnly={working}
-                onChange={(event) => event.currentTarget.setCustomValidity('')}
               />
             </Box>
-          )}
-          <Button
-            type="submit"
-            size="400"
-            variant={action === 'repair_required' ? 'Warning' : 'Success'}
-            radii="300"
-            disabled={working}
-            before={working ? <Spinner size="100" variant="Secondary" fill="Soft" /> : undefined}
-          >
-            <Text size="B300">{nativeBackupActionLabel(action)}</Text>
-          </Button>
+            <Button
+              type="submit"
+              size="400"
+              variant={action === 'repair_required' ? 'Warning' : 'Primary'}
+              fill="Solid"
+              radii="300"
+              disabled={working}
+              before={working ? <Spinner size="100" variant="Primary" fill="Solid" /> : undefined}
+            >
+              <Text size="B300">{nativeBackupActionLabel(action)}</Text>
+            </Button>
+          </Box>
         </Box>
-      </Box>
+      )}
       {operationState.status === AsyncStatus.Success && operationState.data && (
-        <Box direction="Column" gap="100">
-          <Text size="T200" style={{ color: color.Success.Main }}>
-            <b>Backup is ready. Copy this recovery key now and keep it somewhere safe.</b>
-          </Text>
-          <Text size="T200" style={{ wordBreak: 'break-all' }}>
-            {operationState.data}
-          </Text>
-        </Box>
+        <BackupRecoveryKeyBox recoveryKey={operationState.data} />
       )}
       {(error || operationState.status === AsyncStatus.Error) && (
-        <Text size="T200" style={{ color: color.Critical.Main }}>
-          <b>
-            {operationState.status === AsyncStatus.Error ? operationState.error.message : error}
-          </b>
-        </Text>
+        <InlineMessage tone="critical">
+          {operationState.status === AsyncStatus.Error
+            ? composerErrorMessage(
+                operationState.error,
+                'Could not update encryption backup. Try again.'
+              )
+            : error}
+        </InlineMessage>
       )}
     </InfoCard>
+  );
+}
+
+function BackupRecoveryKeyBox({ recoveryKey }: { recoveryKey: string }) {
+  const [copied, setCopied] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+
+  return (
+    <Box direction="Column" gap="200">
+      <InlineMessage tone="success">
+        Backup is ready. Copy this recovery key now and keep it somewhere safe.
+      </InlineMessage>
+      <Box
+        style={{
+          padding: config.space.S300,
+          borderRadius: config.radii.R300,
+          backgroundColor: 'var(--synara-well-background, transparent)',
+          border: '1px solid var(--synara-control-outline, currentColor)',
+          userSelect: revealed ? 'all' : 'none',
+        }}
+      >
+        <Text size="T200" style={{ fontFamily: 'var(--font-mono)', wordBreak: 'break-all' }}>
+          {revealed ? recoveryKey : '•••• •••• •••• •••• •••• •••• •••• ••••'}
+        </Text>
+      </Box>
+      <Box gap="200" wrap="Wrap">
+        <Button
+          type="button"
+          size="300"
+          radii="300"
+          variant="Primary"
+          fill="Solid"
+          before={<Icon size="100" src={copied ? Icons.Check : Icons.Link} />}
+          onClick={() => {
+            void copyToClipboard(recoveryKey).then((ok) => {
+              if (ok) {
+                setCopied(true);
+                showToast('Recovery key copied.', { tone: 'success' });
+              } else {
+                showToast('Could not copy recovery key. Reveal and copy it manually.', {
+                  tone: 'critical',
+                });
+              }
+            });
+          }}
+        >
+          <Text size="B300">{copied ? 'Copied' : 'Copy recovery key'}</Text>
+        </Button>
+        <Button
+          type="button"
+          size="300"
+          radii="300"
+          variant="Secondary"
+          fill="Soft"
+          outlined
+          aria-pressed={revealed}
+          onClick={() => setRevealed((prev) => !prev)}
+        >
+          <Text size="B300">{revealed ? 'Hide key' : 'Reveal key'}</Text>
+        </Button>
+      </Box>
+    </Box>
   );
 }

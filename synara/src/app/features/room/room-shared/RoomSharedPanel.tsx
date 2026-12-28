@@ -26,6 +26,7 @@ import { timeDayMonYear } from '../../../utils/time';
 import { nativeMediaDisplayUrl, nativeThumbnailContentUri } from '../../../matrix/media';
 import { Time } from '../../../components/message';
 import { SlidingChipRow } from '../../../components/ui';
+import { InlineMessage } from '../../../components/inline-message';
 import { useRoomNavigate } from '../../../hooks/useRoomNavigate';
 import { useSetting } from '../../../state/hooks/settings';
 import { settingsAtom } from '../../../state/settings';
@@ -138,15 +139,18 @@ function RoomSharedRow({
           </Text>
           <Time ts={message.ts} hour24Clock={hour24Clock} dateFormatString={dateFormatString} />
         </Box>
-        <Chip
+        <Button
           className={depthCss.quietInteractiveSurface}
           variant="Secondary"
-          radii="Pill"
+          fill="Soft"
+          outlined
+          size="300"
+          radii="300"
           onClick={() => onJump(message.eventId)}
           aria-label={`Jump to the message from ${senderName}`}
         >
-          <Text size="T200">Jump to message</Text>
-        </Chip>
+          <Text size="B300">Jump to message</Text>
+        </Button>
       </Box>
       {message.attachment && <AttachmentLine attachment={message.attachment} />}
       {message.links.map((link) => {
@@ -352,6 +356,7 @@ export function RoomSharedPanel({ room, requestClose, closeOnJump }: RoomSharedP
                 aria-checked={selected}
                 aria-label={`${item.label}, ${counts[item.id]}`}
                 onClick={() => setKind(item.id)}
+                before={selected ? <Icon size="50" src={Icons.Check} /> : undefined}
                 after={
                   counts[item.id] > 0 ? (
                     <Text className={selected ? undefined : css.KindCount} size="T200">
@@ -378,6 +383,7 @@ export function RoomSharedPanel({ room, requestClose, closeOnJump }: RoomSharedP
                 role="radio"
                 aria-checked={selected}
                 onClick={() => setRange(item.id)}
+                before={selected ? <Icon size="50" src={Icons.Check} /> : undefined}
               >
                 <Text size="T200">{item.label}</Text>
               </Chip>
@@ -428,6 +434,7 @@ export function RoomSharedPanel({ room, requestClose, closeOnJump }: RoomSharedP
                 radii="300"
                 variant="Secondary"
                 fill="Soft"
+                outlined
                 onClick={() => setBatchBudget(batchCount + ROOM_SHARED_AUTO_BATCHES)}
               >
                 <Text size="B300">Keep looking</Text>
@@ -436,17 +443,18 @@ export function RoomSharedPanel({ room, requestClose, closeOnJump }: RoomSharedP
           )}
           {error && (
             <Box className={css.Status} direction="Column" gap="200" alignItems="Start">
-              <Text size="T300">
+              <InlineMessage tone="critical">
                 {batchCount === 0
                   ? 'The links and files could not be loaded.'
                   : 'Older messages could not be loaded.'}
-              </Text>
+              </InlineMessage>
               <Button
                 className={depthCss.quietInteractiveSurface}
                 size="300"
                 radii="300"
                 variant="Secondary"
                 fill="Soft"
+                outlined
                 onClick={() => (batchCount === 0 ? handleRefresh() : void fetchNextPage())}
               >
                 <Text size="B300">Try again</Text>

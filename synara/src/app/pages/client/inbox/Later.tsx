@@ -6,9 +6,9 @@ import {
   Icon,
   IconButton,
   Icons,
+  Input,
   Scroll,
   Text,
-  color,
   config,
   toRem,
 } from 'folds';
@@ -32,6 +32,8 @@ import {
 } from '../../../components/page';
 import { ScreenSize, useScreenSizeContext } from '../../../hooks/useScreenSize';
 import { BackRouteHandler } from '../../../components/BackRouteHandler';
+import { ConfirmDialog } from '../../../components/confirm-dialog';
+import { InlineMessage } from '../../../components/inline-message';
 import { useRoomNavigate } from '../../../hooks/useRoomNavigate';
 import { SequenceCard } from '../../../components/sequence-card';
 import { getMemberDisplayName, getThreadRootEventId } from '../../../utils/room';
@@ -75,14 +77,24 @@ const fromDateTimeLocal = (value: string): number | undefined => {
   return Number.isFinite(ts) ? ts : undefined;
 };
 
+const MSGTYPE_PREVIEW_LABELS: Record<string, string> = {
+  'm.image': 'Image',
+  'm.video': 'Video',
+  'm.audio': 'Audio message',
+  'm.file': 'File',
+  'm.location': 'Location',
+};
+
 const getEventPreview = (
   eventType: string | undefined,
   content: { body?: unknown; msgtype?: unknown } | undefined,
   fallback: string
 ): string => {
   if (eventType === 'm.room.encrypted') return 'Encrypted message';
-  if (typeof content?.body === 'string') return content.body;
-  if (typeof content?.msgtype === 'string') return content.msgtype;
+  if (typeof content?.body === 'string' && content.body.trim()) return content.body;
+  if (typeof content?.msgtype === 'string') {
+    return MSGTYPE_PREVIEW_LABELS[content.msgtype] ?? fallback;
+  }
   return fallback;
 };
 
@@ -113,7 +125,7 @@ function LaterItemCard({ item }: LaterItemCardProps) {
         msgtype?: unknown;
       }
     | undefined;
-  const preview = getEventPreview(event?.getType(), eventContent, item.eventId);
+  const preview = getEventPreview(event?.getType(), eventContent, 'Saved message');
 
   const openEventId = getThreadRootEventId(event) ?? item.eventId;
   const handleOpen = () => navigateRoom(item.roomId, openEventId);
@@ -165,9 +177,10 @@ function LaterItemCard({ item }: LaterItemCardProps) {
         <Box direction="Column" gap="100" grow="Yes" style={{ minWidth: 0 }}>
           <Box gap="200" alignItems="Center">
             <Text size="H5" truncate>
-              {room?.name ?? item.roomId}
+              {room?.name ?? 'Unknown room'}
             </Text>
             <Chip
+              as="span"
               variant={item.kind === 'reminder' ? 'Primary' : 'Surface'}
               radii="Pill"
               outlined
@@ -185,12 +198,13 @@ function LaterItemCard({ item }: LaterItemCardProps) {
               </Text>
             </Chip>
             {item.completedAt && (
-              <Chip variant="Success" radii="Pill" outlined>
+              <Chip as="span" variant="Success" radii="Pill" outlined>
                 <Text size="L400">{t('modernization.later.done', 'Done')}</Text>
               </Chip>
             )}
             {dueLabel && (
               <Chip
+                as="span"
                 variant={item.dueTs && item.dueTs <= Date.now() ? 'Success' : 'Surface'}
                 radii="Pill"
                 outlined
@@ -206,11 +220,25 @@ function LaterItemCard({ item }: LaterItemCardProps) {
           )}
         </Box>
         <Box shrink="No" gap="200">
-          <Button size="300" variant="Secondary" onClick={handleOpen}>
+          <Button
+            size="300"
+            radii="300"
+            variant="Secondary"
+            fill="Soft"
+            outlined
+            onClick={handleOpen}
+          >
             <Text size="B300">{t('modernization.later.open', 'Open')}</Text>
           </Button>
           {!item.completedAt && (
-            <Button size="300" variant="Success" fill="None" disabled={busy} onClick={handleDone}>
+            <Button
+              size="300"
+              radii="300"
+              variant="Primary"
+              fill="Solid"
+              disabled={busy}
+              onClick={handleDone}
+            >
               <Text size="B300">{t('modernization.later.done', 'Done')}</Text>
             </Button>
           )}
@@ -223,8 +251,10 @@ function LaterItemCard({ item }: LaterItemCardProps) {
         <Box gap="200" wrap="Wrap" alignItems="Center">
           <Button
             size="300"
+            radii="300"
             variant="Secondary"
-            fill="None"
+            fill="Soft"
+            outlined
             disabled={busy}
             onClick={() => void handleSnooze(Date.now() + 20 * 60_000)}
           >
@@ -232,8 +262,10 @@ function LaterItemCard({ item }: LaterItemCardProps) {
           </Button>
           <Button
             size="300"
+            radii="300"
             variant="Secondary"
-            fill="None"
+            fill="Soft"
+            outlined
             disabled={busy}
             onClick={() => void handleSnooze(Date.now() + 60 * 60_000)}
           >
@@ -241,8 +273,10 @@ function LaterItemCard({ item }: LaterItemCardProps) {
           </Button>
           <Button
             size="300"
+            radii="300"
             variant="Secondary"
-            fill="None"
+            fill="Soft"
+            outlined
             disabled={busy}
             onClick={() => void handleSnooze(tomorrow.getTime())}
           >
@@ -250,8 +284,10 @@ function LaterItemCard({ item }: LaterItemCardProps) {
           </Button>
           <Button
             size="300"
+            radii="300"
             variant="Secondary"
-            fill="None"
+            fill="Soft"
+            outlined
             onClick={() => setEditingDue((open) => !open)}
           >
             <Text size="B300">{t('modernization.later.edit_due', 'Edit due date')}</Text>
@@ -268,22 +304,29 @@ function LaterItemCard({ item }: LaterItemCardProps) {
             void handleSaveCustomDue();
           }}
         >
-          <input
+          <Input
             type="datetime-local"
+            size="300"
+            radii="300"
+            variant="Background"
+            outlined
             value={customDue}
             aria-label={t('modernization.later.custom_due_aria_label', 'Custom reminder due date')}
             onChange={(evt) => setCustomDue(evt.currentTarget.value)}
           />
-          <Button type="submit" size="300" variant="Primary" disabled={busy}>
+          <Button
+            type="submit"
+            size="300"
+            radii="300"
+            variant="Primary"
+            fill="Solid"
+            disabled={busy}
+          >
             <Text size="B300">{t('modernization.later.save_due', 'Save due date')}</Text>
           </Button>
         </Box>
       )}
-      {actionError && (
-        <Text size="T200" role="alert" style={{ color: color.Critical.Main }}>
-          {actionError}
-        </Text>
-      )}
+      {actionError && <InlineMessage tone="critical">{actionError}</InlineMessage>}
     </SequenceCard>
   );
 }
@@ -308,12 +351,14 @@ export function Later() {
   });
   const virtualItems = virtualizer.getVirtualItems();
 
+  const [confirmClearDone, setConfirmClearDone] = useState(false);
   const [clearDoneState, clearDone] = useAsyncCallback(
     useCallback(() => clearCompletedLaterWithNativeOwner(), [])
   );
   const handleClearDone = () => {
-    // The failure is rendered from `clearDoneState`.
-    clearDone().catch(() => {});
+    clearDone()
+      .then(() => setConfirmClearDone(false))
+      .catch(() => {});
   };
 
   return (
@@ -341,8 +386,11 @@ export function Later() {
           <Box grow="Yes" basis="No" justifyContent="End">
             <Button
               size="300"
+              radii="300"
               variant={showDone ? 'Primary' : 'Secondary'}
-              fill={showDone ? 'Solid' : 'None'}
+              fill={showDone ? 'Solid' : 'Soft'}
+              outlined={!showDone}
+              aria-pressed={showDone}
               onClick={() => setShowDone((shown) => !shown)}
             >
               <Text size="B300">
@@ -356,10 +404,12 @@ export function Later() {
             {doneItems.length > 0 && (
               <Button
                 size="300"
-                variant="Secondary"
-                fill="None"
+                variant="Critical"
+                fill="Soft"
+                outlined
+                radii="300"
                 disabled={clearDoneState.status === AsyncStatus.Loading}
-                onClick={handleClearDone}
+                onClick={() => setConfirmClearDone(true)}
               >
                 <Text size="B300">
                   {t('modernization.later.clear_completed', 'Clear completed')}
@@ -369,15 +419,32 @@ export function Later() {
           </Box>
         </Box>
       </PageHeader>
+      {confirmClearDone && (
+        <ConfirmDialog
+          title="Clear completed items?"
+          description={`This permanently removes ${doneItems.length} completed ${doneItems.length === 1 ? 'item' : 'items'} from Later.`}
+          confirmLabel="Clear completed"
+          busyLabel="Clearing…"
+          tone="critical"
+          busy={clearDoneState.status === AsyncStatus.Loading}
+          error={
+            clearDoneState.status === AsyncStatus.Error
+              ? "Couldn't clear completed items. Try again."
+              : undefined
+          }
+          onConfirm={handleClearDone}
+          onCancel={() => setConfirmClearDone(false)}
+        />
+      )}
       <Scroll ref={scrollRef} hideTrack visibility="Hover">
         <PageContent>
           <PageContentCenter>
             <Box direction="Column" gap="300">
               <span data-spacing-node />
               {clearDoneState.status === AsyncStatus.Error && (
-                <Text size="T200" role="alert" style={{ color: color.Critical.Main }}>
+                <InlineMessage tone="critical">
                   Couldn&apos;t clear completed items. Try again.
-                </Text>
+                </InlineMessage>
               )}
               {items.length > 0 && (
                 <div
@@ -415,10 +482,15 @@ export function Later() {
                       : t('modernization.later.empty', 'No saved messages or reminders.')}
                   </Text>
                   <Text size="T200" priority="300">
-                    {t(
-                      'modernization.later.empty_description',
-                      'Use a message menu to save something for later or set a reminder.'
-                    )}
+                    {showDone
+                      ? t(
+                          'modernization.later.empty_done_description',
+                          'Items you mark as done will appear here.'
+                        )
+                      : t(
+                          'modernization.later.empty_description',
+                          'Use a message menu to save something for later or set a reminder.'
+                        )}
                   </Text>
                 </SequenceCard>
               )}

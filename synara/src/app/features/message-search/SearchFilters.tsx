@@ -95,6 +95,7 @@ function OrderButton({ order, onChange, recentOnly }: OrderButtonProps) {
                 size="300"
                 radii="300"
                 aria-pressed={!rankOrder}
+                after={!rankOrder ? <Icon size="100" src={Icons.Check} /> : undefined}
               >
                 <Text size="T300">Recent</Text>
               </MenuItem>
@@ -106,6 +107,7 @@ function OrderButton({ order, onChange, recentOnly }: OrderButtonProps) {
                   size="300"
                   radii="300"
                   aria-pressed={rankOrder}
+                  after={rankOrder ? <Icon size="100" src={Icons.Check} /> : undefined}
                 >
                   <Text size="T300">Relevance</Text>
                 </MenuItem>
@@ -115,15 +117,19 @@ function OrderButton({ order, onChange, recentOnly }: OrderButtonProps) {
         </FocusTrap>
       }
     >
-      <Chip
-        className={depthCss.quietInteractiveSurface}
-        variant="SurfaceVariant"
-        radii="Pill"
-        after={<Icon size="50" src={Icons.Sort} />}
+      <Button
+        variant="Secondary"
+        fill="Soft"
+        outlined
+        size="300"
+        radii="300"
+        aria-haspopup="menu"
+        aria-expanded={!!menuAnchor}
+        after={<Icon size="100" src={Icons.ArrowUpDown} />}
         onClick={handleOpenMenu}
       >
-        {rankOrder ? <Text size="T200">Relevance</Text> : <Text size="T200">Recent</Text>}
-      </Chip>
+        {rankOrder ? <Text size="B300">Relevance</Text> : <Text size="B300">Recent</Text>}
+      </Button>
     </PopOut>
   );
 }
@@ -240,6 +246,9 @@ function SelectRoomButton({ roomList, selectedRooms, onChange }: SelectRoomButto
                   onChange={handleSearchChange}
                   size="300"
                   radii="300"
+                  variant="Background"
+                  outlined
+                  aria-label="Filter rooms"
                   after={
                     searchResult && searchResult.items.length > 0 ? (
                       <Badge variant="Secondary" size="400" radii="Pill">
@@ -302,6 +311,7 @@ function SelectRoomButton({ roomList, selectedRooms, onChange }: SelectRoomButto
                                 )}
                               />
                             }
+                            after={selected ? <Icon size="100" src={Icons.Check} /> : undefined}
                           >
                             <Text truncate size="T300">
                               {room.name}
@@ -318,7 +328,8 @@ function SelectRoomButton({ roomList, selectedRooms, onChange }: SelectRoomButto
                 <Button
                   className={depthCss.quietInteractiveSurface}
                   size="300"
-                  variant="Secondary"
+                  variant="Primary"
+                  fill="Solid"
                   radii="300"
                   onClick={handleSave}
                 >
@@ -334,6 +345,7 @@ function SelectRoomButton({ roomList, selectedRooms, onChange }: SelectRoomButto
                   radii="300"
                   variant="Secondary"
                   fill="Soft"
+                  outlined
                   onClick={handleDeselectAll}
                   disabled={!localSelected || localSelected.length === 0}
                 >
@@ -345,15 +357,20 @@ function SelectRoomButton({ roomList, selectedRooms, onChange }: SelectRoomButto
         </FocusTrap>
       }
     >
-      <Chip
+      <Button
         className={depthCss.quietInteractiveSurface}
         onClick={handleOpenMenu}
-        variant="SurfaceVariant"
-        radii="Pill"
+        variant="Secondary"
+        fill="Soft"
+        outlined
+        size="300"
+        radii="300"
+        aria-haspopup="menu"
+        aria-expanded={!!menuAnchor}
         before={<Icon size="100" src={Icons.PlusCircle} />}
       >
-        <Text size="T200">Select Rooms</Text>
-      </Chip>
+        <Text size="B300">Select Rooms</Text>
+      </Button>
     </PopOut>
   );
 }
@@ -398,9 +415,14 @@ export function SearchFilters({
 }: SearchFiltersProps) {
   const { t } = useTranslation();
   const senderListId = useId();
+  const senderInputId = useId();
+  const fromInputId = useId();
+  const toInputId = useId();
   const [senderText, setSenderText] = useState(senders?.join(', ') ?? '');
   const [fromText, setFromText] = useState(fromDate ?? '');
   const [toText, setToText] = useState(toDate ?? '');
+  const senderDirty = senderText.trim() !== (senders?.join(', ') ?? '').trim();
+  const datesDirty = fromText !== (fromDate ?? '') || toText !== (toDate ?? '');
 
   useEffect(() => {
     setSenderText(senders?.join(', ') ?? '');
@@ -449,6 +471,22 @@ export function SearchFilters({
     setToText('');
     onDateRangeChange();
   };
+  const hasActiveFilters = Boolean(
+    (selectedRooms && selectedRooms.length > 0) ||
+    (type && type !== MessageSearchTypeFilter.All) ||
+    (senders && senders.length > 0) ||
+    fromDate ||
+    toDate
+  );
+  const handleClearAllFilters = () => {
+    onSelectedRoomsChange(undefined);
+    onTypeChange(MessageSearchTypeFilter.All);
+    setSenderText('');
+    onSendersChange(undefined);
+    setFromText('');
+    setToText('');
+    onDateRangeChange(undefined, undefined);
+  };
 
   return (
     <Box direction="Column" gap="100">
@@ -491,6 +529,8 @@ export function SearchFilters({
               key={roomId}
               className={depthCss.quietInteractiveSurface}
               variant="Success"
+              outlined
+              aria-label={`Remove ${room.name} filter`}
               onClick={() => onSelectedRoomsChange(selectedRooms.filter((rId) => rId !== roomId))}
               radii="Pill"
               before={
@@ -532,14 +572,31 @@ export function SearchFilters({
           );
         })}
         <OrderButton order={order} onChange={onOrderChange} recentOnly={recentOnly} />
+        {hasActiveFilters && (
+          <Button
+            type="button"
+            size="300"
+            radii="300"
+            variant="Secondary"
+            fill="Soft"
+            outlined
+            onClick={handleClearAllFilters}
+          >
+            <Text size="B300">{t('modernization.search.clear_filters', 'Clear filters')}</Text>
+          </Button>
+        )}
       </Box>
       <Box gap="200" wrap="Wrap" alignItems="End">
         <Box as="form" onSubmit={handleSenderSubmit} gap="100" alignItems="End">
           <Box direction="Column" gap="100">
-            <Text size="L400">{t('modernization.search.sender_label', 'Sender')}</Text>
+            <Text as="label" htmlFor={senderInputId} size="L400">
+              {t('modernization.search.sender_label', 'Sender')}
+            </Text>
             <Input
+              id={senderInputId}
               size="300"
               radii="300"
+              variant="Background"
               outlined
               list={senderListId}
               value={senderText}
@@ -558,15 +615,23 @@ export function SearchFilters({
               ))}
             </datalist>
           </Box>
-          <Button className={depthCss.quietInteractiveSurface} size="300" radii="300" type="submit">
-            <Text size="B300">{t('modernization.search.apply', 'Apply')}</Text>
-          </Button>
           <Button
-            className={depthCss.quietInteractiveSurface}
             size="300"
             radii="300"
             variant="Secondary"
             fill="Soft"
+            outlined
+            type="submit"
+            disabled={!senderDirty}
+          >
+            <Text size="B300">{t('modernization.search.apply', 'Apply')}</Text>
+          </Button>
+          <Button
+            size="300"
+            radii="300"
+            variant="Secondary"
+            fill="Soft"
+            outlined
             type="button"
             onClick={handleSenderClear}
             disabled={!senderText && !senders}
@@ -576,10 +641,14 @@ export function SearchFilters({
         </Box>
         <Box as="form" onSubmit={handleDateSubmit} gap="100" alignItems="End">
           <Box direction="Column" gap="100">
-            <Text size="L400">{t('modernization.search.from_label', 'From')}</Text>
+            <Text as="label" htmlFor={fromInputId} size="L400">
+              {t('modernization.search.from_label', 'From')}
+            </Text>
             <Input
+              id={fromInputId}
               size="300"
               radii="300"
+              variant="Background"
               outlined
               type="date"
               value={fromText}
@@ -588,10 +657,14 @@ export function SearchFilters({
             />
           </Box>
           <Box direction="Column" gap="100">
-            <Text size="L400">{t('modernization.search.to_label', 'To')}</Text>
+            <Text as="label" htmlFor={toInputId} size="L400">
+              {t('modernization.search.to_label', 'To')}
+            </Text>
             <Input
+              id={toInputId}
               size="300"
               radii="300"
+              variant="Background"
               outlined
               type="date"
               value={toText}
@@ -599,15 +672,23 @@ export function SearchFilters({
               aria-label={t('modernization.search.to_aria_label', 'Search to date')}
             />
           </Box>
-          <Button className={depthCss.quietInteractiveSurface} size="300" radii="300" type="submit">
+          <Button
+            size="300"
+            radii="300"
+            variant="Secondary"
+            fill="Soft"
+            outlined
+            type="submit"
+            disabled={!datesDirty}
+          >
             <Text size="B300">{t('modernization.search.apply_dates', 'Apply dates')}</Text>
           </Button>
           <Button
-            className={depthCss.quietInteractiveSurface}
             size="300"
             radii="300"
             variant={isLastNDaysDateRange(fromDate, toDate, 7) ? 'Success' : 'Secondary'}
             fill="Soft"
+            outlined
             type="button"
             aria-pressed={isLastNDaysDateRange(fromDate, toDate, 7)}
             onClick={() => {
@@ -620,11 +701,11 @@ export function SearchFilters({
             <Text size="B300">{t('modernization.search.last_seven_days', 'Last 7 days')}</Text>
           </Button>
           <Button
-            className={depthCss.quietInteractiveSurface}
             size="300"
             radii="300"
             variant="Secondary"
             fill="Soft"
+            outlined
             type="button"
             onClick={handleDateClear}
             disabled={!fromText && !toText && !fromDate && !toDate}

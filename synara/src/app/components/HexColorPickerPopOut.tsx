@@ -2,6 +2,7 @@ import FocusTrap from './FocusTrap';
 import { Box, Button, config, Menu, PopOut, RectCords, Text } from 'folds';
 import React, { MouseEventHandler, ReactNode, useState } from 'react';
 import { stopPropagation } from '../utils/keyboard';
+import * as depthCss from '../styles/Depth.css';
 
 type HexColorPickerPopOutProps = {
   children: (onOpen: MouseEventHandler<HTMLElement>, opened: boolean) => ReactNode;
@@ -29,6 +30,7 @@ export function HexColorPickerPopOut({ picker, onRemove, children }: HexColorPic
           }}
         >
           <Menu
+            className={depthCss.floatingSurface}
             style={{
               padding: config.space.S100,
               borderRadius: config.radii.R500,
@@ -40,8 +42,9 @@ export function HexColorPickerPopOut({ picker, onRemove, children }: HexColorPic
               {onRemove && (
                 <Button
                   size="300"
-                  variant="Secondary"
+                  variant="Critical"
                   fill="Soft"
+                  outlined
                   radii="400"
                   onClick={() => onRemove()}
                 >

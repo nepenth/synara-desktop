@@ -1,7 +1,7 @@
-import React from 'react';
-import { Text, Chip } from 'folds';
+import React, { useEffect, useRef, useState } from 'react';
+import { Button, Icon, Icons, Text } from 'folds';
 import { SequenceCard } from '../../../components/sequence-card';
-import { SequenceCardStyle, SettingsQuietControl } from '../styles.css';
+import { SequenceCardStyle, SettingsTonalButton } from '../styles.css';
 import { SettingTile } from '../../../components/setting-tile';
 import { copyToClipboard } from '../../../utils/dom';
 import { showToast } from '../../../components/toast';
@@ -10,6 +10,23 @@ import { SettingsSection } from '../../../components/settings-layout';
 
 export function MatrixId() {
   const userId = getSafeMyUserId();
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<number | undefined>(undefined);
+
+  useEffect(
+    () => () => {
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+    },
+    []
+  );
+
+  const handleCopy = () => {
+    copyToClipboard(userId);
+    showToast('Matrix ID copied');
+    setCopied(true);
+    if (timerRef.current) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => setCopied(false), 1800);
+  };
 
   return (
     <SettingsSection title="Matrix ID">
@@ -20,20 +37,28 @@ export function MatrixId() {
         gap="400"
       >
         <SettingTile
-          title={userId}
-          after={
-            <Chip
-              className={SettingsQuietControl}
-              variant="Secondary"
-              fill="None"
-              radii="Pill"
-              onClick={() => {
-                copyToClipboard(userId);
-                showToast('Matrix ID copied');
-              }}
+          title={
+            <Text
+              as="span"
+              size="T300"
+              style={{ fontFamily: 'var(--font-mono)', userSelect: 'all' }}
             >
-              <Text size="T200">Copy</Text>
-            </Chip>
+              {userId}
+            </Text>
+          }
+          after={
+            <Button
+              className={SettingsTonalButton}
+              size="300"
+              variant="Secondary"
+              fill="Soft"
+              outlined
+              radii="300"
+              before={<Icon size="100" src={copied ? Icons.Check : Icons.Link} />}
+              onClick={handleCopy}
+            >
+              <Text size="B300">{copied ? 'Copied' : 'Copy'}</Text>
+            </Button>
           }
         />
       </SequenceCard>

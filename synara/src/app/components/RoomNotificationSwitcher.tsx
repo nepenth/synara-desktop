@@ -1,8 +1,10 @@
-import { Box, color, config, Icon, Menu, MenuItem, PopOut, RectCords, Text } from 'folds';
+import { Box, config, Icon, Icons, Menu, MenuItem, PopOut, RectCords, Text } from 'folds';
 import React, { MouseEventHandler, ReactNode, useMemo, useState } from 'react';
 import FocusTrap from './FocusTrap';
 import { useTranslation } from 'react-i18next';
 import { stopPropagation } from '../utils/keyboard';
+import * as depthCss from '../styles/Depth.css';
+import { InlineMessage } from './inline-message';
 import {
   getRoomNotificationModeIcon,
   RoomNotificationMode,
@@ -107,7 +109,7 @@ export function RoomNotificationModeSwitcher({
   return (
     <PopOut
       anchor={menuCords}
-      offset={5}
+      offset={4}
       position="Right"
       align="Start"
       content={
@@ -122,7 +124,7 @@ export function RoomNotificationModeSwitcher({
             escapeDeactivates: stopPropagation,
           }}
         >
-          <Menu>
+          <Menu className={depthCss.floatingSurface}>
             <Box direction="Column" gap="100" style={{ padding: config.space.S100 }}>
               {modes.map((mode) => (
                 <MenuItem
@@ -140,6 +142,7 @@ export function RoomNotificationModeSwitcher({
                       filled={mode === value}
                     />
                   }
+                  after={mode === value ? <Icon size="100" src={Icons.Check} /> : undefined}
                 >
                   <Text size="T300">
                     {mode === value ? <b>{modeToStr[mode].title}</b> : modeToStr[mode].title}
@@ -150,20 +153,19 @@ export function RoomNotificationModeSwitcher({
                 </MenuItem>
               ))}
               {failedMode && (
-                <Text
-                  as="p"
-                  size="T200"
-                  role="alert"
-                  style={{ padding: config.space.S200, color: color.Critical.Main }}
-                >
-                  {`Couldn't switch this room to "${modeToStr[failedMode].title}". Try again.`}
-                </Text>
+                <Box style={{ padding: config.space.S100 }}>
+                  <InlineMessage tone="critical">
+                    {`Couldn't switch this room to "${modeToStr[failedMode].title}". Try again.`}
+                  </InlineMessage>
+                </Box>
               )}
               {!failedMode && loadFailed && (
-                <Text as="p" size="T200" priority="300" style={{ padding: config.space.S200 }}>
-                  Couldn&apos;t load this room&apos;s notification setting, so the one marked here
-                  may be out of date.
-                </Text>
+                <Box style={{ padding: config.space.S100 }}>
+                  <InlineMessage tone="info">
+                    Couldn&apos;t load this room&apos;s notification setting, so the one marked here
+                    may be out of date.
+                  </InlineMessage>
+                </Box>
               )}
             </Box>
           </Menu>

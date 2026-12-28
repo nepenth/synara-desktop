@@ -10,6 +10,7 @@ import { useAccountManagementActions } from '../../../hooks/useAccountManagement
 import { SettingTile } from '../../../components/setting-tile';
 import { openExternalUrl } from '../../../utils/appLinks';
 import { PasswordInput } from '../../../components/password-input';
+import { ConfirmDialog } from '../../../components/confirm-dialog';
 import {
   authenticateNativeDeviceDeletePassword,
   cancelNativeDeviceDelete,
@@ -171,6 +172,8 @@ export function OtherDevices({ devices, refreshDeviceList, showVerification }: O
     []
   );
 
+  const [confirmLogout, setConfirmLogout] = useState(false);
+
   return devices.length > 0 ? (
     <>
       <SettingsSection title="Other sessions">
@@ -316,7 +319,7 @@ export function OtherDevices({ devices, refreshDeviceList, showVerification }: O
                     radii="300"
                     disabled={working}
                     before={working && <Spinner variant="Critical" fill="Solid" size="100" />}
-                    onClick={() => void startDelete()}
+                    onClick={() => setConfirmLogout(true)}
                   >
                     <Text size="B300">Log out</Text>
                   </Button>
@@ -325,6 +328,21 @@ export function OtherDevices({ devices, refreshDeviceList, showVerification }: O
             </Box>
           </Box>
         </Menu>
+      )}
+      {confirmLogout && (
+        <ConfirmDialog
+          title={`Log out ${deleted.size} ${deleted.size === 1 ? 'session' : 'sessions'}?`}
+          description="Selected sessions will be signed out and will need to sign in again."
+          confirmLabel="Log out sessions"
+          busyLabel="Logging out…"
+          busy={working}
+          tone="critical"
+          onConfirm={() => {
+            setConfirmLogout(false);
+            void startDelete();
+          }}
+          onCancel={() => setConfirmLogout(false)}
+        />
       )}
     </>
   ) : null;

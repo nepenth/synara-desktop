@@ -115,6 +115,7 @@ enum SharedCoreTimelineRows {
             isEncrypted: row.kind == .encrypted
         )
         item.encryptionShield = encryptionShield(from: row.encryptionShield)
+        item.systemNoticeCategory = systemNoticeCategory(rowKind: row.kind, body: row.body)
         item.transactionID = row.transactionId
         item.localEcho = TimelineLocalEchoState(
             coreState: row.localEchoState,
@@ -223,6 +224,32 @@ enum SharedCoreTimelineRows {
             }
             return .unknown(type: rowKind.wireLabel)
         }
+    }
+
+    /// Classifies Core's `.membership` rows as `.membership` and Core's
+    /// `.state` rows produced by `TimelineItemContent::ProfileChange`
+    /// (`profile_change_summary`) as `.profile`, leaving room state lines
+    /// (`Room avatar updated`, room name/topic, encryption, etc.) as `.state`.
+    static func systemNoticeCategory(
+        rowKind: TimelineRowKindDto,
+        body: String
+    ) -> TimelineItem.SystemNoticeCategory {
+        if rowKind == .membership {
+            return .membership
+        }
+        guard rowKind == .state else { return .state }
+        let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.contains(" is now ")
+            || trimmed.hasSuffix(" updated their profile")
+            || trimmed.hasSuffix(" set a display name")
+            || trimmed.hasSuffix(" cleared their display name")
+            || trimmed.hasSuffix(" updated their display name")
+            || trimmed.hasSuffix(" updated their avatar")
+            || trimmed.hasPrefix("Profile updated for ")
+        {
+            return .profile
+        }
+        return .state
     }
 
     static func reactions(from rows: [TimelineViewReactionDto]) -> [String: Int] {

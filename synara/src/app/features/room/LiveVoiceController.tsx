@@ -39,6 +39,29 @@ let snapshot: StoreSnapshot = {
 let generalVoiceOpen = false;
 const generalVoiceListeners = new Set<() => void>();
 
+let mountedRoomVoiceBars = 0;
+const mountedRoomBarListeners = new Set<() => void>();
+
+export function registerMountedRoomVoiceBar(): () => void {
+  mountedRoomVoiceBars += 1;
+  mountedRoomBarListeners.forEach((fn) => fn());
+  return () => {
+    mountedRoomVoiceBars = Math.max(0, mountedRoomVoiceBars - 1);
+    mountedRoomBarListeners.forEach((fn) => fn());
+  };
+}
+
+export function useHasMountedRoomVoiceBar(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      mountedRoomBarListeners.add(cb);
+      return () => mountedRoomBarListeners.delete(cb);
+    },
+    () => mountedRoomVoiceBars > 0,
+    () => false
+  );
+}
+
 export function openGeneralLiveVoice(): void {
   if (generalVoiceOpen) return;
   generalVoiceOpen = true;
@@ -248,7 +271,7 @@ export function LiveVoiceController() {
                 : 'Delegated voice request to room'
             );
           } catch {
-            showToast('Failed to send delegated voice request');
+            showToast('Failed to send delegated voice request', { tone: 'critical' });
           }
         })();
       }),

@@ -21,6 +21,7 @@ import { useAuthServerReady } from '../authServerResolution';
 import { PasswordInput } from '../../../components/password-input';
 import { ConfirmPasswordMatch } from '../../../components/ConfirmPasswordMatch';
 import { FieldError } from '../FiledError';
+import { composerErrorMessage } from '../../../features/room/composerSendError';
 import { UIAFlowOverlay } from '../../../components/UIAFlowOverlay';
 import { getLoginPath, withSearchParam } from '../../pathUtils';
 import { LoginPathSearchParams } from '../../paths';
@@ -57,6 +58,9 @@ function ResetPasswordComplete({ email }: { email?: string }) {
         <FocusTrap>
           <Dialog>
             <Box style={{ padding: config.space.S400 }} direction="Column" gap="400">
+              <Text as="h2" size="H4">
+                Password Reset Complete
+              </Text>
               <Text>
                 Password has been reset successfully. Please login with your new password.
               </Text>
@@ -94,15 +98,20 @@ function EmailVerifyDialog({
     <Dialog>
       <Box style={{ padding: config.space.S400 }} direction="Column" gap="400">
         <Box direction="Column" gap="100">
-          <Text size="H4">Verification Request Sent</Text>
+          <Text as="h2" size="H4">
+            Verification Request Sent
+          </Text>
           <Text>
             {`Please check your email "${email}" and validate before continuing further.`}
           </Text>
           {(errorCode || errorMessage) && (
-            <Text style={{ color: color.Critical.Main }}>
-              {errorCode ? `${errorCode}: ` : ''}
-              {errorMessage ?? 'Email has not been verified yet.'}
-            </Text>
+            <FieldError
+              message={
+                errorMessage && !/^M_[A-Z0-9_]+/.test(errorMessage)
+                  ? errorMessage
+                  : 'Your email has not been verified yet. Open the link in your inbox and try again.'
+              }
+            />
           )}
         </Box>
         <Button variant="Primary" onClick={onContinue} disabled={busy}>
@@ -110,12 +119,12 @@ function EmailVerifyDialog({
             Continue
           </Text>
         </Button>
-        <Button variant="Secondary" fill="Soft" onClick={onResend} disabled={busy}>
+        <Button variant="Secondary" fill="Soft" outlined onClick={onResend} disabled={busy}>
           <Text as="span" size="B400">
             Resend Email
           </Text>
         </Button>
-        <Button variant="Critical" fill="None" outlined type="button" onClick={onCancel}>
+        <Button variant="Secondary" fill="Soft" outlined type="button" onClick={onCancel}>
           <Text as="span" size="B400">
             Cancel
           </Text>
@@ -207,7 +216,10 @@ export function PasswordResetForm({ defaultEmail }: PasswordResetFormProps) {
       emailInput.focus();
       return;
     }
-    if (password !== confirmPassword) return;
+    if (password !== confirmPassword) {
+      confirmPasswordInput.focus();
+      return;
+    }
 
     const clientSecret = generatePasswordResetClientSecret();
     setFormData({ email, password, clientSecret });
@@ -216,7 +228,8 @@ export function PasswordResetForm({ defaultEmail }: PasswordResetFormProps) {
   };
 
   const handleCancel = () => {
-    window.location.reload();
+    setFormData(undefined);
+    setVerifyError(undefined);
   };
 
   const handleContinue = () => {
@@ -247,10 +260,11 @@ export function PasswordResetForm({ defaultEmail }: PasswordResetFormProps) {
         Homeserver <strong>{server}</strong> will send you an email to let you reset your password.
       </Text>
       <Box direction="Column" gap="100">
-        <Text as="label" size="L400" priority="300">
+        <Text as="label" htmlFor="reset-password-email" size="L400" priority="300">
           Email
         </Text>
         <Input
+          id="reset-password-email"
           defaultValue={defaultEmail}
           type="email"
           name="emailInput"
@@ -260,17 +274,23 @@ export function PasswordResetForm({ defaultEmail }: PasswordResetFormProps) {
           outlined
         />
         {passwordEmailState.status === AsyncStatus.Error && (
-          <FieldError message={passwordEmailState.error.message || 'Failed to send reset email.'} />
+          <FieldError
+            message={composerErrorMessage(
+              passwordEmailState.error,
+              'Could not send the reset email. Check your address and try again.'
+            )}
+          />
         )}
       </Box>
       <ConfirmPasswordMatch initialValue>
         {(match, doMatch, passRef, confPassRef) => (
           <>
             <Box direction="Column" gap="100">
-              <Text as="label" size="L400" priority="300">
+              <Text as="label" htmlFor="reset-password-new" size="L400" priority="300">
                 New Password
               </Text>
               <PasswordInput
+                id="reset-password-new"
                 ref={passRef}
                 onChange={doMatch}
                 name="passwordInput"
@@ -281,25 +301,33 @@ export function PasswordResetForm({ defaultEmail }: PasswordResetFormProps) {
               />
             </Box>
             <Box direction="Column" gap="100">
-              <Text as="label" size="L400" priority="300">
+              <Text as="label" htmlFor="reset-password-confirm" size="L400" priority="300">
                 Confirm Password
               </Text>
               <PasswordInput
+                id="reset-password-confirm"
                 ref={confPassRef}
                 onChange={doMatch}
                 name="confirmPasswordInput"
                 variant="Background"
                 size="500"
                 style={{ color: match ? undefined : color.Critical.Main }}
+                aria-invalid={!match || undefined}
                 outlined
                 required
               />
+              {!match && <FieldError message="Passwords do not match." />}
             </Box>
           </>
         )}
       </ConfirmPasswordMatch>
       {resetPasswordError && (
-        <FieldError message={resetPasswordError.message || 'Failed to reset password.'} />
+        <FieldError
+          message={composerErrorMessage(
+            resetPasswordError,
+            'Could not reset your password. Try again.'
+          )}
+        />
       )}
       <span data-spacing-node />
       <Button type="submit" variant="Primary" size="500" disabled={!serverReady}>

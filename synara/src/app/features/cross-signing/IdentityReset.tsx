@@ -55,6 +55,7 @@ export function IdentityResetDialog({ onClose }: { onClose: () => void }) {
   const pending = step === 'password' || step === 'approval';
   const openedApproval = useRef(false);
   const passwordId = useId();
+  const cancelButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (step === 'approval' && approvalUrl && !openedApproval.current) {
@@ -130,7 +131,7 @@ export function IdentityResetDialog({ onClose }: { onClose: () => void }) {
       <OverlayCenter>
         <FocusTrap
           focusTrapOptions={{
-            initialFocus: false,
+            initialFocus: () => (step === 'warning' ? cancelButtonRef.current : false) || false,
             // Escape and clicking outside behave like the close X: cancel any
             // pending reset cleanly, never while a step is running.
             onDeactivate: close,
@@ -185,7 +186,14 @@ export function IdentityResetDialog({ onClose }: { onClose: () => void }) {
                     ))}
                   </Box>
                   <Box gap="200" justifyContent="End">
-                    <Button fill="Soft" variant="Secondary" disabled={working} onClick={close}>
+                    <Button
+                      ref={cancelButtonRef}
+                      fill="Soft"
+                      outlined
+                      variant="Secondary"
+                      disabled={working}
+                      onClick={close}
+                    >
                       <Text size="B400">Cancel</Text>
                     </Button>
                     <Button
@@ -302,7 +310,14 @@ export function IdentityResetButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button size="300" radii="300" variant="Critical" fill="Soft" onClick={() => setOpen(true)}>
+      <Button
+        size="300"
+        radii="300"
+        variant="Critical"
+        fill="Soft"
+        outlined
+        onClick={() => setOpen(true)}
+      >
         <Text as="span" size="B300">
           {IDENTITY_RESET_COPY.title}
         </Text>

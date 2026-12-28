@@ -1,6 +1,9 @@
 # Settings information architecture
 
 How app Settings is organised on desktop, why, and where a new setting goes.
+For the shared control language, resting affordance rules, save semantics, and
+destructive confirmation standards across Desktop and iOS, see
+[`docs/settings-design-language.md`](./settings-design-language.md).
 Room and space settings (`features/common-settings`, `room-settings`,
 `space-settings`) are separate and not covered here.
 
@@ -25,11 +28,12 @@ Room and space settings (`features/common-settings`, `room-settings`,
 
 | Group    | Page                      | Sections                                                                     |
 | -------- | ------------------------- | ---------------------------------------------------------------------------- |
-| App      | General                   | Updates (desktop app) · Date & time · Keyboard shortcuts                     |
+| App      | General                   | Updates (desktop app) · Date & time · Room list · Keyboard shortcuts         |
 | App      | Appearance                | Theme · Text · Message display · Window (Linux shell)                        |
 | App      | Notifications             | System · Agent notifications · Direct messages · Rooms · Mentions · Keywords |
 | Chat     | Messages                  | Composer · Timeline · Drafts                                                 |
 | Chat     | Media & links             | Media · GIFs · Links                                                         |
+| Chat     | Voice (desktop app)       | Live Voice                                                                   |
 | Chat     | Privacy                   | Activity · Blocked users                                                     |
 | Account  | Account                   | Profile · Matrix ID · Password · Contact                                     |
 | Account  | Security & recovery       | Verification · Recovery · Certificate identities · Danger zone               |
@@ -127,11 +131,12 @@ Account; Log out is the last row.
 | App      | General             | Date & time                                                                                |
 | App      | Appearance          | Theme · Text · Message display                                                             |
 | App      | Notifications       | Permission · Direct messages · Rooms · Mentions · Keywords · Agent approvals · Previews · Troubleshooting |
-| Chat     | Messages            | Drafts                                                                                     |
-| Chat     | Media & links       | GIFs · Links                                                                               |
+| Chat     | Messages            | Timeline · Drafts                                                                          |
+| Chat     | Media & links       | Media · GIFs · Links                                                                       |
+| Chat     | Voice               | Direct Live Voice · Live Voice · Voice & microphone · Room replies & instructions          |
 | Chat     | Privacy             | Activity · Blocked users                                                                   |
 | Account  | Security & recovery | Verification · Recovery · Danger zone                                                      |
-| Account  | Sessions            | Sessions · This session                                                                    |
+| Account  | Sessions            | Sessions                                                                                   |
 | Advanced | Advanced            | Calls · Security details                                                                   |
 | Advanced | Diagnostics         | Delivery · Local delivery diagnostics                                                      |
 | Advanced | About               | Build · Links (What's new, Licenses, Privacy policy, Support)                              |
@@ -160,9 +165,10 @@ Desktop pages, sections and rows iOS does not have, and why:
   Urgent agent approvals, Approve once without unlocking and Show message
   content in notifications are iOS-only (time-sensitive alerts and Lock
   Screen previews).
-- **Messages › Composer** and **Timeline** (Enter adds a new line, Markdown
-  formatting, Hide membership and profile changes) are not in iOS Settings.
-- **Media & links › Media** (Load media automatically) is not in iOS Settings.
+- **Messages › Composer** (Enter adds a new line, Markdown formatting) is
+  desktop-only. **Messages › Timeline** (Hide membership changes, Hide profile
+  changes) and **Media & links › Media** (Load media automatically) match
+  desktop.
 - **Account › Matrix ID** and **Password**: the Matrix ID shows in the Account
   section; iOS has no change-password form.
 - **Security & recovery › Certificate identities** (X.509, experimental) is
@@ -176,10 +182,6 @@ Desktop pages, sections and rows iOS does not have, and why:
 - **Diagnostics** on iOS is the push delivery log, not desktop's capture
   settings.
 - **About › Credits** is Licenses, a row of About.
-
-"Sessions › This session" on iOS is the Verify this device button the
-Account page used to have; Security & recovery › Verification has the same
-action, as before.
 
 ## UX review items this resolves
 

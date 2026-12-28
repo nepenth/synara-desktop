@@ -59,14 +59,18 @@ export function RoomListSortMenu<S extends string>({
             initialFocus: false,
             onDeactivate: closeMenu,
             clickOutsideDeactivates: true,
+            isKeyForward: (evt: KeyboardEvent) => evt.key === 'ArrowDown',
+            isKeyBackward: (evt: KeyboardEvent) => evt.key === 'ArrowUp',
             escapeDeactivates: stopPropagation,
           }}
         >
-          <Menu style={{ width: toRem(190) }}>
+          <Menu role="menu" aria-label={title} style={{ width: toRem(192) }}>
             <Box direction="Column" gap="100" style={{ padding: config.space.S100 }}>
               {options.map((option) => (
                 <MenuItem
                   key={option.value}
+                  role="menuitemradio"
+                  aria-checked={value === option.value}
                   variant="Surface"
                   fill="None"
                   size="300"
@@ -91,6 +95,7 @@ export function RoomListSortMenu<S extends string>({
         variant="Surface"
         radii="300"
         fill={menuAnchor ? 'Soft' : 'None'}
+        aria-haspopup="menu"
         aria-expanded={!!menuAnchor}
         aria-label={title}
         title={title}

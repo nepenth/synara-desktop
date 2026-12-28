@@ -1,9 +1,11 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { Icon, Icons, Text } from 'folds';
+import { Button, Icon, IconButton, Icons, Text } from 'folds';
 import { TRANSIENT_MOTION, transientMotionAllowed } from '../../utils/motion';
 import { toastPlacement, type ToastPlacement } from './toastPlacement';
 import {
+  TOAST_CRITICAL_VISIBLE_MS,
+  TOAST_UNDO_VISIBLE_MS,
   TOAST_VISIBLE_MS,
   currentToast,
   dismissToast,
@@ -12,9 +14,17 @@ import {
 } from './toastStore';
 import * as css from './Toast.css';
 
+function effectiveToastDuration(toast: Toast): number {
+  if (toast.durationMs !== undefined) return toast.durationMs;
+  if (toast.action) return TOAST_UNDO_VISIBLE_MS;
+  if (toast.tone === 'critical') return TOAST_CRITICAL_VISIBLE_MS;
+  return TOAST_VISIBLE_MS;
+}
+
 function ToastView({ toast }: { toast: Toast }) {
   const ref = useRef<HTMLDivElement>(null);
   const [placement, setPlacement] = useState<ToastPlacement>();
+  const [paused, setPaused] = useState(false);
 
   // Measure, place, then rise from the cause: one finite animation.
   useLayoutEffect(() => {
@@ -38,8 +48,9 @@ function ToastView({ toast }: { toast: Toast }) {
     );
   }, [toast]);
 
-  // One timer for its life; it fades, then leaves.
+  // Pause auto-dismiss on hover or focus for actionable / critical toasts.
   useEffect(() => {
+    if (paused) return undefined;
     let fade: Animation | undefined;
     const leave = () => dismissToast(toast.id);
     const timer = window.setTimeout(() => {
@@ -55,7 +66,7 @@ function ToastView({ toast }: { toast: Toast }) {
       });
       fade.onfinish = leave;
       fade.oncancel = leave;
-    }, TOAST_VISIBLE_MS);
+    }, effectiveToastDuration(toast));
     return () => {
       window.clearTimeout(timer);
       if (fade) {
@@ -63,20 +74,63 @@ function ToastView({ toast }: { toast: Toast }) {
         fade.oncancel = null;
       }
     };
-  }, [toast]);
+  }, [toast, paused]);
+
+  const tone = toast.tone ?? 'success';
+  const interactive = Boolean(toast.action || tone === 'critical');
+  const iconSrc =
+    tone === 'critical' || tone === 'warning'
+      ? Icons.Warning
+      : tone === 'info'
+        ? Icons.Info
+        : Icons.Check;
 
   return (
     <div
       ref={ref}
       className={css.Toast}
       data-testid="toast"
+      data-tone={tone}
+      data-interactive={interactive ? 'true' : undefined}
       data-placed={placement ? 'true' : 'false'}
       style={placement ? { left: placement.left, top: placement.top } : { left: 0, top: 0 }}
+      onMouseEnter={interactive ? () => setPaused(true) : undefined}
+      onMouseLeave={interactive ? () => setPaused(false) : undefined}
+      onFocus={interactive ? () => setPaused(true) : undefined}
+      onBlur={interactive ? () => setPaused(false) : undefined}
     >
-      <Icon size="100" src={Icons.Check} aria-hidden />
+      <Icon size="100" src={iconSrc} aria-hidden />
       <Text className={css.ToastText} size="T300">
         {toast.message}
       </Text>
+      {toast.action ? (
+        <Button
+          type="button"
+          size="300"
+          radii="300"
+          variant="Secondary"
+          fill="Soft"
+          outlined
+          onClick={() => {
+            toast.action?.onClick();
+            dismissToast(toast.id);
+          }}
+        >
+          <Text size="B300">{toast.action.label}</Text>
+        </Button>
+      ) : interactive ? (
+        <IconButton
+          type="button"
+          size="300"
+          radii="Pill"
+          variant="Surface"
+          fill="None"
+          aria-label="Dismiss notification"
+          onClick={() => dismissToast(toast.id)}
+        >
+          <Icon size="100" src={Icons.Cross} />
+        </IconButton>
+      ) : null}
     </div>
   );
 }
@@ -92,10 +146,18 @@ function ToastView({ toast }: { toast: Toast }) {
  */
 export function ToastHost() {
   const toast = useSyncExternalStore(subscribeToast, currentToast, currentToast);
+  const isCritical = toast?.tone === 'critical';
   return createPortal(
-    <div role="status" aria-live="polite" aria-atomic="true">
-      {toast && <ToastView key={toast.id} toast={toast} />}
-    </div>,
+    <>
+      <div role="status" aria-live="polite" aria-atomic="true">
+        {toast && !isCritical && <ToastView key={toast.id} toast={toast} />}
+      </div>
+      {toast && isCritical && (
+        <div role="alert" aria-live="assertive" aria-atomic="true">
+          <ToastView key={toast.id} toast={toast} />
+        </div>
+      )}
+    </>,
     document.body
   );
 }

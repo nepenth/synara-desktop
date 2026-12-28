@@ -319,12 +319,22 @@ struct TimelineItem: Identifiable, Equatable {
         case unknown(type: String)
     }
 
+    enum SystemNoticeCategory: Equatable {
+        case state
+        case membership
+        case profile
+    }
+
     var isSystemNotice: Bool {
         if case .systemNotice = kind {
             return true
         }
         return false
     }
+
+    /// Distinguishes Core `.membership` (membership vs profile change) notices
+    /// from room `.state` notices (name, topic, room avatar, encryption).
+    var systemNoticeCategory: SystemNoticeCategory = .state
 
     let id: String
     let eventID: String

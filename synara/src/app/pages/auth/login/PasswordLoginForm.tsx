@@ -109,14 +109,14 @@ function UsernameHint({ server }: { server: string }) {
       }
     >
       <IconButton
-        tabIndex={-1}
         onClick={handleOpenMenu}
         type="button"
         variant="Background"
         size="300"
         radii="300"
         aria-label="Username hint"
-        aria-pressed={!!anchor}
+        aria-haspopup="dialog"
+        aria-expanded={!!anchor}
       >
         <Icon style={{ opacity: config.opacity.P300 }} size="100" src={Icons.Info} />
       </IconButton>
@@ -161,6 +161,8 @@ export function PasswordLoginForm({ defaultUsername, defaultEmail }: PasswordLog
   const passwordInputId = useId();
 
   const [storeRecoveryOpen, setStoreRecoveryOpen] = useState(false);
+  const storeRecoveryCancelRef = useRef<HTMLButtonElement>(null);
+  const storeRecoveryInputId = useId();
   const [storeRecoveryConfirmation, setStoreRecoveryConfirmation] = useState('');
   const [storeRecoveryBusy, setStoreRecoveryBusy] = useState(false);
   const [storeRecoveryDiagnostic, setStoreRecoveryDiagnostic] = useState<string>();
@@ -323,9 +325,14 @@ export function PasswordLoginForm({ defaultUsername, defaultEmail }: PasswordLog
           outlined
           required
         />
-        <Box alignItems="Start" justifyContent="SpaceBetween" gap="200">
+        <Box direction="Column" gap="200">
+          <Box justifyContent="End">
+            <Text as="span" size="T200" priority="400" align="Right">
+              <Link to={getResetPasswordPath(server)}>Forgot Password?</Link>
+            </Text>
+          </Box>
           {loginState.status === AsyncStatus.Error && (
-            <>
+            <Box direction="Column" gap="200">
               {loginState.error.errcode === LoginError.Forbidden && (
                 <FieldError message="Invalid Username or Password." />
               )}
@@ -370,13 +377,8 @@ export function PasswordLoginForm({ defaultUsername, defaultEmail }: PasswordLog
                   rebuilt. Sign in again to try the normal native login path.
                 </Text>
               )}
-            </>
+            </Box>
           )}
-          <Box grow="Yes" shrink="No" justifyContent="End">
-            <Text as="span" size="T200" priority="400" align="Right">
-              <Link to={getResetPasswordPath(server)}>Forgot Password?</Link>
-            </Text>
-          </Box>
         </Box>
       </Box>
       {loginState.status === AsyncStatus.Success && handoffFailed && (
@@ -399,7 +401,7 @@ export function PasswordLoginForm({ defaultUsername, defaultEmail }: PasswordLog
         <OverlayCenter>
           <FocusTrap
             focusTrapOptions={{
-              initialFocus: false,
+              initialFocus: () => storeRecoveryCancelRef.current ?? false,
               onDeactivate: closeStoreRecovery,
               // Escape cancels, even from the confirmation field, unless recovery is running.
               escapeDeactivates: (evt) => {
@@ -420,7 +422,7 @@ export function PasswordLoginForm({ defaultUsername, defaultEmail }: PasswordLog
                 direction="Column"
                 gap="400"
               >
-                <Text size="H4" id={storeRecoveryTitleId}>
+                <Text as="h2" size="H4" id={storeRecoveryTitleId}>
                   Archive and Rebuild Local Store?
                 </Text>
                 <Text size="T300" priority="400" id={storeRecoveryDescriptionId}>
@@ -433,10 +435,11 @@ export function PasswordLoginForm({ defaultUsername, defaultEmail }: PasswordLog
                   blocked; this action does not replace it.
                 </Text>
                 <Box direction="Column" gap="100">
-                  <Text as="label" size="L400" priority="300">
+                  <Text as="label" htmlFor={storeRecoveryInputId} size="L400" priority="300">
                     Type {STORE_RECOVERY_CONFIRMATION_TEXT} to enable this action
                   </Text>
                   <Input
+                    id={storeRecoveryInputId}
                     aria-label="Confirm archive and rebuild local Matrix store"
                     value={storeRecoveryConfirmation}
                     onChange={(evt) => setStoreRecoveryConfirmation(evt.currentTarget.value)}
@@ -449,12 +452,30 @@ export function PasswordLoginForm({ defaultUsername, defaultEmail }: PasswordLog
                 {storeRecoveryDiagnostic && (
                   <>
                     <FieldError message="Local store recovery could not be completed." />
-                    <Text as="span" size="T200" priority="400">
+                    <Text
+                      as="span"
+                      size="T200"
+                      priority="400"
+                      style={{ fontFamily: 'var(--font-mono)' }}
+                    >
                       Diagnostic code: {storeRecoveryDiagnostic}
                     </Text>
                   </>
                 )}
                 <Box direction="Column" gap="200">
+                  <Button
+                    ref={storeRecoveryCancelRef}
+                    type="button"
+                    variant="Secondary"
+                    fill="Soft"
+                    outlined
+                    onClick={closeStoreRecovery}
+                    disabled={storeRecoveryBusy}
+                  >
+                    <Text as="span" size="B400">
+                      Cancel
+                    </Text>
+                  </Button>
                   <Button
                     type="button"
                     variant="Critical"
@@ -469,17 +490,6 @@ export function PasswordLoginForm({ defaultUsername, defaultEmail }: PasswordLog
                   >
                     <Text as="span" size="B400">
                       Archive and Rebuild
-                    </Text>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="Secondary"
-                    fill="Soft"
-                    onClick={closeStoreRecovery}
-                    disabled={storeRecoveryBusy}
-                  >
-                    <Text as="span" size="B400">
-                      Cancel
                     </Text>
                   </Button>
                 </Box>

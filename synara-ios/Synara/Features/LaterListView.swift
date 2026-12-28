@@ -222,28 +222,44 @@ private struct LaterListRow: View {
     @Environment(\.synaraCanvasLayout) private var canvasLayout
 
     var body: some View {
-        Group {
-            if item.canNavigate {
-                if canvasLayout == .stacked {
-                    NavigationLink(
-                        value: AppRoute.room(id: item.roomID, eventID: item.eventID, title: roomName)
-                    ) {
-                        rowContent
+        HStack(alignment: .center, spacing: SynaraSpacing.small) {
+            Group {
+                if item.canNavigate {
+                    if canvasLayout == .stacked {
+                        NavigationLink(
+                            value: AppRoute.room(id: item.roomID, eventID: item.eventID, title: roomName)
+                        ) {
+                            rowContent
+                        }
+                    } else {
+                        Button {
+                            environment.router.route(
+                                to: .room(id: item.roomID, eventID: item.eventID, title: roomName)
+                            )
+                        } label: {
+                            rowContent
+                        }
+                        .buttonStyle(.plain)
                     }
                 } else {
-                    Button {
-                        environment.router.route(
-                            to: .room(id: item.roomID, eventID: item.eventID, title: roomName)
-                        )
-                    } label: {
-                        rowContent
-                    }
-                    .buttonStyle(.plain)
+                    rowContent
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier(item.accessibilityRowIdentifier)
                 }
-            } else {
-                rowContent
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier(item.accessibilityRowIdentifier)
+            }
+            if let onComplete, item.isCompleted == false {
+                Button {
+                    onComplete(item)
+                } label: {
+                    Image(systemName: "checkmark.circle")
+                        .font(.title3)
+                        .foregroundStyle(SynaraColor.successText)
+                        .frame(minWidth: SynaraHitTarget.minimum, minHeight: SynaraHitTarget.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Complete")
+                .accessibilityIdentifier("LaterCompleteButton-\(item.id)")
             }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
@@ -341,9 +357,9 @@ enum LaterDueUrgency: Equatable {
         case .none, .future:
             return SynaraColor.secondaryText
         case .dueSoon:
-            return SynaraColor.warning
+            return SynaraColor.warningText
         case .overdue:
-            return SynaraColor.critical
+            return SynaraColor.criticalText
         }
     }
 

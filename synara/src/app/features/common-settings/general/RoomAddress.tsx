@@ -4,7 +4,6 @@ import {
   Box,
   Button,
   Checkbox,
-  Chip,
   color,
   config,
   Icon,
@@ -18,6 +17,7 @@ import type { MatrixError } from '../../../utils/matrix';
 import { SettingTile } from '../../../components/setting-tile';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../../room-settings/styles.css';
+import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { useRoom } from '../../../hooks/useRoom';
 import {
   useLocalAliases,
@@ -34,6 +34,7 @@ import { RoomPermissionsAPI } from '../../../hooks/useRoomPermissions';
 import { getMxIdServer } from '../../../utils/matrix';
 import { getSafeMyUserId } from '../../../state/nativeIdentity';
 import { composerErrorMessage, coreDiagnosticId } from '../../room/composerSendError';
+import { SettingsDestructiveButton, SettingsTonalButton } from '../../settings/styles.css';
 
 type RoomPublishedAddressesProps = {
   permissions: RoomPermissionsAPI;
@@ -90,25 +91,31 @@ export function RoomPublishedAddresses({ permissions }: RoomPublishedAddressesPr
                 {canEditCanonical && (
                   <Box shrink="No" gap="100">
                     {alias === canonicalAlias ? (
-                      <Chip
-                        variant="Warning"
-                        radii="Pill"
-                        fill="None"
+                      <Button
+                        className={SettingsTonalButton}
+                        variant="Secondary"
+                        fill="Soft"
+                        size="300"
+                        radii="300"
+                        outlined
                         disabled={loading}
                         onClick={() => setMain(undefined)}
                       >
                         <Text size="B300">Unset Main</Text>
-                      </Chip>
+                      </Button>
                     ) : (
-                      <Chip
-                        variant="Success"
-                        radii="Pill"
-                        fill={canonicalAlias ? 'None' : 'Soft'}
+                      <Button
+                        className={SettingsTonalButton}
+                        variant="Secondary"
+                        fill="Soft"
+                        size="300"
+                        radii="300"
+                        outlined
                         disabled={loading}
                         onClick={() => setMain(alias)}
                       >
                         <Text size="B300">Set Main</Text>
-                      </Chip>
+                      </Button>
                     )}
                   </Box>
                 )}
@@ -246,8 +253,15 @@ function LocalAddressesList({
   const [publishState, publish] = useAsyncCallback(publishAliases);
   const [unpublishState, unpublish] = useAsyncCallback(unpublishAliases);
 
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
   const handleDelete = () => {
-    deleteAliases(selectedAliases).then(clearSelected);
+    deleteAliases(selectedAliases)
+      .then(() => {
+        setConfirmDelete(false);
+        clearSelected();
+      })
+      .catch(() => undefined);
   };
   const handlePublish = () => {
     publish(selectedAliases).then(clearSelected);
@@ -275,39 +289,51 @@ function LocalAddressesList({
           <Box shrink="No" gap="Inherit">
             {canEditCanonical &&
               (selectHasPublished ? (
-                <Chip
-                  variant="Warning"
-                  radii="Pill"
+                <Button
+                  className={SettingsTonalButton}
+                  variant="Secondary"
+                  fill="Soft"
+                  size="300"
+                  radii="300"
+                  outlined
                   disabled={loading}
                   onClick={handleUnpublish}
                   before={
                     unpublishState.status === AsyncStatus.Loading && (
-                      <Spinner size="100" variant="Warning" />
+                      <Spinner size="100" variant="Secondary" />
                     )
                   }
                 >
                   <Text size="B300">Unpublish</Text>
-                </Chip>
+                </Button>
               ) : (
-                <Chip
-                  variant="Success"
-                  radii="Pill"
+                <Button
+                  className={SettingsTonalButton}
+                  variant="Secondary"
+                  fill="Soft"
+                  size="300"
+                  radii="300"
+                  outlined
                   disabled={loading}
                   onClick={handlePublish}
                   before={
                     publishState.status === AsyncStatus.Loading && (
-                      <Spinner size="100" variant="Success" />
+                      <Spinner size="100" variant="Secondary" />
                     )
                   }
                 >
                   <Text size="B300">Publish</Text>
-                </Chip>
+                </Button>
               ))}
-            <Chip
+            <Button
+              className={SettingsDestructiveButton}
               variant="Critical"
-              radii="Pill"
+              fill="Soft"
+              size="300"
+              radii="300"
+              outlined
               disabled={loading}
-              onClick={handleDelete}
+              onClick={() => setConfirmDelete(true)}
               before={
                 deleteState.status === AsyncStatus.Loading && (
                   <Spinner size="100" variant="Critical" />
@@ -315,9 +341,26 @@ function LocalAddressesList({
               }
             >
               <Text size="B300">Delete</Text>
-            </Chip>
+            </Button>
           </Box>
         </Box>
+      )}
+      {confirmDelete && (
+        <ConfirmDialog
+          title={`Remove ${selectedAliases.length} ${selectedAliases.length === 1 ? 'address' : 'addresses'}?`}
+          description="Removed addresses will no longer link to this room."
+          confirmLabel="Remove addresses"
+          busyLabel="Removing…"
+          busy={deleteState.status === AsyncStatus.Loading}
+          error={
+            deleteState.status === AsyncStatus.Error
+              ? 'Could not remove the selected addresses. Try again.'
+              : undefined
+          }
+          tone="critical"
+          onConfirm={handleDelete}
+          onCancel={() => setConfirmDelete(false)}
+        />
       )}
       {localAliases.map((alias) => {
         const published = publishedAliases.includes(alias);

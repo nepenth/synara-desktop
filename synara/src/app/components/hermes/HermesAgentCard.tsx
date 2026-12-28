@@ -1,22 +1,7 @@
 import React, { memo, useCallback, useMemo, useState } from 'react';
-import FocusTrap from '../FocusTrap';
-import {
-  Box,
-  Button,
-  Chip,
-  Header,
-  Icon,
-  IconButton,
-  Icons,
-  Overlay,
-  OverlayBackdrop,
-  OverlayCenter,
-  Text,
-  color,
-  config,
-  toRem,
-} from 'folds';
-import { Dialog } from '../modal-dialog';
+import { Box, Button, Chip, Icon, Icons, Text, color, config, toRem } from 'folds';
+import { ConfirmDialog } from '../confirm-dialog';
+import { InlineMessage } from '../inline-message';
 import { useTranslation } from 'react-i18next';
 import { HermesAgentPayload, HermesCodeBlock, hermesPayloadToMarkdown } from '../../utils/hermes';
 import { copyToClipboard } from '../../utils/dom';
@@ -75,7 +60,7 @@ const CodeSection = memo(({ title, blocks, copyLabel }: CodeSectionProps) => {
               {block.title ?? block.language ?? title}
             </Text>
             {block.language && (
-              <Chip size="400" radii="Pill" outlined>
+              <Chip as="span" size="400" radii="Pill" outlined>
                 <Text size="L400">{block.language}</Text>
               </Chip>
             )}
@@ -83,8 +68,10 @@ const CodeSection = memo(({ title, blocks, copyLabel }: CodeSectionProps) => {
           <Box justifyContent="End">
             <Button
               size="300"
+              radii="300"
               variant="Secondary"
-              fill="None"
+              fill="Soft"
+              outlined
               before={<Icon size="100" src={Icons.Link} />}
               onClick={() => copyToClipboard(block.code)}
             >
@@ -203,8 +190,10 @@ export const HermesAgentCard = memo(({ payload }: HermesAgentCardProps) => {
           key={action.id}
           disabled={busyActionId === action.id}
           size="300"
+          radii="300"
           variant={action.url ? 'Primary' : 'Secondary'}
           fill="Soft"
+          outlined
           before={action.url ? <Icon size="100" src={Icons.External} /> : undefined}
           onClick={() => handleActionClick(action)}
         >
@@ -267,63 +256,26 @@ export const HermesAgentCard = memo(({ payload }: HermesAgentCardProps) => {
       }}
     >
       {pendingUrlAction ? (
-        <Overlay open backdrop={<OverlayBackdrop />}>
-          <OverlayCenter>
-            <FocusTrap
-              focusTrapOptions={{
-                initialFocus: false,
-                clickOutsideDeactivates: true,
-                escapeDeactivates: true,
-              }}
-            >
-              <Dialog variant="Primary">
-                <Header
-                  style={{
-                    padding: `0 ${config.space.S200} 0 ${config.space.S400}`,
-                    borderBottomWidth: config.borderWidth.B300,
-                  }}
-                  variant="Surface"
-                  size="300"
-                >
-                  <Box grow="Yes">
-                    <Text size="H4">{t('modernization.hermes.confirm_action', 'Open link')}</Text>
-                  </Box>
-                  <IconButton
-                    size="300"
-                    onClick={handleActionOpenCancel}
-                    radii="300"
-                    aria-label="Close"
-                  >
-                    <Icon src={Icons.Cross} />
-                  </IconButton>
-                </Header>
-                <Box style={{ padding: config.space.S400 }} direction="Column" gap="400">
-                  <Text priority="400">
-                    {t('modernization.hermes.confirm_action_description', {
-                      title: pendingActionTitle,
-                      defaultValue: `Open "${pendingActionTitle}" in an external browser?`,
-                    })}
-                  </Text>
-                  <Text size="T200" priority="300" style={{ wordBreak: 'break-word' }}>
-                    {pendingActionUrl}
-                  </Text>
-                  <Box direction="Row" gap="200" justifyContent="End">
-                    <Button variant="Secondary" size="300" onClick={handleActionOpenCancel}>
-                      <Text size="B300">
-                        {t('modernization.hermes.confirm_action_cancel', 'Cancel')}
-                      </Text>
-                    </Button>
-                    <Button variant="Primary" size="300" onClick={handleActionOpenConfirmed}>
-                      <Text size="B300">
-                        {t('modernization.hermes.confirm_action_open', 'Open')}
-                      </Text>
-                    </Button>
-                  </Box>
-                </Box>
-              </Dialog>
-            </FocusTrap>
-          </OverlayCenter>
-        </Overlay>
+        <ConfirmDialog
+          title={t('modernization.hermes.confirm_action', 'Open external link?')}
+          description={t('modernization.hermes.confirm_action_description', {
+            title: pendingActionTitle,
+            defaultValue: `Open "${pendingActionTitle}" in your external browser?`,
+          })}
+          confirmLabel={t('modernization.hermes.confirm_action_open', 'Open link')}
+          cancelLabel={t('modernization.hermes.confirm_action_cancel', 'Cancel')}
+          tone="primary"
+          onConfirm={handleActionOpenConfirmed}
+          onCancel={handleActionOpenCancel}
+        >
+          <Text
+            size="T200"
+            priority="300"
+            style={{ fontFamily: 'var(--font-mono)', wordBreak: 'break-all' }}
+          >
+            {pendingActionUrl}
+          </Text>
+        </ConfirmDialog>
       ) : null}
 
       <Box justifyContent="SpaceBetween" alignItems="Start" gap="300">
@@ -334,7 +286,7 @@ export const HermesAgentCard = memo(({ payload }: HermesAgentCardProps) => {
           {payload.summary && <Text priority="300">{payload.summary}</Text>}
         </Box>
         {payload.status && (
-          <Chip variant="Secondary" radii="Pill" outlined>
+          <Chip as="span" variant="Secondary" radii="Pill" outlined>
             <Text size="L400">{payload.status}</Text>
           </Chip>
         )}
@@ -343,8 +295,10 @@ export const HermesAgentCard = memo(({ payload }: HermesAgentCardProps) => {
       <Box justifyContent="End" gap="100" wrap="Wrap">
         <Button
           size="300"
+          radii="300"
           variant="Secondary"
-          fill="None"
+          fill="Soft"
+          outlined
           before={<Icon size="100" src={Icons.Link} />}
           onClick={handleCopyMarkdown}
         >
@@ -352,8 +306,10 @@ export const HermesAgentCard = memo(({ payload }: HermesAgentCardProps) => {
         </Button>
         <Button
           size="300"
+          radii="300"
           variant="Secondary"
-          fill="None"
+          fill="Soft"
+          outlined
           before={<Icon size="100" src={Icons.Code} />}
           onClick={handleCopyJson}
         >
@@ -362,8 +318,10 @@ export const HermesAgentCard = memo(({ payload }: HermesAgentCardProps) => {
         {payload.artifacts.some((artifact) => artifact.url) && (
           <Button
             size="300"
+            radii="300"
             variant="Secondary"
-            fill="None"
+            fill="Soft"
+            outlined
             before={<Icon size="100" src={Icons.Link} />}
             onClick={handleCopyArtifactLinks}
           >
@@ -376,9 +334,9 @@ export const HermesAgentCard = memo(({ payload }: HermesAgentCardProps) => {
         <Box direction="Column" gap="200">
           <Text size="L400">{`${actionsTitle} (${payload.actions.length})`}</Text>
           {actionErrorId && (
-            <Text size="T200" style={{ color: color.Critical.Main }}>
+            <InlineMessage tone="critical">
               {t('modernization.hermes.action_failed', 'Action failed')}
-            </Text>
+            </InlineMessage>
           )}
           {!actionErrorId && actionDoneId && (
             <Text size="T200" priority="300" role="status">

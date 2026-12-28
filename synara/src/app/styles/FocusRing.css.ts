@@ -24,3 +24,9 @@ globalStyle(
 
 // folds TextArea is the bordered <textarea> itself.
 globalStyle(`textarea.${Disabled}:focus-visible`, fieldFocusRing);
+
+// Keyboard-focusable split/panel resize separators always draw a crisp 2px Primary ring.
+globalStyle(`[role="separator"]:focus-visible`, {
+  outline: `${config.borderWidth.B500} solid ${color.Primary.Main}`,
+  outlineOffset: '-2px',
+});

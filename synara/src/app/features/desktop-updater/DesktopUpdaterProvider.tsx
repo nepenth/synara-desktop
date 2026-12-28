@@ -8,7 +8,8 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Box, Button, Icon, Icons, Spinner, Text } from 'folds';
+import { Box, Button, Icon, Icons, Spinner, Text, color, config, toRem } from 'folds';
+import { createPortal } from 'react-dom';
 import { ConfirmDialog } from '../../components/confirm-dialog';
 import { SettingTile } from '../../components/setting-tile';
 import {
@@ -28,6 +29,7 @@ import {
 import { APP_VERSION, openExternalUrl } from '../../utils/appLinks';
 import { parseUpdateNotes } from '../whats-new/whatsNewNotes';
 import { WhatsNewList } from '../whats-new/WhatsNewCard.css';
+import { SettingsTonalButton } from '../settings/styles.css';
 
 const CHECK_FOR_UPDATES_EVENT = 'synara://check-for-updates';
 const BACKGROUND_CHECK_INITIAL_DELAY_MS = 10_000;
@@ -39,6 +41,7 @@ type DesktopUpdaterState = {
   lastCheckedAt?: number;
   lastResult?: DesktopUpdateCheckResult;
   promptResult?: DesktopUpdateCheckResult;
+  promptSource?: DesktopUpdateCheckSource;
   promptError?: string;
   downloadProgress?: DesktopUpdateDownloadProgress;
 };
@@ -155,12 +158,16 @@ function DesktopUpdaterPrompt({
   dismissPrompt,
   closePrompt,
   openPromptReleasePage,
+  openManualModal,
+  retryCheck,
 }: {
   state: DesktopUpdaterState;
   installAvailableUpdate: () => Promise<void>;
   dismissPrompt: () => void;
   closePrompt: () => void;
   openPromptReleasePage: () => Promise<void>;
+  openManualModal: () => void;
+  retryCheck: () => void;
 }) {
   const result = state.promptResult;
   const open = Boolean(result || state.promptError);
@@ -171,24 +178,95 @@ function DesktopUpdaterPrompt({
   const canOpenRelease = isAvailable && result.platform === 'linux';
   const actionable = canInstall || canOpenRelease;
 
+  // Background update checks NEVER steal focus or pop a blocking modal
+  // mid-compose (ADR 0007 §9): show a passive floating status card instead.
+  if (
+    state.promptSource === 'background' &&
+    isAvailable &&
+    !state.installing &&
+    !state.promptError
+  ) {
+    return createPortal(
+      <Box
+        role="status"
+        aria-live="polite"
+        direction="Column"
+        gap="200"
+        style={{
+          position: 'fixed',
+          right: config.space.S500,
+          bottom: config.space.S500,
+          zIndex: 1050,
+          maxWidth: `min(${toRem(360)}, calc(100vw - 32px))`,
+          padding: config.space.S400,
+          borderRadius: config.radii.R400,
+          backgroundColor: color.SurfaceVariant.Container,
+          color: color.SurfaceVariant.OnContainer,
+          border: `${config.borderWidth.B300} solid var(--synara-control-outline, ${color.SurfaceVariant.ContainerLine})`,
+          boxShadow: '0 14px 36px -10px rgba(0, 0, 0, 0.36)',
+        }}
+      >
+        <Text size="H5">{availableTitle(result)}</Text>
+        <Text size="T200" priority="300">
+          {describeResult(result)}
+        </Text>
+        <Box gap="200" justifyContent="End" wrap="Wrap">
+          <Button
+            size="300"
+            radii="300"
+            variant="Secondary"
+            fill="Soft"
+            outlined
+            onClick={dismissPrompt}
+          >
+            <Text size="B300">Later</Text>
+          </Button>
+          <Button
+            size="300"
+            radii="300"
+            variant="Primary"
+            fill="Solid"
+            onClick={() => {
+              if (canOpenRelease) {
+                void openPromptReleasePage();
+              } else {
+                openManualModal();
+              }
+            }}
+          >
+            <Text size="B300">{canOpenRelease ? 'Open release page' : 'Review update'}</Text>
+          </Button>
+        </Box>
+      </Box>,
+      document.body
+    );
+  }
+
   return (
     <ConfirmDialog
       tone="primary"
       title={state.promptError ? 'Update check failed' : availableTitle(result!)}
       description={state.promptError ?? describeResult(result)}
       confirmLabel={
-        canInstall ? 'Install and restart' : canOpenRelease ? 'Open release page' : 'OK'
+        state.promptError
+          ? 'Retry'
+          : canInstall
+            ? 'Install and restart'
+            : canOpenRelease
+              ? 'Open release page'
+              : 'Close'
       }
       busyLabel="Installing…"
       busy={state.installing}
-      cancelLabel="Later"
-      hideCancel={!actionable}
+      cancelLabel={state.promptError ? 'Close' : 'Later'}
+      hideCancel={!actionable && !state.promptError}
       onConfirm={() => {
-        if (canInstall) void installAvailableUpdate();
+        if (state.promptError) retryCheck();
+        else if (canInstall) void installAvailableUpdate();
         else if (canOpenRelease) void openPromptReleasePage();
         else closePrompt();
       }}
-      onCancel={isAvailable ? dismissPrompt : closePrompt}
+      onCancel={isAvailable && !state.promptError ? dismissPrompt : closePrompt}
     >
       {result?.status === 'available' && result.body && <UpdateNotes body={result.body} />}
       {state.installing && (
@@ -217,7 +295,15 @@ export function DesktopUpdaterProvider({ children }: DesktopUpdaterProviderProps
     setState((current) => ({
       ...current,
       promptResult: undefined,
+      promptSource: undefined,
       promptError: undefined,
+    }));
+  }, []);
+
+  const openManualModal = useCallback(() => {
+    setState((current) => ({
+      ...current,
+      promptSource: 'manual',
     }));
   }, []);
 
@@ -229,6 +315,7 @@ export function DesktopUpdaterProvider({ children }: DesktopUpdaterProviderProps
       return {
         ...current,
         promptResult: undefined,
+        promptSource: undefined,
         promptError: undefined,
       };
     });
@@ -263,6 +350,7 @@ export function DesktopUpdaterProvider({ children }: DesktopUpdaterProviderProps
         lastCheckedAt: checkedAt,
         lastResult: result,
         promptResult: showPrompt ? result : current.promptResult,
+        promptSource: showPrompt ? source : current.promptSource,
       }));
       return result;
     } catch (error) {
@@ -383,6 +471,8 @@ export function DesktopUpdaterProvider({ children }: DesktopUpdaterProviderProps
         dismissPrompt={dismissPrompt}
         closePrompt={closePrompt}
         openPromptReleasePage={openPromptReleasePage}
+        openManualModal={openManualModal}
+        retryCheck={() => void checkForUpdates('manual')}
       />
       {children}
     </DesktopUpdaterContext.Provider>
@@ -399,6 +489,7 @@ export function UpdateSettingsTile() {
       description={describeTile(state.lastResult, state.lastCheckedAt)}
       after={
         <Button
+          className={SettingsTonalButton}
           onClick={() => void checkForUpdates('manual')}
           variant="Secondary"
           fill="Soft"

@@ -20,6 +20,7 @@ import {
   type RecordedVoiceClip,
 } from './voiceRecorder';
 import { selectedVoiceAgentByRoomAtom } from './voiceRoomState';
+import { composerErrorMessage } from './composerSendError';
 
 export type RoomVoiceAgent = {
   userId: string;
@@ -317,13 +318,7 @@ export function useRoomVoiceComposer({
         onError('Voice message sent, but the reply state could not be cleared.');
       });
     } catch (error) {
-      const message =
-        error instanceof Error && error.message
-          ? error.message
-          : typeof error === 'string' && error
-            ? error
-            : 'Could not send the voice message.';
-      onError(message);
+      onError(composerErrorMessage(error, 'Could not send the voice message. Try again.'));
     } finally {
       setRecording(false);
       setSendingVoice(false);
@@ -383,11 +378,7 @@ export function useRoomVoiceComposer({
       const message =
         error instanceof Error && error.name === 'NotAllowedError'
           ? 'Microphone access was denied. Check your system audio permissions.'
-          : error instanceof Error && error.message
-            ? error.message
-            : typeof error === 'string' && error
-              ? error
-              : 'Could not start microphone recording.';
+          : composerErrorMessage(error, 'Could not start microphone recording.');
       onError(message);
     }
   }, [nativeReady, onError, recording, sendingVoice]);

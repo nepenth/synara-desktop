@@ -50,6 +50,46 @@ export const recessedWell = style({
   },
 });
 
+/**
+ * ADR 0006 interactive Input Well plane (additive helper for inputs, search
+ * fields, and textareas outside Settings): pure white in Light mode, deeply
+ * recessed in Dark mode, >=3:1 resting interactive outline, crisp 2px Primary
+ * focus border, and unambiguous muted disabled recession.
+ */
+export const interactiveInputWell = style({
+  backgroundColor: 'var(--synara-control-field-bg, var(--synara-well-background))',
+  border: `${config.borderWidth.B300} solid var(--synara-control-outline, var(--synara-well-border))`,
+  borderRadius: 'var(--synara-radius-md, 8px)',
+  boxShadow: wellShadow,
+  transition:
+    'border-color 120ms ease-out, box-shadow 120ms ease-out, background-color 120ms ease-out',
+  selectors: {
+    '&:hover:not(:disabled):not([aria-disabled=true])': {
+      borderColor: 'var(--synara-control-outline-hover, var(--synara-control-outline))',
+    },
+    '&:focus-within, &:focus-visible': {
+      borderColor: color.Primary.Main,
+      boxShadow: `inset 0 0 0 1px ${color.Primary.Main}, 0 0 0 3px color-mix(in srgb, ${color.Primary.Main} 18%, transparent)`,
+      outline: 'none',
+    },
+    '&:disabled, &[aria-disabled=true], &:has(> input:disabled), &:has(> textarea:disabled)': {
+      backgroundColor: 'var(--synara-control-field-disabled-bg)',
+      borderColor: 'var(--synara-control-outline-disabled)',
+      boxShadow: 'none',
+      opacity: 0.62,
+    },
+  },
+  '@media': {
+    '(prefers-reduced-motion: reduce)': {
+      transition: 'none',
+    },
+    '(prefers-contrast: more)': {
+      boxShadow: 'none',
+      borderColor: 'var(--synara-depth-contrast-strong-edge)',
+    },
+  },
+});
+
 /** Z1: Restrained elevated card surface for agent questions, settings groups, notes. */
 export const elevatedCard = style({
   backgroundColor: 'var(--synara-card-background)',

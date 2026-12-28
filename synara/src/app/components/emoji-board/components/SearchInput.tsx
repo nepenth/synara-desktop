@@ -1,5 +1,5 @@
 import React, { ChangeEventHandler, useRef } from 'react';
-import { Input, Chip, Icon, Icons, Text } from 'folds';
+import { Button, Input, Icon, Icons, Text } from 'folds';
 import { mobileOrTablet } from '../../../utils/user-agent';
 
 type SearchInputProps = {
@@ -25,21 +25,24 @@ export function SearchInput({
   return (
     <Input
       ref={inputRef}
-      variant="SurfaceVariant"
+      variant="Background"
+      outlined
       size="400"
-      placeholder={allowTextCustomEmoji ? 'Search or Text Reaction ' : 'Search'}
+      placeholder={allowTextCustomEmoji ? 'Search or Text Reaction' : 'Search'}
       maxLength={50}
       after={
         allowTextCustomEmoji && query ? (
-          <Chip
+          <Button
+            type="button"
+            size="300"
             variant="Primary"
-            radii="Pill"
+            fill="Solid"
+            radii="300"
             after={<Icon src={Icons.ArrowRight} size="50" />}
-            outlined
             onClick={handleReact}
           >
-            <Text size="L400">React</Text>
-          </Chip>
+            <Text size="B300">React</Text>
+          </Button>
         ) : (
           <Icon src={Icons.Search} size="50" />
         )

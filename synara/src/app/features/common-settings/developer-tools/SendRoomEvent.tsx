@@ -2,18 +2,18 @@ import React, { useCallback, useRef, useState, FormEventHandler, useEffect } fro
 import type { MatrixError } from '../../../utils/matrix';
 import {
   Box,
-  Chip,
   Icon,
   Icons,
-  IconButton,
   Text,
   config,
   Button,
   Spinner,
-  color,
   TextArea as TextAreaComponent,
   Input,
+  IconButton,
 } from 'folds';
+import { InlineMessage } from '../../../components/inline-message';
+import { SettingsTonalButton } from '../../settings/styles.css';
 import { Page, PageHeader } from '../../../components/page';
 import { useRoom } from '../../../hooks/useRoom';
 import { useAlive } from '../../../hooks/useAlive';
@@ -121,14 +121,18 @@ export function SendRoomEvent({ type, stateKey, requestClose }: SendRoomEventPro
       <PageHeader outlined={false} balance>
         <Box alignItems="Center" grow="Yes" gap="200">
           <Box alignItems="Inherit" grow="Yes" gap="200">
-            <Chip
-              size="500"
-              radii="Pill"
+            <Button
+              className={SettingsTonalButton}
+              variant="Secondary"
+              fill="Soft"
+              size="300"
+              radii="300"
+              outlined
               onClick={requestClose}
               before={<Icon size="100" src={Icons.ArrowLeft} />}
             >
-              <Text size="T300">Developer Tools</Text>
-            </Chip>
+              <Text size="B300">Developer Tools</Text>
+            </Button>
           </Box>
           <Box shrink="No">
             <IconButton onClick={requestClose} variant="Surface" aria-label="Close">
@@ -148,21 +152,25 @@ export function SendRoomEvent({ type, stateKey, requestClose }: SendRoomEventPro
           aria-disabled={submitting}
         >
           <Box shrink="No" direction="Column" gap="100">
-            <Text size="L400">{composeStateEvent ? 'State Event Type' : 'Message Event Type'}</Text>
+            <Text as="label" htmlFor="send-room-event-type" size="L400">
+              {composeStateEvent ? 'State Event Type' : 'Message Event Type'}
+            </Text>
             <Box gap="300">
               <Box grow="Yes" direction="Column">
                 <Input
-                  variant="Background"
+                  id="send-room-event-type"
+                  variant="Secondary"
                   name="typeInput"
                   size="400"
                   radii="300"
+                  outlined
                   readOnly={submitting}
                   defaultValue={type}
                   required
                 />
               </Box>
               <Button
-                variant="Success"
+                variant="Primary"
                 size="400"
                 radii="300"
                 type="submit"
@@ -174,24 +182,26 @@ export function SendRoomEvent({ type, stateKey, requestClose }: SendRoomEventPro
             </Box>
 
             {submitState.status === AsyncStatus.Error && (
-              <Text size="T200" style={{ color: color.Critical.Main }}>
-                <b>
-                  {composerErrorMessage(
-                    submitState.error,
-                    'Synara could not send the event. Try again.'
-                  )}
-                </b>
-              </Text>
+              <InlineMessage tone="critical">
+                {composerErrorMessage(
+                  submitState.error,
+                  'Synara could not send the event. Try again.'
+                )}
+              </InlineMessage>
             )}
           </Box>
           {composeStateEvent && (
             <Box shrink="No" direction="Column" gap="100">
-              <Text size="L400">State Key (Optional)</Text>
+              <Text as="label" htmlFor="send-room-event-state-key" size="L400">
+                State Key (Optional)
+              </Text>
               <Input
-                variant="Background"
+                id="send-room-event-state-key"
+                variant="Secondary"
                 name="stateKeyInput"
                 size="400"
                 radii="300"
+                outlined
                 readOnly={submitting}
                 defaultValue={stateKey}
               />
@@ -199,11 +209,17 @@ export function SendRoomEvent({ type, stateKey, requestClose }: SendRoomEventPro
           )}
           <Box grow="Yes" direction="Column" gap="100">
             <Box shrink="No">
-              <Text size="L400">JSON Content</Text>
+              <Text as="label" htmlFor="send-room-event-json" size="L400">
+                JSON Content
+              </Text>
             </Box>
             <TextAreaComponent
+              id="send-room-event-json"
               ref={textAreaRef}
               name="contentTextArea"
+              variant="Secondary"
+              outlined
+              radii="300"
               style={{ fontFamily: 'var(--font-mono)' }}
               onKeyDown={handleKeyDown}
               resize="None"
@@ -212,11 +228,9 @@ export function SendRoomEvent({ type, stateKey, requestClose }: SendRoomEventPro
               readOnly={submitting}
             />
             {jsonError && (
-              <Text size="T200" style={{ color: color.Critical.Main }}>
-                <b>
-                  {jsonError.name}: {jsonError.message}
-                </b>
-              </Text>
+              <InlineMessage tone="critical">
+                {jsonError.name}: {jsonError.message}
+              </InlineMessage>
             )}
           </Box>
         </Box>

@@ -1,6 +1,6 @@
 /* eslint-disable react/no-array-index-key */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Badge, Box, Button, Chip, config, Icon, Icons, Menu, Spinner, Text } from 'folds';
+import { Badge, Box, Button, config, Menu, Spinner, Text } from 'folds';
 import { produce } from 'immer';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../styles.css';
@@ -20,6 +20,7 @@ import { useAlive } from '../../../hooks/useAlive';
 import { isSynaraDesktop, invokeDesktopWithAvailability } from '../../../utils/desktop';
 import { setRoomPowerLevelsWithNativeOwner } from './nativeRoomPowerLevelsOwner';
 import { SettingsSection } from '../../../components/settings-layout';
+import { SettingsSelectButton } from '../../settings/SettingsSelectButton';
 
 const USER_DEFAULT_LOCATION: PermissionLocation = {
   user: true,
@@ -135,29 +136,22 @@ export function PermissionGroups({
                 onChange={(v) => handleChangePermission(USER_DEFAULT_LOCATION, v, power)}
               >
                 {(handleOpen, opened) => (
-                  <Chip
-                    variant={powerChanges ? 'Success' : 'Secondary'}
-                    outlined={powerChanges}
-                    fill="Soft"
-                    radii="Pill"
-                    aria-selected={opened}
+                  <SettingsSelectButton
+                    ariaLabel="Default Power"
+                    expanded={opened}
                     disabled={!canEdit || applyingChanges}
-                    after={
-                      powerChanges && (
-                        <Badge size="200" variant="Success" fill="Solid" radii="Pill" />
-                      )
-                    }
-                    before={
-                      canEdit && (
-                        <Icon size="50" src={opened ? Icons.ChevronTop : Icons.ChevronBottom} />
-                      )
-                    }
                     onClick={handleOpen}
-                  >
-                    <Text size="B300" truncate>
-                      {tag.name}
-                    </Text>
-                  </Chip>
+                    label={
+                      <Box alignItems="Center" gap="200">
+                        <Text size="B300" truncate>
+                          {tag.name}
+                        </Text>
+                        {powerChanges && (
+                          <Badge size="200" variant="Success" fill="Solid" radii="Pill" />
+                        )}
+                      </Box>
+                    }
+                  />
                 )}
               </PowerSwitcher>
             }
@@ -198,33 +192,22 @@ export function PermissionGroups({
                       onChange={(v) => handleChangePermission(item.location, v, power)}
                     >
                       {(handleOpen, opened) => (
-                        <Chip
-                          variant={powerChanges ? 'Success' : 'Secondary'}
-                          outlined={powerChanges}
-                          fill="Soft"
-                          radii="Pill"
-                          aria-selected={opened}
+                        <SettingsSelectButton
+                          ariaLabel={item.name}
+                          expanded={opened}
                           disabled={!canEdit || applyingChanges}
-                          after={
-                            powerChanges && (
-                              <Badge size="200" variant="Success" fill="Solid" radii="Pill" />
-                            )
-                          }
-                          before={
-                            canEdit && (
-                              <Icon
-                                size="50"
-                                src={opened ? Icons.ChevronTop : Icons.ChevronBottom}
-                              />
-                            )
-                          }
                           onClick={handleOpen}
-                        >
-                          <Text size="B300" truncate>
-                            {tag.name}
-                          </Text>
-                          {value < maxPower && <Text size="T200">& Above</Text>}
-                        </Chip>
+                          label={
+                            <Box alignItems="Center" gap="200">
+                              <Text size="B300" truncate>
+                                {value < maxPower ? `${tag.name} & Above` : tag.name}
+                              </Text>
+                              {powerChanges && (
+                                <Badge size="200" variant="Success" fill="Solid" radii="Pill" />
+                              )}
+                            </Box>
+                          }
+                        />
                       )}
                     </PowerSwitcher>
                   }
@@ -246,25 +229,26 @@ export function PermissionGroups({
             right: 0,
             zIndex: 1,
           }}
-          variant="Success"
+          variant={applyState.status === AsyncStatus.Error ? 'Critical' : 'SurfaceVariant'}
         >
           <Box alignItems="Center" gap="400">
             <Box grow="Yes" direction="Column">
               {applyState.status === AsyncStatus.Error ? (
-                <Text size="T200">
-                  <b>Failed to apply changes! Please try again.</b>
+                <Text size="T200" role="alert">
+                  <b>Couldn’t apply permission changes. Try again.</b>
                 </Text>
               ) : (
                 <Text size="T200">
-                  <b>Changes saved! Apply when ready.</b>
+                  <b>You have unsaved permission changes.</b>
                 </Text>
               )}
             </Box>
             <Box shrink="No" gap="200">
               <Button
                 size="300"
-                variant="Success"
-                fill="None"
+                variant="Secondary"
+                fill="Soft"
+                outlined
                 radii="300"
                 disabled={applyingChanges}
                 onClick={resetChanges}
@@ -273,13 +257,13 @@ export function PermissionGroups({
               </Button>
               <Button
                 size="300"
-                variant="Success"
+                variant="Primary"
                 radii="300"
                 disabled={applyingChanges}
-                before={applyingChanges && <Spinner variant="Success" fill="Solid" size="100" />}
+                before={applyingChanges && <Spinner variant="Primary" fill="Solid" size="100" />}
                 onClick={handleApplyChanges}
               >
-                <Text size="B300">Apply Changes</Text>
+                <Text size="B300">Apply changes</Text>
               </Button>
             </Box>
           </Box>

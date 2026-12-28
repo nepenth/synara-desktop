@@ -2,7 +2,7 @@
 
 Originally accepted: 2026-08-17.
 
-Last reviewed: 2026-09-01.
+Last reviewed: 2026-12-27.
 
 Status: accepted and clarified. This revision separates durable boundaries from
 implementation-era sequencing and current technology preferences.
@@ -15,7 +15,8 @@ Core and which behavior remains platform-owned.
 
 Synara has two UI shells over one Matrix/application engine:
 
-- macOS and Linux use Tauri 2 plus a React/TypeScript presenter;
+- macOS, Linux, and Windows (secondary desktop target) use Tauri 2 plus a
+  React/TypeScript presenter;
 - iOS uses SwiftUI through project-owned UniFFI bindings;
 - `crates/synara-core` owns shared Matrix and product authority through
   matrix-rust-sdk.
@@ -141,9 +142,12 @@ if requirements or economics materially change. They are intentionally not
 treated as security invariants equivalent to one Matrix owner or safe byte and
 secret boundaries.
 
-Likewise, Windows, Android, a standalone web client, a Rust desktop UI toolkit,
-or Tauri iOS are not current product paths. Adding or replacing a platform
-requires a separate ADR; it must not be used to bypass this ownership model.
+Likewise, Android, a standalone web client, a Rust desktop UI toolkit, or Tauri
+iOS are not current product paths. Windows is supported as a secondary desktop
+target with explicitly tracked OS divergences per
+[ADR 0007](0007-holistic-ux-interaction-architecture.md). Adding or replacing a
+platform requires a separate ADR; it must not be used to bypass this ownership
+model.
 
 ## Change process
 
@@ -186,3 +190,5 @@ complete.
 - [ADR 0002 — native iOS architecture](0002-ios-architecture.md)
 - [ADR 0003 — shared native Rust core](0003-shared-native-rust-core.md)
 - [ADR 0005 — native media handle channel](0005-native-media-handle-channel.md)
+- [ADR 0006 — unified interface design system & interactive controls](0006-interactive-control-design-language.md)
+- [ADR 0007 — holistic UX philosophy & interaction architecture](0007-holistic-ux-interaction-architecture.md)

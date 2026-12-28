@@ -11,14 +11,13 @@ import {
   IconButton,
   Icon,
   Icons,
-  color,
   Button,
   Spinner,
-  Chip,
   PopOut,
   RectCords,
 } from 'folds';
 import { Dialog } from '../../../components/modal-dialog';
+import { InlineMessage } from '../../../components/inline-message';
 import type { MatrixError } from '../../../utils/matrix';
 import { timestampToEventWithNativeOwner } from '../nativeTimelineTimestampToEvent';
 import { AsyncStatus, useAsyncCallback } from '../../../hooks/useAsyncCallback';
@@ -106,7 +105,9 @@ export function JumpToTime({ onCancel, onSubmit }: JumpToTimeProps) {
               size="500"
             >
               <Box grow="Yes">
-                <Text size="H4">Jump to time</Text>
+                <Text as="h2" size="H4">
+                  Jump to time
+                </Text>
               </Box>
               <IconButton size="300" onClick={onCancel} radii="300" aria-label="Close">
                 <Icon src={Icons.Cross} />
@@ -119,21 +120,25 @@ export function JumpToTime({ onCancel, onSubmit }: JumpToTimeProps) {
                     Time
                   </Text>
                   <Box gap="100" alignItems="Center">
-                    <Chip
-                      size="500"
-                      variant="Surface"
-                      fill="None"
+                    <Button
+                      size="400"
+                      variant="Secondary"
+                      fill="Soft"
                       outlined
                       radii="300"
-                      aria-pressed={!!timePickerCords}
-                      after={<Icon size="50" src={Icons.ChevronBottom} />}
+                      aria-label={`Time: ${timeHourMinute(ts, hour24Clock)}`}
+                      aria-haspopup="dialog"
+                      aria-expanded={!!timePickerCords}
+                      after={<Icon size="100" src={Icons.ArrowUpDown} />}
                       onClick={handleTimePicker}
                     >
-                      <Text size="B300">{timeHourMinute(ts, hour24Clock)}</Text>
-                    </Chip>
+                      <Text size="B300" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                        {timeHourMinute(ts, hour24Clock)}
+                      </Text>
+                    </Button>
                     <PopOut
                       anchor={timePickerCords}
-                      offset={5}
+                      offset={4}
                       position="Bottom"
                       align="Center"
                       content={
@@ -160,21 +165,25 @@ export function JumpToTime({ onCancel, onSubmit }: JumpToTimeProps) {
                     Date
                   </Text>
                   <Box gap="100" alignItems="Center">
-                    <Chip
-                      size="500"
-                      variant="Surface"
-                      fill="None"
+                    <Button
+                      size="400"
+                      variant="Secondary"
+                      fill="Soft"
                       outlined
                       radii="300"
-                      aria-pressed={!!datePickerCords}
-                      after={<Icon size="50" src={Icons.ChevronBottom} />}
+                      aria-label={`Date: ${timeDayMonthYear(ts)}`}
+                      aria-haspopup="dialog"
+                      aria-expanded={!!datePickerCords}
+                      after={<Icon size="100" src={Icons.ArrowUpDown} />}
                       onClick={handleDatePicker}
                     >
-                      <Text size="B300">{timeDayMonthYear(ts)}</Text>
-                    </Chip>
+                      <Text size="B300" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                        {timeDayMonthYear(ts)}
+                      </Text>
+                    </Button>
                     <PopOut
                       anchor={datePickerCords}
-                      offset={5}
+                      offset={4}
                       position="Bottom"
                       align="Center"
                       content={
@@ -201,50 +210,67 @@ export function JumpToTime({ onCancel, onSubmit }: JumpToTimeProps) {
                 <Text size="L400">Preset</Text>
                 <Box gap="200">
                   {createTs < todayTs && (
-                    <Chip
-                      variant={ts === todayTs ? 'Success' : 'SurfaceVariant'}
-                      radii="Pill"
+                    <Button
+                      size="300"
+                      variant={ts === todayTs ? 'Success' : 'Secondary'}
+                      fill="Soft"
+                      outlined
+                      radii="300"
                       aria-pressed={ts === todayTs}
+                      before={ts === todayTs ? <Icon size="50" src={Icons.Check} /> : undefined}
                       onClick={handleToday}
                     >
                       <Text size="B300">Today</Text>
-                    </Chip>
+                    </Button>
                   )}
                   {createTs < yesterdayTs && (
-                    <Chip
-                      variant={ts === yesterdayTs ? 'Success' : 'SurfaceVariant'}
-                      radii="Pill"
+                    <Button
+                      size="300"
+                      variant={ts === yesterdayTs ? 'Success' : 'Secondary'}
+                      fill="Soft"
+                      outlined
+                      radii="300"
                       aria-pressed={ts === yesterdayTs}
+                      before={ts === yesterdayTs ? <Icon size="50" src={Icons.Check} /> : undefined}
                       onClick={handleYesterday}
                     >
                       <Text size="B300">Yesterday</Text>
-                    </Chip>
+                    </Button>
                   )}
-                  <Chip
-                    variant={ts === createTs ? 'Success' : 'SurfaceVariant'}
-                    radii="Pill"
+                  <Button
+                    size="300"
+                    variant={ts === createTs ? 'Success' : 'Secondary'}
+                    fill="Soft"
+                    outlined
+                    radii="300"
                     aria-pressed={ts === createTs}
+                    before={ts === createTs ? <Icon size="50" src={Icons.Check} /> : undefined}
                     onClick={handleBeginning}
                   >
                     <Text size="B300">Beginning</Text>
-                  </Chip>
+                  </Button>
                 </Box>
               </Box>
               {timestampState.status === AsyncStatus.Error && (
-                <Text style={{ color: color.Critical.Main }} size="T300">
+                <InlineMessage tone="critical">
                   {composerErrorMessage(
                     timestampState.error,
                     'Synara could not find a message at that time. Try again.'
                   )}
-                </Text>
+                </InlineMessage>
               )}
               <Button
                 type="submit"
                 variant="Primary"
+                fill="Solid"
                 before={
                   timestampState.status === AsyncStatus.Loading ? (
                     <Spinner fill="Solid" variant="Primary" size="200" />
                   ) : undefined
+                }
+                disabled={
+                  timestampState.status === AsyncStatus.Loading ||
+                  timestampState.status === AsyncStatus.Success
                 }
                 aria-disabled={
                   timestampState.status === AsyncStatus.Loading ||

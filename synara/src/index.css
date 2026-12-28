@@ -77,6 +77,45 @@
   --synara-card-background: #f8fafd;
   --synara-card-elevated: #ffffff;
   --synara-card-border: #c8d2e1;
+  /* Unified 4px atomic spacing & radius scale (ADR 0006). Never mix scales. */
+  --synara-space-1: 4px;
+  --synara-space-2: 8px;
+  --synara-space-3: 12px;
+  --synara-space-4: 16px;
+  --synara-space-6: 24px;
+  --synara-space-8: 32px;
+  --synara-space-10: 40px;
+  --synara-space-12: 48px;
+  --synara-space-16: 64px;
+  --synara-radius-sm: 4px;
+  --synara-radius-md: 8px;
+  --synara-radius-lg: 12px;
+  --synara-radius-pill: 9999px;
+
+  /* Interactive control tokens (ADR 0006): >=3:1 input outlines vs elevated push-buttons. */
+  --synara-control-outline: #748399;
+  --synara-control-outline-hover: #3f4d63;
+  --synara-control-outline-disabled: rgba(15, 23, 42, 0.14);
+  --synara-control-field-bg: #ffffff;
+  --synara-control-field-disabled-bg: #eef2f7;
+  --synara-control-track-bg: #e7edf6;
+  --synara-control-button-bg: #ffffff;
+  --synara-control-button-hover-bg: #f1f5fb;
+  --synara-control-button-active-bg: #e2eaf6;
+  --synara-control-button-border: #94a3b8;
+  --synara-control-button-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.1), 0 1px 1px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --synara-control-button-shadow-hover:
+    0 2px 6px rgba(15, 23, 42, 0.14), 0 1px 2px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+  --synara-control-tonal-bg: #eef3fa;
+  --synara-control-tonal-hover-bg: #e0e9f6;
+  --synara-control-tonal-active-bg: #d2dff2;
+  --synara-control-tonal-disabled-bg: rgba(15, 23, 42, 0.045);
+  --synara-control-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --synara-control-shadow-hover:
+    0 2px 6px rgba(15, 23, 42, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.95);
   --synara-signal: #0284c7;
   --synara-wash-top: linear-gradient(
     165deg,
@@ -153,6 +192,28 @@
   --synara-card-background: #161b26;
   --synara-card-elevated: #1c2230;
   --synara-card-border: #2a3245;
+  /* Interactive control tokens (ADR 0006): >=3:1 recessed wells vs lifted push-buttons. */
+  --synara-control-outline: #64728c;
+  --synara-control-outline-hover: #93a3bf;
+  --synara-control-outline-disabled: rgba(226, 232, 240, 0.13);
+  --synara-control-field-bg: var(--synara-well-background, #0a0d13);
+  --synara-control-field-disabled-bg: rgba(255, 255, 255, 0.025);
+  --synara-control-track-bg: #0f131c;
+  --synara-control-button-bg: #252e40;
+  --synara-control-button-hover-bg: #303b52;
+  --synara-control-button-active-bg: #3a4761;
+  --synara-control-button-border: #52617d;
+  --synara-control-button-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 1px 3px rgba(0, 0, 0, 0.38);
+  --synara-control-button-shadow-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 3px 8px rgba(0, 0, 0, 0.48);
+  --synara-control-tonal-bg: #232b3b;
+  --synara-control-tonal-hover-bg: #2d374c;
+  --synara-control-tonal-active-bg: #36435c;
+  --synara-control-tonal-disabled-bg: rgba(255, 255, 255, 0.03);
+  --synara-control-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.34);
+  --synara-control-shadow-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 3px 8px rgba(0, 0, 0, 0.44);
   --synara-signal: #67e8f9;
   --synara-wash-top: linear-gradient(
     165deg,
@@ -266,6 +327,11 @@ a:hover {
     --synara-content-secondary: #292929 !important;
     --synara-content-tertiary: #3d3d3d !important;
     --synara-content-separator: #555555 !important;
+    --synara-control-outline: #1e293b !important;
+    --synara-control-outline-hover: #000000 !important;
+    --synara-control-button-border: #1e293b !important;
+    --synara-control-field-bg: #ffffff !important;
+    --synara-control-button-bg: #ffffff !important;
     --synara-rich-text-inline-code-border: var(--synara-rich-text-contrast-border) !important;
     --synara-rich-text-inline-code-foreground: var(
       --synara-rich-text-contrast-foreground
@@ -281,6 +347,11 @@ a:hover {
     --synara-content-secondary: #d6d9dd !important;
     --synara-content-tertiary: #bdc1c7 !important;
     --synara-content-separator: #9da2aa !important;
+    --synara-control-outline: #c7d2e6 !important;
+    --synara-control-outline-hover: #ffffff !important;
+    --synara-control-button-border: #c7d2e6 !important;
+    --synara-control-field-bg: #05070a !important;
+    --synara-control-button-bg: #1e2636 !important;
   }
 }
 
@@ -312,6 +383,18 @@ a:hover {
   [role='menu'],
   [role='tooltip'] {
     animation: none !important;
+  }
+}
+
+/* ADR 0006 Pillar 7: keep translucent backdrops and chrome opaque when the
+   user enables Reduce Transparency at the OS level. */
+@media (prefers-reduced-transparency: reduce) {
+  [role='dialog'],
+  [role='alertdialog'],
+  [role='menu'],
+  [role='tooltip'] {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 }
 

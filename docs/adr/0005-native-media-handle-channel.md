@@ -2,7 +2,7 @@
 
 Originally accepted: 2026-08-18 via PR #1001.
 
-Last reviewed: 2026-09-01.
+Last reviewed: 2026-12-27.
 
 Status: accepted and implemented. This status describes the media boundary,
 not completion of every historical shared-Core phase or release gate.
@@ -85,3 +85,4 @@ do not inherit permission to use the generic envelope.
 
 - [ADR 0003 — shared native Rust core](0003-shared-native-rust-core.md)
 - [ADR 0004 — Rust and platform ownership boundaries](0004-rust-language-boundaries.md)
+- [ADR 0007 — holistic UX philosophy & interaction architecture](0007-holistic-ux-interaction-architecture.md)

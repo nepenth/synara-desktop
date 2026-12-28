@@ -153,7 +153,7 @@ export function AdditionalCreatorInput({
     >
       <Box shrink="No" direction="Column" gap="100">
         <Box gap="200" wrap="Wrap">
-          <Chip type="button" variant="Primary" radii="Pill" outlined>
+          <Chip as="span" variant="Primary" radii="Pill" outlined>
             <Text size="B300">{getSafeMyUserId()}</Text>
           </Chip>
           {additionalCreators.map((creator) => (
@@ -161,7 +161,10 @@ export function AdditionalCreatorInput({
               type="button"
               key={creator}
               variant="Secondary"
+              fill="Soft"
+              outlined
               radii="Pill"
+              aria-label={`Remove ${creator}`}
               after={<Icon size="50" src={Icons.Cross} />}
               onClick={() => onRemove(creator)}
               disabled={disabled}

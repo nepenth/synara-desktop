@@ -1216,7 +1216,7 @@ private extension AppDeepLink {
         switch self {
         case .room(let id, let eventID):
             return .room(id: id, eventID: eventID)
-        case .settings:
+        case .settings, .settingsPage:
             return .settings
         case .activity:
             return .activity

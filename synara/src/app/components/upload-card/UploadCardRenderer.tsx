@@ -26,8 +26,9 @@ import { composerErrorMessage } from '../../features/room/composerSendError';
 
 type PreviewImageProps = {
   fileItem: TUploadItem;
+  allowSpoiler: boolean;
 };
-function PreviewImage({ fileItem }: PreviewImageProps) {
+function PreviewImage({ fileItem, allowSpoiler }: PreviewImageProps) {
   const { originalFile, metadata } = fileItem;
   const fileUrl = useObjectURL(originalFile);
 
@@ -37,7 +38,7 @@ function PreviewImage({ fileItem }: PreviewImageProps) {
         objectFit: 'contain',
         width: '100%',
         height: toRem(152),
-        filter: metadata.markedAsSpoiler ? 'blur(44px)' : undefined,
+        filter: allowSpoiler && metadata.markedAsSpoiler ? 'blur(44px)' : undefined,
       }}
       alt={originalFile.name}
       src={fileUrl}
@@ -47,8 +48,9 @@ function PreviewImage({ fileItem }: PreviewImageProps) {
 
 type PreviewVideoProps = {
   fileItem: TUploadItem;
+  allowSpoiler: boolean;
 };
-function PreviewVideo({ fileItem }: PreviewVideoProps) {
+function PreviewVideo({ fileItem, allowSpoiler }: PreviewVideoProps) {
   const { originalFile, metadata } = fileItem;
   const fileUrl = useObjectURL(originalFile);
 
@@ -59,7 +61,7 @@ function PreviewVideo({ fileItem }: PreviewVideoProps) {
         objectFit: 'contain',
         width: '100%',
         height: toRem(152),
-        filter: metadata.markedAsSpoiler ? 'blur(44px)' : undefined,
+        filter: allowSpoiler && metadata.markedAsSpoiler ? 'blur(44px)' : undefined,
       }}
       src={fileUrl}
     />
@@ -68,7 +70,7 @@ function PreviewVideo({ fileItem }: PreviewVideoProps) {
 
 type MediaPreviewProps = {
   fileItem: TUploadItem;
-  onSpoiler: (marked: boolean) => void;
+  onSpoiler?: (marked: boolean) => void;
   children: ReactNode;
 };
 function MediaPreview({ fileItem, onSpoiler, children }: MediaPreviewProps) {
@@ -85,26 +87,28 @@ function MediaPreview({ fileItem, onSpoiler, children }: MediaPreviewProps) {
       }}
     >
       {children}
-      <Box
-        justifyContent="End"
-        style={{
-          position: 'absolute',
-          bottom: config.space.S100,
-          left: config.space.S100,
-          right: config.space.S100,
-        }}
-      >
-        <Chip
-          variant={metadata.markedAsSpoiler ? 'Warning' : 'Secondary'}
-          fill="Soft"
-          radii="Pill"
-          aria-pressed={metadata.markedAsSpoiler}
-          before={<Icon src={Icons.EyeBlind} size="50" />}
-          onClick={() => onSpoiler(!metadata.markedAsSpoiler)}
+      {onSpoiler && (
+        <Box
+          justifyContent="End"
+          style={{
+            position: 'absolute',
+            bottom: config.space.S100,
+            left: config.space.S100,
+            right: config.space.S100,
+          }}
         >
-          <Text size="B300">Spoiler</Text>
-        </Chip>
-      </Box>
+          <Chip
+            variant={metadata.markedAsSpoiler ? 'Warning' : 'Secondary'}
+            fill="Soft"
+            radii="Pill"
+            aria-pressed={metadata.markedAsSpoiler}
+            before={<Icon src={Icons.EyeBlind} size="50" />}
+            onClick={() => onSpoiler(!metadata.markedAsSpoiler)}
+          >
+            <Text size="B300">Spoiler</Text>
+          </Chip>
+        </Box>
+      )}
     </Box>
   ) : null;
 }
@@ -128,7 +132,7 @@ type UploadCardRendererProps = {
   onComplete?: (upload: UploadSuccess) => void;
 };
 export function UploadCardRenderer({
-  nativeComposerSend = false,
+  nativeComposerSend,
   sendState,
   fileItem,
   setMetadata,
@@ -221,13 +225,19 @@ export function UploadCardRenderer({
       bottom={
         <>
           {fileItem.originalFile.type.startsWith('image') && (
-            <MediaPreview fileItem={fileItem} onSpoiler={handleSpoiler}>
-              <PreviewImage fileItem={fileItem} />
+            <MediaPreview
+              fileItem={fileItem}
+              onSpoiler={nativeComposerSend === false ? handleSpoiler : undefined}
+            >
+              <PreviewImage fileItem={fileItem} allowSpoiler={nativeComposerSend === false} />
             </MediaPreview>
           )}
           {fileItem.originalFile.type.startsWith('video') && (
-            <MediaPreview fileItem={fileItem} onSpoiler={handleSpoiler}>
-              <PreviewVideo fileItem={fileItem} />
+            <MediaPreview
+              fileItem={fileItem}
+              onSpoiler={nativeComposerSend === false ? handleSpoiler : undefined}
+            >
+              <PreviewVideo fileItem={fileItem} allowSpoiler={nativeComposerSend === false} />
             </MediaPreview>
           )}
           {nativeStaged && (

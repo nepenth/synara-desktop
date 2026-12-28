@@ -49,6 +49,8 @@ type ConfirmDialogProps = {
   onCancel: () => void;
   /** Takes initial focus instead of the footer button (a field in `children`). */
   initialFocusRef?: RefObject<HTMLElement | null>;
+  /** Override FocusTrap return focus when the caller manages focus restoration. */
+  setReturnFocus?: false;
   className?: string;
 };
 
@@ -77,6 +79,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   initialFocusRef,
+  setReturnFocus,
   className,
 }: ConfirmDialogProps) {
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -104,6 +107,7 @@ export function ConfirmDialog({
               initialFocusRef?.current ??
               (destructive && !hideCancel ? cancelRef.current : confirmRef.current) ??
               false,
+            setReturnFocus,
             onDeactivate: handleCancel,
             clickOutsideDeactivates: () => !busy,
             escapeDeactivates: (evt) => (busy ? false : stopPropagation(evt)),
@@ -116,7 +120,7 @@ export function ConfirmDialog({
           >
             <Header className={css.Header} variant="Surface" size="500">
               <Box grow="Yes">
-                <Text as="h2" size="H4" className={css.Title} truncate>
+                <Text as="h2" size="H4" className={css.Title}>
                   {title}
                 </Text>
               </Box>
@@ -135,12 +139,19 @@ export function ConfirmDialog({
               )}
             </Header>
             <form onSubmit={handleSubmit}>
-              <div className={css.Body}>
-                {description && <Text priority="400">{description}</Text>}
-                {children}
-                {error && <InlineMessage tone="critical">{error}</InlineMessage>}
-              </div>
-              <div className={css.Footer}>
+              {(description || children || error) && (
+                <div className={css.Body}>
+                  {description && <Text priority="400">{description}</Text>}
+                  {children}
+                  {error && <InlineMessage tone="critical">{error}</InlineMessage>}
+                </div>
+              )}
+              <div
+                className={classNames(
+                  css.Footer,
+                  !(description || children || error) && css.FooterNoBody
+                )}
+              >
                 {secondaryAction && (
                   <>
                     {secondaryAction}
@@ -153,6 +164,7 @@ export function ConfirmDialog({
                     type="button"
                     variant="Secondary"
                     fill="Soft"
+                    outlined
                     size="400"
                     radii="300"
                     onClick={handleCancel}

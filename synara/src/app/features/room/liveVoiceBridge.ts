@@ -99,6 +99,7 @@ export type DesktopLiveVoiceStatus = {
   voice: string;
   mode: LiveVoiceMode;
   pttMode: boolean;
+  pttModeLocked?: boolean;
   autoSpeakAgentReplies: boolean;
   roomReplyDetail: LiveVoiceReplyDetail;
   roomInstructions: string;
@@ -109,8 +110,21 @@ export type DesktopLiveVoiceStatus = {
   activeRoomId: string | null;
   activeMode: LiveVoiceMode | null;
   lastError: string | null;
+  lastErrorMode?: LiveVoiceMode | null;
+  lastErrorRoomId?: string | null;
   discoveredCapabilities?: LiveVoiceCapabilities | null;
 };
+
+/** Trims a rolling caption to at most `maxChars` without slicing mid-word. */
+export function trimCaptionAtWordBoundary(raw: string, maxChars: number): string {
+  if (raw.length <= maxChars) return raw;
+  const tail = raw.slice(-maxChars);
+  const firstSpace = tail.search(/\s/);
+  if (firstSpace > 0 && firstSpace < Math.min(36, Math.floor(maxChars * 0.25))) {
+    return `…${tail.slice(firstSpace + 1).trimStart()}`;
+  }
+  return `…${tail.trimStart()}`;
+}
 
 export type LiveVoiceLevelEvent = {
   level: number;

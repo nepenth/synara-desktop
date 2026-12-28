@@ -9,7 +9,7 @@ import React, {
 } from 'react';
 import {
   Box,
-  Chip,
+  Button,
   config,
   Icon,
   IconButton,
@@ -188,19 +188,21 @@ export function Members({ requestClose }: MembersProps) {
             outlined
             after={
               result && (
-                <Chip
-                  variant={result.items.length > 0 ? 'Success' : 'Critical'}
+                <Button
+                  type="button"
+                  variant={result.items.length > 0 ? 'Secondary' : 'Critical'}
+                  fill="Soft"
                   outlined
-                  size="400"
-                  radii="Pill"
-                  aria-pressed
+                  size="300"
+                  radii="300"
+                  aria-label="Clear member search"
                   onClick={handleSearchReset}
                   after={<Icon size="50" src={Icons.Cross} />}
                 >
                   <Text size="B300">
-                    {result.items.length === 0 ? 'No Results' : `${result.items.length} Results`}
+                    {result.items.length === 0 ? 'No results' : `${result.items.length} results`}
                   </Text>
-                </Chip>
+                </Button>
               )
             }
           />
@@ -221,20 +223,25 @@ export function Members({ requestClose }: MembersProps) {
                   />
                 }
               >
-                <Chip
+                <Button
+                  type="button"
                   onClick={
                     ((evt) =>
                       setAnchor(
                         evt.currentTarget.getBoundingClientRect()
                       )) as MouseEventHandler<HTMLButtonElement>
                   }
-                  variant="SurfaceVariant"
-                  size="400"
+                  variant="Secondary"
+                  fill="Soft"
+                  outlined
+                  size="300"
                   radii="300"
+                  aria-haspopup="menu"
+                  aria-expanded={!!anchor}
                   before={<Icon src={Icons.Filter} size="50" />}
                 >
-                  <Text size="T200">{membershipFilter.name}</Text>
-                </Chip>
+                  <Text size="B300">{membershipFilter.name}</Text>
+                </Button>
               </PopOut>
             )}
           </UseStateProvider>
@@ -253,20 +260,25 @@ export function Members({ requestClose }: MembersProps) {
                   />
                 }
               >
-                <Chip
+                <Button
+                  type="button"
                   onClick={
                     ((evt) =>
                       setAnchor(
                         evt.currentTarget.getBoundingClientRect()
                       )) as MouseEventHandler<HTMLButtonElement>
                   }
-                  variant="SurfaceVariant"
-                  size="400"
+                  variant="Secondary"
+                  fill="Soft"
+                  outlined
+                  size="300"
                   radii="300"
+                  aria-haspopup="menu"
+                  aria-expanded={!!anchor}
                   after={<Icon src={Icons.Sort} size="50" />}
                 >
-                  <Text size="T200">{memberSort.name}</Text>
-                </Chip>
+                  <Text size="B300">{memberSort.name}</Text>
+                </Button>
               </PopOut>
             )}
           </UseStateProvider>

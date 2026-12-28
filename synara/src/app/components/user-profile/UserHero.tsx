@@ -60,6 +60,7 @@ export function UserHero({ userId, avatarUrl, presence, userStatus, inCall }: Us
         >
           <Avatar
             as={resolvedAvatarUrl ? 'button' : 'div'}
+            aria-label={resolvedAvatarUrl ? `View ${userId} avatar` : undefined}
             onClick={resolvedAvatarUrl ? () => setViewAvatar(resolvedAvatarUrl) : undefined}
             className={css.UserHeroAvatar}
             style={avatarLadderStyle('hero')}
@@ -128,7 +129,12 @@ export function UserHeroName({ displayName, userId, userStatus }: UserHeroNamePr
         </Text>
       </Box>
       <Box alignItems="Center" gap="100" wrap="Wrap">
-        <Text size="T200" className={classNames(BreakWord, LineClamp3)} title={username}>
+        <Text
+          size="T200"
+          className={classNames(BreakWord, LineClamp3)}
+          style={{ fontFamily: 'var(--font-mono)' }}
+          title={username}
+        >
           @{username}
         </Text>
       </Box>

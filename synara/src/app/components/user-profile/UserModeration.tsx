@@ -1,24 +1,6 @@
-import {
-  Box,
-  Button,
-  color,
-  config,
-  Header,
-  Icon,
-  IconButton,
-  Icons,
-  Spinner,
-  Text,
-  Input,
-  Overlay,
-  OverlayBackdrop,
-  OverlayCenter,
-} from 'folds';
-import { Dialog } from '../modal-dialog';
+import { Box, Button, color, config, Icon, Icons, Spinner, Text, Input } from 'folds';
 import React, { useCallback, useRef, useState } from 'react';
-import FocusTrap from '../FocusTrap';
 import { useRoom } from '../../hooks/useRoom';
-import { stopPropagation } from '../../utils/keyboard';
 import { CutoutCard } from '../cutout-card';
 import { SettingTile } from '../setting-tile';
 import { AsyncStatus, useAsyncCallback } from '../../hooks/useAsyncCallback';
@@ -33,6 +15,8 @@ import {
   unbanUserWithNativeOwner,
 } from '../nativeRoomModerationOwner';
 import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desktop';
+import { ConfirmDialog } from '../confirm-dialog';
+import { InlineMessage } from '../inline-message';
 import { composerErrorMessage } from '../../features/room/composerSendError';
 
 type UserKickAlertProps = {
@@ -232,24 +216,66 @@ export function UserInviteAlert({ userId, reason, canKick, invitedBy, ts }: User
               </b>
             </Text>
           )}
-          {canKick && (
-            <Button
-              size="300"
-              variant="Success"
-              fill="Soft"
-              outlined
-              radii="300"
-              onClick={kick}
-              before={kicking && <Spinner size="100" variant="Success" fill="Soft" />}
-              disabled={kicking}
-              data-testid="member-option-cancel-invite"
-            >
-              <Text size="B300">Cancel Invite</Text>
-            </Button>
-          )}
+          {canKick && <UserInviteCancelButton kicking={kicking} onConfirm={kick} />}
         </Box>
       </SettingTile>
     </CutoutCard>
+  );
+}
+
+function UserInviteCancelButton({
+  kicking,
+  onConfirm,
+}: {
+  kicking: boolean;
+  onConfirm: () => Promise<unknown>;
+}) {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [dialogError, setDialogError] = useState<string>();
+  return (
+    <>
+      <Button
+        size="300"
+        variant="Critical"
+        fill="Soft"
+        outlined
+        radii="300"
+        onClick={() => {
+          setDialogError(undefined);
+          setConfirmOpen(true);
+        }}
+        before={kicking && <Spinner size="100" variant="Critical" fill="Soft" />}
+        disabled={kicking}
+        data-testid="member-option-cancel-invite"
+      >
+        <Text size="B300">Cancel Invite</Text>
+      </Button>
+      {confirmOpen && (
+        <ConfirmDialog
+          title="Cancel invite?"
+          description="This will withdraw their pending invitation to this room."
+          confirmLabel="Cancel invite"
+          busyLabel="Cancelling…"
+          tone="critical"
+          busy={kicking}
+          error={dialogError}
+          onConfirm={() => {
+            setDialogError(undefined);
+            void onConfirm()
+              .then(() => setConfirmOpen(false))
+              .catch((err) =>
+                setDialogError(
+                  composerErrorMessage(err, 'Synara could not cancel this invite. Try again.')
+                )
+              );
+          }}
+          onCancel={() => {
+            setDialogError(undefined);
+            setConfirmOpen(false);
+          }}
+        />
+      )}
+    </>
   );
 }
 
@@ -257,10 +283,18 @@ type ConfirmAction = 'remove' | 'ban' | 'cancel-invite' | 'deny-knock';
 
 type ModerationConfirmDialogProps = {
   action: ConfirmAction;
+  busy?: boolean;
+  error?: string;
   onCancel: () => void;
   onConfirm: () => void;
 };
-function ModerationConfirmDialog({ action, onCancel, onConfirm }: ModerationConfirmDialogProps) {
+function ModerationConfirmDialog({
+  action,
+  busy,
+  error,
+  onCancel,
+  onConfirm,
+}: ModerationConfirmDialogProps) {
   let title = 'Remove from room';
   let body = 'They will be removed from this room and can rejoin if the room allows it.';
   let confirm = 'Remove from room';
@@ -279,39 +313,16 @@ function ModerationConfirmDialog({ action, onCancel, onConfirm }: ModerationConf
   }
 
   return (
-    <Overlay open backdrop={<OverlayBackdrop />}>
-      <OverlayCenter>
-        <FocusTrap
-          focusTrapOptions={{
-            initialFocus: false,
-            onDeactivate: onCancel,
-            clickOutsideDeactivates: true,
-            escapeDeactivates: stopPropagation,
-          }}
-        >
-          <Dialog variant="Surface">
-            <Header
-              style={{ padding: `0 ${config.space.S200} 0 ${config.space.S400}` }}
-              variant="Surface"
-              size="500"
-            >
-              <Box grow="Yes">
-                <Text size="H4">{title}</Text>
-              </Box>
-              <IconButton size="300" onClick={onCancel} radii="300" aria-label="Close">
-                <Icon src={Icons.Cross} />
-              </IconButton>
-            </Header>
-            <Box style={{ padding: config.space.S400, paddingTop: 0 }} direction="Column" gap="400">
-              <Text priority="400">{body}</Text>
-              <Button type="submit" variant="Critical" onClick={onConfirm}>
-                <Text size="B400">{confirm}</Text>
-              </Button>
-            </Box>
-          </Dialog>
-        </FocusTrap>
-      </OverlayCenter>
-    </Overlay>
+    <ConfirmDialog
+      title={title}
+      description={body}
+      confirmLabel={confirm}
+      busy={busy}
+      error={error}
+      tone="critical"
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    />
   );
 }
 
@@ -336,13 +347,16 @@ export function UserModeration({
   const room = useRoom();
   const reasonInputRef = useRef<HTMLInputElement>(null);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>();
+  const [confirmError, setConfirmError] = useState<string>();
 
-  const getReason = useCallback((): string | undefined => {
-    const reason = reasonInputRef.current?.value.trim() || undefined;
+  const readReason = useCallback(
+    (): string | undefined => reasonInputRef.current?.value.trim() || undefined,
+    []
+  );
+  const clearReason = useCallback(() => {
     if (reasonInputRef.current) {
       reasonInputRef.current.value = '';
     }
-    return reason;
   }, []);
 
   const [kickState, kick] = useAsyncCallback<undefined, Error, []>(
@@ -350,11 +364,12 @@ export function UserModeration({
       await kickUserWithNativeOwner(
         room.roomId,
         userId,
-        getReason(),
+        readReason(),
         isSynaraDesktop(),
         invokeDesktopWithAvailability
       );
-    }, [room, userId, getReason])
+      clearReason();
+    }, [room, userId, readReason, clearReason])
   );
 
   const [banState, ban] = useAsyncCallback<undefined, Error, []>(
@@ -362,11 +377,12 @@ export function UserModeration({
       await banUserWithNativeOwner(
         room.roomId,
         userId,
-        getReason(),
+        readReason(),
         isSynaraDesktop(),
         invokeDesktopWithAvailability
       );
-    }, [room, userId, getReason])
+      clearReason();
+    }, [room, userId, readReason, clearReason])
   );
 
   const [inviteState, invite] = useAsyncCallback<undefined, Error, []>(
@@ -374,11 +390,12 @@ export function UserModeration({
       await inviteUserWithNativeOwner(
         room.roomId,
         userId,
-        getReason(),
+        readReason(),
         isSynaraDesktop(),
         invokeDesktopWithAvailability
       );
-    }, [room, userId, getReason])
+      clearReason();
+    }, [room, userId, readReason, clearReason])
   );
 
   const disabled =
@@ -391,63 +408,78 @@ export function UserModeration({
   }
 
   const confirmCopy = confirmAction;
+  const confirmBusy =
+    confirmCopy === 'ban'
+      ? banState.status === AsyncStatus.Loading
+      : kickState.status === AsyncStatus.Loading;
+
+  const fallbackForConfirmAction = (action: ConfirmAction): string => {
+    if (action === 'ban') return 'Synara could not ban this person. Try again.';
+    if (action === 'cancel-invite') return 'Synara could not cancel this invite. Try again.';
+    if (action === 'deny-knock') return 'Synara could not deny this request. Try again.';
+    return 'Synara could not remove this person. Try again.';
+  };
 
   return (
     <Box direction="Column" gap="400">
       {confirmCopy && (
         <ModerationConfirmDialog
           action={confirmCopy}
-          onCancel={() => setConfirmAction(undefined)}
+          busy={confirmBusy}
+          error={confirmError}
+          onCancel={() => {
+            setConfirmError(undefined);
+            setConfirmAction(undefined);
+          }}
           onConfirm={() => {
             const action = confirmAction;
-            setConfirmAction(undefined);
-            if (action === 'ban') ban();
-            else if (action === 'deny-knock' || action === 'cancel-invite' || action === 'remove') {
-              kick();
-            }
+            if (!action) return;
+            setConfirmError(undefined);
+            const run = action === 'ban' ? ban() : kick();
+            void run
+              .then(() => setConfirmAction(undefined))
+              .catch((err) =>
+                setConfirmError(composerErrorMessage(err, fallbackForConfirmAction(action)))
+              );
           }}
         />
       )}
       <Box direction="Column" gap="200">
         <Box grow="Yes" direction="Column" gap="100">
-          <Text size="L400">Moderation</Text>
+          <Text as="label" htmlFor="user-moderation-reason" size="L400">
+            Moderation reason
+          </Text>
           <Input
+            id="user-moderation-reason"
             ref={reasonInputRef}
+            aria-label="Moderation reason"
             placeholder="Reason"
             size="300"
-            variant="Background"
+            variant="Secondary"
+            outlined
             radii="300"
             disabled={disabled}
           />
-          {kickState.status === AsyncStatus.Error && (
-            <Text style={{ color: color.Critical.Main }} className={BreakWord} size="T200">
-              <b>
-                {composerErrorMessage(
-                  kickState.error,
-                  'Synara could not remove this person. Try again.'
-                )}
-              </b>
-            </Text>
+          {!confirmCopy && kickState.status === AsyncStatus.Error && (
+            <InlineMessage tone="critical">
+              {composerErrorMessage(
+                kickState.error,
+                'Synara could not remove this person. Try again.'
+              )}
+            </InlineMessage>
           )}
-          {banState.status === AsyncStatus.Error && (
-            <Text style={{ color: color.Critical.Main }} className={BreakWord} size="T200">
-              <b>
-                {composerErrorMessage(
-                  banState.error,
-                  'Synara could not ban this person. Try again.'
-                )}
-              </b>
-            </Text>
+          {!confirmCopy && banState.status === AsyncStatus.Error && (
+            <InlineMessage tone="critical">
+              {composerErrorMessage(banState.error, 'Synara could not ban this person. Try again.')}
+            </InlineMessage>
           )}
           {inviteState.status === AsyncStatus.Error && (
-            <Text style={{ color: color.Critical.Main }} className={BreakWord} size="T200">
-              <b>
-                {composerErrorMessage(
-                  inviteState.error,
-                  'Synara could not invite this person. Try again.'
-                )}
-              </b>
-            </Text>
+            <InlineMessage tone="critical">
+              {composerErrorMessage(
+                inviteState.error,
+                'Synara could not invite this person. Try again.'
+              )}
+            </InlineMessage>
           )}
         </Box>
         <Box shrink="No" gap="200" wrap="Wrap">
@@ -560,11 +592,12 @@ export function UserModeration({
               style={{ flexGrow: 1 }}
               size="300"
               variant="Critical"
-              fill="Solid"
+              fill="Soft"
+              outlined
               radii="300"
               before={
                 banState.status === AsyncStatus.Loading ? (
-                  <Spinner size="50" variant="Critical" fill="Solid" />
+                  <Spinner size="50" variant="Critical" fill="Soft" />
                 ) : (
                   <Icon size="50" src={Icons.Prohibited} />
                 )

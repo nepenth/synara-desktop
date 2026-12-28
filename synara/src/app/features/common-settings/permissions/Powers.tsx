@@ -29,6 +29,7 @@ import { PermissionGroup } from './types';
 import { getPowerTagIconSrc } from '../../../hooks/useMemberPowerTag';
 import { useRoomCreatorsTag } from '../../../hooks/useRoomCreatorsTag';
 import { useRoomCreators } from '../../../hooks/useRoomCreators';
+import { SettingsTonalButton } from '../../settings/styles.css';
 
 type PeekPermissionsProps = {
   powerLevels: IPowerLevels;
@@ -139,13 +140,13 @@ export function Powers({ powerLevels, permissionGroups, onEdit }: PowersProps) {
         >
           <SettingTile
             title="Founders"
-            description="Founding members has all permissions and can only be changed during upgrade."
+            description="Founding members have all permissions and can only be changed during a room upgrade."
           />
 
           <SettingTile>
             <Box gap="200" wrap="Wrap">
               <Chip
-                disabled
+                as="span"
                 variant="Secondary"
                 radii="300"
                 before={<PowerColorBadge color={creatorsTag.color} />}
@@ -172,6 +173,7 @@ export function Powers({ powerLevels, permissionGroups, onEdit }: PowersProps) {
             onEdit && (
               <Box gap="200">
                 <Button
+                  className={SettingsTonalButton}
                   variant="Secondary"
                   fill="Soft"
                   size="300"

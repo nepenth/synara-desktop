@@ -1287,7 +1287,7 @@ private extension AppEnvironment {
             RawTimelineEvent(
                 eventID: "$agent-approval-prompt",
                 senderID: "@agent:matrix.example.com",
-                timestamp: Date(timeIntervalSince1970: 1_770_000_120),
+                timestamp: Date(),
                 type: "m.room.message",
                 body: uiTestAgentApprovalPromptBody(),
                 replyToEventID: nil,

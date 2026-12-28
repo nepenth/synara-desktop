@@ -82,7 +82,7 @@ export const approvalsBarState = ({
   if (needsAttention) {
     badge =
       pendingCount > 0
-        ? { kind: 'status', text: `${pendingCount}+`, tone: 'Success' }
+        ? { kind: 'status', text: `${pendingCount}+`, tone: 'Warning' }
         : { kind: 'status', text: '!', tone: 'Warning' };
   } else if (pendingCount > 0) {
     badge = { kind: 'count', count: pendingCount, highlight: true };

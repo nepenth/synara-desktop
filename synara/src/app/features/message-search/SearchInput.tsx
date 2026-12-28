@@ -1,5 +1,5 @@
-import React, { FormEventHandler, RefObject } from 'react';
-import { Box, Text, Input, Icon, Icons, Spinner, Chip, config } from 'folds';
+import React, { FormEventHandler, RefObject, useId } from 'react';
+import { Box, Button, Text, Input, Icon, Icons, Spinner, config } from 'folds';
 import * as depthCss from '../../styles/Depth.css';
 
 type SearchProps = {
@@ -20,6 +20,7 @@ export function SearchInput({
   onSearch,
   onReset,
 }: SearchProps) {
+  const inputId = useId();
   const handleSearchSubmit: FormEventHandler<HTMLFormElement> = (evt) => {
     evt.preventDefault();
     if (disabled) return;
@@ -36,14 +37,18 @@ export function SearchInput({
   return (
     <Box as="form" direction="Column" gap="100" onSubmit={handleSearchSubmit}>
       <span data-spacing-node />
-      <Text size="L400">Search</Text>
+      <Text as="label" htmlFor={inputId} size="L400">
+        Search
+      </Text>
       <Input
+        id={inputId}
         ref={searchInputRef}
         style={{ paddingRight: config.space.S300 }}
         name="searchInput"
         autoFocus
         size="500"
         variant="Background"
+        outlined
         placeholder="Search for keyword"
         autoComplete="off"
         disabled={disabled}
@@ -56,31 +61,32 @@ export function SearchInput({
         }
         after={
           active ? (
-            <Chip
+            <Button
               key="resetButton"
               className={depthCss.quietInteractiveSurface}
               type="reset"
               variant="Secondary"
-              size="400"
-              radii="Pill"
+              fill="Soft"
+              size="300"
+              radii="300"
               outlined
               after={<Icon size="50" src={Icons.Cross} />}
               onClick={onReset}
             >
               <Text size="B300">Clear</Text>
-            </Chip>
+            </Button>
           ) : (
-            <Chip
+            <Button
               className={depthCss.quietInteractiveSurface}
               type="submit"
               variant="Primary"
-              size="400"
-              radii="Pill"
-              outlined
+              fill="Solid"
+              size="300"
+              radii="300"
               disabled={disabled}
             >
               <Text size="B300">Enter</Text>
-            </Chip>
+            </Button>
           )
         }
       />

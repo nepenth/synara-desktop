@@ -3,8 +3,9 @@ import {
   Avatar,
   Badge,
   Box,
-  Chip,
+  Button,
   Icon,
+  IconButton,
   Icons,
   Line,
   Overlay,
@@ -32,6 +33,7 @@ import { onEnterOrSpace, stopPropagation } from '../../utils/keyboard';
 import { Membership } from '../../../types/matrix/room';
 import * as css from './RoomItem.css';
 import * as styleCss from './style.css';
+import * as depthCss from '../../styles/Depth.css';
 import { AsyncStatus, useAsyncCallback } from '../../hooks/useAsyncCallback';
 import { getDirectRoomAvatarUrl, getRoomAvatarUrl } from '../../utils/room';
 import { ItemDraggableTarget, useDraggableItem } from './DnD';
@@ -72,7 +74,6 @@ function RoomJoinButton({ roomId, via }: RoomJoinButtonProps) {
                     'Synara could not join this room. Try again.'
                   )}
                 </Text>
-                <Text size="T200">{joinState.error.name}</Text>
               </Box>
             </Tooltip>
           }
@@ -93,11 +94,13 @@ function RoomJoinButton({ roomId, via }: RoomJoinButtonProps) {
           )}
         </TooltipProvider>
       )}
-      <Chip
+      <Button
+        className={depthCss.quietInteractiveSurface}
         variant="Secondary"
         fill="Soft"
-        size="400"
-        radii="Pill"
+        outlined
+        size="300"
+        radii="400"
         before={
           canJoin ? <Icon src={Icons.Plus} size="50" /> : <Spinner variant="Secondary" size="100" />
         }
@@ -105,7 +108,7 @@ function RoomJoinButton({ roomId, via }: RoomJoinButtonProps) {
         disabled={!canJoin}
       >
         <Text size="B300">Join</Text>
-      </Chip>
+      </Button>
     </Box>
   );
 }
@@ -177,8 +180,8 @@ function RoomProfileError({ roomId, suggested, inaccessibleRoom, via }: RoomProf
               <Text size="L400">Inaccessible</Text>
             </Badge>
           ) : (
-            <Text size="T200" truncate>
-              {roomId}
+            <Text size="T200" priority="300" truncate>
+              Room details unavailable
             </Text>
           )}
         </Box>
@@ -377,17 +380,19 @@ export const RoomItemCard = as<'div', RoomItemCardProps>(
                   options={
                     joined ? (
                       <Box shrink="No" gap="100" alignItems="Center">
-                        <Chip
+                        <IconButton
+                          className={depthCss.quietInteractiveSurface}
                           data-room-id={roomId}
                           onClick={onOpen}
-                          variant="Secondary"
-                          fill="None"
-                          size="400"
-                          radii="Pill"
+                          variant="SurfaceVariant"
+                          fill="Soft"
+                          outlined
+                          size="300"
+                          radii="400"
                           aria-label="Open Room"
                         >
-                          <Icon size="50" src={Icons.ArrowRight} />
-                        </Chip>
+                          <Icon size="100" src={Icons.ArrowRight} />
+                        </IconButton>
                       </Box>
                     ) : (
                       <RoomJoinButton roomId={roomId} via={content.via} />
@@ -423,7 +428,7 @@ export const RoomItemCard = as<'div', RoomItemCardProps>(
                 <RoomProfile
                   roomId={roomId}
                   roomType={summary.room_type}
-                  name={summary.name || summary.canonical_alias || roomId}
+                  name={summary.name || summary.canonical_alias || 'Unnamed room'}
                   topic={summary.topic}
                   avatarUrl={
                     summary?.avatar_url

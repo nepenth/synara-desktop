@@ -19,6 +19,8 @@ import { HierarchyItem } from '../../hooks/useSpaceHierarchy';
 import { MSpaceChildContent } from '../../../types/matrix/room';
 import { AsyncStatus, useAsyncCallback } from '../../hooks/useAsyncCallback';
 import { removeSpaceChild, setSpaceChild } from './nativeSpaceChild';
+import { ConfirmDialog } from '../../components/confirm-dialog';
+import { showToast } from '../../components/toast';
 import { UseStateProvider } from '../../components/UseStateProvider';
 import { LeaveSpacePrompt } from '../../components/leave-space-prompt';
 import { LeaveRoomPrompt } from '../../components/leave-room-prompt';
@@ -55,6 +57,8 @@ function SuggestMenuItem({
   useEffect(() => {
     if (toggleState.status === AsyncStatus.Success) {
       requestClose();
+    } else if (toggleState.status === AsyncStatus.Error) {
+      showToast('Could not update suggested status. Try again.', { tone: 'critical' });
     }
   }, [requestClose, toggleState]);
 
@@ -83,6 +87,7 @@ function RemoveMenuItem({
   requestClose: () => void;
 }) {
   const { roomId, parentId } = item;
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const [removeState, handleRemove] = useAsyncCallback(
     useCallback(() => removeSpaceChild(parentId, roomId), [parentId, roomId])
@@ -90,28 +95,52 @@ function RemoveMenuItem({
 
   useEffect(() => {
     if (removeState.status === AsyncStatus.Success) {
+      setConfirmOpen(false);
       requestClose();
     }
   }, [requestClose, removeState]);
 
   return (
-    <MenuItem
-      onClick={handleRemove}
-      variant="Critical"
-      fill="None"
-      size="300"
-      radii="300"
-      before={
-        removeState.status === AsyncStatus.Loading && (
-          <Spinner variant="Critical" fill="Soft" size="100" />
-        )
-      }
-      disabled={removeState.status === AsyncStatus.Loading}
-    >
-      <Text as="span" size="T300" truncate>
-        Remove
-      </Text>
-    </MenuItem>
+    <>
+      <MenuItem
+        onClick={() => setConfirmOpen(true)}
+        variant="Critical"
+        fill="None"
+        size="300"
+        radii="300"
+        before={
+          removeState.status === AsyncStatus.Loading ? (
+            <Spinner variant="Critical" fill="Soft" size="100" />
+          ) : (
+            <Icon size="100" src={Icons.Delete} />
+          )
+        }
+        disabled={removeState.status === AsyncStatus.Loading}
+      >
+        <Text as="span" size="T300" truncate>
+          Remove
+        </Text>
+      </MenuItem>
+      {confirmOpen && (
+        <ConfirmDialog
+          title="Remove from space?"
+          description="This removes the item from this space hierarchy. Members in the room are not affected."
+          confirmLabel="Remove"
+          busyLabel="Removing…"
+          tone="critical"
+          busy={removeState.status === AsyncStatus.Loading}
+          error={
+            removeState.status === AsyncStatus.Error
+              ? 'Could not remove this item from the space. Try again.'
+              : undefined
+          }
+          onConfirm={() => {
+            handleRemove();
+          }}
+          onCancel={() => setConfirmOpen(false)}
+        />
+      )}
+    </>
   );
 }
 
@@ -207,6 +236,8 @@ type HierarchyItemMenuProps = {
   canEditChild: boolean;
   pinned?: boolean;
   onTogglePin?: (roomId: string) => void;
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
 };
 export function HierarchyItemMenu({
   item,
@@ -215,6 +246,8 @@ export function HierarchyItemMenu({
   canEditChild,
   pinned,
   onTogglePin,
+  onMoveUp,
+  onMoveDown,
 }: HierarchyItemMenuProps) {
   const [menuAnchor, setMenuAnchor] = useState<RectCords>();
 
@@ -324,11 +357,45 @@ export function HierarchyItemMenu({
                     </UseStateProvider>
                   </Box>
                 )}
-                {(joined || canEditChild) && (
+                {joined && canEditChild && (
                   <Line size="300" variant="Surface" direction="Horizontal" />
                 )}
                 {canEditChild && (
                   <Box direction="Column" gap="100" style={{ padding: config.space.S100 }}>
+                    {onMoveUp && (
+                      <MenuItem
+                        variant="Surface"
+                        fill="None"
+                        size="300"
+                        radii="300"
+                        before={<Icon size="100" src={Icons.ChevronTop} />}
+                        onClick={() => {
+                          onMoveUp();
+                          handleRequestClose();
+                        }}
+                      >
+                        <Text as="span" size="T300" truncate>
+                          Move up
+                        </Text>
+                      </MenuItem>
+                    )}
+                    {onMoveDown && (
+                      <MenuItem
+                        variant="Surface"
+                        fill="None"
+                        size="300"
+                        radii="300"
+                        before={<Icon size="100" src={Icons.ChevronBottom} />}
+                        onClick={() => {
+                          onMoveDown();
+                          handleRequestClose();
+                        }}
+                      >
+                        <Text as="span" size="T300" truncate>
+                          Move down
+                        </Text>
+                      </MenuItem>
+                    )}
                     <SuggestMenuItem item={item} requestClose={handleRequestClose} />
                     <RemoveMenuItem item={item} requestClose={handleRequestClose} />
                   </Box>

@@ -15,8 +15,9 @@ import { composerErrorMessage } from '../room/composerSendError';
 
 type CreateChatProps = {
   defaultUserId?: string;
+  onCancel?: () => void;
 };
-export function CreateChat({ defaultUserId }: CreateChatProps) {
+export function CreateChat({ defaultUserId, onCancel }: CreateChatProps) {
   const alive = useAlive();
   const navigate = useNavigate();
 
@@ -64,12 +65,16 @@ export function CreateChat({ defaultUserId }: CreateChatProps) {
   return (
     <Box as="form" onSubmit={handleSubmit} grow="Yes" direction="Column" gap="500">
       <Box direction="Column" gap="100">
-        <Text size="L400">User ID</Text>
+        <Text as="label" htmlFor="create-chat-user-id" size="L400">
+          User ID
+        </Text>
         <Input
+          id="create-chat-user-id"
           defaultValue={defaultUserId}
           placeholder="@username:server"
           name="userIdInput"
           variant="SurfaceVariant"
+          outlined
           size="500"
           radii="400"
           required
@@ -78,7 +83,7 @@ export function CreateChat({ defaultUserId }: CreateChatProps) {
           disabled={disabled}
         />
         {invalidUserId && (
-          <Box style={{ color: color.Critical.Main }} alignItems="Center" gap="100">
+          <Box role="alert" style={{ color: color.Critical.Main }} alignItems="Center" gap="100">
             <Icon src={Icons.Warning} filled size="50" />
             <Text size="T200" style={{ color: color.Critical.Main }}>
               <b>Please enter a valid User ID.</b>
@@ -109,7 +114,7 @@ export function CreateChat({ defaultUserId }: CreateChatProps) {
           {encryptedStateEventsSetting && encryption && (
             <SettingTile
               title="Encrypt state events"
-              description="Experimental MSC4362. Older clients will not see this chat's name or avatar. Cannot be turned off later."
+              description="Experimental. Older clients will not see this chat's name or avatar. Cannot be turned off later."
               after={
                 <Switch
                   variant="Primary"
@@ -130,7 +135,21 @@ export function CreateChat({ defaultUserId }: CreateChatProps) {
           </Text>
         </Box>
       )}
-      <Box shrink="No" direction="Column" gap="200">
+      <Box shrink="No" gap="200" justifyContent="End" wrap="Wrap">
+        {onCancel && (
+          <Button
+            type="button"
+            size="500"
+            variant="Secondary"
+            fill="Soft"
+            outlined
+            radii="400"
+            disabled={disabled}
+            onClick={onCancel}
+          >
+            <Text size="B500">Cancel</Text>
+          </Button>
+        )}
         <Button
           type="submit"
           size="500"

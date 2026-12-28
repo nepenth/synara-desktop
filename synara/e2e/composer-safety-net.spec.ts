@@ -125,6 +125,10 @@ test('Start fresh empties the composer and Copy draft copies its text', async ({
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Hello @Fiona see you');
 
   await fallback.getByRole('button', { name: 'Start fresh' }).click();
+  const confirmDialog = page.getByRole('alertdialog');
+  await expect(confirmDialog).toBeVisible();
+  await expect(confirmDialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await confirmDialog.getByRole('button', { name: 'Discard draft' }).click();
   await expect(fallback).toHaveCount(0);
   await expect(page.locator('[data-slate-editor]')).toBeFocused();
   expect(await editorChildren(page)).toEqual([{ type: 'paragraph', children: [{ text: '' }] }]);

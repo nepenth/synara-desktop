@@ -246,6 +246,28 @@ struct SynaraSettingsCanvas: View {
             }
         }
         .environment(\.synaraCanvasLayout, layout)
+        .onAppear {
+            if let page = router.settingsPath.last {
+                selection = page
+            }
+        }
+        .onChange(of: router.settingsPath) { newPath in
+            if let page = newPath.last {
+                selection = page
+            }
+        }
+        .onChange(of: selection) { newSelection in
+            if layout == .split, let page = newSelection, router.settingsPath.last != page {
+                router.settingsPath = [page]
+            }
+        }
+        .onChange(of: layout) { nextLayout in
+            if nextLayout == .stacked, router.settingsPath.isEmpty, let page = selection {
+                router.settingsPath = [page]
+            } else if nextLayout == .split, let page = router.settingsPath.last {
+                selection = page
+            }
+        }
     }
 }
 

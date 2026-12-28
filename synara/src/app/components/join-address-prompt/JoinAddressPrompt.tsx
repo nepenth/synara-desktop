@@ -95,7 +95,7 @@ export function JoinAddressPrompt({ onOpen, onCancel }: JoinAddressProps) {
             >
               <Box direction="Column" gap="200">
                 <Text priority="400" size="T300">
-                  Enter public address to join the community. Addresses looks like:
+                  Enter a public address to join. Addresses look like:
                 </Text>
                 <Text as="ul" size="T200" priority="300" style={{ paddingLeft: config.space.S400 }}>
                   <li>#community:server</li>
@@ -104,17 +104,21 @@ export function JoinAddressPrompt({ onOpen, onCancel }: JoinAddressProps) {
                 </Text>
               </Box>
               <Box direction="Column" gap="100">
-                <Text size="L400">Address</Text>
+                <Text as="label" htmlFor="join-address-input" size="L400">
+                  Address
+                </Text>
                 <Input
+                  id="join-address-input"
                   size="500"
                   autoFocus
                   name="addressInput"
                   variant="Background"
+                  outlined
                   placeholder="#community:server"
                   required
                 />
                 {invalid && (
-                  <Text size="T200" style={{ color: color.Critical.Main }}>
+                  <Text role="alert" size="T200" style={{ color: color.Critical.Main }}>
                     <b>Invalid Address</b>
                   </Text>
                 )}

@@ -30,7 +30,7 @@ struct InlineGifView: View {
             }
         }
         .frame(width: size.width, height: size.height)
-        .clipShape(RoundedRectangle(cornerRadius: SynaraRadius.card * 1.5, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: SynaraRadius.card, style: .continuous))
         .accessibilityElement()
         .accessibilityLabel(Text("GIF"))
         .accessibilityAddTraits(.isImage)
@@ -119,6 +119,8 @@ struct LinkPreviewEmbedView: View {
     @Environment(\.appEnvironment) private var environment
     @State private var revealedURL: URL?
     @State private var preview: LinkPreview?
+    @State private var isLoading = false
+    @State private var didAttemptLoad = false
 
     private var shouldFetch: Bool {
         automatic || revealedURL == url
@@ -133,7 +135,7 @@ struct LinkPreviewEmbedView: View {
                 Button {
                     revealedURL = url
                 } label: {
-                    HStack(spacing: 6) {
+                    HStack(spacing: SynaraSpacing.small) {
                         Image(systemName: "link")
                             .font(.system(size: 12, weight: .medium))
                         Text("Show preview · \(host)")
@@ -142,7 +144,7 @@ struct LinkPreviewEmbedView: View {
                     }
                     .foregroundStyle(SynaraColor.secondaryText)
                     .padding(.horizontal, SynaraSpacing.small)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, SynaraSpacing.xSmall)
                     .frame(minHeight: SynaraHitTarget.minimum)
                     .synaraAccessibleSurfaceFill(
                         SynaraColor.mutedControl.opacity(0.45),
@@ -154,17 +156,44 @@ struct LinkPreviewEmbedView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("Show link preview for \(host)"))
                 .accessibilityIdentifier("LinkPreviewRevealButton")
+            } else if revealedURL == url && isLoading {
+                HStack(spacing: SynaraSpacing.small) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text("Loading preview…")
+                        .font(SynaraTypography.messageMeta)
+                        .foregroundStyle(SynaraColor.secondaryText)
+                }
+                .padding(.horizontal, SynaraSpacing.small)
+                .padding(.vertical, SynaraSpacing.xSmall)
+                .frame(minHeight: SynaraHitTarget.minimum)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("LinkPreviewLoadingIndicator")
+            } else if revealedURL == url && didAttemptLoad {
+                Text("Preview unavailable")
+                    .font(SynaraTypography.messageMeta)
+                    .foregroundStyle(SynaraColor.secondaryText)
+                    .padding(.horizontal, SynaraSpacing.small)
+                    .padding(.vertical, SynaraSpacing.xSmall)
+                    .accessibilityIdentifier("LinkPreviewUnavailableText")
             } else {
                 Color.clear.frame(width: 0, height: 0)
             }
         }
-        .accessibilityHidden(preview == nil && shouldFetch)
+        .accessibilityHidden(preview == nil && shouldFetch && revealedURL != url)
         .task(id: "\(url.absoluteString)|\(shouldFetch)") {
             preview = nil
-            guard shouldFetch else { return }
+            didAttemptLoad = false
+            guard shouldFetch else {
+                isLoading = false
+                return
+            }
+            isLoading = true
             let loaded = await LinkPreviewStore.shared.preview(for: url, using: environment.linkPreviews)
             if Task.isCancelled == false {
                 preview = loaded
+                isLoading = false
+                didAttemptLoad = true
             }
         }
     }

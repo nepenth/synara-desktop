@@ -147,7 +147,11 @@ const HomeMenu = forwardRef<HTMLDivElement, HomeMenuProps>(({ requestClose }, re
   };
 
   return (
-    <Menu ref={ref} style={{ maxWidth: toRem(200), width: '100vw' }}>
+    <Menu
+      ref={ref}
+      className={depthCss.floatingSurface}
+      style={{ maxWidth: toRem(200), width: '100vw' }}
+    >
       <Box direction="Column" gap="100" style={{ padding: config.space.S100 }}>
         <MenuItem
           variant="Surface"
@@ -206,7 +210,11 @@ const HomeAddMenu = forwardRef<HTMLDivElement, HomeAddMenuProps>(({ requestClose
     requestClose();
   };
   return (
-    <Menu ref={ref} style={{ maxWidth: toRem(200), width: '100vw' }}>
+    <Menu
+      ref={ref}
+      className={depthCss.floatingSurface}
+      style={{ maxWidth: toRem(200), width: '100vw' }}
+    >
       <Box direction="Column" gap="100" style={{ padding: config.space.S100 }}>
         <MenuItem
           variant="Surface"
@@ -327,7 +335,8 @@ function HomeHeader() {
           <IconButton
             className={depthCss.quietInteractiveSurface}
             aria-label={t('modernization.nav.home_options', 'Home options')}
-            aria-pressed={!!menuAnchor}
+            aria-haspopup="menu"
+            aria-expanded={!!menuAnchor}
             size="300"
             radii="300"
             variant="Surface"
@@ -340,7 +349,7 @@ function HomeHeader() {
             anchor={addAnchor}
             position="Bottom"
             align="End"
-            offset={6}
+            offset={4}
             content={
               <FocusTrap focusTrapOptions={trapOptions(() => setAddAnchor(undefined))}>
                 <HomeAddMenu requestClose={() => setAddAnchor(undefined)} />
@@ -351,7 +360,7 @@ function HomeHeader() {
             anchor={menuAnchor}
             position="Bottom"
             align="End"
-            offset={6}
+            offset={4}
             content={
               <FocusTrap focusTrapOptions={trapOptions(() => setMenuAnchor(undefined))}>
                 <HomeMenu requestClose={() => setMenuAnchor(undefined)} />
@@ -384,7 +393,13 @@ function HomeEmpty() {
         }
         options={
           <>
-            <Button onClick={() => navigate(getHomeCreatePath())} variant="Secondary" size="300">
+            <Button
+              onClick={() => navigate(getHomeCreatePath())}
+              variant="Primary"
+              fill="Solid"
+              radii="300"
+              size="300"
+            >
               <Text size="B300" truncate>
                 {t('modernization.nav.create_room', 'Create room')}
               </Text>
@@ -393,6 +408,8 @@ function HomeEmpty() {
               onClick={() => navigate(getExplorePath())}
               variant="Secondary"
               fill="Soft"
+              outlined
+              radii="300"
               size="300"
             >
               <Text size="B300" truncate>

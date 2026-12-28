@@ -10,6 +10,8 @@ enum SynaraSpacing {
     static let medium: CGFloat = 12
     static let large: CGFloat = 16
     static let xLarge: CGFloat = 24
+    static let xxLarge: CGFloat = 32
+    static let xxxLarge: CGFloat = 48
 }
 
 /// The floating system tab bar intentionally floats over edge-to-edge content.
@@ -181,8 +183,16 @@ enum SynaraThemeRamp {
                 primaryText: synaraHex(hue: hue, saturation: saturation * 0.22, lightness: increasedContrast ? 0.94 : 0.80),
                 secondaryText: synaraHex(hue: hue, saturation: saturation * 0.18, lightness: increasedContrast ? 0.80 : 0.66),
                 tertiaryText: synaraHex(hue: hue, saturation: saturation * 0.14, lightness: increasedContrast ? 0.72 : 0.60),
-                separator: synaraMix(synaraHex(hue: hue, saturation: saturation * 0.80, lightness: 0.31), resolved, mixRatio),
-                mutedControl: synaraMix(synaraHex(hue: hue, saturation: saturation * 0.80, lightness: 0.24), resolved, mixRatio),
+                separator: synaraMix(
+                    synaraHex(hue: hue, saturation: saturation * 0.80, lightness: increasedContrast ? 0.46 : 0.31),
+                    resolved,
+                    mixRatio
+                ),
+                mutedControl: synaraMix(
+                    synaraHex(hue: hue, saturation: saturation * 0.80, lightness: increasedContrast ? 0.30 : 0.24),
+                    resolved,
+                    mixRatio
+                ),
                 agentReviewBackground: synaraHex(hue: hue, saturation: min(0.22, saturation + 0.06), lightness: 0.08),
                 agentReviewSurface: synaraHex(hue: hue, saturation: min(0.24, saturation + 0.08), lightness: 0.13),
                 richTextInlineCodeBackground: synaraMix(
@@ -253,8 +263,8 @@ enum SynaraThemeRamp {
             primaryText: synaraHex(hue: hue, saturation: min(saturation * 1.4, 0.12), lightness: increasedContrast ? 0.04 : 0.12),
             secondaryText: synaraHex(hue: hue, saturation: saturation, lightness: increasedContrast ? 0.20 : 0.34),
             tertiaryText: synaraHex(hue: hue, saturation: saturation, lightness: increasedContrast ? 0.27 : 0.40),
-            separator: synaraHex(hue: hue, saturation: saturation * 0.70, lightness: 0.86),
-            mutedControl: synaraHex(hue: hue, saturation: saturation * 0.70, lightness: 0.93),
+            separator: synaraHex(hue: hue, saturation: saturation * 0.70, lightness: increasedContrast ? 0.62 : 0.86),
+            mutedControl: synaraHex(hue: hue, saturation: saturation * 0.70, lightness: increasedContrast ? 0.85 : 0.93),
             agentReviewBackground: synaraHex(hue: 196, saturation: 0.12, lightness: 0.94),
             agentReviewSurface: synaraHex(hue: 196, saturation: 0.14, lightness: 0.90),
             richTextInlineCodeBackground: synaraHex(
@@ -623,6 +633,66 @@ enum SynaraColor {
     /// Fill behind white labels on a primary button; `accent` itself is
     /// under 4.5:1 with white.
     static var accentFill: Color { synaraStatusText(SynaraStatusTextPalette.accentFill) }
+    /// ADR 0006 >=3:1 resting interactive outline (distinct from decorative `separator`).
+    static var controlOutline: Color {
+        synaraAdaptiveControl(
+            light: "#64748b",
+            lightHighContrast: "#334155",
+            dark: "#6e7a94",
+            darkHighContrast: "#c7d2e6"
+        )
+    }
+    /// ADR 0006 interactive Input Well fill (pure white in Light, deeply recessed in Dark).
+    static var inputWell: Color {
+        synaraAdaptiveControl(
+            light: "#ffffff",
+            lightHighContrast: "#ffffff",
+            dark: "#0c0f15",
+            darkHighContrast: "#05070a"
+        )
+    }
+    /// ADR 0006 elevated tonal push-button fill.
+    static var pushButton: Color {
+        synaraAdaptiveControl(
+            light: "#ffffff",
+            lightHighContrast: "#ffffff",
+            dark: "#1d2230",
+            darkHighContrast: "#1e2636"
+        )
+    }
+    /// ADR 0006 muted disabled control surface.
+    static var disabledControl: Color {
+        synaraAdaptiveControl(
+            light: "#eef2f6",
+            lightHighContrast: "#e2e8f0",
+            dark: "#151922",
+            darkHighContrast: "#151922"
+        )
+    }
+}
+
+private func synaraAdaptiveControl(
+    light: String,
+    lightHighContrast: String,
+    dark: String,
+    darkHighContrast: String
+) -> Color {
+    #if canImport(UIKit)
+    Color(uiColor: UIColor { traits in
+        let isDark = traits.userInterfaceStyle == .dark
+        let isHigh = traits.accessibilityContrast == .high
+        let hex: String
+        switch (isDark, isHigh) {
+        case (false, false): hex = light
+        case (false, true): hex = lightHighContrast
+        case (true, false): hex = dark
+        case (true, true): hex = darkHighContrast
+        }
+        return UIColor(synaraHex: hex) ?? .secondarySystemBackground
+    })
+    #else
+    Color(synaraHex: light)
+    #endif
 }
 
 /// Text variants of the system status colors: darker in light mode, lighter
@@ -702,7 +772,7 @@ struct SynaraCompactBorderedButtonStyle: ButtonStyle {
             .font(SynaraTypography.fineMetaBold)
             .foregroundStyle(tint)
             .padding(.horizontal, SynaraSpacing.medium)
-            .padding(.vertical, 6)
+            .padding(.vertical, SynaraSpacing.small)
             .background(
                 Capsule()
                     .fill(SynaraColor.secondaryText.opacity(configuration.isPressed ? 0.22 : 0.12))
@@ -951,8 +1021,8 @@ enum SynaraAvatarPalette {
 }
 
 enum SynaraRadius {
-    static let small: CGFloat = 6
-    static let card: CGFloat = 8
+    static let small: CGFloat = 4
+    static let card: CGFloat = 12
     static let control: CGFloat = 8
     static let composer: CGFloat = 22
 
@@ -1308,16 +1378,35 @@ extension View {
     }
 }
 
+private struct SynaraChromeGlassModifier<S: Shape>: ViewModifier {
+    let shape: S
+    let interactive: Bool
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if reduceTransparency {
+            content
+                .background(SynaraColor.elevatedSurface, in: shape)
+                .overlay(
+                    shape
+                        .stroke(SynaraColor.controlOutline, lineWidth: 1)
+                        .allowsHitTesting(false)
+                )
+        } else if #available(iOS 26.0, *) {
+            content.glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
+        } else {
+            content.background(SynaraColor.secondarySurface, in: shape)
+        }
+    }
+}
+
 extension View {
     /// Room chrome (header pieces, composer field): Liquid Glass where the
-    /// system has it, a quiet filled shape before that.
-    @ViewBuilder
+    /// system has it, an opaque surface with interactive edge when Reduce
+    /// Transparency is enabled, and a quiet filled shape on earlier OS versions.
     func synaraChromeGlass<S: Shape>(in shape: S, interactive: Bool = false) -> some View {
-        if #available(iOS 26.0, *) {
-            glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
-        } else {
-            background(SynaraColor.secondarySurface, in: shape)
-        }
+        modifier(SynaraChromeGlassModifier(shape: shape, interactive: interactive))
     }
 }
 
@@ -1430,6 +1519,7 @@ struct SynaraBrandMark: View {
 struct SynaraStatusChip: View {
     let title: String
     let tint: Color
+    var textColor: Color? = nil
     var systemImage: String?
 
     var body: some View {
@@ -1448,7 +1538,7 @@ struct SynaraStatusChip: View {
         .padding(.horizontal, SynaraSpacing.small)
         .padding(.vertical, SynaraSpacing.xSmall)
         .background(tint.opacity(0.14))
-        .foregroundStyle(tint)
+        .foregroundStyle(textColor ?? tint)
         .clipShape(RoundedRectangle(cornerRadius: SynaraRadius.small))
     }
 }
@@ -1495,12 +1585,18 @@ struct SynaraFilterChip: View {
     var badgeCount: Int? = nil
     let isSelected: Bool
     let action: () -> Void
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: SynaraSpacing.xSmall) {
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .font(SynaraTypography.fineMetaBold)
+                        .accessibilityHidden(true)
+                }
                 Text(title)
-                    .font(SynaraTypography.chipLabel.weight(.medium))
+                    .font(SynaraTypography.chipLabel.weight(isSelected ? .semibold : .medium))
                     .lineLimit(1)
 
                 if let badgeCount, badgeCount > 0 {
@@ -1510,25 +1606,29 @@ struct SynaraFilterChip: View {
                         .padding(.horizontal, SynaraSpacing.xSmall)
                         .frame(minWidth: 18, minHeight: 18)
                         .background(isSelected ? Color.white.opacity(0.22) : SynaraColor.accent.opacity(0.14))
-                        .foregroundStyle(isSelected ? Color.white : SynaraColor.accent)
+                        .foregroundStyle(isSelected ? Color.white : SynaraColor.accentText)
                         .clipShape(Capsule())
                 }
             }
             .padding(.horizontal, SynaraSpacing.medium)
-            // Grows with Dynamic Type instead of clipping the label.
             .padding(.vertical, SynaraSpacing.xSmall)
             .frame(minHeight: 32)
-            .background(isSelected ? SynaraColor.accent : SynaraColor.secondarySurface)
-            .foregroundStyle(isSelected ? Color.white : SynaraColor.secondaryText)
+            .background(isSelected ? SynaraColor.accentFill : SynaraColor.pushButton)
+            .foregroundStyle(isSelected ? Color.white : SynaraColor.primaryText)
             .clipShape(Capsule())
             .overlay {
-                if isSelected == false {
-                    Capsule()
-                        .stroke(SynaraColor.separator.opacity(0.55), lineWidth: 0.5)
-                        .allowsHitTesting(false)
-                }
+                Capsule()
+                    .stroke(
+                        isSelected
+                            ? (differentiateWithoutColor ? SynaraColor.primaryText : Color.clear)
+                            : SynaraColor.controlOutline,
+                        lineWidth: isSelected ? 2 : 1
+                    )
+                    .allowsHitTesting(false)
             }
             .synaraDepth(isSelected ? .raised : .content, cornerRadius: 16)
+            .frame(minHeight: SynaraHitTarget.minimum)
+            .contentShape(Rectangle())
         }
         .buttonStyle(SynaraTactileButtonStyle())
         .accessibilityLabel(accessibilityLabel)
@@ -1728,7 +1828,7 @@ struct SynaraSkeletonRow: View {
 
             Spacer(minLength: SynaraSpacing.small)
 
-            SynaraSkeletonBlock(width: 28, height: 20, cornerRadius: 10)
+            SynaraSkeletonBlock(width: 28, height: 20, cornerRadius: 999)
         }
         .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
         .padding(.vertical, SynaraSpacing.xSmall)
@@ -1828,6 +1928,62 @@ struct SynaraTimelineSkeletonList: View {
     }
 }
 
+struct SynaraInlineMessage: View {
+    enum Tone {
+        case critical
+        case warning
+        case info
+        case success
+
+        var systemImage: String {
+            switch self {
+            case .critical, .warning: return "exclamationmark.triangle.fill"
+            case .info: return "info.circle.fill"
+            case .success: return "checkmark.circle.fill"
+            }
+        }
+
+        var foreground: Color {
+            switch self {
+            case .critical: return SynaraColor.criticalText
+            case .warning: return SynaraColor.warningText
+            case .info: return SynaraColor.accentText
+            case .success: return SynaraColor.successText
+            }
+        }
+
+        var fill: Color {
+            switch self {
+            case .critical: return SynaraColor.critical.opacity(0.12)
+            case .warning: return SynaraColor.warning.opacity(0.14)
+            case .info: return SynaraColor.accent.opacity(0.12)
+            case .success: return SynaraColor.success.opacity(0.12)
+            }
+        }
+    }
+
+    let tone: Tone
+    let message: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: SynaraSpacing.small) {
+            Image(systemName: tone.systemImage)
+                .font(SynaraTypography.supporting)
+                .foregroundStyle(tone.foreground)
+                .accessibilityHidden(true)
+            Text(message)
+                .font(SynaraTypography.supporting)
+                .foregroundStyle(tone.foreground)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, SynaraSpacing.medium)
+        .padding(.vertical, SynaraSpacing.small)
+        .background(tone.fill, in: RoundedRectangle(cornerRadius: SynaraRadius.control, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
 struct SynaraErrorState: View {
     let title: String
     let message: String
@@ -1836,12 +1992,16 @@ struct SynaraErrorState: View {
     var body: some View {
         VStack(spacing: SynaraSpacing.large) {
             SynaraEmptyState(title: title, systemImage: "exclamationmark.triangle", message: message)
+                .fixedSize(horizontal: false, vertical: true)
 
             if let retry {
                 Button("Retry", action: retry)
                     .buttonStyle(.borderedProminent)
+                    .frame(minHeight: SynaraHitTarget.minimum)
             }
         }
+        .padding(SynaraSpacing.xLarge)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -1859,6 +2019,8 @@ struct SynaraToolbarIconButton: View {
                 .background(SynaraColor.elevatedSurface)
                 .clipShape(shape)
                 .synaraDepth(.raised, shape: shape)
+                .frame(minWidth: SynaraHitTarget.minimum, minHeight: SynaraHitTarget.minimum)
+                .contentShape(Rectangle())
         }
         .buttonStyle(SynaraTactileButtonStyle())
         .accessibilityLabel(Text(accessibilityLabel))

@@ -100,6 +100,47 @@ export const SubHeaderSpacer = style({
   minWidth: 0,
 });
 
+export const HeaderVoiceButton = style([
+  DefaultReset,
+  {
+    position: 'relative',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: toRem(32),
+    height: toRem(32),
+    border: 0,
+    borderRadius: config.radii.R300,
+    background: 'transparent',
+    color: 'var(--synara-content-secondary)',
+    cursor: 'pointer',
+    flexShrink: 0,
+    selectors: {
+      '&:hover': {
+        backgroundColor: color.Surface.ContainerHover,
+        color: 'var(--synara-content-primary)',
+      },
+      '&:focus-visible': focusRing,
+      '&[data-live="true"]': {
+        backgroundColor: color.Primary.Container,
+        color: color.Primary.OnContainer,
+      },
+    },
+  },
+]);
+
+export const HeaderVoiceDot = style({
+  position: 'absolute',
+  top: toRem(5),
+  right: toRem(5),
+  width: toRem(7),
+  height: toRem(7),
+  borderRadius: '50%',
+  backgroundColor: color.Primary.Main,
+  boxShadow: `0 0 0 ${toRem(1.5)} ${color.Surface.Container}`,
+  pointerEvents: 'none',
+});
+
 /* ---------- Switcher menu ---------- */
 
 export const SwitcherMenu = style({
@@ -489,14 +530,17 @@ export const ManageRow = style({
 });
 
 export const ManageSelect = style({
-  height: toRem(32),
-  padding: `0 ${config.space.S200}`,
-  borderRadius: config.radii.R300,
-  border: `${config.borderWidth.B300} solid ${color.Background.ContainerLine}`,
-  backgroundColor: color.Background.Container,
-  color: color.Background.OnContainer,
+  height: toRem(36),
+  padding: `0 ${config.space.S300}`,
+  borderRadius: 'var(--synara-radius-md, 8px)',
+  border: `${config.borderWidth.B300} solid var(--synara-control-outline, ${color.Background.ContainerLine})`,
+  backgroundColor: 'var(--synara-control-field-bg, var(--synara-well-background))',
+  color: 'var(--synara-content-heading)',
   fontSize: toRem(13),
   selectors: {
+    '&:hover:not(:disabled)': {
+      borderColor: 'var(--synara-control-outline-hover, var(--synara-control-outline))',
+    },
     '&:focus-visible': focusRing,
   },
 });

@@ -77,7 +77,7 @@ struct RoomNotesView: View {
             }
         }
         .alert("Personal Notes", isPresented: errorBinding) {
-            Button("OK", role: .cancel) { errorMessage = nil }
+            Button("Dismiss", role: .cancel) { errorMessage = nil }
         } message: {
             Text(errorMessage ?? String(localized: "Try again."))
         }
@@ -306,6 +306,7 @@ struct RoomNotesView: View {
                 isDraftFocused = false
             }
         case .failure(let error):
+            SynaraHaptics.trigger(.error)
             errorMessage = error.errorDescription ?? String(localized: "Personal notes could not be synced.")
         }
     }
@@ -340,17 +341,20 @@ private struct RoomNoteRow: View {
             if item.kind == .todo {
                 Button(action: onToggle) {
                     Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 22))
+                        .font(.title3)
                         .foregroundStyle(item.isCompleted ? SynaraColor.success : SynaraColor.accent)
+                        .frame(minWidth: SynaraHitTarget.minimum, minHeight: SynaraHitTarget.minimum)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .padding(.leading, -SynaraSpacing.small)
                 .accessibilityLabel(item.isCompleted ? "Mark ToDo active" : "Complete ToDo")
                 .accessibilityIdentifier("RoomNotesToggle-\(item.id)")
             } else {
                 Image(systemName: item.kind == .message ? "text.bubble" : "note.text")
-                    .font(.system(size: 19))
+                    .font(.body)
                     .foregroundStyle(SynaraColor.accent)
-                    .frame(width: 22)
+                    .frame(width: 24)
                     .accessibilityHidden(true)
             }
 
@@ -358,11 +362,34 @@ private struct RoomNoteRow: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(item.kind.title)
                         .font(SynaraTypography.supporting.weight(.semibold))
-                        .foregroundStyle(item.isCompleted ? SynaraColor.success : SynaraColor.secondaryText)
+                        .foregroundStyle(item.isCompleted ? SynaraColor.successText : SynaraColor.secondaryText)
                     Spacer()
                     Text(SynaraTimeFormatting.dateTime(item.updatedAt))
                         .font(SynaraTypography.messageMeta)
                         .foregroundStyle(SynaraColor.tertiaryText)
+                    Menu {
+                        if item.kind == .note || item.kind == .todo {
+                            Button("Edit", systemImage: "pencil", action: onEdit)
+                        }
+                        if item.kind == .todo || item.kind == .note {
+                            if item.kind == .todo {
+                                Button(item.isCompleted ? "Mark active" : "Complete", action: onToggle)
+                            }
+                            Button("Move up") { onMove(.up) }
+                                .disabled(canMoveUp == false)
+                            Button("Move down") { onMove(.down) }
+                                .disabled(canMoveDown == false)
+                        }
+                        Button("Remove", systemImage: "trash", role: .destructive, action: onDelete)
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .font(.body)
+                            .foregroundStyle(SynaraColor.secondaryText)
+                            .frame(minWidth: SynaraHitTarget.minimum, minHeight: SynaraHitTarget.minimum)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Note actions")
+                    .accessibilityIdentifier("RoomNotesMenu-\(item.id)")
                 }
 
                 if let body = item.body, body.isEmpty == false {
@@ -446,7 +473,7 @@ private struct RoomNoteEditView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { save() }
-                        .disabled(isSaving || trimmedBody.isEmpty)
+                        .disabled(isSaving || trimmedBody.isEmpty || isDirty == false)
                         .accessibilityIdentifier("RoomNotesEditSave")
                 }
                 ToolbarItemGroup(placement: .keyboard) {
@@ -455,7 +482,7 @@ private struct RoomNoteEditView: View {
                 }
             }
             .alert("Could Not Save Note", isPresented: $showsSaveError) {
-                Button("OK", role: .cancel) {}
+                Button("Dismiss", role: .cancel) {}
             } message: {
                 Text("Personal notes could not be synced. Try again.")
             }
@@ -466,8 +493,12 @@ private struct RoomNoteEditView: View {
         bodyText.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    private var isDirty: Bool {
+        bodyText != (item.body ?? "")
+    }
+
     private func save() {
-        guard isSaving == false, trimmedBody.isEmpty == false else { return }
+        guard isSaving == false, trimmedBody.isEmpty == false, isDirty else { return }
         isSaving = true
         Task {
             let saved = await onSave(bodyText)

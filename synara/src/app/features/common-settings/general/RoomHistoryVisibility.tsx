@@ -1,7 +1,6 @@
 import React, { MouseEventHandler, useCallback, useMemo, useState } from 'react';
 import {
   Button,
-  color,
   config,
   Icon,
   Icons,
@@ -15,7 +14,11 @@ import {
 import FocusTrap from '../../../components/FocusTrap';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../../room-settings/styles.css';
+import { SettingsQuietControl } from '../../settings/styles.css';
+import { SelectChevron, SelectTrigger } from '../../settings/SettingsSelectButton.css';
 import { SettingTile } from '../../../components/setting-tile';
+import { InlineMessage } from '../../../components/inline-message';
+import { composerErrorMessage } from '../../room/composerSendError';
 import { useRoom } from '../../../hooks/useRoom';
 import { StateEvent } from '../../../../types/matrix/room';
 import { AsyncStatus, useAsyncCallback } from '../../../hooks/useAsyncCallback';
@@ -127,10 +130,16 @@ export function RoomHistoryVisibility({ permissions }: RoomHistoryVisibilityProp
                   {visibilityMenu.map((visibility) => (
                     <MenuItem
                       key={visibility}
+                      className={SettingsQuietControl}
                       size="300"
                       radii="300"
                       onClick={() => handleChange(visibility)}
                       aria-pressed={visibility === historyVisibility}
+                      after={
+                        visibility === historyVisibility ? (
+                          <Icon size="100" src={Icons.Check} />
+                        ) : undefined
+                      }
                     >
                       <Text as="span" size="T300" truncate>
                         {visibilityStr[visibility]}
@@ -142,18 +151,22 @@ export function RoomHistoryVisibility({ permissions }: RoomHistoryVisibilityProp
             }
           >
             <Button
+              className={SelectTrigger}
               variant="Secondary"
               fill="Soft"
               size="300"
               radii="300"
               outlined
+              aria-label="Message History Visibility"
+              aria-haspopup="menu"
+              aria-expanded={menuAnchor !== undefined}
               disabled={!canEdit || submitting}
               onClick={handleOpenMenu}
               after={
                 submitting ? (
                   <Spinner size="100" variant="Secondary" />
                 ) : (
-                  <Icon size="100" src={Icons.ChevronBottom} />
+                  <Icon size="100" src={Icons.ArrowUpDown} className={SelectChevron} />
                 )
               }
             >
@@ -163,9 +176,12 @@ export function RoomHistoryVisibility({ permissions }: RoomHistoryVisibilityProp
         }
       >
         {submitState.status === AsyncStatus.Error && (
-          <Text style={{ color: color.Critical.Main }} size="T200">
-            {(submitState.error as { message: string }).message}
-          </Text>
+          <InlineMessage tone="critical">
+            {composerErrorMessage(
+              submitState.error,
+              'Could not update message history visibility. Try again.'
+            )}
+          </InlineMessage>
         )}
       </SettingTile>
     </SequenceCard>

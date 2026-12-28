@@ -24,7 +24,7 @@ import {
   compactDiagnosticsReport,
   MAX_CLIPBOARD_REPORT_CHARS,
 } from '../../../utils/diagnosticsReport';
-import { SequenceCardStyle, SettingsQuietControl } from '../styles.css';
+import { SequenceCardStyle, SettingsDestructiveButton, SettingsTonalButton } from '../styles.css';
 import { SettingsPage, SettingsSection } from '../../../components/settings-layout';
 
 const formatBytes = (bytes: number): string => {
@@ -158,16 +158,22 @@ export function Diagnostics({ requestClose }: DiagnosticsProps) {
   };
 
   const [confirmClear, setConfirmClear] = useState(false);
+  const [clearError, setClearError] = useState<string>();
   const handleClear = async () => {
-    setConfirmClear(false);
     setBusyAction('clear');
+    setClearError(undefined);
     setFeedback(undefined);
     try {
       const cleared = await clearPlatformDiagnostics();
-      setFeedback(cleared ? 'Diagnostics cleared.' : 'Diagnostics could not be cleared.');
+      if (cleared) {
+        setConfirmClear(false);
+        setFeedback('Diagnostics cleared.');
+      } else {
+        setClearError('Diagnostics could not be cleared. Try again.');
+      }
       await refreshStatus();
     } catch {
-      setFeedback('Diagnostics could not be cleared.');
+      setClearError('Diagnostics could not be cleared. Try again.');
     } finally {
       setBusyAction(undefined);
     }
@@ -287,10 +293,11 @@ export function Diagnostics({ requestClose }: DiagnosticsProps) {
           )}
           <Box wrap="Wrap" gap="200">
             <Button
-              className={SettingsQuietControl}
+              className={SettingsTonalButton}
               size="300"
               variant="Primary"
               fill="Soft"
+              outlined
               radii="300"
               disabled={reportActionsDisabled}
               onClick={handleExport}
@@ -298,10 +305,11 @@ export function Diagnostics({ requestClose }: DiagnosticsProps) {
               <Text size="B300">{busyAction === 'export' ? 'Exporting…' : 'Export report'}</Text>
             </Button>
             <Button
-              className={SettingsQuietControl}
+              className={SettingsTonalButton}
               size="300"
               variant="Secondary"
-              fill="None"
+              fill="Soft"
+              outlined
               radii="300"
               disabled={reportActionsDisabled}
               onClick={handleCopy}
@@ -309,18 +317,26 @@ export function Diagnostics({ requestClose }: DiagnosticsProps) {
               <Text size="B300">{busyAction === 'copy' ? 'Copying…' : 'Copy recent'}</Text>
             </Button>
             <Button
-              className={SettingsQuietControl}
+              className={SettingsDestructiveButton}
               size="300"
               variant="Critical"
-              fill="None"
+              fill="Soft"
+              outlined
               radii="300"
-              disabled={reportActionsDisabled}
-              onClick={() => setConfirmClear(true)}
+              disabled={reportActionsDisabled || (status?.entryCount ?? 0) === 0}
+              onClick={() => {
+                setClearError(undefined);
+                setConfirmClear(true);
+              }}
             >
               <Text size="B300">{busyAction === 'clear' ? 'Clearing…' : 'Clear records'}</Text>
             </Button>
           </Box>
-          {feedback && <InlineMessage tone="info">{feedback}</InlineMessage>}
+          {feedback && (
+            <InlineMessage tone={/could not|not saved/i.test(feedback) ? 'critical' : 'info'}>
+              {feedback}
+            </InlineMessage>
+          )}
         </SequenceCard>
       </SettingsSection>
 
@@ -328,7 +344,10 @@ export function Diagnostics({ requestClose }: DiagnosticsProps) {
         <ConfirmDialog
           title="Clear diagnostic records?"
           description="Reports stored on this device are deleted. Nothing is sent anywhere."
-          confirmLabel="Clear"
+          confirmLabel="Clear records"
+          busyLabel="Clearing…"
+          busy={busyAction === 'clear'}
+          error={clearError}
           tone="critical"
           onConfirm={() => void handleClear()}
           onCancel={() => setConfirmClear(false)}

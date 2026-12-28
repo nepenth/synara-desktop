@@ -16,6 +16,40 @@ struct NavigationInteractivePopGestureEnabler: UIViewControllerRepresentable {
         controller.enableInteractivePopGesture()
     }
 
+    private final class SafeInteractivePopDelegate: NSObject, UIGestureRecognizerDelegate {
+        private static var associatedKey: UInt8 = 0
+        weak var navigationController: UINavigationController?
+
+        init(navigationController: UINavigationController) {
+            self.navigationController = navigationController
+        }
+
+        static func attach(to navigationController: UINavigationController) {
+            let delegate: SafeInteractivePopDelegate
+            if let existing = objc_getAssociatedObject(
+                navigationController,
+                &associatedKey
+            ) as? SafeInteractivePopDelegate {
+                delegate = existing
+            } else {
+                delegate = SafeInteractivePopDelegate(navigationController: navigationController)
+                objc_setAssociatedObject(
+                    navigationController,
+                    &associatedKey,
+                    delegate,
+                    .OBJC_ASSOCIATION_RETAIN_NONATOMIC
+                )
+            }
+            navigationController.interactivePopGestureRecognizer?.isEnabled =
+                navigationController.viewControllers.count > 1
+            navigationController.interactivePopGestureRecognizer?.delegate = delegate
+        }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            (navigationController?.viewControllers.count ?? 0) > 1
+        }
+    }
+
     private final class PopGestureViewController: UIViewController {
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
@@ -35,8 +69,7 @@ struct NavigationInteractivePopGestureEnabler: UIViewControllerRepresentable {
 
                 if let navigationController = Self.findNavigationController(from: self)
                     ?? Self.findActiveNavigationController() {
-                    navigationController.interactivePopGestureRecognizer?.isEnabled = true
-                    navigationController.interactivePopGestureRecognizer?.delegate = nil
+                    SafeInteractivePopDelegate.attach(to: navigationController)
                 }
             }
         }

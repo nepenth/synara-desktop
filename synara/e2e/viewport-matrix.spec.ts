@@ -61,7 +61,6 @@ for (const width of VIEWPORT_WIDTHS) {
       await expect(header).toBeVisible();
       await expectInsideViewport(header.getByRole('heading', { level: 1 }));
       await expectInsideViewport(header.getByRole('button', { name: 'More Options' }));
-      await expectInsideViewport(header.getByRole('button', { name: 'Call' }));
       // Narrow headers list the room's tools under More options.
       const search = header.getByRole('button', { name: 'Search', exact: true });
       if ((await search.count()) > 0) await expectInsideViewport(search);
