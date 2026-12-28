@@ -2,7 +2,6 @@ import React, { FormEventHandler, MouseEventHandler, useCallback, useMemo, useSt
 import {
   Box,
   Text,
-  Chip,
   Icon,
   Icons,
   IconButton,
@@ -463,14 +462,18 @@ export function PowersEditor({ powerLevels, requestClose }: PowersEditorProps) {
                               }
                               after={
                                 deleted.has(power) ? (
-                                  <Chip
+                                  <Button
+                                    type="button"
+                                    size="300"
                                     variant="Critical"
-                                    radii="Pill"
+                                    fill="Soft"
+                                    outlined
+                                    radii="300"
                                     disabled={applyingChanges}
                                     onClick={() => handleToggleDelete(power)}
                                   >
                                     <Text size="B300">Undo</Text>
-                                  </Chip>
+                                  </Button>
                                 ) : (
                                   <Box shrink="No" alignItems="Center" gap="200">
                                     <TooltipProvider
@@ -490,11 +493,14 @@ export function PowersEditor({ powerLevels, requestClose }: PowersEditorProps) {
                                       }
                                     >
                                       {(triggerRef) => (
-                                        <Chip
+                                        <IconButton
                                           ref={triggerRef}
-                                          variant="Secondary"
-                                          fill="None"
-                                          radii="Pill"
+                                          type="button"
+                                          size="300"
+                                          variant={usedPowers.has(power) ? 'Secondary' : 'Critical'}
+                                          fill="Soft"
+                                          outlined
+                                          radii="300"
                                           disabled={applyingChanges}
                                           aria-label={`Delete ${tag.name}`}
                                           aria-disabled={usedPowers.has(power)}
@@ -504,18 +510,22 @@ export function PowersEditor({ powerLevels, requestClose }: PowersEditorProps) {
                                               : () => handleToggleDelete(power)
                                           }
                                         >
-                                          <Icon size="50" src={Icons.Delete} />
-                                        </Chip>
+                                          <Icon size="100" src={Icons.Delete} />
+                                        </IconButton>
                                       )}
                                     </TooltipProvider>
-                                    <Chip
+                                    <Button
+                                      type="button"
+                                      size="300"
                                       variant="Secondary"
-                                      radii="Pill"
+                                      fill="Soft"
+                                      outlined
+                                      radii="300"
                                       disabled={applyingChanges}
                                       onClick={() => setEdit(true)}
                                     >
                                       <Text size="B300">Edit</Text>
-                                    </Chip>
+                                    </Button>
                                   </Box>
                                 )
                               }

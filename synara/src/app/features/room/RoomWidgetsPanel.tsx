@@ -158,7 +158,7 @@ export function RoomWidgetsPanel({ roomId, requestClose }: RoomWidgetsPanelProps
               </Text>
             </Box>
           )}
-          {!loading && widgets.length === 0 && (
+          {!loading && !error && widgets.length === 0 && (
             <Box direction="Column" gap="200">
               <Text size="T200" priority="300">
                 {widgetsPanelEmptyCopy(experimentalWidgetsEnabled)}

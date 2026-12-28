@@ -165,9 +165,10 @@ Desktop pages, sections and rows iOS does not have, and why:
   Urgent agent approvals, Approve once without unlocking and Show message
   content in notifications are iOS-only (time-sensitive alerts and Lock
   Screen previews).
-- **Messages › Composer** and **Timeline** (Enter adds a new line, Markdown
-  formatting, Hide membership and profile changes) are not in iOS Settings.
-- **Media & links › Media** (Load media automatically) is not in iOS Settings.
+- **Messages › Composer** (Enter adds a new line, Markdown formatting) is
+  desktop-only. **Messages › Timeline** (Hide membership changes, Hide profile
+  changes) and **Media & links › Media** (Load media automatically) match
+  desktop.
 - **Account › Matrix ID** and **Password**: the Matrix ID shows in the Account
   section; iOS has no change-password form.
 - **Security & recovery › Certificate identities** (X.509, experimental) is
@@ -181,10 +182,6 @@ Desktop pages, sections and rows iOS does not have, and why:
 - **Diagnostics** on iOS is the push delivery log, not desktop's capture
   settings.
 - **About › Credits** is Licenses, a row of About.
-
-"Sessions › This session" on iOS is the Verify this device button the
-Account page used to have; Security & recovery › Verification has the same
-action, as before.
 
 ## UX review items this resolves
 

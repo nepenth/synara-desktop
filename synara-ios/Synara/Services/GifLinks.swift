@@ -150,6 +150,7 @@ enum RichLinkSettings {
             facebookEmbedsKey: true,
             linkPreviewsKey: true,
             loadMediaAutomaticallyKey: true,
+            hideProfileChangesKey: true,
             DraftSyncSettings.syncDraftsKey: true,
             SynaraShortLinks.settingKey: true,
         ]

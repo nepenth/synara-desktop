@@ -359,13 +359,15 @@ export function useSyncedRoomDraft({
 
   const discardLocal = useCallback(() => {
     setPrompt(undefined);
-    resetEditor(editor);
-    resetEditorHistory(editor);
+    // Mark empty as applied BEFORE resetting Slate so the synchronous onChange
+    // callback does not classify the local discard as a synced erase.
     appliedRef.current = '';
     baselineRef.current = undefined;
     dirtyRef.current = false;
     unsyncedRef.current = false;
     editedRef.current = false;
+    resetEditor(editor);
+    resetEditorHistory(editor);
   }, [editor]);
 
   return useMemo(

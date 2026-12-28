@@ -8289,11 +8289,50 @@ private struct TimelineRow: View {
     @ScaledMetric(relativeTo: .footnote) private var reactionPillHeight = ReactionPill.baseHeight
     @ScaledMetric(relativeTo: .body) private var reactionPillEmojiSize = ReactionPill.baseEmojiSize
 
+    @State private var settingsVersion = 0
+
+    private func shouldHideSystemNotice(_ text: String) -> Bool {
+        _ = settingsVersion
+        let lower = text.lowercased()
+        let isProfileNotice =
+            lower.contains("display name")
+            || lower.contains("changed their name")
+            || lower.contains("removed their name")
+            || lower.contains("avatar")
+            || lower.contains("profile picture")
+        if isProfileNotice {
+            return environment.settings.bool(for: RichLinkSettings.hideProfileChangesKey)
+        }
+        let isMembershipNotice =
+            lower.contains("joined")
+            || lower.contains("left")
+            || lower.contains("invited")
+            || lower.contains("kicked")
+            || lower.contains("banned")
+            || lower.contains("unbanned")
+            || lower.contains("knocked")
+            || lower.contains("withdrew")
+            || lower.contains("rejected")
+        if isMembershipNotice {
+            return environment.settings.bool(for: RichLinkSettings.hideMembershipChangesKey)
+        }
+        return false
+    }
+
     var body: some View {
-        if case let .systemNotice(text) = item.kind {
-            TimelineSystemNoticeRow(text: text, timestamp: item.timestamp, eventID: item.eventID)
-        } else {
-            messageRow
+        Group {
+            if case let .systemNotice(text) = item.kind {
+                if shouldHideSystemNotice(text) {
+                    EmptyView()
+                } else {
+                    TimelineSystemNoticeRow(text: text, timestamp: item.timestamp, eventID: item.eventID)
+                }
+            } else {
+                messageRow
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .synaraSettingsDidChange)) { _ in
+            settingsVersion &+= 1
         }
     }
 
@@ -9527,8 +9566,19 @@ private struct MediaAttachmentCard: View {
     @Environment(\.appEnvironment) private var environment
     @State private var thumbnailImage: UIImage?
     @State private var isLoadingThumbnail = false
+    @State private var manuallyLoaded = false
+    @State private var settingsVersion = 0
 
     private let imageThumbnailHeight: CGFloat = 180
+
+    private var shouldAutoLoadMedia: Bool {
+        _ = settingsVersion
+        return environment.settings.bool(for: RichLinkSettings.loadMediaAutomaticallyKey)
+    }
+
+    private var shouldLoadThumbnail: Bool {
+        shouldAutoLoadMedia || manuallyLoaded
+    }
 
     var body: some View {
         Group {
@@ -9537,6 +9587,9 @@ private struct MediaAttachmentCard: View {
             } else {
                 fileAttachmentCard
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .synaraSettingsDidChange)) { _ in
+            settingsVersion &+= 1
         }
         .task(id: thumbnailTaskID) {
             await loadThumbnailIfNeeded()
@@ -9641,6 +9694,27 @@ private struct MediaAttachmentCard: View {
                 unavailableImagePlaceholder
                 ProgressView()
             }
+        } else if shouldLoadThumbnail == false {
+            Button {
+                manuallyLoaded = true
+            } label: {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(SynaraColor.secondarySurface)
+                    VStack(spacing: SynaraSpacing.small) {
+                        Image(systemName: "arrow.down.circle")
+                            .font(.title2.weight(.semibold))
+                            .foregroundStyle(SynaraColor.accentText)
+                        Text("Load image")
+                            .font(SynaraTypography.chipLabel)
+                            .foregroundStyle(SynaraColor.primaryText)
+                    }
+                    .padding(SynaraSpacing.medium)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Load image")
+            .accessibilityIdentifier("MediaLoadOnDemandButton")
         } else {
             unavailableImagePlaceholder
         }
@@ -9657,7 +9731,7 @@ private struct MediaAttachmentCard: View {
     }
 
     private var thumbnailTaskID: String {
-        "\(resource.id)|\(resource.authenticatedURL?.absoluteString ?? "unavailable")|\(resource.isEncrypted)"
+        "\(resource.id)|\(resource.authenticatedURL?.absoluteString ?? "unavailable")|\(resource.isEncrypted)|\(shouldLoadThumbnail)"
     }
 
     @MainActor
@@ -9665,7 +9739,8 @@ private struct MediaAttachmentCard: View {
         thumbnailImage = nil
         isLoadingThumbnail = false
 
-        guard resource.isImageMedia,
+        guard shouldLoadThumbnail,
+              resource.isImageMedia,
               resource.isEncrypted == false,
               resource.authenticatedURL != nil
         else {

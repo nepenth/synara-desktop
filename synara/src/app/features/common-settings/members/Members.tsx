@@ -10,7 +10,6 @@ import React, {
 import {
   Box,
   Button,
-  Chip,
   config,
   Icon,
   IconButton,
@@ -224,20 +223,25 @@ export function Members({ requestClose }: MembersProps) {
                   />
                 }
               >
-                <Chip
+                <Button
+                  type="button"
                   onClick={
                     ((evt) =>
                       setAnchor(
                         evt.currentTarget.getBoundingClientRect()
                       )) as MouseEventHandler<HTMLButtonElement>
                   }
-                  variant="SurfaceVariant"
-                  size="400"
+                  variant="Secondary"
+                  fill="Soft"
+                  outlined
+                  size="300"
                   radii="300"
+                  aria-haspopup="menu"
+                  aria-expanded={!!anchor}
                   before={<Icon src={Icons.Filter} size="50" />}
                 >
-                  <Text size="T200">{membershipFilter.name}</Text>
-                </Chip>
+                  <Text size="B300">{membershipFilter.name}</Text>
+                </Button>
               </PopOut>
             )}
           </UseStateProvider>
@@ -256,20 +260,25 @@ export function Members({ requestClose }: MembersProps) {
                   />
                 }
               >
-                <Chip
+                <Button
+                  type="button"
                   onClick={
                     ((evt) =>
                       setAnchor(
                         evt.currentTarget.getBoundingClientRect()
                       )) as MouseEventHandler<HTMLButtonElement>
                   }
-                  variant="SurfaceVariant"
-                  size="400"
+                  variant="Secondary"
+                  fill="Soft"
+                  outlined
+                  size="300"
                   radii="300"
+                  aria-haspopup="menu"
+                  aria-expanded={!!anchor}
                   after={<Icon src={Icons.Sort} size="50" />}
                 >
-                  <Text size="T200">{memberSort.name}</Text>
-                </Chip>
+                  <Text size="B300">{memberSort.name}</Text>
+                </Button>
               </PopOut>
             )}
           </UseStateProvider>

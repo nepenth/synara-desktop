@@ -2603,7 +2603,7 @@ private struct GeneralSettingsView: View {
 private struct MessagesSettingsView: View {
     @Environment(\.appEnvironment) private var environment
     @State private var hideMembershipChanges = false
-    @State private var hideProfileChanges = false
+    @State private var hideProfileChanges = true
     @State private var syncDrafts = true
     @State private var didLoadSyncDrafts = false
     @State private var draftKeyState: DraftSyncKeyState?
