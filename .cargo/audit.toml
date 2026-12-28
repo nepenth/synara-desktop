@@ -1,0 +1,15 @@
+# Scoped cargo-audit exception for the 3.20.0 release (2026-12-27):
+# RUSTSEC-2026-0724 (published 2026-12-26) affects zbus <6.9.0 when a peer on
+# the Linux D-Bus session bus sends a message with an unknown header field,
+# which can disconnect the D-Bus connection. Both zbus 4.4.0 (via
+# secret-service 4.0.0) and zbus 5.19.0 (via notify-rust 4.18.2,
+# tauri-plugin-notification 2.8.1, tauri-plugin-opener 2.7.3,
+# tauri-plugin-single-instance 2.5.5, and src-tauri) are locked to 4.x/5.x by
+# upstream Tauri and keyring crates that have not yet migrated to zbus 6.
+# Exposure is Linux-only local session D-Bus DoS. Remove this ignore once
+# upstream Tauri plugins, notify-rust, and secret-service adopt zbus >=6.9.0;
+# see docs/rust-dependency-security.md.
+[advisories]
+ignore = [
+    "RUSTSEC-2026-0724", # zbus 4.4.0 & 5.19.0 (Linux-only D-Bus unknown header field disconnect)
+]

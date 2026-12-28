@@ -1,12 +1,34 @@
 # Rust dependency security dispositions
 
-Reviewed against the consolidated production workspace lockfile on 2026-12-17.
+Reviewed against the consolidated production workspace lockfile on 2026-12-27.
 The dependency owner is the Synara maintainer responsible for Cargo and SDK
-updates. `cargo audit` runs without an advisory ignore list (`.cargo/audit.toml`
-was removed after Matrix SDK 0.21.0 resolved both the zstd and SQLite
-exceptions); informational warnings remain visible in CI. Reassess the
+updates. `cargo audit` runs without a general advisory ignore list, apart from
+the scoped [zbus exception for 3.20.0](#zbus-exception-for-3200) in
+`.cargo/audit.toml`; informational warnings remain visible in CI. Reassess the
 source evidence below whenever Matrix SDK, Tantivy, Tauri, GTK/WebKit, or their
 lockfile entries change.
+
+## zbus exception for 3.20.0
+
+[RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724) (published
+2026-12-26, severity 5.5 medium): `zbus < 6.9.0` can disconnect from D-Bus when
+it receives a message containing an unknown header field. On Linux desktop
+builds, `zbus 4.4.0` reaches Synara through `secret-service 4.0.0` (keyring
+backend) and `zbus 5.19.0` reaches Synara through `notify-rust 4.18.2`,
+`tauri-plugin-notification 2.8.1`, `tauri-plugin-opener 2.7.3`,
+`tauri-plugin-single-instance 2.5.5`, and `src-tauri`'s Linux notification
+dismissal path.
+
+Exposure is limited to Linux local session D-Bus denial-of-service from a
+process already running on the user's private session bus; macOS, Windows, and
+iOS builds do not compile or link `zbus`. Upstream Tauri 2.x plugins,
+`notify-rust`, and `secret-service` still require `zbus` 4.x/5.x and have not
+yet released `zbus >= 6.9.0` upgrades.
+
+Exit condition: remove the ignore and delete `.cargo/audit.toml` once upstream
+Tauri plugins, `notify-rust`, and `secret-service` migrate to `zbus >= 6.9.0`
+and `src-tauri` upgrades alongside them. The exception does not carry over to
+any new advisory.
 
 ## Retired exceptions (resolved in Matrix SDK 0.21.0)
 
