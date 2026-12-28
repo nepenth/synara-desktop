@@ -8290,39 +8290,29 @@ private struct TimelineRow: View {
     @ScaledMetric(relativeTo: .body) private var reactionPillEmojiSize = ReactionPill.baseEmojiSize
 
     @State private var settingsVersion = 0
+    @State private var manuallyLoadedMedia = false
 
-    private func shouldHideSystemNotice(_ text: String) -> Bool {
+    private var shouldHideSystemNotice: Bool {
         _ = settingsVersion
-        let lower = text.lowercased()
-        let isProfileNotice =
-            lower.contains("display name")
-            || lower.contains("changed their name")
-            || lower.contains("removed their name")
-            || lower.contains("avatar")
-            || lower.contains("profile picture")
-        if isProfileNotice {
+        switch item.systemNoticeCategory {
+        case .profile:
             return environment.settings.bool(for: RichLinkSettings.hideProfileChangesKey)
-        }
-        let isMembershipNotice =
-            lower.contains("joined")
-            || lower.contains("left")
-            || lower.contains("invited")
-            || lower.contains("kicked")
-            || lower.contains("banned")
-            || lower.contains("unbanned")
-            || lower.contains("knocked")
-            || lower.contains("withdrew")
-            || lower.contains("rejected")
-        if isMembershipNotice {
+        case .membership:
             return environment.settings.bool(for: RichLinkSettings.hideMembershipChangesKey)
+        case .state:
+            return false
         }
-        return false
+    }
+
+    private var shouldAutoLoadMedia: Bool {
+        _ = settingsVersion
+        return environment.settings.bool(for: RichLinkSettings.loadMediaAutomaticallyKey)
     }
 
     var body: some View {
         Group {
             if case let .systemNotice(text) = item.kind {
-                if shouldHideSystemNotice(text) {
+                if shouldHideSystemNotice {
                     EmptyView()
                 } else {
                     TimelineSystemNoticeRow(text: text, timestamp: item.timestamp, eventID: item.eventID)
@@ -9202,12 +9192,28 @@ private struct TimelineRow: View {
                 )
                 .accessibilityIdentifier("AudioPlayer-\(resource.filename)")
             } else {
+                let needsTapToLoad = resource.isImageMedia
+                    && resource.authenticatedURL != nil
+                    && shouldAutoLoadMedia == false
+                    && manuallyLoadedMedia == false
                 Button {
-                    onOpenMedia(resource)
+                    if needsTapToLoad {
+                        manuallyLoadedMedia = true
+                    } else {
+                        onOpenMedia(resource)
+                    }
                 } label: {
-                    MediaAttachmentCard(resource: resource)
+                    MediaAttachmentCard(
+                        resource: resource,
+                        shouldLoadThumbnail: needsTapToLoad == false
+                    )
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(
+                    needsTapToLoad
+                        ? String(localized: "Load image \(resource.filename)")
+                        : resource.filename
+                )
                 .accessibilityIdentifier("MediaPlaceholder-\(resource.filename)")
             }
         case .redacted:
@@ -9563,22 +9569,12 @@ private struct TimelineRow: View {
 
 private struct MediaAttachmentCard: View {
     let resource: MediaResource
+    var shouldLoadThumbnail: Bool = true
     @Environment(\.appEnvironment) private var environment
     @State private var thumbnailImage: UIImage?
     @State private var isLoadingThumbnail = false
-    @State private var manuallyLoaded = false
-    @State private var settingsVersion = 0
 
     private let imageThumbnailHeight: CGFloat = 180
-
-    private var shouldAutoLoadMedia: Bool {
-        _ = settingsVersion
-        return environment.settings.bool(for: RichLinkSettings.loadMediaAutomaticallyKey)
-    }
-
-    private var shouldLoadThumbnail: Bool {
-        shouldAutoLoadMedia || manuallyLoaded
-    }
 
     var body: some View {
         Group {
@@ -9587,9 +9583,6 @@ private struct MediaAttachmentCard: View {
             } else {
                 fileAttachmentCard
             }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .synaraSettingsDidChange)) { _ in
-            settingsVersion &+= 1
         }
         .task(id: thumbnailTaskID) {
             await loadThumbnailIfNeeded()
@@ -9695,26 +9688,19 @@ private struct MediaAttachmentCard: View {
                 ProgressView()
             }
         } else if shouldLoadThumbnail == false {
-            Button {
-                manuallyLoaded = true
-            } label: {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(SynaraColor.secondarySurface)
-                    VStack(spacing: SynaraSpacing.small) {
-                        Image(systemName: "arrow.down.circle")
-                            .font(.title2.weight(.semibold))
-                            .foregroundStyle(SynaraColor.accentText)
-                        Text("Load image")
-                            .font(SynaraTypography.chipLabel)
-                            .foregroundStyle(SynaraColor.primaryText)
-                    }
-                    .padding(SynaraSpacing.medium)
+            ZStack {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(SynaraColor.secondarySurface)
+                VStack(spacing: SynaraSpacing.small) {
+                    Image(systemName: "arrow.down.circle")
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(SynaraColor.accentText)
+                    Text("Load image")
+                        .font(SynaraTypography.chipLabel)
+                        .foregroundStyle(SynaraColor.primaryText)
                 }
+                .padding(SynaraSpacing.medium)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Load image")
-            .accessibilityIdentifier("MediaLoadOnDemandButton")
         } else {
             unavailableImagePlaceholder
         }
