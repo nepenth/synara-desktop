@@ -226,14 +226,18 @@ enum SharedCoreTimelineRows {
         }
     }
 
-    /// Classifies Core's `.membership` rows into `.profile` vs `.membership`
-    /// while leaving `.state` rows (`Room avatar updated`, room name/topic,
-    /// encryption, etc.) as `.state` so member-filter toggles never hide them.
+    /// Classifies Core's `.membership` rows as `.membership` and Core's
+    /// `.state` rows produced by `TimelineItemContent::ProfileChange`
+    /// (`profile_change_summary`) as `.profile`, leaving room state lines
+    /// (`Room avatar updated`, room name/topic, encryption, etc.) as `.state`.
     static func systemNoticeCategory(
         rowKind: TimelineRowKindDto,
         body: String
     ) -> TimelineItem.SystemNoticeCategory {
-        guard rowKind == .membership else { return .state }
+        if rowKind == .membership {
+            return .membership
+        }
+        guard rowKind == .state else { return .state }
         let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.contains(" is now ")
             || trimmed.hasSuffix(" updated their profile")
@@ -245,7 +249,7 @@ enum SharedCoreTimelineRows {
         {
             return .profile
         }
-        return .membership
+        return .state
     }
 
     static func reactions(from rows: [TimelineViewReactionDto]) -> [String: Int] {
