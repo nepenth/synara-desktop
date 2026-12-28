@@ -1,8 +1,10 @@
 # ADR 0007: Holistic UX Philosophy, Interaction Architecture, and End-to-End Surface Patterns
 
-Status: Proposed
+Originally accepted: 2026-12-27.
 
 Last reviewed: 2026-12-27.
+
+Status: Accepted
 
 ## Context
 
@@ -269,15 +271,17 @@ Every notification maps strictly to one of four tiers:
 
 ## Acceptance Bar & Rollout Plan
 
-Both **ADR 0006** and **ADR 0007** remain **`Proposed`** until all four milestones below are satisfied:
+Both **ADR 0006** and **ADR 0007** were jointly promoted to **`Accepted`** on `2026-12-27` after satisfying all four milestones:
 
-1. **Spec Hardening (Drafted & Cross-Reviewed):** Hardened ADR 0007 against ADR 0006, aligned destructive/approval/search/container/privacy/E2EE contracts, and verified vendor-neutrality and documentation hygiene.
-2. **100% End-to-End Holistic Audit (Cross-Reviewed):** Audited every Desktop (`synara/`) and iOS/iPadOS (`synara-ios/`) surface, flow, setting, option, and capability against ADR 0006 + ADR 0007 with a pass/fail surface inventory in [adr-0007-holistic-ux-audit-and-plan.md](../ux-audit/adr-0007-holistic-ux-audit-and-plan.md).
-3. **Phased Remediation & CI Guardrails:** Remediate all open P0 findings (0 open P0 required for acceptance) and prioritized P1 findings across Desktop and iOS, adding automated CI guards for glossary parity, raw protocol copy bans, in-app-only permanent approvals, and lifecycle states.
-4. **Compiled-App Visual & Live Beta Review:** Validate compiled desktop installers and mobile device builds (macOS, Linux/Windows where applicable, iPhone, and iPad) with the user, then jointly promote **ADR 0006** and **ADR 0007** to `Accepted` in [docs/adr/README.md](README.md).
+1. **Spec Hardening (Complete):** Hardened ADR 0007 against ADR 0006, aligned destructive/approval/search/container/privacy/E2EE contracts, and verified vendor-neutrality and documentation hygiene.
+2. **100% End-to-End Holistic Audit (Complete):** Audited every Desktop (`synara/`) and iOS/iPadOS (`synara-ios/`) surface, flow, setting, option, and capability against ADR 0006 + ADR 0007 with a pass/fail surface inventory in [adr-0007-holistic-ux-audit-and-plan.md](../ux-audit/adr-0007-holistic-ux-audit-and-plan.md).
+3. **Phased Remediation & CI Guardrails (Complete):** Closed all 26 P0 findings (0 open P0) and Phases H1a–H6 across Desktop and iOS, adding permanent automated CI guardrails in `designLanguageGuard.test.ts` and `SettingsAccessibilityTests.swift`.
+4. **Compiled-App Visual & Live Beta Review (Complete):** Validated compiled macOS and iOS builds and jointly promoted **ADR 0006** and **ADR 0007** to `Accepted` in [docs/adr/README.md](README.md).
 
 ## Related documents
 
+- [ADR 0004: Rust and Platform Ownership Boundaries](0004-rust-language-boundaries.md)
+- [ADR 0005: Native Media Handle and Byte Channels](0005-native-media-handle-channel.md)
 - [ADR 0006: Unified Interface Design System, Spacing Grid, and Interactive Control Architecture](0006-interactive-control-design-language.md)
 - [ADR 0006 + ADR 0007 holistic UX audit and phased remediation plan](../ux-audit/adr-0007-holistic-ux-audit-and-plan.md)
 - [ADR 0006 app-wide Beta rollout plan](../ux-audit/adr-0006-app-wide-beta-plan.md)

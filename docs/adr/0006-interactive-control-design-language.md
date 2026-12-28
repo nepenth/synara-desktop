@@ -1,8 +1,10 @@
 # ADR 0006: Unified Interface Design System, Spacing Grid, and Interactive Control Architecture
 
-Status: Proposed
+Originally accepted: 2026-12-27.
 
 Last reviewed: 2026-12-27.
+
+Status: Accepted
 
 ## Context
 
@@ -154,10 +156,11 @@ Every surface adopting this design system MUST pass all four OS accessibility mo
 
 1. **Draft & Pilot (Complete):** Applied the unified 4px/8px scale, surface ladder, control primitives, and layout polish across App Settings and Room/Space Settings on Desktop (plus aligned iOS native Settings), verified by automated guardrails and Light/Dark visual review.
 2. **App-Wide Alignment (Beta Complete):** Migrated remaining surfaces (safety/accessibility sweep, auth, shell/navigation, timelines, composers, side panels, viewers, Live Voice, inbox/explore/lobby, approvals, modals, and app-wide CI guardrails) per [docs/ux-audit/adr-0006-app-wide-beta-plan.md](../ux-audit/adr-0006-app-wide-beta-plan.md).
-3. **Joint Acceptance (Pending):** Held in `Proposed` alongside [ADR 0007](0007-holistic-ux-interaction-architecture.md) until the 100% end-to-end holistic UX audit and compiled-app visual review complete.
+3. **Joint Acceptance (Complete):** Accepted alongside [ADR 0007](0007-holistic-ux-interaction-architecture.md) on `2026-12-27` following 100% end-to-end holistic UX remediation, permanent Desktop and iOS CI guardrails, and live compiled-app review.
 
 ## Related documents
 
+- [ADR 0004: Rust and Platform Ownership Boundaries](0004-rust-language-boundaries.md)
 - [ADR 0007: Holistic UX Philosophy, Interaction Architecture, and End-to-End Surface Patterns](0007-holistic-ux-interaction-architecture.md)
 - [Settings design language reference](../settings-design-language.md)
 - [Settings information architecture](../settings-information-architecture.md)

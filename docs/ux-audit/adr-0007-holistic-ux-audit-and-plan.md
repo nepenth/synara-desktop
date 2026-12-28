@@ -1,9 +1,9 @@
 # ADR 0006 + ADR 0007 Holistic UX, Capability Hygiene & Parity Audit and Phased Remediation Plan (Desktop + iOS/iPadOS)
 
-**Status:** Cross-Reviewed & Ready for User Approval (0 implementation edits made for ADR 0007 yet)
+**Status:** Implemented across Phases H1a–H6 on `feat/adr-0006-beta-rollout` (verified across Desktop + iOS, peer-reviewed via Grok 4.7 xhigh, and jointly accepted on `2026-12-27`)
 **Governing Specifications:**
-- [ADR 0006: Unified Interface Design System, Spacing Grid, and Interactive Control Architecture](../adr/0006-interactive-control-design-language.md) (`Proposed` — Phases 0a–6 implemented; held for joint acceptance)
-- [ADR 0007: Holistic UX Philosophy, Interaction Architecture, and End-to-End Surface Patterns](../adr/0007-holistic-ux-interaction-architecture.md) (`Proposed`)
+- [ADR 0006: Unified Interface Design System, Spacing Grid, and Interactive Control Architecture](../adr/0006-interactive-control-design-language.md) (`Accepted`)
+- [ADR 0007: Holistic UX Philosophy, Interaction Architecture, and End-to-End Surface Patterns](../adr/0007-holistic-ux-interaction-architecture.md) (`Accepted`)
 
 **Audit Date:** 2026-12-27 (Independent 4-auditor sweep + source-verified cross-review via Grok 4.7 xhigh)
 

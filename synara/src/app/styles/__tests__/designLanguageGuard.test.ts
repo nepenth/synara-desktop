@@ -7,15 +7,16 @@ const read = (relPath: string): string => readFileSync(join(process.cwd(), relPa
 const readRepo = (relPath: string): string =>
   readFileSync(join(process.cwd(), '..', relPath), 'utf8');
 
-test('ADR 0006 and ADR 0007 are indexed, properly statused, and vendor-neutral across ADRs and rollout plan', () => {
+test('ADR 0006 and ADR 0007 are indexed, Accepted, and vendor-neutral across ADRs and rollout plans', () => {
   const adr0006 = readRepo('docs/adr/0006-interactive-control-design-language.md');
   const adr0007 = readRepo('docs/adr/0007-holistic-ux-interaction-architecture.md');
   const readme = readRepo('docs/adr/README.md');
+  const settingsLang = readRepo('docs/settings-design-language.md');
   const plan0006 = readRepo('docs/ux-audit/adr-0006-app-wide-beta-plan.md');
   const plan0007 = readRepo('docs/ux-audit/adr-0007-holistic-ux-audit-and-plan.md');
 
-  assert.match(adr0006, /Status:\s*(Proposed|Accepted)/);
-  assert.match(adr0007, /Status:\s*(Proposed|Accepted)/);
+  assert.match(adr0006, /Status:\s*Accepted/);
+  assert.match(adr0007, /Status:\s*Accepted/);
   assert.match(readme, /0006-interactive-control-design-language\.md/);
   assert.match(readme, /0007-holistic-ux-interaction-architecture\.md/);
 
@@ -23,6 +24,11 @@ test('ADR 0006 and ADR 0007 are indexed, properly statused, and vendor-neutral a
     /\b(Google|Apple|Microsoft|Atlassian|IBM|Ant Design|Material Design|Fluent|Carbon|Human Interface Guidelines)\b/i;
   assert.doesNotMatch(adr0006, vendorRegex, 'ADR 0006 must remain vendor-neutral');
   assert.doesNotMatch(adr0007, vendorRegex, 'ADR 0007 must remain vendor-neutral');
+  assert.doesNotMatch(
+    settingsLang,
+    vendorRegex,
+    'Settings design language doc must remain vendor-neutral'
+  );
   assert.doesNotMatch(plan0006, vendorRegex, 'ADR 0006 rollout plan must remain vendor-neutral');
   assert.doesNotMatch(plan0007, vendorRegex, 'ADR 0007 audit plan must remain vendor-neutral');
 });

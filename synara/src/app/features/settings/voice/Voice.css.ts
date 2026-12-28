@@ -23,7 +23,8 @@ export const PresetChip = style({
   transition: 'border-color 140ms ease, background-color 140ms ease, color 140ms ease',
   selectors: {
     '&:hover': {
-      backgroundColor: 'var(--synara-control-button-hover-bg, var(--synara-control-tonal-hover-bg))',
+      backgroundColor:
+        'var(--synara-control-button-hover-bg, var(--synara-control-tonal-hover-bg))',
       borderColor: 'var(--synara-control-outline-hover)',
     },
     '&:focus-visible': {

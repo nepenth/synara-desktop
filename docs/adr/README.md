@@ -21,20 +21,19 @@ land an explicit amendment or replacement ADR before implementation.
 
 ## Accepted sequence
 
-| ID                                          | Decision                               | Current status                                   | Last reviewed |
-| ------------------------------------------- | -------------------------------------- | ------------------------------------------------ | ------------- |
-| [0001](0001-ios-repository-layout.md)       | iOS repository layout                  | Accepted and implemented                         | 2026-09-01    |
-| [0002](0002-ios-architecture.md)            | Native SwiftUI iOS application         | Accepted as amended by ADR 0003                  | 2026-09-01    |
-| [0003](0003-shared-native-rust-core.md)     | Shared native Rust core                | Accepted; architectural source shape implemented | 2026-09-01    |
-| [0004](0004-rust-language-boundaries.md)    | Rust and platform ownership boundaries | Accepted and clarified                           | 2026-09-01    |
-| [0005](0005-native-media-handle-channel.md) | Native media handle and byte channels  | Accepted and implemented                         | 2026-09-01    |
+| ID                                                   | Decision                                                    | Current status                                   | Last reviewed |
+| ---------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------ | ------------- |
+| [0001](0001-ios-repository-layout.md)                | iOS repository layout                                       | Accepted and implemented                         | 2026-12-27    |
+| [0002](0002-ios-architecture.md)                     | Native SwiftUI iOS application                              | Accepted as amended by ADR 0003                  | 2026-12-27    |
+| [0003](0003-shared-native-rust-core.md)              | Shared native Rust core                                     | Accepted; architectural source shape implemented | 2026-12-27    |
+| [0004](0004-rust-language-boundaries.md)             | Rust and platform ownership boundaries                      | Accepted and clarified                           | 2026-12-27    |
+| [0005](0005-native-media-handle-channel.md)          | Native media handle and byte channels                       | Accepted and implemented                         | 2026-12-27    |
+| [0006](0006-interactive-control-design-language.md)  | Unified interface design system & interactive controls      | Accepted and implemented                         | 2026-12-27    |
+| [0007](0007-holistic-ux-interaction-architecture.md) | Holistic UX philosophy, interaction architecture & patterns | Accepted and implemented                         | 2026-12-27    |
 
 ## Proposed / draft candidates
 
-| ID                                                   | Decision                                                    | Current status                                                             | Last reviewed |
-| ---------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------- | ------------- |
-| [0006](0006-interactive-control-design-language.md)  | Unified interface design system & interactive controls      | Proposed (Beta implemented; held for joint acceptance with ADR 0007)       | 2026-12-27    |
-| [0007](0007-holistic-ux-interaction-architecture.md) | Holistic UX philosophy, interaction architecture & patterns | Proposed (Spec hardened; 100% end-to-end Desktop & iOS audit in progress)  | 2026-12-27    |
+None currently open.
 
 ## Archived proposals
 

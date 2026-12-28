@@ -67,7 +67,8 @@ export const SynaraButtonRecipe = recipe({
         },
       },
       secondary: {
-        backgroundColor: 'var(--synara-control-button-bg, color-mix(in srgb, currentColor 5%, transparent))',
+        backgroundColor:
+          'var(--synara-control-button-bg, color-mix(in srgb, currentColor 5%, transparent))',
         color: 'var(--synara-content-heading)',
         borderColor: 'var(--synara-control-button-border, var(--synara-control-outline))',
         selectors: {
@@ -77,7 +78,8 @@ export const SynaraButtonRecipe = recipe({
             borderColor: 'var(--synara-control-outline-hover, var(--synara-control-button-border))',
           },
           '&:active:not(:disabled):not([aria-disabled=true])': {
-            backgroundColor: 'var(--synara-control-button-active-bg, var(--synara-control-button-hover-bg))',
+            backgroundColor:
+              'var(--synara-control-button-active-bg, var(--synara-control-button-hover-bg))',
           },
         },
       },
