@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## [3.20.0] - 2026-12-27
+
+- Live Voice UI/UX overhaul (desktop & iOS): standardized terminology on **Live Voice**, redesigned the in-room Live Voice dock and standalone Direct Live Voice modal/sheet with non-clipping controls, room-context clarity when switching rooms during an active call, explicit Gemini Live mic-mode lock indicators, scoped error dismissal, and direct navigation to **Settings → Voice**.
+- Interactive Control Design Language — ADR 0006 (desktop & iOS): rolled out unified surface elevation, semantic button tiers (`Primary`, `Secondary`, `Quiet`, `Destructive`), recessed input wells, `SynaraSecretField` reveal toggles, `SynaraInlineMessage` status banners, consistent 4px/8px spacing rhythm, `Reduce Transparency` fallbacks, `Differentiate Without Color` status shapes, and Dynamic Type compliance across all Desktop and iOS surfaces, backed by automated CI guardrails (`designLanguageGuard.test.ts` and `SettingsAccessibilityTests`).
+- Holistic UX & Desktop/iOS parity — ADR 0007 (desktop & iOS): added searchable Settings and clearer Settings grouping across Desktop and iOS; added iOS parity toggles for hiding timeline membership/profile changes (**Settings → Messages**) and automatic media loading (**Settings → Media & links**); added two-step confirmation for **Approve always** agent approvals, duplicate-save guards in Agent Notification settings, readable-width sign-in screens, explicit **Clear filters** room-list recovery, safe interactive pop navigation on iOS, and improved keyboard/focus handling across dialogs and composers.
+- Architecture documentation: promoted **ADR 0006** and **ADR 0007** to **Accepted** and reconciled the full ADR corpus (`0001`–`0007`) and companion design docs for consistency.
+- Security: recorded a scoped `.cargo/audit.toml` exception for `RUSTSEC-2026-0724` (Linux-only `zbus < 6.9.0` D-Bus unknown-header disconnect) until upstream Tauri plugins, `notify-rust`, and `secret-service` migrate from `zbus` 4.x/5.x to `zbus >= 6.9.0`; see `docs/rust-dependency-security.md`.
+
 ## [3.19.0] - 2026-12-25
 
 - Matrix room voice facilitator & synced Voice settings (core, desktop & iOS): upgraded in-room Live Voice (`LiveVoiceMode::Delegation`) into an intelligent room facilitator that relays spoken requests directly to the backend Matrix room agent without requiring explicit "tell the agent" phrasing, added configurable `LiveVoiceReplyDetail` (`Brief` 1,200 chars, `Balanced` 4,000 chars, `Detailed` 8,000 chars) and optional custom `room_instructions` (up to 1,500 chars) to synced `in.synara.live_voice` preferences across `synara-core`, Desktop, and iOS, and updated the `SynaraCore` Swift API snapshot.
