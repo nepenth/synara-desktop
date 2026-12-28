@@ -1,0 +1,7 @@
+Synara 3.20.0 delivers a comprehensive UI and UX refresh guided by Synara's accepted Design Language (ADR 0006) and Holistic UX Interaction Architecture (ADR 0007), alongside a Live Voice interface overhaul and expanded Desktop/iOS feature parity.
+
+What to test:
+- Open Settings and try the new search bar, clearer section grouping (including Direct Live Voice, Voice & microphone, and Room replies & instructions), and new parity toggles under Messages (hide membership/profile changes) and Media & links (automatic media loading).
+- Open Live Voice inside a Matrix room and in standalone Direct Live Voice mode; verify unified Live Voice copy, accessible button contrast, room-switch clarity, and direct links to Voice settings.
+- Review an agent approval card or open Security & recovery; verify the password and recovery key reveal toggles, inline validation messages, and confirmation prompts on high-impact actions.
+- Browse the room list, sign-in flow, and timeline across light/dark mode, Dynamic Type, and Reduce Transparency / Differentiate Without Color settings; confirm touch targets, contrast, and filter empty states feel clear and consistent.

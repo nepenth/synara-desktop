@@ -1,0 +1,22 @@
+{
+  "version": "3.20.0",
+  "headline": "Unified design system, Live Voice overhaul & UX polish",
+  "items": [
+    {
+      "text": "Refreshed Settings, sign-in, room lists, and dialogs with clearer button hierarchy, readable contrast, and searchable Settings.",
+      "platforms": ["desktop", "ios"]
+    },
+    {
+      "text": "Overhauled Live Voice controls with unified branding, clearer audio feedback, and direct access to Voice settings.",
+      "platforms": ["desktop", "ios"]
+    },
+    {
+      "text": "Safer agent approvals and recovery flows with two-step Approve Always confirmation, key reveal toggles, and inline validation.",
+      "platforms": ["desktop", "ios"]
+    },
+    {
+      "text": "Expanded Desktop and iOS parity across media loading, timeline filters, keyboard shortcuts, and accessible status indicators.",
+      "platforms": ["desktop", "ios"]
+    }
+  ]
+}
