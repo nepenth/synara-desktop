@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { Box, Button, Spinner, Text } from 'folds';
+import { Box, Button, Text } from 'folds';
 import { InlineMessage } from '../../components/inline-message';
 
 import * as css from './RoomTombstone.css';
@@ -13,6 +13,7 @@ import { joinRoomWithNativeOwner } from '../../components/nativeRoomJoinOwner';
 import { composerErrorMessage } from './composerSendError';
 
 import { getNativeRoom } from '../../native/nativeSession';
+import { Spinner } from '../../components/ui';
 type RoomTombstoneProps = { roomId: string; body?: string; replacementRoomId: string };
 export function RoomTombstone({ roomId, body, replacementRoomId }: RoomTombstoneProps) {
   const { navigateRoom } = useRoomNavigate();

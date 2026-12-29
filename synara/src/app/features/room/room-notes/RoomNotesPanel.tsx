@@ -9,7 +9,6 @@ import {
   Icon,
   IconButton,
   Icons,
-  Line,
   Scroll,
   Text,
   TextArea,
@@ -26,7 +25,7 @@ import {
 import { roomNotesContentAtom } from '../../../state/roomNotesList';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { InlineMessage } from '../../../components/inline-message';
-import { SynaraSegmentedControl } from '../../../components/ui';
+import { Line, SynaraSegmentedControl } from '../../../components/ui';
 import {
   completeRoomTodoWithNativeOwner,
   deleteRoomNoteWithNativeOwner,

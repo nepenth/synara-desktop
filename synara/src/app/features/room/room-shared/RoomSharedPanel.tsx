@@ -9,9 +9,7 @@ import {
   IconSrc,
   Icons,
   Input,
-  Line,
   Scroll,
-  Spinner,
   Text,
   config,
 } from 'folds';
@@ -25,7 +23,7 @@ import { copyToClipboard } from '../../../utils/dom';
 import { timeDayMonYear } from '../../../utils/time';
 import { nativeMediaDisplayUrl, nativeThumbnailContentUri } from '../../../matrix/media';
 import { Time } from '../../../components/message';
-import { SlidingChipRow } from '../../../components/ui';
+import { Line, SlidingChipRow, Spinner } from '../../../components/ui';
 import { InlineMessage } from '../../../components/inline-message';
 import { useRoomNavigate } from '../../../hooks/useRoomNavigate';
 import { useSetting } from '../../../state/hooks/settings';

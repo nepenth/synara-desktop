@@ -7,7 +7,6 @@ import {
   Text,
   config,
   Button,
-  Spinner,
   TextArea as TextAreaComponent,
   Input,
   IconButton,
@@ -25,6 +24,7 @@ import { sendLeftoverStateEvent } from '../../../components/nativeStateEventOwne
 
 import { sendNativeEvent, sendNativeStateEvent } from '../../../native/nativeCommands';
 import { composerErrorMessage } from '../../room/composerSendError';
+import { Spinner } from '../../../components/ui';
 const EDITOR_INTENT_SPACE_COUNT = 2;
 
 export type SendRoomEventProps = {

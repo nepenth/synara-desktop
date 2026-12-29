@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Box, Button, Spinner, Switch, Text } from 'folds';
+import { Box, Button, Text } from 'folds';
 import { SettingTile } from '../../../components/setting-tile';
 import { composerErrorMessage } from '../../room/composerSendError';
 import {
@@ -14,6 +14,7 @@ import {
 import { InlineMessage } from '../../../components/inline-message';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { SettingsDestructiveButton, SettingsTonalButton } from '../styles.css';
+import { Spinner, Switch } from '../../../components/ui';
 
 const EMPTY_STATUS: NativeX509IdentityStatus = {
   enabled: false,

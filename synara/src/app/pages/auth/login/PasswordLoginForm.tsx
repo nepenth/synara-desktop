@@ -20,7 +20,6 @@ import {
   OverlayCenter,
   PopOut,
   RectCords,
-  Spinner,
   Text,
   config,
 } from 'folds';
@@ -54,6 +53,7 @@ import { getResetPasswordPath } from '../../pathUtils';
 import { stopPropagation } from '../../../utils/keyboard';
 import { synaraDeviceDisplayName } from '../../../utils/user-agent';
 import { useAuthServerPending, useAuthServerReady } from '../authServerResolution';
+import { Spinner } from '../../../components/ui';
 
 function UsernameHint({ server }: { server: string }) {
   const [anchor, setAnchor] = useState<RectCords>();

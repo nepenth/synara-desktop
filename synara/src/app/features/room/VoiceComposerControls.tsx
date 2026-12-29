@@ -1,8 +1,9 @@
 import React from 'react';
-import { Icon, IconButton, Icons, Spinner, Text } from 'folds';
+import { Icon, IconButton, Icons, Text } from 'folds';
 import * as composerCss from './RoomComposer.css';
 import { formatVoiceDurationMs } from './voiceRecorder';
 import * as css from './VoiceComposerControls.css';
+import { Spinner } from '../../components/ui';
 
 const LEVEL_BAR_SLOTS = 24;
 

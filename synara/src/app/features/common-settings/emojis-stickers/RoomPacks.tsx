@@ -10,7 +10,6 @@ import {
   toRem,
   config,
   Input,
-  Spinner,
   IconButton,
   Menu,
 } from 'folds';
@@ -44,6 +43,7 @@ import { setRoomImagePackNative } from '../../room/nativeImagePack';
 import { sendNativeStateEvent } from '../../../native/nativeCommands';
 import { SettingsSection } from '../../../components/settings-layout';
 import { composerErrorMessage } from '../../room/composerSendError';
+import { Spinner } from '../../../components/ui';
 type CreatePackTileProps = {
   packs: ImagePack[];
   roomId: string;

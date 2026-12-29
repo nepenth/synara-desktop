@@ -11,7 +11,6 @@ import {
   MenuItem,
   PopOut,
   RectCords,
-  Spinner,
   Text,
 } from 'folds';
 /** The installed native session, as `initClient` returns it. */
@@ -73,6 +72,7 @@ import { useOpenAppSettings } from '../../state/appSettings';
 import { SettingsPages } from '../../features/settings/settingsPages';
 import { composerErrorMessage } from '../../features/room/composerSendError';
 import { LiveVoiceController } from '../../features/room/LiveVoiceController';
+import { Spinner } from '../../components/ui';
 function ClientRootLoading({ status }: { status: string }) {
   return (
     <SplashScreen>

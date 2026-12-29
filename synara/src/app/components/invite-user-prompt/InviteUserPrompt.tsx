@@ -22,7 +22,6 @@ import {
   Icons,
   Input,
   Button,
-  Spinner,
   color,
   TextArea,
   Menu,
@@ -49,6 +48,7 @@ import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desk
 import { isNativeMatrixSession } from '../../features/verification/nativeVerification';
 import { isObject, optString, reqString } from '../../features/matrix-dto/parseUtil';
 import { composerErrorMessage } from '../../features/room/composerSendError';
+import { Spinner } from '../ui';
 
 const SEARCH_OPTIONS: UseAsyncSearchOptions = {
   limit: 1000,

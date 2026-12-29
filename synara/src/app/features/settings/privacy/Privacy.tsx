@@ -1,5 +1,4 @@
 import React from 'react';
-import { Switch } from 'folds';
 import { SequenceCard } from '../../../components/sequence-card';
 import { useSetting } from '../../../state/hooks/settings';
 import { settingsAtom } from '../../../state/settings';
@@ -7,6 +6,7 @@ import { SettingTile } from '../../../components/setting-tile';
 import { SequenceCardStyle } from '../styles.css';
 import { IgnoredUserList } from '../account/IgnoredUserList';
 import { SettingsPage, SettingsSection } from '../../../components/settings-layout';
+import { Switch } from '../../../components/ui';
 
 function Activity() {
   const [hideActivity, setHideActivity] = useSetting(settingsAtom, 'hideActivity');

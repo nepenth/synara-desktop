@@ -1,13 +1,11 @@
 import FocusTrap from '../FocusTrap';
 import {
-  Badge,
   Box,
   config,
   Icon,
   IconButton,
   Icons,
   IconSrc,
-  Line,
   Menu,
   PopOut,
   RectCords,
@@ -36,6 +34,7 @@ import { KeySymbol } from '../../utils/key-symbol';
 import { useSetting } from '../../state/hooks/settings';
 import { settingsAtom } from '../../state/settings';
 import { stopPropagation } from '../../utils/keyboard';
+import { Badge, Line } from '../ui';
 
 /**
  * Toolbar buttons act on click but never take focus on mouse down, so the

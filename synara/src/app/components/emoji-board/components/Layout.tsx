@@ -1,7 +1,8 @@
-import { as, Box, Line } from 'folds';
+import { as, Box } from 'folds';
 import React, { ReactNode } from 'react';
 import classNames from 'classnames';
 import * as css from './styles.css';
+import { Line } from '../../ui';
 
 export const EmojiBoardLayout = as<
   'div',

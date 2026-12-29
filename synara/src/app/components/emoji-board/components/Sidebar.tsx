@@ -2,7 +2,6 @@ import React, { ReactNode } from 'react';
 import {
   Box,
   Scroll,
-  Line,
   as,
   TooltipProvider,
   Tooltip,
@@ -14,6 +13,7 @@ import {
 } from 'folds';
 import classNames from 'classnames';
 import * as css from './styles.css';
+import { Line } from '../../ui';
 
 export function Sidebar({ children }: { children: ReactNode }) {
   return (

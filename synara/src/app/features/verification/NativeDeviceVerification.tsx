@@ -10,7 +10,6 @@ import {
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
-  Spinner,
   Text,
 } from 'folds';
 import { Dialog } from '../../components/modal-dialog';
@@ -49,6 +48,7 @@ import {
   ownStaleSignatureMessage,
   subscribeNativeDeviceUpdates,
 } from '../settings/devices/nativeDevices';
+import { Spinner } from '../../components/ui';
 
 const POLL_INTERVAL_MS = 500;
 

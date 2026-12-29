@@ -1,4 +1,4 @@
-import { Avatar, Box, Button, Icon, Icons, Input, Spinner, Text, TextArea } from 'folds';
+import { Avatar, Box, Button, Icon, Icons, Input, Text, TextArea } from 'folds';
 import React, { FormEventHandler, useCallback, useMemo, useState } from 'react';
 import { useAtomValue } from 'jotai';
 import classNames from 'classnames';
@@ -34,6 +34,7 @@ import { normalizeRoomJoinRulePresentation } from '../../matrix-dto/roomJoinRule
 
 import { sendNativeStateEvent } from '../../../native/nativeCommands';
 import { SettingsSection } from '../../../components/settings-layout';
+import { Spinner } from '../../../components/ui';
 type RoomProfileEditProps = {
   canEditAvatar: boolean;
   canEditName: boolean;

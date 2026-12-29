@@ -1,5 +1,6 @@
 import React from 'react';
-import { as, Badge, Text } from 'folds';
+import { as, Text } from 'folds';
+import { Badge } from '../ui';
 
 export const ServerBadge = as<
   'div',

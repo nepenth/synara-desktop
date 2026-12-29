@@ -4,12 +4,10 @@ import {
   Icon,
   IconButton,
   Icons,
-  Line,
   Menu,
   MenuItem,
   PopOut,
   RectCords,
-  Spinner,
   Text,
   color,
   config,
@@ -27,6 +25,7 @@ import {
   useRoomFoldersReadOnly,
 } from './roomFolderState';
 import type { RoomFolderUnread } from './roomFolderSections';
+import { Line, Spinner } from '../../components/ui';
 
 type RoomFolderSectionHeaderProps = {
   folderId: string;

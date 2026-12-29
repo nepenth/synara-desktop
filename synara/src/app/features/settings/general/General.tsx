@@ -19,7 +19,6 @@ import {
   MenuItem,
   PopOut,
   RectCords,
-  Switch,
   Text,
   toRem,
 } from 'folds';
@@ -53,6 +52,7 @@ import {
   MAX_RECENT_PINNED_DAYS,
   MIN_RECENT_PINNED_DAYS,
 } from '../../../state/room-list/recentRooms';
+import { Switch } from '../../../components/ui';
 
 type DateHintProps = {
   hasChanges: boolean;

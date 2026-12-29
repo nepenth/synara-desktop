@@ -16,7 +16,6 @@ import {
   OverlayBackdrop,
   OverlayCenter,
   Scroll,
-  Spinner,
   Text,
 } from 'folds';
 import { Modal } from '../../components/modal-dialog';
@@ -55,6 +54,7 @@ import { rateLimitedActions } from '../../utils/matrix';
 import { BulkActionError, bulkFailureMessage } from '../../utils/bulkActions';
 import { useAlive } from '../../hooks/useAlive';
 import { normalizeRoomJoinRulePresentation } from '../matrix-dto/roomJoinRule';
+import { Spinner } from '../../components/ui';
 
 const SEARCH_OPTS: UseAsyncSearchOptions = {
   limit: 500,

@@ -17,7 +17,6 @@ import {
   Icons,
   Input,
   Scroll,
-  Spinner,
   Text,
   config,
   toRem,
@@ -37,6 +36,7 @@ import {
 import * as depthCss from '../../../styles/Depth.css';
 import { InlineMessage } from '../../../components/inline-message';
 import { composerErrorMessage } from '../composerSendError';
+import { Spinner } from '../../../components/ui';
 
 type GifPickerProps = {
   config?: GifPickerConfig;

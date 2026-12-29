@@ -1,10 +1,11 @@
 import React, { useEffect, useCallback, FormEventHandler } from 'react';
-import { Text, Box, Button, config, Input, color, Spinner } from 'folds';
+import { Text, Box, Button, config, Input, color } from 'folds';
 import { Dialog } from '../modal-dialog';
 import { InlineMessage } from '../inline-message';
 import { AuthStageType } from '../../utils/matrix-uia';
 import { StageComponentProps } from './types';
 import { AsyncState, AsyncStatus } from '../../hooks/useAsyncCallback';
+import { Spinner } from '../ui';
 
 export type RegisterEmailTokenResult = {
   email: string;

@@ -11,7 +11,6 @@ import React, {
 } from 'react';
 import { useMatch } from 'react-router-dom';
 import {
-  Badge,
   Box,
   Icon,
   IconSrc,
@@ -78,6 +77,7 @@ import {
 import { AccountMenu, OwnPresenceDot } from './AccountMenu';
 import * as depthCss from '../../styles/Depth.css';
 import * as css from './NavPane.css';
+import { Badge } from '../../components/ui';
 
 const menuTrapOptions = (close: () => void) => ({
   initialFocus: false as const,

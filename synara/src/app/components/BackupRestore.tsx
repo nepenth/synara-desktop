@@ -1,5 +1,5 @@
 import React, { FormEventHandler, useCallback, useState } from 'react';
-import { Badge, Box, Button, color, config, Icon, Icons, Spinner, Text } from 'folds';
+import { Box, Button, color, config, Icon, Icons, Text } from 'folds';
 import { InlineMessage } from './inline-message';
 import { InfoCard } from './info-card';
 import { showToast } from './toast';
@@ -14,6 +14,7 @@ import {
 } from '../features/backup/nativeBackup';
 import { bootstrapNativeSecretStorage } from '../features/secret-storage/nativeSecretStorage';
 import { PasswordInput } from './password-input';
+import { Badge, Spinner } from './ui';
 
 /**
  * Backup setup enrols through secret-storage bootstrap, the one Core path that

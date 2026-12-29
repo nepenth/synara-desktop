@@ -9,6 +9,7 @@ const tests = [
   'src/app/styles/__tests__/quietDepthSourceGuard.test.ts',
   'src/app/styles/__tests__/designLanguageGuard.test.ts',
   'src/app/styles/__tests__/motionSourceGuard.test.ts',
+  'src/app/components/ui/__tests__/foldsRetirementGuard.test.ts',
   'src/app/utils/__tests__/motionPolicy.test.ts',
   'src/app/utils/__tests__/transientMotion.test.ts',
   'src/app/components/__tests__/roomAvatarSourceGuard.test.ts',

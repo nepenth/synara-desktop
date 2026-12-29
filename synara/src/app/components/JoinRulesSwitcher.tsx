@@ -11,7 +11,6 @@ import {
   PopOut,
   Menu,
   Button,
-  Spinner,
 } from 'folds';
 import FocusTrap from './FocusTrap';
 import { stopPropagation } from '../utils/keyboard';
@@ -21,6 +20,7 @@ import {
   normalizeRoomJoinRulePresentation,
   type RoomJoinRulePresentation,
 } from '../features/matrix-dto/roomJoinRule';
+import { Spinner } from './ui';
 
 export type ExtraJoinRules = Extract<RoomJoinRulePresentation, 'knock_restricted'>;
 export type ExtendedJoinRules = RoomJoinRulePresentation;

@@ -17,7 +17,6 @@ import {
   Input,
   PopOut,
   RectCords,
-  Spinner,
   Text,
   toRem,
 } from 'folds';
@@ -58,6 +57,7 @@ import { getSessionBootstrapResult } from '../../../state/sessionBootstrap';
 import { isSynaraDesktop } from '../../../utils/desktop';
 import type { RoomMemberListItem } from '../../../hooks/useRoomMembers';
 import { Membership } from '../../../../types/matrix/room';
+import { Spinner } from '../../../components/ui';
 
 const SEARCH_OPTIONS: UseAsyncSearchOptions = {
   limit: 1000,

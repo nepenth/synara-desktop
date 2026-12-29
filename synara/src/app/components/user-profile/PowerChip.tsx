@@ -4,12 +4,10 @@ import {
   config,
   Icon,
   Icons,
-  Line,
   Menu,
   MenuItem,
   PopOut,
   RectCords,
-  Spinner,
   Text,
   toRem,
 } from 'folds';
@@ -40,6 +38,7 @@ import { setPowerLevelWithNativeOwner } from '../nativeRoomModerationOwner';
 import { getSafeMyUserId } from '../../state/nativeIdentity';
 import { ConfirmDialog } from '../confirm-dialog';
 import { composerErrorMessage } from '../../features/room/composerSendError';
+import { Line, Spinner } from '../ui';
 
 type SelfDemoteAlertProps = {
   power: number;

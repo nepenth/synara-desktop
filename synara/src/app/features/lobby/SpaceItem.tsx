@@ -8,9 +8,7 @@ import {
   Icon,
   Icons,
   as,
-  Badge,
   toRem,
-  Spinner,
   PopOut,
   Menu,
   MenuItem,
@@ -40,6 +38,7 @@ import { BetaNoticeBadge } from '../../components/BetaNoticeBadge';
 import { resolveMatrixThumbnailUrl } from '../../matrix/media';
 import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desktop';
 import { joinRoomWithNativeOwner } from '../../components/nativeRoomJoinOwner';
+import { Badge, Spinner } from '../../components/ui';
 
 function SpaceProfileLoading() {
   return (

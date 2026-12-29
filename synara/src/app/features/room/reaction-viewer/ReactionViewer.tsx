@@ -7,10 +7,8 @@ import {
   Icon,
   IconButton,
   Icons,
-  Line,
   MenuItem,
   Scroll,
-  Spinner,
   Text,
   as,
   config,
@@ -26,6 +24,7 @@ import { getMouseEventCords } from '../../../utils/dom';
 import { findReactionByKey } from '../../../utils/reactionKey';
 import { redactReactionWithNativeOwner, type NativeReactionReadback } from '../nativeReactionOwner';
 import { reactionSenderName, useReactionSenderNames } from '../reactionSenders';
+import { Line, Spinner } from '../../../components/ui';
 
 type LegacyRoomReference = { roomId: string };
 

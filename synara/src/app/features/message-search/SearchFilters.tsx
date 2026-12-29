@@ -15,7 +15,6 @@ import {
   Text,
   Icon,
   Icons,
-  Line,
   config,
   PopOut,
   Menu,
@@ -25,7 +24,6 @@ import {
   Scroll,
   Button,
   Input,
-  Badge,
   RectCords,
 } from 'folds';
 import { useTranslation } from 'react-i18next';
@@ -51,6 +49,7 @@ import { normalizeRoomJoinRulePresentation } from '../matrix-dto/roomJoinRule';
 import * as depthCss from '../../styles/Depth.css';
 
 import { getNativeRoom, getNativeRooms, getNativeRoomSummary } from '../../native/nativeSession';
+import { Badge, Line } from '../../components/ui';
 type OrderButtonProps = {
   order?: string;
   onChange: (order?: string) => void;

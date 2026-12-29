@@ -7,7 +7,6 @@ import {
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
-  Spinner,
   Text,
   Tooltip,
   TooltipProvider,
@@ -32,6 +31,7 @@ import {
   previewMatrixMediaText,
   saveMatrixMediaFile,
 } from '../../../matrix/media';
+import { Spinner } from '../../ui';
 
 const renderErrorButton = (retry: () => void, text: string) => (
   <TooltipProvider

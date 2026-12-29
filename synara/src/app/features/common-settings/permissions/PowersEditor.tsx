@@ -12,7 +12,6 @@ import {
   PopOut,
   Menu,
   config,
-  Spinner,
   toRem,
   TooltipProvider,
   Tooltip,
@@ -49,6 +48,7 @@ import { getPowerTagIconSrc } from '../../../hooks/useMemberPowerTag';
 import { creatorsSupported } from '../../../utils/matrix';
 import { isSynaraDesktop, invokeDesktopWithAvailability } from '../../../utils/desktop';
 import { setRoomPowerLevelTagsWithNativeOwner } from './nativeRoomPowerLevelsOwner';
+import { Spinner } from '../../../components/ui';
 
 type EditPowerProps = {
   maxPower: number;

@@ -7,11 +7,9 @@ import {
   Icon,
   IconButton,
   Icons,
-  Line,
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
-  Spinner,
   Text,
 } from 'folds';
 import { Dialog } from '../../components/modal-dialog';
@@ -29,6 +27,7 @@ import {
   VERIFY_DEVICE_PROMPT_COPY,
 } from './nativeIdentityReset';
 import { useBlockWhatsNew } from '../../state/whatsNew';
+import { Line, Spinner } from '../../components/ui';
 
 function RecoveryKeyStep() {
   const { status, loading, error, refresh } = useNativeSecretStorage();

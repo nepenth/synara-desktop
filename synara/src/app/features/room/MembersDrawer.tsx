@@ -9,7 +9,6 @@ import React, {
 } from 'react';
 import {
   Avatar,
-  Badge,
   Box,
   Chip,
   Header,
@@ -21,7 +20,6 @@ import {
   PopOut,
   RectCords,
   Scroll,
-  Spinner,
   Text,
   Tooltip,
   TooltipProvider,
@@ -65,6 +63,7 @@ import { useRoomCreators } from '../../hooks/useRoomCreators';
 import { resolveMatrixThumbnailUrl } from '../../matrix/media';
 import { getSessionBootstrapResult } from '../../state/sessionBootstrap';
 import { isSynaraDesktop } from '../../utils/desktop';
+import { Badge, Spinner } from '../../components/ui';
 
 type MemberDrawerHeaderProps = {
   joinedMemberCount?: number;

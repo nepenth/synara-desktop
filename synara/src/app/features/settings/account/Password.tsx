@@ -1,5 +1,5 @@
 import React, { FormEventHandler, useId, useState } from 'react';
-import { Box, Button, Icon, Icons, Spinner, Switch, Text } from 'folds';
+import { Box, Button, Icon, Icons, Text } from 'folds';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle, SettingsTonalButton } from '../styles.css';
 import { SettingTile } from '../../../components/setting-tile';
@@ -13,6 +13,7 @@ import {
   passwordFormProblem,
   PasswordChangeUnsupportedError,
 } from './nativePassword';
+import { Spinner, Switch } from '../../../components/ui';
 
 type Status =
   { kind: 'idle' } | { kind: 'saving' } | { kind: 'done' } | { kind: 'error'; message: string };

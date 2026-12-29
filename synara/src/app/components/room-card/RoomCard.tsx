@@ -1,7 +1,6 @@
 import React, { ReactNode, useCallback, useRef, useState } from 'react';
 import {
   Avatar,
-  Badge,
   Box,
   Button,
   Icon,
@@ -9,7 +8,6 @@ import {
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
-  Spinner,
   Text,
   as,
   color,
@@ -36,6 +34,7 @@ import { getRoomAvatarUrl, getStateEvent } from '../../utils/room';
 import { useMediaAuthentication } from '../../hooks/useMediaAuthentication';
 
 import { getNativeRoom } from '../../native/nativeSession';
+import { Badge, Spinner } from '../ui';
 type GridColumnCount = '1' | '2' | '3';
 const getGridColumnCount = (gridWidth: number): GridColumnCount => {
   if (gridWidth <= 498) return '1';

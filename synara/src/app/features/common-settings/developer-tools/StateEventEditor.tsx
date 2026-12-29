@@ -8,7 +8,6 @@ import {
   Scroll,
   config,
   TextArea as TextAreaComponent,
-  Spinner,
   Button,
 } from 'folds';
 import { InlineMessage } from '../../../components/inline-message';
@@ -33,6 +32,7 @@ import { sendLeftoverStateEvent } from '../../../components/nativeStateEventOwne
 
 import { sendNativeStateEvent } from '../../../native/nativeCommands';
 import { composerErrorMessage } from '../../room/composerSendError';
+import { Spinner } from '../../../components/ui';
 const EDITOR_INTENT_SPACE_COUNT = 2;
 
 type StateEventEditProps = {

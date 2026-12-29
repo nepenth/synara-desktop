@@ -1,18 +1,5 @@
 import React, { FormEventHandler, useCallback, useState } from 'react';
-import {
-  Badge,
-  Box,
-  Button,
-  Checkbox,
-  color,
-  config,
-  Icon,
-  Icons,
-  Input,
-  Spinner,
-  Text,
-  toRem,
-} from 'folds';
+import { Box, Button, Checkbox, color, config, Icon, Icons, Input, Text, toRem } from 'folds';
 import type { MatrixError } from '../../../utils/matrix';
 import { SettingTile } from '../../../components/setting-tile';
 import { SequenceCard } from '../../../components/sequence-card';
@@ -35,6 +22,7 @@ import { getMxIdServer } from '../../../utils/matrix';
 import { getSafeMyUserId } from '../../../state/nativeIdentity';
 import { composerErrorMessage, coreDiagnosticId } from '../../room/composerSendError';
 import { SettingsDestructiveButton, SettingsTonalButton } from '../../settings/styles.css';
+import { Badge, Spinner } from '../../../components/ui';
 
 type RoomPublishedAddressesProps = {
   permissions: RoomPermissionsAPI;

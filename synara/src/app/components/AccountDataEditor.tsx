@@ -8,7 +8,6 @@ import {
   Input,
   Button,
   TextArea as TextAreaComponent,
-  Spinner,
   Scroll,
   config,
 } from 'folds';
@@ -23,6 +22,7 @@ import { SequenceCard } from './sequence-card';
 import { TextViewerContent } from './text-viewer';
 import { useTextAreaCodeEditor } from '../hooks/useTextAreaCodeEditor';
 import { composerErrorMessage } from '../features/room/composerSendError';
+import { Spinner } from './ui';
 
 const EDITOR_INTENT_SPACE_COUNT = 2;
 

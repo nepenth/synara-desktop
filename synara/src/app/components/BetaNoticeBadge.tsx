@@ -1,5 +1,6 @@
 import React from 'react';
-import { TooltipProvider, Tooltip, Box, Text, Badge, toRem } from 'folds';
+import { TooltipProvider, Tooltip, Box, Text, toRem } from 'folds';
+import { Badge } from './ui';
 
 export function BetaNoticeBadge() {
   return (

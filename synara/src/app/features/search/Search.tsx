@@ -6,7 +6,6 @@ import {
   Icon,
   Icons,
   Input,
-  Line,
   MenuItem,
   Overlay,
   OverlayBackdrop,
@@ -75,6 +74,7 @@ import {
 } from '../../pages/pathUtils';
 import { useOpenAppSettings } from '../../state/appSettings';
 import { useNavigateToApprovals } from '../../hooks/useNavigateToApprovals';
+import { Line } from '../../components/ui';
 
 enum SearchRoomType {
   Rooms = '#',

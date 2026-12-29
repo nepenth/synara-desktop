@@ -13,12 +13,10 @@ import {
   Icon,
   IconButton,
   Icons,
-  Line,
   Menu,
   MenuItem,
   PopOut,
   RectCords,
-  Spinner,
   Text,
   color,
   config,
@@ -139,6 +137,7 @@ import {
   useRoomFoldersReadOnly,
   useRoomFoldersSnapshotLoader,
 } from '../../../features/room-folders/roomFolderState';
+import { Line, Spinner } from '../../../components/ui';
 type SpaceMenuProps = {
   room: EventedRoomReading;
   requestClose: () => void;

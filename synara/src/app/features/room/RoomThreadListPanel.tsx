@@ -1,23 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  Box,
-  Button,
-  Header,
-  Icon,
-  IconButton,
-  Icons,
-  Line,
-  Scroll,
-  Spinner,
-  Text,
-  config,
-} from 'folds';
+import { Box, Button, Header, Icon, IconButton, Icons, Scroll, Text, config } from 'folds';
 import { ContainerColor } from '../../styles/ContainerColor.css';
 import * as depthCss from '../../styles/Depth.css';
 import { InlineMessage } from '../../components/inline-message';
 import { nativeThreadList, type NativeThreadSummary } from './nativeThreadList';
 import { useRoomNavigate } from '../../hooks/useRoomNavigate';
 import { useRoom } from '../../hooks/useRoom';
+import { Line, Spinner } from '../../components/ui';
 
 type RoomThreadListPanelProps = {
   requestClose: () => void;

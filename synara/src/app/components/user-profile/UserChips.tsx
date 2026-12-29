@@ -10,12 +10,10 @@ import {
   MenuItem,
   config,
   Text,
-  Line,
   Chip,
   Icon,
   Icons,
   RectCords,
-  Spinner,
   toRem,
   Box,
   Scroll,
@@ -49,6 +47,7 @@ import {
   nativeIgnoredUsersUnignore,
 } from '../../features/settings/account/nativeIgnoredUsers';
 import { getSafeMyUserId } from '../../state/nativeIdentity';
+import { Line, Spinner } from '../ui';
 
 export function ServerChip({ server }: { server: string }) {
   const myServer = getMxIdServer(getSafeMyUserId());

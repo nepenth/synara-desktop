@@ -10,7 +10,6 @@ import {
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
-  Spinner,
   Text,
 } from 'folds';
 import { Dialog } from '../../components/modal-dialog';
@@ -31,6 +30,7 @@ import {
   NativeIdentityResetState,
   startIdentityReset,
 } from './nativeIdentityReset';
+import { Spinner } from '../../components/ui';
 
 type ResetStep = 'warning' | 'password' | 'approval' | 'recovery' | 'cancelled';
 

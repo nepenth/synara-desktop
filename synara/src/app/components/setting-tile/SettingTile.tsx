@@ -1,7 +1,8 @@
 import React, { ReactNode, cloneElement, isValidElement, useId } from 'react';
-import { Box, Switch, Text } from 'folds';
+import { Box, Text } from 'folds';
 import { BreakWord } from '../../styles/Text.css';
 import * as css from './SettingTile.css';
+import { Switch } from '../ui';
 
 type SettingTileProps = {
   title?: ReactNode;

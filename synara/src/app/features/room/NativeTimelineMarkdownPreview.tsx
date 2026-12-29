@@ -11,7 +11,6 @@ import {
   OverlayBackdrop,
   OverlayCenter,
   Scroll,
-  Spinner,
   Text,
   config,
 } from 'folds';
@@ -38,6 +37,7 @@ import {
   type NativeTimelineFilePreviewTarget,
 } from './nativeTimelineFilePreview';
 import * as htmlCss from './nativeTimelineHtml.css';
+import { Spinner } from '../../components/ui';
 
 export function NativeTimelineMarkdownPreview({
   target,

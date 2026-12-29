@@ -1,13 +1,11 @@
 import React, { FormEventHandler, useEffect, useId, useRef, useState } from 'react';
 import {
-  Badge,
   Box,
   Button,
   config,
   Header,
   Icon,
   Icons,
-  Spinner,
   Text,
   Overlay,
   OverlayBackdrop,
@@ -30,6 +28,7 @@ import { currentDeviceVerificationAvailabilityMessage } from './deviceVerificati
 import { composerErrorMessage } from '../../room/composerSendError';
 import { InlineMessage } from '../../../components/inline-message';
 import { stopPropagation } from '../../../utils/keyboard';
+import { Badge, Spinner } from '../../../components/ui';
 
 type VerificationStatusBadgeProps = {
   verificationStatus: VerificationStatus;

@@ -6,7 +6,6 @@ import {
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
-  Spinner,
   Text,
   color,
 } from 'folds';
@@ -52,6 +51,7 @@ import {
   type NativeRegisterOutcome,
   uiaAuthDataFromChallenge,
 } from './nativeRegister';
+import { Spinner } from '../../../components/ui';
 
 export { SUPPORTED_REGISTER_STAGES };
 

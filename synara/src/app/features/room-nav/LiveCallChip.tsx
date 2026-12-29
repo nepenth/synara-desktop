@@ -1,6 +1,7 @@
 import React from 'react';
-import { Badge, Text } from 'folds';
+import { Text } from 'folds';
 import { liveCallChipLabel } from '../matrix-rtc/liveCallChrome';
+import { Badge } from '../../components/ui';
 
 type LiveCallChipProps = {
   participantCount: number;

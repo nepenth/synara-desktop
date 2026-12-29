@@ -1,10 +1,11 @@
 import React, { ReactNode } from 'react';
-import { Badge, Box, Chip, Header, Icon, Icons, Spinner, Text, as, percent } from 'folds';
+import { Box, Chip, Header, Icon, Icons, Text, as, percent } from 'folds';
 import classNames from 'classnames';
 import { useAtomValue } from 'jotai';
 
 import * as css from './UploadBoard.css';
 import { TUploadFamilyObserverAtom, Upload, UploadStatus } from '../../state/upload';
+import { Badge, Spinner } from '../ui';
 
 type UploadBoardProps = {
   header: ReactNode;

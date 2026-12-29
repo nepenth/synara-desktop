@@ -11,8 +11,6 @@ import {
   MenuItem,
   PopOut,
   RectCords,
-  Spinner,
-  Switch,
   Text,
 } from 'folds';
 import FocusTrap from '../../../components/FocusTrap';
@@ -40,6 +38,7 @@ import {
   type NativePushRulesSnapshot,
 } from './nativePushRules';
 import { SettingsPage, SettingsSection } from '../../../components/settings-layout';
+import { Spinner, Switch } from '../../../components/ui';
 
 const MODE_LABEL: Record<NativePushRuleMode, string> = {
   all: 'All messages',

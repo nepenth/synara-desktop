@@ -1,5 +1,5 @@
 import React, { FormEventHandler, ReactNode, useCallback, useEffect, useId, useState } from 'react';
-import { Box, Text, IconButton, Icon, Icons, Chip, Input, Button, Spinner, toRem } from 'folds';
+import { Box, Text, IconButton, Icon, Icons, Chip, Input, Button, toRem } from 'folds';
 import { SettingTile } from '../../../components/setting-tile';
 import { timeDayMonYear, timeHourMinute, today, yesterday } from '../../../utils/time';
 import { BreakWord } from '../../../styles/Text.css';
@@ -26,6 +26,7 @@ import {
 } from './nativeDevices';
 import { RefreshDeviceList } from '../../../hooks/useDeviceList';
 import { composerErrorMessage } from '../../room/composerSendError';
+import { Spinner } from '../../../components/ui';
 
 export function DeviceTilePlaceholder() {
   return (

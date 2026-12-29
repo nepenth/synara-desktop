@@ -16,7 +16,6 @@ import {
   Icon,
   IconButton,
   Icons,
-  Line,
   Menu,
   MenuItem,
   PopOut,
@@ -116,6 +115,7 @@ import {
   useRoomListNavSource,
   type RoomListNavSource,
 } from '../../../features/desktop-keyboard/roomListNavigation';
+import { Line } from '../../../components/ui';
 
 /** Sort options shared by every room-list section (Home, Direct, spaces). */
 export const useRoomListSortOptions = () => {

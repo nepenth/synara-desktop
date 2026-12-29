@@ -3,12 +3,10 @@ import {
   Box,
   Icon,
   Icons,
-  Line,
   Menu,
   MenuItem,
   PopOut,
   RectCords,
-  Spinner,
   Text,
   color,
   config,
@@ -24,6 +22,7 @@ import {
   useRoomFolderCommands,
   useRoomFoldersReadOnly,
 } from './roomFolderState';
+import { Line, Spinner } from '../../components/ui';
 
 /** Core files joined rooms that are neither DMs nor spaces; favorites too. */
 export const canFileRoomInFolder = (room: RoomSummary | undefined): boolean =>

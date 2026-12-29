@@ -1,5 +1,5 @@
 import React, { PointerEventHandler, useEffect, useRef, useState } from 'react';
-import { Box, Header, Icon, IconButton, Icons, Line, Scroll, Text, config, toRem } from 'folds';
+import { Box, Header, Icon, IconButton, Icons, Scroll, Text, config, toRem } from 'folds';
 import { ContainerColor } from '../../styles/ContainerColor.css';
 import * as depthCss from '../../styles/Depth.css';
 import { portalOpen } from '../desktop-keyboard/appShortcutHandlers';
@@ -10,6 +10,7 @@ import { RoomSharedPanel } from './room-shared/RoomSharedPanel';
 import { MessageSearch } from '../message-search';
 import { RoomThreadListPanel } from './RoomThreadListPanel';
 import { RoomWidgetsPanel } from './RoomWidgetsPanel';
+import { Line } from '../../components/ui';
 
 export type RoomSidePanelType = 'notes' | 'pins' | 'search' | 'threads' | 'shared' | 'widgets';
 

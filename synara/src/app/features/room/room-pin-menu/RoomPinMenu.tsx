@@ -12,7 +12,6 @@ import {
   Icons,
   Menu,
   Scroll,
-  Spinner,
   Text,
   toRem,
 } from 'folds';
@@ -74,6 +73,7 @@ import {
 import { useRoomCreatorsTag } from '../../../hooks/useRoomCreatorsTag';
 import { resolveMatrixThumbnailUrl } from '../../../matrix/media';
 import { IImageContent } from '../../../../types/matrix/common';
+import { Spinner } from '../../../components/ui';
 
 /** A js-sdk-backed MatrixEvent as read by the pin menu (renderer receives live SDK events). */
 type PinEventReading = MatrixEventReading & {

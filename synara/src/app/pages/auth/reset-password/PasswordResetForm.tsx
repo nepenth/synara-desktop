@@ -6,7 +6,6 @@ import {
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
-  Spinner,
   Text,
   color,
   config,
@@ -32,6 +31,7 @@ import {
   type NativePasswordEmailTokenResult,
   type NativePasswordResetOutcome,
 } from './nativePasswordReset';
+import { Spinner } from '../../../components/ui';
 
 type FormData = {
   email: string;

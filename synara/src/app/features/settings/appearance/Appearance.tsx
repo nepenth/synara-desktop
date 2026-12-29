@@ -18,7 +18,6 @@ import {
   MenuItem,
   PopOut,
   RectCords,
-  Switch,
   Text,
   toRem,
 } from 'folds';
@@ -67,7 +66,7 @@ import {
 } from '../styles.css';
 import { SettingsSelectButton } from '../SettingsSelectButton';
 import { InlineMessage } from '../../../components/inline-message';
-import { SynaraSegmentedControl } from '../../../components/ui';
+import { Switch, SynaraSegmentedControl } from '../../../components/ui';
 import {
   CURATED_THEMES,
   resolveCuratedTheme,

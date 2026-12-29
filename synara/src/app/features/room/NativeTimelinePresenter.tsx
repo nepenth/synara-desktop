@@ -26,14 +26,12 @@ import {
   Input,
   Menu,
   MenuItem,
-  Line,
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
   PopOut,
   RectCords,
   Scroll,
-  Spinner,
   Text,
   TextArea,
   Tooltip,
@@ -259,6 +257,7 @@ import {
   nativeTimelineLoadErrorMessage,
   TIMELINE_ACTION_FAILED,
 } from './nativeTimelineErrorCopy';
+import { Line, Spinner } from '../../components/ui';
 
 const HermesAgentCard = React.lazy(() =>
   import('../../components/hermes/HermesAgentCard').then((module) => ({

@@ -1,6 +1,5 @@
 import {
   as,
-  Badge,
   Box,
   color,
   ContainerColor,
@@ -13,6 +12,7 @@ import {
 import React, { ReactNode, useId } from 'react';
 import * as css from './styles.css';
 import { Presence, usePresenceLabel } from '../../features/matrix-presence/nativePresence';
+import { Badge } from '../ui';
 
 const PresenceToColor: Record<Presence, MainColor> = {
   [Presence.Online]: 'Success',

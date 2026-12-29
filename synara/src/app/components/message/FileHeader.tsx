@@ -1,9 +1,10 @@
-import { Badge, Box, Icon, IconButton, Icons, Spinner, Text, as, toRem } from 'folds';
+import { Box, Icon, IconButton, Icons, Text, as, toRem } from 'folds';
 import React, { ReactNode, useCallback } from 'react';
 import { EncryptedAttachmentInfo } from '../../../types/matrix/common';
 import { mimeTypeToExt } from '../../utils/mimeTypes';
 import { AsyncStatus, useAsyncCallback } from '../../hooks/useAsyncCallback';
 import { saveMatrixMediaFile } from '../../matrix/media';
+import { Badge, Spinner } from '../ui';
 
 const badgeStyles = { maxWidth: toRem(100) };
 

@@ -1,5 +1,5 @@
 import React, { forwardRef, useState } from 'react';
-import { Box, Icon, Icons, Line, Menu, MenuItem, Text, config, toRem } from 'folds';
+import { Box, Icon, Icons, Menu, MenuItem, Text, config, toRem } from 'folds';
 import { useAtomValue } from 'jotai';
 import type { EventedRoomReading } from '../../utils/roomEvents';
 import { useRecursiveChildScopeFactory, useSpaceChildren } from '../../state/hooks/roomList';
@@ -18,6 +18,7 @@ import { useOpenSpaceSettings } from '../../state/hooks/spaceSettings';
 import { useRoomPermissions } from '../../hooks/useRoomPermissions';
 import { InviteUserPrompt } from '../../components/invite-user-prompt';
 import * as depthCss from '../../styles/Depth.css';
+import { Line } from '../../components/ui';
 
 type SpaceRowMenuProps = {
   room: EventedRoomReading;

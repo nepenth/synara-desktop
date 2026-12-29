@@ -1,6 +1,6 @@
 /* eslint-disable jsx-a11y/media-has-caption */
 import React, { ReactNode, useCallback, useRef, useState } from 'react';
-import { Badge, Chip, Icon, IconButton, Icons, ProgressBar, Spinner, Text, toRem } from 'folds';
+import { Chip, Icon, IconButton, Icons, ProgressBar, Text, toRem } from 'folds';
 import { EncryptedAttachmentInfo, IAudioInfo } from '../../../../types/matrix/common';
 import { Range } from 'react-range';
 import { AsyncStatus, useAsyncCallback } from '../../../hooks/useAsyncCallback';
@@ -16,6 +16,7 @@ import { useThrottle } from '../../../hooks/useThrottle';
 import { secondsToMinutesAndSeconds } from '../../../utils/common';
 import { useMediaAuthentication } from '../../../hooks/useMediaAuthentication';
 import { createMatrixMediaObjectUrl } from '../../../matrix/media';
+import { Badge, Spinner } from '../../ui';
 
 const PLAY_TIME_THROTTLE_OPS = {
   wait: 500,

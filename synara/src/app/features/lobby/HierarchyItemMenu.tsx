@@ -11,8 +11,6 @@ import {
   Text,
   RectCords,
   config,
-  Line,
-  Spinner,
   toRem,
 } from 'folds';
 import { HierarchyItem } from '../../hooks/useSpaceHierarchy';
@@ -34,6 +32,7 @@ import { InviteUserPrompt } from '../../components/invite-user-prompt';
 import * as depthCss from '../../styles/Depth.css';
 
 import { getNativeRoom } from '../../native/nativeSession';
+import { Line, Spinner } from '../../components/ui';
 type HierarchyItemWithParent = HierarchyItem & {
   parentId: string;
 };

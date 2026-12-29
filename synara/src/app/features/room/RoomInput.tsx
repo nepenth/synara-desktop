@@ -31,7 +31,6 @@ import {
   PopOut,
   RectCords,
   Scroll,
-  Spinner,
   Text,
   config,
   toRem,
@@ -220,6 +219,7 @@ import {
   effectiveNativeAttachmentLimit,
   mediaConfigUploadLimit,
 } from '../../utils/nativeMediaLimits';
+import { Spinner } from '../../components/ui';
 
 /** The composer opens its GIF picker for /gif itself; Core runs every other command. */
 const GIF_COMMAND = 'gif';

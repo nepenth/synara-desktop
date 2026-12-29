@@ -6,7 +6,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Box, Button, Icon, IconButton, Icons, Line, Spinner, Text, config } from 'folds';
+import { Box, Button, Icon, IconButton, Icons, Text, config } from 'folds';
 import { Descendant, Editor, Transforms } from 'slate';
 import { ReactEditor } from 'slate-react';
 import { isKeyHotkey } from 'is-hotkey';
@@ -54,6 +54,7 @@ import {
   nativeTimelineActionErrorMessage,
   TIMELINE_ACTION_FAILED,
 } from './nativeTimelineErrorCopy';
+import { Line, Spinner } from '../../components/ui';
 
 type NativeTimelineMessageEditorProps = {
   roomId: string;
