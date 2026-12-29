@@ -6958,6 +6958,7 @@ dependencies = [
  "sha2 0.11.3",
  "synara-embeds",
  "synara-live-voice",
+ "synara-types",
  "tokio",
  "ts-rs",
  "uniffi",
@@ -7005,6 +7006,15 @@ dependencies = [
  "tokio-util",
  "uniffi",
  "url",
+]
+
+[[package]]
+name = "synara-types"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "ts-rs",
 ]
 
 [[package]]

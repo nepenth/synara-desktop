@@ -23,6 +23,7 @@ const WORKSPACE_CRATES = {
   "crates/synara-embeds": "synara-embeds",
   "crates/synara-live-voice": "synara-live-voice",
   "crates/synara-nse-core": "synara-nse-core",
+  "crates/synara-types": "synara-types",
   "crates/synara-core-bindgen": "synara-core-bindgen",
   "crates/xtask": "xtask",
 };

@@ -304,14 +304,14 @@ pub use shared_core_ffi::{
     RoomCreateCommandError, RoomCreateDto, RoomCreateRequestDto, RoomCreatorsSnapshotDto,
     RoomDirectoryHitDto, RoomDirectoryPageDto, RoomDirectoryProtocolInstanceDto,
     RoomDirectoryProtocolsDto, RoomDirectorySearchDto, RoomDirectoryVisibilityDto,
-    RoomDirectoryVisibilityWriteDto, RoomFolderCreateDto, RoomFolderDto, RoomFolderSectionDto,
-    RoomFoldersCommandError, RoomFoldersSnapshotDto, RoomImagePacksSnapshotDto,
-    RoomJoinRuleSnapshotDto, RoomJoinRuleWriteDto, RoomKeyTransferPhaseDto,
-    RoomKeyTransferStatusDto, RoomListRoomDto, RoomListSnapshotDto, RoomListSnapshotError,
-    RoomListUpdateDto, RoomListUpdateError, RoomMemberDto, RoomMembersSnapshotDto,
-    RoomMembersSnapshotError, RoomMembershipCommandError, RoomMembershipDto,
-    RoomMembershipWriteDto, RoomModerationCommandError, RoomModerationWriteDto, RoomNoteItemDto,
-    RoomNotesCommandError, RoomNotesSnapshotDto, RoomNotificationCommandError,
+    RoomDirectoryVisibilityWriteDto, RoomEncryptionStatus, RoomFolderCreateDto, RoomFolderDto,
+    RoomFolderSectionDto, RoomFoldersCommandError, RoomFoldersSnapshotDto,
+    RoomImagePacksSnapshotDto, RoomJoinRuleSnapshotDto, RoomJoinRuleWriteDto,
+    RoomKeyTransferPhaseDto, RoomKeyTransferStatusDto, RoomListRoomDto, RoomListSnapshotDto,
+    RoomListSnapshotError, RoomListUpdateDto, RoomListUpdateError, RoomMemberDto,
+    RoomMembersSnapshotDto, RoomMembersSnapshotError, RoomMembershipCommandError,
+    RoomMembershipDto, RoomMembershipWriteDto, RoomModerationCommandError, RoomModerationWriteDto,
+    RoomNoteItemDto, RoomNotesCommandError, RoomNotesSnapshotDto, RoomNotificationCommandError,
     RoomNotificationSnapshotDto, RoomNotificationWriteDto, RoomNotificationsSnapshotDto,
     RoomPowerLevelCommandError, RoomPowerLevelTagsSnapshotDto, RoomPowerLevelWriteDto,
     RoomPowerLevelsSnapshotDto, RoomProfileCommandError, RoomProfileWriteDto,
@@ -357,11 +357,11 @@ pub mod app;
 pub mod ffi_runtime;
 #[cfg(feature = "full-app")]
 pub use app::room_list::{
-    room_unread_presentation, RoomEncryptionStatus, RoomUnreadMembership, RoomUnreadPresentationDto,
+    room_unread_presentation, RoomUnreadMembership, RoomUnreadPresentationDto,
 };
 
 #[cfg(feature = "full-app")]
-pub mod dto;
+pub use synara_types::dto;
 #[cfg(feature = "full-app")]
 pub mod platform;
 
