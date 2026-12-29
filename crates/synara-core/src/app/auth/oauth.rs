@@ -82,6 +82,39 @@ const LOOPBACK_SUCCESS_HTML: &str = concat!(
     "<p>You can close this browser tab and return to Synara.</p></div></body></html>"
 );
 
+/// Active SDK authentication mechanism without exposing `matrix_sdk::authentication::AuthSession`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SessionAuthKind {
+    OAuth,
+    Matrix,
+    None,
+}
+
+/// Inspect whether `client` currently holds an OAuth 2.0 session, a legacy
+/// Matrix password/token session, or no session.
+pub fn session_auth_kind(client: &Client) -> SessionAuthKind {
+    match client.session() {
+        Some(AuthSession::OAuth(_)) => SessionAuthKind::OAuth,
+        Some(AuthSession::Matrix(_)) => SessionAuthKind::Matrix,
+        _ => SessionAuthKind::None,
+    }
+}
+
+/// Restore a completed OAuth 2.0 session onto a persistent SDK client using
+/// Synara's default room-load settings.
+pub async fn restore_oauth_session(
+    client: &Client,
+    oauth_session: OAuthSession,
+) -> Result<(), matrix_sdk::Error> {
+    client
+        .oauth()
+        .restore_session(
+            oauth_session,
+            matrix_sdk::store::RoomLoadSettings::default(),
+        )
+        .await
+}
+
 /// Platform redirect profile for Dynamic Client Registration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OAuthClientPlatform {

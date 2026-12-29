@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, as } from 'folds';
+import { as, Box } from '../../ui';
 import classNames from 'classnames';
 import * as css from './LinePlaceholder.css';
 

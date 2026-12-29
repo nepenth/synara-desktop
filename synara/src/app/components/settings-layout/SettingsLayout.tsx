@@ -12,18 +12,18 @@ import React, {
   useState,
 } from 'react';
 import {
-  Box,
   Icon,
-  IconButton,
   Icons,
   IconSrc,
+  Box,
+  IconButton,
   Input,
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
   Scroll,
   Text,
-} from 'folds';
+} from '../ui';
 import { Modal } from '../modal-dialog';
 import { ConfirmDialog } from '../confirm-dialog';
 import classNames from 'classnames';

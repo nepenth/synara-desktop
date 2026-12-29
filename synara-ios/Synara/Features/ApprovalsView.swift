@@ -341,7 +341,7 @@ private struct ApprovalsRow: View {
                 switch item.decision {
                 case .deny:
                     return "xmark.circle.fill"
-                case .approveOnce, .approveAlways:
+                case .approveOnce, .approveSession, .approveAlways:
                     return "checkmark.circle.fill"
                 case nil:
                     return "checkmark.circle"

@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Box, Icon, IconButton, Icons, Scroll } from 'folds';
+import { Icon, Icons, Box, IconButton, Scroll } from '../../../components/ui';
 import { getDirectCreateSearchParams } from '../../pathSearchParam';
 import { getDirectRoomPath, getHomePath } from '../../pathUtils';
 import { getDMRoomFor } from '../../../utils/matrix';

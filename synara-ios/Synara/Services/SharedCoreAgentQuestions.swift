@@ -193,7 +193,13 @@ enum SynaraAgentQuestionPresentation {
         if question.allowSkip, text.lowercased() == "skip" {
             return .skipped
         }
-        let parts = text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        let separators = question.multiSelect
+            ? CharacterSet(charactersIn: ",").union(.whitespaces)
+            : CharacterSet(charactersIn: ",")
+        let parts = text
+            .components(separatedBy: separators)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { $0.isEmpty == false }
         let indices = parts.compactMap { UInt32($0) }
         if question.choices.isEmpty == false, indices.count == parts.count, indices.isEmpty == false {
             return .answered(indices.map { question.label(forChoice: $0) }.joined(separator: ", "))

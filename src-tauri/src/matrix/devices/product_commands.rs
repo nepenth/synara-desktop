@@ -4,7 +4,7 @@ use super::*;
 pub async fn matrix_device_snapshot(
     core: State<'_, Arc<synara_core::Core>>,
 ) -> Result<NativeDeviceSnapshot, MatrixAuthCommandError> {
-    crate::bridge::device_snapshot::device_snapshot(core.inner().as_ref()).await
+    crate::bridge::devices::device_snapshot(core.inner().as_ref()).await
 }
 
 #[tauri::command]
@@ -13,8 +13,7 @@ pub async fn matrix_device_rename(
     device_id: String,
     display_name: String,
 ) -> Result<NativeDeviceSnapshot, MatrixAuthCommandError> {
-    crate::bridge::device_rename::device_rename(core.inner().as_ref(), device_id, display_name)
-        .await
+    crate::bridge::devices::device_rename(core.inner().as_ref(), device_id, display_name).await
 }
 
 #[tauri::command]
@@ -22,7 +21,7 @@ pub async fn matrix_device_delete_start(
     core: State<'_, Arc<synara_core::Core>>,
     device_ids: Vec<String>,
 ) -> Result<NativeDeviceDeleteResult, MatrixAuthCommandError> {
-    crate::bridge::device_delete::device_delete_start(core.inner().as_ref(), device_ids).await
+    crate::bridge::devices::device_delete_start(core.inner().as_ref(), device_ids).await
 }
 
 #[tauri::command]
@@ -38,41 +37,11 @@ pub async fn matrix_device_delete_password(
     }
     let mut session = state.session.lock().await;
     let active = require_device_session_mut(session.as_mut())?;
-    let pending = active
+    active
         .devices
-        .pending_deletion(operation_id, session_generation)
-        .map_err(map_device_error)?;
-    let user_id = active
-        .client
-        .user_id()
-        .ok_or_else(|| map_device_error("v-crypto.7-device-delete-user-missing"))?;
-    let mut auth = uiaa::Password::new(
-        uiaa::UserIdentifier::Matrix(uiaa::MatrixUserIdentifier::new(user_id.to_string())),
-        password.to_string(),
-    );
-    auth.session = Some(pending.auth_session.clone());
-    let device_ids = pending.device_ids.clone();
-    match active
-        .client
-        .delete_devices(&device_ids, Some(uiaa::AuthData::Password(auth)))
+        .authenticate_delete_password(operation_id, session_generation, &password)
         .await
-    {
-        Ok(_) => active
-            .devices
-            .complete_deletion(&device_ids)
-            .await
-            .map_err(map_device_error),
-        Err(error) => {
-            let info = error
-                .as_uiaa_response()
-                .ok_or_else(|| map_device_error("v-crypto.7-device-delete-password-failed"))?;
-            let authentication_failed = !info.completed.contains(&uiaa::AuthType::Password);
-            active
-                .devices
-                .refresh_delete_challenge(info, authentication_failed)
-                .map_err(map_device_error)
-        }
-    }
+        .map_err(map_device_error)
 }
 
 #[tauri::command]
@@ -81,7 +50,7 @@ pub async fn matrix_device_delete_cancel(
     operation_id: u64,
     session_generation: u64,
 ) -> Result<(), MatrixAuthCommandError> {
-    crate::bridge::device_delete::device_delete_cancel(
+    crate::bridge::devices::device_delete_cancel(
         core.inner().as_ref(),
         operation_id,
         session_generation,

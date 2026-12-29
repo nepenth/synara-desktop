@@ -33,18 +33,11 @@ enum SharedCoreRecentEmoji {
 /// here may be another spelling. Skin tones and ZWJ are kept.
 enum ReactionKey {
     static func folded(_ key: String) -> String {
-        guard key.unicodeScalars.contains(where: isPresentationSelector) else { return key }
-        var scalars = String.UnicodeScalarView()
-        scalars.append(contentsOf: key.unicodeScalars.filter { isPresentationSelector($0) == false })
-        return String(scalars)
-    }
-
-    private static func isPresentationSelector(_ scalar: Unicode.Scalar) -> Bool {
-        scalar == "\u{FE0E}" || scalar == "\u{FE0F}"
+        SynaraCore.reactionKeyFold(key: key)
     }
 
     static func same(_ lhs: String, _ rhs: String) -> Bool {
-        lhs == rhs || folded(lhs) == folded(rhs)
+        SynaraCore.reactionKeySame(left: lhs, right: rhs)
     }
 }
 

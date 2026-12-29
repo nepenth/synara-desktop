@@ -5,23 +5,21 @@ import FocusTrap from '../FocusTrap';
 import { isKeyHotkey } from 'is-hotkey';
 
 import {
-  PopOut,
-  Menu,
-  MenuItem,
-  config,
-  Text,
-  Line,
-  Chip,
   Icon,
   Icons,
-  RectCords,
-  Spinner,
-  toRem,
-  Box,
-  Scroll,
   Avatar,
-  color,
-} from 'folds';
+  Box,
+  Chip,
+  Line,
+  Menu,
+  MenuItem,
+  PopOut,
+  RectCords,
+  Scroll,
+  Spinner,
+  Text,
+} from '../ui';
+import { config, toRem, color } from '../../theme';
 import { getMxIdServer } from '../../utils/matrix';
 import { useCloseUserRoomProfile } from '../../state/hooks/userRoomProfile';
 import { stopPropagation } from '../../utils/keyboard';

@@ -1,22 +1,20 @@
 import React, { FormEvent, useId, useState } from 'react';
 import {
+  Icon,
+  Icons,
   Avatar,
   Box,
   Button,
   Checkbox,
   Header,
-  Icon,
   IconButton,
-  Icons,
   Input,
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
   Text,
-  color,
-  config,
-  toRem,
-} from 'folds';
+} from '../../components/ui';
+import { color, config, toRem } from '../../theme';
 import FocusTrap from '../../components/FocusTrap';
 import { Dialog } from '../../components/modal-dialog';
 import { RoomAvatar } from '../../components/room-avatar';

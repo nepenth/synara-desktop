@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef } from 'react';
-import { Chip, Icon, IconButton, Icons, Text, color } from 'folds';
+import { Icon, Icons, Chip, IconButton, Text } from '../ui';
+import { color } from '../../theme';
 import { useAtom } from 'jotai';
 import { UploadCard, UploadCardError, CompactUploadCardProgress } from './UploadCard';
 import {

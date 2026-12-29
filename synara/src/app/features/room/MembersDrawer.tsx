@@ -8,14 +8,14 @@ import React, {
   useState,
 } from 'react';
 import {
+  Icon,
+  Icons,
   Avatar,
   Badge,
   Box,
   Chip,
   Header,
-  Icon,
   IconButton,
-  Icons,
   Input,
   MenuItem,
   PopOut,
@@ -25,8 +25,8 @@ import {
   Text,
   Tooltip,
   TooltipProvider,
-  config,
-} from 'folds';
+} from '../../components/ui';
+import { config } from '../../theme';
 import type { EventedRoomReading } from '../../utils/roomEvents';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import classNames from 'classnames';

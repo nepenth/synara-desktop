@@ -52,8 +52,8 @@ use crate::app::account_data::{
     SynaraAgentApprovalHistoryDecision, SynaraAgentApprovalHistoryItem,
 };
 use crate::app::agent_approvals::{
-    agent_approval_history_summary, plan_agent_approval, AgentApprovalDecisionStatus,
-    AGENT_APPROVAL_TTL_MS,
+    agent_approval_history_summary, is_eligible_agent_approval_prompt, parse_agent_approval_ttl_ms,
+    plan_agent_approval, AgentApprovalDecisionStatus,
 };
 use crate::app::send::{
     abort_queued_send, apply_poll_start_relations, enqueue_event_via_room_queue,
@@ -1022,7 +1022,9 @@ fn native_agent_approval_history_item(
         decision,
         decided_at,
         origin_server_ts: item.origin_server_ts as f64,
-        expires_at: item.origin_server_ts.saturating_add(AGENT_APPROVAL_TTL_MS) as f64,
+        expires_at: item
+            .origin_server_ts
+            .saturating_add(parse_agent_approval_ttl_ms(&item.body)) as f64,
         summary: agent_approval_history_summary(&item.body),
     }
 }
@@ -4641,16 +4643,30 @@ async fn toggle_reaction_in(
         client.user_id(),
         timeline.item_by_event_id(&target_event_id).await,
     ) {
-        (Some(own_user_id), Some(item)) => own_reaction_key_spellings(
-            item.reactions()
-                .iter()
-                .filter(|(_, by_sender)| by_sender.contains_key(own_user_id))
-                .map(|(key, _)| key.as_str()),
-            key,
-        )
-        .into_iter()
-        .map(str::to_owned)
-        .collect(),
+        (Some(own_user_id), Some(item)) => {
+            if let SdkTimelineItemContent::MsgLike(content) = item.content() {
+                if let MsgLikeKind::Message(message) = &content.kind {
+                    if is_eligible_agent_approval_prompt(
+                        message.body(),
+                        item.sender().as_str(),
+                        own_user_id.as_str(),
+                    ) && SynaraAgentApprovalHistoryDecision::from_reaction_key(key).is_some()
+                    {
+                        return Err("v-reaction-approval-requires-decision-owner");
+                    }
+                }
+            }
+            own_reaction_key_spellings(
+                item.reactions()
+                    .iter()
+                    .filter(|(_, by_sender)| by_sender.contains_key(own_user_id))
+                    .map(|(key, _)| key.as_str()),
+                key,
+            )
+            .into_iter()
+            .map(str::to_owned)
+            .collect()
+        }
         _ => Vec::new(),
     };
     let item_id = TimelineEventItemId::EventId(target_event_id.clone());

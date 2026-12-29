@@ -1,18 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Icon,
+  Icons,
   Box,
   Button,
   Header,
-  Icon,
   IconButton,
-  Icons,
   Line,
   Scroll,
   Spinner,
   Switch,
   Text,
-  config,
-} from 'folds';
+} from '../../components/ui';
+import { config } from '../../theme';
 import { ContainerColor } from '../../styles/ContainerColor.css';
 import * as depthCss from '../../styles/Depth.css';
 import { InlineMessage } from '../../components/inline-message';

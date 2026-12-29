@@ -1,10 +1,10 @@
 import React, { MouseEventHandler, forwardRef, useState } from 'react';
 import {
+  Icon,
+  Icons,
   Avatar,
   Box,
-  Icon,
   IconButton,
-  Icons,
   Line,
   Menu,
   MenuItem,
@@ -13,9 +13,8 @@ import {
   Text,
   Tooltip,
   TooltipProvider,
-  config,
-  toRem,
-} from 'folds';
+} from '../../components/ui';
+import { config, toRem } from '../../theme';
 import FocusTrap from '../../components/FocusTrap';
 import { PageHeader, useHasCollapsibleRoomList } from '../../components/page';
 import { useSetSetting } from '../../state/hooks/settings';

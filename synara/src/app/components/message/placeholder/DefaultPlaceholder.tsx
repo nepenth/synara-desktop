@@ -1,5 +1,6 @@
 import React, { CSSProperties, useMemo } from 'react';
-import { Avatar, Box, ContainerColor, as, color, toRem } from 'folds';
+import { as, Avatar, Box } from '../../ui';
+import { ContainerColor, color, toRem } from '../../../theme';
 import { randomNumberBetween } from '../../../utils/common';
 import { LinePlaceholder } from './LinePlaceholder';
 import { ModernLayout } from '../layout';

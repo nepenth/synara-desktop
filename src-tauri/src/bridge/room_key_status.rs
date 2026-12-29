@@ -1,4 +1,4 @@
-//! Desktop bridge for `matrix_room_key_transfer_status` through `Core::command`.
+//! Desktop bridge for `matrix_room_key_transfer_status` through typed `Core` methods.
 
 use synara_core::app::room_keys::NativeRoomKeyTransferStatus;
 use synara_core::transport::{MatrixIpcError, MatrixIpcErrorCategory};

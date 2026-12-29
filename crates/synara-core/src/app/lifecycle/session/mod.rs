@@ -25,6 +25,9 @@ mod persistence;
 mod recover;
 mod rejection;
 mod rotation;
+mod runtime;
+mod sign_out;
+mod store_lifecycle;
 mod store_recovery;
 
 pub use backoff::RetryBackoff;
@@ -69,6 +72,17 @@ pub use rejection::{
 pub use rotation::{
     install_session_rotation_callbacks, RotationDiagnostics, RotationHooks,
     SessionRotationCallbackError,
+};
+pub use runtime::CoreSessionRuntime;
+pub use sign_out::{
+    finish_orphan_sign_out, record_server_ended_session, refuse_restore_after_sign_out_with,
+    wipe_after_sign_out_with, LogoutIntent, SessionEnding,
+};
+pub use store_lifecycle::{
+    archive_and_rebuild_store_with_vault, authenticated_login_identity,
+    clear_stale_session_material, ensure_crypto_ready, map_store_client_build_fault,
+    map_store_key_vault_fault, map_store_migration_fault, prepare_account_store_client,
+    replace_leftover_store, settle_sign_in_store, SignInVaults,
 };
 pub use store_recovery::{
     is_recoverable_store_login_diagnostic, StoreRecoveryState,

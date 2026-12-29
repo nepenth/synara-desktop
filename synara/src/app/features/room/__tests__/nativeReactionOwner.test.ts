@@ -4,7 +4,6 @@ import test from 'node:test';
 
 import {
   decideAgentApprovalWithNativeOwner,
-  ensureReactionWithNativeOwner,
   nativeReactionsForViewer,
   recordedApprovalDecision,
   redactReactionWithNativeOwner,
@@ -175,31 +174,6 @@ test('toggle routes only through matrix_timeline_reaction_toggle with no fallbac
   ]);
 });
 
-test('ensure is a distinct idempotent command, never toggle', async () => {
-  const calls: string[] = [];
-  const result = await ensureReactionWithNativeOwner(
-    { roomId: '!room:example.org', eventId: '$event:example.org', key: '👍' },
-    async (command, args) => {
-      calls.push(command);
-      assert.deepEqual(args, {
-        roomId: '!room:example.org',
-        eventId: '$event:example.org',
-        key: '👍',
-      });
-      return ok({
-        roomId: '!room:example.org',
-        targetEventId: '$event:example.org',
-        key: '👍',
-        mutation: 'already_present',
-        readback: { key: '👍', count: 1, me: true, senders: [] },
-      })();
-    }
-  );
-
-  assert.equal(result.mutation, 'already_present');
-  assert.deepEqual(calls, ['matrix_reaction_ensure']);
-});
-
 test('redact binds the selected annotation event id for the viewer path', async () => {
   const calls: Array<{ command: string; args?: Record<string, unknown> }> = [];
   const result = await redactReactionWithNativeOwner(
@@ -244,13 +218,6 @@ test('native reaction command failure never invents a JS SDK fallback', async ()
         expectedOwn: true,
       },
       async () => ({ available: false })
-    ),
-    /Native Matrix reactions are unavailable/
-  );
-  await assert.rejects(
-    ensureReactionWithNativeOwner(
-      { roomId: '!room:example.org', eventId: '$event:example.org', key: '✅' },
-      async () => ({ available: true, value: undefined })
     ),
     /Native Matrix reactions are unavailable/
   );

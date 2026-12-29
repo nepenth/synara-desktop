@@ -1,14 +1,13 @@
 import type { RoomReading } from '../../utils/room';
 import FocusTrap from '../../components/FocusTrap';
 import {
+  Icon,
+  Icons,
   Avatar,
   Box,
   Button,
-  config,
   Header,
-  Icon,
   IconButton,
-  Icons,
   Input,
   Menu,
   MenuItem,
@@ -18,7 +17,8 @@ import {
   Scroll,
   Spinner,
   Text,
-} from 'folds';
+} from '../../components/ui';
+import { config } from '../../theme';
 import { Modal } from '../../components/modal-dialog';
 import React, {
   ChangeEventHandler,

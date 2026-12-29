@@ -1,7 +1,7 @@
 //! Desktop backup error/presentation adapters; SDK semantics live in Core.
 use crate::matrix::auth::product::MatrixAuthCommandError;
-use matrix_sdk::Client;
 pub use synara_core::app::backup::{NativeBackupOperationResult, NativeBackupStatus};
+use synara_core::app::SessionClient as Client;
 
 pub async fn setup(
     client: &Client,

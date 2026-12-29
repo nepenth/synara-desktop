@@ -76,7 +76,7 @@ pub async fn matrix_get_room_directory_visibility(
     room_id: String,
     session_generation: u64,
 ) -> Result<MatrixRoomDirectoryVisibilityResult, MatrixAuthCommandError> {
-    crate::bridge::directory_visibility::get_room_directory_visibility(
+    crate::bridge::directory::get_room_directory_visibility(
         core.inner().as_ref(),
         room_id,
         session_generation,
@@ -95,7 +95,7 @@ pub async fn matrix_set_room_directory_visibility(
     session_generation: u64,
     visibility: String,
 ) -> Result<MatrixRoomDirectoryVisibilityWriteResult, MatrixAuthCommandError> {
-    crate::bridge::directory_visibility::set_room_directory_visibility(
+    crate::bridge::directory::set_room_directory_visibility(
         core.inner().as_ref(),
         room_id,
         session_generation,

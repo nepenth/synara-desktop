@@ -1,4 +1,4 @@
-//! Desktop bridges for composer reply-draft commands through `Core::command`.
+//! Desktop bridges for composer reply-draft commands through typed `Core` methods.
 
 use synara_core::app::timeline::NativeComposerReplyDraftReadback;
 use synara_core::transport::{MatrixIpcError, MatrixIpcErrorCategory};

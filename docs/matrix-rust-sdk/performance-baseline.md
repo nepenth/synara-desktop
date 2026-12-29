@@ -217,10 +217,14 @@ Observed on this host (illustrative single run; multi-iteration is authoritative
 
 Hard budget: each scenario `< 25 ms`. **PASS.**
 
-### Multi-iteration p50/p95 (authoritative automated baseline)
+### Multi-iteration p50/p95 (historical automated baseline)
+
+> **Historical record:** `scripts/matrix-rust-p0.6-baseline-harness.mjs` and its
+> test were retired by [ADR 0008](../adr/0008-architecture-streamlining-and-crate-topology.md).
+> The commands below preserve the original capture invocation.
 
 ```sh
-# from repo root
+# from repo root (historical; harness retired)
 node scripts/matrix-rust-p0.6-baseline-harness.mjs --iterations 50
 node scripts/matrix-rust-p0.6-baseline-harness.mjs --iterations 50 --json
 node --test scripts/__tests__/matrix-rust-p0.6-baseline-harness.test.mjs
@@ -396,6 +400,7 @@ git rev-parse HEAD
 cd synara && npm run test:timeline-performance
 
 cd ..
+# historical; harness retired by ADR 0008
 node scripts/matrix-rust-p0.6-baseline-harness.mjs --iterations 50
 node --test scripts/__tests__/matrix-rust-p0.6-baseline-harness.test.mjs
 
@@ -420,7 +425,7 @@ Reviewer should verify:
 
 - [`../../synara/docs/synara-performance.md`](../../synara/docs/synara-performance.md) — timeline strategy + debug overlay
 - [`../../synara/scripts/run-timeline-performance-harness.mjs`](../../synara/scripts/run-timeline-performance-harness.mjs) — product harness
-- [`../../scripts/matrix-rust-p0.6-baseline-harness.mjs`](../../scripts/matrix-rust-p0.6-baseline-harness.mjs) — multi-iteration aggregator
+- `scripts/matrix-rust-p0.6-baseline-harness.mjs` (retired by [ADR 0008](../adr/0008-architecture-streamlining-and-crate-topology.md)) — historical multi-iteration aggregator
 - [`../timeline-diagnostics.md`](../timeline-diagnostics.md) — privacy-safe timeline records
 - [`../production-smoke-checklist.md`](../production-smoke-checklist.md) — human smoke surface
 - [`README.md`](README.md) — execution handoff

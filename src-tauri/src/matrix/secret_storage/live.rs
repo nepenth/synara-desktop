@@ -3,7 +3,7 @@
 use serde::Serialize;
 
 use crate::matrix::auth::product::MatrixAuthCommandError;
-use matrix_sdk::Client;
+use synara_core::app::SessionClient as Client;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -19,16 +19,6 @@ pub use synara_core::app::secret_storage::{
     NativeMissingSecret, NativeSecretStorageAction, NativeSecretStorageOperationResult,
     NativeSecretStorageState, NativeSecretStorageStatus,
 };
-
-pub async fn status(
-    client: &Client,
-    session_generation: u64,
-) -> Result<NativeSecretStorageStatus, MatrixAuthCommandError> {
-    let result = synara_core::app::secret_storage::status(client, session_generation)
-        .await
-        .map_err(map_error)?;
-    Ok(result)
-}
 
 pub async fn bootstrap(
     client: &Client,

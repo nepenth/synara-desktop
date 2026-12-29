@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Avatar, Box, Icon, Icons, Overlay, OverlayBackdrop, OverlayCenter, Text } from 'folds';
+import { Icon, Icons, Avatar, Box, Overlay, OverlayBackdrop, OverlayCenter, Text } from '../ui';
 import { Modal } from '../modal-dialog';
 import classNames from 'classnames';
 import FocusTrap from '../FocusTrap';

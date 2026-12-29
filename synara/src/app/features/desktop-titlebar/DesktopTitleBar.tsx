@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { Box, Icon, IconButton, Icons } from 'folds';
+import { Icon, Icons, Box, IconButton } from '../../components/ui';
 
 import * as depthCss from '../../styles/Depth.css';
 import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desktop';

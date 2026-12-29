@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useLocation } from 'react-router-dom';
-import { Box, Button, Icon, IconButton, Icons, Text } from 'folds';
+import { Icon, Icons, Box, Button, IconButton, Text } from '../../components/ui';
 import { desktopPlatformSettingsAtom } from '../../state/settings';
 import { useSetting } from '../../state/hooks/settings';
 import { useAppSettingsOpen } from '../../state/appSettings';

@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo } from 'react';
-import { Box, Button, Text } from 'folds';
 import { Link, useSearchParams } from 'react-router-dom';
 import { InlineMessage } from '../../../components/inline-message';
 import { composerErrorMessage } from '../../../features/room/composerSendError';
@@ -16,6 +15,7 @@ import {
   uiaAuthDataFromProbe,
   type NativeRegisterFlowsProbe,
 } from './nativeRegister';
+import { Box, Button, Text } from '../../../components/ui';
 
 const useRegisterSearchParams = (searchParams: URLSearchParams): RegisterPathSearchParams =>
   useMemo(

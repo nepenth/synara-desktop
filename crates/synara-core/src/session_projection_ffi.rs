@@ -17,7 +17,7 @@ use crate::platform::{
     PlatformMediaConfigError, PlatformStatus, PlatformSyncStatusError, SecretVault,
     SyncStatusFuture, UnavailableSecretVault,
 };
-use crate::transport::{MatrixIpcEnvelope, MatrixIpcError, MatrixIpcErrorCategory};
+use crate::transport::{MatrixIpcError, MatrixIpcErrorCategory};
 
 const INVALID_PROJECTION_CODE: &str = "p4.3-session-projection-rejected";
 const INVALID_PROJECTION_DESCRIPTION: &str = "The session projection is invalid.";
@@ -235,10 +235,6 @@ fn contains_unsafe_text(value: &str) -> bool {
 struct ProjectionOnlyPlatform;
 
 impl Platform for ProjectionOnlyPlatform {
-    fn emit(&self, _: MatrixIpcEnvelope) -> Result<(), MatrixIpcError> {
-        Err(inert_platform_error())
-    }
-
     fn secret_store(&self) -> Arc<dyn SecretVault + Send + Sync> {
         Arc::new(UnavailableSecretVault)
     }

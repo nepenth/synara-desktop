@@ -1,4 +1,4 @@
-//! Desktop bridge for `matrix_timeline_set_read_state` through `Core::command`.
+//! Desktop bridge for `matrix_timeline_set_read_state` through typed `Core` methods.
 
 use serde::Serialize;
 use synara_core::app::timeline::{

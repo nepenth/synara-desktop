@@ -1,6 +1,7 @@
 /* eslint-disable jsx-a11y/media-has-caption */
 import React, { ReactNode, useCallback, useRef, useState } from 'react';
-import { Badge, Chip, Icon, IconButton, Icons, ProgressBar, Spinner, Text, toRem } from 'folds';
+import { Icon, Icons, Badge, Chip, IconButton, ProgressBar, Spinner, Text } from '../../ui';
+import { toRem } from '../../../theme';
 import { EncryptedAttachmentInfo, IAudioInfo } from '../../../../types/matrix/common';
 import { Range } from 'react-range';
 import { AsyncStatus, useAsyncCallback } from '../../../hooks/useAsyncCallback';

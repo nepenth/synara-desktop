@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Button, Icon, Icons, Text } from 'folds';
+import { Icon, Icons, Button, Text } from '../../../components/ui';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle, SettingsTonalButton } from '../styles.css';
 import { SettingTile } from '../../../components/setting-tile';

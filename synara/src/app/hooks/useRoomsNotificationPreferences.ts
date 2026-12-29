@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { Icons, IconSrc } from 'folds';
+import { Icons, IconSrc } from '../components/ui/Icons';
 import { useAsyncCallback } from './useAsyncCallback';
 import {
   nativeRoomNotificationSet,

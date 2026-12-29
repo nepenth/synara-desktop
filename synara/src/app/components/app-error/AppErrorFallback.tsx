@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Button, Icon, IconButton, Icons, Text } from 'folds';
+import { Icon, Icons, Box, Button, IconButton, Text } from '../ui';
 import { InlineMessage } from '../inline-message';
 import { Page, PageContent, PageHeader } from '../page';
 import { ContainerColor } from '../../styles/ContainerColor.css';

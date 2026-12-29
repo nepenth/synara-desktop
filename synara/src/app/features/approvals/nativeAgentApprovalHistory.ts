@@ -82,7 +82,7 @@ export function acceptsAgentApprovalHistory(
       !isMatrixRoomId(item.roomId) ||
       !isMatrixEventId(item.eventId) ||
       !isMatrixUserId(item.sender) ||
-      !['approve_once', 'approve_always', 'deny'].includes(item.decision) ||
+      !['approve_once', 'approve_session', 'approve_always', 'deny'].includes(item.decision) ||
       typeof item.summary !== 'string' ||
       !isSafeSummary(item.summary) ||
       !Number.isFinite(item.decidedAt) ||

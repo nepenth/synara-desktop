@@ -1,5 +1,5 @@
 import React, { ReactNode } from 'react';
-import { Icon, Icons, Text, as } from 'folds';
+import { Icon, Icons, as, Text } from '../ui';
 import classNames from 'classnames';
 import * as css from './ReplyQuote.css';
 

@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
-import { Box, Text, Icon, Icons, Switch, Button, MenuItem, config, color } from 'folds';
+import { Icon, Icons, Box, Button, MenuItem, Switch, Text } from '../../../components/ui';
+import { config, color } from '../../../theme';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../styles.css';
 import { SettingTile } from '../../../components/setting-tile';

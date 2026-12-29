@@ -1,4 +1,5 @@
-import { Chip, config, Icon, Icons, Menu, MenuItem, PopOut, RectCords, Text } from 'folds';
+import { Icon, Icons, Chip, Menu, MenuItem, PopOut, RectCords, Text } from '../ui';
+import { config } from '../../theme';
 import React, { MouseEventHandler, useState } from 'react';
 import FocusTrap from '../FocusTrap';
 import { isKeyHotkey } from 'is-hotkey';

@@ -1,20 +1,20 @@
 import React, { useState } from 'react';
 import classNames from 'classnames';
 import {
+  Icon,
+  Icons,
+  as,
   Avatar,
   Box,
   Header,
-  Icon,
   IconButton,
-  Icons,
   Line,
   MenuItem,
   Scroll,
   Spinner,
   Text,
-  as,
-  config,
-} from 'folds';
+} from '../../../components/ui';
+import { config } from '../../../theme';
 import * as css from './ReactionViewer.css';
 import { Reaction } from '../../../components/message';
 import { InlineMessage } from '../../../components/inline-message';

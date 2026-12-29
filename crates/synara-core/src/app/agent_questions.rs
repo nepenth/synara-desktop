@@ -260,6 +260,7 @@ pub fn agent_question_from_fallback_body(body: &str) -> Option<AgentQuestion> {
     let mut question = question.to_owned();
     let mut choices: Vec<AgentQuestionChoice> = Vec::new();
     let mut allow_skip = false;
+    let mut multi_select = false;
     let mut has_instruction = false;
     let mut in_question = true;
     for line in lines {
@@ -268,6 +269,14 @@ pub fn agent_question_from_fallback_body(body: &str) -> Option<AgentQuestion> {
             continue;
         }
         let lower = line.to_lowercase();
+        if lower.starts_with("multiple selections allowed")
+            || (lower.contains("multiple selections allowed") && lower.contains("reply "))
+        {
+            in_question = false;
+            has_instruction = true;
+            multi_select = true;
+            continue;
+        }
         if lower.starts_with("reply ") {
             in_question = false;
             has_instruction = true;
@@ -300,13 +309,14 @@ pub fn agent_question_from_fallback_body(body: &str) -> Option<AgentQuestion> {
     if choices.is_empty() && !has_instruction {
         return None;
     }
+    let multi_select = multi_select && !choices.is_empty();
     let question = bounded_text(&question, MAX_QUESTION_CHARS)?;
     Some(AgentQuestion {
         source: AgentQuestionSource::Fallback,
         clarify_id: None,
         question,
         choices,
-        multi_select: false,
+        multi_select,
         // Hermes accepts "your own answer" for every fallback prompt.
         allow_other: true,
         allow_skip,
@@ -570,6 +580,27 @@ mod tests {
         assert!(question.allow_other);
         assert!(!question.multi_select);
         assert_eq!(question.state, AgentQuestionState::Pending);
+    }
+
+    #[test]
+    fn fallback_multi_select_prompt_enables_multi_select_and_replies_with_sorted_indices() {
+        let multi = "❓ Which checks should I run?\nReply \"skip\" to skip this question.\n\n  1. Lint\n  2. Unit tests\n  3. E2E\n\nMultiple selections allowed — reply with the numbers separated by commas or spaces (e.g. \"1, 3\"), the option text, or your own answer.";
+        let question = agent_question_from_fallback_body(multi).expect("multi-select fallback");
+        assert!(question.multi_select);
+        assert!(question.allow_skip);
+        assert_eq!(question.choices.len(), 3);
+        assert_eq!(
+            plan_agent_question_answer(
+                &question,
+                &AgentQuestionAnswer::Choices {
+                    indices: vec![3, 1, 3]
+                },
+                "@hermes:x",
+                "@me:x",
+                1,
+            ),
+            Ok(AgentQuestionAnswerPlan::Reply("1, 3".into()))
+        );
     }
 
     #[test]

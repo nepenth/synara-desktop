@@ -15,12 +15,13 @@ const HISTORY_FAILED_DESCRIPTION: &str = "The native Matrix approval history is 
 super::wire_enum::wire_enum! {
     pub enum AgentApprovalHistoryDecisionDto {
         ApproveOnce => "approve_once",
+        ApproveSession => "approve_session",
         ApproveAlways => "approve_always",
         Deny => "deny",
     }
 }
 super::wire_enum::wire_enum_from!(SynaraAgentApprovalHistoryDecision => AgentApprovalHistoryDecisionDto {
-    ApproveOnce, ApproveAlways, Deny
+    ApproveOnce, ApproveSession, ApproveAlways, Deny
 });
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]

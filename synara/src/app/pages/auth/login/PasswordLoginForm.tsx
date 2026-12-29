@@ -7,12 +7,12 @@ import React, {
   useState,
 } from 'react';
 import {
+  Icon,
+  Icons,
   Box,
   Button,
   Header,
-  Icon,
   IconButton,
-  Icons,
   Input,
   Menu,
   Overlay,
@@ -22,8 +22,8 @@ import {
   RectCords,
   Spinner,
   Text,
-  config,
-} from 'folds';
+} from '../../../components/ui';
+import { config } from '../../../theme';
 import { Dialog } from '../../../components/modal-dialog';
 import FocusTrap from '../../../components/FocusTrap';
 import { Link } from 'react-router-dom';

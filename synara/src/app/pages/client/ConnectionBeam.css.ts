@@ -1,5 +1,5 @@
 import { keyframes, style, styleVariants } from '@vanilla-extract/css';
-import { color, toRem } from 'folds';
+import { color, toRem } from '../../theme';
 import { continuousMotion } from '../../utils/motion';
 
 /** Zero-height slot under the titlebar: the beam overlays, nothing reflows. */

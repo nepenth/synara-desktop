@@ -7,21 +7,21 @@ import React, {
 } from 'react';
 import {
   as,
+  Icon,
+  Icons,
   Box,
   Button,
   Chip,
-  config,
-  Icon,
-  Icons,
   Input,
   Menu,
   MenuItem,
   PopOut,
   RectCords,
   Switch,
+  SynaraSegmentedControl,
   Text,
-  toRem,
-} from 'folds';
+} from '../../../components/ui';
+import { config, toRem } from '../../../theme';
 import { isKeyHotkey } from 'is-hotkey';
 import FocusTrap from '../../../components/FocusTrap';
 import { useTranslation } from 'react-i18next';
@@ -67,7 +67,6 @@ import {
 } from '../styles.css';
 import { SettingsSelectButton } from '../SettingsSelectButton';
 import { InlineMessage } from '../../../components/inline-message';
-import { SynaraSegmentedControl } from '../../../components/ui';
 import {
   CURATED_THEMES,
   resolveCuratedTheme,

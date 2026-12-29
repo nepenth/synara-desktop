@@ -19,12 +19,15 @@ mod preview;
 mod upload_queue;
 
 pub use bounded::{
-    download_media_bounded, download_media_bounded_with_progress, BoundedMediaError,
-    MediaDownloadProgress, MediaProgressSink,
+    download_file_with_progress, download_media_bounded, download_media_bounded_with_progress,
+    download_plain_mxc_file_with_progress, BoundedMediaError, MediaDownloadProgress,
+    MediaProgressSink,
 };
 pub use cache::{
     clear_hot_media_cache, clear_hot_media_cache_for_client, clear_hot_media_cache_for_user,
-    fetch_media_cached, HotMediaCache, HOT_MEDIA_CACHE_MAX_BYTES, HOT_MEDIA_CACHE_MAX_ITEM_BYTES,
+    fetch_file_bytes, fetch_media_cached, fetch_plain_mxc_file_bytes,
+    fetch_plain_mxc_thumbnail_bytes, fetch_thumbnail_bytes, HotMediaCache, OwnedMxcUri,
+    HOT_MEDIA_CACHE_MAX_BYTES, HOT_MEDIA_CACHE_MAX_ITEM_BYTES,
 };
 #[cfg(test)]
 pub(crate) use cache::{
@@ -53,6 +56,20 @@ pub use preview::{
     MediaPreviewGate, MAX_MEDIA_PREVIEW_CACHE, MAX_MEDIA_PREVIEW_URL_BYTES,
 };
 pub use upload_queue::{UploadQueue, MAX_ACTIVE_UPLOADS};
+
+/// Read the homeserver upload-size limit through a live [`SessionClient`] and
+/// return the closed scalar Platform projection.
+pub async fn media_config_projection(
+    client: &crate::app::SessionClient,
+) -> Result<crate::platform::PlatformMediaConfig, crate::platform::PlatformMediaConfigError> {
+    let upload_size = client
+        .load_or_fetch_max_upload_size()
+        .await
+        .map_err(|_| crate::platform::PlatformMediaConfigError::LoadFailed)?;
+    let upload_size = u64::try_from(i64::from(upload_size))
+        .map_err(|_| crate::platform::PlatformMediaConfigError::UnsafeSize)?;
+    crate::platform::PlatformMediaConfig::new(upload_size)
+}
 
 #[cfg(test)]
 mod tests;

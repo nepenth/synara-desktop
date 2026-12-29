@@ -1,10 +1,10 @@
 import React from 'react';
-import { Box } from 'folds';
 import { EmojiItemInfo, EmojiType } from '../types';
 import * as css from './styles.css';
 import { PackImageReader } from '../../../plugins/custom-emoji';
 import { IEmoji } from '../../../plugins/emoji';
 import { resolveOptionalMatrixMediaUrl } from '../../../matrix/media';
+import { Box } from '../../ui';
 
 export const getEmojiItemInfo = (element: Element): EmojiItemInfo | undefined => {
   const label = element.getAttribute('title');

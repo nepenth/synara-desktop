@@ -54,9 +54,6 @@ pub(super) fn validate_avatar_mime(mime_type: &str) -> Result<Mime, MatrixAuthCo
     Ok(parsed)
 }
 
-/// Upper bound for a content URI accepted on the wire (mirrors the former
-/// CallWidget constraint; now the shared general media guard).
-pub(super) const MAX_MEDIA_DOWNLOAD_URI_BYTES: usize = 2048;
 /// Upper bound for an original-file download returned to the renderer.
 pub(super) const MAX_MEDIA_DOWNLOAD_BYTES: usize = 300 * 1024 * 1024;
 
@@ -241,86 +238,46 @@ async fn download_content_bytes(
         let Some((client, source)) = state.resolve_timeline_media(content_uri).await else {
             return Err(map_media_download_error("v-send.r-media-unknown-handle"));
         };
-        let media_request = MediaRequestParameters {
-            source: source.source,
-            format: MediaFormat::File,
-        };
-        return download_bounded(
+        return synara_core::app::media::download_file_with_progress(
             &client,
-            &media_request,
+            source.source,
             max_bytes,
-            too_large_id,
             on_progress,
         )
-        .await;
+        .await
+        .map_err(|error| map_bounded_media_error(error, too_large_id));
     }
     let content_uri = parse_media_download_uri(content_uri)?;
-    let media_request = MediaRequestParameters {
-        source: MediaSource::Plain(content_uri),
-        format: MediaFormat::File,
-    };
     let client = {
         let session = state.session.lock().await;
         require_session(session.as_ref())?.client.clone()
     };
-    download_bounded(
+    synara_core::app::media::download_plain_mxc_file_with_progress(
         &client,
-        &media_request,
+        content_uri,
         max_bytes,
-        too_large_id,
         on_progress,
     )
     .await
+    .map_err(|error| map_bounded_media_error(error, too_large_id))
 }
 
-async fn download_bounded(
-    client: &matrix_sdk::Client,
-    media_request: &MediaRequestParameters,
-    max_bytes: usize,
+fn map_bounded_media_error(
+    error: synara_core::app::media::BoundedMediaError,
     too_large_id: &'static str,
-    on_progress: synara_core::app::media::MediaProgressSink<'_>,
-) -> Result<Vec<u8>, MatrixAuthCommandError> {
-    synara_core::app::media::download_media_bounded_with_progress(
-        client,
-        media_request,
-        max_bytes,
-        on_progress,
-    )
-    .await
-    .map_err(|error| match error {
+) -> MatrixAuthCommandError {
+    match error {
         synara_core::app::media::BoundedMediaError::TooLarge => {
             map_media_download_error(too_large_id)
         }
         _ => map_media_download_error("v-send.r-media-download-sdk-failed"),
-    })
+    }
 }
 
 pub(crate) fn parse_media_download_uri(
     content_uri: &str,
-) -> Result<OwnedMxcUri, MatrixAuthCommandError> {
-    if content_uri.is_empty()
-        || content_uri.len() > MAX_MEDIA_DOWNLOAD_URI_BYTES
-        || content_uri != content_uri.trim()
-        || !content_uri.is_ascii()
-        || content_uri.contains(['?', '#'])
-    {
-        return Err(map_media_download_error(
-            "v-send.r-media-invalid-content-uri",
-        ));
-    }
-
-    let owned = OwnedMxcUri::from(content_uri);
-    let valid = owned.validate().is_ok()
-        && owned
-            .media_id()
-            .map(|media_id| !media_id.is_empty())
-            .unwrap_or(false);
-    if !valid {
-        return Err(map_media_download_error(
-            "v-send.r-media-invalid-content-uri",
-        ));
-    }
-    Ok(owned)
+) -> Result<synara_core::app::media::OwnedMxcUri, MatrixAuthCommandError> {
+    synara_core::app::media::parse_plain_media_uri(content_uri).map_err(map_media_download_error)
 }
 
 pub(super) fn map_media_download_error(diagnostic_id: &'static str) -> MatrixAuthCommandError {

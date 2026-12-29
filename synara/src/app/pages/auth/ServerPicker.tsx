@@ -7,18 +7,18 @@ import React, {
   useState,
 } from 'react';
 import {
-  Header,
   Icon,
-  IconButton,
   Icons,
+  Header,
+  IconButton,
   Input,
   Menu,
   MenuItem,
   PopOut,
   RectCords,
   Text,
-  config,
-} from 'folds';
+} from '../../components/ui';
+import { config } from '../../theme';
 import FocusTrap from '../../components/FocusTrap';
 
 import { useDebounce } from '../../hooks/useDebounce';

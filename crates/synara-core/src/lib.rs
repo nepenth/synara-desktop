@@ -268,28 +268,32 @@ pub use session_projection_ffi::{
 mod shared_core_ffi;
 #[cfg(feature = "full-uniffi")]
 pub use shared_core_ffi::{
-    AgentApprovalDecisionDto, AgentApprovalDecisionStatusDto, AgentApprovalHistoryCommandError,
-    AgentApprovalHistoryDecisionDto, AgentApprovalHistoryItemDto, AgentApprovalHistorySnapshotDto,
-    AgentApprovalInboxDto, AgentApprovalInboxError, AgentApprovalInboxItemDto,
-    AgentApprovalInboxStatusDto, AgentApprovalSendDto, AgentApprovalSendError,
-    AgentNotificationPreferencesDto, AgentNotificationPreferencesError, AgentQuestionAnswerDto,
-    AgentQuestionAnswerResultDto, AgentQuestionAnswerRouteDto, AgentQuestionAnswerStatusDto,
-    AgentQuestionSourceDto, AgentQuestionStateDto, BackupActionDto, BackupAvailabilityDto,
-    BackupDeviceStateDto, BackupRecoveryStateDto, BackupStatusDto, CommandGateDto,
-    ComposerCommandRunError, ComposerReplyDraftDto, ComposerReplyDraftError,
+    facebook_video_classify_url, facebook_video_fetch_embed, facebook_video_is_fbcdn_url,
+    facebook_video_normalize_url, facebook_video_parse_plugin_html, voice_extract_waveform_peaks,
+    voice_normalize_waveform_for_display, x_post_derive_token, x_post_extract_target,
+    x_post_fetch_embed, x_post_js_radix_string, x_post_parse_syndication_json,
+    x_post_syndication_url, AgentApprovalDecisionDto, AgentApprovalDecisionStatusDto,
+    AgentApprovalHistoryCommandError, AgentApprovalHistoryDecisionDto, AgentApprovalHistoryItemDto,
+    AgentApprovalHistorySnapshotDto, AgentApprovalInboxDto, AgentApprovalInboxError,
+    AgentApprovalInboxItemDto, AgentApprovalInboxStatusDto, AgentApprovalSendDto,
+    AgentApprovalSendError, AgentNotificationPreferencesDto, AgentNotificationPreferencesError,
+    AgentQuestionAnswerDto, AgentQuestionAnswerResultDto, AgentQuestionAnswerRouteDto,
+    AgentQuestionAnswerStatusDto, AgentQuestionSourceDto, AgentQuestionStateDto, BackupActionDto,
+    BackupAvailabilityDto, BackupDeviceStateDto, BackupRecoveryStateDto, BackupStatusDto,
+    CommandGateDto, ComposerCommandRunError, ComposerReplyDraftDto, ComposerReplyDraftError,
     ComposerReplyDraftPreviewDto, CoreErrorKind, CrossSigningReadinessDto, CrossSigningStateDto,
     CrossSigningStatusDto, CryptoStatusDto, DeviceCommandError, DeviceDeleteAuthenticationDto,
     DeviceDeleteChallengeDto, DeviceDeleteDto, DeviceDeleteOutcomeDto, DeviceSnapshotDto,
     DeviceSummaryDto, DeviceTrustDto, DirectorySearchCommandError, DirectoryVisibilityCommandError,
-    EditMessageDto, EditMessageError, GlobalImagePacksSnapshotDto, HttpPusherOwner,
-    IgnoredUsersCommandError, IgnoredUsersSnapshotDto, IgnoredUsersWriteDto, ImagePackCommandError,
-    ImagePackDto, ImagePackWriteDto, InboxNotificationDto, InboxNotificationsError,
-    InboxNotificationsPageDto, InviteActionError, InviteDto, InviteSnapshotDto,
-    InviteSnapshotError, IosSecretVault, IosSecretVaultError, JoinRuleCommandError,
-    LaterCommandError, LaterItemDto, LaterItemKindDto, LaterSnapshotDto, LeftoverAckDto,
-    LeftoverAckStatusDto, LeftoverBytesDto, LeftoverCommandError, MDirectCommandError,
-    MDirectMutationDto, MDirectSnapshotDto, MediaBytesDto, MediaConfigDto, MediaUploadDto,
-    MediaUploadError, MessageSearchDto, MessageSearchError, MessageSearchGroupDto,
+    EditMessageDto, EditMessageError, FacebookTargetDto, FacebookVideoEmbedDto,
+    GlobalImagePacksSnapshotDto, HttpPusherOwner, IgnoredUsersCommandError,
+    IgnoredUsersSnapshotDto, IgnoredUsersWriteDto, ImagePackCommandError, ImagePackDto,
+    ImagePackWriteDto, InboxNotificationDto, InboxNotificationsError, InboxNotificationsPageDto,
+    InviteActionError, InviteDto, InviteSnapshotDto, InviteSnapshotError, IosSecretVault,
+    IosSecretVaultError, JoinRuleCommandError, LaterCommandError, LaterItemDto, LaterItemKindDto,
+    LaterSnapshotDto, LeftoverAckDto, LeftoverAckStatusDto, LeftoverBytesDto, LeftoverCommandError,
+    MDirectCommandError, MDirectMutationDto, MDirectSnapshotDto, MediaBytesDto, MediaConfigDto,
+    MediaUploadDto, MediaUploadError, MessageSearchDto, MessageSearchError, MessageSearchGroupDto,
     MessageSearchItemDto, MissingSecretDto, OAuthLoginStartDto, OwnDeviceVerificationDto,
     OwnProfileCommandError, OwnProfileDto, OwnProfileUploadDto, OwnProfileWriteDto,
     OwnVerificationDetailDto, OwnerUpdateDto, OwnerUpdateError, PlainMediaError, PollRespondDto,
@@ -300,14 +304,14 @@ pub use shared_core_ffi::{
     RoomCreateCommandError, RoomCreateDto, RoomCreateRequestDto, RoomCreatorsSnapshotDto,
     RoomDirectoryHitDto, RoomDirectoryPageDto, RoomDirectoryProtocolInstanceDto,
     RoomDirectoryProtocolsDto, RoomDirectorySearchDto, RoomDirectoryVisibilityDto,
-    RoomDirectoryVisibilityWriteDto, RoomFolderCreateDto, RoomFolderDto, RoomFolderSectionDto,
-    RoomFoldersCommandError, RoomFoldersSnapshotDto, RoomImagePacksSnapshotDto,
-    RoomJoinRuleSnapshotDto, RoomJoinRuleWriteDto, RoomKeyTransferPhaseDto,
-    RoomKeyTransferStatusDto, RoomListRoomDto, RoomListSnapshotDto, RoomListSnapshotError,
-    RoomListUpdateDto, RoomListUpdateError, RoomMemberDto, RoomMembersSnapshotDto,
-    RoomMembersSnapshotError, RoomMembershipCommandError, RoomMembershipDto,
-    RoomMembershipWriteDto, RoomModerationCommandError, RoomModerationWriteDto, RoomNoteItemDto,
-    RoomNotesCommandError, RoomNotesSnapshotDto, RoomNotificationCommandError,
+    RoomDirectoryVisibilityWriteDto, RoomEncryptionStatus, RoomFolderCreateDto, RoomFolderDto,
+    RoomFolderSectionDto, RoomFoldersCommandError, RoomFoldersSnapshotDto,
+    RoomImagePacksSnapshotDto, RoomJoinRuleSnapshotDto, RoomJoinRuleWriteDto,
+    RoomKeyTransferPhaseDto, RoomKeyTransferStatusDto, RoomListRoomDto, RoomListSnapshotDto,
+    RoomListSnapshotError, RoomListUpdateDto, RoomListUpdateError, RoomMemberDto,
+    RoomMembersSnapshotDto, RoomMembersSnapshotError, RoomMembershipCommandError,
+    RoomMembershipDto, RoomMembershipWriteDto, RoomModerationCommandError, RoomModerationWriteDto,
+    RoomNoteItemDto, RoomNotesCommandError, RoomNotesSnapshotDto, RoomNotificationCommandError,
     RoomNotificationSnapshotDto, RoomNotificationWriteDto, RoomNotificationsSnapshotDto,
     RoomPowerLevelCommandError, RoomPowerLevelTagsSnapshotDto, RoomPowerLevelWriteDto,
     RoomPowerLevelsSnapshotDto, RoomProfileCommandError, RoomProfileWriteDto,
@@ -339,7 +343,7 @@ pub use shared_core_ffi::{
     UserStatusCommandError, UserStatusFieldDto, UserStatusSnapshotDto, UserStatusWriteDto,
     VerificationDirectionDto, VerificationEmojiDto, VerificationInboxDto, VerificationListError,
     VerificationPhaseDto, VerificationQrDto, VerificationRequestDto, VerificationSasDto,
-    VerificationSasError,
+    VerificationSasError, XPostEmbedDto, XPostMediaDto, XPostMediaKindDto, XPostTargetDto,
 };
 
 #[cfg(feature = "full-app")]
@@ -351,13 +355,25 @@ pub use core::{
 
 pub mod app;
 pub mod ffi_runtime;
+#[cfg(feature = "full-uniffi")]
+pub use app::agent_approvals::prompt_extract::extract_agent_approval_prompt;
+#[cfg(feature = "full-app")]
+pub use app::agent_approvals::prompt_extract::AgentApprovalPromptExtractDto;
+#[cfg(feature = "full-uniffi")]
+pub use app::live_voice::LiveVoicePcmUplinkFramer;
 #[cfg(feature = "full-app")]
 pub use app::room_list::{
-    room_unread_presentation, RoomEncryptionStatus, RoomUnreadMembership, RoomUnreadPresentationDto,
+    room_unread_presentation, RoomUnreadMembership, RoomUnreadPresentationDto,
 };
+#[cfg(feature = "full-uniffi")]
+pub use app::room_profile::parse_room_power_levels_presentation;
+#[cfg(feature = "full-app")]
+pub use app::room_profile::ParsedRoomPowerLevelsDto;
+#[cfg(feature = "full-uniffi")]
+pub use app::timeline::reactions::{reaction_key_fold, reaction_key_same};
 
 #[cfg(feature = "full-app")]
-pub mod dto;
+pub use synara_types::dto;
 #[cfg(feature = "full-app")]
 pub mod platform;
 

@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Box, Icon, Icons, Text, Scroll, IconButton } from 'folds';
+import { Icon, Icons, Box, IconButton, Scroll, Text } from '../../../components/ui';
 import { useAtomValue } from 'jotai';
 import {
   Page,

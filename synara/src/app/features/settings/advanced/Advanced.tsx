@@ -1,5 +1,15 @@
 import React, { useCallback, useEffect, useId, useState } from 'react';
-import { Badge, Box, Button, Icon, Icons, Input, Spinner, Switch, Text } from 'folds';
+import {
+  Icon,
+  Icons,
+  Badge,
+  Box,
+  Button,
+  Input,
+  Spinner,
+  Switch,
+  Text,
+} from '../../../components/ui';
 import { useTranslation } from 'react-i18next';
 import { SequenceCard } from '../../../components/sequence-card';
 import { useSetting } from '../../../state/hooks/settings';

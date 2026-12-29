@@ -1,5 +1,4 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { Box, Text } from 'folds';
 import { isDesktopPlatform, openPlatformExternalUrl } from '../../platform';
 import { ThemeKind, useOptionalThemeKind } from '../../hooks/useTheme';
 import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desktop';
@@ -20,6 +19,7 @@ import {
   type XEmbedTheme,
 } from '../../utils/xEmbed';
 import * as htmlCss from './nativeTimelineHtml.css';
+import { Box, Text } from '../../components/ui';
 
 const openExternal: React.MouseEventHandler<HTMLAnchorElement> = (evt) => {
   if (evt.defaultPrevented || evt.button !== 0 || !isDesktopPlatform()) return;

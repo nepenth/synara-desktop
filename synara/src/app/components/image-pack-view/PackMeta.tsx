@@ -1,16 +1,16 @@
 import React, { FormEventHandler, useCallback, useId, useMemo, useState } from 'react';
 import {
-  Box,
-  Text,
-  Avatar,
-  AvatarImage,
-  AvatarFallback,
-  Button,
   Icon,
   Icons,
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+  Box,
+  Button,
   Input,
+  Text,
   TextArea,
-} from 'folds';
+} from '../ui';
 import { nameInitials } from '../../utils/common';
 import { BreakWord } from '../../styles/Text.css';
 import { NativeLinkifiedText } from '../../features/room/nativeTimelineFormattedBody';

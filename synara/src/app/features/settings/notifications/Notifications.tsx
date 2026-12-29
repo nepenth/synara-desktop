@@ -1,11 +1,10 @@
 import React, { MouseEventHandler, useCallback, useEffect, useId, useState } from 'react';
 import {
+  Icon,
+  Icons,
   Box,
   Button,
   Chip,
-  config,
-  Icon,
-  Icons,
   Input,
   Menu,
   MenuItem,
@@ -14,7 +13,8 @@ import {
   Spinner,
   Switch,
   Text,
-} from 'folds';
+} from '../../../components/ui';
+import { config } from '../../../theme';
 import FocusTrap from '../../../components/FocusTrap';
 import { InlineMessage } from '../../../components/inline-message';
 import { SystemNotification } from './SystemNotification';

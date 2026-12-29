@@ -8,19 +8,18 @@ import React, {
   useState,
 } from 'react';
 import {
+  Icon,
+  Icons,
   Box,
   Button,
-  config,
-  Icon,
   IconButton,
-  Icons,
   Input,
   PopOut,
   RectCords,
   Spinner,
   Text,
-  toRem,
-} from 'folds';
+} from '../../../components/ui';
+import { config, toRem } from '../../../theme';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { SettingsPage } from '../../../components/settings-layout';
 import { useRoom } from '../../../hooks/useRoom';

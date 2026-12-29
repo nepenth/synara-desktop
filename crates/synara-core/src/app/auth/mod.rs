@@ -67,11 +67,12 @@ pub use login_flow::{
 };
 pub use oauth::{
     abort_oauth_login, account_management_url_for_client, build_registration_data,
-    build_synara_client_metadata, finish_oauth_login, logout_sdk_client, start_oauth_login,
-    CompletedOAuthLogin, DesktopOAuthLoopback, OAuthAccountManagementAction, OAuthClientPlatform,
-    OAuthPendingLogin, OAuthRegistrationCache, OAUTH_LOGIN_TIMEOUT,
-    SYNARA_DESKTOP_OAUTH_CALLBACK_PATH, SYNARA_DESKTOP_OAUTH_REGISTERED_REDIRECT_URI,
-    SYNARA_IOS_OAUTH_REDIRECT_URI, SYNARA_OAUTH_CLIENT_NAME, SYNARA_OAUTH_CLIENT_URI,
+    build_synara_client_metadata, finish_oauth_login, logout_sdk_client, restore_oauth_session,
+    session_auth_kind, start_oauth_login, CompletedOAuthLogin, DesktopOAuthLoopback,
+    OAuthAccountManagementAction, OAuthClientPlatform, OAuthPendingLogin, OAuthRegistrationCache,
+    SessionAuthKind, OAUTH_LOGIN_TIMEOUT, SYNARA_DESKTOP_OAUTH_CALLBACK_PATH,
+    SYNARA_DESKTOP_OAUTH_REGISTERED_REDIRECT_URI, SYNARA_IOS_OAUTH_REDIRECT_URI,
+    SYNARA_OAUTH_CLIENT_NAME, SYNARA_OAUTH_CLIENT_URI,
 };
 pub use register::{
     register_ephemeral_user_id, register_submit, request_register_email_token, RegisterAuthStage,

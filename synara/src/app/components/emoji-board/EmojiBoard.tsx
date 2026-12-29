@@ -9,7 +9,8 @@ import React, {
   useMemo,
   useRef,
 } from 'react';
-import { Box, config, Icons, Scroll } from 'folds';
+import { Icons, Box, Scroll } from '../ui';
+import { config } from '../../theme';
 import FocusTrap, { returnFocusOrFallback } from '../FocusTrap';
 import { isKeyHotkey } from 'is-hotkey';
 import { atom, PrimitiveAtom, useAtom, useSetAtom } from 'jotai';

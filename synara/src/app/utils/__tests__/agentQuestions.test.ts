@@ -86,6 +86,14 @@ test('replies read like Hermes reads them', () => {
     kind: 'answered',
     text: 'Red, Green',
   });
+  assert.deepEqual(describeAgentQuestionReply(card, '1 3'), {
+    kind: 'answered',
+    text: '1 3',
+  });
+  assert.deepEqual(describeAgentQuestionReply(question({ multiSelect: true }), '1 3'), {
+    kind: 'answered',
+    text: 'Red, Green',
+  });
   assert.deepEqual(describeAgentQuestionReply(card, '9'), { kind: 'answered', text: '9' });
   assert.deepEqual(describeAgentQuestionReply(card, 'Something else'), {
     kind: 'answered',

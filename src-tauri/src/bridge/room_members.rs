@@ -1,4 +1,4 @@
-//! Desktop bridges for members/power-level snapshots through `Core::command`.
+//! Desktop bridges for members/power-level snapshots through typed `Core` methods.
 
 use synara_core::app::members::{
     NativeRoomCreatorsSnapshot, NativeRoomMembersSnapshot, NativeRoomPowerLevelTagsSnapshot,

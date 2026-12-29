@@ -16,12 +16,12 @@ import { MsgType } from '../../utils/messageContent';
 import { useTranslation } from 'react-i18next';
 import { Descendant, Transforms, Editor } from 'slate';
 import {
+  Icon,
+  Icons,
   Box,
   Button,
   Dialog,
-  Icon,
   IconButton,
-  Icons,
   Input,
   Menu,
   MenuItem,
@@ -33,9 +33,8 @@ import {
   Scroll,
   Spinner,
   Text,
-  config,
-  toRem,
-} from 'folds';
+} from '../../components/ui';
+import { config, toRem } from '../../theme';
 import FocusTrap from '../../components/FocusTrap';
 import { InlineMessage } from '../../components/inline-message';
 import { showToast } from '../../components/toast';

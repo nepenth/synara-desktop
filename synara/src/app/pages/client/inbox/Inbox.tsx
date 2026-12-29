@@ -1,5 +1,5 @@
 import React from 'react';
-import { Avatar, Box, Icon, Icons, Text } from 'folds';
+import { Icon, Icons, Avatar, Box, Text } from '../../../components/ui';
 import { useAtomValue } from 'jotai';
 import { NavCategory, NavItem, NavItemContent, NavLink } from '../../../components/nav';
 import { getInboxInvitesPath, getInboxLaterPath, getInboxNotificationsPath } from '../../pathUtils';

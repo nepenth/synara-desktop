@@ -133,12 +133,20 @@ const RUST_ALLOWED_RAW_HTTP_PATHS = new Map([
     "RUST-RAW-HTTP-002: build_auth_probe_client builds the redirect-free, timeout-bounded reqwest client handed to the SDK for pre-session login/registration probes; it sends nothing itself.",
   ],
   [
+    "crates/synara-embeds/src/x_post.rs",
+    "RUST-RAW-HTTP-003: legacy X post embed helper retained in synara-embeds for ABI stability; desktop and iOS now use X's official Tweet.html iframe.",
+  ],
+  [
     "crates/synara-core/src/app/link_preview/mod.rs",
     "RUST-RAW-HTTP-004: on-device link previews (desktop Settings > General and iOS Settings > GIFs & Link Previews > Link previews) fetch the linked page's head and og:image from the public web; not Matrix traffic. Every hop is checked: http(s) only, a resolver that refuses non-public addresses (and the connection uses the addresses it checked), at most 3 re-checked redirects, no proxy, time-, size- and content-type-bounded.",
   ],
   [
-    "src-tauri/src/desktop_facebook_embed.rs",
-    "RUST-RAW-HTTP-005: opt-in Facebook video/reel cards resolve public share links (at most 2 manual redirects on allowlisted Facebook hosts) and fetch Facebook's lightweight plugins/video.php page without cookies or Referer; not Matrix traffic, fixed hosts, time-, size-, and content-type-bounded.",
+    "crates/synara-embeds/src/facebook.rs",
+    "RUST-RAW-HTTP-005: opt-in Facebook video/reel cards resolve public share links (at most 2 manual redirects on allowlisted Facebook hosts) and fetch Facebook's lightweight plugins/video.php page without cookies or Referer; not Matrix traffic, fixed hosts, public-IP pinned, time-, size-, and content-type-bounded.",
+  ],
+  [
+    "crates/synara-embeds/src/ssrf.rs",
+    "RUST-RAW-HTTP-006: build_embed_http_client builds the redirect-free, proxy-free, cookie-free, public-IP-pinned reqwest client shared by facebook.rs and x_post.rs; it sends nothing itself.",
   ],
 ]);
 

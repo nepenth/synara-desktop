@@ -1,5 +1,5 @@
 import { keyframes, style } from '@vanilla-extract/css';
-import { config } from 'folds';
+import { config } from '../../theme';
 
 const ScrollContainerAnime = keyframes({
   '0%': {

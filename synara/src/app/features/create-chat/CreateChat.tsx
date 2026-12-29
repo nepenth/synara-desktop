@@ -1,4 +1,5 @@
-import { Box, Button, color, config, Icon, Icons, Input, Spinner, Switch, Text } from 'folds';
+import { Icon, Icons, Box, Button, Input, Spinner, Switch, Text } from '../../components/ui';
+import { color, config } from '../../theme';
 import React, { FormEventHandler, useCallback, useState } from 'react';
 import type { MatrixError } from '../../utils/matrix';
 import { useNavigate } from 'react-router-dom';

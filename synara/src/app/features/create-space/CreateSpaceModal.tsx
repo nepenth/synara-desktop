@@ -1,17 +1,17 @@
 import React from 'react';
 import {
-  Box,
-  config,
-  Header,
   Icon,
-  IconButton,
   Icons,
+  Box,
+  Header,
+  IconButton,
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
   Scroll,
   Text,
-} from 'folds';
+} from '../../components/ui';
+import { config } from '../../theme';
 import { Modal } from '../../components/modal-dialog';
 import FocusTrap from '../../components/FocusTrap';
 import { useAllJoinedRoomsSet, useGetRoom } from '../../hooks/useGetRoom';

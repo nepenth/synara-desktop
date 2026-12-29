@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Icon, Icons, Text } from 'folds';
+import { Icon, Icons, SynaraSegmentedControl, Text } from '../../components/ui';
 import FocusTrap from '../../components/FocusTrap';
 import { isSynaraDesktop } from '../../utils/desktop';
 import { showToast } from '../../components/toast';
-import { SynaraSegmentedControl } from '../../components/ui';
 import {
   configureLiveVoice,
   listenLiveVoiceTranscript,

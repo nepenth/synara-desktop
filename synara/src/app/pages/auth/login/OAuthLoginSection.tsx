@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Box, Button, Icon, Icons, Spinner, Text } from 'folds';
+import { Icon, Icons, Box, Button, Spinner, Text } from '../../../components/ui';
 import { useAutoDiscoveryInfo } from '../../../hooks/useAutoDiscoveryInfo';
 import { useAuthServer } from '../../../hooks/useAuthServer';
 import {

@@ -9,6 +9,8 @@ export const historyDecisionLabel = (
   switch (decision) {
     case 'approve_once':
       return 'Approved once';
+    case 'approve_session':
+      return 'Approved for session';
     case 'approve_always':
       return 'Approved always';
     case 'deny':

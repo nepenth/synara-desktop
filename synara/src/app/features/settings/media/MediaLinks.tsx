@@ -1,5 +1,4 @@
 import React from 'react';
-import { Switch } from 'folds';
 import { useTranslation } from 'react-i18next';
 import { SequenceCard } from '../../../components/sequence-card';
 import { useSetting } from '../../../state/hooks/settings';
@@ -9,7 +8,7 @@ import { SequenceCardStyle } from '../styles.css';
 import { useClientConfig } from '../../../hooks/useClientConfig';
 import { gifPickerEnabled } from '../../../utils/gifProvider';
 import { SettingsPage, SettingsSection } from '../../../components/settings-layout';
-import { SynaraSegmentedControl } from '../../../components/ui';
+import { Switch, SynaraSegmentedControl } from '../../../components/ui';
 
 function Media() {
   const [mediaAutoLoad, setMediaAutoLoad] = useSetting(settingsAtom, 'mediaAutoLoad');

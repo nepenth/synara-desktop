@@ -1,5 +1,5 @@
 import React, { ReactNode } from 'react';
-import { Badge, Box, Chip, Header, Icon, Icons, Spinner, Text, as, percent } from 'folds';
+import { Icon, Icons, as, Badge, Box, Chip, Header, Spinner, Text, percent } from '../ui';
 import classNames from 'classnames';
 import { useAtomValue } from 'jotai';
 

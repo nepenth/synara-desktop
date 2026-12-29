@@ -1,10 +1,9 @@
 import {
+  Icon,
+  Icons,
   Box,
   Button,
   Chip,
-  config,
-  Icon,
-  Icons,
   Input,
   Line,
   Menu,
@@ -13,8 +12,8 @@ import {
   RectCords,
   Scroll,
   Text,
-  toRem,
-} from 'folds';
+} from '../ui';
+import { config, toRem } from '../../theme';
 import { isKeyHotkey } from 'is-hotkey';
 import FocusTrap from '../FocusTrap';
 import React, {

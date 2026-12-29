@@ -8,11 +8,11 @@ import React, {
 } from 'react';
 import { useAtom, useAtomValue } from 'jotai';
 import {
+  Icon,
+  Icons,
   Box,
   Button,
-  Icon,
   IconButton,
-  Icons,
   Line,
   Menu,
   MenuItem,
@@ -20,10 +20,8 @@ import {
   RectCords,
   Spinner,
   Text,
-  color,
-  config,
-  toRem,
-} from 'folds';
+} from '../../../components/ui';
+import { color, config, toRem } from '../../../theme';
 import { useSharedScrollVirtualizer } from '../../../hooks/useSharedScrollVirtualizer';
 
 type RoomJoinRulesEventContent = {

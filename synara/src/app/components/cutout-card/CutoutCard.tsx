@@ -1,4 +1,5 @@
-import { as, ContainerColor as TContainerColor } from 'folds';
+import { as } from '../ui';
+import { ContainerColor as TContainerColor } from '../../theme';
 import React from 'react';
 import classNames from 'classnames';
 import { ContainerColor } from '../../styles/ContainerColor.css';

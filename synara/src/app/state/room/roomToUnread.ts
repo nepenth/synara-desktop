@@ -1,9 +1,8 @@
-import { atom, useSetAtom } from 'jotai';
-import { useEffect } from 'react';
+import { selectAtom } from 'jotai/utils';
 import type { RoomListPresentation } from '../../features/matrix-dto/generated';
 import { attentionToUnread, roomAttentionRows } from '../room-list/roomListPresentation';
 import { RoomToUnread, UnreadInfo, Unread } from '../../../types/matrix/room';
-import { useNativeRoomListSnapshot } from '../room-list/roomList';
+import { nativeRoomListSnapshotAtom } from '../room-list/roomList';
 
 export const unreadEqual = (u1: Unread, u2: Unread): boolean => {
   const countEqual = u1.highlight === u2.highlight && u1.total === u2.total;
@@ -38,19 +37,13 @@ export const unreadInfosFromPresentation = (
     total: row.total,
   }));
 
-const baseRoomToUnread = atom<RoomToUnread>(new Map());
-
-/** Room and space unread from Core's presentation; written only by the binder below. */
-export const roomToUnreadAtom = atom<RoomToUnread>((get) => get(baseRoomToUnread));
-
 /** Map Core's attention rows, space rollups included, to the unread atom shape. */
 export const roomToUnreadFromPresentation = (presentation: RoomListPresentation): RoomToUnread =>
   new Map(presentation.unread.map((row) => [row.roomId, attentionToUnread(row)]));
 
 /**
- * Same rooms in the same order with equal unread. Lets the binder keep the
- * published map, so whole-map readers do not re-render on a snapshot that
- * changed no unread row.
+ * Same rooms in the same order with equal unread. Keeps the published map so
+ * whole-map readers do not re-render on a snapshot that changed no unread row.
  */
 export const sameRoomToUnread = (left: RoomToUnread, right: RoomToUnread): boolean => {
   if (left === right) return true;
@@ -64,16 +57,11 @@ export const sameRoomToUnread = (left: RoomToUnread, right: RoomToUnread): boole
 };
 
 /**
- * Drive list/nav/platform unread badges from the native room-list snapshot.
- * Core computes per-room attention and the space parent rollup.
+ * Room and space unread derived directly from Core's room-list presentation.
+ * Defined after its selector/equality helpers to avoid TDZ initialization bugs.
  */
-export const useBindRoomToUnreadAtom = () => {
-  const setRoomToUnread = useSetAtom(baseRoomToUnread);
-  const snapshot = useNativeRoomListSnapshot();
-
-  useEffect(() => {
-    const next = roomToUnreadFromPresentation(snapshot.presentation);
-    // Every snapshot carries a fresh presentation; most change no unread row.
-    setRoomToUnread((previous) => (sameRoomToUnread(previous, next) ? previous : next));
-  }, [setRoomToUnread, snapshot.presentation]);
-};
+export const roomToUnreadAtom = selectAtom(
+  nativeRoomListSnapshotAtom,
+  (snapshot) => roomToUnreadFromPresentation(snapshot.presentation),
+  sameRoomToUnread
+);

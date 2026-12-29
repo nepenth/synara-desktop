@@ -1,5 +1,5 @@
 import { style } from '@vanilla-extract/css';
-import { color, config, toRem } from 'folds';
+import { color, config, toRem } from '../../theme';
 import { elevatedCard } from '../../styles/Depth.css';
 
 /**

@@ -1,5 +1,5 @@
 import { style } from '@vanilla-extract/css';
-import { color, config, toRem } from 'folds';
+import { color, config, toRem } from '../../theme';
 
 /** One confirmation: a short title, one consequence sentence, two buttons. */
 export const ConfirmDialog = style({

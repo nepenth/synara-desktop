@@ -1,5 +1,5 @@
 import React from 'react';
-import { Icon, Icons } from 'folds';
+import { Icon, Icons } from '../ui';
 import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { searchModalAtom } from '../../state/searchModal';

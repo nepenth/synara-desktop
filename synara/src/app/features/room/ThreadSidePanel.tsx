@@ -1,5 +1,6 @@
 import React, { ReactNode, useCallback, useRef, useState } from 'react';
-import { Box, Icon, IconButton, Icons, Text, config } from 'folds';
+import { Icon, Icons, Box, IconButton, Text } from '../../components/ui';
+import { config } from '../../theme';
 import { NativeTimelinePresenter } from './NativeTimelinePresenter';
 import { portalOpen, useAppShortcutHandler } from '../desktop-keyboard/appShortcutHandlers';
 import { clampThreadPaneWidth } from '../../utils/threadDisplay';

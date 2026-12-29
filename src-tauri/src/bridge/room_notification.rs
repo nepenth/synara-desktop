@@ -1,4 +1,4 @@
-//! Desktop bridges for per-room notification mode through `Core::command`.
+//! Desktop bridges for per-room notification mode through typed `Core` methods.
 
 use synara_core::app::notifications::{
     MatrixRoomNotificationSnapshot, MatrixRoomNotificationWriteResult,

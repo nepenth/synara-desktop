@@ -346,6 +346,7 @@ test('Agent approval history account-data schema validates fixtures', () => {
   assert.equal(itemSchema?.properties?.expiresAt?.exclusiveMinimum, 0);
   assert.deepEqual(itemSchema?.properties?.decision?.enum, [
     'approve_once',
+    'approve_session',
     'approve_always',
     'deny',
   ]);

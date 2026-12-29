@@ -9,7 +9,14 @@ mod error;
 mod index;
 mod live;
 mod native;
+mod power_levels_presentation;
 mod retention;
+
+#[cfg(feature = "full-uniffi")]
+pub use power_levels_presentation::parse_room_power_levels_presentation;
+pub use power_levels_presentation::{
+    parse_room_power_levels_presentation_inner, ParsedRoomPowerLevelsDto,
+};
 
 pub use error::RoomProfileError;
 pub use index::{

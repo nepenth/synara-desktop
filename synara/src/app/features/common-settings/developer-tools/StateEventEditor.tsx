@@ -1,16 +1,16 @@
 import React, { FormEventHandler, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Box,
-  Text,
   Icon,
   Icons,
+  Box,
+  Button,
   IconButton,
   Scroll,
-  config,
-  TextArea as TextAreaComponent,
   Spinner,
-  Button,
-} from 'folds';
+  Text,
+  TextArea as TextAreaComponent,
+} from '../../../components/ui';
+import { config } from '../../../theme';
 import { InlineMessage } from '../../../components/inline-message';
 import { SettingsTonalButton } from '../../settings/styles.css';
 import type { MatrixError } from '../../../utils/matrix';

@@ -1,19 +1,18 @@
 import React, { FormEventHandler, useCallback, useMemo, useState } from 'react';
 import {
-  Box,
-  Text,
-  Button,
   Icon,
   Icons,
   Avatar,
   AvatarFallback,
-  toRem,
-  config,
-  Input,
-  Spinner,
+  Box,
+  Button,
   IconButton,
+  Input,
   Menu,
-} from 'folds';
+  Spinner,
+  Text,
+} from '../../../components/ui';
+import { toRem, config } from '../../../theme';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { InlineMessage } from '../../../components/inline-message';
 import type { MatrixError } from '../../../utils/matrix';

@@ -2,8 +2,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { enableMapSet } from 'immer';
-import 'folds/dist/style.css';
-import { configClass, varsClass } from 'folds';
+import { configClass, varsClass } from './app/theme';
 
 enableMapSet();
 

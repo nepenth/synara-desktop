@@ -73,7 +73,10 @@ test('sameNativeRoomListSnapshot ignores a new object with the same unread-beari
 
 test('room list poll skips atom writes when the snapshot is unchanged', () => {
   const source = readFileSync('src/app/state/room-list/roomList.ts', 'utf8');
-  assert.match(source, /if \(sameStringList\(current, action\.rooms\)\) return/);
+  assert.match(
+    source,
+    /export const allRoomsAtom = selectAtom\(\s*nativeRoomListSnapshotAtom,\s*\(snapshot\) => snapshot\.orderedRoomIds,\s*sameStringList\s*\)/
+  );
   assert.match(
     source,
     /if \(sameNativeRoomListSnapshot\(latestNativeRoomListSnapshot, snapshot\)\) return/

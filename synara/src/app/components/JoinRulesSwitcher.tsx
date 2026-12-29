@@ -1,18 +1,18 @@
 import React, { MouseEventHandler, useCallback, useMemo, useState } from 'react';
 import {
-  config,
-  Box,
-  MenuItem,
-  Text,
   Icon,
   Icons,
   IconSrc,
-  RectCords,
-  PopOut,
-  Menu,
+  Box,
   Button,
+  Menu,
+  MenuItem,
+  PopOut,
+  RectCords,
   Spinner,
-} from 'folds';
+  Text,
+} from './ui';
+import { config } from '../theme';
 import FocusTrap from './FocusTrap';
 import { stopPropagation } from '../utils/keyboard';
 import { SelectChevron, SelectTrigger } from '../features/settings/SettingsSelectButton.css';

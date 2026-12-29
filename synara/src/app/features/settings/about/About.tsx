@@ -1,5 +1,6 @@
 import React from 'react';
-import { Box, Text, Icon, Icons, Button, config } from 'folds';
+import { Icon, Icons, Box, Button, Text } from '../../../components/ui';
+import { config } from '../../../theme';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle, SettingsQuietControl } from '../styles.css';
 import { SynaraMark } from '../../../pages/auth/SynaraMark';

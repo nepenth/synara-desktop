@@ -10,24 +10,23 @@ import React, {
   useState,
 } from 'react';
 import {
-  Box,
-  Chip,
-  Text,
   Icon,
   Icons,
+  Badge,
+  Box,
+  Button,
+  Chip,
+  Header,
+  Input,
   Line,
-  config,
-  PopOut,
   Menu,
   MenuItem,
-  Header,
-  toRem,
-  Scroll,
-  Button,
-  Input,
-  Badge,
+  PopOut,
   RectCords,
-} from 'folds';
+  Scroll,
+  Text,
+} from '../../components/ui';
+import { config, toRem } from '../../theme';
 import { useTranslation } from 'react-i18next';
 import FocusTrap from '../../components/FocusTrap';
 import { useVirtualizer } from '@tanstack/react-virtual';

@@ -7,20 +7,19 @@ import React, {
   useState,
 } from 'react';
 import {
-  Box,
   Icon,
-  IconButton,
   Icons,
-  Text,
+  Box,
+  IconButton,
+  Line,
   Menu,
   MenuItem,
-  config,
   PopOut,
-  toRem,
-  Line,
   RectCords,
   Spinner,
-} from 'folds';
+  Text,
+} from '../../components/ui';
+import { config, toRem } from '../../theme';
 import classNames from 'classnames';
 import { useStore } from 'jotai';
 import { useFocusWithin, useHover } from 'react-aria';

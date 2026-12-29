@@ -295,42 +295,13 @@ impl OpusStreamEncoder {
 }
 
 /// Downsample frame peaks into `bars` normalized MSC1767 peaks in `0.0..=1.0`.
+/// Delegates to shared `synara_core::app::audio_container::extract_waveform_peaks`,
+/// preserving the desktop empty-clip placeholder level.
 pub(crate) fn extract_waveform_peaks(samples: &[f32], bars: usize) -> Vec<f32> {
-    let count = bars.clamp(1, 256);
     if samples.is_empty() {
-        return vec![0.15; count];
+        return vec![0.15; bars.clamp(1, 256)];
     }
-    let mut raw_peaks = vec![0.0f32; count];
-    let block_size = samples.len() as f64 / count as f64;
-    let mut max_peak = 0.0f32;
-
-    for (i, slot) in raw_peaks.iter_mut().enumerate() {
-        let start = (i as f64 * block_size).floor() as usize;
-        let end = (((i + 1) as f64 * block_size).floor() as usize)
-            .max(start + 1)
-            .min(samples.len());
-        let mut peak = 0.0f32;
-        for &value in &samples[start..end] {
-            if value.is_finite() {
-                peak = peak.max(value.abs());
-            }
-        }
-        *slot = peak;
-        max_peak = max_peak.max(peak);
-    }
-
-    if max_peak <= 0.0 {
-        return raw_peaks;
-    }
-    let scale = if max_peak < 0.85 {
-        0.85 / max_peak
-    } else {
-        1.0 / max_peak
-    };
-    raw_peaks
-        .into_iter()
-        .map(|peak| ((peak * scale).clamp(0.0, 1.0) * 1000.0).round() / 1000.0)
-        .collect()
+    synara_core::app::audio_container::extract_waveform_peaks(samples, bars)
 }
 
 fn downmix_to_mono_f32<T>(data: &[T], channels: usize) -> (Vec<f32>, f32)

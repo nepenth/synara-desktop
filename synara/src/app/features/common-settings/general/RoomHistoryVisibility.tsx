@@ -1,16 +1,16 @@
 import React, { MouseEventHandler, useCallback, useMemo, useState } from 'react';
 import {
-  Button,
-  config,
   Icon,
   Icons,
+  Button,
   Menu,
   MenuItem,
   PopOut,
   RectCords,
   Spinner,
   Text,
-} from 'folds';
+} from '../../../components/ui';
+import { config } from '../../../theme';
 import FocusTrap from '../../../components/FocusTrap';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../../room-settings/styles.css';

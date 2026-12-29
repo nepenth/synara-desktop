@@ -1,24 +1,24 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
+  Icon,
+  Icons,
   Avatar,
   Badge,
   Box,
   Button,
-  Icon,
   IconButton,
-  Icons,
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
   Scroll,
   Spinner,
+  SynaraSegmentedControl,
   Text,
-  config,
-} from 'folds';
+} from '../../../components/ui';
+import { config } from '../../../theme';
 import FocusTrap from '../../../components/FocusTrap';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { InlineMessage } from '../../../components/inline-message';
-import { SynaraSegmentedControl } from '../../../components/ui';
 import { useNavigate } from 'react-router-dom';
 import {
   Page,

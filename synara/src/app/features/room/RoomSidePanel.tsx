@@ -1,5 +1,6 @@
 import React, { PointerEventHandler, useEffect, useRef, useState } from 'react';
-import { Box, Header, Icon, IconButton, Icons, Line, Scroll, Text, config, toRem } from 'folds';
+import { Icon, Icons, Box, Header, IconButton, Line, Scroll, Text } from '../../components/ui';
+import { config, toRem } from '../../theme';
 import { ContainerColor } from '../../styles/ContainerColor.css';
 import * as depthCss from '../../styles/Depth.css';
 import { portalOpen } from '../desktop-keyboard/appShortcutHandlers';

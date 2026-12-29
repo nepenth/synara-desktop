@@ -1,5 +1,5 @@
 import React, { FormEventHandler, useCallback, useEffect, useId, useState } from 'react';
-import { Box, Text, Chip, Button, Input, Spinner, Icon, Icons } from 'folds';
+import { Icon, Icons, Box, Button, Chip, Input, Spinner, Text } from '../../../components/ui';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle, SettingsInputChip, SettingsTonalButton } from '../styles.css';
 import { SettingTile } from '../../../components/setting-tile';

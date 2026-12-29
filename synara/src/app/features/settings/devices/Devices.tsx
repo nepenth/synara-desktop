@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { Box, Button, Switch, Text, Spinner } from 'folds';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle, SettingsTonalButton } from '../styles.css';
 import { InlineMessage } from '../../../components/inline-message';
@@ -31,6 +30,7 @@ import { X509IdentityCard } from './X509IdentityCard';
 import { SettingsPage, SettingsSection } from '../../../components/settings-layout';
 import { IdentityResetButton } from '../../cross-signing/IdentityReset';
 import { IDENTITY_RESET_COPY } from '../../cross-signing/nativeIdentityReset';
+import { Box, Button, Spinner, Switch, Text } from '../../../components/ui';
 
 function DevicesPlaceholder() {
   return (

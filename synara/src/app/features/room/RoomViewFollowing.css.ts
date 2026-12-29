@@ -1,6 +1,6 @@
 import { style } from '@vanilla-extract/css';
 import { recipe } from '@vanilla-extract/recipes';
-import { DefaultReset, color, config } from 'folds';
+import { DefaultReset, color, config } from '../../theme';
 
 // The strip is empty until Core reports who has read the latest message, so
 // it is only the gap between the composer and the window's edge.

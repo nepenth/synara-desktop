@@ -1,4 +1,4 @@
-//! Desktop bridge for `matrix_cross_signing_setup` through `Core::command`.
+//! Desktop bridge for `matrix_cross_signing_setup` through typed `Core` methods.
 
 use synara_core::app::cross_signing::NativeCrossSigningSetupResult;
 use synara_core::transport::{MatrixIpcError, MatrixIpcErrorCategory};

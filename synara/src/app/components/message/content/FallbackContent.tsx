@@ -1,4 +1,5 @@
-import { Box, Icon, Icons, Text, as, color, config } from 'folds';
+import { Icon, Icons, as, Box, Text } from '../../ui';
+import { color, config } from '../../../theme';
 import React from 'react';
 
 const warningStyle = { color: color.Warning.Main, opacity: config.opacity.P300 };

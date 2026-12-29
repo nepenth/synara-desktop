@@ -2,7 +2,7 @@
 import React from 'react';
 import FileSaver from 'file-saver';
 import classNames from 'classnames';
-import { Box, Button, Header, Icon, IconButton, Icons, Text, as } from 'folds';
+import { Icon, Icons, as, Box, Button, Header, IconButton, Text } from '../ui';
 import * as css from './ImageViewer.css';
 import { useZoom } from '../../hooks/useZoom';
 import { usePan } from '../../hooks/usePan';

@@ -9,7 +9,7 @@ import React, {
   useState,
 } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
-import { Button, Icon, Icons, Text } from 'folds';
+import { Icon, Icons, Button, Text } from '../../components/ui';
 import { ConfirmDialog } from '../../components/confirm-dialog';
 import { Editor, Transforms } from 'slate';
 import { createComposerEditor, focusEditorAfterRender } from '../../components/editor';

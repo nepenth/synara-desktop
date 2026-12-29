@@ -1,5 +1,5 @@
 import { style } from '@vanilla-extract/css';
-import { color, config } from 'folds';
+import { color, config } from '../../../theme';
 import { restingInnerEdge } from '../../../styles/Depth.css';
 import { ContainerColor } from '../../../styles/ContainerColor.css';
 

@@ -35,7 +35,8 @@ type SynaraAgentApprovalHistoryContent = {
   items: SynaraAgentApprovalHistoryItem[];
 };
 
-type SynaraAgentApprovalHistoryDecision = 'approve_once' | 'approve_always' | 'deny';
+type SynaraAgentApprovalHistoryDecision =
+  'approve_once' | 'approve_session' | 'approve_always' | 'deny';
 
 type SynaraAgentApprovalHistoryItem = {
   roomId: string;

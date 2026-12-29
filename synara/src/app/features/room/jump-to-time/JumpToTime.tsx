@@ -1,21 +1,21 @@
 import React, { MouseEventHandler, useCallback, useMemo, useState } from 'react';
 import FocusTrap from '../../../components/FocusTrap';
 import {
-  Overlay,
-  OverlayCenter,
-  OverlayBackdrop,
-  Header,
-  config,
-  Box,
-  Text,
-  IconButton,
   Icon,
   Icons,
+  Box,
   Button,
-  Spinner,
+  Header,
+  IconButton,
+  Overlay,
+  OverlayBackdrop,
+  OverlayCenter,
   PopOut,
   RectCords,
-} from 'folds';
+  Spinner,
+  Text,
+} from '../../../components/ui';
+import { config } from '../../../theme';
 import { Dialog } from '../../../components/modal-dialog';
 import { InlineMessage } from '../../../components/inline-message';
 import type { MatrixError } from '../../../utils/matrix';

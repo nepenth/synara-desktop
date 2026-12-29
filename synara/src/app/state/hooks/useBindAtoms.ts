@@ -7,7 +7,6 @@ import {
 import { useBindMDirectAtom } from '../mDirectList';
 import { useBindLaterContentAtom } from '../laterList';
 import { useBindRoomNotesContentAtom } from '../roomNotesList';
-import { useBindRoomToUnreadAtom } from '../room/roomToUnread';
 import { useBindRoomToParentsAtom } from '../room/roomToParents';
 import { useBindRoomIdToTypingMembersAtom } from '../typingMembers';
 
@@ -21,7 +20,6 @@ export const useBindAtoms = (
   useBindAllInvitesAtom();
   useBindAllRoomsAtom(onRoomListSnapshot, onNativeSessionSnapshot);
   useBindRoomToParentsAtom();
-  useBindRoomToUnreadAtom();
 
   useBindRoomIdToTypingMembersAtom();
 };

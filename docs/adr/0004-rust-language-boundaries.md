@@ -2,9 +2,9 @@
 
 Originally accepted: 2026-08-17.
 
-Last reviewed: 2026-12-27.
+Last reviewed: 2026-12-28.
 
-Status: accepted and clarified. This revision separates durable boundaries from
+Status: accepted as amended by [ADR 0008](0008-architecture-streamlining-and-crate-topology.md). This revision separates durable boundaries from
 implementation-era sequencing and current technology preferences.
 
 Companion to [ADR 0003](0003-shared-native-rust-core.md), which establishes one
@@ -84,9 +84,11 @@ architecture:
    layout, gestures, typography, accessibility trees, or viewport geometry.
 3. **No generic-envelope secret or byte transport.** Passwords, recovery
    material, OAuth client secrets, local filesystem paths, and media/attachment
-   bytes must not use the generic `Core::command` JSON envelope. Narrow typed
-   platform or dedicated byte APIs are allowed when separately designed and
-   bounded.
+   bytes must not cross generic JSON or untyped command boundaries (including
+   the retired `Core::command` envelope; see
+   [ADR 0008](0008-architecture-streamlining-and-crate-topology.md)). Narrow
+   typed platform or dedicated byte APIs (with zeroization for secrets) are
+   allowed when separately designed and bounded.
 4. **No universal output sanitizer claim.** Core may validate protocol fields,
    URLs, identifiers, sizes, and semantic invariants. React DOM and Swift
    attributed-text renderers still sanitize/escape for their own output
@@ -114,7 +116,9 @@ through opaque handles and dedicated native byte channels.
 | Agent/Hermes workflows                                                     | Core recognition, eligibility, expiry and action resolution where shared  | Cards, sheets, composer and notification UI                                               |
 | Notes/account data                                                         | Core schema, normalization and Matrix synchronization                     | Editors, drag/reorder affordances and presentation                                        |
 | Media                                                                      | Core metadata/policy and opaque handles                                   | Dedicated native byte transfer, filesystem paths, caching integration and display         |
-| Build/release governance                                                   | Current Node/shell/Rust/CI tooling                                        | Repository automation; not product runtime                                                |
+| Rich social embeds (Facebook, X)                                           | Shared `crates/synara-embeds` (target per ADR 0008; SSRF-guarded)         | Native card UI and media playback surfaces                                                |
+| Live Voice                                                                 | Shared Sans-IO `crates/synara-live-voice` (target per ADR 0008)           | PCM audio I/O (`cpal`/`AVAudioEngine`), audio session, and native WebSocket transport     |
+| Build/release governance                                                   | Rust `crates/xtask` (target per ADR 0008) plus minimal Node/shell tooling | Repository automation; not product runtime                                                |
 
 ## Message-format boundary
 
@@ -192,3 +196,4 @@ complete.
 - [ADR 0005 — native media handle channel](0005-native-media-handle-channel.md)
 - [ADR 0006 — unified interface design system & interactive controls](0006-interactive-control-design-language.md)
 - [ADR 0007 — holistic UX philosophy & interaction architecture](0007-holistic-ux-interaction-architecture.md)
+- [ADR 0008 — architecture streamlining, typed-only Core, and crate topology](0008-architecture-streamlining-and-crate-topology.md)

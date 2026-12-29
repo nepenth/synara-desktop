@@ -1,5 +1,5 @@
 import { style } from '@vanilla-extract/css';
-import { color, config, toRem } from 'folds';
+import { color, config, toRem } from '../../theme';
 
 export const RoomChannelGlyph = style({
   color: 'var(--synara-content-secondary)',

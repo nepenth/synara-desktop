@@ -1,17 +1,16 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
+  Icon,
+  Icons,
   Box,
   Button,
   Chip,
-  Icon,
   IconButton,
-  Icons,
   Input,
   Scroll,
   Text,
-  config,
-  toRem,
-} from 'folds';
+} from '../../../components/ui';
+import { config, toRem } from '../../../theme';
 import { useTranslation } from 'react-i18next';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useAtomValue } from 'jotai';

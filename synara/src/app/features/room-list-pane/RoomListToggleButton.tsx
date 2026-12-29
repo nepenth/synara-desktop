@@ -1,5 +1,5 @@
 import React from 'react';
-import { Icon, IconButton, IconSrc, Text, Tooltip, TooltipProvider } from 'folds';
+import { Icon, IconSrc, IconButton, Text, Tooltip, TooltipProvider } from '../../components/ui';
 import { UnreadBadge } from '../../components/unread-badge';
 import {
   PageHeader,

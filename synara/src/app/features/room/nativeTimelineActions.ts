@@ -57,13 +57,6 @@ export type NativeTimelineActionStatus =
    */
   | 'queued';
 
-export type NativeTimelineEditTextInput = {
-  roomId: string;
-  eventId: string;
-  body: string;
-  formattedBody?: string;
-};
-
 export type NativeTimelineRedactInput = {
   roomId: string;
   eventId: string;
@@ -314,24 +307,6 @@ const acceptActionReadback = (
   }
   return readback;
 };
-
-export async function editTextWithNativeTimelineOwner(
-  input: NativeTimelineEditTextInput,
-  desktopAvailable: boolean,
-  invoke: NativeInvoke
-): Promise<NativeTimelineActionReadback | 'unavailable'> {
-  if (!desktopAvailable) return 'unavailable';
-  const result = await invoke('matrix_timeline_edit_text', { request: input });
-  if (!result.available) return 'unavailable';
-  return (
-    acceptActionReadback(result.value, {
-      action: 'edit_text',
-      roomId: input.roomId,
-      statuses: new Set(['sent', 'queued']),
-      eventId: input.eventId,
-    }) ?? 'unavailable'
-  );
-}
 
 export async function redactWithNativeTimelineOwner(
   input: NativeTimelineRedactInput,

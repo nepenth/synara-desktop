@@ -97,7 +97,7 @@ jobs:
           RUST_TEST_THREADS: 4
         run: |
           set -o pipefail
-          cargo test --locked -p synara-core --no-fail-fast --target "$TARGET" 2>&1 | tee "$LOGS/cargo-test-synara-core.log"
+          cargo test --locked -p synara-types -p synara-core --no-fail-fast --target "$TARGET" 2>&1 | tee "$LOGS/cargo-test-synara-core.log"
 
       - name: Test synara-core (desktop features)
         id: core_desktop_tests

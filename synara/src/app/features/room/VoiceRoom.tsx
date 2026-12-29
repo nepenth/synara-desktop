@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Box, Icons, Icon, Text, config } from 'folds';
+import { Icons, Icon, Box, Text } from '../../components/ui';
+import { config } from '../../theme';
 import { useRoom } from '../../hooks/useRoom';
 import { useRoomMembers } from '../../hooks/useRoomMembers';
 import { isNativeMatrixSession } from '../verification/nativeVerification';

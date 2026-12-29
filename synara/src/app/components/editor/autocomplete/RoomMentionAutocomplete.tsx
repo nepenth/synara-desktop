@@ -1,6 +1,6 @@
 import React, { KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect } from 'react';
 import { Editor } from 'slate';
-import { Avatar, Icon, Icons, MenuItem, Text } from 'folds';
+import { Icon, Icons, Avatar, MenuItem, Text } from '../../ui';
 import { useAtomValue } from 'jotai';
 
 import { createMentionElement, moveCursor, replaceWithElement } from '../utils';
@@ -84,7 +84,7 @@ export function RoomMentionAutocomplete({
 }: RoomMentionAutocompleteProps) {
   const mDirects = useAtomValue(mDirectAtom);
 
-  const allRooms = useAtomValue(allRoomsAtom).sort(factoryRoomIdByActivity());
+  const allRooms = [...useAtomValue(allRoomsAtom)].sort(factoryRoomIdByActivity());
 
   const [result, search, resetSearch] = useAsyncSearch(
     allRooms,

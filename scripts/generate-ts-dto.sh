@@ -14,6 +14,10 @@ trap 'rm -rf "$work_dir"' EXIT
 
 # u64 session generations and counters stay below 2^53 on the wire.
 TS_RS_EXPORT_DIR="$work_dir" TS_RS_LARGE_INT=number \
+  cargo test --quiet --locked -p synara-types --lib \
+  --features ts-export export_bindings \
+  --manifest-path "$repo_root/Cargo.toml" >/dev/null
+TS_RS_EXPORT_DIR="$work_dir" TS_RS_LARGE_INT=number \
   cargo test --quiet --locked -p synara-core --lib \
   --features ts-export,search-index,x509-identity export_bindings \
   --manifest-path "$repo_root/Cargo.toml" >/dev/null

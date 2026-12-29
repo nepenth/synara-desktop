@@ -1,4 +1,4 @@
-//! Desktop bridges for poll start/respond through `Core::command`.
+//! Desktop bridges for poll start/respond through typed `Core` methods.
 
 use synara_core::app::send::{MatrixPollRespondResult, MatrixSendPollResult};
 use synara_core::transport::{MatrixIpcError, MatrixIpcErrorCategory};

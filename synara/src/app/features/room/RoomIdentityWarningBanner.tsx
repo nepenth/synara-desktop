@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Box, Button, Icon, Icons, Text, color, config } from 'folds';
+import { Icon, Icons, Box, Button, Text } from '../../components/ui';
+import { color, config } from '../../theme';
 import { startVisibilityAwarePoll } from '../../utils/visibilityPoll';
 import {
   INITIAL_ROOM_IDENTITY_WARNINGS_STATE,

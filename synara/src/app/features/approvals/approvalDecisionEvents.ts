@@ -1,5 +1,5 @@
 /** A renderer session token prevents late native replies affecting a replacement session. */
-export type ApprovalDecision = 'approve_once' | 'approve_always' | 'deny';
+export type ApprovalDecision = 'approve_once' | 'approve_session' | 'approve_always' | 'deny';
 export type ApprovalDecisionNotice = {
   scope: object | undefined;
   roomId: string;
@@ -12,6 +12,7 @@ export type ApprovalDecisionNotice = {
 
 const APPROVAL_DECISION_BY_ACTION_ID: Record<string, ApprovalDecision> = {
   'agent-approval.approve-once': 'approve_once',
+  'agent-approval.approve-session': 'approve_session',
   'agent-approval.approve-always': 'approve_always',
   'agent-approval.deny': 'deny',
 };

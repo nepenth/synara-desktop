@@ -1,4 +1,4 @@
-//! Desktop bridges for `in.synara.room_notes` through `Core::command`.
+//! Desktop bridges for `in.synara.room_notes` through typed `Core` methods.
 
 use synara_core::app::account_data::{
     NativeRoomNotesSnapshot, RoomNoteMoveDirection, SynaraRoomNoteItem,

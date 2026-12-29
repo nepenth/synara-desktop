@@ -9,19 +9,18 @@ import React, {
   useState,
 } from 'react';
 import {
+  Icon,
+  Icons,
   Avatar,
   Box,
   Button,
   Header,
-  Icon,
-  Icons,
   Input,
   Scroll,
   Spinner,
   Text,
-  config,
-  toRem,
-} from 'folds';
+} from '../../../components/ui';
+import { config, toRem } from '../../../theme';
 import { useTranslation } from 'react-i18next';
 import {
   gifAttribution,

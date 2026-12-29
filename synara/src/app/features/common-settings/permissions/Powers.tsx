@@ -2,20 +2,18 @@
 import React, { useState, MouseEventHandler, ReactNode } from 'react';
 import FocusTrap from '../../../components/FocusTrap';
 import {
+  Icon,
+  Icons,
   Box,
   Button,
   Chip,
-  Icon,
-  Icons,
-  Text,
-  RectCords,
-  PopOut,
   Menu,
+  PopOut,
+  RectCords,
   Scroll,
-  toRem,
-  config,
-  color,
-} from 'folds';
+  Text,
+} from '../../../components/ui';
+import { toRem, config, color } from '../../../theme';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../styles.css';
 import { getPowers, usePowerLevelTags } from '../../../hooks/usePowerLevelTags';

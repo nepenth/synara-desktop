@@ -1,13 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import {
-  FOLDS_POP_OUT_CLASS,
-  FOLDS_POP_OUT_CONTAINER_CLASS,
-  SAFE_RENDER_SELECTOR,
-  transientMotionAllowedFor,
-  transientTransition,
-} from '../motion';
+import { SAFE_RENDER_SELECTOR, transientMotionAllowedFor, transientTransition } from '../motion';
 import {
   INTERACTION_ORIGIN_MAX_AGE_MS,
   clearInteractionOrigin,
@@ -218,15 +212,13 @@ test('one toast at a time; a newer one replaces it and outlives its dismissal', 
   clearInteractionOrigin();
 });
 
-test('folds still renders a pop-out as the two elements the grow effect looks for', () => {
-  const folds = source('node_modules/folds/dist/index.js');
-  assert.match(folds, new RegExp(`var PopOut\\$1 = "${FOLDS_POP_OUT_CLASS}";`));
-  assert.match(folds, new RegExp(`var PopOutContainer = "${FOLDS_POP_OUT_CONTAINER_CLASS}";`));
-  // The layer is the portal's child and the box is the layer's child.
-  assert.match(
-    folds,
-    /className: classNames\(PopOut\$1, className\), \.\.\.props, ref, children: \/\* @__PURE__ \*\/ jsx\("div", \{ ref: baseRef, className: PopOutContainer, children: content \}\)/
-  );
+test('Synara PopOut exposes the two elements the grow effect looks for', () => {
+  const popOut = source('src/app/components/ui/PopOut.tsx');
+  assert.match(popOut, /data-pop-out="true"/);
+  assert.match(popOut, /data-pop-out-container="true"/);
+  const popOutMotion = source('src/app/utils/popOutMotion.ts');
+  assert.match(popOutMotion, /hasAttribute\('data-pop-out'\)/);
+  assert.match(popOutMotion, /\[data-pop-out-container\]/);
 });
 
 test('nothing in the transient movements runs at rest', () => {

@@ -1,4 +1,4 @@
-//! Desktop bridges for `m.direct` through `Core::command`.
+//! Desktop bridges for `m.direct` through typed `Core` methods.
 
 use synara_core::app::account_data::{NativeMDirectMutationResult, NativeMDirectSnapshot};
 use synara_core::transport::{MatrixIpcError, MatrixIpcErrorCategory};

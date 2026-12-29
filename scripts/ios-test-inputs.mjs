@@ -49,7 +49,6 @@ export const IOS_TEST_INPUT_PATHS = [
   "scripts/with-rust-cache.sh",
   "scripts/lib/rust-cache.sh",
   // Generators and checkers run by the job and by ci-build.sh.
-  "scripts/check-synara-core-swift-scaffold.mjs",
   "scripts/check-synara-nse-core-isolation.mjs",
   "scripts/check-synara-nse-core-production-features.mjs",
   "scripts/check-synara-core-production-features.mjs",
@@ -62,8 +61,6 @@ export const IOS_TEST_INPUT_PATHS = [
   "scripts/lib/publish-generated-apple-pair.sh",
   "scripts/lib/rust-llvm-symbols.sh",
   "scripts/lib/ffi-surface.mjs",
-  "scripts/lib/rust-module-sources.mjs",
-  "scripts/lib/typed-recovery-boundaries.mjs",
   "scripts/lib/runtime-config.mjs",
   // The scaffold checker requires these test files to exist.
   "scripts/__tests__/xcode-local-package-graph.test.mjs",

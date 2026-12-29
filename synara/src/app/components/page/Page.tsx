@@ -11,7 +11,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Box, Header, Line, Scroll, Text, as } from 'folds';
+import { as, Box, Header, Line, Scroll, Text } from '../ui';
 import classNames from 'classnames';
 import { useInRouterContext, useLocation } from 'react-router-dom';
 import { ContainerColor } from '../../styles/ContainerColor.css';

@@ -1,5 +1,5 @@
 import { style } from '@vanilla-extract/css';
-import { config, toRem } from 'folds';
+import { config, toRem } from '../../../theme';
 
 export const PinMenu = style({
   display: 'flex',

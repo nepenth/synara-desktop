@@ -1,20 +1,19 @@
 import React, { MouseEventHandler, useCallback, useEffect, useState } from 'react';
 import FocusTrap from '../../components/FocusTrap';
 import {
-  Box,
-  IconButton,
   Icon,
   Icons,
-  PopOut,
+  Box,
+  IconButton,
+  Line,
   Menu,
   MenuItem,
-  Text,
+  PopOut,
   RectCords,
-  config,
-  Line,
   Spinner,
-  toRem,
-} from 'folds';
+  Text,
+} from '../../components/ui';
+import { config, toRem } from '../../theme';
 import { HierarchyItem } from '../../hooks/useSpaceHierarchy';
 import { MSpaceChildContent } from '../../../types/matrix/room';
 import { AsyncStatus, useAsyncCallback } from '../../hooks/useAsyncCallback';

@@ -108,15 +108,17 @@ enum SharedCoreRoomDetails {
         powerLevelsJSON: String?,
         capabilities: RoomPermissionCapabilitiesDto?
     ) -> RoomPowerLevelSummary? {
-        guard let parsed = parsePowerLevels(powerLevelsJSON) else {
+        let ownMemberLevel = ownUserID.flatMap { id in
+            members.first(where: { $0.userId == id }).map { Int64($0.powerLevel) }
+        }
+        guard let parsed = SynaraCore.parseRoomPowerLevelsPresentation(
+            powerLevelsJson: powerLevelsJSON,
+            ownUserId: ownUserID,
+            ownMemberPowerLevel: ownMemberLevel
+        ) else {
             return nil
         }
-        let ownUserLevel = capabilities.map { $0.ownPowerLevel ?? Int64.max } ?? ownPowerLevel(
-            ownUserID: ownUserID,
-            members: members,
-            users: parsed.users,
-            usersDefault: parsed.usersDefault
-        )
+        let ownUserLevel = capabilities.map { $0.ownPowerLevel ?? Int64.max } ?? parsed.ownUserLevel
         return RoomPowerLevelSummary(
             ownUserLevel: ownUserLevel,
             usersDefault: parsed.usersDefault,
@@ -126,9 +128,9 @@ enum SharedCoreRoomDetails {
             kick: parsed.kick,
             ban: parsed.ban,
             redact: parsed.redact,
-            roomName: parsed.event("m.room.name") ?? parsed.stateDefault,
-            roomTopic: parsed.event("m.room.topic") ?? parsed.stateDefault,
-            roomAvatar: parsed.event("m.room.avatar") ?? parsed.stateDefault,
+            roomName: parsed.roomName,
+            roomTopic: parsed.roomTopic,
+            roomAvatar: parsed.roomAvatar,
             canInvite: capabilities?.canInvite ?? false,
             canKick: capabilities?.canKick ?? false,
             canBan: capabilities?.canBan ?? false,
@@ -139,75 +141,5 @@ enum SharedCoreRoomDetails {
             canEditPowerLevels: capabilities?.canChangePowerLevels ?? false,
             isCreator: capabilities?.isCreator ?? false
         )
-    }
-
-    private struct ParsedPowerLevels {
-        var usersDefault: Int64 = 0
-        var eventsDefault: Int64 = 0
-        var stateDefault: Int64 = 50
-        var invite: Int64 = 0
-        var kick: Int64 = 50
-        var ban: Int64 = 50
-        var redact: Int64 = 50
-        var events: [String: Int64] = [:]
-        var users: [String: Int64] = [:]
-
-        func event(_ type: String) -> Int64? {
-            events[type]
-        }
-    }
-
-    private static func parsePowerLevels(_ json: String?) -> ParsedPowerLevels? {
-        guard let json, json.isEmpty == false,
-              let data = json.data(using: .utf8),
-              let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-        else {
-            return nil
-        }
-        var parsed = ParsedPowerLevels()
-        parsed.usersDefault = int64(object["users_default"]) ?? parsed.usersDefault
-        parsed.eventsDefault = int64(object["events_default"]) ?? parsed.eventsDefault
-        parsed.stateDefault = int64(object["state_default"]) ?? parsed.stateDefault
-        parsed.invite = int64(object["invite"]) ?? parsed.invite
-        parsed.kick = int64(object["kick"]) ?? parsed.kick
-        parsed.ban = int64(object["ban"]) ?? parsed.ban
-        parsed.redact = int64(object["redact"]) ?? parsed.redact
-        if let events = object["events"] as? [String: Any] {
-            parsed.events = events.compactMapValues(int64)
-        }
-        if let users = object["users"] as? [String: Any] {
-            parsed.users = users.compactMapValues(int64)
-        }
-        return parsed
-    }
-
-    private static func ownPowerLevel(
-        ownUserID: String?,
-        members: [MemberRow],
-        users: [String: Int64],
-        usersDefault: Int64
-    ) -> Int64 {
-        if let ownUserID,
-           let member = members.first(where: { $0.userId == ownUserID })
-        {
-            return Int64(member.powerLevel)
-        }
-        if let ownUserID, let override = users[ownUserID] {
-            return override
-        }
-        return usersDefault
-    }
-
-    private static func int64(_ value: Any?) -> Int64? {
-        if let number = value as? NSNumber {
-            return number.int64Value
-        }
-        if let int = value as? Int {
-            return Int64(int)
-        }
-        if let int = value as? Int64 {
-            return int
-        }
-        return nil
     }
 }

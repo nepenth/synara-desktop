@@ -10,26 +10,24 @@ import React, {
   useState,
 } from 'react';
 import {
+  Icon,
+  Icons,
+  Box,
+  Button,
+  Header,
+  IconButton,
+  Input,
+  Menu,
+  MenuItem,
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
-  Box,
-  Header,
-  config,
-  Text,
-  IconButton,
-  Icon,
-  Icons,
-  Input,
-  Button,
-  Spinner,
-  color,
-  TextArea,
-  Menu,
-  toRem,
   Scroll,
-  MenuItem,
-} from 'folds';
+  Spinner,
+  Text,
+  TextArea,
+} from '../ui';
+import { config, color, toRem } from '../../theme';
 import { Dialog } from '../modal-dialog';
 import { showToast } from '../toast';
 

@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import {
-  respondPollWithNativeOwner,
-  sendPollCommandWithNativeOwner,
-  sendPollWithNativeOwner,
-} from '../nativePollOwner';
+import { sendPollCommandWithNativeOwner, sendPollWithNativeOwner } from '../nativePollOwner';
 
 test('native logged-in session is the sole poll-start owner', async () => {
   const calls: Array<{ command: string; args?: Record<string, unknown> }> = [];
@@ -87,35 +83,6 @@ test('poll-start owner forwards threadRoot and replyTo to the native command', a
     threadRoot: '$root:example.org',
     replyTo: '$root:example.org',
   });
-});
-
-test('native logged-in session is the sole poll-response owner', async () => {
-  const calls: Array<{ command: string; args?: Record<string, unknown> }> = [];
-  const owner = await respondPollWithNativeOwner(
-    {
-      roomId: '!room:example.org',
-      pollEventId: '$poll:example.org',
-      answerIds: ['a1_x'],
-    },
-    true,
-    async (command, args) => {
-      calls.push({ command, args });
-      if (command === 'matrix_session_snapshot') {
-        return { available: true, value: { status: 'logged_in' } };
-      }
-      return {
-        available: true,
-        value: {
-          roomId: '!room:example.org',
-          eventId: '$vote:example.org',
-          status: 'sent',
-        },
-      };
-    }
-  );
-
-  assert.equal(owner, 'native');
-  assert.equal(calls[1]?.command, 'matrix_poll_respond');
 });
 
 test('web and native logged-out sessions retain the legacy poll owner', async () => {
@@ -239,14 +206,6 @@ test('a poll the native send queue still holds is accepted, not retried', async 
   assert.equal(
     await sendPollWithNativeOwner(
       { roomId: '!room:example.org', question: 'Q?', answers: ['A', 'B'], maxSelections: 1 },
-      true,
-      invoke
-    ),
-    'native'
-  );
-  assert.equal(
-    await respondPollWithNativeOwner(
-      { roomId: '!room:example.org', pollEventId: '$poll:example.org', answerIds: ['a'] },
       true,
       invoke
     ),

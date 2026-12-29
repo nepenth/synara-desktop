@@ -1,4 +1,5 @@
-import { Box, Icon, Icons, Text, as, color, toRem } from 'folds';
+import { Icon, Icons, as, Box, Text } from '../ui';
+import { color, toRem } from '../../theme';
 import React, { MouseEventHandler, ReactNode, useCallback, useMemo } from 'react';
 import classNames from 'classnames';
 import { getMemberDisplayName, trimReplyFromBody } from '../../utils/room';

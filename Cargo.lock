@@ -6910,6 +6910,8 @@ dependencies = [
  "serde_json",
  "sha1 0.11.0",
  "synara-core",
+ "synara-embeds",
+ "synara-live-voice",
  "tar",
  "tauri",
  "tauri-build",
@@ -6954,6 +6956,9 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.3",
+ "synara-embeds",
+ "synara-live-voice",
+ "synara-types",
  "tokio",
  "ts-rs",
  "uniffi",
@@ -6970,6 +6975,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "synara-embeds"
+version = "0.1.0"
+dependencies = [
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+ "wiremock",
+]
+
+[[package]]
+name = "synara-live-voice"
+version = "0.1.0"
+dependencies = [
+ "regex",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
 name = "synara-nse-core"
 version = "0.1.0"
 dependencies = [
@@ -6978,6 +7006,15 @@ dependencies = [
  "tokio-util",
  "uniffi",
  "url",
+]
+
+[[package]]
+name = "synara-types"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "ts-rs",
 ]
 
 [[package]]
@@ -9591,6 +9628,14 @@ name = "xkeysym"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b9cc00251562a284751c9973bace760d86c0276c471b4be569fe6b068ee97a56"
+
+[[package]]
+name = "xtask"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "xxhash-rust"

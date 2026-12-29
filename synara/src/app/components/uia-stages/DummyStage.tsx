@@ -1,8 +1,9 @@
 import React, { useEffect, useCallback } from 'react';
-import { Text, Box, Button, config } from 'folds';
+import { config } from '../../theme';
 import { Dialog } from '../modal-dialog';
 import { AuthStageType } from '../../utils/matrix-uia';
 import { StageComponentProps } from './types';
+import { Box, Button, Text } from '../ui';
 
 function DummyErrorDialog({
   title,

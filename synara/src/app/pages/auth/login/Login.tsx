@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Box, Text, color } from 'folds';
+import { color } from '../../../theme';
 import * as css from '../styles.css';
 import { usePickedAuthServer } from '../authServerResolution';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -10,6 +10,7 @@ import { PasswordLoginForm } from './PasswordLoginForm';
 import { OAuthLoginSection } from './OAuthLoginSection';
 import { getRegisterPath } from '../../pathUtils';
 import { LoginPathSearchParams } from '../../paths';
+import { Box, Text } from '../../../components/ui';
 
 const useLoginSearchParams = (searchParams: URLSearchParams): LoginPathSearchParams =>
   useMemo(

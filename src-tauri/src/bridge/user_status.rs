@@ -1,4 +1,4 @@
-//! Desktop bridge for MSC4426 status snapshot/set/clear through `Core::command`.
+//! Desktop bridge for MSC4426 status snapshot/set/clear through typed `Core` methods.
 //!
 //! Core owns `NativeUserStatusOwner` after the shell attaches it. React
 //! invokes `matrix_user_status_snapshot` / `set` / `clear`. This never calls

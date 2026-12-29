@@ -1,21 +1,16 @@
 import { OriginRect, recentInteractionOrigin } from './interactionOrigin';
-import {
-  FOLDS_POP_OUT_CLASS,
-  FOLDS_POP_OUT_CONTAINER_CLASS,
-  TRANSIENT_MOTION,
-  transientMotionAllowed,
-} from './motion';
+import { TRANSIENT_MOTION, transientMotionAllowed } from './motion';
 
 /*
  * Menus and popovers grow out of the control that opened them.
  *
- * Every menu in the app is a folds `PopOut`: a layer appended to the portal
+ * Every menu in the app is a `PopOut`: a layer appended to the portal
  * container, holding one fixed box placed beside the opener. This watches the
  * portal container for a new layer and plays one short scale-and-fade on its
  * box, with the transform origin at the point of the box nearest the opener,
  * so the box unfolds from the button instead of appearing whole.
  *
- * Closing is instant: folds unmounts the box at once and there is nothing
+ * Closing is instant: PopOut unmounts the box at once and there is nothing
  * left to animate.
  */
 
@@ -67,7 +62,7 @@ const growFrom = (box: HTMLElement, opener: OriginRect | undefined): void => {
 };
 
 /**
- * Starts watching `portal` for folds pop-outs. Returns the function that
+ * Starts watching `portal` for pop-outs. Returns the function that
  * stops it. Only the portal's own child list is observed, so nothing in the
  * app's tree (the timeline, the room list) reaches this callback.
  */
@@ -78,10 +73,11 @@ export const installPopOutMotion = (portal: Element): (() => void) => {
     const opener = recentInteractionOrigin(performance.now());
     records.forEach((record) => {
       record.addedNodes.forEach((node) => {
-        if (!(node instanceof HTMLElement) || !node.classList.contains(FOLDS_POP_OUT_CLASS)) return;
-        const box = node.querySelector<HTMLElement>(`:scope > .${FOLDS_POP_OUT_CONTAINER_CLASS}`);
-        // The observer runs after React's layout effects, so folds has
-        // already placed the box and its rectangle is final.
+        if (!(node instanceof HTMLElement) || !node.hasAttribute('data-pop-out')) {
+          return;
+        }
+        const box = node.querySelector<HTMLElement>(':scope > [data-pop-out-container]');
+        // The observer runs after React's layout effects, so the box is already placed.
         if (box && typeof box.animate === 'function') growFrom(box, opener);
       });
     });

@@ -1,5 +1,5 @@
 import React, { ComponentProps } from 'react';
-import { Text, as } from 'folds';
+import { as, Text } from '../ui';
 import { timeDayMonYear, timeHourMinute, today, yesterday } from '../../utils/time';
 
 export type TimeProps = {

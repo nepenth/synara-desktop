@@ -1,5 +1,5 @@
-//! Desktop bridges for the Core notification decision stream through
-//! `Core::command`.
+//! Desktop bridges for the Core notification decision stream through typed
+//! `Core` methods.
 //!
 //! Core owns the suppress/show policy; this bridge only transports closed
 //! observations in and typed readbacks out. Delivery stays in

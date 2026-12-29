@@ -3,20 +3,9 @@ import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { decideAgentApprovalWithNativeOwner } from '../../src/app/features/room/nativeReactionOwner';
-import {
-  Box,
-  Icon,
-  IconButton,
-  Icons,
-  MenuItem,
-  PopOut,
-  Text,
-  configClass,
-  varsClass,
-  color,
-} from 'folds';
+import { Box, Icon, IconButton, Icons, MenuItem, PopOut, Text } from '../../src/app/components/ui';
+import { configClass, varsClass, color } from '../../src/app/theme';
 import { EmojiBoard } from '../../src/app/components/emoji-board';
-import 'folds/dist/style.css';
 import '../../src/index.css';
 import { darkTheme, synaraLightTheme } from '../../src/colors.css';
 import {

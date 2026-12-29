@@ -1,5 +1,14 @@
 import React, { ReactNode, useCallback, useMemo, useRef, useState } from 'react';
-import { Box, Icon, Icons, PopOut, RectCords, Text, Tooltip, TooltipProvider } from 'folds';
+import {
+  Icon,
+  Icons,
+  Box,
+  PopOut,
+  RectCords,
+  Text,
+  Tooltip,
+  TooltipProvider,
+} from '../../components/ui';
 import { useAtomValue } from 'jotai';
 import FocusTrap from '../../components/FocusTrap';
 import { PageNavHeader, usePageNavCollapsed } from '../../components/page';

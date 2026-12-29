@@ -1,19 +1,19 @@
 import React, { FormEventHandler, useEffect, useId, useRef, useState } from 'react';
 import {
+  Icon,
+  Icons,
   Badge,
   Box,
   Button,
-  config,
   Header,
-  Icon,
-  Icons,
-  Spinner,
-  Text,
+  IconButton,
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
-  IconButton,
-} from 'folds';
+  Spinner,
+  Text,
+} from '../../../components/ui';
+import { config } from '../../../theme';
 import { Dialog } from '../../../components/modal-dialog';
 import FocusTrap from '../../../components/FocusTrap';
 import { VerificationStatus } from './nativeDevices';

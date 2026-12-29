@@ -10,7 +10,7 @@ import { presentationFor } from './presentation';
 import { Provider } from 'jotai';
 import { enableMapSet } from 'immer';
 import { MemoryRouter, Outlet, Route, Routes, useLocation } from 'react-router-dom';
-import { configClass, varsClass } from 'folds';
+import { configClass, varsClass } from '../../src/app/theme';
 import { darkTheme, synaraLightTheme as lightTheme } from '../../src/colors.css';
 import { ScreenSize, ScreenSizeProvider } from '../../src/app/hooks/useScreenSize';
 import { NavToActivePathProvider } from '../../src/app/state/hooks/navToActivePath';
@@ -18,7 +18,6 @@ import { makeNavToActivePathAtom } from '../../src/app/state/navToActivePath';
 import { createNativeSession, setNativeSessionForTests } from '../../src/app/native/nativeSession';
 import { useBindAllRoomsAtom } from '../../src/app/state/room-list/roomList';
 import { useBindMDirectAtom } from '../../src/app/state/mDirectList';
-import { useBindRoomToUnreadAtom } from '../../src/app/state/room/roomToUnread';
 import { useBindRoomToParentsAtom } from '../../src/app/state/room/roomToParents';
 import { HomeBarItem } from '../../src/app/features/nav-pane/NavBottomBar';
 import { useDirectRooms } from '../../src/app/pages/client/direct/useDirectRooms';
@@ -277,7 +276,6 @@ function BoundRail() {
   );
   useBindMDirectAtom();
   useBindRoomToParentsAtom();
-  useBindRoomToUnreadAtom();
   if (collapsible) return <CollapsibleClient />;
   return (
     <main className={`${configClass} ${varsClass} ${darkTheme}`} style={{ padding: 24 }}>

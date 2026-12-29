@@ -7,13 +7,12 @@ import React, {
 } from 'react';
 import dayjs from 'dayjs';
 import {
+  Icon,
+  Icons,
   Box,
   Button,
-  config,
   Header,
-  Icon,
   IconButton,
-  Icons,
   Input,
   Menu,
   MenuItem,
@@ -21,8 +20,8 @@ import {
   RectCords,
   Switch,
   Text,
-  toRem,
-} from 'folds';
+} from '../../../components/ui';
+import { config, toRem } from '../../../theme';
 import FocusTrap from '../../../components/FocusTrap';
 import { useTranslation } from 'react-i18next';
 import { SequenceCard } from '../../../components/sequence-card';

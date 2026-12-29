@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, Icon, IconButton, Icons, Text } from 'folds';
+import { Icon, Icons, Button, IconButton, Text } from '../ui';
 import { TRANSIENT_MOTION, transientMotionAllowed } from '../../utils/motion';
 import { toastPlacement, type ToastPlacement } from './toastPlacement';
 import {

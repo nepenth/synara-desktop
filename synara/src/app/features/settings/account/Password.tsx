@@ -1,5 +1,5 @@
 import React, { FormEventHandler, useId, useState } from 'react';
-import { Box, Button, Icon, Icons, Spinner, Switch, Text } from 'folds';
+import { Icon, Icons, Box, Button, Spinner, Switch, Text } from '../../../components/ui';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle, SettingsTonalButton } from '../styles.css';
 import { SettingTile } from '../../../components/setting-tile';

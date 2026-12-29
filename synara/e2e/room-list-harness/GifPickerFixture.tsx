@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { configClass, varsClass, PopOut } from 'folds';
+import { PopOut } from '../../src/app/components/ui';
+import { configClass, varsClass } from '../../src/app/theme';
 import { darkTheme } from '../../src/colors.css';
 import { GifPicker } from '../../src/app/features/room/gif/GifPicker';
 import type { GifPickerConfig, GifResult } from '../../src/app/utils/gifProvider';

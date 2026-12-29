@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Switch } from 'folds';
 import { useTranslation } from 'react-i18next';
 import { SequenceCard } from '../../../components/sequence-card';
 import { useSetting } from '../../../state/hooks/settings';
@@ -16,6 +15,7 @@ import {
   type DraftKeyState,
 } from '../../room/nativeDraftSync';
 import { SettingsPage, SettingsSection } from '../../../components/settings-layout';
+import { Switch } from '../../../components/ui';
 
 function Composer() {
   const [enterForNewline, setEnterForNewline] = useSetting(settingsAtom, 'enterForNewline');

@@ -20,8 +20,12 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 const WORKSPACE_CRATES = {
   "crates/synara-core": "synara-core",
+  "crates/synara-embeds": "synara-embeds",
+  "crates/synara-live-voice": "synara-live-voice",
   "crates/synara-nse-core": "synara-nse-core",
+  "crates/synara-types": "synara-types",
   "crates/synara-core-bindgen": "synara-core-bindgen",
+  "crates/xtask": "xtask",
 };
 // Edits here can change every crate's build.
 const WORKSPACE_WIDE = ["Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo/", "clippy.toml"];
@@ -40,6 +44,9 @@ export const planQuickChecks = (changedFiles) => {
   const packages = Object.entries(WORKSPACE_CRATES)
     .filter(([dir]) => workspaceWide || files.some((file) => file.startsWith(`${dir}/`)))
     .map(([, name]) => name);
+  if (packages.includes("synara-types") && !packages.includes("synara-core")) {
+    packages.push("synara-core");
+  }
   const desktop = workspaceWide || files.some((file) => file.startsWith("src-tauri/"));
 
   const clippy = [];

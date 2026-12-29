@@ -122,6 +122,26 @@ super::wire_enum::wire_enum_from!(crate::dto::Membership => RoomMembershipDto {
     Invite, Join, Knock, Leave, Ban
 });
 
+/// UniFFI mirror of `synara_types::dto::RoomEncryptionStatus` keeping
+/// `synara-types` free of UniFFI dependencies.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, uniffi::Enum)]
+pub enum RoomEncryptionStatus {
+    Encrypted,
+    NotEncrypted,
+    #[default]
+    Unknown,
+}
+
+impl From<crate::dto::RoomEncryptionStatus> for RoomEncryptionStatus {
+    fn from(status: crate::dto::RoomEncryptionStatus) -> Self {
+        match status {
+            crate::dto::RoomEncryptionStatus::Encrypted => Self::Encrypted,
+            crate::dto::RoomEncryptionStatus::NotEncrypted => Self::NotEncrypted,
+            crate::dto::RoomEncryptionStatus::Unknown => Self::Unknown,
+        }
+    }
+}
+
 /// One privacy-safe room-list row. No tokens or password.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct RoomListRoomDto {
@@ -156,7 +176,7 @@ pub struct RoomListRoomDto {
     pub last_message_preview: Option<String>,
     pub last_message_is_agent_approval: bool,
     pub is_encrypted: bool,
-    pub encryption_status: crate::dto::RoomEncryptionStatus,
+    pub encryption_status: RoomEncryptionStatus,
     pub notification_mode: Option<String>,
 }
 
@@ -1474,7 +1494,7 @@ impl SharedCore {
                     last_message_preview: room.last_message_preview,
                     last_message_is_agent_approval: room.last_message_is_agent_approval,
                     is_encrypted: room.encryption_status.is_encrypted(),
-                    encryption_status: room.encryption_status,
+                    encryption_status: room.encryption_status.into(),
                     notification_mode: room.notification_mode.map(|mode| mode.as_str().to_owned()),
                 })
                 .collect(),

@@ -1,9 +1,10 @@
 import React from 'react';
-import { Avatar, color } from 'folds';
+import { color } from '../../theme';
 import classNames from 'classnames';
 import { UserAvatar } from '../user-avatar';
 import type { PersonRoomGlyph } from './roomGlyph';
 import * as css from './PersonGlyph.css';
+import { Avatar } from '../ui';
 
 type PersonGlyphProps = {
   className?: string;

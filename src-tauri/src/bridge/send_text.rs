@@ -1,4 +1,4 @@
-//! Desktop bridge for composer text send through `Core::command`.
+//! Desktop bridge for composer text send through typed `Core` methods.
 
 use synara_core::app::send::MatrixSendTextResult;
 use synara_core::transport::{MatrixIpcError, MatrixIpcErrorCategory};

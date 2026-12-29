@@ -1,5 +1,5 @@
 import { globalStyle, style } from '@vanilla-extract/css';
-import { color, config } from 'folds';
+import { color, config } from '../../theme';
 
 export const Row = style({
   position: 'relative',

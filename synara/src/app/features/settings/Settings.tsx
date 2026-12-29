@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Avatar, Button, Icon, IconButton, Icons, Text } from 'folds';
+import { Icon, Icons, Avatar, Button, IconButton, Text } from '../../components/ui';
 import { General } from './general';
 import { AppearancePage as AppearanceSettings } from './appearance';
 import { PageRoot } from '../../components/page';

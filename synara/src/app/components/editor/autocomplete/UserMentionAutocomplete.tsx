@@ -1,6 +1,6 @@
 import React, { useEffect, KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Editor } from 'slate';
-import { Avatar, Icon, Icons, MenuItem, Text } from 'folds';
+import { Icon, Icons, Avatar, MenuItem, Text } from '../../ui';
 import type { RoomReading } from '../../../utils/room';
 
 import { AutocompleteQuery } from './autocompleteQuery';
