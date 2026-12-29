@@ -12,11 +12,11 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+#[cfg(test)]
+use synara_core::app::agent_approvals::AGENT_APPROVAL_TTL_MS;
 use synara_core::app::agent_approvals::{
     classify_agent_approval, is_eligible_agent_approval_prompt, AGENT_APPROVAL_MAX_TTL_MS,
 };
-#[cfg(test)]
-use synara_core::app::agent_approvals::AGENT_APPROVAL_TTL_MS;
 use synara_core::app::timeline::{
     NativeAgentApprovalInboxItem, NativeAgentApprovalInboxStatus, NativeTimelineItem,
 };
