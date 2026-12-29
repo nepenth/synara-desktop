@@ -105,7 +105,7 @@ function NativeTimelineHistoryStatusView({
           data-timeline-history-status="loading"
           data-timeline-history-edge={edge}
         >
-          <Spinner size="200" variant="Secondary" aria-label={copy.loadingLabel} />
+          <Spinner size="200" variant="Secondary" aria-hidden="true" />
           <Text size="T300">{copy.loadingText}</Text>
         </div>
       ) : null}
