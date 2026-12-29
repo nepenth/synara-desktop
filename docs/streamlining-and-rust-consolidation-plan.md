@@ -64,6 +64,26 @@ and no Rust desktop UI rewrite).
   Phase 4 extracts `crates/synara-types` rather than creating a duplicate NSE
   crate.
 
+## Execution status (`evaluate_rust_cpp_migration`)
+
+| Slice | Status | Commit | Highlights |
+| :--- | :--- | :--- | :--- |
+| **Phase 0** | Done | `c79012df` | Accepted ADR 0008; amended ADRs 0003/0004/0005; published this plan |
+| **Phase 1A** | Done | `9426da8b` | Retired `Core::command` JSON envelope and dead `Platform::emit` (`-7,345` net LOC) |
+| **Phase 1B** | Done | `21a6ba7a` | Pruned retired `matrix-rust-sdk` migration governance scripts (`-9,643` net LOC) |
+| **Phase 0+1 Review** | Done | `a7dac8fa` | Grok 4.7 xhigh review fixes (error-category/approval tests + ADR wording) |
+| **Phase 2A** | Done | `fb4464d4` | Extracted SSRF-guarded `crates/synara-embeds` (Facebook + X); wired desktop + iOS |
+| **Phase 2B** | Done | `b9019c87` | Shared MSC1767 waveform peak and display normalization in `synara-core` |
+| **Phase 2C** | Done | `82baf98a` | Extracted pure Sans-IO `crates/synara-live-voice`; wired desktop + iOS policy |
+| **Phase 2 Review** | Done | `2462e16e` | Grok 4.7 xhigh fixes (live PTT atomic sync on yield, dial `Debug` redaction, NSE forbidden-crate list) |
+| **Phase 3** | Done | `1f180f5c` | Added `crates/xtask`; retired 2,698-line JS scaffold monolith; added fast simulator Release NSE size PR gate (`-1,548` net LOC) |
+| **Phase 3 Review** | Done | `50b658d5` | Grok 4.7 xhigh fixes (full `xtask` scaffold parity, lexer/cfg(test) hardening, `nse_size` dir guard) |
+| **Phase 4A** | Done | `774efd6c` | Extracted pure `crates/synara-types` (zero `uniffi`/SDK deps; 166 TS DTOs, 0 diff; NSE Release simulator appex unchanged at `14,370,120` bytes) |
+| **Phase 4B** | Done | `9d0f03fd` | Decoupled `src-tauri/src/lib.rs` `synara-media` protocol from direct `matrix_sdk`/`ruma` types |
+| **Phase 4A+4B Review** | Done | `01ad082f` | Grok 4.7 xhigh P3 CI follow-ups (`check-quick`, Synapse scope, Windows spike) |
+| **Phase 4C** | Remaining | — | Move desktop `ManagedMatrixSession` (`src-tauri/src/matrix/auth/`, ~10.1k non-test LOC / 42 direct `client.*` calls) into Core-owned session lifecycle and drop direct prod `matrix-sdk` from `src-tauri/Cargo.toml` |
+| **Phase 5** | Remaining | — | Retire `folds` across 374 TS/TSX files (top imports: `Text` 226, `Box` 213, `config` 208, `Icons` 181, `Icon` 179, `Button` 121, `toRem` 119, `color` 112, `Spinner` 95, `IconButton` 93) onto ADR 0006 primitives (requires `synara/node_modules`) |
+
 ## Open real-world proof gates (tracked separately)
 
 These gates remain open regardless of structural refactoring and must be proven

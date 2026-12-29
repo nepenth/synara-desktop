@@ -78,8 +78,10 @@ retaining `crates/synara-core`, `crates/synara-nse-core`, and
 `crates/synara-core-bindgen`:
 
 - **`crates/synara-types`:** Pure shared boundary DTOs, closed error types,
-  and protocol bounds with conditional `ts-rs` and `uniffi` derives. Zero
-  `matrix-sdk`, network, or async runtime dependencies.
+  and protocol bounds with conditional `ts-rs` derives. Zero `matrix-sdk`,
+  network, async runtime, or `uniffi` dependencies (single-crate
+  `uniffi-bindgen --crate synara_core` keeps UniFFI mirror enums such as
+  `RoomEncryptionStatus` inside `crates/synara-core/src/shared_core_ffi/`).
 - **`crates/synara-embeds`:** SSRF-guarded Facebook video/reel and X post embed
   fetchers and metadata parsers. Linked only by full desktop and iOS app graphs;
   never reachable from `synara-nse-core`.
