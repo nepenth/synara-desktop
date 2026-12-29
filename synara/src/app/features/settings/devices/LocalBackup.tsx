@@ -1,5 +1,5 @@
 import React, { FormEventHandler, useCallback, useState } from 'react';
-import { Box, Button, color, Icon, Icons, Text, toRem } from 'folds';
+import { Box, color, Icon, Icons, Text, toRem } from 'folds';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SettingTile } from '../../../components/setting-tile';
 import { SequenceCardStyle } from '../styles.css';
@@ -17,7 +17,7 @@ import {
 import { SettingsSection } from '../../../components/settings-layout';
 import { composerErrorMessage } from '../../room/composerSendError';
 import { InlineMessage } from '../../../components/inline-message';
-import { Spinner } from '../../../components/ui';
+import { Button, Spinner } from '../../../components/ui';
 
 function NativeExportKeys() {
   const alive = useAlive();

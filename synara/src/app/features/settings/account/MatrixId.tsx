@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Button, Icon, Icons, Text } from 'folds';
+import { Icon, Icons, Text } from 'folds';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle, SettingsTonalButton } from '../styles.css';
 import { SettingTile } from '../../../components/setting-tile';
@@ -7,6 +7,7 @@ import { copyToClipboard } from '../../../utils/dom';
 import { showToast } from '../../../components/toast';
 import { getSafeMyUserId } from '../../../state/nativeIdentity';
 import { SettingsSection } from '../../../components/settings-layout';
+import { Button } from '../../../components/ui';
 
 export function MatrixId() {
   const userId = getSafeMyUserId();

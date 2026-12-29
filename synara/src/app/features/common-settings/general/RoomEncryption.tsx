@@ -1,4 +1,4 @@
-import { Button, Text } from 'folds';
+import { Text } from 'folds';
 import React, { useCallback, useState } from 'react';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { InlineMessage } from '../../../components/inline-message';
@@ -22,7 +22,7 @@ import {
 import { pushEncryptedStateEventsSetting } from '../../settings/encryptedStateEvents';
 
 import { sendNativeStateEvent } from '../../../native/nativeCommands';
-import { Badge, Spinner } from '../../../components/ui';
+import { Badge, Button, Spinner } from '../../../components/ui';
 const ROOM_ENC_ALGO = 'm.megolm.v1.aes-sha2';
 
 const encryptionContentRequestsState = (content?: {

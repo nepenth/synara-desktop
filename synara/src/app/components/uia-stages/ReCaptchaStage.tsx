@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Text, Box, Button, config } from 'folds';
+import { Text, Box, config } from 'folds';
 import { Dialog } from '../modal-dialog';
 import { openExternalUrl } from '../../utils/appLinks';
 import { StageComponentProps } from './types';
 import { recaptchaFallbackUrl } from './recaptchaFallback';
+import { Button } from '../ui';
 
 function ReCaptchaErrorDialog({
   title,

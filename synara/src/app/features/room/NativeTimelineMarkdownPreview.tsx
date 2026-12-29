@@ -2,9 +2,7 @@ import React, { useEffect, useState } from 'react';
 import FocusTrap from '../../components/FocusTrap';
 import {
   Box,
-  Button,
   Icon,
-  IconButton,
   Icons,
   Overlay,
   OverlayBackdrop,
@@ -36,7 +34,7 @@ import {
   type NativeTimelineFilePreviewTarget,
 } from './nativeTimelineFilePreview';
 import * as htmlCss from './nativeTimelineHtml.css';
-import { Header, Spinner } from '../../components/ui';
+import { Button, Header, IconButton, Spinner } from '../../components/ui';
 
 export function NativeTimelineMarkdownPreview({
   target,

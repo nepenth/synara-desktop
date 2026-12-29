@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Button, Text, color, config } from 'folds';
+import { Text, color, config } from 'folds';
 import type { TimelineHistoryOverlayKind } from '../../utils/timelinePagination';
 import * as htmlCss from './nativeTimelineHtml.css';
-import { Spinner } from '../../components/ui';
+import { Button, Spinner } from '../../components/ui';
 
 const LOADING_CHROME_DELAY_MS = 320;
 const LOADING_CHROME_HOLD_MS = 480;

@@ -7,10 +7,8 @@ import {
   config,
   Box,
   Text,
-  IconButton,
   Icon,
   Icons,
-  Button,
   PopOut,
   RectCords,
 } from 'folds';
@@ -29,7 +27,7 @@ import { DatePicker, TimePicker } from '../../../components/time-date';
 import { useSetting } from '../../../state/hooks/settings';
 import { settingsAtom } from '../../../state/settings';
 import { composerErrorMessage } from '../composerSendError';
-import { Header, Spinner } from '../../../components/ui';
+import { Button, Header, IconButton, Spinner } from '../../../components/ui';
 
 type JumpToTimeProps = {
   onCancel: () => void;

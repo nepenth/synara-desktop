@@ -1,9 +1,13 @@
 export { Avatar, AvatarFallback, AvatarImage, type AvatarVariants } from './Avatar';
 export { Badge, type BadgeVariants } from './Badge';
+export { Button, type ButtonProps, type ButtonVariants } from './Button';
+export { Checkbox, type CheckboxProps, type CheckboxVariants } from './Checkbox';
 export { Chip, type ChipProps, type ChipVariants } from './Chip';
 export { Header, type HeaderVariants } from './Header';
 export { HorizonWash } from './HorizonWash';
+export { IconButton, type IconButtonVariants } from './IconButton';
 export { Line, type LineVariants } from './Line';
+export { ProgressBar, type ProgressBarProps, type ProgressBarVariants } from './ProgressBar';
 export { Spinner, type SpinnerVariants } from './Spinner';
 export { Switch, type SwitchProps, type SwitchVariants } from './Switch';
 export { SynaraButton, type SynaraButtonProps } from './SynaraButton';

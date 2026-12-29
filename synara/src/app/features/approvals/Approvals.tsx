@@ -1,6 +1,6 @@
 import React, { RefObject, useEffect, useMemo, useRef, useState } from 'react';
-import { Box, Button, Icon, Icons, Input, Scroll, Text, config } from 'folds';
-import { Chip, Spinner, SynaraButton, SynaraSegmentedControl } from '../../components/ui';
+import { Box, Icon, Icons, Input, Scroll, Text, config } from 'folds';
+import { Button, Chip, Spinner, SynaraButton, SynaraSegmentedControl } from '../../components/ui';
 import { InlineMessage } from '../../components/inline-message';
 import { Page, PageHeader, useHasCollapsibleRoomList } from '../../components/page';
 import { AgentApprovalCard } from '../../components/agent-approval/AgentApprovalCard';

@@ -1,22 +1,12 @@
 import React, { FormEventHandler, ReactNode, RefObject, useRef } from 'react';
-import {
-  Box,
-  Button,
-  Icon,
-  IconButton,
-  Icons,
-  Overlay,
-  OverlayBackdrop,
-  OverlayCenter,
-  Text,
-} from 'folds';
+import { Box, Icon, Icons, Overlay, OverlayBackdrop, OverlayCenter, Text } from 'folds';
 import classNames from 'classnames';
 import FocusTrap from '../FocusTrap';
 import { Dialog } from '../modal-dialog';
 import { InlineMessage } from '../inline-message';
 import { stopPropagation } from '../../utils/keyboard';
 import * as css from './ConfirmDialog.css';
-import { Header, Spinner } from '../ui';
+import { Button, Header, IconButton, Spinner } from '../ui';
 
 export type ConfirmDialogTone = 'critical' | 'primary';
 

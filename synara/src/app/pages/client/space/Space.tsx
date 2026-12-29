@@ -9,9 +9,7 @@ import React, {
 import { useAtom, useAtomValue } from 'jotai';
 import {
   Box,
-  Button,
   Icon,
-  IconButton,
   Icons,
   Menu,
   MenuItem,
@@ -137,7 +135,7 @@ import {
   useRoomFoldersReadOnly,
   useRoomFoldersSnapshotLoader,
 } from '../../../features/room-folders/roomFolderState';
-import { Line, Spinner } from '../../../components/ui';
+import { Button, IconButton, Line, Spinner } from '../../../components/ui';
 type SpaceMenuProps = {
   room: EventedRoomReading;
   requestClose: () => void;

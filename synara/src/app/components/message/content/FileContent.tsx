@@ -1,7 +1,6 @@
 import React, { ReactNode, useCallback, useState } from 'react';
 import {
   Box,
-  Button,
   Icon,
   Icons,
   Overlay,
@@ -31,7 +30,7 @@ import {
   previewMatrixMediaText,
   saveMatrixMediaFile,
 } from '../../../matrix/media';
-import { Spinner } from '../../ui';
+import { Button, Spinner } from '../../ui';
 
 const renderErrorButton = (retry: () => void, text: string) => (
   <TooltipProvider

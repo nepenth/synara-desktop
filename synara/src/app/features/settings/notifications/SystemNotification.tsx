@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Text, Button } from 'folds';
+import { Text } from 'folds';
 import { InlineMessage } from '../../../components/inline-message';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle, SettingsTonalButton } from '../styles.css';
@@ -15,7 +15,7 @@ import {
 } from '../../../platform';
 import type { PlatformNotificationPermission } from '../../../platform';
 import { SettingsSection } from '../../../components/settings-layout';
-import { Switch } from '../../../components/ui';
+import { Button, Switch } from '../../../components/ui';
 
 export function SystemNotification() {
   const browserNotifPermission = usePermissionState('notifications', getNotificationState());

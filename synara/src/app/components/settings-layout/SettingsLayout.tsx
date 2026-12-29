@@ -14,7 +14,6 @@ import React, {
 import {
   Box,
   Icon,
-  IconButton,
   Icons,
   IconSrc,
   Input,
@@ -44,6 +43,7 @@ import {
   SettingsSearchEntry,
   SettingsSearchResult,
 } from './settingsSearch';
+import { IconButton } from '../ui';
 
 export * from './settingsSearch';
 

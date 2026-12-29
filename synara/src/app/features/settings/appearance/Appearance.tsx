@@ -8,7 +8,6 @@ import React, {
 import {
   as,
   Box,
-  Button,
   config,
   Icon,
   Icons,
@@ -65,7 +64,7 @@ import {
 } from '../styles.css';
 import { SettingsSelectButton } from '../SettingsSelectButton';
 import { InlineMessage } from '../../../components/inline-message';
-import { Chip, Switch, SynaraSegmentedControl } from '../../../components/ui';
+import { Button, Chip, Switch, SynaraSegmentedControl } from '../../../components/ui';
 import {
   CURATED_THEMES,
   resolveCuratedTheme,

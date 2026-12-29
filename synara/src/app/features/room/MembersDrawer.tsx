@@ -10,7 +10,6 @@ import React, {
 import {
   Box,
   Icon,
-  IconButton,
   Icons,
   Input,
   MenuItem,
@@ -60,7 +59,7 @@ import { useRoomCreators } from '../../hooks/useRoomCreators';
 import { resolveMatrixThumbnailUrl } from '../../matrix/media';
 import { getSessionBootstrapResult } from '../../state/sessionBootstrap';
 import { isSynaraDesktop } from '../../utils/desktop';
-import { Avatar, Badge, Chip, Header, Spinner } from '../../components/ui';
+import { Avatar, Badge, Chip, Header, IconButton, Spinner } from '../../components/ui';
 
 type MemberDrawerHeaderProps = {
   joinedMemberCount?: number;

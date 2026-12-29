@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useAtomValue } from 'jotai';
-import { Icon, IconButton, Icons, IconSrc, Text } from 'folds';
+import { Icon, Icons, IconSrc, Text } from 'folds';
 import { PageRoot } from '../../components/page';
 import { SettingsNav, SettingsNavGroup } from '../../components/settings-layout';
 import { commonSettingsSearchIndex } from '../common-settings/settingsSearchIndex';
@@ -19,7 +19,7 @@ import { useRoom } from '../../hooks/useRoom';
 import { DeveloperTools } from '../common-settings/developer-tools';
 import { normalizeRoomJoinRulePresentation } from '../matrix-dto/roomJoinRule';
 import * as depthCss from '../../styles/Depth.css';
-import { Avatar } from '../../components/ui';
+import { Avatar, IconButton } from '../../components/ui';
 
 type RoomSettingsMenuItem = {
   page: RoomSettingsPage;

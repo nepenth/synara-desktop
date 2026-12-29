@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Box, Button, Icon, Icons, Input, Text } from 'folds';
+import { Box, Icon, Icons, Input, Text } from 'folds';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SettingTile } from '../../../components/setting-tile';
 import { SequenceCardStyle, SettingsDestructiveButton, SettingsTonalButton } from '../styles.css';
@@ -15,7 +15,7 @@ import { isUserId } from '../../../utils/matrix';
 import { InlineMessage } from '../../../components/inline-message';
 import { useSetting } from '../../../state/hooks/settings';
 import { settingsAtom } from '../../../state/settings';
-import { Spinner, Switch } from '../../../components/ui';
+import { Button, Spinner, Switch } from '../../../components/ui';
 
 const categories = [
   ['notifyToolActivity', 'Notify for tool activity', 'Messages starting with “🛠 Tool activity”.'],

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, Icon, Icons, Scroll, IconButton } from 'folds';
+import { Box, Icon, Icons, Scroll } from 'folds';
 import {
   Page,
   PageContent,
@@ -16,6 +16,7 @@ import { CreateRoomForm } from '../../../features/create-room';
 import { useRoomNavigate } from '../../../hooks/useRoomNavigate';
 import { getHomePath } from '../../pathUtils';
 import { ShowRoomListHeader } from '../../../features/room-list-pane/RoomListToggleButton';
+import { IconButton } from '../../../components/ui';
 
 export function HomeCreateRoom() {
   const screenSize = useScreenSizeContext();

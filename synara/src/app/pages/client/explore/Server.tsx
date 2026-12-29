@@ -10,9 +10,7 @@ import React, {
 } from 'react';
 import {
   Box,
-  Button,
   Icon,
-  IconButton,
   Icons,
   Input,
   Menu,
@@ -55,7 +53,7 @@ import type { DirectoryProtocolInstance, DirectoryRoomType } from '../../../feat
 import { ShowRoomListButton } from '../../../features/room-list-pane/RoomListToggleButton';
 import { InlineMessage } from '../../../components/inline-message';
 import { composerErrorMessage } from '../../../features/room/composerSendError';
-import { Line, Spinner } from '../../../components/ui';
+import { Button, IconButton, Line, Spinner } from '../../../components/ui';
 
 const useServerSearchParams = (searchParams: URLSearchParams): ExploreServerPathSearchParams =>
   useMemo(

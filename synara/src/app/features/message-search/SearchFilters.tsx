@@ -20,7 +20,6 @@ import {
   MenuItem,
   toRem,
   Scroll,
-  Button,
   Input,
   RectCords,
 } from 'folds';
@@ -47,7 +46,7 @@ import { normalizeRoomJoinRulePresentation } from '../matrix-dto/roomJoinRule';
 import * as depthCss from '../../styles/Depth.css';
 
 import { getNativeRoom, getNativeRooms, getNativeRoomSummary } from '../../native/nativeSession';
-import { Badge, Chip, Header, Line } from '../../components/ui';
+import { Badge, Button, Chip, Header, Line } from '../../components/ui';
 type OrderButtonProps = {
   order?: string;
   onChange: (order?: string) => void;

@@ -1,5 +1,5 @@
 import React, { FormEventHandler, useCallback, useMemo, useState } from 'react';
-import { Box, Text, Button, Icon, Icons, toRem, config, Input, IconButton, Menu } from 'folds';
+import { Box, Text, Icon, Icons, toRem, config, Input, Menu } from 'folds';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { InlineMessage } from '../../../components/inline-message';
 import type { MatrixError } from '../../../utils/matrix';
@@ -30,7 +30,7 @@ import { setRoomImagePackNative } from '../../room/nativeImagePack';
 import { sendNativeStateEvent } from '../../../native/nativeCommands';
 import { SettingsSection } from '../../../components/settings-layout';
 import { composerErrorMessage } from '../../room/composerSendError';
-import { Avatar, AvatarFallback, Spinner } from '../../../components/ui';
+import { Avatar, AvatarFallback, Button, IconButton, Spinner } from '../../../components/ui';
 type CreatePackTileProps = {
   packs: ImagePack[];
   roomId: string;

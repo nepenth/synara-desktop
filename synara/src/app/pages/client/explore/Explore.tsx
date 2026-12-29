@@ -3,9 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import FocusTrap from '../../../components/FocusTrap';
 import {
   Box,
-  Button,
   Icon,
-  IconButton,
   Icons,
   Input,
   Overlay,
@@ -37,7 +35,7 @@ import { stopPropagation } from '../../../utils/keyboard';
 import * as depthCss from '../../../styles/Depth.css';
 import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../../utils/desktop';
 import { readNativeRoomDirectorySession } from './nativeRoomDirectoryOwner';
-import { Avatar, Header } from '../../../components/ui';
+import { Avatar, Button, Header, IconButton } from '../../../components/ui';
 
 export function AddServer() {
   const navigate = useNavigate();

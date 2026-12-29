@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { Box, Button, Icon, Icons, Input, Text } from 'folds';
+import { Box, Icon, Icons, Input, Text } from 'folds';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SettingTile } from '../../../components/setting-tile';
 import {
@@ -7,7 +7,7 @@ import {
   SettingsSection,
   useSettingsDirty,
 } from '../../../components/settings-layout';
-import { Badge, Switch, SynaraSegmentedControl } from '../../../components/ui';
+import { Badge, Button, Switch, SynaraSegmentedControl } from '../../../components/ui';
 import { PasswordInput } from '../../../components/password-input';
 import { InlineMessage } from '../../../components/inline-message';
 import { ConfirmDialog } from '../../../components/confirm-dialog';

@@ -8,9 +8,7 @@ import React, {
 } from 'react';
 import {
   Box,
-  Button,
   Icon,
-  IconButton,
   Icons,
   Input,
   Menu,
@@ -52,7 +50,7 @@ import { getResetPasswordPath } from '../../pathUtils';
 import { stopPropagation } from '../../../utils/keyboard';
 import { synaraDeviceDisplayName } from '../../../utils/user-agent';
 import { useAuthServerPending, useAuthServerReady } from '../authServerResolution';
-import { Header, Spinner } from '../../../components/ui';
+import { Button, Header, IconButton, Spinner } from '../../../components/ui';
 
 function UsernameHint({ server }: { server: string }) {
   const [anchor, setAnchor] = useState<RectCords>();

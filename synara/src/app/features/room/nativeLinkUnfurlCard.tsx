@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Box, Icon, IconButton, Icons, Text } from 'folds';
+import { Box, Icon, Icons, Text } from 'folds';
 import { isDesktopPlatform, openPlatformExternalUrl } from '../../platform';
 import {
   convertDesktopFileSrc,
@@ -19,6 +19,7 @@ import {
   type NativeLinkPreview,
 } from './nativeLinkUnfurl';
 import { NativeLinkifiedText } from './nativeTimelineFormattedBody';
+import { IconButton } from '../../components/ui';
 
 const handleDesktopExternalLinkClick: React.MouseEventHandler<HTMLAnchorElement> = (evt) => {
   if (

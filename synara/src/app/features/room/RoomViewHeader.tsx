@@ -15,7 +15,6 @@ import {
   Overlay,
   OverlayCenter,
   OverlayBackdrop,
-  IconButton,
   Icon,
   Icons,
   Tooltip,
@@ -95,7 +94,7 @@ import {
   type RoomHeaderToolId,
 } from './roomHeaderTools';
 import { LiveVoiceHeaderButton } from './LiveVoiceBar';
-import { Badge, Line, Spinner } from '../../components/ui';
+import { Badge, IconButton, Line, Spinner } from '../../components/ui';
 
 /** One of the room's tools: a header button when pinned and it fits, and a row in More options. */
 export type RoomHeaderTool = {

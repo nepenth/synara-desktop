@@ -2,10 +2,8 @@ import type { RoomReading } from '../../utils/room';
 import FocusTrap from '../../components/FocusTrap';
 import {
   Box,
-  Button,
   config,
   Icon,
-  IconButton,
   Icons,
   Input,
   Menu,
@@ -52,7 +50,7 @@ import { rateLimitedActions } from '../../utils/matrix';
 import { BulkActionError, bulkFailureMessage } from '../../utils/bulkActions';
 import { useAlive } from '../../hooks/useAlive';
 import { normalizeRoomJoinRulePresentation } from '../matrix-dto/roomJoinRule';
-import { Avatar, Header, Spinner } from '../../components/ui';
+import { Avatar, Button, Header, IconButton, Spinner } from '../../components/ui';
 
 const SEARCH_OPTS: UseAsyncSearchOptions = {
   limit: 500,

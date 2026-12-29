@@ -4,9 +4,7 @@ import React, { FormEventHandler, MouseEventHandler, useEffect, useRef, useState
 import classNames from 'classnames';
 import {
   Box,
-  Button,
   Icon,
-  IconButton,
   Icons,
   Input,
   Menu,
@@ -26,7 +24,7 @@ import { AsyncStatus } from '../../hooks/useAsyncCallback';
 import { useZoom } from '../../hooks/useZoom';
 import { usePdfPageLoader, usePdfDocumentLoader, usePdfJSLoader } from '../../plugins/pdfjs-dist';
 import { stopPropagation } from '../../utils/keyboard';
-import { Header, Spinner } from '../ui';
+import { Button, Header, IconButton, Spinner } from '../ui';
 
 export type PdfViewerProps = {
   name: string;

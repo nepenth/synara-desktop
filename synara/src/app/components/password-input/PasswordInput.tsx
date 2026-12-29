@@ -1,6 +1,7 @@
 import React, { ComponentProps, forwardRef } from 'react';
-import { Icon, IconButton, Input, config, Icons } from 'folds';
+import { Icon, Input, config, Icons } from 'folds';
 import { UseStateProvider } from '../UseStateProvider';
+import { IconButton } from '../ui';
 
 type PasswordInputProps = Omit<ComponentProps<typeof Input>, 'type' | 'size'> & {
   size: '400' | '500';

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Box, Button, Icon, Icons, Text } from 'folds';
+import { Box, Icon, Icons, Text } from 'folds';
 import { useAutoDiscoveryInfo } from '../../../hooks/useAutoDiscoveryInfo';
 import { useAuthServer } from '../../../hooks/useAuthServer';
 import {
@@ -12,7 +12,7 @@ import { OAuthLoginError, cancelOAuthLoginNative, loginWithOAuthNative } from '.
 import { useAuthServerReady, usePickedAuthServer } from '../authServerResolution';
 import { FieldError } from '../FiledError';
 import { composerErrorMessage } from '../../../features/room/composerSendError';
-import { Spinner } from '../../../components/ui';
+import { Button, Spinner } from '../../../components/ui';
 
 type OAuthLoginSectionProps = {
   oauth: OAuthServerSummaryDto;

@@ -3,7 +3,6 @@ import {
   Box,
   config,
   Icon,
-  IconButton,
   Icons,
   IconSrc,
   Menu,
@@ -34,7 +33,7 @@ import { KeySymbol } from '../../utils/key-symbol';
 import { useSetting } from '../../state/hooks/settings';
 import { settingsAtom } from '../../state/settings';
 import { stopPropagation } from '../../utils/keyboard';
-import { Badge, Line } from '../ui';
+import { Badge, IconButton, Line } from '../ui';
 
 /**
  * Toolbar buttons act on click but never take focus on mouse down, so the

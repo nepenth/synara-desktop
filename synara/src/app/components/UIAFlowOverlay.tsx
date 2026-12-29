@@ -9,11 +9,10 @@ import {
   Tooltip,
   Icons,
   Icon,
-  IconButton,
 } from 'folds';
 import FocusTrap from './FocusTrap';
 import { ModalDialogBox } from './modal-dialog';
-import { Chip } from './ui';
+import { Chip, IconButton } from './ui';
 
 export type UIAFlowOverlayProps = {
   currentStep: number;

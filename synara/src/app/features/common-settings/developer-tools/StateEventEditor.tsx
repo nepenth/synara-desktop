@@ -1,15 +1,5 @@
 import React, { FormEventHandler, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Box,
-  Text,
-  Icon,
-  Icons,
-  IconButton,
-  Scroll,
-  config,
-  TextArea as TextAreaComponent,
-  Button,
-} from 'folds';
+import { Box, Text, Icon, Icons, Scroll, config, TextArea as TextAreaComponent } from 'folds';
 import { InlineMessage } from '../../../components/inline-message';
 import { SettingsTonalButton } from '../../settings/styles.css';
 import type { MatrixError } from '../../../utils/matrix';
@@ -32,7 +22,7 @@ import { sendLeftoverStateEvent } from '../../../components/nativeStateEventOwne
 
 import { sendNativeStateEvent } from '../../../native/nativeCommands';
 import { composerErrorMessage } from '../../room/composerSendError';
-import { Spinner } from '../../../components/ui';
+import { Button, IconButton, Spinner } from '../../../components/ui';
 const EDITOR_INTENT_SPACE_COUNT = 2;
 
 type StateEventEditProps = {

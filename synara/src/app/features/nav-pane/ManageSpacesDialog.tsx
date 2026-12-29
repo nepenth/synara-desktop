@@ -1,10 +1,7 @@
 import React, { FormEvent, useId, useState } from 'react';
 import {
   Box,
-  Button,
-  Checkbox,
   Icon,
-  IconButton,
   Icons,
   Input,
   Overlay,
@@ -34,7 +31,7 @@ import {
   ungroupFolder,
 } from './spaceOrder';
 import * as css from './NavPane.css';
-import { Avatar, Header } from '../../components/ui';
+import { Avatar, Button, Checkbox, Header, IconButton } from '../../components/ui';
 
 const nameOf = (spaceId: string): string => getNativeRoom(spaceId)?.name ?? spaceId;
 const NEW_FOLDER = '';

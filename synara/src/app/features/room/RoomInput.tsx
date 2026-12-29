@@ -17,10 +17,8 @@ import { useTranslation } from 'react-i18next';
 import { Descendant, Transforms, Editor } from 'slate';
 import {
   Box,
-  Button,
   Dialog,
   Icon,
-  IconButton,
   Icons,
   Input,
   Menu,
@@ -219,7 +217,7 @@ import {
   effectiveNativeAttachmentLimit,
   mediaConfigUploadLimit,
 } from '../../utils/nativeMediaLimits';
-import { Spinner } from '../../components/ui';
+import { Button, IconButton, Spinner } from '../../components/ui';
 
 /** The composer opens its GIF picker for /gif itself; Core runs every other command. */
 const GIF_COMMAND = 'gif';

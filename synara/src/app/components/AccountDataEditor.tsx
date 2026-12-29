@@ -4,9 +4,7 @@ import {
   Text,
   Icon,
   Icons,
-  IconButton,
   Input,
-  Button,
   TextArea as TextAreaComponent,
   Scroll,
   config,
@@ -22,7 +20,7 @@ import { SequenceCard } from './sequence-card';
 import { TextViewerContent } from './text-viewer';
 import { useTextAreaCodeEditor } from '../hooks/useTextAreaCodeEditor';
 import { composerErrorMessage } from '../features/room/composerSendError';
-import { Spinner } from './ui';
+import { Button, IconButton, Spinner } from './ui';
 
 const EDITOR_INTENT_SPACE_COUNT = 2;
 

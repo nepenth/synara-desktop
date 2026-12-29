@@ -1,5 +1,5 @@
 import React from 'react';
-import { Icon, IconButton, IconSrc, Text, Tooltip, TooltipProvider } from 'folds';
+import { Icon, IconSrc, Text, Tooltip, TooltipProvider } from 'folds';
 import { UnreadBadge } from '../../components/unread-badge';
 import {
   PageHeader,
@@ -21,6 +21,7 @@ import {
 } from './roomListPane';
 import { useToggleRoomList } from './useRoomListPane';
 import * as css from './RoomListToggleButton.css';
+import { IconButton } from '../../components/ui';
 
 /** A window with a left column; folds has no sidebar glyph. Filled: the list is shown. */
 const RoomListIconSrc: IconSrc = (filled) => (

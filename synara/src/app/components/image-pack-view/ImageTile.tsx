@@ -1,5 +1,5 @@
 import React, { FormEventHandler, ReactNode, useMemo } from 'react';
-import { Box, Button, Icon, IconButton, Icons, Input, Text } from 'folds';
+import { Box, Icon, Icons, Input, Text } from 'folds';
 import * as css from './style.css';
 import { PackImageReader } from '../../plugins/custom-emoji';
 import { SettingTile } from '../setting-tile';
@@ -7,6 +7,7 @@ import { useObjectURL } from '../../hooks/useObjectURL';
 import { createUploadAtom, TUploadAtom } from '../../state/upload';
 import { replaceSpaceWithDash } from '../../utils/common';
 import { resolveOptionalMatrixMediaUrl } from '../../matrix/media';
+import { Button, IconButton } from '../ui';
 
 type ImageTileProps = {
   defaultShortcode: string;

@@ -17,10 +17,7 @@ import { Modal } from '../../components/modal-dialog';
 import { ErrorBoundary } from 'react-error-boundary';
 import {
   Box,
-  Button,
-  Checkbox,
   Icon,
-  IconButton,
   Icons,
   Input,
   Menu,
@@ -256,7 +253,7 @@ import {
   nativeTimelineLoadErrorMessage,
   TIMELINE_ACTION_FAILED,
 } from './nativeTimelineErrorCopy';
-import { Avatar, Line, Spinner } from '../../components/ui';
+import { Avatar, Button, Checkbox, IconButton, Line, Spinner } from '../../components/ui';
 
 const HermesAgentCard = React.lazy(() =>
   import('../../components/hermes/HermesAgentCard').then((module) => ({

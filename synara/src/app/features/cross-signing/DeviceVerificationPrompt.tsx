@@ -1,16 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  Box,
-  Button,
-  config,
-  Icon,
-  IconButton,
-  Icons,
-  Overlay,
-  OverlayBackdrop,
-  OverlayCenter,
-  Text,
-} from 'folds';
+import { Box, config, Icon, Icons, Overlay, OverlayBackdrop, OverlayCenter, Text } from 'folds';
 import { Dialog } from '../../components/modal-dialog';
 import { InlineMessage } from '../../components/inline-message';
 import FocusTrap from '../../components/FocusTrap';
@@ -26,7 +15,7 @@ import {
   VERIFY_DEVICE_PROMPT_COPY,
 } from './nativeIdentityReset';
 import { useBlockWhatsNew } from '../../state/whatsNew';
-import { Header, Line, Spinner } from '../../components/ui';
+import { Button, Header, IconButton, Line, Spinner } from '../../components/ui';
 
 function RecoveryKeyStep() {
   const { status, loading, error, refresh } = useNativeSecretStorage();

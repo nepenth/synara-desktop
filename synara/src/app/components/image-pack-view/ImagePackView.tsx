@@ -1,12 +1,12 @@
 import React from 'react';
-import { Box, IconButton, Text, Icon, Icons, Scroll } from 'folds';
+import { Box, Text, Icon, Icons, Scroll } from 'folds';
 import { PackAddress } from '../../plugins/custom-emoji';
 import { Page, PageHeader, PageContent } from '../page';
 import { RoomImagePack } from './RoomImagePack';
 import { UserImagePack } from './UserImagePack';
 
 import { getNativeRoom } from '../../native/nativeSession';
-import { Chip } from '../ui';
+import { Chip, IconButton } from '../ui';
 type ImagePackViewProps = {
   address: PackAddress | undefined;
   requestClose: () => void;

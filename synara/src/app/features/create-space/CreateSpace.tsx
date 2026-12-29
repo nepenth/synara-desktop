@@ -1,5 +1,5 @@
 import React, { FormEventHandler, useCallback, useEffect, useState } from 'react';
-import { Box, Button, color, config, Icon, Icons, Input, Text, TextArea } from 'folds';
+import { Box, color, config, Icon, Icons, Input, Text, TextArea } from 'folds';
 import { SettingTile } from '../../components/setting-tile';
 import { SequenceCard } from '../../components/sequence-card';
 import {
@@ -26,7 +26,7 @@ import {
 } from '../../components/create-room';
 import { RoomType } from '../../../types/matrix/room';
 import { composerErrorMessage } from '../room/composerSendError';
-import { Spinner, Switch } from '../../components/ui';
+import { Button, Spinner, Switch } from '../../components/ui';
 
 const getCreateSpaceAccessToIcon = (access: CreateRoomAccess) => {
   if (access === CreateRoomAccess.Private) return Icons.SpaceLock;

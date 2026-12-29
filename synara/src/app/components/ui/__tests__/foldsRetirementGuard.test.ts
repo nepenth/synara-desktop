@@ -24,6 +24,10 @@ const RETIRED_FOLDS_EXPORTS = [
   'AvatarImage',
   'AvatarFallback',
   'Chip',
+  'Button',
+  'IconButton',
+  'Checkbox',
+  'ProgressBar',
 ];
 
 test('retired primitives are no longer imported or re-exported from folds', () => {
@@ -115,4 +119,34 @@ test('Synara retired-folds primitives preserve ADR 0006 accessibility invariants
   assert.match(chipCss, /span&:not\(\[role=button\]\), div&:not\(\[role=button\]\)/);
   assert.match(chipCss, /&:focus-visible/);
   assert.match(chipCss, /&:disabled, &\[aria-disabled=true\]/);
+
+  const buttonTsx = read('src/app/components/ui/Button.tsx');
+  const buttonCss = read('src/app/components/ui/Button.css.ts');
+  const iconButtonTsx = read('src/app/components/ui/IconButton.tsx');
+  const iconButtonCss = read('src/app/components/ui/IconButton.css.ts');
+  const checkboxTsx = read('src/app/components/ui/Checkbox.tsx');
+  const checkboxCss = read('src/app/components/ui/Checkbox.css.ts');
+  const progressBarTsx = read('src/app/components/ui/ProgressBar.tsx');
+  const progressBarCss = read('src/app/components/ui/ProgressBar.css.ts');
+
+  assert.match(buttonTsx, /data-ui-before=/);
+  assert.match(buttonTsx, /data-ui-after=/);
+  assert.match(buttonCss, /&:focus-visible/);
+  assert.match(buttonCss, /&:disabled, &\[aria-disabled=true\]/);
+  assert.match(buttonCss, /prefers-contrast: more/);
+
+  assert.match(iconButtonTsx, /AsIconButton = 'button'/);
+  assert.match(iconButtonCss, /&:focus-visible/);
+  assert.match(iconButtonCss, /&:disabled, &\[aria-disabled=true\]/);
+  assert.match(iconButtonCss, /prefers-contrast: more/);
+
+  assert.match(checkboxTsx, /type="checkbox"/);
+  assert.match(checkboxTsx, /aria-hidden="true"/);
+  assert.match(checkboxCss, /&:focus-visible/);
+  assert.match(checkboxCss, /&:disabled, &\[aria-disabled=true\]/);
+  assert.match(checkboxCss, /prefers-contrast: more/);
+
+  assert.match(progressBarTsx, /role="progressbar"/);
+  assert.match(progressBarCss, /continuousMotion\(/);
+  assert.match(progressBarCss, /prefers-reduced-motion: reduce/);
 });

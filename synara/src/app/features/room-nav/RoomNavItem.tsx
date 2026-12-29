@@ -6,19 +6,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import {
-  Box,
-  Icon,
-  IconButton,
-  Icons,
-  Text,
-  Menu,
-  MenuItem,
-  config,
-  PopOut,
-  toRem,
-  RectCords,
-} from 'folds';
+import { Box, Icon, Icons, Text, Menu, MenuItem, config, PopOut, toRem, RectCords } from 'folds';
 import classNames from 'classnames';
 import { useStore } from 'jotai';
 import { useFocusWithin, useHover } from 'react-aria';
@@ -69,7 +57,7 @@ import { handleVimListKey, resolveVimListKeys } from '../desktop-keyboard/vimLis
 import * as depthCss from '../../styles/Depth.css';
 import { PersonGlyph, roomGlyphFor } from '../../components/room-glyph';
 import { RoomFolderMenuItem } from '../room-folders/RoomFolderMenuItem';
-import { Line, Spinner } from '../../components/ui';
+import { IconButton, Line, Spinner } from '../../components/ui';
 
 type RoomNavItemMenuProps = {
   room: EventedRoomReading;

@@ -8,10 +8,8 @@ import React, {
 import dayjs from 'dayjs';
 import {
   Box,
-  Button,
   config,
   Icon,
-  IconButton,
   Icons,
   Input,
   Menu,
@@ -51,7 +49,7 @@ import {
   MAX_RECENT_PINNED_DAYS,
   MIN_RECENT_PINNED_DAYS,
 } from '../../../state/room-list/recentRooms';
-import { Header, Switch } from '../../../components/ui';
+import { Button, Header, IconButton, Switch } from '../../../components/ui';
 
 type DateHintProps = {
   hasChanges: boolean;

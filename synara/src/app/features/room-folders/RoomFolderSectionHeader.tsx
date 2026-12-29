@@ -2,7 +2,6 @@ import React, { MouseEventHandler, useState } from 'react';
 import {
   Box,
   Icon,
-  IconButton,
   Icons,
   Menu,
   MenuItem,
@@ -25,7 +24,7 @@ import {
   useRoomFoldersReadOnly,
 } from './roomFolderState';
 import type { RoomFolderUnread } from './roomFolderSections';
-import { Line, Spinner } from '../../components/ui';
+import { IconButton, Line, Spinner } from '../../components/ui';
 
 type RoomFolderSectionHeaderProps = {
   folderId: string;

@@ -1,5 +1,5 @@
 import React, { FormEventHandler, ReactNode, useCallback, useState } from 'react';
-import { Box, Text, Button, Icon, Icons, config } from 'folds';
+import { Box, Text, Icon, Icons, config } from 'folds';
 import { PasswordInput } from './password-input';
 import { InlineMessage } from './inline-message';
 import { ConfirmDialog } from './confirm-dialog';
@@ -17,7 +17,7 @@ import {
 } from '../features/secret-storage/nativeSecretStorage';
 import { InfoCard } from './info-card';
 import { composerErrorMessage } from '../features/room/composerSendError';
-import { Spinner } from './ui';
+import { Button, Spinner } from './ui';
 
 function RecoveryKeyReveal({ recoveryKey, onDone }: { recoveryKey: string; onDone: () => void }) {
   const [copied, setCopied] = useState(false);
