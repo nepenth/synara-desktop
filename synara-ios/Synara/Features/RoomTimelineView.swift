@@ -8477,7 +8477,8 @@ private struct TimelineRow: View {
             }
             .accessibilityIdentifier("TimelineItemDiscard-\(item.eventID)")
         }
-        if TimelineReactionTogglePolicy.canToggle(availability: availability, ownership: item.reactionOwnership) {
+        if item.isAgentApproval == false,
+           TimelineReactionTogglePolicy.canToggle(availability: availability, ownership: item.reactionOwnership) {
             quickReactionMenu
         }
         if availability.canReply {
@@ -8564,7 +8565,8 @@ private struct TimelineRow: View {
             elements.append(discard)
         }
 
-        if TimelineReactionTogglePolicy.canToggle(availability: availability, ownership: item.reactionOwnership) {
+        if item.isAgentApproval == false,
+           TimelineReactionTogglePolicy.canToggle(availability: availability, ownership: item.reactionOwnership) {
             let reactionActions = quickReactions.keys.map { key -> UIAction in
                 let accessibility = TimelineRowAccessibility.Action.toggleReaction(
                     key: key,
@@ -8874,7 +8876,7 @@ private struct TimelineRow: View {
                 )
             }
 
-            if item.reactions.isEmpty == false {
+            if item.reactions.isEmpty == false, item.isAgentApproval == false {
                 let canToggleReactions = TimelineReactionTogglePolicy.canToggle(
                     availability: availability,
                     ownership: item.reactionOwnership
@@ -10755,24 +10757,35 @@ private struct AgentApprovalPromptTimelineCard: View {
 
                 // One row when it fits; else Approve once above the other
                 // choices (when offered); at large Dynamic Type, one full-width button each.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: SynaraSpacing.small) {
-                        ForEach(visibleActions) { actionButton($0, stacked: false) }
-                    }
-                    if visibleActions.contains(.approveOnce) && visibleActions.count > 1 {
+                if visibleActions.contains(.approveOnce) && visibleActions.count > 1 {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: SynaraSpacing.small) {
+                            ForEach(visibleActions) { actionButton($0, stacked: false) }
+                        }
                         VStack(spacing: SynaraSpacing.small) {
                             actionButton(.approveOnce, stacked: true)
                             HStack(spacing: SynaraSpacing.small) {
                                 ForEach(visibleActions.filter { $0 != .approveOnce }) { actionButton($0, stacked: true) }
                             }
                         }
+                        VStack(spacing: SynaraSpacing.small) {
+                            ForEach(visibleActions) { actionButton($0, stacked: true) }
+                        }
                     }
-                    VStack(spacing: SynaraSpacing.small) {
-                        ForEach(visibleActions) { actionButton($0, stacked: true) }
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: SynaraSpacing.small) {
+                            ForEach(visibleActions) { actionButton($0, stacked: false) }
+                        }
+                        VStack(spacing: SynaraSpacing.small) {
+                            ForEach(visibleActions) { actionButton($0, stacked: true) }
+                        }
                     }
                 }
 
-                if prompt.offeredReactions.contains(.approveOnce) && !prompt.offeredReactions.contains(.approveSession) {
+                if prompt.offeredReactions.contains(.approveOnce)
+                    && !prompt.offeredReactions.contains(.approveSession)
+                    && prompt.replyInstructions?.localizedCaseInsensitiveContains("approve session") == true {
                     Text("To approve for the whole session, reply !approve session.")
                         .font(SynaraTypography.messageMeta)
                         .foregroundStyle(SynaraColor.secondaryText)

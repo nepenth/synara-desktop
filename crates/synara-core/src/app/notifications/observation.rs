@@ -661,7 +661,14 @@ pub fn project_observation(
         return None;
     }
     let origin_server_ts: u64 = event.origin_server_ts().0.into();
-    if now_ms.saturating_sub(origin_server_ts) > NOTIFICATION_OBSERVATION_WINDOW_MS {
+    let age_ms = now_ms.saturating_sub(origin_server_ts);
+    let within_approval_max = age_ms <= crate::app::agent_approvals::AGENT_APPROVAL_MAX_TTL_MS
+        && matches!(
+            event,
+            AnySyncMessageLikeEvent::RoomMessage(SyncMessageLikeEvent::Original(message))
+                if crate::app::agent_approvals::is_agent_approval_prompt(message.content.body())
+        );
+    if age_ms > NOTIFICATION_OBSERVATION_WINDOW_MS && !within_approval_max {
         return None;
     }
     let agent_approval = match event {

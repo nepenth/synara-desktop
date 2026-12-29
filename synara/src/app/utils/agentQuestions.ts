@@ -43,7 +43,8 @@ export type AgentQuestionSettlement =
   | { kind: 'expired' }
   | { kind: 'cancelled' };
 
-const NUMBER_LIST = /^\d+(?:[\s,]+\d+)*$/;
+const MULTI_NUMBER_LIST = /^\d+(?:[\s,]+\d+)*$/;
+const SINGLE_NUMBER_LIST = /^\d+(?:\s*,\s*\d+)*$/;
 
 const choiceLabel = (question: NativeTimelineAgentQuestion, index: number): string =>
   question.choices?.find((choice) => choice.index === index)?.label ?? String(index);
@@ -59,9 +60,11 @@ export function describeAgentQuestionReply(
   const text = body.trim();
   if (!text) return { kind: 'pending' };
   if (text.toLowerCase() === 'skip' && question.allowSkip) return { kind: 'skipped' };
-  if (NUMBER_LIST.test(text) && (question.choices?.length ?? 0) > 0) {
+  const numberPattern = question.multiSelect ? MULTI_NUMBER_LIST : SINGLE_NUMBER_LIST;
+  if (numberPattern.test(text) && (question.choices?.length ?? 0) > 0) {
     const labels = text
-      .split(/[\s,]+/)
+      .split(question.multiSelect ? /[\s,]+/ : ',')
+      .map((part) => part.trim())
       .filter(Boolean)
       .map((part) => Number.parseInt(part, 10))
       .map((index) => choiceLabel(question, index));

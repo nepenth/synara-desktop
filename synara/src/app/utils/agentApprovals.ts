@@ -369,6 +369,19 @@ function normalizedApprovalHeading(body: string): string | undefined {
     .trim();
 }
 
+function containsSmartDenyOutsideFence(body: string): boolean {
+  let inFence = false;
+  for (const line of body.split('\n')) {
+    const trimmed = line.trimStart();
+    if (trimmed.startsWith('```')) {
+      inFence = !inFence;
+      continue;
+    }
+    if (!inFence && trimmed.toLowerCase().includes('smart deny')) return true;
+  }
+  return false;
+}
+
 export function agentApprovalPromptTitle(body: string): string {
   switch (normalizedApprovalHeading(body)) {
     case 'hermes wants to schedule a job':
@@ -377,23 +390,32 @@ export function agentApprovalPromptTitle(body: string): string {
       return 'Approval Required: Scheduled Jobs';
     case 'hermes wants to change a scheduled job':
       return 'Approval Required: Schedule Change';
+    case 'hermes wants to start a paid video':
+      return 'Approval Required: Paid Video';
     case 'smart deny — owner override for one operation':
     case 'smart deny - owner override for one operation':
       return 'Approval Required: Smart DENY Override';
     default:
+      if (containsSmartDenyOutsideFence(body)) {
+        return 'Approval Required: Smart DENY Override';
+      }
       return 'Approval Required: Dangerous Command';
   }
 }
 
 export function parseAgentApprovalTtlMs(body: string): number {
+  let inFence = false;
   for (const line of body.split('\n')) {
-    const lower = line.toLowerCase();
+    const trimmed = line.trimStart();
+    if (trimmed.startsWith('```')) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    const lower = trimmed.toLowerCase();
     const mentionsDeadline =
-      lower.includes("don't answer") ||
-      lower.includes('don\u2019t answer') ||
-      lower.includes('will not') ||
-      lower.includes('expires') ||
-      lower.includes('timeout');
+      lower.includes("if you don't answer within ") ||
+      lower.includes('if you don\u2019t answer within ');
     if (!mentionsDeadline) continue;
     const match = lower.match(/\bwithin\s+(\d+)\s+(seconds?|secs?|minutes?|mins?|hours?|hrs?)\b/);
     if (!match) continue;

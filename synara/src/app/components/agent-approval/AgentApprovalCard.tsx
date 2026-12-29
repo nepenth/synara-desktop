@@ -363,19 +363,23 @@ export function AgentApprovalCard({
             This approval request has expired.
           </Text>
         )}
-        {!isResolved && !isExpired && offersApproveOnce && !offersApproveSession && (
-          <details className={css.MoreWays}>
-            <summary className={css.MoreWaysSummary}>
-              <Text as="span" size="T200" priority="300">
-                More ways to approve
+        {!isResolved &&
+          !isExpired &&
+          offersApproveOnce &&
+          !offersApproveSession &&
+          Boolean(prompt.replyInstructions?.toLowerCase().includes('approve session')) && (
+            <details className={css.MoreWays}>
+              <summary className={css.MoreWaysSummary}>
+                <Text as="span" size="T200" priority="300">
+                  More ways to approve
+                </Text>
+              </summary>
+              <Text size="T200" priority="300">
+                To approve for this session only, open the message and reply{' '}
+                <code>!approve session</code>.
               </Text>
-            </summary>
-            <Text size="T200" priority="300">
-              To approve for this session only, open the message and reply{' '}
-              <code>!approve session</code>.
-            </Text>
-          </details>
-        )}
+            </details>
+          )}
         {isResolved && (
           <Box direction="Column" gap="100">
             <Text size="T300" priority="400">

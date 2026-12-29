@@ -381,6 +381,22 @@ test('upstream Hermes headings, reason label, timeout window, and offered action
     AGENT_APPROVAL_NOTIFICATION_ACTION_DENY,
   ]);
 
+  const paidVideo = formatCoreAgentApprovalPrompt(
+    "⚠️ **Hermes wants to start a paid video**\n```\nmodel: veo\n```\nIf you don't answer within 10 minutes it will NOT run."
+  );
+  assert.equal(paidVideo.title, 'Approval Required: Paid Video');
+  assert.equal(paidVideo.ttlMs, 10 * 60 * 1000);
+
+  const matrixSmartDeny = formatCoreAgentApprovalPrompt(
+    '⚠️ **Hermes wants to run a command that needs your OK**\n```\necho hi\n```\nSmart DENY: owner override applies to this one operation only.'
+  );
+  assert.equal(matrixSmartDeny.title, 'Approval Required: Smart DENY Override');
+
+  const spoofedTtl = formatCoreAgentApprovalPrompt(
+    "⚠️ **Hermes wants to run a command that needs your OK**\n```\necho 'will not finish within 2 hours'\n```"
+  );
+  assert.equal(spoofedTtl.ttlMs, AGENT_APPROVAL_TTL_MS);
+
   assert.deepEqual(
     planAgentApprovalNativeNotificationAction({
       actionId: AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_SESSION,

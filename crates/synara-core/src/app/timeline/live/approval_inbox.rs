@@ -4,7 +4,8 @@
 use super::approval_history::{ApprovalHistory, RoomHistory};
 use super::*;
 use crate::app::agent_approvals::{
-    classify_agent_approval, is_eligible_agent_approval_prompt, AGENT_APPROVAL_TTL_MS,
+    classify_agent_approval, is_eligible_agent_approval_prompt, parse_agent_approval_ttl_ms,
+    AGENT_APPROVAL_MAX_TTL_MS, AGENT_APPROVAL_TTL_MS,
 };
 use tokio::sync::Semaphore;
 mod room_monitor;
@@ -159,18 +160,21 @@ impl ApprovalInboxOwner {
         // Looking at latest_event is a local cache read: badge polling never
         // creates a live timeline for every joined room. Known pending requests
         // remain candidates even after a newer ordinary message becomes latest.
-        let mut candidates = HashMap::new();
+        let mut candidates: HashMap<String, (u64, u64)> = HashMap::new();
         for room in &joined {
             let id = room.room_id().to_string();
             let known = self
                 .rooms
                 .get(&id)
                 .and_then(|entry| entry.state.lock().ok())
-                .map(|state| pending_until(&state, own_user.as_str(), now, decisions, &id))
-                .unwrap_or_default();
-            let until = known.max(latest_candidate_until(room, own_user.as_str(), now).await);
-            if until > now {
-                candidates.insert(id, until);
+                .and_then(|state| pending_window(&state, own_user.as_str(), now, decisions, &id));
+            let latest = latest_candidate_window(room, own_user.as_str(), now).await;
+            let best = match (known, latest) {
+                (Some(a), Some(b)) => Some(if b.1 > a.1 { b } else { a }),
+                (a, b) => a.or(b),
+            };
+            if let Some(window) = best.filter(|(_, until)| *until > now) {
+                candidates.insert(id, window);
             }
         }
         let running = self
@@ -181,7 +185,7 @@ impl ApprovalInboxOwner {
         let is_new_candidate = |id: &str, started_ms: u64| {
             candidates
                 .get(id)
-                .is_some_and(|until| until.saturating_sub(AGENT_APPROVAL_TTL_MS) > started_ms)
+                .is_some_and(|&(origin, _)| origin > started_ms)
         };
         let waiting_candidates = candidates
             .keys()
@@ -297,7 +301,7 @@ impl ApprovalInboxOwner {
             let own_user = own_user.to_owned();
             let room = room.clone();
             let reusable = reusable.get(&id).cloned();
-            let candidate_until = candidates.get(&id).copied().unwrap_or_default();
+            let candidate_until = candidates.get(&id).map_or(0, |&(_, until)| until);
             entry.started_ms = now;
             struct Observing(Arc<std::sync::Mutex<RoomSnapshot>>);
             impl Drop for Observing {
@@ -352,9 +356,10 @@ impl ApprovalInboxOwner {
                     .state
                     .lock()
                     .map_err(|_| "agent-approval-inbox-state-poisoned")?;
-                state
-                    .items
-                    .retain(|item| now.saturating_sub(item.origin_server_ts) < HISTORY_MS);
+                state.items.retain(|item| {
+                    let retention_ms = HISTORY_MS.max(parse_agent_approval_ttl_ms(&item.body));
+                    now.saturating_sub(item.origin_server_ts) < retention_ms
+                });
                 checked_all &= state.checked;
                 deferred |= state.deferred;
                 snapshot.loading |=
@@ -420,19 +425,19 @@ impl ApprovalInboxOwner {
     }
 }
 
-async fn latest_candidate_until(room: &Room, own_user: &str, now: u64) -> u64 {
+async fn latest_candidate_window(room: &Room, own_user: &str, now: u64) -> Option<(u64, u64)> {
     use matrix_sdk::latest_events::LatestEventValue;
     use matrix_sdk::ruma::events::room::encrypted::OriginalSyncRoomEncryptedEvent;
     let LatestEventValue::Remote(event) = room.latest_event() else {
-        return 0;
+        return None;
     };
     let Ok(parsed) = serde_json::from_str::<serde_json::Value>(event.raw().json().get()) else {
-        return 0;
+        return None;
     };
     let sender = parsed["sender"].as_str().unwrap_or_default();
     let origin_server_ts = parsed["origin_server_ts"].as_u64().unwrap_or_default();
-    if origin_server_ts == 0 || now.saturating_sub(origin_server_ts) >= HISTORY_MS {
-        return 0;
+    if origin_server_ts == 0 || now.saturating_sub(origin_server_ts) >= AGENT_APPROVAL_MAX_TTL_MS {
+        return None;
     }
     let body = if let Some(body) = parsed.pointer("/content/body").and_then(|v| v.as_str()) {
         body.to_owned()
@@ -443,47 +448,43 @@ async fn latest_candidate_until(room: &Room, own_user: &str, now: u64) -> u64 {
         let Ok(encrypted) = serde_json::from_str::<
             matrix_sdk::ruma::serde::Raw<OriginalSyncRoomEncryptedEvent>,
         >(event.raw().json().get()) else {
-            return 0;
+            return None;
         };
         let Ok(decrypted) = room.decrypt_event(&encrypted, None).await else {
-            return 0;
+            return None;
         };
         let Ok(decrypted) = serde_json::from_str::<serde_json::Value>(decrypted.raw().json().get())
         else {
-            return 0;
+            return None;
         };
-        let Some(body) = decrypted
+        let body = decrypted
             .pointer("/content/body")
             .and_then(|v| v.as_str())
-            .filter(|body| !body.is_empty())
-        else {
-            return 0;
-        };
+            .filter(|body| !body.is_empty())?;
         body.to_owned()
     } else {
-        return 0;
+        return None;
     };
     classify_agent_approval(&body, sender, own_user, origin_server_ts, now, [])
         .ok()
         .filter(|c| !c.expired)
-        .map_or(0, |c| c.expires_at)
+        .map(|c| (origin_server_ts, c.expires_at))
 }
 
-fn pending_until(
+fn pending_window(
     state: &RoomSnapshot,
     own_user: &str,
     now: u64,
     decisions: &HashSet<(String, String)>,
     room_id: &str,
-) -> u64 {
+) -> Option<(u64, u64)> {
     state
         .items
         .iter()
         .filter_map(|item| project_approval(room_id, item, own_user, now, decisions))
         .filter(|item| item.status == NativeAgentApprovalInboxStatus::Pending)
-        .map(|item| item.expires_at)
-        .max()
-        .unwrap_or_default()
+        .map(|item| (item.origin_server_ts, item.expires_at))
+        .max_by_key(|&(_, until)| until)
 }
 
 fn project_approval(
@@ -504,7 +505,9 @@ fn project_approval(
             .map(|reaction| (reaction.key.as_str(), reaction.me)),
     )
     .ok()?;
-    if now.saturating_sub(item.origin_server_ts) >= HISTORY_MS || item.decryption_state.is_some() {
+    let retention_ms = HISTORY_MS.max(parse_agent_approval_ttl_ms(&item.body));
+    if now.saturating_sub(item.origin_server_ts) >= retention_ms || item.decryption_state.is_some()
+    {
         return None;
     }
     let decided =
@@ -574,7 +577,8 @@ fn publish_observed(
             {
                 pending_decryption = true;
             }
-            now.saturating_sub(item.origin_server_ts) < HISTORY_MS
+            let retention_ms = HISTORY_MS.max(parse_agent_approval_ttl_ms(&item.body));
+            now.saturating_sub(item.origin_server_ts) < retention_ms
                 && is_eligible_agent_approval_prompt(&item.body, &item.sender, own_user)
         })
         .collect();

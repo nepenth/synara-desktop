@@ -29,13 +29,14 @@ pub const AGENT_APPROVAL_TERMINAL_REACTIONS: [&str; 6] = [
     AGENT_APPROVAL_REACTION_DENY_ALTERNATE,
 ];
 
-const APPROVAL_HEADINGS: [&str; 8] = [
+const APPROVAL_HEADINGS: [&str; 9] = [
     "approval required: dangerous command",
     "dangerous command requires approval",
     "hermes wants to run a command that needs your ok",
     "hermes wants to schedule a job",
     "hermes wants to schedule these jobs",
     "hermes wants to change a scheduled job",
+    "hermes wants to start a paid video",
     "smart deny — owner override for one operation",
     "smart deny - owner override for one operation",
 ];
@@ -62,15 +63,32 @@ pub fn is_agent_approval_prompt(body: &str) -> bool {
         .is_some_and(|heading| APPROVAL_HEADINGS.contains(&heading.as_str()))
 }
 
+fn contains_smart_deny_outside_fence(body: &str) -> bool {
+    let mut in_fence = false;
+    for line in body.lines() {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("```") {
+            in_fence = !in_fence;
+            continue;
+        }
+        if !in_fence && trimmed.to_ascii_lowercase().contains("smart deny") {
+            return true;
+        }
+    }
+    false
+}
+
 pub fn agent_approval_prompt_title(body: &str) -> &'static str {
     match normalized_approval_heading(body).as_deref() {
         Some("hermes wants to schedule a job") => "Approval Required: Scheduled Job",
         Some("hermes wants to schedule these jobs") => "Approval Required: Scheduled Jobs",
         Some("hermes wants to change a scheduled job") => "Approval Required: Schedule Change",
+        Some("hermes wants to start a paid video") => "Approval Required: Paid Video",
         Some("smart deny — owner override for one operation")
         | Some("smart deny - owner override for one operation") => {
             "Approval Required: Smart DENY Override"
         }
+        _ if contains_smart_deny_outside_fence(body) => "Approval Required: Smart DENY Override",
         _ => "Approval Required: Dangerous Command",
     }
 }
@@ -95,13 +113,19 @@ fn strip_reason_prefix(line: &str) -> Option<&str> {
 /// prompt's deadline line (e.g. `"If you don't answer within 15 minutes it
 /// will NOT run."`). Falls back to `AGENT_APPROVAL_TTL_MS` (5 minutes).
 pub fn parse_agent_approval_ttl_ms(body: &str) -> u64 {
+    let mut in_fence = false;
     for line in body.lines() {
-        let lower = line.to_ascii_lowercase();
-        let mentions_deadline = lower.contains("don't answer")
-            || lower.contains("don\u{2019}t answer")
-            || lower.contains("will not")
-            || lower.contains("expires")
-            || lower.contains("timeout");
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("```") {
+            in_fence = !in_fence;
+            continue;
+        }
+        if in_fence {
+            continue;
+        }
+        let lower = trimmed.to_ascii_lowercase();
+        let mentions_deadline = lower.contains("if you don't answer within ")
+            || lower.contains("if you don\u{2019}t answer within ");
         if !mentions_deadline {
             continue;
         }
@@ -1208,6 +1232,33 @@ mod tests {
         )
         .unwrap();
         assert_eq!(already.status, AgentApprovalDecisionStatus::AlreadyDecided);
+
+        // Paid-video spend approval heading and title.
+        let paid_video =
+            "⚠️ **Hermes wants to start a paid video**\n```\nmodel: veo\n```\nIf you don't answer within 10 minutes it will NOT run.";
+        assert!(is_agent_approval_prompt(paid_video));
+        assert_eq!(
+            agent_approval_prompt_title(paid_video),
+            "Approval Required: Paid Video"
+        );
+        assert_eq!(parse_agent_approval_ttl_ms(paid_video), 10 * 60 * 1000);
+
+        // Matrix Smart DENY keeps the command heading and puts Smart DENY in the body.
+        let matrix_smart_deny = "⚠️ **Hermes wants to run a command that needs your OK**\n```\necho hi\n```\nSmart DENY: owner override applies to this one operation only.";
+        assert_eq!(
+            agent_approval_prompt_title(matrix_smart_deny),
+            "Approval Required: Smart DENY Override"
+        );
+
+        // Fenced command text containing "will not finish within 2 hours" must not spoof TTL.
+        let spoofed_ttl = "⚠️ **Hermes wants to run a command that needs your OK**\n```\necho 'will not finish within 2 hours'\n```\nWhy it was flagged: long job";
+        assert_eq!(
+            parse_agent_approval_ttl_ms(spoofed_ttl),
+            AGENT_APPROVAL_TTL_MS
+        );
+        let spoofed_with_real =
+            format!("{spoofed_ttl}\n\nIf you don't answer within 90 seconds it will NOT run.");
+        assert_eq!(parse_agent_approval_ttl_ms(&spoofed_with_real), 90_000);
     }
 
     /// iOS's NSE mirrors this rule in Swift (`SynaraAgentApprovalFreshness`)

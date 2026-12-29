@@ -348,6 +348,7 @@ struct ObservedEvent {
     is_encrypted: bool,
     push: NotificationPushEvaluation,
     agent_approval: bool,
+    agent_approval_title: Option<&'static str>,
     agent_policy_filtered: bool,
     /// Push-rule outcome used when an urgent approval is over its room budget
     /// and is delivered as an ordinary message instead.
@@ -626,6 +627,7 @@ impl NativeNotificationDecisionOwner {
                     is_encrypted: false,
                     push: NotificationPushEvaluation::surface(),
                     agent_approval: false,
+                    agent_approval_title: None,
                     agent_policy_filtered: false,
                     message_push: NotificationPushEvaluation::surface(),
                     room_name: None,
@@ -662,7 +664,10 @@ impl NativeNotificationDecisionOwner {
         let (kind, title, body) = if urgent {
             (
                 NotificationDecisionKind::AgentApproval,
-                "Approval Required: Dangerous Command".to_owned(),
+                observed
+                    .agent_approval_title
+                    .unwrap_or("Approval Required: Dangerous Command")
+                    .to_owned(),
                 format!(
                     "Review a request in {}.",
                     room_name.as_deref().unwrap_or("Synara")
@@ -798,6 +803,20 @@ impl NativeNotificationDecisionOwner {
             None
         };
         let approval = approval && trust != Some(super::ApprovalAlertTrust::NotAnAgent);
+        let agent_approval_title = if approval {
+            match &timeline {
+                matrix_sdk::ruma::events::AnySyncTimelineEvent::MessageLike(
+                    matrix_sdk::ruma::events::AnySyncMessageLikeEvent::RoomMessage(message),
+                ) => message.as_original().map(|original| {
+                    crate::app::agent_approvals::agent_approval_prompt_title(
+                        original.content.body(),
+                    )
+                }),
+                _ => None,
+            }
+        } else {
+            None
+        };
         if !approval {
             if let matrix_sdk::ruma::events::AnySyncTimelineEvent::MessageLike(
                 matrix_sdk::ruma::events::AnySyncMessageLikeEvent::RoomMessage(message),
@@ -810,6 +829,7 @@ impl NativeNotificationDecisionOwner {
                             is_encrypted,
                             push: NotificationPushEvaluation::surface(),
                             agent_approval: false,
+                            agent_approval_title: None,
                             agent_policy_filtered: true,
                             message_push: NotificationPushEvaluation::surface(),
                             room_name,
@@ -851,6 +871,7 @@ impl NativeNotificationDecisionOwner {
                 message_push
             },
             agent_approval: approval,
+            agent_approval_title,
             agent_policy_filtered: false,
             message_push,
             room_name,

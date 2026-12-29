@@ -240,7 +240,7 @@ enum SynaraAgentApprovalPromptDetector {
             sourceContext: extracted.sourceContext,
             replyInstructions: extracted.replyInstructions,
             ttlMilliseconds: extracted.ttlMs,
-            offeredReactions: offered.isEmpty ? [.approveOnce, .approveAlways, .deny] : offered
+            offeredReactions: offered.isEmpty ? [.deny] : offered
         )
     }
 }

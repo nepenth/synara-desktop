@@ -54,7 +54,7 @@
         },
         "decision": {
           "type": "string",
-          "enum": ["approve_once", "approve_always", "deny"]
+          "enum": ["approve_once", "approve_session", "approve_always", "deny"]
         },
         "decidedAt": {
           "type": "number",
