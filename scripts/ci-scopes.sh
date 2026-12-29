@@ -149,6 +149,7 @@ fi
 SYNAPSE_PATHS_CHANGED=false
 if changed .github/workflows/ci.yml scripts/ci-scopes.sh scripts/synapse-integration.sh \
   integration/synapse Cargo.lock crates/synara-core/src crates/synara-core/Cargo.toml \
+  crates/synara-types/src crates/synara-types/Cargo.toml \
   src-tauri/src/matrix src-tauri/src/bridge src-tauri/Cargo.toml; then
   SYNAPSE_PATHS_CHANGED=true
 fi

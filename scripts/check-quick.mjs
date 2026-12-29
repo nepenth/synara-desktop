@@ -44,6 +44,9 @@ export const planQuickChecks = (changedFiles) => {
   const packages = Object.entries(WORKSPACE_CRATES)
     .filter(([dir]) => workspaceWide || files.some((file) => file.startsWith(`${dir}/`)))
     .map(([, name]) => name);
+  if (packages.includes("synara-types") && !packages.includes("synara-core")) {
+    packages.push("synara-core");
+  }
   const desktop = workspaceWide || files.some((file) => file.startsWith("src-tauri/"));
 
   const clippy = [];
