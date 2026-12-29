@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## [3.20.1] - 2026-12-29
+
+- X post & video embeds (desktop & iOS): switched from X's blocked `cdn.syndication.twimg.com/tweet-result` endpoint (`HTTP 403`) to X's official first-party `platform.twitter.com/embed/Tweet.html` embed (`dnt=true`, no third-party proxies) with light/dark theme matching, dynamic resizing up to `2400px`, 15s load timeout, and removal of the obsolete `desktop_x_post` command (`#1385`).
+- Embed security & parity hardening (desktop & iOS): added desktop `frame-src https://platform.twitter.com` CSP pinning, platform-scoped `on_navigation` (strictly app-origin on Windows) with a main-frame `on_page_load` backstop, `desktop_bridge.js` top-frame/origin guard, origin-scoped Linux media permissions, `sandbox="allow-scripts allow-same-origin allow-popups"`, `isSynaraDesktop()` gating, and generation-scoped `embedId` resets; on iOS, added a non-persistent `WKWebView` (`UIViewRepresentable`) with JS + native `WKScriptMessage.frameInfo` origin checks, `decidePolicyFor navigationResponse` (HTTP 2xx) and `didCommit` URL validation, `linkActivated` popup gating, `WebKitErrorDomain` 102 ignoring, and retained `ResizeObserver` sizing.
+- IPv6 filtering & privacy copy (desktop & iOS): expanded IPv6 link-local filtering to full `fe80::/10` (`fe8`/`fe9`/`fea`/`feb`) across `desktop_url.rs`, `remoteContent.ts`, and `RemoteContent.swift`; updated **Show X posts** Settings descriptions (temporary storage on iOS, potential cookies/site data on desktop) and `docs/desktop-matrix-sdk-boundaries.md`.
+
 ## [3.20.0] - 2026-12-27
 
 - Live Voice UI/UX overhaul (desktop & iOS): standardized terminology on **Live Voice**, redesigned the in-room Live Voice dock and standalone Direct Live Voice modal/sheet with non-clipping controls, room-context clarity when switching rooms during an active call, explicit Gemini Live mic-mode lock indicators, scoped error dismissal, and direct navigation to **Settings → Voice**.
