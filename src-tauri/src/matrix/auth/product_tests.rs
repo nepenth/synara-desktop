@@ -3294,18 +3294,27 @@ fn a_server_ended_session_keeps_its_store_and_records_only_a_soft_logout() {
 #[test]
 fn sign_out_wipe_is_durable_and_a_server_ended_session_is_never_wiped() {
     let wipe = AUTH_PRODUCT_COMMANDS_SOURCE
-        .split("pub(super) fn wipe_after_sign_out_with<")
+        .split("pub(super) fn wipe_after_sign_out(")
         .nth(1)
         .and_then(|source| source.split("\n}\n").next())
         .expect("wipe helper");
-    assert!(wipe.contains("wipe_account_store_durably("));
-    assert!(wipe.contains("mark_wipe_pending("));
-    assert!(!wipe.contains("wipe_account_store("));
-    let ended = AUTH_PRODUCT_COMMANDS_SOURCE
-        .split("pub(super) fn record_server_ended_session(")
+    assert!(wipe.contains("wipe_after_sign_out_with("));
+    assert!(AUTH_PRODUCT_COMMANDS_SOURCE.contains("record_server_ended_session"));
+    let core_sign_out =
+        include_str!("../../../../crates/synara-core/src/app/lifecycle/session/sign_out.rs");
+    let core_wipe = core_sign_out
+        .split("pub fn wipe_after_sign_out_with<")
         .nth(1)
         .and_then(|source| source.split("\n}\n").next())
-        .expect("server-ended helper");
+        .expect("core wipe helper");
+    assert!(core_wipe.contains("wipe_account_store_durably("));
+    assert!(core_wipe.contains("mark_wipe_pending("));
+    assert!(!core_wipe.contains("wipe_account_store("));
+    let ended = core_sign_out
+        .split("pub fn record_server_ended_session(")
+        .nth(1)
+        .and_then(|source| source.split("\n}\n").next())
+        .expect("core server-ended helper");
     assert!(ended.contains("record_soft_logout("));
     assert!(ended.contains("clear_session_end_record("));
     assert!(!ended.contains("wipe"));

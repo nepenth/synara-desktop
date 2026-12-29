@@ -59,9 +59,9 @@ use crate::matrix::backup::live::{
     self as live_backup, NativeBackupOperationResult, NativeBackupStatus,
 };
 
-use crate::matrix::client_builder::{
-    build_unauthenticated_client, desktop_client_config, ClientBuilderError,
-};
+#[cfg(test)]
+use crate::matrix::client_builder::ClientBuilderError;
+use crate::matrix::client_builder::{build_unauthenticated_client, desktop_client_config};
 
 use crate::matrix::cross_signing::live::{NativeCrossSigningSetupResult, NativeCrossSigningStatus};
 
@@ -106,10 +106,12 @@ use crate::matrix::spaces::{
     NativeSpaceChildrenSnapshot, NativeSpaceHierarchySnapshot, NativeSpaceParentsSnapshot,
 };
 
+#[cfg(test)]
 use crate::matrix::store::{
-    get_or_migrate_store_key, migrate_store_to_current, reset_store_for_recovery,
-    store_key_after_confirmed_reset, AccountIdentity, KeyringStoreKeyVault, StoreKeyMaterial,
-    StoreKeyVault, StoreKeyVaultError, StoreMigrationError, StorePaths,
+    get_or_migrate_store_key, migrate_store_to_current, StoreKeyVaultError, StoreMigrationError,
+};
+use crate::matrix::store::{
+    AccountIdentity, KeyringStoreKeyVault, StoreKeyMaterial, StoreKeyVault, StorePaths,
 };
 
 use crate::matrix::sync::{
