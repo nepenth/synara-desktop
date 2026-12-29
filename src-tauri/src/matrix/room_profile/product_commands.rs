@@ -25,7 +25,6 @@ const DIRECTORY_VISIBILITY_SET_SDK_FAILED: &str =
     "v-send.r-room-profile-directory-visibility-set-sdk-failed";
 
 #[cfg(test)]
-#[cfg(test)]
 use matrix_sdk::ruma::OwnedRoomId;
 
 pub use synara_core::app::room_profile::{

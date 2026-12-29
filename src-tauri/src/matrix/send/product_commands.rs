@@ -1,6 +1,5 @@
 use super::*;
 #[cfg(test)]
-#[cfg(test)]
 use matrix_sdk::ruma::events::room::message::RoomMessageEventContent;
 
 #[tauri::command]

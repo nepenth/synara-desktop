@@ -14,7 +14,8 @@ fn desktop_download_owner_resolves_timeline_handles() {
     let download = include_str!("../../../src-tauri/src/matrix/media/product_commands.rs");
     assert!(download.contains("is_timeline_media_handle"));
     assert!(download.contains("resolve_timeline_media"));
-    assert!(download.contains("MediaSource::Plain"));
+    assert!(download.contains("download_file_with_progress"));
+    assert!(download.contains("download_plain_mxc_file_with_progress"));
     assert!(!download.contains("matrix_login_password"));
 }
 

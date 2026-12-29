@@ -36,11 +36,10 @@ pub async fn matrix_device_delete_password(
     if password.is_empty() {
         return Err(map_device_error("v-crypto.7-device-delete-password-empty"));
     }
-    let devices = {
-        let mut session = state.session.lock().await;
-        Arc::clone(&require_device_session_mut(session.as_mut())?.devices)
-    };
-    devices
+    let mut session = state.session.lock().await;
+    let active = require_device_session_mut(session.as_mut())?;
+    active
+        .devices
         .authenticate_delete_password(operation_id, session_generation, &password)
         .await
         .map_err(map_device_error)

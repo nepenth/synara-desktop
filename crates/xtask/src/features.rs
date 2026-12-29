@@ -54,6 +54,19 @@ const DESKTOP_FORBIDDEN_PROD_CRATES: &[&str] = &[
     "ruma",
 ];
 
+const DESKTOP_REQUIRED_SDK_FEATURES: &[&str] = &[
+    "sqlite",
+    "bundled-sqlite",
+    "rustls-aws-lc-rs",
+    "markdown",
+    "qrcode",
+    "unstable-msc3814",
+    "unstable-msc4426",
+    "experimental-widgets",
+    "experimental-search",
+    "experimental-encrypted-state-events",
+];
+
 #[derive(Debug, Deserialize)]
 pub struct CargoMetadata {
     pub packages: Vec<MetadataPackage>,
@@ -227,14 +240,19 @@ pub fn validate_manifest_metadata(meta: &CargoMetadata) -> Result<(), String> {
             return Err(format!("synara-nse-core must not define feature {feat}"));
         }
     }
-    if let Some(desktop) = meta.packages.iter().find(|p| p.name == "synara") {
-        for dep in &desktop.dependencies {
-            if dep.kind.is_none() && DESKTOP_FORBIDDEN_PROD_CRATES.contains(&dep.name.as_str()) {
-                return Err(format!(
-                    "desktop package synara must not have a normal dependency on {}",
-                    dep.name
-                ));
-            }
+    let desktop = meta
+        .packages
+        .iter()
+        .find(|p| p.name == "synara")
+        .ok_or_else(|| "workspace metadata missing synara".to_owned())?;
+    for dep in &desktop.dependencies {
+        if dep.kind.as_deref() != Some("dev")
+            && DESKTOP_FORBIDDEN_PROD_CRATES.contains(&dep.name.as_str())
+        {
+            return Err(format!(
+                "desktop package synara must not have a normal/build dependency on {}",
+                dep.name
+            ));
         }
     }
     Ok(())
@@ -255,13 +273,26 @@ pub fn check_desktop_graph(
             "Desktop must not compile Apple UniFFI runtime or scaffolding ({target})"
         ));
     }
-    if !packages
-        .get("synara-core")
-        .is_some_and(|f| f.contains("full-app"))
-    {
+    let core_features = packages.get("synara-core");
+    if !core_features.is_some_and(|f| f.contains("full-app")) {
         return Err(format!(
             "Desktop must retain full application owners ({target})"
         ));
+    }
+    if !core_features.is_some_and(|f| f.contains("search-index")) {
+        return Err(format!(
+            "Desktop must retain search-index on synara-core ({target})"
+        ));
+    }
+    let sdk_features = packages
+        .get("matrix-sdk")
+        .ok_or_else(|| format!("Desktop graph missing matrix-sdk ({target})"))?;
+    for feat in DESKTOP_REQUIRED_SDK_FEATURES {
+        if !sdk_features.contains(*feat) {
+            return Err(format!(
+                "Desktop matrix-sdk must retain feature {feat} ({target})"
+            ));
+        }
     }
     for sdk in ["matrix-sdk", "matrix-sdk-crypto"] {
         if packages
@@ -460,7 +491,14 @@ matrix-sdk v0.21.0 [e2e-encryption]
         let mut ok = BTreeMap::new();
         ok.insert(
             "synara-core".to_owned(),
-            BTreeSet::from(["full-app".to_owned()]),
+            BTreeSet::from(["full-app".to_owned(), "search-index".to_owned()]),
+        );
+        ok.insert(
+            "matrix-sdk".to_owned(),
+            DESKTOP_REQUIRED_SDK_FEATURES
+                .iter()
+                .map(|s| (*s).to_owned())
+                .collect(),
         );
         assert!(check_desktop_graph(&ok, "all").is_ok());
 
@@ -468,9 +506,23 @@ matrix-sdk v0.21.0 [e2e-encryption]
         bad_uniffi.insert("uniffi_core".to_owned(), BTreeSet::new());
         assert!(check_desktop_graph(&bad_uniffi, "all").is_err());
 
-        let mut missing_full = BTreeMap::new();
+        let mut missing_full = ok.clone();
         missing_full.insert("synara-core".to_owned(), BTreeSet::new());
         assert!(check_desktop_graph(&missing_full, "all").is_err());
+
+        let mut missing_search = ok.clone();
+        missing_search.insert(
+            "synara-core".to_owned(),
+            BTreeSet::from(["full-app".to_owned()]),
+        );
+        assert!(check_desktop_graph(&missing_search, "all").is_err());
+
+        let mut missing_sdk_feat = ok.clone();
+        missing_sdk_feat
+            .get_mut("matrix-sdk")
+            .unwrap()
+            .remove("experimental-widgets");
+        assert!(check_desktop_graph(&missing_sdk_feat, "all").is_err());
     }
 
     #[test]
@@ -507,8 +559,8 @@ matrix-sdk v0.21.0 [e2e-encryption]
 
     #[test]
     fn manifest_metadata_rejects_desktop_normal_matrix_sdk_dep_but_allows_dev() {
-        let base_meta = |kind: Option<&str>| CargoMetadata {
-            packages: vec![
+        let base_meta = |crate_name: &str, kind: Option<&str>, include_desktop: bool| {
+            let mut packages = vec![
                 MetadataPackage {
                     name: "synara-core".to_owned(),
                     features: BTreeMap::from([
@@ -531,20 +583,29 @@ matrix-sdk v0.21.0 [e2e-encryption]
                         features: vec!["nse-preview".to_owned()],
                     }],
                 },
-                MetadataPackage {
+            ];
+            if include_desktop {
+                packages.push(MetadataPackage {
                     name: "synara".to_owned(),
                     features: BTreeMap::new(),
                     dependencies: vec![MetadataDependency {
-                        name: "matrix-sdk".to_owned(),
+                        name: crate_name.to_owned(),
                         kind: kind.map(str::to_owned),
                         uses_default_features: false,
                         features: vec![],
                     }],
-                },
-            ],
+                });
+            }
+            CargoMetadata { packages }
         };
 
-        assert!(validate_manifest_metadata(&base_meta(None)).is_err());
-        assert!(validate_manifest_metadata(&base_meta(Some("dev"))).is_ok());
+        assert!(validate_manifest_metadata(&base_meta("matrix-sdk", None, false)).is_err());
+        for crate_name in DESKTOP_FORBIDDEN_PROD_CRATES {
+            assert!(validate_manifest_metadata(&base_meta(crate_name, None, true)).is_err());
+            assert!(
+                validate_manifest_metadata(&base_meta(crate_name, Some("build"), true)).is_err()
+            );
+            assert!(validate_manifest_metadata(&base_meta(crate_name, Some("dev"), true)).is_ok());
+        }
     }
 }
