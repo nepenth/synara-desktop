@@ -3,7 +3,6 @@ import FocusTrap from '../../components/FocusTrap';
 import {
   Box,
   Button,
-  Header,
   Icon,
   IconButton,
   Icons,
@@ -37,7 +36,7 @@ import {
   type NativeTimelineFilePreviewTarget,
 } from './nativeTimelineFilePreview';
 import * as htmlCss from './nativeTimelineHtml.css';
-import { Spinner } from '../../components/ui';
+import { Header, Spinner } from '../../components/ui';
 
 export function NativeTimelineMarkdownPreview({
   target,

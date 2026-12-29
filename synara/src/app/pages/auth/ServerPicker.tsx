@@ -7,7 +7,6 @@ import React, {
   useState,
 } from 'react';
 import {
-  Header,
   Icon,
   IconButton,
   Icons,
@@ -23,6 +22,7 @@ import FocusTrap from '../../components/FocusTrap';
 
 import { useDebounce } from '../../hooks/useDebounce';
 import { stopPropagation } from '../../utils/keyboard';
+import { Header } from '../../components/ui';
 
 export function ServerPicker({
   id,

@@ -10,14 +10,12 @@ import {
   MenuItem,
   config,
   Text,
-  Chip,
   Icon,
   Icons,
   RectCords,
   toRem,
   Box,
   Scroll,
-  Avatar,
   color,
 } from 'folds';
 import { getMxIdServer } from '../../utils/matrix';
@@ -47,7 +45,7 @@ import {
   nativeIgnoredUsersUnignore,
 } from '../../features/settings/account/nativeIgnoredUsers';
 import { getSafeMyUserId } from '../../state/nativeIdentity';
-import { Line, Spinner } from '../ui';
+import { Avatar, Chip, Line, Spinner } from '../ui';
 
 export function ServerChip({ server }: { server: string }) {
   const myServer = getMxIdServer(getSafeMyUserId());

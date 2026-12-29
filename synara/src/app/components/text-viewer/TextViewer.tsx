@@ -1,10 +1,11 @@
 /* eslint-disable jsx-a11y/no-noninteractive-element-interactions */
 import React, { ComponentProps, HTMLAttributes, Suspense, forwardRef, lazy } from 'react';
 import classNames from 'classnames';
-import { Box, Button, Header, Icon, IconButton, Icons, Scroll, Text, as } from 'folds';
+import { Box, Button, Icon, IconButton, Icons, Scroll, Text, as } from 'folds';
 import { ErrorBoundary } from 'react-error-boundary';
 import * as css from './TextViewer.css';
 import { copyToClipboard } from '../../utils/dom';
+import { Header } from '../ui';
 
 const ReactPrism = lazy(() => import('../../plugins/react-prism/ReactPrism'));
 

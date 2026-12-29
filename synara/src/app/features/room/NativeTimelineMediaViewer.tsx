@@ -3,7 +3,6 @@ import FocusTrap from '../../components/FocusTrap';
 import {
   Box,
   Button,
-  Header,
   Icon,
   IconButton,
   Icons,
@@ -26,6 +25,7 @@ import { revealNativeTimelineSavedFile } from './NativeTimelineFileSaveStatus';
 import { nativeTimelineMediaSrc } from './nativeTimelineView';
 import { NativeTimelineNotice } from './NativeTimelineNotice';
 import * as htmlCss from './nativeTimelineHtml.css';
+import { Header } from '../../components/ui';
 
 /** An image or video opened from the timeline, shown at its original size. */
 export type NativeTimelineMediaViewerTarget = {

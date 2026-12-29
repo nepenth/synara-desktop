@@ -2,7 +2,6 @@ import React from 'react';
 import {
   Box,
   config,
-  Header,
   Icon,
   IconButton,
   Icons,
@@ -23,6 +22,7 @@ import {
 } from '../../state/hooks/createSpaceModal';
 import { CreateSpaceModalState } from '../../state/createSpaceModal';
 import { stopPropagation } from '../../utils/keyboard';
+import { Header } from '../../components/ui';
 
 type CreateSpaceModalProps = {
   state: CreateSpaceModalState;

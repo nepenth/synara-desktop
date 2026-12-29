@@ -2,7 +2,6 @@ import React, { FormEventHandler, ReactNode, RefObject, useRef } from 'react';
 import {
   Box,
   Button,
-  Header,
   Icon,
   IconButton,
   Icons,
@@ -17,7 +16,7 @@ import { Dialog } from '../modal-dialog';
 import { InlineMessage } from '../inline-message';
 import { stopPropagation } from '../../utils/keyboard';
 import * as css from './ConfirmDialog.css';
-import { Spinner } from '../ui';
+import { Header, Spinner } from '../ui';
 
 export type ConfirmDialogTone = 'critical' | 'primary';
 

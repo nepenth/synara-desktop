@@ -4,7 +4,6 @@ import FocusTrap from '../../../components/FocusTrap';
 import {
   Box,
   Button,
-  Chip,
   Icon,
   Icons,
   Text,
@@ -30,6 +29,7 @@ import { getPowerTagIconSrc } from '../../../hooks/useMemberPowerTag';
 import { useRoomCreatorsTag } from '../../../hooks/useRoomCreatorsTag';
 import { useRoomCreators } from '../../../hooks/useRoomCreators';
 import { SettingsTonalButton } from '../../settings/styles.css';
+import { Chip } from '../../../components/ui';
 
 type PeekPermissionsProps = {
   powerLevels: IPowerLevels;

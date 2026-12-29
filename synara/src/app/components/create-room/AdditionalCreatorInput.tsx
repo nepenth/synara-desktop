@@ -1,7 +1,6 @@
 import {
   Box,
   Button,
-  Chip,
   config,
   Icon,
   Icons,
@@ -30,7 +29,7 @@ import { stopPropagation } from '../../utils/keyboard';
 import { useAsyncSearch, UseAsyncSearchOptions } from '../../hooks/useAsyncSearch';
 import { highlightText, makeHighlightRegex } from '../../utils/highlightText';
 import { getSafeMyUserId } from '../../state/nativeIdentity';
-import { Line } from '../ui';
+import { Chip, Line } from '../ui';
 
 export const useAdditionalCreators = (defaultCreators?: string[]) => {
   const [additionalCreators, setAdditionalCreators] = useState<string[]>(

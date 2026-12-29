@@ -10,7 +10,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Avatar, Icon, IconButton, Icons, Input, Menu, PopOut, RectCords, Text } from 'folds';
+import { Icon, IconButton, Icons, Input, Menu, PopOut, RectCords, Text } from 'folds';
 import { useAtom } from 'jotai';
 import {
   draggable,
@@ -50,6 +50,7 @@ import {
   switcherRows,
 } from './spaceOrder';
 import * as css from './NavPane.css';
+import { Avatar } from '../../components/ui';
 
 const DRAG_TYPE = 'synara-space-switcher';
 const nameOf = (spaceId: string): string => getNativeRoom(spaceId)?.name ?? '';

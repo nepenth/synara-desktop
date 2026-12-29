@@ -1,7 +1,8 @@
 import React, { ReactNode } from 'react';
 import classNames from 'classnames';
-import { Header, as } from 'folds';
+import { as } from 'folds';
 import * as css from './styles.css';
+import { Header } from '../ui';
 
 export type NavCategoryHeaderProps = {
   children: ReactNode;

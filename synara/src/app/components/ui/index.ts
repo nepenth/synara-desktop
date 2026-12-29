@@ -1,4 +1,7 @@
+export { Avatar, AvatarFallback, AvatarImage, type AvatarVariants } from './Avatar';
 export { Badge, type BadgeVariants } from './Badge';
+export { Chip, type ChipProps, type ChipVariants } from './Chip';
+export { Header, type HeaderVariants } from './Header';
 export { HorizonWash } from './HorizonWash';
 export { Line, type LineVariants } from './Line';
 export { Spinner, type SpinnerVariants } from './Spinner';

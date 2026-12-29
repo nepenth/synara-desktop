@@ -1,18 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  Box,
-  Button,
-  Chip,
-  Header,
-  Icon,
-  IconButton,
-  IconSrc,
-  Icons,
-  Input,
-  Scroll,
-  Text,
-  config,
-} from 'folds';
+import { Box, Button, Icon, IconButton, IconSrc, Icons, Input, Scroll, Text, config } from 'folds';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { ContainerColor } from '../../../styles/ContainerColor.css';
 import * as depthCss from '../../../styles/Depth.css';
@@ -23,7 +10,7 @@ import { copyToClipboard } from '../../../utils/dom';
 import { timeDayMonYear } from '../../../utils/time';
 import { nativeMediaDisplayUrl, nativeThumbnailContentUri } from '../../../matrix/media';
 import { Time } from '../../../components/message';
-import { Line, SlidingChipRow, Spinner } from '../../../components/ui';
+import { Chip, Header, Line, SlidingChipRow, Spinner } from '../../../components/ui';
 import { InlineMessage } from '../../../components/inline-message';
 import { useRoomNavigate } from '../../../hooks/useRoomNavigate';
 import { useSetting } from '../../../state/hooks/settings';

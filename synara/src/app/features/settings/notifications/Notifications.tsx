@@ -2,7 +2,6 @@ import React, { MouseEventHandler, useCallback, useEffect, useId, useState } fro
 import {
   Box,
   Button,
-  Chip,
   config,
   Icon,
   Icons,
@@ -38,7 +37,7 @@ import {
   type NativePushRulesSnapshot,
 } from './nativePushRules';
 import { SettingsPage, SettingsSection } from '../../../components/settings-layout';
-import { Spinner, Switch } from '../../../components/ui';
+import { Chip, Spinner, Switch } from '../../../components/ui';
 
 const MODE_LABEL: Record<NativePushRuleMode, string> = {
   all: 'All messages',

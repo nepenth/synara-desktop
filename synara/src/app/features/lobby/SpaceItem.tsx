@@ -1,10 +1,8 @@
 import React, { MouseEventHandler, ReactNode, useCallback, useRef, useState } from 'react';
 import {
   Box,
-  Avatar,
   Button,
   Text,
-  Chip,
   Icon,
   Icons,
   as,
@@ -38,7 +36,7 @@ import { BetaNoticeBadge } from '../../components/BetaNoticeBadge';
 import { resolveMatrixThumbnailUrl } from '../../matrix/media';
 import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desktop';
 import { joinRoomWithNativeOwner } from '../../components/nativeRoomJoinOwner';
-import { Badge, Spinner } from '../../components/ui';
+import { Avatar, Badge, Chip, Spinner } from '../../components/ui';
 
 function SpaceProfileLoading() {
   return (

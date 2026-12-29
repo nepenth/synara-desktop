@@ -1,6 +1,5 @@
 import React, { MouseEventHandler, ReactNode, useCallback, useRef } from 'react';
 import {
-  Avatar,
   Box,
   Button,
   Icon,
@@ -43,7 +42,7 @@ import {
   type RoomJoinRulePresentation,
 } from '../matrix-dto/roomJoinRule';
 import { composerErrorMessage } from '../room/composerSendError';
-import { Badge, Line, Spinner } from '../../components/ui';
+import { Avatar, Badge, Line, Spinner } from '../../components/ui';
 
 type RoomJoinButtonProps = {
   roomId: string;

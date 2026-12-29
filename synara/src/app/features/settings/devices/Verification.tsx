@@ -3,7 +3,6 @@ import {
   Box,
   Button,
   config,
-  Header,
   Icon,
   Icons,
   Text,
@@ -28,7 +27,7 @@ import { currentDeviceVerificationAvailabilityMessage } from './deviceVerificati
 import { composerErrorMessage } from '../../room/composerSendError';
 import { InlineMessage } from '../../../components/inline-message';
 import { stopPropagation } from '../../../utils/keyboard';
-import { Badge, Spinner } from '../../../components/ui';
+import { Badge, Header, Spinner } from '../../../components/ui';
 
 type VerificationStatusBadgeProps = {
   verificationStatus: VerificationStatus;

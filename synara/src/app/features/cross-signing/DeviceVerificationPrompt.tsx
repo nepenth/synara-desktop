@@ -3,7 +3,6 @@ import {
   Box,
   Button,
   config,
-  Header,
   Icon,
   IconButton,
   Icons,
@@ -27,7 +26,7 @@ import {
   VERIFY_DEVICE_PROMPT_COPY,
 } from './nativeIdentityReset';
 import { useBlockWhatsNew } from '../../state/whatsNew';
-import { Line, Spinner } from '../../components/ui';
+import { Header, Line, Spinner } from '../../components/ui';
 
 function RecoveryKeyStep() {
   const { status, loading, error, refresh } = useNativeSecretStorage();

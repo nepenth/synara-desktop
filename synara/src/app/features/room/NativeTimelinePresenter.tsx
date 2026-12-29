@@ -16,7 +16,6 @@ import FocusTrap, { returnFocusOrFallback } from '../../components/FocusTrap';
 import { Modal } from '../../components/modal-dialog';
 import { ErrorBoundary } from 'react-error-boundary';
 import {
-  Avatar,
   Box,
   Button,
   Checkbox,
@@ -257,7 +256,7 @@ import {
   nativeTimelineLoadErrorMessage,
   TIMELINE_ACTION_FAILED,
 } from './nativeTimelineErrorCopy';
-import { Line, Spinner } from '../../components/ui';
+import { Avatar, Line, Spinner } from '../../components/ui';
 
 const HermesAgentCard = React.lazy(() =>
   import('../../components/hermes/HermesAgentCard').then((module) => ({

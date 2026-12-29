@@ -3,7 +3,6 @@ import {
   Box,
   Button,
   config,
-  Header,
   Icon,
   IconButton,
   Icons,
@@ -30,7 +29,7 @@ import {
   NativeIdentityResetState,
   startIdentityReset,
 } from './nativeIdentityReset';
-import { Spinner } from '../../components/ui';
+import { Header, Spinner } from '../../components/ui';
 
 type ResetStep = 'warning' | 'password' | 'approval' | 'recovery' | 'cancelled';
 

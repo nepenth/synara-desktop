@@ -1,5 +1,5 @@
 import React, { ReactNode } from 'react';
-import { as, Avatar, Box, Icon, Icons, Text } from 'folds';
+import { as, Box, Icon, Icons, Text } from 'folds';
 import type { EventedRoomReading, JsRoomMemberReading } from '../../utils/roomEvents';
 import { getMemberDisplayName } from '../../utils/room';
 import { getMxIdLocalPart } from '../../utils/matrix';
@@ -7,6 +7,7 @@ import { UserAvatar } from '../user-avatar';
 import * as css from './style.css';
 import { resolveMatrixThumbnailUrl } from '../../matrix/media';
 import type { RoomMember as NativeRoomMember } from '../../features/matrix-dto/member';
+import { Avatar } from '../ui';
 
 type RoomMemberListItem = JsRoomMemberReading | NativeRoomMember;
 

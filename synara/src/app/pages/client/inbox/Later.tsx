@@ -1,17 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import {
-  Box,
-  Button,
-  Chip,
-  Icon,
-  IconButton,
-  Icons,
-  Input,
-  Scroll,
-  Text,
-  config,
-  toRem,
-} from 'folds';
+import { Box, Button, Icon, IconButton, Icons, Input, Scroll, Text, config, toRem } from 'folds';
 import { useTranslation } from 'react-i18next';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useAtomValue } from 'jotai';
@@ -43,6 +31,7 @@ import { AsyncStatus, useAsyncCallback } from '../../../hooks/useAsyncCallback';
 
 import { getNativeRoom } from '../../../native/nativeSession';
 import { ShowRoomListButton } from '../../../features/room-list-pane/RoomListToggleButton';
+import { Chip } from '../../../components/ui';
 const formatDue = (dueTs?: number, now = Date.now()): string | undefined => {
   if (!dueTs) return undefined;
   const due = new Date(dueTs);

@@ -14,7 +14,17 @@ const walkSources = (dir: string): string[] =>
     return /\.(ts|tsx)$/.test(entry) ? [full] : [];
   });
 
-const RETIRED_FOLDS_EXPORTS = ['Spinner', 'Badge', 'Switch', 'Line'];
+const RETIRED_FOLDS_EXPORTS = [
+  'Spinner',
+  'Badge',
+  'Switch',
+  'Line',
+  'Header',
+  'Avatar',
+  'AvatarImage',
+  'AvatarFallback',
+  'Chip',
+];
 
 test('retired primitives are no longer imported or re-exported from folds', () => {
   const retired = new Set(RETIRED_FOLDS_EXPORTS);
@@ -82,4 +92,18 @@ test('Synara Spinner, Badge, Switch, and Line preserve ADR 0006 accessibility in
   assert.match(lineTsx, /AsLine = 'div'/);
   assert.match(lineCss, /Horizontal:/);
   assert.match(lineCss, /Vertical:/);
+
+  const headerTsx = read('src/app/components/ui/Header.tsx');
+  const avatarCss = read('src/app/components/ui/Avatar.css.ts');
+  const chipTsx = read('src/app/components/ui/Chip.tsx');
+  const chipCss = read('src/app/components/ui/Chip.css.ts');
+
+  assert.match(headerTsx, /AsHeader = 'header'/);
+  assert.match(avatarCss, /&:focus-visible/);
+  assert.match(chipTsx, /data-ui-before=/);
+  assert.match(chipTsx, /data-ui-after=/);
+  assert.match(chipCss, /prefers-reduced-motion: reduce/);
+  assert.match(chipCss, /prefers-contrast: more/);
+  assert.match(chipCss, /&:focus-visible/);
+  assert.match(chipCss, /&:disabled, &\[aria-disabled=true\]/);
 });

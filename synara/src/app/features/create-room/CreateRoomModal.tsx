@@ -2,7 +2,6 @@ import React from 'react';
 import {
   Box,
   config,
-  Header,
   Icon,
   IconButton,
   Icons,
@@ -24,6 +23,7 @@ import {
 import { CreateRoomModalState } from '../../state/createRoomModal';
 import { stopPropagation } from '../../utils/keyboard';
 import { CreateRoomType } from '../../components/create-room/types';
+import { Header } from '../../components/ui';
 
 type CreateRoomModalProps = {
   state: CreateRoomModalState;

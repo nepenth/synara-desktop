@@ -1,5 +1,5 @@
 import React, { ReactNode, useCallback, useEffect, useState } from 'react';
-import { Box, Button, Chip, Icon, Icons, Text, Tooltip, TooltipProvider, as } from 'folds';
+import { Box, Button, Icon, Icons, Text, Tooltip, TooltipProvider, as } from 'folds';
 import classNames from 'classnames';
 import { BlurhashCanvas } from 'react-blurhash';
 import {
@@ -14,7 +14,7 @@ import { bytesToSize, millisecondsToMinutesAndSeconds } from '../../../utils/com
 import { useMediaAuthentication } from '../../../hooks/useMediaAuthentication';
 import { validBlurHash } from '../../../utils/blurHash';
 import { createMatrixMediaObjectUrl } from '../../../matrix/media';
-import { Badge, Spinner } from '../../ui';
+import { Badge, Chip, Spinner } from '../../ui';
 
 type RenderVideoProps = {
   title: string;

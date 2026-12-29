@@ -3,9 +3,7 @@ import {
   Box,
   Button,
   Checkbox,
-  Chip,
   config,
-  Header,
   Icon,
   IconButton,
   Icons,
@@ -25,7 +23,7 @@ import {
 import { roomNotesContentAtom } from '../../../state/roomNotesList';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { InlineMessage } from '../../../components/inline-message';
-import { Line, SynaraSegmentedControl } from '../../../components/ui';
+import { Chip, Header, Line, SynaraSegmentedControl } from '../../../components/ui';
 import {
   completeRoomTodoWithNativeOwner,
   deleteRoomNoteWithNativeOwner,

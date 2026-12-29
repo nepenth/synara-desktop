@@ -3,7 +3,6 @@ import {
   Box,
   Button,
   config,
-  Header,
   Icon,
   IconButton,
   Icons,
@@ -48,7 +47,7 @@ import {
   ownStaleSignatureMessage,
   subscribeNativeDeviceUpdates,
 } from '../settings/devices/nativeDevices';
-import { Spinner } from '../../components/ui';
+import { Header, Spinner } from '../../components/ui';
 
 const POLL_INTERVAL_MS = 500;
 

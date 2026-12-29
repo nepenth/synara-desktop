@@ -4,7 +4,6 @@ import {
   Overlay,
   OverlayCenter,
   OverlayBackdrop,
-  Header,
   config,
   Box,
   Text,
@@ -30,7 +29,7 @@ import { DatePicker, TimePicker } from '../../../components/time-date';
 import { useSetting } from '../../../state/hooks/settings';
 import { settingsAtom } from '../../../state/settings';
 import { composerErrorMessage } from '../composerSendError';
-import { Spinner } from '../../../components/ui';
+import { Header, Spinner } from '../../../components/ui';
 
 type JumpToTimeProps = {
   onCancel: () => void;

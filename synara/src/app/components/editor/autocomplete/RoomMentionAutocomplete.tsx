@@ -1,6 +1,6 @@
 import React, { KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect } from 'react';
 import { Editor } from 'slate';
-import { Avatar, Icon, Icons, MenuItem, Text } from 'folds';
+import { Icon, Icons, MenuItem, Text } from 'folds';
 import { useAtomValue } from 'jotai';
 
 import { createMentionElement, moveCursor, replaceWithElement } from '../utils';
@@ -24,6 +24,7 @@ import { normalizeRoomJoinRulePresentation } from '../../../features/matrix-dto/
 import { getMyUserId } from '../../../state/nativeIdentity';
 
 import { getNativeRoom } from '../../../native/nativeSession';
+import { Avatar } from '../../ui';
 type MentionAutoCompleteHandler = (roomAliasOrId: string, name: string) => void | Promise<void>;
 
 const roomAliasFromQueryText = (text: string) =>

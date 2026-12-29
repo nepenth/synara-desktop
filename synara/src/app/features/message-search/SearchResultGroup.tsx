@@ -3,7 +3,7 @@ import React, { MouseEventHandler, useMemo } from 'react';
 import type { useRoomEvent } from '../../hooks/useRoomEvent';
 import type { RoomReading } from '../../utils/room';
 import type { EventedRoomReading } from '../../utils/roomEvents';
-import { Avatar, Box, Button, Header, Icon, Icons, Text, config } from 'folds';
+import { Box, Button, Icon, Icons, Text, config } from 'folds';
 import * as depthCss from '../../styles/Depth.css';
 import { makeHighlightRegex } from '../../utils/highlightText';
 import { NativeRoomPermalinks } from '../room/NativeRoomPermalinks';
@@ -45,6 +45,7 @@ import {
 } from '../../hooks/useMemberPowerTag';
 import { useRoomCreators } from '../../hooks/useRoomCreators';
 import { useRoomCreatorsTag } from '../../hooks/useRoomCreatorsTag';
+import { Avatar, Header } from '../../components/ui';
 
 type SearchResultEvent = {
   type?: string;

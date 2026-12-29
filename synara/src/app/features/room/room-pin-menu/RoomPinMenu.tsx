@@ -1,20 +1,6 @@
 /* eslint-disable react/destructuring-assignment */
 import React, { forwardRef, MouseEventHandler, useCallback, useMemo, useRef } from 'react';
-import {
-  Avatar,
-  Box,
-  Button,
-  Chip,
-  config,
-  Header,
-  Icon,
-  IconButton,
-  Icons,
-  Menu,
-  Scroll,
-  Text,
-  toRem,
-} from 'folds';
+import { Box, Button, config, Icon, IconButton, Icons, Menu, Scroll, Text, toRem } from 'folds';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useRoomPinnedEvents } from '../../../hooks/useRoomPinnedEvents';
 import { type NativePinnedEventItem, useNativePinnedEvents } from '../nativePinnedEvents';
@@ -73,7 +59,7 @@ import {
 import { useRoomCreatorsTag } from '../../../hooks/useRoomCreatorsTag';
 import { resolveMatrixThumbnailUrl } from '../../../matrix/media';
 import { IImageContent } from '../../../../types/matrix/common';
-import { Spinner } from '../../../components/ui';
+import { Avatar, Chip, Header, Spinner } from '../../../components/ui';
 
 /** A js-sdk-backed MatrixEvent as read by the pin menu (renderer receives live SDK events). */
 type PinEventReading = MatrixEventReading & {

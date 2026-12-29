@@ -5,7 +5,6 @@ import classNames from 'classnames';
 import {
   Box,
   Button,
-  Header,
   Icon,
   IconButton,
   Icons,
@@ -27,7 +26,7 @@ import { AsyncStatus } from '../../hooks/useAsyncCallback';
 import { useZoom } from '../../hooks/useZoom';
 import { usePdfPageLoader, usePdfDocumentLoader, usePdfJSLoader } from '../../plugins/pdfjs-dist';
 import { stopPropagation } from '../../utils/keyboard';
-import { Spinner } from '../ui';
+import { Header, Spinner } from '../ui';
 
 export type PdfViewerProps = {
   name: string;

@@ -1,9 +1,10 @@
 import React, { forwardRef } from 'react';
-import { Menu, Box, Text, Chip } from 'folds';
+import { Menu, Box, Text } from 'folds';
 import dayjs from 'dayjs';
 import * as css from './styles.css';
 import { PickerColumn } from './PickerColumn';
 import { dateFor, daysInMonth, daysToMs } from '../../utils/time';
+import { Chip } from '../ui';
 
 type DatePickerProps = {
   min: number;

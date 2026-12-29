@@ -10,7 +10,6 @@ import {
   Box,
   Button,
   config,
-  Header,
   Icon,
   IconButton,
   Icons,
@@ -52,7 +51,7 @@ import {
   MAX_RECENT_PINNED_DAYS,
   MIN_RECENT_PINNED_DAYS,
 } from '../../../state/room-list/recentRooms';
-import { Switch } from '../../../components/ui';
+import { Header, Switch } from '../../../components/ui';
 
 type DateHintProps = {
   hasChanges: boolean;

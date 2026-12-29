@@ -11,7 +11,6 @@ import React, {
 } from 'react';
 import {
   Box,
-  Chip,
   Text,
   Icon,
   Icons,
@@ -19,7 +18,6 @@ import {
   PopOut,
   Menu,
   MenuItem,
-  Header,
   toRem,
   Scroll,
   Button,
@@ -49,7 +47,7 @@ import { normalizeRoomJoinRulePresentation } from '../matrix-dto/roomJoinRule';
 import * as depthCss from '../../styles/Depth.css';
 
 import { getNativeRoom, getNativeRooms, getNativeRoomSummary } from '../../native/nativeSession';
-import { Badge, Line } from '../../components/ui';
+import { Badge, Chip, Header, Line } from '../../components/ui';
 type OrderButtonProps = {
   order?: string;
   onChange: (order?: string) => void;

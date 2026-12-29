@@ -9,7 +9,6 @@ import {
   as,
   Box,
   Button,
-  Chip,
   config,
   Icon,
   Icons,
@@ -66,7 +65,7 @@ import {
 } from '../styles.css';
 import { SettingsSelectButton } from '../SettingsSelectButton';
 import { InlineMessage } from '../../../components/inline-message';
-import { Switch, SynaraSegmentedControl } from '../../../components/ui';
+import { Chip, Switch, SynaraSegmentedControl } from '../../../components/ui';
 import {
   CURATED_THEMES,
   resolveCuratedTheme,

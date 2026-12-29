@@ -1,6 +1,5 @@
 import React, { MouseEventHandler, forwardRef, useState } from 'react';
 import {
-  Avatar,
   Box,
   Icon,
   IconButton,
@@ -37,7 +36,7 @@ import { InviteUserPrompt } from '../../components/invite-user-prompt';
 import * as depthCss from '../../styles/Depth.css';
 import { resolveMatrixThumbnailUrl } from '../../matrix/media';
 import { ShowRoomListButton } from '../../features/room-list-pane/RoomListToggleButton';
-import { Line } from '../../components/ui';
+import { Avatar, Line } from '../../components/ui';
 
 type LobbyMenuProps = {
   powerLevels: IPowerLevels;

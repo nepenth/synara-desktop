@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Avatar, Button, Icon, IconButton, Icons, Text } from 'folds';
+import { Button, Icon, IconButton, Icons, Text } from 'folds';
 import { General } from './general';
 import { AppearancePage as AppearanceSettings } from './appearance';
 import { PageRoot } from '../../components/page';
@@ -35,6 +35,7 @@ import { isNativeMatrixSession } from '../verification/nativeVerification';
 import { getSafeMyUserId } from '../../state/nativeIdentity';
 import { lastViewedSettingsPage, rememberSettingsPage, SettingsPages } from './settingsPages';
 import { appSettingsSearchIndex, SettingsIndexCondition } from './settingsSearchIndex';
+import { Avatar } from '../../components/ui';
 
 export { SettingsPages };
 

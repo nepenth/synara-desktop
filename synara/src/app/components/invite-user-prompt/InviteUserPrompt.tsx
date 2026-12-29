@@ -14,7 +14,6 @@ import {
   OverlayBackdrop,
   OverlayCenter,
   Box,
-  Header,
   config,
   Text,
   IconButton,
@@ -48,7 +47,7 @@ import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desk
 import { isNativeMatrixSession } from '../../features/verification/nativeVerification';
 import { isObject, optString, reqString } from '../../features/matrix-dto/parseUtil';
 import { composerErrorMessage } from '../../features/room/composerSendError';
-import { Spinner } from '../ui';
+import { Header, Spinner } from '../ui';
 
 const SEARCH_OPTIONS: UseAsyncSearchOptions = {
   limit: 1000,

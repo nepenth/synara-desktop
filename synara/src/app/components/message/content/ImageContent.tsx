@@ -2,7 +2,6 @@ import React, { ReactNode, useCallback, useEffect, useState } from 'react';
 import {
   Box,
   Button,
-  Chip,
   Icon,
   Icons,
   Overlay,
@@ -31,7 +30,7 @@ import { useMediaAuthentication } from '../../../hooks/useMediaAuthentication';
 import { ModalWide } from '../../../styles/Modal.css';
 import { validBlurHash } from '../../../utils/blurHash';
 import { createMatrixMediaObjectUrl } from '../../../matrix/media';
-import { Badge, Spinner } from '../../ui';
+import { Badge, Chip, Spinner } from '../../ui';
 
 type RenderViewerProps = {
   src: string;

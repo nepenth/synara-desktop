@@ -1,6 +1,5 @@
 import FocusTrap from '../../components/FocusTrap';
 import {
-  Avatar,
   Box,
   config,
   Icon,
@@ -74,7 +73,7 @@ import {
 } from '../../pages/pathUtils';
 import { useOpenAppSettings } from '../../state/appSettings';
 import { useNavigateToApprovals } from '../../hooks/useNavigateToApprovals';
-import { Line } from '../../components/ui';
+import { Avatar, Line } from '../../components/ui';
 
 enum SearchRoomType {
   Rooms = '#',
