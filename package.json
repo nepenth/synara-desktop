@@ -13,7 +13,6 @@
     "sign:apt-repo": "scripts/sign-apt-repo.sh",
     "audit:matrix-public": "node scripts/audit-matrix-public.mjs",
     "check:matrix-boundaries": "node scripts/check-matrix-boundaries.mjs",
-    "test:matrix-rust-traceability-tooling": "node --test scripts/__tests__/feature-parity-traceability-v2.test.mjs",
     "inventory:matrix-sdk-usage": "node scripts/inventory-matrix-sdk-usage.mjs --write",
     "check:matrix-sdk-usage": "node scripts/inventory-matrix-sdk-usage.mjs --check",
     "check:docs": "node scripts/check-documentation-hygiene.mjs",

@@ -420,7 +420,7 @@ Reviewer should verify:
 
 - [`../../synara/docs/synara-performance.md`](../../synara/docs/synara-performance.md) — timeline strategy + debug overlay
 - [`../../synara/scripts/run-timeline-performance-harness.mjs`](../../synara/scripts/run-timeline-performance-harness.mjs) — product harness
-- [`../../scripts/matrix-rust-p0.6-baseline-harness.mjs`](../../scripts/matrix-rust-p0.6-baseline-harness.mjs) — multi-iteration aggregator
+- `scripts/matrix-rust-p0.6-baseline-harness.mjs` (retired by [ADR 0008](../adr/0008-architecture-streamlining-and-crate-topology.md)) — historical multi-iteration aggregator
 - [`../timeline-diagnostics.md`](../timeline-diagnostics.md) — privacy-safe timeline records
 - [`../production-smoke-checklist.md`](../production-smoke-checklist.md) — human smoke surface
 - [`README.md`](README.md) — execution handoff
