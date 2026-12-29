@@ -5,7 +5,23 @@ import React, {
   useEffect,
   useState,
 } from 'react';
-import { as, config, Icon, Icons, toRem } from 'folds';
+import {
+  as,
+  Icon,
+  Icons,
+  Box,
+  Button,
+  Chip,
+  Input,
+  Menu,
+  MenuItem,
+  PopOut,
+  RectCords,
+  Switch,
+  SynaraSegmentedControl,
+  Text,
+} from '../../../components/ui';
+import { config, toRem } from '../../../theme';
 import { isKeyHotkey } from 'is-hotkey';
 import FocusTrap from '../../../components/FocusTrap';
 import { useTranslation } from 'react-i18next';
@@ -51,19 +67,6 @@ import {
 } from '../styles.css';
 import { SettingsSelectButton } from '../SettingsSelectButton';
 import { InlineMessage } from '../../../components/inline-message';
-import {
-  Box,
-  Button,
-  Chip,
-  Input,
-  Menu,
-  MenuItem,
-  PopOut,
-  RectCords,
-  Switch,
-  SynaraSegmentedControl,
-  Text,
-} from '../../../components/ui';
 import {
   CURATED_THEMES,
   resolveCuratedTheme,

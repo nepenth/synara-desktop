@@ -1,6 +1,6 @@
 import React, { createContext, useContext, type ReactNode } from 'react';
 import classNames from 'classnames';
-import { as } from 'folds';
+import { as } from './as';
 import { Portal } from './Portal';
 import * as css from './Overlay.css';
 

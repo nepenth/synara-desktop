@@ -2,8 +2,7 @@
 // a deterministic fixture. This cannot establish live SDK/Matrix correctness.
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { configClass, varsClass } from 'folds';
-import 'folds/dist/style.css';
+import { configClass, varsClass } from '../../src/app/theme';
 import { darkTheme } from '../../src/colors.css';
 import { NativeTimelinePresenter } from '../../src/app/features/room/NativeTimelinePresenter';
 import { NativePermalinkProvider } from '../../src/app/features/room/nativeTimelineFormattedBody';

@@ -1,4 +1,5 @@
-import { config, Icon, Icons } from 'folds';
+import { Icon, Icons, Chip, Menu, MenuItem, PopOut, RectCords, Text } from '../ui';
+import { config } from '../../theme';
 import React, { MouseEventHandler, useState } from 'react';
 import FocusTrap from '../FocusTrap';
 import { isKeyHotkey } from 'is-hotkey';
@@ -13,7 +14,6 @@ import { useOpenRoomSettings } from '../../state/hooks/roomSettings';
 import { useOpenSpaceSettings } from '../../state/hooks/spaceSettings';
 import { SpaceSettingsPage } from '../../state/spaceSettings';
 import { RoomSettingsPage } from '../../state/roomSettings';
-import { Chip, Menu, MenuItem, PopOut, RectCords, Text } from '../ui';
 
 export function CreatorChip() {
   const useAuthentication = useMediaAuthentication();

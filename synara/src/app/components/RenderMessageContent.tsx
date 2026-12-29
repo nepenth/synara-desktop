@@ -1,6 +1,6 @@
 import React, { lazy, Suspense } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
-import { config } from 'folds';
+import { config } from '../theme';
 import {
   AudioContent,
   DownloadFile,

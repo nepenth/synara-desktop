@@ -1,5 +1,5 @@
 import React from 'react';
-import { config } from 'folds';
+import { config } from '../../theme';
 import { ConfirmDialog } from '../../components/confirm-dialog';
 import type { CommandSuggestion } from '../matrix-dto/generated';
 import { Box, Text } from '../../components/ui';

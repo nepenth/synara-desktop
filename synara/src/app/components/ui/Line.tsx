@@ -1,6 +1,6 @@
 import React from 'react';
 import classNames from 'classnames';
-import { as } from 'folds';
+import { as } from './as';
 import * as css from './Line.css';
 
 export type { LineVariants } from './Line.css';

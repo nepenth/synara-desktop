@@ -1,5 +1,14 @@
 import React, { ReactNode, useCallback, useMemo, useRef, useState } from 'react';
-import { Icon, Icons } from 'folds';
+import {
+  Icon,
+  Icons,
+  Box,
+  PopOut,
+  RectCords,
+  Text,
+  Tooltip,
+  TooltipProvider,
+} from '../../components/ui';
 import { useAtomValue } from 'jotai';
 import FocusTrap from '../../components/FocusTrap';
 import { PageNavHeader, usePageNavCollapsed } from '../../components/page';
@@ -28,7 +37,6 @@ import {
 import { LiveVoiceWaveformGlyph } from '../room/LiveVoiceBar';
 import * as depthCss from '../../styles/Depth.css';
 import * as css from './NavPane.css';
-import { Box, PopOut, RectCords, Text, Tooltip, TooltipProvider } from '../../components/ui';
 
 /**
  * Direct Live Voice utility trigger in the sidebar header (mirrors iOS

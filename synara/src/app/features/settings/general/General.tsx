@@ -6,7 +6,22 @@ import React, {
   useState,
 } from 'react';
 import dayjs from 'dayjs';
-import { config, Icon, Icons, toRem } from 'folds';
+import {
+  Icon,
+  Icons,
+  Box,
+  Button,
+  Header,
+  IconButton,
+  Input,
+  Menu,
+  MenuItem,
+  PopOut,
+  RectCords,
+  Switch,
+  Text,
+} from '../../../components/ui';
+import { config, toRem } from '../../../theme';
 import FocusTrap from '../../../components/FocusTrap';
 import { useTranslation } from 'react-i18next';
 import { SequenceCard } from '../../../components/sequence-card';
@@ -37,19 +52,6 @@ import {
   MAX_RECENT_PINNED_DAYS,
   MIN_RECENT_PINNED_DAYS,
 } from '../../../state/room-list/recentRooms';
-import {
-  Box,
-  Button,
-  Header,
-  IconButton,
-  Input,
-  Menu,
-  MenuItem,
-  PopOut,
-  RectCords,
-  Switch,
-  Text,
-} from '../../../components/ui';
 
 type DateHintProps = {
   hasChanges: boolean;

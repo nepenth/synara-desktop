@@ -10,7 +10,7 @@ import { presentationFor } from './presentation';
 import { Provider } from 'jotai';
 import { enableMapSet } from 'immer';
 import { MemoryRouter, Outlet, Route, Routes, useLocation } from 'react-router-dom';
-import { configClass, varsClass } from 'folds';
+import { configClass, varsClass } from '../../src/app/theme';
 import { darkTheme, synaraLightTheme as lightTheme } from '../../src/colors.css';
 import { ScreenSize, ScreenSizeProvider } from '../../src/app/hooks/useScreenSize';
 import { NavToActivePathProvider } from '../../src/app/state/hooks/navToActivePath';

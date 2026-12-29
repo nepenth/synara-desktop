@@ -1,4 +1,4 @@
-import { color } from 'folds';
+import { color } from '../../../theme';
 import React, { ChangeEventHandler, useCallback, useEffect, useId, useState } from 'react';
 import { PasswordInput } from '../../../components/password-input';
 import {

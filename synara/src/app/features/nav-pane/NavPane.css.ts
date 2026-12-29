@@ -1,5 +1,5 @@
 import { style } from '@vanilla-extract/css';
-import { DefaultReset, color, config, toRem } from 'folds';
+import { DefaultReset, color, config, toRem } from '../../theme';
 
 /**
  * The list column's frame: the title (space switcher) on top and the bottom

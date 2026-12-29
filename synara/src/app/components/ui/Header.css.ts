@@ -1,6 +1,6 @@
 import { style } from '@vanilla-extract/css';
 import { recipe, type RecipeVariants } from '@vanilla-extract/recipes';
-import { color, DefaultReset } from 'folds';
+import { color, DefaultReset } from '../../theme';
 
 const headerBase = style([
   DefaultReset,

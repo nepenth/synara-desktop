@@ -1,4 +1,4 @@
-import { ContainerColor } from 'folds';
+import { ContainerColor } from '../../theme';
 import React, { ReactNode } from 'react';
 import classNames from 'classnames';
 import { BreakWord } from '../../styles/Text.css';

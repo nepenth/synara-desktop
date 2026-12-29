@@ -1,5 +1,5 @@
 import React, { CSSProperties, ReactNode } from 'react';
-import { toRem } from 'folds';
+import { toRem } from '../../theme';
 import classNames from 'classnames';
 import * as css from './UnreadBadge.css';
 import { Box } from '../ui';

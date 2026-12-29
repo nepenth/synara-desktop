@@ -1,5 +1,5 @@
 import React from 'react';
-import { Icon, Icons } from 'folds';
+import { Icon, Icons, Avatar, Box, Text } from '../../../components/ui';
 import { useAtomValue } from 'jotai';
 import { NavCategory, NavItem, NavItemContent, NavLink } from '../../../components/nav';
 import { getInboxInvitesPath, getInboxLaterPath, getInboxNotificationsPath } from '../../pathUtils';
@@ -17,7 +17,6 @@ import { NavBottomBarSlot } from '../../../features/nav-pane/NavBottomBarSlot';
 import { HideRoomListButton } from '../../../features/room-list-pane/RoomListToggleButton';
 import { laterContentAtom } from '../../../state/laterList';
 import { getLaterDueSummary } from '../../../utils/later';
-import { Avatar, Box, Text } from '../../../components/ui';
 
 function InvitesNavItem() {
   const invitesSelected = useInboxInvitesSelected();

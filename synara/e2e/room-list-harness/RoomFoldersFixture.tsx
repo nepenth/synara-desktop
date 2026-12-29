@@ -13,7 +13,7 @@ import React, { useCallback, useLayoutEffect, useState, type ReactNode } from 'r
 import { Provider } from 'jotai';
 import { enableMapSet } from 'immer';
 import { MemoryRouter, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom';
-import { configClass, varsClass } from 'folds';
+import { configClass, varsClass } from '../../src/app/theme';
 import { darkTheme, synaraLightTheme as lightTheme } from '../../src/colors.css';
 import { presentationFor, withFolderIds, type FixtureRoomFolder } from './presentation';
 import { ScreenSize, ScreenSizeProvider } from '../../src/app/hooks/useScreenSize';

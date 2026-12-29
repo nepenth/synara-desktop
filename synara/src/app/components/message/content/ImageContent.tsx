@@ -1,5 +1,20 @@
 import React, { ReactNode, useCallback, useEffect, useState } from 'react';
-import { Icon, Icons, as } from 'folds';
+import {
+  Icon,
+  Icons,
+  as,
+  Badge,
+  Box,
+  Button,
+  Chip,
+  Overlay,
+  OverlayBackdrop,
+  OverlayCenter,
+  Spinner,
+  Text,
+  Tooltip,
+  TooltipProvider,
+} from '../../ui';
 import { Modal } from '../../modal-dialog';
 import classNames from 'classnames';
 import { BlurhashCanvas } from 'react-blurhash';
@@ -18,19 +33,6 @@ import { useMediaAuthentication } from '../../../hooks/useMediaAuthentication';
 import { ModalWide } from '../../../styles/Modal.css';
 import { validBlurHash } from '../../../utils/blurHash';
 import { createMatrixMediaObjectUrl } from '../../../matrix/media';
-import {
-  Badge,
-  Box,
-  Button,
-  Chip,
-  Overlay,
-  OverlayBackdrop,
-  OverlayCenter,
-  Spinner,
-  Text,
-  Tooltip,
-  TooltipProvider,
-} from '../../ui';
 
 type RenderViewerProps = {
   src: string;

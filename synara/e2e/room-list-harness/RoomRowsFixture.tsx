@@ -9,7 +9,7 @@
 import React, { useCallback, useState } from 'react';
 import { Provider } from 'jotai';
 import { MemoryRouter } from 'react-router-dom';
-import { color, configClass, varsClass } from 'folds';
+import { color, configClass, varsClass } from '../../src/app/theme';
 import { darkTheme, synaraLightTheme as lightTheme } from '../../src/colors.css';
 import { presentationFor } from './presentation';
 import {

@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
-import { Icon, Icons } from 'folds';
+import { Icon, Icons, IconButton, Text } from '../../components/ui';
 import type { NativeTimelineMediaHandle } from './nativeTimelineView';
 import {
   startNativeTimelineFileSave,
@@ -17,7 +17,6 @@ import {
 } from './voiceRecorder';
 import { nativeAudioController, useNativeAudioController } from './nativeAudioController';
 import * as css from './NativeAudioPlayer.css';
-import { IconButton, Text } from '../../components/ui';
 
 const WAVEFORM_BARS = 40;
 const FALLBACK_VOICE_WAVEFORM = [

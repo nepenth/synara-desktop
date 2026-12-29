@@ -1,5 +1,16 @@
 import React, { MouseEventHandler, useCallback, useMemo, useState } from 'react';
-import { config, Icon, Icons } from 'folds';
+import {
+  Icon,
+  Icons,
+  Button,
+  Menu,
+  MenuItem,
+  PopOut,
+  RectCords,
+  Spinner,
+  Text,
+} from '../../../components/ui';
+import { config } from '../../../theme';
 import FocusTrap from '../../../components/FocusTrap';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../../room-settings/styles.css';
@@ -16,7 +27,6 @@ import { stopPropagation } from '../../../utils/keyboard';
 import { RoomPermissionsAPI } from '../../../hooks/useRoomPermissions';
 
 import { sendNativeStateEvent } from '../../../native/nativeCommands';
-import { Button, Menu, MenuItem, PopOut, RectCords, Spinner, Text } from '../../../components/ui';
 type HistoryVisibility = 'invited' | 'joined' | 'shared' | 'world_readable';
 type RoomHistoryVisibilityEventContent = {
   history_visibility?: HistoryVisibility;

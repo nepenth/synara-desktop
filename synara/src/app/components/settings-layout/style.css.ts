@@ -1,6 +1,6 @@
 import { globalStyle, keyframes, style } from '@vanilla-extract/css';
 import { recipe, RecipeVariants } from '@vanilla-extract/recipes';
-import { color, config, toRem } from 'folds';
+import { color, config, toRem } from '../../theme';
 import { raisedShadow } from '../../styles/Depth.css';
 
 /** Readable column shared by every App, Room and Space settings page. */

@@ -1,5 +1,6 @@
 import React, { ReactNode, useEffect } from 'react';
-import { Icon, Icons, color, config, toRem } from 'folds';
+import { Icon, Icons, Box, Chip, IconButton, Spinner, Text } from '../ui';
+import { color, config, toRem } from '../../theme';
 import { UploadCard, UploadCardError, UploadCardProgress } from './UploadCard';
 import {
   UploadStatus,
@@ -23,7 +24,6 @@ import {
   mediaConfigUploadLimit,
 } from '../../utils/nativeMediaLimits';
 import { composerErrorMessage } from '../../features/room/composerSendError';
-import { Box, Chip, IconButton, Spinner, Text } from '../ui';
 
 type PreviewImageProps = {
   fileItem: TUploadItem;

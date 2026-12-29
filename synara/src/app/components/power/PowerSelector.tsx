@@ -1,6 +1,6 @@
 import React, { forwardRef, MouseEventHandler, ReactNode, useState } from 'react';
 import FocusTrap from '../FocusTrap';
-import { config, toRem } from 'folds';
+import { config, toRem } from '../../theme';
 import { getPowers, PowerLevelTags } from '../../hooks/usePowerLevelTags';
 import { PowerColorBadge } from './PowerColorBadge';
 import { stopPropagation } from '../../utils/keyboard';

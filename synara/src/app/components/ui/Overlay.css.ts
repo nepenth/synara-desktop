@@ -1,5 +1,5 @@
 import { keyframes, style } from '@vanilla-extract/css';
-import { color, config, DefaultReset } from 'folds';
+import { color, config, DefaultReset } from '../../theme';
 
 const fadeIn = keyframes({
   '0%': { opacity: 0 },

@@ -15,7 +15,31 @@ import { useTranslation } from 'react-i18next';
 import FocusTrap, { returnFocusOrFallback } from '../../components/FocusTrap';
 import { Modal } from '../../components/modal-dialog';
 import { ErrorBoundary } from 'react-error-boundary';
-import { Icon, Icons, config, toRem } from 'folds';
+import {
+  Icon,
+  Icons,
+  Avatar,
+  Box,
+  Button,
+  Checkbox,
+  IconButton,
+  Input,
+  Line,
+  Menu,
+  MenuItem,
+  Overlay,
+  OverlayBackdrop,
+  OverlayCenter,
+  PopOut,
+  RectCords,
+  Scroll,
+  Spinner,
+  Text,
+  TextArea,
+  Tooltip,
+  TooltipProvider,
+} from '../../components/ui';
+import { config, toRem } from '../../theme';
 import { EmojiBoard } from '../../components/emoji-board';
 import { AgentApprovalCard } from '../../components/agent-approval/AgentApprovalCard';
 import { AgentQuestionCard } from '../../components/agent-question/AgentQuestionCard';
@@ -234,28 +258,6 @@ import {
   nativeTimelineLoadErrorMessage,
   TIMELINE_ACTION_FAILED,
 } from './nativeTimelineErrorCopy';
-import {
-  Avatar,
-  Box,
-  Button,
-  Checkbox,
-  IconButton,
-  Input,
-  Line,
-  Menu,
-  MenuItem,
-  Overlay,
-  OverlayBackdrop,
-  OverlayCenter,
-  PopOut,
-  RectCords,
-  Scroll,
-  Spinner,
-  Text,
-  TextArea,
-  Tooltip,
-  TooltipProvider,
-} from '../../components/ui';
 
 const HermesAgentCard = React.lazy(() =>
   import('../../components/hermes/HermesAgentCard').then((module) => ({

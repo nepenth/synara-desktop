@@ -1,8 +1,7 @@
-import { as } from 'folds';
+import { as, Box, Text } from '../../ui';
 import React, { ReactNode } from 'react';
 import classNames from 'classnames';
 import * as css from './styles.css';
-import { Box, Text } from '../../ui';
 
 export const getDOMGroupId = (id: string): string => `EmojiBoardGroup-${id}`;
 

@@ -7,7 +7,19 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { config, Icon, Icons, toRem } from 'folds';
+import {
+  Icon,
+  Icons,
+  Box,
+  Button,
+  IconButton,
+  Input,
+  PopOut,
+  RectCords,
+  Spinner,
+  Text,
+} from '../../../components/ui';
+import { config, toRem } from '../../../theme';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { SettingsPage } from '../../../components/settings-layout';
 import { useRoom } from '../../../hooks/useRoom';
@@ -45,16 +57,6 @@ import { getSessionBootstrapResult } from '../../../state/sessionBootstrap';
 import { isSynaraDesktop } from '../../../utils/desktop';
 import type { RoomMemberListItem } from '../../../hooks/useRoomMembers';
 import { Membership } from '../../../../types/matrix/room';
-import {
-  Box,
-  Button,
-  IconButton,
-  Input,
-  PopOut,
-  RectCords,
-  Spinner,
-  Text,
-} from '../../../components/ui';
 
 const SEARCH_OPTIONS: UseAsyncSearchOptions = {
   limit: 1000,

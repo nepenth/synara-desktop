@@ -1,7 +1,7 @@
 import React, { MutableRefObject, ReactNode, useEffect } from 'react';
 import FocusTrap from '../../FocusTrap';
 import { isKeyHotkey } from 'is-hotkey';
-import { config } from 'folds';
+import { config } from '../../../theme';
 
 import * as css from './AutocompleteMenu.css';
 import { preventScrollWithArrowKey, stopPropagation } from '../../../utils/keyboard';

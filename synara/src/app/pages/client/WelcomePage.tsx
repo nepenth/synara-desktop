@@ -1,6 +1,7 @@
 import React, { MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Icon, Icons, color, config, toRem } from 'folds';
+import { Icon, Icons, Box, Button, Text } from '../../components/ui';
+import { color, config, toRem } from '../../theme';
 import { Page } from '../../components/page';
 import { SynaraMark } from '../auth/SynaraMark';
 import { getDirectCreatePath, getExplorePath, getHomeCreatePath } from '../pathUtils';
@@ -15,7 +16,6 @@ import {
   openExternalUrlFromClick,
 } from '../../utils/appLinks';
 import { ShowRoomListHeader } from '../../features/room-list-pane/RoomListToggleButton';
-import { Box, Button, Text } from '../../components/ui';
 
 function ExternalLink({
   href,

@@ -1,5 +1,5 @@
 import React, { FormEventHandler, useCallback, useEffect, useRef, useState } from 'react';
-import { color, config } from 'folds';
+import { color, config } from '../../../theme';
 import { Dialog } from '../../../components/modal-dialog';
 import { useNavigate } from 'react-router-dom';
 import FocusTrap from '../../../components/FocusTrap';

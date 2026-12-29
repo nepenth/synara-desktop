@@ -1,5 +1,18 @@
 import React, { MouseEventHandler, useCallback, useMemo, useState } from 'react';
-import { config, Icon, Icons, IconSrc } from 'folds';
+import {
+  Icon,
+  Icons,
+  IconSrc,
+  Box,
+  Button,
+  Menu,
+  MenuItem,
+  PopOut,
+  RectCords,
+  Spinner,
+  Text,
+} from './ui';
+import { config } from '../theme';
 import FocusTrap from './FocusTrap';
 import { stopPropagation } from '../utils/keyboard';
 import { SelectChevron, SelectTrigger } from '../features/settings/SettingsSelectButton.css';
@@ -8,7 +21,6 @@ import {
   normalizeRoomJoinRulePresentation,
   type RoomJoinRulePresentation,
 } from '../features/matrix-dto/roomJoinRule';
-import { Box, Button, Menu, MenuItem, PopOut, RectCords, Spinner, Text } from './ui';
 
 export type ExtraJoinRules = Extract<RoomJoinRulePresentation, 'knock_restricted'>;
 export type ExtendedJoinRules = RoomJoinRulePresentation;

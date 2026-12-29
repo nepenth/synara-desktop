@@ -1,8 +1,7 @@
 import React, { ComponentProps } from 'react';
-import { as } from 'folds';
+import { as, Box } from '../ui';
 import classNames from 'classnames';
 import * as css from './styles.css';
-import { Box } from '../ui';
 
 export const NavItemOptions = as<'div', ComponentProps<typeof Box>>(
   ({ className, ...props }, ref) => (

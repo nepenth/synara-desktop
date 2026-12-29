@@ -1,10 +1,9 @@
 import React from 'react';
-import { as, Icon, Icons } from 'folds';
+import { as, Icon, Icons, Box, Header, IconButton, Scroll, Text } from '../ui';
 import { Modal } from '../modal-dialog';
 import classNames from 'classnames';
 import * as css from './style.css';
 import { NativeLinkifiedText } from '../../features/room/nativeTimelineFormattedBody';
-import { Box, Header, IconButton, Scroll, Text } from '../ui';
 
 export const RoomTopicViewer = as<
   'div',

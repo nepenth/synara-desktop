@@ -1,4 +1,18 @@
-import { color, config, Icon, Icons } from 'folds';
+import {
+  Icon,
+  Icons,
+  Box,
+  Button,
+  Dialog,
+  IconButton,
+  Menu,
+  MenuItem,
+  PopOut,
+  RectCords,
+  Spinner,
+  Text,
+} from '../../components/ui';
+import { color, config } from '../../theme';
 /** The installed native session, as `initClient` returns it. */
 type ClientMatrix = Awaited<ReturnType<typeof initClient>>;
 import FocusTrap from '../../components/FocusTrap';
@@ -58,18 +72,6 @@ import { useOpenAppSettings } from '../../state/appSettings';
 import { SettingsPages } from '../../features/settings/settingsPages';
 import { composerErrorMessage } from '../../features/room/composerSendError';
 import { LiveVoiceController } from '../../features/room/LiveVoiceController';
-import {
-  Box,
-  Button,
-  Dialog,
-  IconButton,
-  Menu,
-  MenuItem,
-  PopOut,
-  RectCords,
-  Spinner,
-  Text,
-} from '../../components/ui';
 function ClientRootLoading({ status }: { status: string }) {
   return (
     <SplashScreen>

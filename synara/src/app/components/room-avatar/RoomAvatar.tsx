@@ -1,4 +1,5 @@
-import { Icon, Icons, color } from 'folds';
+import { Icon, Icons, AvatarFallback, AvatarImage } from '../ui';
+import { color } from '../../theme';
 import React, {
   ComponentProps,
   ReactEventHandler,
@@ -13,7 +14,6 @@ import colorMXID from '../../../util/colorMXID';
 import type { RoomJoinRulePresentation } from '../../features/matrix-dto/roomJoinRule';
 import { useNativeMatrixMediaSrc } from '../../hooks/useNativeMatrixMediaSrc';
 import { NATIVE_AVATAR_THUMBNAIL_PX } from '../../matrix/media';
-import { AvatarFallback, AvatarImage } from '../ui';
 
 type RoomAvatarProps = {
   roomId: string;

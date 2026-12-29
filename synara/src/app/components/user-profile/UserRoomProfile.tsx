@@ -1,4 +1,5 @@
-import { color, config, Icon, Icons } from 'folds';
+import { Icon, Icons, Box, Button, Spinner, Text } from '../ui';
+import { color, config } from '../../theme';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSetAtom } from 'jotai';
@@ -33,7 +34,6 @@ import { memberActionVisibility, resolveNativeRoomMembership } from './memberAct
 import { composerMentionInsertAtom } from '../../state/composerMentionInsert';
 import { nativeIgnoredUsersSnapshot } from '../../features/settings/account/nativeIgnoredUsers';
 import { getSafeMyUserId } from '../../state/nativeIdentity';
-import { Box, Button, Spinner, Text } from '../ui';
 
 type UserRoomProfileProps = {
   userId: string;

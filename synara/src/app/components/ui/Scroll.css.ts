@@ -1,6 +1,6 @@
 import { createVar, style } from '@vanilla-extract/css';
 import { recipe, type RecipeVariants } from '@vanilla-extract/recipes';
-import { color, config, DefaultReset } from 'folds';
+import { color, config, DefaultReset } from '../../theme';
 
 const trackVar = createVar();
 const thumbVar = createVar();

@@ -2,8 +2,7 @@
 // of live Matrix data. Exercises browser layout, resizing, and scroll geometry.
 import React, { useCallback, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { configClass, varsClass } from 'folds';
-import 'folds/dist/style.css';
+import { configClass, varsClass } from '../../src/app/theme';
 // Reading-role variables (`--synara-content-*`, `--synara-selected-surface`).
 import '../../src/index.css';
 import { useSharedScrollVirtualizer } from '../../src/app/hooks/useSharedScrollVirtualizer';

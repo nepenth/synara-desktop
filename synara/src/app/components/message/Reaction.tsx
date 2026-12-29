@@ -1,12 +1,11 @@
 import React from 'react';
-import { as } from 'folds';
+import { as, Box, Text } from '../ui';
 import classNames from 'classnames';
 import * as css from './Reaction.css';
 import { getShortcodeForEmoji } from '../../plugins/emoji';
 import { getMemberDisplayName } from '../../utils/room';
 import { eventWithShortcode, getMxIdLocalPart } from '../../utils/matrix';
 import { resolveOptionalMatrixMediaUrl } from '../../matrix/media';
-import { Box, Text } from '../ui';
 
 type ReactionRoom = Parameters<typeof getMemberDisplayName>[0];
 type ReactionEvent = Parameters<typeof eventWithShortcode>[0];

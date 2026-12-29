@@ -1,8 +1,7 @@
 import React from 'react';
-import { as } from 'folds';
+import { as, Box } from '../../ui';
 import classNames from 'classnames';
 import * as css from './Attachment.css';
-import { Box } from '../../ui';
 
 export const Attachment = as<'div', css.AttachmentVariants>(
   ({ className, outlined, ...props }, ref) => (

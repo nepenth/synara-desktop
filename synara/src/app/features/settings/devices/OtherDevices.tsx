@@ -1,5 +1,5 @@
 import React, { FormEventHandler, useCallback, useEffect, useRef, useState } from 'react';
-import { config } from 'folds';
+import { config } from '../../../theme';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../styles.css';
 import { DeviceDeleteBtn, DeviceTile } from './DeviceTile';

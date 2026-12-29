@@ -1,16 +1,7 @@
 import React, { FormEventHandler, useMemo, useState } from 'react';
-import { config, Icon, Icons, color, toRem } from 'folds';
-import { useAtomValue } from 'jotai';
-import { SynaraRoomNoteItem } from '../../../../types/matrix/accountData';
 import {
-  createManualRoomNoteItem,
-  getRoomNoteItems,
-  rankRoomNoteItem,
-} from '../../../utils/roomNotes';
-import { roomNotesContentAtom } from '../../../state/roomNotesList';
-import { ConfirmDialog } from '../../../components/confirm-dialog';
-import { InlineMessage } from '../../../components/inline-message';
-import {
+  Icon,
+  Icons,
   Box,
   Button,
   Checkbox,
@@ -23,6 +14,17 @@ import {
   Text,
   TextArea,
 } from '../../../components/ui';
+import { config, color, toRem } from '../../../theme';
+import { useAtomValue } from 'jotai';
+import { SynaraRoomNoteItem } from '../../../../types/matrix/accountData';
+import {
+  createManualRoomNoteItem,
+  getRoomNoteItems,
+  rankRoomNoteItem,
+} from '../../../utils/roomNotes';
+import { roomNotesContentAtom } from '../../../state/roomNotesList';
+import { ConfirmDialog } from '../../../components/confirm-dialog';
+import { InlineMessage } from '../../../components/inline-message';
 import {
   completeRoomTodoWithNativeOwner,
   deleteRoomNoteWithNativeOwner,

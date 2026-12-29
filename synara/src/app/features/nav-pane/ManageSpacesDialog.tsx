@@ -1,5 +1,20 @@
 import React, { FormEvent, useId, useState } from 'react';
-import { Icon, Icons, color, config, toRem } from 'folds';
+import {
+  Icon,
+  Icons,
+  Avatar,
+  Box,
+  Button,
+  Checkbox,
+  Header,
+  IconButton,
+  Input,
+  Overlay,
+  OverlayBackdrop,
+  OverlayCenter,
+  Text,
+} from '../../components/ui';
+import { color, config, toRem } from '../../theme';
 import FocusTrap from '../../components/FocusTrap';
 import { Dialog } from '../../components/modal-dialog';
 import { RoomAvatar } from '../../components/room-avatar';
@@ -19,19 +34,6 @@ import {
   ungroupFolder,
 } from './spaceOrder';
 import * as css from './NavPane.css';
-import {
-  Avatar,
-  Box,
-  Button,
-  Checkbox,
-  Header,
-  IconButton,
-  Input,
-  Overlay,
-  OverlayBackdrop,
-  OverlayCenter,
-  Text,
-} from '../../components/ui';
 
 const nameOf = (spaceId: string): string => getNativeRoom(spaceId)?.name ?? spaceId;
 const NEW_FOLDER = '';

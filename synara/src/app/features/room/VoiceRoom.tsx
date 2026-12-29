@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Icons, Icon, config } from 'folds';
+import { Icons, Icon, Box, Text } from '../../components/ui';
+import { config } from '../../theme';
 import { useRoom } from '../../hooks/useRoom';
 import { useRoomMembers } from '../../hooks/useRoomMembers';
 import { isNativeMatrixSession } from '../verification/nativeVerification';
@@ -9,7 +10,6 @@ import { RoomType } from '../../../types/matrix/room';
 import { useNativeRoomSummary } from '../../state/room-list/roomList';
 import { snapshotRtcTransportsNative } from '../matrix-rtc/nativeRtcTransports';
 import { voiceRoomLandingCopy } from '../matrix-rtc/liveCallChrome';
-import { Box, Text } from '../../components/ui';
 
 /**
  * Voice-room hero — first-class in-room surface for rooms created as a voice

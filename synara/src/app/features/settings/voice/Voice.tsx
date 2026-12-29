@@ -1,13 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { Icon, Icons } from 'folds';
-import { SequenceCard } from '../../../components/sequence-card';
-import { SettingTile } from '../../../components/setting-tile';
 import {
-  SettingsPage,
-  SettingsSection,
-  useSettingsDirty,
-} from '../../../components/settings-layout';
-import {
+  Icon,
+  Icons,
   Badge,
   Box,
   Button,
@@ -16,6 +10,13 @@ import {
   SynaraSegmentedControl,
   Text,
 } from '../../../components/ui';
+import { SequenceCard } from '../../../components/sequence-card';
+import { SettingTile } from '../../../components/setting-tile';
+import {
+  SettingsPage,
+  SettingsSection,
+  useSettingsDirty,
+} from '../../../components/settings-layout';
 import { PasswordInput } from '../../../components/password-input';
 import { InlineMessage } from '../../../components/inline-message';
 import { ConfirmDialog } from '../../../components/confirm-dialog';

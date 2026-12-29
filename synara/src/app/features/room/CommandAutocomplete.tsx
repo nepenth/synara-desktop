@@ -1,6 +1,6 @@
 import React, { KeyboardEvent as ReactKeyboardEvent, useEffect, useState } from 'react';
 import { Editor } from 'slate';
-import { config } from 'folds';
+import { config } from '../../theme';
 import type { RoomReading } from '../../utils/room';
 import {
   AutocompleteMenu,

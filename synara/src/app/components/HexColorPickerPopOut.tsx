@@ -1,5 +1,5 @@
 import FocusTrap from './FocusTrap';
-import { config } from 'folds';
+import { config } from '../theme';
 import React, { MouseEventHandler, ReactNode, useState } from 'react';
 import { stopPropagation } from '../utils/keyboard';
 import * as depthCss from '../styles/Depth.css';

@@ -1,5 +1,5 @@
 import React, { useCallback, useRef } from 'react';
-import { config } from 'folds';
+import { config } from '../../theme';
 import type { Editor } from 'slate';
 import { ReactEditor } from 'slate-react';
 import { isKeyHotkey } from 'is-hotkey';

@@ -1,6 +1,14 @@
 import { ComplexStyleRule, createVar, style } from '@vanilla-extract/css';
 import { RecipeVariants, recipe } from '@vanilla-extract/recipes';
-import { ContainerColor, DefaultReset, Disabled, RadiiVariant, color, config, toRem } from 'folds';
+import {
+  ContainerColor,
+  DefaultReset,
+  Disabled,
+  RadiiVariant,
+  color,
+  config,
+  toRem,
+} from '../../theme';
 import { wellShadow } from '../../styles/Depth.css';
 
 export const NavCategory = style([

@@ -1,16 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Icon, IconSrc, Icons, config } from 'folds';
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { ContainerColor } from '../../../styles/ContainerColor.css';
-import * as depthCss from '../../../styles/Depth.css';
-import type { EventedRoomReading } from '../../../utils/roomEvents';
-import { getMemberDisplayName, type RoomReading } from '../../../utils/room';
-import { getMxIdLocalPart } from '../../../utils/matrix';
-import { copyToClipboard } from '../../../utils/dom';
-import { timeDayMonYear } from '../../../utils/time';
-import { nativeMediaDisplayUrl, nativeThumbnailContentUri } from '../../../matrix/media';
-import { Time } from '../../../components/message';
 import {
+  Icon,
+  IconSrc,
+  Icons,
   Box,
   Button,
   Chip,
@@ -23,6 +15,17 @@ import {
   Spinner,
   Text,
 } from '../../../components/ui';
+import { config } from '../../../theme';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { ContainerColor } from '../../../styles/ContainerColor.css';
+import * as depthCss from '../../../styles/Depth.css';
+import type { EventedRoomReading } from '../../../utils/roomEvents';
+import { getMemberDisplayName, type RoomReading } from '../../../utils/room';
+import { getMxIdLocalPart } from '../../../utils/matrix';
+import { copyToClipboard } from '../../../utils/dom';
+import { timeDayMonYear } from '../../../utils/time';
+import { nativeMediaDisplayUrl, nativeThumbnailContentUri } from '../../../matrix/media';
+import { Time } from '../../../components/message';
 import { InlineMessage } from '../../../components/inline-message';
 import { useRoomNavigate } from '../../../hooks/useRoomNavigate';
 import { useSetting } from '../../../state/hooks/settings';

@@ -1,16 +1,7 @@
 import React, { FormEventHandler, ReactNode, forwardRef, useEffect, useState } from 'react';
-import { Icon, Icons, config } from 'folds';
-import { Presence } from '../matrix-presence/nativePresence';
-import { UserStatusWriteError } from '../matrix-presence/nativeUserStatus';
 import {
-  OWN_PRESENCE_OPTIONS,
-  formatUserStatus,
-  ownPresenceStore,
-  useOwnPresence,
-} from '../matrix-presence/ownPresence';
-import * as depthCss from '../../styles/Depth.css';
-import * as css from './NavPane.css';
-import {
+  Icon,
+  Icons,
   Box,
   Button,
   IconButton,
@@ -21,6 +12,17 @@ import {
   Spinner,
   Text,
 } from '../../components/ui';
+import { config } from '../../theme';
+import { Presence } from '../matrix-presence/nativePresence';
+import { UserStatusWriteError } from '../matrix-presence/nativeUserStatus';
+import {
+  OWN_PRESENCE_OPTIONS,
+  formatUserStatus,
+  ownPresenceStore,
+  useOwnPresence,
+} from '../matrix-presence/ownPresence';
+import * as depthCss from '../../styles/Depth.css';
+import * as css from './NavPane.css';
 
 /** The user's own presence dot; nothing while presence is unknown. */
 export function OwnPresenceDot({ presence }: { presence: Presence | undefined }) {

@@ -1,6 +1,6 @@
 import React from 'react';
 import classNames from 'classnames';
-import { as } from 'folds';
+import { as } from './as';
 import * as css from './Dialog.css';
 
 export type { DialogVariants } from './Dialog.css';

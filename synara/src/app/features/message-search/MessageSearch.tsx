@@ -1,5 +1,6 @@
 import React, { RefObject, useEffect, useMemo, useRef } from 'react';
-import { Icon, Icons, config, toRem } from 'folds';
+import { Icon, Icons, Box, Button, IconButton, Line, Spinner, Text } from '../../components/ui';
+import { config, toRem } from '../../theme';
 import { useAtomValue } from 'jotai';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -42,7 +43,6 @@ import {
 } from './roomMediaListing';
 
 import { getNativeRoom } from '../../native/nativeSession';
-import { Box, Button, IconButton, Line, Spinner, Text } from '../../components/ui';
 const useSearchPathSearchParams = (searchParams: URLSearchParams): _SearchPathSearchParams =>
   useMemo(
     () => ({

@@ -1,6 +1,7 @@
 import React, { forwardRef, type ButtonHTMLAttributes } from 'react';
 import classNames from 'classnames';
-import { Icon, Icons } from 'folds';
+import { Icon } from './Icon';
+import { Icons } from './Icons';
 import * as css from './Switch.css';
 
 export type { SwitchVariants } from './Switch.css';

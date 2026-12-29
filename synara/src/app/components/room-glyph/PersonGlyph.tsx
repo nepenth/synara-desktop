@@ -1,5 +1,5 @@
 import React from 'react';
-import { color } from 'folds';
+import { color } from '../../theme';
 import classNames from 'classnames';
 import { UserAvatar } from '../user-avatar';
 import type { PersonRoomGlyph } from './roomGlyph';

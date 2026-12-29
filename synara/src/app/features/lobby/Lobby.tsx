@@ -1,5 +1,16 @@
 import React, { MouseEventHandler, useCallback, useMemo, useRef, useState } from 'react';
-import { Icon, Icons, color, config } from 'folds';
+import {
+  Icon,
+  Icons,
+  Box,
+  Chip,
+  IconButton,
+  Line,
+  Scroll,
+  Spinner,
+  Text,
+} from '../../components/ui';
+import { color, config } from '../../theme';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useAtom, useAtomValue } from 'jotai';
 import { useNavigate } from 'react-router-dom';
@@ -58,7 +69,6 @@ import { getRoomPermissionsAPI } from '../../hooks/useRoomPermissions';
 import { InlineMessage } from '../../components/inline-message';
 
 import { getNativeRoom } from '../../native/nativeSession';
-import { Box, Chip, IconButton, Line, Scroll, Spinner, Text } from '../../components/ui';
 const useCanDropLobbyItem = (
   space: RoomReading,
   roomsPowerLevels: Map<string, IPowerLevels>,

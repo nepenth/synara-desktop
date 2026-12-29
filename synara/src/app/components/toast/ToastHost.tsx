@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { Icon, Icons } from 'folds';
+import { Icon, Icons, Button, IconButton, Text } from '../ui';
 import { TRANSIENT_MOTION, transientMotionAllowed } from '../../utils/motion';
 import { toastPlacement, type ToastPlacement } from './toastPlacement';
 import {
@@ -13,7 +13,6 @@ import {
   type Toast,
 } from './toastStore';
 import * as css from './Toast.css';
-import { Button, IconButton, Text } from '../ui';
 
 function effectiveToastDuration(toast: Toast): number {
   if (toast.durationMs !== undefined) return toast.durationMs;

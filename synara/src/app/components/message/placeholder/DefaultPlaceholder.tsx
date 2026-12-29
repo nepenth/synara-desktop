@@ -1,9 +1,9 @@
 import React, { CSSProperties, useMemo } from 'react';
-import { ContainerColor, as, color, toRem } from 'folds';
+import { as, Avatar, Box } from '../../ui';
+import { ContainerColor, color, toRem } from '../../../theme';
 import { randomNumberBetween } from '../../../utils/common';
 import { LinePlaceholder } from './LinePlaceholder';
 import { ModernLayout } from '../layout';
-import { Avatar, Box } from '../../ui';
 
 const contentMargin: CSSProperties = { marginTop: toRem(3) };
 

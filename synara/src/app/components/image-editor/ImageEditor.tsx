@@ -1,8 +1,7 @@
 import React from 'react';
 import classNames from 'classnames';
-import { Icon, Icons, as } from 'folds';
+import { Icon, Icons, as, Box, Header, IconButton, Text } from '../ui';
 import * as css from './ImageEditor.css';
-import { Box, Header, IconButton, Text } from '../ui';
 
 export type ImageEditorProps = {
   name: string;

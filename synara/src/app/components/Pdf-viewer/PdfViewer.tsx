@@ -2,16 +2,10 @@
 /* eslint-disable jsx-a11y/no-noninteractive-element-interactions */
 import React, { FormEventHandler, MouseEventHandler, useEffect, useRef, useState } from 'react';
 import classNames from 'classnames';
-import { Icon, Icons, as, color, config } from 'folds';
-import FocusTrap from '../FocusTrap';
-import FileSaver from 'file-saver';
-import * as css from './PdfViewer.css';
-import * as depthCss from '../../styles/Depth.css';
-import { AsyncStatus } from '../../hooks/useAsyncCallback';
-import { useZoom } from '../../hooks/useZoom';
-import { usePdfPageLoader, usePdfDocumentLoader, usePdfJSLoader } from '../../plugins/pdfjs-dist';
-import { stopPropagation } from '../../utils/keyboard';
 import {
+  Icon,
+  Icons,
+  as,
   Box,
   Button,
   Header,
@@ -24,6 +18,15 @@ import {
   Spinner,
   Text,
 } from '../ui';
+import { color, config } from '../../theme';
+import FocusTrap from '../FocusTrap';
+import FileSaver from 'file-saver';
+import * as css from './PdfViewer.css';
+import * as depthCss from '../../styles/Depth.css';
+import { AsyncStatus } from '../../hooks/useAsyncCallback';
+import { useZoom } from '../../hooks/useZoom';
+import { usePdfPageLoader, usePdfDocumentLoader, usePdfJSLoader } from '../../plugins/pdfjs-dist';
+import { stopPropagation } from '../../utils/keyboard';
 
 export type PdfViewerProps = {
   name: string;

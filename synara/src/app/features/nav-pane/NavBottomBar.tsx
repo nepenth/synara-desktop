@@ -10,7 +10,21 @@ import React, {
   useState,
 } from 'react';
 import { useMatch } from 'react-router-dom';
-import { Icon, IconSrc, Icons, config, toRem } from 'folds';
+import {
+  Icon,
+  IconSrc,
+  Icons,
+  Badge,
+  Box,
+  Menu,
+  MenuItem,
+  PopOut,
+  RectCords,
+  Text,
+  Tooltip,
+  TooltipProvider,
+} from '../../components/ui';
+import { config, toRem } from '../../theme';
 import { useAtomValue } from 'jotai';
 import FocusTrap from '../../components/FocusTrap';
 import { UnreadBadge } from '../../components/unread-badge';
@@ -63,17 +77,6 @@ import {
 import { AccountMenu, OwnPresenceDot } from './AccountMenu';
 import * as depthCss from '../../styles/Depth.css';
 import * as css from './NavPane.css';
-import {
-  Badge,
-  Box,
-  Menu,
-  MenuItem,
-  PopOut,
-  RectCords,
-  Text,
-  Tooltip,
-  TooltipProvider,
-} from '../../components/ui';
 
 const menuTrapOptions = (close: () => void) => ({
   initialFocus: false as const,

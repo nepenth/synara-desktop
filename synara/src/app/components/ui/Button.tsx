@@ -1,6 +1,6 @@
 import React, { type ReactNode } from 'react';
 import classNames from 'classnames';
-import { as } from 'folds';
+import { as } from './as';
 import * as css from './Button.css';
 
 export type { ButtonVariants } from './Button.css';

@@ -2,13 +2,12 @@
 import React from 'react';
 import FileSaver from 'file-saver';
 import classNames from 'classnames';
-import { Icon, Icons, as } from 'folds';
+import { Icon, Icons, as, Box, Button, Header, IconButton, Text } from '../ui';
 import * as css from './ImageViewer.css';
 import { useZoom } from '../../hooks/useZoom';
 import { usePan } from '../../hooks/usePan';
 import { isNativeMediaContentUri, saveMatrixMediaFile } from '../../matrix/media';
 import { downloadMedia } from '../../utils/matrix';
-import { Box, Button, Header, IconButton, Text } from '../ui';
 
 export type ImageViewerProps = {
   alt: string;

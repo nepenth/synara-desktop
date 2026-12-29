@@ -1,6 +1,17 @@
 import React, { useState } from 'react';
 import FocusTrap from '../../components/FocusTrap';
-import { Icon, Icons } from 'folds';
+import {
+  Icon,
+  Icons,
+  Box,
+  Button,
+  Header,
+  IconButton,
+  Overlay,
+  OverlayBackdrop,
+  OverlayCenter,
+  Text,
+} from '../../components/ui';
 import { Modal } from '../../components/modal-dialog';
 import { stopPropagation } from '../../utils/keyboard';
 import {
@@ -15,16 +26,6 @@ import { revealNativeTimelineSavedFile } from './NativeTimelineFileSaveStatus';
 import { nativeTimelineMediaSrc } from './nativeTimelineView';
 import { NativeTimelineNotice } from './NativeTimelineNotice';
 import * as htmlCss from './nativeTimelineHtml.css';
-import {
-  Box,
-  Button,
-  Header,
-  IconButton,
-  Overlay,
-  OverlayBackdrop,
-  OverlayCenter,
-  Text,
-} from '../../components/ui';
 
 /** An image or video opened from the timeline, shown at its original size. */
 export type NativeTimelineMediaViewerTarget = {

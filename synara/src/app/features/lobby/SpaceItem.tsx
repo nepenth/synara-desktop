@@ -1,5 +1,21 @@
 import React, { MouseEventHandler, ReactNode, useCallback, useRef, useState } from 'react';
-import { Icon, Icons, as, toRem, config } from 'folds';
+import {
+  Icon,
+  Icons,
+  as,
+  Avatar,
+  Badge,
+  Box,
+  Button,
+  Chip,
+  Menu,
+  MenuItem,
+  PopOut,
+  RectCords,
+  Spinner,
+  Text,
+} from '../../components/ui';
+import { toRem, config } from '../../theme';
 import FocusTrap from '../../components/FocusTrap';
 import classNames from 'classnames';
 import type { RoomReading } from '../../utils/room';
@@ -23,19 +39,6 @@ import { BetaNoticeBadge } from '../../components/BetaNoticeBadge';
 import { resolveMatrixThumbnailUrl } from '../../matrix/media';
 import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desktop';
 import { joinRoomWithNativeOwner } from '../../components/nativeRoomJoinOwner';
-import {
-  Avatar,
-  Badge,
-  Box,
-  Button,
-  Chip,
-  Menu,
-  MenuItem,
-  PopOut,
-  RectCords,
-  Spinner,
-  Text,
-} from '../../components/ui';
 
 function SpaceProfileLoading() {
   return (

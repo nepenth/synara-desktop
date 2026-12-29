@@ -1,5 +1,6 @@
 import React, { CSSProperties, ReactNode } from 'react';
-import { Icon, Icons, toRem } from 'folds';
+import { Icon, Icons, Box, Chip, Text } from '../ui';
+import { toRem } from '../../theme';
 import { JUMBO_EMOJI_REG } from '../../utils/regex';
 import { trimReplyFromBody } from '../../utils/room';
 import { MessageTextBody } from './layout';
@@ -28,7 +29,6 @@ import { FALLBACK_MIMETYPE, getBlobSafeMimeType } from '../../utils/mimeTypes';
 import { parseGeoUri, scaleYDimension } from '../../utils/common';
 import { Attachment, AttachmentBox, AttachmentContent, AttachmentHeader } from './attachment';
 import { FileHeader, FileDownloadButton } from './FileHeader';
-import { Box, Chip, Text } from '../ui';
 
 export function MBadEncrypted() {
   return (

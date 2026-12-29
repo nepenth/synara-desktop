@@ -7,7 +7,8 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { color, Icon, Icons, toRem } from 'folds';
+import { Icon, Icons, Box, Input, Spinner, Text } from '../ui';
+import { color, toRem } from '../../theme';
 import { isKeyHotkey } from 'is-hotkey';
 import { getMxIdServer } from '../../utils/matrix';
 import { replaceSpaceWithDash } from '../../utils/common';
@@ -15,7 +16,6 @@ import { AsyncState, AsyncStatus, useAsync } from '../../hooks/useAsyncCallback'
 import { useDebounce } from '../../hooks/useDebounce';
 import { getSafeMyUserId } from '../../state/nativeIdentity';
 import { checkAliasAvailability } from '../../native/nativeRoomExtras';
-import { Box, Input, Spinner, Text } from '../ui';
 
 export function CreateRoomAliasInput({ disabled }: { disabled?: boolean }) {
   const aliasInputId = useId();

@@ -1,6 +1,21 @@
 import React, { MouseEventHandler, useCallback, useMemo, useState } from 'react';
 import FocusTrap from '../../../components/FocusTrap';
-import { config, Icon, Icons } from 'folds';
+import {
+  Icon,
+  Icons,
+  Box,
+  Button,
+  Header,
+  IconButton,
+  Overlay,
+  OverlayBackdrop,
+  OverlayCenter,
+  PopOut,
+  RectCords,
+  Spinner,
+  Text,
+} from '../../../components/ui';
+import { config } from '../../../theme';
 import { Dialog } from '../../../components/modal-dialog';
 import { InlineMessage } from '../../../components/inline-message';
 import type { MatrixError } from '../../../utils/matrix';
@@ -16,19 +31,6 @@ import { DatePicker, TimePicker } from '../../../components/time-date';
 import { useSetting } from '../../../state/hooks/settings';
 import { settingsAtom } from '../../../state/settings';
 import { composerErrorMessage } from '../composerSendError';
-import {
-  Box,
-  Button,
-  Header,
-  IconButton,
-  Overlay,
-  OverlayBackdrop,
-  OverlayCenter,
-  PopOut,
-  RectCords,
-  Spinner,
-  Text,
-} from '../../../components/ui';
 
 type JumpToTimeProps = {
   onCancel: () => void;

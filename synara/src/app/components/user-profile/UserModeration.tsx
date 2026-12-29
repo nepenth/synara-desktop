@@ -1,4 +1,5 @@
-import { color, config, Icon, Icons } from 'folds';
+import { Icon, Icons, Box, Button, Input, Spinner, Text } from '../ui';
+import { color, config } from '../../theme';
 import React, { useCallback, useRef, useState } from 'react';
 import { useRoom } from '../../hooks/useRoom';
 import { CutoutCard } from '../cutout-card';
@@ -18,7 +19,6 @@ import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desk
 import { ConfirmDialog } from '../confirm-dialog';
 import { InlineMessage } from '../inline-message';
 import { composerErrorMessage } from '../../features/room/composerSendError';
-import { Box, Button, Input, Spinner, Text } from '../ui';
 
 type UserKickAlertProps = {
   reason?: string;

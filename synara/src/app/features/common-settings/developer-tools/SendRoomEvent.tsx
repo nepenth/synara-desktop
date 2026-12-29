@@ -1,6 +1,17 @@
 import React, { useCallback, useRef, useState, FormEventHandler, useEffect } from 'react';
 import type { MatrixError } from '../../../utils/matrix';
-import { Icon, Icons, config } from 'folds';
+import {
+  Icon,
+  Icons,
+  Box,
+  Button,
+  IconButton,
+  Input,
+  Spinner,
+  Text,
+  TextArea as TextAreaComponent,
+} from '../../../components/ui';
+import { config } from '../../../theme';
 import { InlineMessage } from '../../../components/inline-message';
 import { SettingsTonalButton } from '../../settings/styles.css';
 import { Page, PageHeader } from '../../../components/page';
@@ -14,15 +25,6 @@ import { sendLeftoverStateEvent } from '../../../components/nativeStateEventOwne
 
 import { sendNativeEvent, sendNativeStateEvent } from '../../../native/nativeCommands';
 import { composerErrorMessage } from '../../room/composerSendError';
-import {
-  Box,
-  Button,
-  IconButton,
-  Input,
-  Spinner,
-  Text,
-  TextArea as TextAreaComponent,
-} from '../../../components/ui';
 const EDITOR_INTENT_SPACE_COUNT = 2;
 
 export type SendRoomEventProps = {

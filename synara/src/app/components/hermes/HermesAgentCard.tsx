@@ -1,5 +1,6 @@
 import React, { memo, useCallback, useMemo, useState } from 'react';
-import { Icon, Icons, color, config, toRem } from 'folds';
+import { Icon, Icons, Box, Button, Chip, Text } from '../ui';
+import { color, config, toRem } from '../../theme';
 import { ConfirmDialog } from '../confirm-dialog';
 import { InlineMessage } from '../inline-message';
 import { useTranslation } from 'react-i18next';
@@ -8,7 +9,6 @@ import { copyToClipboard } from '../../utils/dom';
 import { sendPlatformAgentAction } from '../../platform';
 import { openExternalUrl } from '../../utils/appLinks';
 import { NativeCodeBlock } from '../../features/room/nativeTimelineFormattedBody';
-import { Box, Button, Chip, Text } from '../ui';
 
 type CodeSectionProps = {
   title: string;

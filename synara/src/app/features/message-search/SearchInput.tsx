@@ -1,7 +1,7 @@
 import React, { FormEventHandler, RefObject, useId } from 'react';
-import { Icon, Icons, config } from 'folds';
+import { Icon, Icons, Box, Button, Input, Spinner, Text } from '../../components/ui';
+import { config } from '../../theme';
 import * as depthCss from '../../styles/Depth.css';
-import { Box, Button, Input, Spinner, Text } from '../../components/ui';
 
 type SearchProps = {
   active?: boolean;

@@ -1,6 +1,18 @@
 /* eslint-disable react/destructuring-assignment */
 import React, { MouseEventHandler, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Icon, Icons, config, toRem } from 'folds';
+import {
+  Icon,
+  Icons,
+  Avatar,
+  Box,
+  Button,
+  Header,
+  IconButton,
+  Scroll,
+  SynaraSegmentedControl,
+  Text,
+} from '../../../components/ui';
+import { config, toRem } from '../../../theme';
 import { useSearchParams } from 'react-router-dom';
 import { type NotificationEventReading, type NotificationReading } from './notificationResponse';
 import { fetchNativeInboxNotifications } from './nativeInboxNotifications';
@@ -32,16 +44,6 @@ import { AsyncStatus, useAsyncCallback } from '../../../hooks/useAsyncCallback';
 import { SequenceCard } from '../../../components/sequence-card';
 import { InlineMessage } from '../../../components/inline-message';
 import { composerErrorMessage } from '../../../features/room/composerSendError';
-import {
-  Avatar,
-  Box,
-  Button,
-  Header,
-  IconButton,
-  Scroll,
-  SynaraSegmentedControl,
-  Text,
-} from '../../../components/ui';
 import { RoomAvatar, RoomIcon } from '../../../components/room-avatar';
 import {
   getEditedEvent,

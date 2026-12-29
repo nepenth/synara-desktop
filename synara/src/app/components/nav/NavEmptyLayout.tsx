@@ -1,4 +1,4 @@
-import { config } from 'folds';
+import { config } from '../../theme';
 import React, { ReactNode } from 'react';
 import { Box, Spinner, Text } from '../ui';
 

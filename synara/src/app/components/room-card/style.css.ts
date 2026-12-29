@@ -1,5 +1,5 @@
 import { style } from '@vanilla-extract/css';
-import { DefaultReset, config } from 'folds';
+import { DefaultReset, config } from '../../theme';
 import { ContainerColor } from '../../styles/ContainerColor.css';
 
 export const CardGrid = style({

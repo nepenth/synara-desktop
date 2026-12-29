@@ -1,5 +1,5 @@
 import React from 'react';
-import { toRem } from 'folds';
+import { toRem } from '../theme';
 import FocusTrap from './FocusTrap';
 import { useCloseUserRoomProfile, useUserRoomProfileState } from '../state/hooks/userRoomProfile';
 import { UserRoomProfile } from './user-profile';

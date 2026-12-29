@@ -1,5 +1,5 @@
 import { style } from '@vanilla-extract/css';
-import { color, config, toRem } from 'folds';
+import { color, config, toRem } from '../../../theme';
 
 export const Controls = style({
   padding: `${config.space.S300} ${config.space.S400}`,

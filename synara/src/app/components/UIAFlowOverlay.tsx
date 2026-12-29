@@ -1,8 +1,7 @@
 import React, { ReactNode } from 'react';
-import { config, Icons, Icon } from 'folds';
-import FocusTrap from './FocusTrap';
-import { ModalDialogBox } from './modal-dialog';
 import {
+  Icons,
+  Icon,
   Box,
   Chip,
   IconButton,
@@ -12,6 +11,9 @@ import {
   Tooltip,
   TooltipProvider,
 } from './ui';
+import { config } from '../theme';
+import FocusTrap from './FocusTrap';
+import { ModalDialogBox } from './modal-dialog';
 
 export type UIAFlowOverlayProps = {
   currentStep: number;

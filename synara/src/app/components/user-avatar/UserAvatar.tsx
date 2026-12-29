@@ -1,4 +1,4 @@
-import { color } from 'folds';
+import { color } from '../../theme';
 import React, { ReactEventHandler, ReactNode, useEffect, useState } from 'react';
 import classNames from 'classnames';
 import * as css from './UserAvatar.css';

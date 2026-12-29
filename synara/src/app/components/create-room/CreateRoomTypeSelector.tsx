@@ -1,10 +1,10 @@
 import React from 'react';
-import { Icon, Icons, config, IconSrc } from 'folds';
+import { Icon, Icons, IconSrc, Box, Text } from '../ui';
+import { config } from '../../theme';
 import { SequenceCard } from '../sequence-card';
 import { SettingTile } from '../setting-tile';
 import { CreateRoomType } from './types';
 import { BetaNoticeBadge } from '../BetaNoticeBadge';
-import { Box, Text } from '../ui';
 
 type CreateRoomTypeSelectorProps = {
   value?: CreateRoomType;

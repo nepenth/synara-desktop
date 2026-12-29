@@ -1,6 +1,6 @@
 import { style } from '@vanilla-extract/css';
 import { recipe, type RecipeVariants } from '@vanilla-extract/recipes';
-import { config, DefaultReset } from 'folds';
+import { config, DefaultReset } from '../../theme';
 
 const boxBase = style([
   DefaultReset,

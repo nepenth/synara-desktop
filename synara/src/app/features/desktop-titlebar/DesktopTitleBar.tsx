@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { Icon, Icons } from 'folds';
+import { Icon, Icons, Box, IconButton } from '../../components/ui';
 
 import * as depthCss from '../../styles/Depth.css';
 import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desktop';
@@ -10,7 +10,6 @@ import { observeNativeMaximizedState } from './nativeMaximizedState';
 import { appShortcutAction } from '../desktop-keyboard/appShortcuts';
 import { announceBeforeQuit } from '../../utils/beforeQuit';
 import { useTilingMode } from '../../hooks/useTilingMode';
-import { Box, IconButton } from '../../components/ui';
 
 /**
  * True on borderless Linux desktop when not running under a tiling window

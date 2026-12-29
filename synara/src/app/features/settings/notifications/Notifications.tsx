@@ -1,5 +1,20 @@
 import React, { MouseEventHandler, useCallback, useEffect, useId, useState } from 'react';
-import { config, Icon, Icons } from 'folds';
+import {
+  Icon,
+  Icons,
+  Box,
+  Button,
+  Chip,
+  Input,
+  Menu,
+  MenuItem,
+  PopOut,
+  RectCords,
+  Spinner,
+  Switch,
+  Text,
+} from '../../../components/ui';
+import { config } from '../../../theme';
 import FocusTrap from '../../../components/FocusTrap';
 import { InlineMessage } from '../../../components/inline-message';
 import { SystemNotification } from './SystemNotification';
@@ -25,19 +40,6 @@ import {
   type NativePushRulesSnapshot,
 } from './nativePushRules';
 import { SettingsPage, SettingsSection } from '../../../components/settings-layout';
-import {
-  Box,
-  Button,
-  Chip,
-  Input,
-  Menu,
-  MenuItem,
-  PopOut,
-  RectCords,
-  Spinner,
-  Switch,
-  Text,
-} from '../../../components/ui';
 
 const MODE_LABEL: Record<NativePushRuleMode, string> = {
   all: 'All messages',

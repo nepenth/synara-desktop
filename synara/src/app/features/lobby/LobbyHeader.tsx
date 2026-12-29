@@ -1,5 +1,20 @@
 import React, { MouseEventHandler, forwardRef, useState } from 'react';
-import { Icon, Icons, config, toRem } from 'folds';
+import {
+  Icon,
+  Icons,
+  Avatar,
+  Box,
+  IconButton,
+  Line,
+  Menu,
+  MenuItem,
+  PopOut,
+  RectCords,
+  Text,
+  Tooltip,
+  TooltipProvider,
+} from '../../components/ui';
+import { config, toRem } from '../../theme';
 import FocusTrap from '../../components/FocusTrap';
 import { PageHeader, useHasCollapsibleRoomList } from '../../components/page';
 import { useSetSetting } from '../../state/hooks/settings';
@@ -22,19 +37,6 @@ import { InviteUserPrompt } from '../../components/invite-user-prompt';
 import * as depthCss from '../../styles/Depth.css';
 import { resolveMatrixThumbnailUrl } from '../../matrix/media';
 import { ShowRoomListButton } from '../../features/room-list-pane/RoomListToggleButton';
-import {
-  Avatar,
-  Box,
-  IconButton,
-  Line,
-  Menu,
-  MenuItem,
-  PopOut,
-  RectCords,
-  Text,
-  Tooltip,
-  TooltipProvider,
-} from '../../components/ui';
 
 type LobbyMenuProps = {
   powerLevels: IPowerLevels;

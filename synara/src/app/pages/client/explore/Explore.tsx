@@ -1,7 +1,21 @@
 import React, { FormEventHandler, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import FocusTrap from '../../../components/FocusTrap';
-import { Icon, Icons, config } from 'folds';
+import {
+  Icon,
+  Icons,
+  Avatar,
+  Box,
+  Button,
+  Header,
+  IconButton,
+  Input,
+  Overlay,
+  OverlayBackdrop,
+  OverlayCenter,
+  Text,
+} from '../../../components/ui';
+import { config } from '../../../theme';
 import { Dialog } from '../../../components/modal-dialog';
 import {
   NavCategory,
@@ -25,18 +39,6 @@ import { stopPropagation } from '../../../utils/keyboard';
 import * as depthCss from '../../../styles/Depth.css';
 import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../../utils/desktop';
 import { readNativeRoomDirectorySession } from './nativeRoomDirectoryOwner';
-import {
-  Avatar,
-  Box,
-  Button,
-  Header,
-  IconButton,
-  Input,
-  Overlay,
-  OverlayBackdrop,
-  OverlayCenter,
-  Text,
-} from '../../../components/ui';
 
 export function AddServer() {
   const navigate = useNavigate();

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { config } from 'folds';
+import { config } from '../../theme';
 import { Dialog } from '../modal-dialog';
 import { openExternalUrl } from '../../utils/appLinks';
 import { StageComponentProps } from './types';

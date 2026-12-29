@@ -1,5 +1,18 @@
 import React, { MouseEventHandler, useState } from 'react';
-import { Icon, Icons, color, config, toRem } from 'folds';
+import {
+  Icon,
+  Icons,
+  Box,
+  IconButton,
+  Line,
+  Menu,
+  MenuItem,
+  PopOut,
+  RectCords,
+  Spinner,
+  Text,
+} from '../../components/ui';
+import { color, config, toRem } from '../../theme';
 import FocusTrap from '../../components/FocusTrap';
 import { NavSectionHeader } from '../../components/nav';
 import { UnreadBadge } from '../../components/unread-badge';
@@ -12,17 +25,6 @@ import {
   useRoomFoldersReadOnly,
 } from './roomFolderState';
 import type { RoomFolderUnread } from './roomFolderSections';
-import {
-  Box,
-  IconButton,
-  Line,
-  Menu,
-  MenuItem,
-  PopOut,
-  RectCords,
-  Spinner,
-  Text,
-} from '../../components/ui';
 
 type RoomFolderSectionHeaderProps = {
   folderId: string;

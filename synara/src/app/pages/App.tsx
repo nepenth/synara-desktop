@@ -20,7 +20,6 @@ import { useNativeDesktopNavigate } from '../utils/desktopNavigate';
 import { WhatsNewStartup } from '../features/whats-new/WhatsNewCard';
 import { ToastHost } from '../components/toast';
 import '../styles/FocusRing.css';
-import '../styles/motion.css';
 import {
   OverlayContainerProvider,
   PopOutContainerProvider,

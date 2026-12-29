@@ -1,5 +1,5 @@
 import React, { useEffect, useCallback, FormEventHandler } from 'react';
-import { config, color } from 'folds';
+import { config, color } from '../../theme';
 import { Dialog } from '../modal-dialog';
 import { InlineMessage } from '../inline-message';
 import { AuthStageType } from '../../utils/matrix-uia';

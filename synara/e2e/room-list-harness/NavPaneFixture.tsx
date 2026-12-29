@@ -8,7 +8,7 @@ import React, { useCallback, useState } from 'react';
 import { Provider } from 'jotai';
 import { enableMapSet } from 'immer';
 import { MemoryRouter, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom';
-import { configClass, varsClass } from 'folds';
+import { configClass, varsClass } from '../../src/app/theme';
 import { darkTheme } from '../../src/colors.css';
 import { presentationFor } from './presentation';
 import {

@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Icon, Icons } from 'folds';
+import { Icon, Icons, Box, IconButton, Scroll } from '../../../components/ui';
 import { getDirectCreateSearchParams } from '../../pathSearchParam';
 import { getDirectRoomPath, getHomePath } from '../../pathUtils';
 import { getDMRoomFor } from '../../../utils/matrix';
@@ -18,7 +18,6 @@ import {
 import { BackRouteHandler } from '../../../components/BackRouteHandler';
 import { CreateChat } from '../../../features/create-chat';
 import { ShowRoomListHeader } from '../../../features/room-list-pane/RoomListToggleButton';
-import { Box, IconButton, Scroll } from '../../../components/ui';
 
 export function DirectCreate() {
   const screenSize = useScreenSizeContext();

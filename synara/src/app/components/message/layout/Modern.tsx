@@ -1,7 +1,6 @@
 import React, { ReactNode } from 'react';
-import { as } from 'folds';
+import { as, Box } from '../../ui';
 import * as css from './layout.css';
-import { Box } from '../../ui';
 
 type ModernLayoutProps = {
   before?: ReactNode;

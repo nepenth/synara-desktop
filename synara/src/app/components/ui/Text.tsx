@@ -1,6 +1,6 @@
 import React from 'react';
 import classNames from 'classnames';
-import { as } from 'folds';
+import { as } from './as';
 import * as css from './Text.css';
 
 export type { TextVariants } from './Text.css';

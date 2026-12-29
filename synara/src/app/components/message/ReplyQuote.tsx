@@ -1,8 +1,7 @@
 import React, { ReactNode } from 'react';
-import { Icon, Icons, as } from 'folds';
+import { Icon, Icons, as, Text } from '../ui';
 import classNames from 'classnames';
 import * as css from './ReplyQuote.css';
-import { Text } from '../ui';
 
 type ReplyQuoteProps = {
   /** Who is being replied to; already resolved to a display name. */

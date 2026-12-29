@@ -1,5 +1,5 @@
 import { style } from '@vanilla-extract/css';
-import { color } from 'folds';
+import { color } from '../../theme';
 import { avatarMedia } from '../../styles/Depth.css';
 
 export const UserAvatar = style([

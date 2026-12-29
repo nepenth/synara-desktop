@@ -1,5 +1,19 @@
 import React, { ReactNode, useCallback, useRef, useState } from 'react';
-import { Icon, Icons, as, color, config } from 'folds';
+import {
+  Icon,
+  Icons,
+  as,
+  Avatar,
+  Badge,
+  Box,
+  Button,
+  Overlay,
+  OverlayBackdrop,
+  OverlayCenter,
+  Spinner,
+  Text,
+} from '../ui';
+import { color, config } from '../../theme';
 import { Dialog } from '../modal-dialog';
 import classNames from 'classnames';
 import FocusTrap from '../FocusTrap';
@@ -21,17 +35,6 @@ import { getRoomAvatarUrl, getStateEvent } from '../../utils/room';
 import { useMediaAuthentication } from '../../hooks/useMediaAuthentication';
 
 import { getNativeRoom } from '../../native/nativeSession';
-import {
-  Avatar,
-  Badge,
-  Box,
-  Button,
-  Overlay,
-  OverlayBackdrop,
-  OverlayCenter,
-  Spinner,
-  Text,
-} from '../ui';
 type GridColumnCount = '1' | '2' | '3';
 const getGridColumnCount = (gridWidth: number): GridColumnCount => {
   if (gridWidth <= 498) return '1';

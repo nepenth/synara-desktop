@@ -1,9 +1,8 @@
 import React, { ComponentProps } from 'react';
-import { as } from 'folds';
+import { as, Box } from '../ui';
 import classNames from 'classnames';
 import { ContainerColor, ContainerColorVariants } from '../../styles/ContainerColor.css';
 import * as css from './style.css';
-import { Box } from '../ui';
 
 export const SequenceCard = as<
   'div',

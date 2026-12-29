@@ -1,10 +1,7 @@
 import React, { useMemo } from 'react';
-import { Icon, Icons, config, toRem } from 'folds';
-import FocusTrap from '../../components/FocusTrap';
-import { Modal } from '../../components/modal-dialog';
-import { stopPropagation } from '../../utils/keyboard';
-import { appShortcutHelp, type AppShortcutPlatform } from './appShortcuts';
 import {
+  Icon,
+  Icons,
   Box,
   Header,
   IconButton,
@@ -14,6 +11,11 @@ import {
   Scroll,
   Text,
 } from '../../components/ui';
+import { config, toRem } from '../../theme';
+import FocusTrap from '../../components/FocusTrap';
+import { Modal } from '../../components/modal-dialog';
+import { stopPropagation } from '../../utils/keyboard';
+import { appShortcutHelp, type AppShortcutPlatform } from './appShortcuts';
 
 const kbdStyle: React.CSSProperties = {
   flexShrink: 0,

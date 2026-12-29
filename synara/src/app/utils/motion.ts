@@ -42,15 +42,6 @@ export const WINDOW_INACTIVE_SELECTOR = `:root[${WINDOW_ACTIVE_ATTRIBUTE}="false
 export const SAFE_RENDER_SELECTOR = `:root[${RENDER_MODE_ATTRIBUTE}="safe"]`;
 export const MOTION_ALLOWED_QUERY = '(prefers-reduced-motion: no-preference)';
 
-/**
- * folds does not export the class names of its two infinite animations, the
- * Spinner's rotating svg and the indeterminate ProgressBar packet. A test
- * checks these against folds' stylesheet so a folds upgrade cannot drop them
- * silently.
- */
-export const FOLDS_SPINNER_SVG_CLASS = '_31czpkn';
-export const FOLDS_PROGRESS_PACKET_CLASS = 'w2djj9p';
-
 export type WindowActivityInput = {
   visibilityState: DocumentVisibilityState;
   hasFocus: boolean;
@@ -175,12 +166,3 @@ export const transientMotionAllowed = (): boolean =>
     reducedMotion: prefersReducedMotion(),
     renderMode: document.documentElement.getAttribute(RENDER_MODE_ATTRIBUTE),
   });
-
-/**
- * folds does not export the class names of the two elements a `PopOut`
- * renders: the layer and, inside it, the fixed box it positions by the
- * opener. `popOutMotion.ts` finds a freshly opened menu by them. A test
- * checks both against folds' build.
- */
-export const FOLDS_POP_OUT_CLASS = '_1v6ozra0';
-export const FOLDS_POP_OUT_CONTAINER_CLASS = '_1v6ozra1';

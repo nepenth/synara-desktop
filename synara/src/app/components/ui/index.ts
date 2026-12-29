@@ -1,3 +1,4 @@
+export { as, type AsInProps, type AsOutProps, type AsProp, type RefOfType } from './as';
 export { Avatar, AvatarFallback, AvatarImage, type AvatarVariants } from './Avatar';
 export { Badge, type BadgeVariants } from './Badge';
 export { Box, type BoxVariants } from './Box';
@@ -7,6 +8,8 @@ export { Chip, type ChipProps, type ChipVariants } from './Chip';
 export { Dialog, type DialogVariants } from './Dialog';
 export { Header, type HeaderVariants } from './Header';
 export { HorizonWash } from './HorizonWash';
+export { Icon, type IconProps } from './Icon';
+export { Icons, type IconName, type IconSrc } from './Icons';
 export { IconButton, type IconButtonVariants } from './IconButton';
 export { Input, type InputProps, type InputVariants } from './Input';
 export { Line, type LineVariants } from './Line';

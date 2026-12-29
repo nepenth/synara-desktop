@@ -1,6 +1,6 @@
 import React, { KeyboardEvent as ReactKeyboardEvent, useEffect, useMemo } from 'react';
 import { Editor } from 'slate';
-import { toRem } from 'folds';
+import { toRem } from '../../../theme';
 
 import { AutocompleteQuery } from './autocompleteQuery';
 import {

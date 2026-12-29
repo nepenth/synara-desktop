@@ -1,5 +1,5 @@
 import React, { useEffect, useCallback } from 'react';
-import { config } from 'folds';
+import { config } from '../../theme';
 import { Dialog } from '../modal-dialog';
 import { AuthStageType } from '../../utils/matrix-uia';
 import { StageComponentProps } from './types';

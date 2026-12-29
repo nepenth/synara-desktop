@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef, type MutableRefObject } from 'react';
 import classNames from 'classnames';
-import { as } from 'folds';
+import { as } from './as';
 import * as css from './Scroll.css';
 
 export type { ScrollVariants } from './Scroll.css';

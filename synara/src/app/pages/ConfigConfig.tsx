@@ -1,4 +1,4 @@
-import { config } from 'folds';
+import { config } from '../theme';
 import React from 'react';
 import { InlineMessage } from '../components/inline-message';
 import { SplashScreen } from '../components/splash-screen';

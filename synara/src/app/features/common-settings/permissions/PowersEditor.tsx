@@ -1,5 +1,21 @@
 import React, { FormEventHandler, MouseEventHandler, useCallback, useMemo, useState } from 'react';
-import { Icon, Icons, config, toRem } from 'folds';
+import {
+  Icon,
+  Icons,
+  Box,
+  Button,
+  IconButton,
+  Input,
+  Menu,
+  PopOut,
+  RectCords,
+  Scroll,
+  Spinner,
+  Text,
+  Tooltip,
+  TooltipProvider,
+} from '../../../components/ui';
+import { config, toRem } from '../../../theme';
 import { HexColorPicker } from 'react-colorful';
 import { useAtomValue } from 'jotai';
 import { Page, PageContent, PageHeader } from '../../../components/page';
@@ -32,20 +48,6 @@ import { getPowerTagIconSrc } from '../../../hooks/useMemberPowerTag';
 import { creatorsSupported } from '../../../utils/matrix';
 import { isSynaraDesktop, invokeDesktopWithAvailability } from '../../../utils/desktop';
 import { setRoomPowerLevelTagsWithNativeOwner } from './nativeRoomPowerLevelsOwner';
-import {
-  Box,
-  Button,
-  IconButton,
-  Input,
-  Menu,
-  PopOut,
-  RectCords,
-  Scroll,
-  Spinner,
-  Text,
-  Tooltip,
-  TooltipProvider,
-} from '../../../components/ui';
 
 type EditPowerProps = {
   maxPower: number;

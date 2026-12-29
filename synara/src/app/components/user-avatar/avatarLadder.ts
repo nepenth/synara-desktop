@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { toRem } from 'folds';
+import { toRem } from '../../theme';
 
 /**
  * The shared avatar size ladder (DS-11), in px, matching iOS points:

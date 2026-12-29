@@ -6,7 +6,24 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Icon, Icons, config } from 'folds';
+import {
+  Icon,
+  Icons,
+  Box,
+  Button,
+  Header,
+  IconButton,
+  Input,
+  Menu,
+  Overlay,
+  OverlayBackdrop,
+  OverlayCenter,
+  PopOut,
+  RectCords,
+  Spinner,
+  Text,
+} from '../../../components/ui';
+import { config } from '../../../theme';
 import { Dialog } from '../../../components/modal-dialog';
 import FocusTrap from '../../../components/FocusTrap';
 import { Link } from 'react-router-dom';
@@ -37,21 +54,6 @@ import { getResetPasswordPath } from '../../pathUtils';
 import { stopPropagation } from '../../../utils/keyboard';
 import { synaraDeviceDisplayName } from '../../../utils/user-agent';
 import { useAuthServerPending, useAuthServerReady } from '../authServerResolution';
-import {
-  Box,
-  Button,
-  Header,
-  IconButton,
-  Input,
-  Menu,
-  Overlay,
-  OverlayBackdrop,
-  OverlayCenter,
-  PopOut,
-  RectCords,
-  Spinner,
-  Text,
-} from '../../../components/ui';
 
 function UsernameHint({ server }: { server: string }) {
   const [anchor, setAnchor] = useState<RectCords>();

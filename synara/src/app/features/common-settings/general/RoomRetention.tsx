@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { color } from 'folds';
+import { color } from '../../../theme';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../../room-settings/styles.css';
 import { SettingTile } from '../../../components/setting-tile';

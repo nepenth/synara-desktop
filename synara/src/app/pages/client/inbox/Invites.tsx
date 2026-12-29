@@ -1,9 +1,7 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Icon, Icons, config } from 'folds';
-import FocusTrap from '../../../components/FocusTrap';
-import { ConfirmDialog } from '../../../components/confirm-dialog';
-import { InlineMessage } from '../../../components/inline-message';
 import {
+  Icon,
+  Icons,
   Avatar,
   Badge,
   Box,
@@ -17,6 +15,10 @@ import {
   SynaraSegmentedControl,
   Text,
 } from '../../../components/ui';
+import { config } from '../../../theme';
+import FocusTrap from '../../../components/FocusTrap';
+import { ConfirmDialog } from '../../../components/confirm-dialog';
+import { InlineMessage } from '../../../components/inline-message';
 import { useNavigate } from 'react-router-dom';
 import {
   Page,

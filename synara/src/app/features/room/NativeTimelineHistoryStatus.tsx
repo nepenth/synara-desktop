@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { color, config } from 'folds';
+import { color, config } from '../../theme';
 import type { TimelineHistoryOverlayKind } from '../../utils/timelinePagination';
 import * as htmlCss from './nativeTimelineHtml.css';
 import { Button, Spinner, Text } from '../../components/ui';

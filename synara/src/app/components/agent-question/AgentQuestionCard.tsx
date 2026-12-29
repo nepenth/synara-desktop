@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Icon, Icons, config, toRem } from 'folds';
-import { Box, Input, Spinner, SynaraButton, Text } from '../ui';
+import { Icon, Icons, Box, Input, Spinner, SynaraButton, Text } from '../ui';
+import { config, toRem } from '../../theme';
 import { InlineMessage } from '../inline-message';
 import {
   settleAgentQuestion,

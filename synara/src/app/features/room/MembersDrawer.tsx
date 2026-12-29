@@ -7,7 +7,26 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Icon, Icons, config } from 'folds';
+import {
+  Icon,
+  Icons,
+  Avatar,
+  Badge,
+  Box,
+  Chip,
+  Header,
+  IconButton,
+  Input,
+  MenuItem,
+  PopOut,
+  RectCords,
+  Scroll,
+  Spinner,
+  Text,
+  Tooltip,
+  TooltipProvider,
+} from '../../components/ui';
+import { config } from '../../theme';
 import type { EventedRoomReading } from '../../utils/roomEvents';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import classNames from 'classnames';
@@ -46,23 +65,6 @@ import { useRoomCreators } from '../../hooks/useRoomCreators';
 import { resolveMatrixThumbnailUrl } from '../../matrix/media';
 import { getSessionBootstrapResult } from '../../state/sessionBootstrap';
 import { isSynaraDesktop } from '../../utils/desktop';
-import {
-  Avatar,
-  Badge,
-  Box,
-  Chip,
-  Header,
-  IconButton,
-  Input,
-  MenuItem,
-  PopOut,
-  RectCords,
-  Scroll,
-  Spinner,
-  Text,
-  Tooltip,
-  TooltipProvider,
-} from '../../components/ui';
 
 type MemberDrawerHeaderProps = {
   joinedMemberCount?: number;

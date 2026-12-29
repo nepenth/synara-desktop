@@ -1,6 +1,6 @@
 // Use the production shared-scroller hook and measured notification-group tiles.
 import React, { useCallback, useRef, useState } from 'react';
-import { configClass, varsClass } from 'folds';
+import { configClass, varsClass } from '../../src/app/theme';
 import { useSharedScrollVirtualizer } from '../../src/app/hooks/useSharedScrollVirtualizer';
 import { VirtualTile } from '../../src/app/components/virtualizer/VirtualTile';
 

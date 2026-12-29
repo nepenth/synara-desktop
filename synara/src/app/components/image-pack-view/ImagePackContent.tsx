@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { as, config } from 'folds';
+import { as, Box, Button, Menu, Spinner, Text } from '../ui';
+import { config } from '../../theme';
 import {
   ImagePack,
   ImageUsage,
@@ -23,7 +24,6 @@ import { getImageFileUrl, loadImageElement, renameFile } from '../../utils/dom';
 import { replaceSpaceWithDash, suffixRename } from '../../utils/common';
 import { getFileNameWithoutExt } from '../../utils/mimeTypes';
 import { AsyncStatus, useAsyncCallback } from '../../hooks/useAsyncCallback';
-import { Box, Button, Menu, Spinner, Text } from '../ui';
 
 export type ImagePackContentProps = {
   imagePack: ImagePack;

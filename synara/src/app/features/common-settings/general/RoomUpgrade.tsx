@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { config } from 'folds';
+import { config } from '../../../theme';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { composerErrorMessage } from '../../room/composerSendError';
 import { SequenceCard } from '../../../components/sequence-card';

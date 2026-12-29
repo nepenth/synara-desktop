@@ -1,6 +1,7 @@
 import React, { forwardRef, type AllHTMLAttributes } from 'react';
 import classNames from 'classnames';
-import { Icon, Icons } from 'folds';
+import { Icon } from './Icon';
+import { Icons } from './Icons';
 import * as css from './Checkbox.css';
 
 export type { CheckboxVariants } from './Checkbox.css';

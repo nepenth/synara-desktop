@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Icon, Icons } from 'folds';
+import { Icon, Icons, Box, IconButton, ProgressBar, Text } from '../../components/ui';
 import { revealSavedMatrixMediaFile } from '../../matrix/media';
 import {
   dismissNativeTimelineFileSave,
@@ -8,7 +8,6 @@ import {
   type NativeTimelineFileSaveState,
 } from './nativeTimelineFileSaveState';
 import * as htmlCss from './nativeTimelineHtml.css';
-import { Box, IconButton, ProgressBar, Text } from '../../components/ui';
 
 export const REVEAL_DOWNLOAD_FAILED = 'Synara could not open your Downloads folder.';
 

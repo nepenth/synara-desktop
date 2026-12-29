@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Icon, Icons } from 'folds';
+import { Icon, Icons, Box, IconButton, Scroll, Text } from '../../../components/ui';
 import {
   Page,
   PageContent,
@@ -12,7 +12,6 @@ import { useHomeRooms } from './useHomeRooms';
 import { ScreenSize, useScreenSizeContext } from '../../../hooks/useScreenSize';
 import { BackRouteHandler } from '../../../components/BackRouteHandler';
 import { ShowRoomListButton } from '../../../features/room-list-pane/RoomListToggleButton';
-import { Box, IconButton, Scroll, Text } from '../../../components/ui';
 
 export function HomeSearch() {
   const scrollRef = useRef<HTMLDivElement>(null);

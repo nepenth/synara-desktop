@@ -1,6 +1,6 @@
 import React, { forwardRef, MouseEventHandler, useEffect, useMemo } from 'react';
 import type { RoomReading } from '../../utils/room';
-import { config } from 'folds';
+import { config } from '../../theme';
 import {
   HierarchyItem,
   HierarchyItemRoom,

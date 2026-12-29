@@ -8,7 +8,19 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Icon, Icons, config, toRem } from 'folds';
+import {
+  Icon,
+  Icons,
+  Avatar,
+  Box,
+  Button,
+  Header,
+  Input,
+  Scroll,
+  Spinner,
+  Text,
+} from '../../../components/ui';
+import { config, toRem } from '../../../theme';
 import { useTranslation } from 'react-i18next';
 import {
   gifAttribution,
@@ -24,7 +36,6 @@ import {
 import * as depthCss from '../../../styles/Depth.css';
 import { InlineMessage } from '../../../components/inline-message';
 import { composerErrorMessage } from '../composerSendError';
-import { Avatar, Box, Button, Header, Input, Scroll, Spinner, Text } from '../../../components/ui';
 
 type GifPickerProps = {
   config?: GifPickerConfig;

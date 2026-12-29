@@ -8,7 +8,7 @@ import React, {
   type ReactNode,
 } from 'react';
 import classNames from 'classnames';
-import { as } from 'folds';
+import { as } from './as';
 import { Portal } from './Portal';
 import { getRelativeFixedPosition, type Align, type Position, type RectCords } from './position';
 import * as css from './PopOut.css';

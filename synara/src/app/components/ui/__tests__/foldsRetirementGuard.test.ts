@@ -5,15 +5,6 @@ import test from 'node:test';
 
 const read = (relPath: string): string => readFileSync(join(process.cwd(), relPath), 'utf8');
 
-const walkSources = (dir: string): string[] =>
-  readdirSync(dir).flatMap((entry) => {
-    const full = join(dir, entry);
-    if (statSync(full).isDirectory()) {
-      return entry === '__tests__' || entry === 'node_modules' ? [] : walkSources(full);
-    }
-    return /\.(ts|tsx)$/.test(entry) ? [full] : [];
-  });
-
 const RETIRED_FOLDS_EXPORTS = [
   'Spinner',
   'Badge',
@@ -49,31 +40,81 @@ const RETIRED_FOLDS_EXPORTS = [
   'percent',
   'Box',
   'Text',
+  'as',
+  'Icon',
+  'Icons',
+  'IconSrc',
+  'IconName',
 ];
 
-test('retired primitives are no longer imported or re-exported from folds', () => {
-  const retired = new Set(RETIRED_FOLDS_EXPORTS);
-  const offenders: string[] = [];
-  const pattern =
-    /(?:import|export)\s+(?:type\s+)?\{([^}]+)\}\s+from\s+['"]folds(?:\/[^'"]*)?['"]/gs;
+const THEME_EXPORTS = [
+  'color',
+  'config',
+  'configClass',
+  'vars',
+  'varsClass',
+  'toRem',
+  'pxToRem',
+  'DefaultReset',
+  'FocusOutline',
+  'Disabled',
+  'RadiiVariant',
+  'ContainerColor',
+  'MainColor',
+];
 
-  for (const file of walkSources(join(process.cwd(), 'src'))) {
-    const src = readFileSync(file, 'utf8');
-    for (const match of src.matchAll(pattern)) {
-      for (const part of match[1].split(',')) {
-        const cleaned = part
-          .trim()
-          .replace(/^type\s+/, '')
-          .split(/\s+as\s+/)[0]
-          .trim();
-        if (retired.has(cleaned)) {
-          offenders.push(`${file.replace(`${process.cwd()}/`, '')}: ${cleaned}`);
-        }
+const walkAllFiles = (dir: string): string[] =>
+  readdirSync(dir).flatMap((entry) => {
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) {
+      return entry === 'node_modules' || entry === 'dist' || entry === 'build'
+        ? []
+        : walkAllFiles(full);
+    }
+    return /\.(ts|tsx|js|jsx|mjs|css)$/.test(entry) ? [full] : [];
+  });
+
+test('folds package is uninstalled and no source or e2e file imports from folds', () => {
+  const pkg = JSON.parse(read('package.json')) as Record<
+    string,
+    Record<string, string> | undefined
+  >;
+  for (const field of [
+    'dependencies',
+    'devDependencies',
+    'optionalDependencies',
+    'peerDependencies',
+  ]) {
+    assert.equal(pkg[field]?.folds, undefined, `folds must not remain in package.json ${field}`);
+  }
+
+  const offenders: string[] = [];
+  const importPattern = /(?:from\s+|import\s+|require\s*\(\s*)['"]folds(?:\/[^'"]*)?['"]/g;
+
+  for (const root of ['src', 'e2e']) {
+    for (const file of walkAllFiles(join(process.cwd(), root))) {
+      if (file.endsWith('foldsRetirementGuard.test.ts')) continue;
+      const src = readFileSync(file, 'utf8');
+      for (const match of src.matchAll(importPattern)) {
+        offenders.push(`${file.replace(`${process.cwd()}/`, '')}: ${match[0]}`);
       }
     }
   }
 
   assert.deepEqual(offenders, []);
+});
+
+test('owned theme layer stays free of React/tsx imports', () => {
+  const themeDir = join(process.cwd(), 'src/app/theme');
+  for (const file of readdirSync(themeDir)) {
+    assert.equal(file.endsWith('.tsx'), false, `theme file must not be .tsx: ${file}`);
+    const src = readFileSync(join(themeDir, file), 'utf8');
+    assert.doesNotMatch(src, /from\s+['"](?:react|\.\.\/components\/ui)/);
+  }
+  const themeIndex = read('src/app/theme/index.ts');
+  for (const name of THEME_EXPORTS) {
+    assert.match(themeIndex, new RegExp(`\\b${name}\\b`), `theme/index.ts missing ${name}`);
+  }
 });
 
 test('Synara retired-folds primitives preserve ADR 0006 accessibility invariants', () => {

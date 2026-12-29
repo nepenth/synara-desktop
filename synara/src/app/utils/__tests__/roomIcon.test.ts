@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { IconName, IconSrc } from 'folds';
+import type { IconName, IconSrc } from '../../components/ui';
 
 import { normalizeRoomJoinRulePresentation } from '../../features/matrix-dto/roomJoinRule';
 import { RoomType } from '../../../types/matrix/room';

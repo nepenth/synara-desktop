@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { color } from 'folds';
+import { color } from '../../../theme';
 import * as css from '../styles.css';
 import { usePickedAuthServer } from '../authServerResolution';
 import { Link, useSearchParams } from 'react-router-dom';

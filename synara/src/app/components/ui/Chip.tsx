@@ -1,6 +1,6 @@
 import React, { type ReactNode } from 'react';
 import classNames from 'classnames';
-import { as } from 'folds';
+import { as } from './as';
 import * as css from './Chip.css';
 
 export type { ChipVariants } from './Chip.css';

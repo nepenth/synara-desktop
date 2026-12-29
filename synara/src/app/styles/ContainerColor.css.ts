@@ -1,6 +1,6 @@
 import { ComplexStyleRule } from '@vanilla-extract/css';
 import { RecipeVariants, recipe } from '@vanilla-extract/recipes';
-import { ContainerColor as TContainerColor, DefaultReset, color, config } from 'folds';
+import { ContainerColor as TContainerColor, DefaultReset, color, config } from '../theme';
 
 const getVariant = (variant: TContainerColor): ComplexStyleRule => ({
   vars: {

@@ -1,5 +1,5 @@
 import { style } from '@vanilla-extract/css';
-import { config } from 'folds';
+import { config } from '../../theme';
 
 export const PopOut = style({
   position: 'fixed',
