@@ -429,31 +429,6 @@ extension AgentApprovalServicing {
     func pendingApprovalCount() async -> Int { 0 }
 }
 
-func encodeAgentApprovalMatrixEvent(
-    _ request: SynaraAgentApprovalRequest,
-    createdAt: Int = Int(Date().timeIntervalSince1970 * 1000),
-    jsonEncoder: JSONEncoder = JSONEncoder()
-) throws -> Data {
-    try jsonEncoder.encode(makeAgentApprovalMatrixEvent(request, createdAt: createdAt))
-}
-
-private func makeAgentApprovalMatrixEvent(
-    _ request: SynaraAgentApprovalRequest,
-    createdAt: Int
-) -> SynaraAgentApprovalMatrixEvent {
-    SynaraAgentApprovalMatrixEvent(
-        body: "\(request.decision.displayName) agent action: \(request.action.title)",
-        action: SynaraAgentApprovalContent(
-            version: 1,
-            actionID: request.action.id,
-            actionTitle: request.action.title,
-            decision: request.decision,
-            sourceEventID: request.sourceEventID,
-            createdAt: createdAt
-        )
-    )
-}
-
 struct SynaraAgentCardActionResolver {
     static let renderableKinds: Set<String> = SynaraAgentCardActionKind.renderableKinds
 
@@ -589,47 +564,6 @@ final class MockAgentApprovalDecisionService: AgentApprovalDecisionServicing {
         }
         submitted.append(request)
         return outcome
-    }
-}
-
-private struct SynaraAgentApprovalMatrixEvent: Encodable {
-    let msgtype = "m.notice"
-    let body: String
-    let action: SynaraAgentApprovalContent
-
-    enum CodingKeys: String, CodingKey {
-        case msgtype
-        case body
-        case action = "in.synara.agent.action"
-    }
-}
-
-private struct SynaraAgentApprovalContent: Encodable {
-    let version: Int
-    let actionID: String
-    let actionTitle: String
-    let decision: SynaraAgentApprovalDecision
-    let sourceEventID: String?
-    let createdAt: Int
-
-    enum CodingKeys: String, CodingKey {
-        case version
-        case actionID = "action_id"
-        case actionTitle = "action_title"
-        case decision
-        case sourceEventID = "source_event_id"
-        case createdAt = "created_at"
-    }
-}
-
-private extension SynaraAgentApprovalDecision {
-    var displayName: String {
-        switch self {
-        case .approve:
-            return "Approved"
-        case .reject:
-            return "Rejected"
-        }
     }
 }
 

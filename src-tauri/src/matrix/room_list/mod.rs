@@ -3,13 +3,13 @@
 #[cfg(test)]
 pub use synara_core::app::room_list::{
     partition_favorite_rooms, reconstruct, room_matches_scope, room_section_placement_for,
-    select_rooms_by_scope, sort_rooms, RoomListBadgeCounts, RoomListDeltaBatch, RoomListDeltaOp,
-    RoomListProjection, RoomListScope, RoomListSnapshot, RoomListSort, RoomSectionPlacement,
-    RoomSummaryBuilder, MAX_INVITE_AVATAR_HANDLES,
+    select_rooms_by_scope, sort_rooms, InviteAvatarHandles, RoomListBadgeCounts,
+    RoomListDeltaBatch, RoomListDeltaOp, RoomListProjection, RoomListScope, RoomListSnapshot,
+    RoomListSort, RoomSectionPlacement, RoomSummaryBuilder, MAX_INVITE_AVATAR_HANDLES,
 };
 
 pub use synara_core::app::room_list::{
-    InviteAvatarHandles, InviteAvatarSource, NativeInviteSnapshot, NativeRoomListSnapshot,
+    InviteAvatarSource, NativeInviteSnapshot, NativeRoomListSnapshot,
 };
 
 use std::sync::Arc;

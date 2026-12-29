@@ -2002,17 +2002,13 @@ impl SharedCore {
                 AGENT_APPROVAL_FAILED_DESCRIPTION,
             )
         })?;
-        let content = serde_json::json!({
-            "msgtype": "m.notice",
-            "body": format!("{} agent action: {}", if decision == "approve" { "Approved" } else { "Rejected" }, action_title),
-            "in.synara.agent.action": {
-                "version": 1,
-                "action_id": action_id,
-                "action_title": action_title,
-                "decision": decision,
-                "source_event_id": source_event_id,
-                "created_at": created_at}
-        });
+        let content = agent_approval_matrix_event_content(
+            &action_id,
+            &action_title,
+            &decision,
+            source_event_id.as_deref(),
+            created_at,
+        );
         let response = room
             .send_raw("m.room.message", content)
             .await
@@ -2026,5 +2022,73 @@ impl SharedCore {
             event_id: response.response.event_id.to_string(),
             status: "sent".to_owned(),
         })
+    }
+}
+
+fn agent_approval_matrix_event_content(
+    action_id: &str,
+    action_title: &str,
+    decision: &str,
+    source_event_id: Option<&str>,
+    created_at: u64,
+) -> serde_json::Value {
+    let mut action = serde_json::Map::new();
+    action.insert("version".to_owned(), serde_json::json!(1));
+    action.insert("action_id".to_owned(), serde_json::json!(action_id));
+    action.insert("action_title".to_owned(), serde_json::json!(action_title));
+    action.insert("decision".to_owned(), serde_json::json!(decision));
+    if let Some(event_id) = source_event_id {
+        action.insert("source_event_id".to_owned(), serde_json::json!(event_id));
+    }
+    action.insert("created_at".to_owned(), serde_json::json!(created_at));
+    serde_json::json!({
+        "msgtype": "m.notice",
+        "body": format!(
+            "{} agent action: {}",
+            if decision == "approve" { "Approved" } else { "Rejected" },
+            action_title
+        ),
+        "in.synara.agent.action": serde_json::Value::Object(action),
+    })
+}
+
+#[cfg(test)]
+mod agent_approval_event_tests {
+    use super::agent_approval_matrix_event_content;
+
+    #[test]
+    fn agent_approval_matrix_event_matches_shared_contract_fixture() {
+        let fixtures: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../synara/docs/contracts/fixtures/synara-agent-approval-action.json"
+        ))
+        .expect("shared agent approval fixture should parse");
+        let valid = fixtures
+            .get("valid")
+            .expect("fixture should contain valid cases");
+
+        let approve = agent_approval_matrix_event_content(
+            "deploy",
+            "Deploy",
+            "approve",
+            Some("$source:example.org"),
+            1_770_000_000_000,
+        );
+        assert_eq!(approve["msgtype"], "m.notice");
+        assert_eq!(approve["body"], "Approved agent action: Deploy");
+        assert_eq!(approve["in.synara.agent.action"], valid["approve"]);
+
+        let reject = agent_approval_matrix_event_content(
+            "deploy",
+            "Deploy",
+            "reject",
+            None,
+            1_770_000_000_000,
+        );
+        assert_eq!(reject["msgtype"], "m.notice");
+        assert_eq!(reject["body"], "Rejected agent action: Deploy");
+        assert_eq!(reject["in.synara.agent.action"], valid["reject"]);
+        assert!(reject["in.synara.agent.action"]
+            .get("source_event_id")
+            .is_none());
     }
 }

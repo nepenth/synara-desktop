@@ -3,8 +3,8 @@ import SynaraCore
 @testable import Synara
 
 final class RoomUnreadPresentationTests: XCTestCase {
-    func testAdapterInvitedRoomsAlwaysShowUnreadAndHighlight() {
-        let unread = RoomUnreadPresentation.make(
+    func testInvitedRoomsAlwaysShowUnreadAndHighlight() {
+        let unread = SynaraCore.roomUnreadPresentation(
             membership: .invited,
             numUnreadMessages: .max,
             numUnreadNotifications: .max,
@@ -16,16 +16,20 @@ final class RoomUnreadPresentationTests: XCTestCase {
         XCTAssertTrue(unread.hasHighlight)
     }
 
-    func testAdapterUnreadCountUsesTheLargerCanonicalSDKCounter() {
-        let notificationCount = RoomUnreadPresentation.make(
+    func testUnreadCountUsesTheLargerCanonicalSDKCounter() {
+        let notificationCount = SynaraCore.roomUnreadPresentation(
             membership: .joined,
             numUnreadMessages: 4,
-            numUnreadNotifications: 6
+            numUnreadNotifications: 6,
+            numUnreadMentions: 0,
+            isMarkedUnread: false
         )
-        let messageCount = RoomUnreadPresentation.make(
+        let messageCount = SynaraCore.roomUnreadPresentation(
             membership: .joined,
             numUnreadMessages: 7,
-            numUnreadNotifications: 3
+            numUnreadNotifications: 3,
+            numUnreadMentions: 0,
+            isMarkedUnread: false
         )
 
         XCTAssertEqual(notificationCount.unreadCount, 6)
@@ -34,9 +38,12 @@ final class RoomUnreadPresentationTests: XCTestCase {
         XCTAssertFalse(messageCount.hasHighlight)
     }
 
-    func testAdapterMarkedUnreadShowsAtLeastOneBadgeWhenCountsAreZero() {
-        let unread = RoomUnreadPresentation.make(
+    func testMarkedUnreadShowsAtLeastOneBadgeWhenCountsAreZero() {
+        let unread = SynaraCore.roomUnreadPresentation(
             membership: .joined,
+            numUnreadMessages: 0,
+            numUnreadNotifications: 0,
+            numUnreadMentions: 0,
             isMarkedUnread: true
         )
 
@@ -44,10 +51,13 @@ final class RoomUnreadPresentationTests: XCTestCase {
         XCTAssertFalse(unread.hasHighlight)
     }
 
-    func testAdapterCanonicalMentionCountSetsHighlightState() {
-        let mentionUnread = RoomUnreadPresentation.make(
+    func testCanonicalMentionCountSetsHighlightState() {
+        let mentionUnread = SynaraCore.roomUnreadPresentation(
             membership: .joined,
-            numUnreadMentions: 1
+            numUnreadMessages: 0,
+            numUnreadNotifications: 0,
+            numUnreadMentions: 1,
+            isMarkedUnread: false
         )
 
         XCTAssertEqual(mentionUnread.unreadCount, 0)
