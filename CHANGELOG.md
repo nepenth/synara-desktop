@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## [3.21.0] - 2026-12-29
+
+- Upstream Hermes Agent Matrix protocol alignment (core, desktop & iOS): added session-scoped approvals (`🌀` / `approve_session`) end-to-end across Core, Desktop, and iOS while keeping native OS notifications restricted to `approve-once`, `deny`, and `review`; added scheduled-job and paid-video approval cards, `Why it was flagged:` / `Reason:` extraction, and fenced-code-safe prompt-derived expiry countdowns (clamped `5s`–`24h`, default `5m`); enforced offered-choice / Deny-only / Smart DENY rules (blocking unoffered actions and terminal approval reaction toggles in Core and hiding generic reactions on approval rows on iOS); and added plain-text `❓` multi-select clarify cards with space/comma reply settling (`#1387`).
+- Core & crate topology streamlining — ADR 0008 (core, desktop & iOS): extracted pure `synara-types` (UniFFI-free), `synara-embeds`, and Sans-IO `synara-live-voice` crates; removed the direct production `matrix-sdk` dependency from `src-tauri` (routing `synara-media` and session lifecycle through `synara-core`); replaced the legacy `folds` UI library completely with native ADR 0006 Synara primitives, theme tokens, and icons; introduced Rust `xtask` governance checks; and consolidated desktop bridge, room state, and iOS parser/framer logic into shared Rust (`#1387`).
+- iOS X post & video embed layout (iOS): fixed `XPostEmbed` viewport scaling to room width, dynamic height shrinking as embedded content loads, and reliable inline video playback inside timeline cells (`#1388`).
+
 ## [3.20.1] - 2026-12-29
 
 - X post & video embeds (desktop & iOS): switched from X's blocked `cdn.syndication.twimg.com/tweet-result` endpoint (`HTTP 403`) to X's official first-party `platform.twitter.com/embed/Tweet.html` embed (`dnt=true`, no third-party proxies) with light/dark theme matching, dynamic resizing up to `2400px`, 15s load timeout, and removal of the obsolete `desktop_x_post` command (`#1385`).
