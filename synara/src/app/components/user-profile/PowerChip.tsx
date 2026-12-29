@@ -1,4 +1,4 @@
-import { Box, config, Icon, Icons, Menu, MenuItem, PopOut, RectCords, Text, toRem } from 'folds';
+import { Box, config, Icon, Icons, Text, toRem } from 'folds';
 import React, { MouseEventHandler, useCallback, useState } from 'react';
 import FocusTrap from '../FocusTrap';
 import { isKeyHotkey } from 'is-hotkey';
@@ -26,7 +26,7 @@ import { setPowerLevelWithNativeOwner } from '../nativeRoomModerationOwner';
 import { getSafeMyUserId } from '../../state/nativeIdentity';
 import { ConfirmDialog } from '../confirm-dialog';
 import { composerErrorMessage } from '../../features/room/composerSendError';
-import { Chip, Line, Spinner } from '../ui';
+import { Chip, Line, Menu, MenuItem, PopOut, RectCords, Spinner } from '../ui';
 
 type SelfDemoteAlertProps = {
   power: number;

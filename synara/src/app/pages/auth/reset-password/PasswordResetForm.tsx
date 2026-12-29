@@ -1,5 +1,5 @@
 import React, { FormEventHandler, useCallback, useEffect, useRef, useState } from 'react';
-import { Box, Overlay, OverlayBackdrop, OverlayCenter, Text, color, config } from 'folds';
+import { Box, Text, color, config } from 'folds';
 import { Dialog } from '../../../components/modal-dialog';
 import { useNavigate } from 'react-router-dom';
 import FocusTrap from '../../../components/FocusTrap';
@@ -21,7 +21,14 @@ import {
   type NativePasswordEmailTokenResult,
   type NativePasswordResetOutcome,
 } from './nativePasswordReset';
-import { Button, Input, Spinner } from '../../../components/ui';
+import {
+  Button,
+  Input,
+  Overlay,
+  OverlayBackdrop,
+  OverlayCenter,
+  Spinner,
+} from '../../../components/ui';
 
 type FormData = {
   email: string;

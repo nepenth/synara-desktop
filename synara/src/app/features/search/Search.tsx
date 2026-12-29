@@ -1,16 +1,5 @@
 import FocusTrap from '../../components/FocusTrap';
-import {
-  Box,
-  config,
-  Icon,
-  Icons,
-  MenuItem,
-  Overlay,
-  OverlayBackdrop,
-  OverlayCenter,
-  Text,
-  toRem,
-} from 'folds';
+import { Box, config, Icon, Icons, Text, toRem } from 'folds';
 import { Modal } from '../../components/modal-dialog';
 import { getSafeMyUserId } from '../../state/nativeIdentity';
 import React, {
@@ -71,7 +60,16 @@ import {
 } from '../../pages/pathUtils';
 import { useOpenAppSettings } from '../../state/appSettings';
 import { useNavigateToApprovals } from '../../hooks/useNavigateToApprovals';
-import { Avatar, Input, Line, Scroll } from '../../components/ui';
+import {
+  Avatar,
+  Input,
+  Line,
+  MenuItem,
+  Overlay,
+  OverlayBackdrop,
+  OverlayCenter,
+  Scroll,
+} from '../../components/ui';
 
 enum SearchRoomType {
   Rooms = '#',

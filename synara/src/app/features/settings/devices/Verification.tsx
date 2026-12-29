@@ -1,5 +1,5 @@
 import React, { FormEventHandler, useEffect, useId, useRef, useState } from 'react';
-import { Box, config, Icon, Icons, Text, Overlay, OverlayBackdrop, OverlayCenter } from 'folds';
+import { Box, config, Icon, Icons, Text } from 'folds';
 import { Dialog } from '../../../components/modal-dialog';
 import FocusTrap from '../../../components/FocusTrap';
 import { VerificationStatus } from './nativeDevices';
@@ -16,7 +16,16 @@ import { currentDeviceVerificationAvailabilityMessage } from './deviceVerificati
 import { composerErrorMessage } from '../../room/composerSendError';
 import { InlineMessage } from '../../../components/inline-message';
 import { stopPropagation } from '../../../utils/keyboard';
-import { Badge, Button, Header, IconButton, Spinner } from '../../../components/ui';
+import {
+  Badge,
+  Button,
+  Header,
+  IconButton,
+  Overlay,
+  OverlayBackdrop,
+  OverlayCenter,
+  Spinner,
+} from '../../../components/ui';
 
 type VerificationStatusBadgeProps = {
   verificationStatus: VerificationStatus;

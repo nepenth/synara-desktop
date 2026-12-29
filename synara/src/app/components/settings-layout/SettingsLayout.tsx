@@ -11,7 +11,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Box, Icon, Icons, IconSrc, Overlay, OverlayBackdrop, OverlayCenter, Text } from 'folds';
+import { Box, Icon, Icons, IconSrc, Text } from 'folds';
 import { Modal } from '../modal-dialog';
 import { ConfirmDialog } from '../confirm-dialog';
 import classNames from 'classnames';
@@ -32,7 +32,7 @@ import {
   SettingsSearchEntry,
   SettingsSearchResult,
 } from './settingsSearch';
-import { IconButton, Input, Scroll } from '../ui';
+import { IconButton, Input, Overlay, OverlayBackdrop, OverlayCenter, Scroll } from '../ui';
 
 export * from './settingsSearch';
 

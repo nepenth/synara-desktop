@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { Box, Text, Icon, Icons, MenuItem, config, color } from 'folds';
+import { Box, Text, Icon, Icons, config, color } from 'folds';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../styles.css';
 import { SettingTile } from '../../../components/setting-tile';
@@ -18,7 +18,7 @@ import {
 } from '../../../components/AccountDataEditor';
 import { setNativeAccountData } from '../../../native/nativeAccountData';
 import { SettingsPage, SettingsSection } from '../../../components/settings-layout';
-import { Button, Switch } from '../../../components/ui';
+import { Button, MenuItem, Switch } from '../../../components/ui';
 
 type DeveloperToolsProps = {
   requestClose: () => void;

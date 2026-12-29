@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Box, config, Icon, Icons, Overlay, OverlayBackdrop, OverlayCenter, Text } from 'folds';
+import { Box, config, Icon, Icons, Text } from 'folds';
 import { Dialog } from '../../components/modal-dialog';
 import FocusTrap from '../../components/FocusTrap';
 import { ContainerColor } from '../../styles/ContainerColor.css';
@@ -36,7 +36,15 @@ import {
   ownStaleSignatureMessage,
   subscribeNativeDeviceUpdates,
 } from '../settings/devices/nativeDevices';
-import { Button, Header, IconButton, Spinner } from '../../components/ui';
+import {
+  Button,
+  Header,
+  IconButton,
+  Overlay,
+  OverlayBackdrop,
+  OverlayCenter,
+  Spinner,
+} from '../../components/ui';
 
 const POLL_INTERVAL_MS = 500;
 

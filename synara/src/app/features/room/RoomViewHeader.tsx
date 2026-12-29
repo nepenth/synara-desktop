@@ -9,24 +9,7 @@ import React, {
 import classNames from 'classnames';
 import { useAtom, useAtomValue } from 'jotai';
 import FocusTrap from '../../components/FocusTrap';
-import {
-  Box,
-  Text,
-  Overlay,
-  OverlayCenter,
-  OverlayBackdrop,
-  Icon,
-  Icons,
-  Tooltip,
-  TooltipProvider,
-  Menu,
-  MenuItem,
-  toRem,
-  config,
-  PopOut,
-  RectCords,
-  IconSrc,
-} from 'folds';
+import { Box, Text, Icon, Icons, toRem, config, IconSrc } from 'folds';
 import { useNavigate } from 'react-router-dom';
 import { PageHeader, useHasCollapsibleRoomList } from '../../components/page';
 import { UseStateProvider } from '../../components/UseStateProvider';
@@ -94,7 +77,21 @@ import {
   type RoomHeaderToolId,
 } from './roomHeaderTools';
 import { LiveVoiceHeaderButton } from './LiveVoiceBar';
-import { Badge, IconButton, Line, Spinner } from '../../components/ui';
+import {
+  Badge,
+  IconButton,
+  Line,
+  Menu,
+  MenuItem,
+  Overlay,
+  OverlayBackdrop,
+  OverlayCenter,
+  PopOut,
+  RectCords,
+  Spinner,
+  Tooltip,
+  TooltipProvider,
+} from '../../components/ui';
 
 /** One of the room's tools: a header button when pinned and it fits, and a row in More options. */
 export type RoomHeaderTool = {

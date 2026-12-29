@@ -78,10 +78,16 @@ export const installPopOutMotion = (portal: Element): (() => void) => {
     const opener = recentInteractionOrigin(performance.now());
     records.forEach((record) => {
       record.addedNodes.forEach((node) => {
-        if (!(node instanceof HTMLElement) || !node.classList.contains(FOLDS_POP_OUT_CLASS)) return;
-        const box = node.querySelector<HTMLElement>(`:scope > .${FOLDS_POP_OUT_CONTAINER_CLASS}`);
-        // The observer runs after React's layout effects, so folds has
-        // already placed the box and its rectangle is final.
+        if (
+          !(node instanceof HTMLElement) ||
+          (!node.hasAttribute('data-pop-out') && !node.classList.contains(FOLDS_POP_OUT_CLASS))
+        ) {
+          return;
+        }
+        const box = node.querySelector<HTMLElement>(
+          `:scope > [data-pop-out-container], :scope > .${FOLDS_POP_OUT_CONTAINER_CLASS}`
+        );
+        // The observer runs after React's layout effects, so the box is already placed.
         if (box && typeof box.animate === 'function') growFrom(box, opener);
       });
     });

@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
 import { Provider as JotaiProvider } from 'jotai';
-import { OverlayContainerProvider, PopOutContainerProvider, TooltipContainerProvider } from 'folds';
 import { RouterProvider } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
@@ -22,6 +21,11 @@ import { WhatsNewStartup } from '../features/whats-new/WhatsNewCard';
 import { ToastHost } from '../components/toast';
 import '../styles/FocusRing.css';
 import '../styles/motion.css';
+import {
+  OverlayContainerProvider,
+  PopOutContainerProvider,
+  TooltipContainerProvider,
+} from '../components/ui';
 
 const queryClient = new QueryClient();
 

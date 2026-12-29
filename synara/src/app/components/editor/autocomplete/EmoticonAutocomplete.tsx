@@ -1,6 +1,6 @@
 import React, { KeyboardEvent as ReactKeyboardEvent, useEffect, useMemo } from 'react';
 import { Editor } from 'slate';
-import { Box, MenuItem, Text, toRem } from 'folds';
+import { Box, Text, toRem } from 'folds';
 
 import { AutocompleteQuery } from './autocompleteQuery';
 import {
@@ -19,6 +19,7 @@ import { useMediaAuthentication } from '../../../hooks/useMediaAuthentication';
 import { ImageUsage, PackImageReader } from '../../../plugins/custom-emoji';
 import { getEmoticonSearchStr } from '../../../plugins/utils';
 import { resolveOptionalMatrixMediaUrl } from '../../../matrix/media';
+import { MenuItem } from '../../ui';
 
 type EmoticonCompleteHandler = (key: string, shortcode: string) => void;
 

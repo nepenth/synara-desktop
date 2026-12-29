@@ -1,17 +1,6 @@
 import type { RoomReading } from '../../utils/room';
 import FocusTrap from '../../components/FocusTrap';
-import {
-  Box,
-  config,
-  Icon,
-  Icons,
-  Menu,
-  MenuItem,
-  Overlay,
-  OverlayBackdrop,
-  OverlayCenter,
-  Text,
-} from 'folds';
+import { Box, config, Icon, Icons, Text } from 'folds';
 import { Modal } from '../../components/modal-dialog';
 import React, {
   ChangeEventHandler,
@@ -48,7 +37,20 @@ import { rateLimitedActions } from '../../utils/matrix';
 import { BulkActionError, bulkFailureMessage } from '../../utils/bulkActions';
 import { useAlive } from '../../hooks/useAlive';
 import { normalizeRoomJoinRulePresentation } from '../matrix-dto/roomJoinRule';
-import { Avatar, Button, Header, IconButton, Input, Scroll, Spinner } from '../../components/ui';
+import {
+  Avatar,
+  Button,
+  Header,
+  IconButton,
+  Input,
+  Menu,
+  MenuItem,
+  Overlay,
+  OverlayBackdrop,
+  OverlayCenter,
+  Scroll,
+  Spinner,
+} from '../../components/ui';
 
 const SEARCH_OPTS: UseAsyncSearchOptions = {
   limit: 500,

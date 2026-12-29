@@ -9,20 +9,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import {
-  Overlay,
-  OverlayBackdrop,
-  OverlayCenter,
-  Box,
-  config,
-  Text,
-  Icon,
-  Icons,
-  color,
-  Menu,
-  toRem,
-  MenuItem,
-} from 'folds';
+import { Box, config, Text, Icon, Icons, color, toRem } from 'folds';
 import { Dialog } from '../modal-dialog';
 import { showToast } from '../toast';
 
@@ -42,7 +29,20 @@ import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desk
 import { isNativeMatrixSession } from '../../features/verification/nativeVerification';
 import { isObject, optString, reqString } from '../../features/matrix-dto/parseUtil';
 import { composerErrorMessage } from '../../features/room/composerSendError';
-import { Button, Header, IconButton, Input, Scroll, Spinner, TextArea } from '../ui';
+import {
+  Button,
+  Header,
+  IconButton,
+  Input,
+  Menu,
+  MenuItem,
+  Overlay,
+  OverlayBackdrop,
+  OverlayCenter,
+  Scroll,
+  Spinner,
+  TextArea,
+} from '../ui';
 
 const SEARCH_OPTIONS: UseAsyncSearchOptions = {
   limit: 1000,

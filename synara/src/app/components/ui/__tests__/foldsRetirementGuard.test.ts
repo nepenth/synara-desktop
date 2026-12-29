@@ -31,6 +31,22 @@ const RETIRED_FOLDS_EXPORTS = [
   'Input',
   'TextArea',
   'Scroll',
+  'Overlay',
+  'OverlayBackdrop',
+  'OverlayCenter',
+  'OverlayContainerProvider',
+  'Dialog',
+  'Modal',
+  'Menu',
+  'MenuItem',
+  'PopOut',
+  'PopOutContainerProvider',
+  'Tooltip',
+  'TooltipProvider',
+  'TooltipContainerProvider',
+  'RectCords',
+  'Position',
+  'percent',
 ];
 
 test('retired primitives are no longer imported or re-exported from folds', () => {
@@ -174,4 +190,22 @@ test('Synara retired-folds primitives preserve ADR 0006 accessibility invariants
   assert.match(scrollTsx, /data-x-scrollbar-width/);
   assert.match(scrollTsx, /data-y-scrollbar-width/);
   assert.match(scrollCss, /compoundVariants:/);
+
+  const overlayCss = read('src/app/components/ui/Overlay.css.ts');
+  const dialogCss = read('src/app/components/ui/Dialog.css.ts');
+  const modalCss = read('src/app/components/ui/Modal.css.ts');
+  const menuItemCss = read('src/app/components/ui/MenuItem.css.ts');
+  const popOutTsx = read('src/app/components/ui/PopOut.tsx');
+  const tooltipTsx = read('src/app/components/ui/Tooltip.tsx');
+  const tooltipCss = read('src/app/components/ui/Tooltip.css.ts');
+
+  assert.match(overlayCss, /prefers-reduced-motion: reduce/);
+  assert.match(dialogCss, /prefers-reduced-motion: reduce/);
+  assert.match(modalCss, /prefers-reduced-motion: reduce/);
+  assert.match(menuItemCss, /&:focus-visible/);
+  assert.match(menuItemCss, /&:disabled, &\[aria-disabled=true\]/);
+  assert.match(popOutTsx, /data-pop-out="true"/);
+  assert.match(popOutTsx, /data-pop-out-container="true"/);
+  assert.match(tooltipTsx, /role="tooltip"/);
+  assert.match(tooltipCss, /prefers-reduced-motion: reduce/);
 });

@@ -1,20 +1,17 @@
 import React, { useMemo } from 'react';
-import {
-  Box,
-  Icon,
-  Icons,
-  Overlay,
-  OverlayBackdrop,
-  OverlayCenter,
-  Text,
-  config,
-  toRem,
-} from 'folds';
+import { Box, Icon, Icons, Text, config, toRem } from 'folds';
 import FocusTrap from '../../components/FocusTrap';
 import { Modal } from '../../components/modal-dialog';
 import { stopPropagation } from '../../utils/keyboard';
 import { appShortcutHelp, type AppShortcutPlatform } from './appShortcuts';
-import { Header, IconButton, Scroll } from '../../components/ui';
+import {
+  Header,
+  IconButton,
+  Overlay,
+  OverlayBackdrop,
+  OverlayCenter,
+  Scroll,
+} from '../../components/ui';
 
 const kbdStyle: React.CSSProperties = {
   flexShrink: 0,

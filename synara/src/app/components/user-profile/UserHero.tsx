@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Box, Icon, Icons, Overlay, OverlayBackdrop, OverlayCenter, Text } from 'folds';
+import { Box, Icon, Icons, Text } from 'folds';
 import { Modal } from '../modal-dialog';
 import classNames from 'classnames';
 import FocusTrap from '../FocusTrap';
@@ -14,7 +14,7 @@ import { AvatarPresence, PresenceBadge } from '../presence';
 import { ImageViewer } from '../image-viewer';
 import { stopPropagation } from '../../utils/keyboard';
 import { useNativeMatrixMediaSrc } from '../../hooks/useNativeMatrixMediaSrc';
-import { Avatar } from '../ui';
+import { Avatar, Overlay, OverlayBackdrop, OverlayCenter } from '../ui';
 
 type UserHeroProps = {
   userId: string;

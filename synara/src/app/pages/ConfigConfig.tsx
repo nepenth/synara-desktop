@@ -1,8 +1,8 @@
-import { Box, Dialog, Text, config } from 'folds';
+import { Box, Text, config } from 'folds';
 import React from 'react';
 import { InlineMessage } from '../components/inline-message';
 import { SplashScreen } from '../components/splash-screen';
-import { Button, Spinner } from '../components/ui';
+import { Button, Dialog, Spinner } from '../components/ui';
 
 export function ConfigConfigLoading() {
   return (

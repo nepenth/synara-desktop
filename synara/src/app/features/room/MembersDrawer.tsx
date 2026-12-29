@@ -7,18 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import {
-  Box,
-  Icon,
-  Icons,
-  MenuItem,
-  PopOut,
-  RectCords,
-  Text,
-  Tooltip,
-  TooltipProvider,
-  config,
-} from 'folds';
+import { Box, Icon, Icons, Text, config } from 'folds';
 import type { EventedRoomReading } from '../../utils/roomEvents';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import classNames from 'classnames';
@@ -64,8 +53,13 @@ import {
   Header,
   IconButton,
   Input,
+  MenuItem,
+  PopOut,
+  RectCords,
   Scroll,
   Spinner,
+  Tooltip,
+  TooltipProvider,
 } from '../../components/ui';
 
 type MemberDrawerHeaderProps = {

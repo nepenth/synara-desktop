@@ -7,19 +7,7 @@ import React, {
   useState,
 } from 'react';
 import { useAtom, useAtomValue } from 'jotai';
-import {
-  Box,
-  Icon,
-  Icons,
-  Menu,
-  MenuItem,
-  PopOut,
-  RectCords,
-  Text,
-  color,
-  config,
-  toRem,
-} from 'folds';
+import { Box, Icon, Icons, Text, color, config, toRem } from 'folds';
 import { useSharedScrollVirtualizer } from '../../../hooks/useSharedScrollVirtualizer';
 
 type RoomJoinRulesEventContent = {
@@ -135,7 +123,16 @@ import {
   useRoomFoldersReadOnly,
   useRoomFoldersSnapshotLoader,
 } from '../../../features/room-folders/roomFolderState';
-import { Button, IconButton, Line, Spinner } from '../../../components/ui';
+import {
+  Button,
+  IconButton,
+  Line,
+  Menu,
+  MenuItem,
+  PopOut,
+  RectCords,
+  Spinner,
+} from '../../../components/ui';
 type SpaceMenuProps = {
   room: EventedRoomReading;
   requestClose: () => void;

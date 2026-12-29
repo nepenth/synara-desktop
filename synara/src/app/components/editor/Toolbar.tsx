@@ -1,18 +1,5 @@
 import FocusTrap from '../FocusTrap';
-import {
-  Box,
-  config,
-  Icon,
-  Icons,
-  IconSrc,
-  Menu,
-  PopOut,
-  RectCords,
-  Text,
-  Tooltip,
-  TooltipProvider,
-  toRem,
-} from 'folds';
+import { Box, config, Icon, Icons, IconSrc, Text, toRem } from 'folds';
 import React, { MouseEventHandler, ReactNode, useState } from 'react';
 import { ReactEditor, useSlate } from 'slate-react';
 import { isAnyMarkActive, isMarkActive, toggleMark } from './utils';
@@ -32,7 +19,17 @@ import { KeySymbol } from '../../utils/key-symbol';
 import { useSetting } from '../../state/hooks/settings';
 import { settingsAtom } from '../../state/settings';
 import { stopPropagation } from '../../utils/keyboard';
-import { Badge, IconButton, Line, Scroll } from '../ui';
+import {
+  Badge,
+  IconButton,
+  Line,
+  Menu,
+  PopOut,
+  RectCords,
+  Scroll,
+  Tooltip,
+  TooltipProvider,
+} from '../ui';
 
 /**
  * Toolbar buttons act on click but never take focus on mouse down, so the

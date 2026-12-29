@@ -8,7 +8,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Box, Icon, Icons, Menu, MenuItem, PopOut, RectCords, Text, config, toRem } from 'folds';
+import { Box, Icon, Icons, Text, config, toRem } from 'folds';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import FocusTrap from '../../../components/FocusTrap';
 import { useAtomValue } from 'jotai';
@@ -40,7 +40,18 @@ import type { DirectoryProtocolInstance, DirectoryRoomType } from '../../../feat
 import { ShowRoomListButton } from '../../../features/room-list-pane/RoomListToggleButton';
 import { InlineMessage } from '../../../components/inline-message';
 import { composerErrorMessage } from '../../../features/room/composerSendError';
-import { Button, IconButton, Input, Line, Scroll, Spinner } from '../../../components/ui';
+import {
+  Button,
+  IconButton,
+  Input,
+  Line,
+  Menu,
+  MenuItem,
+  PopOut,
+  RectCords,
+  Scroll,
+  Spinner,
+} from '../../../components/ui';
 
 const useServerSearchParams = (searchParams: URLSearchParams): ExploreServerPathSearchParams =>
   useMemo(

@@ -4,19 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import FocusTrap from '../FocusTrap';
 import { isKeyHotkey } from 'is-hotkey';
 
-import {
-  PopOut,
-  Menu,
-  MenuItem,
-  config,
-  Text,
-  Icon,
-  Icons,
-  RectCords,
-  toRem,
-  Box,
-  color,
-} from 'folds';
+import { config, Text, Icon, Icons, toRem, Box, color } from 'folds';
 import { getMxIdServer } from '../../utils/matrix';
 import { useCloseUserRoomProfile } from '../../state/hooks/userRoomProfile';
 import { stopPropagation } from '../../utils/keyboard';
@@ -44,7 +32,7 @@ import {
   nativeIgnoredUsersUnignore,
 } from '../../features/settings/account/nativeIgnoredUsers';
 import { getSafeMyUserId } from '../../state/nativeIdentity';
-import { Avatar, Chip, Line, Scroll, Spinner } from '../ui';
+import { Avatar, Chip, Line, Menu, MenuItem, PopOut, RectCords, Scroll, Spinner } from '../ui';
 
 export function ServerChip({ server }: { server: string }) {
   const myServer = getMxIdServer(getSafeMyUserId());

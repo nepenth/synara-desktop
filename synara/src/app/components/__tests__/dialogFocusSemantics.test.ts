@@ -16,11 +16,25 @@ const tsxFiles = (dir: string): string[] =>
 
 const APP_FILES = tsxFiles('src/app').map((path) => ({ path, text: source(path) }));
 
-const foldsImport = (text: string): string[] =>
-  (text.match(/import \{([^}]*)\} from 'folds';/)?.[1] ?? '').split(',').map((name) => name.trim());
+const rawSurfaceImports = (text: string): string[] => {
+  const names: string[] = [];
+  for (const match of text.matchAll(
+    /import\s*\{([^}]*)\}\s*from\s*['"](?:folds|[^'"]*components\/ui)['"]/g
+  )) {
+    for (const part of match[1].split(',')) {
+      const name = part
+        .trim()
+        .replace(/^type\s+/, '')
+        .split(/\s+as\s+/)[0]
+        .trim();
+      if (name) names.push(name);
+    }
+  }
+  return names;
+};
 
 test('overlay dialogs use the Synara Modal/Dialog with dialog semantics', () => {
-  // Non-modal folds Dialogs: splash-screen error cards, UIA stage cards inside the
+  // Non-modal Dialogs: splash-screen error cards, UIA stage cards inside the
   // UIAFlowOverlay dialog, and the composer (B9).
   const allowed = [
     'src/app/pages/ConfigConfig.tsx',
@@ -32,7 +46,7 @@ test('overlay dialogs use the Synara Modal/Dialog with dialog semantics', () => 
   const offenders = APP_FILES.filter(
     ({ path, text }) =>
       !allowed.some((prefix) => path.startsWith(prefix)) &&
-      foldsImport(text).some((name) => name === 'Modal' || name === 'Dialog')
+      rawSurfaceImports(text).some((name) => name === 'Modal' || name === 'Dialog')
   ).map(({ path }) => path);
   assert.deepEqual(offenders, []);
 

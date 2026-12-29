@@ -1,9 +1,10 @@
 import FocusTrap from './FocusTrap';
 import React from 'react';
-import { config, Icon, Icons, Menu, MenuItem, Text } from 'folds';
+import { config, Icon, Icons, Text } from 'folds';
 import * as depthCss from '../styles/Depth.css';
 import { stopPropagation } from '../utils/keyboard';
 import { useMembershipFilterMenu } from '../hooks/useMemberFilter';
+import { Menu, MenuItem } from './ui';
 
 type MembershipFilterMenuProps = {
   requestClose: () => void;

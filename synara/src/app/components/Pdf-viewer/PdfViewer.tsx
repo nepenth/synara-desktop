@@ -2,7 +2,7 @@
 /* eslint-disable jsx-a11y/no-noninteractive-element-interactions */
 import React, { FormEventHandler, MouseEventHandler, useEffect, useRef, useState } from 'react';
 import classNames from 'classnames';
-import { Box, Icon, Icons, Menu, PopOut, RectCords, Text, as, color, config } from 'folds';
+import { Box, Icon, Icons, Text, as, color, config } from 'folds';
 import FocusTrap from '../FocusTrap';
 import FileSaver from 'file-saver';
 import * as css from './PdfViewer.css';
@@ -11,7 +11,7 @@ import { AsyncStatus } from '../../hooks/useAsyncCallback';
 import { useZoom } from '../../hooks/useZoom';
 import { usePdfPageLoader, usePdfDocumentLoader, usePdfJSLoader } from '../../plugins/pdfjs-dist';
 import { stopPropagation } from '../../utils/keyboard';
-import { Button, Header, IconButton, Input, Scroll, Spinner } from '../ui';
+import { Button, Header, IconButton, Input, Menu, PopOut, RectCords, Scroll, Spinner } from '../ui';
 
 export type PdfViewerProps = {
   name: string;

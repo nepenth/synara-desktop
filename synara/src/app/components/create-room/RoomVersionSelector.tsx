@@ -1,11 +1,11 @@
 import React, { MouseEventHandler, useState } from 'react';
-import { Box, config, Icon, Icons, Menu, PopOut, RectCords, Text, toRem } from 'folds';
+import { Box, config, Icon, Icons, Text, toRem } from 'folds';
 import FocusTrap from '../FocusTrap';
 import { SettingTile } from '../setting-tile';
 import { SequenceCard } from '../sequence-card';
 import { stopPropagation } from '../../utils/keyboard';
 import * as depthCss from '../../styles/Depth.css';
-import { Button } from '../ui';
+import { Button, Menu, PopOut, RectCords } from '../ui';
 
 export function RoomVersionSelector({
   versions,

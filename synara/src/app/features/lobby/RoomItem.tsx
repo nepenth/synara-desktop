@@ -1,18 +1,5 @@
 import React, { MouseEventHandler, ReactNode, useCallback, useRef } from 'react';
-import {
-  Box,
-  Icon,
-  Icons,
-  Overlay,
-  OverlayBackdrop,
-  OverlayCenter,
-  Text,
-  Tooltip,
-  TooltipProvider,
-  as,
-  color,
-  toRem,
-} from 'folds';
+import { Box, Icon, Icons, Text, as, color, toRem } from 'folds';
 import FocusTrap from '../../components/FocusTrap';
 import type { RoomReading } from '../../utils/room';
 import { RoomAvatar, RoomIcon } from '../../components/room-avatar';
@@ -40,7 +27,19 @@ import {
   type RoomJoinRulePresentation,
 } from '../matrix-dto/roomJoinRule';
 import { composerErrorMessage } from '../room/composerSendError';
-import { Avatar, Badge, Button, IconButton, Line, Spinner } from '../../components/ui';
+import {
+  Avatar,
+  Badge,
+  Button,
+  IconButton,
+  Line,
+  Overlay,
+  OverlayBackdrop,
+  OverlayCenter,
+  Spinner,
+  Tooltip,
+  TooltipProvider,
+} from '../../components/ui';
 
 type RoomJoinButtonProps = {
   roomId: string;

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Overlay, OverlayBackdrop, OverlayCenter, Text } from 'folds';
+import { Text } from 'folds';
 import FocusTrap from '../../components/FocusTrap';
 import { useRoomAvatar, useRoomName, useRoomTopic } from '../../hooks/useRoomMeta';
 import { useSpace } from '../../hooks/useSpace';
@@ -13,7 +13,7 @@ import { PageHero } from '../../components/page';
 import { onEnterOrSpace, stopPropagation } from '../../utils/keyboard';
 import { useMediaAuthentication } from '../../hooks/useMediaAuthentication';
 import { resolveMatrixThumbnailUrl } from '../../matrix/media';
-import { Avatar } from '../../components/ui';
+import { Avatar, Overlay, OverlayBackdrop, OverlayCenter } from '../../components/ui';
 
 export function LobbyHero() {
   const useAuthentication = useMediaAuthentication();

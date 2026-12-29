@@ -1,18 +1,8 @@
-import {
-  as,
-  Box,
-  color,
-  ContainerColor,
-  MainColor,
-  Text,
-  Tooltip,
-  TooltipProvider,
-  toRem,
-} from 'folds';
+import { as, Box, color, ContainerColor, MainColor, Text, toRem } from 'folds';
 import React, { ReactNode, useId } from 'react';
 import * as css from './styles.css';
 import { Presence, usePresenceLabel } from '../../features/matrix-presence/nativePresence';
-import { Badge } from '../ui';
+import { Badge, Tooltip, TooltipProvider } from '../ui';
 
 const PresenceToColor: Record<Presence, MainColor> = {
   [Presence.Online]: 'Success',

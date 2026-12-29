@@ -1,16 +1,5 @@
 import React, { ReactNode, useCallback, useState } from 'react';
-import {
-  Box,
-  Icon,
-  Icons,
-  Overlay,
-  OverlayBackdrop,
-  OverlayCenter,
-  Text,
-  Tooltip,
-  TooltipProvider,
-  as,
-} from 'folds';
+import { Box, Icon, Icons, Text, as } from 'folds';
 import { Modal } from '../../modal-dialog';
 import { EncryptedAttachmentInfo, IFileInfo } from '../../../../types/matrix/common';
 import FocusTrap from '../../FocusTrap';
@@ -30,7 +19,15 @@ import {
   previewMatrixMediaText,
   saveMatrixMediaFile,
 } from '../../../matrix/media';
-import { Button, Spinner } from '../../ui';
+import {
+  Button,
+  Overlay,
+  OverlayBackdrop,
+  OverlayCenter,
+  Spinner,
+  Tooltip,
+  TooltipProvider,
+} from '../../ui';
 
 const renderErrorButton = (retry: () => void, text: string) => (
   <TooltipProvider

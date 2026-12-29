@@ -1,5 +1,5 @@
-import { Position, RectCords } from 'folds';
 import { atom } from 'jotai';
+import { Position, RectCords } from '../components/ui';
 
 export type UserRoomProfileState = {
   userId: string;

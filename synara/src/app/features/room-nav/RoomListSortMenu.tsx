@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { Box, Icon, Icons, Menu, MenuItem, PopOut, RectCords, Text, config, toRem } from 'folds';
+import { Box, Icon, Icons, Text, config, toRem } from 'folds';
 import { useTranslation } from 'react-i18next';
 import FocusTrap from '../../components/FocusTrap';
 import { stopPropagation } from '../../utils/keyboard';
 import * as navCss from '../../components/nav/styles.css';
-import { IconButton } from '../../components/ui';
+import { IconButton, Menu, MenuItem, PopOut, RectCords } from '../../components/ui';
 
 export type RoomListSortOption<S extends string> = {
   value: S;
