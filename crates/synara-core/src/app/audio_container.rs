@@ -10,6 +10,80 @@ const OPUS_SAMPLE_RATE: u32 = 48_000;
 const OPUS_DEFAULT_PRE_SKIP: u16 = 312;
 const OGG_MAX_PACKETS_PER_PAGE: usize = 10;
 
+/// Canonical MSC1767 outbound voice-message waveform bar count.
+pub const VOICE_OUTBOUND_WAVEFORM_BARS: usize = 64;
+/// Minimum accepted voice-message duration (milliseconds).
+pub const VOICE_MIN_DURATION_MS: u64 = 250;
+/// Maximum accepted voice-message duration (milliseconds).
+pub const VOICE_MAX_DURATION_MS: u64 = 600_000;
+
+/// Downsample recorded amplitude samples into `bars` normalized MSC1767 peaks
+/// in `0.0..=1.0`, ignoring non-finite values. Returns empty when `samples`
+/// is empty.
+pub fn extract_waveform_peaks(samples: &[f32], bars: usize) -> Vec<f32> {
+    let count = bars.clamp(1, 256);
+    if samples.is_empty() {
+        return Vec::new();
+    }
+    let mut raw_peaks = vec![0.0f32; count];
+    let block_size = samples.len() as f64 / count as f64;
+    let mut max_peak = 0.0f32;
+
+    for (i, slot) in raw_peaks.iter_mut().enumerate() {
+        let start = (i as f64 * block_size).floor() as usize;
+        let end = (((i + 1) as f64 * block_size).floor() as usize)
+            .max(start + 1)
+            .min(samples.len());
+        let mut peak = 0.0f32;
+        for &value in &samples[start..end] {
+            if value.is_finite() {
+                peak = peak.max(value.abs());
+            }
+        }
+        *slot = peak;
+        max_peak = max_peak.max(peak);
+    }
+
+    if max_peak <= 0.0 {
+        return raw_peaks;
+    }
+    let scale = if max_peak < 0.85 {
+        0.85 / max_peak
+    } else {
+        1.0 / max_peak
+    };
+    raw_peaks
+        .into_iter()
+        .map(|peak| ((peak * scale).clamp(0.0, 1.0) * 1000.0).round() / 1000.0)
+        .collect()
+}
+
+/// Resample MSC1767 integer waveform samples (`0..=1024`) into `target_bars`
+/// normalized `0.0..=1.0` display bars.
+pub fn normalize_waveform_for_display(waveform: &[u16], target_bars: usize) -> Vec<f32> {
+    if waveform.is_empty() {
+        return Vec::new();
+    }
+    let bars = target_bars.clamp(1, 128);
+    let mut result = vec![0.0f32; bars];
+    let step = waveform.len() as f64 / bars as f64;
+
+    for (i, slot) in result.iter_mut().enumerate() {
+        let start = (i as f64 * step).floor() as usize;
+        let end = (((i + 1) as f64 * step).floor() as usize)
+            .max(start + 1)
+            .min(waveform.len());
+        let mut peak: u16 = 0;
+        for &value in &waveform[start..end] {
+            if value > peak {
+                peak = value;
+            }
+        }
+        *slot = (f32::from(peak) / 1024.0).clamp(0.0, 1.0);
+    }
+    result
+}
+
 const EBML_ID_HEADER: u32 = 0x1A45_DFA3;
 const EBML_ID_SEGMENT: u32 = 0x1853_8067;
 const EBML_ID_SEEK_HEAD: u32 = 0x114D_9B74;
@@ -1287,9 +1361,9 @@ fn ogg_crc32(data: &[u8]) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::{
-        caf_opus_to_ogg, encode_opus_packets_to_ogg, is_caf_container, is_ogg_container,
-        is_webm_container, ogg_opus_to_caf, opus_packet_samples_48k, webm_opus_to_caf,
-        webm_opus_to_ogg,
+        caf_opus_to_ogg, encode_opus_packets_to_ogg, extract_waveform_peaks, is_caf_container,
+        is_ogg_container, is_webm_container, normalize_waveform_for_display, ogg_opus_to_caf,
+        opus_packet_samples_48k, webm_opus_to_caf, webm_opus_to_ogg,
     };
 
     fn ebml_vint_size(value: usize) -> Vec<u8> {
@@ -1617,5 +1691,29 @@ mod tests {
         let webm = sample_webm_opus(&[pkt1, pkt2], 1, 312, true, true);
         let caf_from_webm = webm_opus_to_caf(&webm).expect("webm -> caf");
         assert_eq!(caf_from_webm, caf_from_ogg);
+    }
+
+    #[test]
+    fn extract_waveform_peaks_normalizes_and_skips_non_finite() {
+        assert_eq!(extract_waveform_peaks(&[], 64), Vec::<f32>::new());
+        assert_eq!(
+            extract_waveform_peaks(&[0.0, 0.0, 0.0, 0.0], 4),
+            vec![0.0, 0.0, 0.0, 0.0]
+        );
+        let quiet = extract_waveform_peaks(&[0.0, 0.2, 0.4, f32::NAN], 4);
+        assert_eq!(quiet.len(), 4);
+        assert!((quiet[2] - 0.85).abs() < 1e-3);
+
+        let loud = extract_waveform_peaks(&[0.1, -0.5, f32::NAN, 0.25, -1.0, 0.0], 3);
+        assert_eq!(loud.len(), 3);
+        assert!(loud.iter().all(|&v| (0.0..=1.0).contains(&v)));
+        assert_eq!(loud[2], 1.0);
+    }
+
+    #[test]
+    fn normalize_waveform_for_display_scales_msc1767() {
+        assert_eq!(normalize_waveform_for_display(&[], 8), Vec::<f32>::new());
+        let bars = normalize_waveform_for_display(&[0, 512, 1024, 256], 4);
+        assert_eq!(bars, vec![0.0, 0.5, 1.0, 0.25]);
     }
 }

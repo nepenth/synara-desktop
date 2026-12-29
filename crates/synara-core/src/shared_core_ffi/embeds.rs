@@ -184,3 +184,13 @@ pub fn x_post_parse_syndication_json(
 pub async fn x_post_fetch_embed(raw_url: String) -> Option<XPostEmbedDto> {
     fetch_x_post_embed(&raw_url).await.map(Into::into)
 }
+
+#[uniffi::export]
+pub fn voice_extract_waveform_peaks(samples: Vec<f32>, bars: u32) -> Vec<f32> {
+    crate::app::audio_container::extract_waveform_peaks(&samples, bars as usize)
+}
+
+#[uniffi::export]
+pub fn voice_normalize_waveform_for_display(waveform: Vec<u16>, target_bars: u32) -> Vec<f32> {
+    crate::app::audio_container::normalize_waveform_for_display(&waveform, target_bars as usize)
+}

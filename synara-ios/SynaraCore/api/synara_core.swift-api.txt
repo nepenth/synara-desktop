@@ -1349,6 +1349,8 @@ public func roomSectionPlacement(input: RoomSectionInput) -> RoomSectionPlacemen
 public func roomUnreadPresentation(membership: RoomUnreadMembership, numUnreadMessages: UInt64, numUnreadNotifications: UInt64, numUnreadMentions: UInt64, isMarkedUnread: Bool) -> RoomUnreadPresentationDto
 public func summarizeAppIconBadge(input: AppIconBadgeInput) -> AppIconBadgeSummary
 public func summarizeBadges(input: BadgeSummaryInput) -> BadgeSummary
+public func voiceExtractWaveformPeaks(samples: [Float], bars: UInt32) -> [Float]
+public func voiceNormalizeWaveformForDisplay(waveform: [UInt16], targetBars: UInt32) -> [Float]
 public func xPostDeriveToken(id: String) -> String
 public func xPostExtractTarget(rawUrl: String) -> XPostTargetDto?
 public func xPostFetchEmbed(rawUrl: String) async -> XPostEmbedDto?
