@@ -2,13 +2,20 @@
 
 Originally accepted: 2026-08-10.
 
-Last reviewed: 2026-12-27.
+Last reviewed: 2026-12-28.
 
-Status: accepted; architectural source shape implemented on `main`.
+Status: accepted as amended by [ADR 0008](0008-architecture-streamlining-and-crate-topology.md); architectural source shape implemented on `main`.
 
 This ADR supersedes ADR 0002 only where ADR 0002 implied an independent Swift
 Matrix/application service layer. ADR 0002's native SwiftUI and Apple-platform
 decisions remain accepted.
+
+[ADR 0008](0008-architecture-streamlining-and-crate-topology.md) amends this
+ADR's single-crate phrasing to authorize a small multi-crate Rust workspace
+(`synara-types`, `synara-embeds`, `synara-live-voice`, and `xtask` alongside
+`synara-core`, `synara-nse-core`, and `synara-core-bindgen`), retires the
+in-process `Core::command` JSON envelope, and targets unifying desktop session
+ownership onto the same Core-owned shape as iOS `SharedCore`.
 
 ## Context
 
