@@ -151,3 +151,20 @@ impl MatrixIpcError {
         self
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn error_categories_round_trip_with_stable_wire_names() {
+        assert_eq!(MatrixIpcErrorCategory::ALL.len(), 21);
+        for &category in MatrixIpcErrorCategory::ALL {
+            let json = serde_json::to_string(&category).expect("category serializes");
+            assert_eq!(json, format!("\"{}\"", category.as_str()));
+            let decoded: MatrixIpcErrorCategory =
+                serde_json::from_str(&json).expect("category deserializes");
+            assert_eq!(decoded, category);
+        }
+    }
+}

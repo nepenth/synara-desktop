@@ -1,4 +1,4 @@
-//! Core transport and owner regression tests.
+//! Core typed-API and owner regression tests.
 
 use super::*;
 use crate::app::sync::{CommandGate, SyncReadiness};
@@ -464,7 +464,7 @@ async fn core_cross_signing_status_recreates_every_closed_legacy_truth_table_row
 }
 
 #[tokio::test]
-async fn core_cross_signing_status_rejects_payload_and_maps_every_static_platform_error() {
+async fn core_cross_signing_status_maps_every_static_platform_error() {
     for (status, category, diagnostic_id) in [
         (
             Err(PlatformCrossSigningStatusError::NoSession),
@@ -590,7 +590,7 @@ async fn core_secret_storage_status_recreates_every_closed_state_and_missing_sec
 }
 
 #[tokio::test]
-async fn core_secret_storage_status_rejects_payload_and_maps_every_static_platform_error() {
+async fn core_secret_storage_status_maps_every_static_platform_error() {
     for (status, category, diagnostic_id) in [
         (
             Err(PlatformSecretStorageStatusError::NoSession),
@@ -655,7 +655,7 @@ async fn core_media_config_uses_the_exact_legacy_wire_object() {
 }
 
 #[tokio::test]
-async fn core_media_config_rejects_payload_and_maps_each_platform_error_statically() {
+async fn core_media_config_maps_each_platform_error_statically() {
     for (config, category, diagnostic_id) in [
         (
             Err(PlatformMediaConfigError::NoSession),
@@ -1349,12 +1349,6 @@ async fn matrix_rtc_transports_snapshot_without_owner_fails_closed() {
     assert!(!text.contains("livekit"));
 }
 
-#[test]
-fn matrix_rtc_transports_snapshot_rejects_unknown_payload() {
-    // `Core::rtc_transports_snapshot` takes no request payload at all.
-    let _ = Core::rtc_transports_snapshot;
-}
-
 #[tokio::test]
 async fn matrix_rtc_transports_snapshot_static_unsupported_without_homeserver() {
     let core = Core::new(Arc::new(TestPlatform));
@@ -1721,20 +1715,28 @@ async fn matrix_backup_status_without_owner_fails_closed() {
 #[tokio::test]
 async fn matrix_agent_approvals_list_requires_session_and_rejects_unknown_input() {
     let core = Core::new(Arc::new(TestPlatform));
-    let error = core
-        .agent_approvals_list(MatrixAgentApprovalsListRequest {
-            discovery_active: false,
-        })
-        .await
-        .expect_err("approvals list without an attached owner must fail closed");
-    assert_eq!(error.category, MatrixIpcErrorCategory::Forbidden);
-    assert!(
-        serde_json::from_value::<MatrixAgentApprovalsListRequest>(
-            serde_json::json!({"unknown": true})
-        )
-        .is_err(),
-        "MatrixAgentApprovalsListRequest must reject unknown payload fields"
-    );
+    for payload in [
+        serde_json::json!({}),
+        serde_json::json!({"discoveryActive": true}),
+    ] {
+        let request: MatrixAgentApprovalsListRequest =
+            serde_json::from_value(payload).expect("valid approvals list request");
+        let error = core
+            .agent_approvals_list(request)
+            .await
+            .expect_err("approvals list without an attached owner must fail closed");
+        assert_eq!(error.category, MatrixIpcErrorCategory::Forbidden);
+    }
+    for invalid in [
+        serde_json::json!({"discoveryActive": "yes"}),
+        serde_json::json!({"roomId": "!r:example.org"}),
+        serde_json::json!({"unknown": true}),
+    ] {
+        assert!(
+            serde_json::from_value::<MatrixAgentApprovalsListRequest>(invalid).is_err(),
+            "MatrixAgentApprovalsListRequest must reject invalid/unknown payload fields"
+        );
+    }
 }
 
 #[tokio::test]

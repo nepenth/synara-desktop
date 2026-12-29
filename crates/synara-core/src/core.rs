@@ -601,7 +601,7 @@ impl Core {
     }
 
     /// Password UIAA for a pending device delete. The password is a method
-    /// argument, never a `Core::command` JSON field.
+    /// argument, never a generic JSON field.
     pub async fn device_delete_password(
         &self,
         operation_id: u64,
@@ -619,7 +619,7 @@ impl Core {
     }
 
     /// Restore encryption backup. Recovery secret is a method argument,
-    /// never a `Core::command` JSON field.
+    /// never a generic JSON field.
     pub async fn restore_backup(
         &self,
         recovery_secret: &str,
@@ -802,7 +802,7 @@ impl Core {
     }
 
     /// Password UIAA for a pending email 3PID attach. Password is a method
-    /// argument, never a `Core::command` JSON field.
+    /// argument, never a generic JSON field.
     pub async fn threepid_add_email_password(
         &self,
         password: &str,
@@ -818,7 +818,7 @@ impl Core {
     }
 
     /// Change the signed-in user's password. Both passwords are method
-    /// arguments, never `Core::command` JSON fields.
+    /// arguments, never generic JSON fields.
     pub async fn change_own_password(
         &self,
         current_password: &str,
@@ -836,7 +836,7 @@ impl Core {
     }
 
     /// Own-avatar bytes upload. Bytes are a method argument, never a
-    /// `Core::command` JSON field. Returns an `mxc://` URI only.
+    /// generic JSON field. Returns an `mxc://` URI only.
     pub async fn upload_avatar(
         &self,
         payload: Vec<u8>,
@@ -853,7 +853,7 @@ impl Core {
     }
 
     /// Generic content upload. Bytes are a method argument, never a
-    /// `Core::command` JSON field. Returns an `mxc://` URI only.
+    /// generic JSON field. Returns an `mxc://` URI only.
     pub async fn upload_content(
         &self,
         payload: Vec<u8>,
@@ -871,7 +871,7 @@ impl Core {
     }
 
     /// Send a room attachment. Bytes are a method argument, never a
-    /// `Core::command` JSON field.
+    /// generic JSON field.
     pub async fn send_room_attachment(
         &self,
         request: SendRoomAttachmentRequest,
@@ -887,7 +887,7 @@ impl Core {
     }
 
     /// Original-file download for a plain `mxc://`. Bytes are a method
-    /// return, never a `Core::command` JSON field. Timeline-media handles
+    /// return, never a generic JSON field. Timeline-media handles
     /// stay on `timeline_media_bytes`. Encrypted sources are not this API.
     pub async fn download_plain_media(&self, content_uri: &str) -> Result<Vec<u8>, MatrixIpcError> {
         let owner = self.state.image_pack_owner()?.ok_or_else(|| {
@@ -901,7 +901,7 @@ impl Core {
     }
 
     /// Thumbnail download for a plain `mxc://`. Bytes are a method return,
-    /// never a `Core::command` JSON field. Timeline-media handles stay on
+    /// never a generic JSON field. Timeline-media handles stay on
     /// `timeline_media_bytes`. Encrypted sources are not this API.
     pub async fn thumbnail_plain_media(
         &self,
@@ -920,7 +920,7 @@ impl Core {
     }
 
     /// Register an HTTP pusher. Push key and gateway stay method arguments,
-    /// never `Core::command` JSON fields.
+    /// never generic JSON fields.
     pub async fn register_http_pusher(
         &self,
         push_key: &str,
@@ -940,7 +940,7 @@ impl Core {
     }
 
     /// Delete an HTTP pusher. Push key stays a method argument, never a
-    /// `Core::command` JSON field.
+    /// generic JSON field.
     pub async fn delete_http_pusher(
         &self,
         push_key: &str,

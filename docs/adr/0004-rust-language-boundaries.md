@@ -116,8 +116,8 @@ through opaque handles and dedicated native byte channels.
 | Agent/Hermes workflows                                                     | Core recognition, eligibility, expiry and action resolution where shared  | Cards, sheets, composer and notification UI                                               |
 | Notes/account data                                                         | Core schema, normalization and Matrix synchronization                     | Editors, drag/reorder affordances and presentation                                        |
 | Media                                                                      | Core metadata/policy and opaque handles                                   | Dedicated native byte transfer, filesystem paths, caching integration and display         |
-| Rich social embeds (Facebook, X)                                           | Shared `crates/synara-embeds` (SSRF-guarded, host-pinned; per ADR 0008)   | Native card UI and media playback surfaces                                                |
-| Live Voice                                                                 | Shared Sans-IO `crates/synara-live-voice` protocol & state (per ADR 0008) | PCM audio I/O (`cpal`/`AVAudioEngine`), audio session, and native WebSocket transport     |
+| Rich social embeds (Facebook, X)                                           | Shared `crates/synara-embeds` (target per ADR 0008; SSRF-guarded)         | Native card UI and media playback surfaces                                                |
+| Live Voice                                                                 | Shared Sans-IO `crates/synara-live-voice` (target per ADR 0008)           | PCM audio I/O (`cpal`/`AVAudioEngine`), audio session, and native WebSocket transport     |
 | Build/release governance                                                   | Rust `crates/xtask` (target per ADR 0008) plus minimal Node/shell tooling | Repository automation; not product runtime                                                |
 
 ## Message-format boundary

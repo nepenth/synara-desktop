@@ -171,10 +171,11 @@ shell adapters.
 ## Consequences
 
 - **Positive:** Deletes dead test-only IPC scaffolding and migration scripts
-  immediately; removes duplicated embed/voice/Live-Voice logic across three
-  languages; enforces NSE isolation via Cargo's dependency graph; aligns
-  desktop and iOS session ownership; speeds incremental Rust builds; and
-  retires legacy `folds` UI primitives cleanly.
+  immediately (Phase 1); targets removing duplicated embed/voice/Live-Voice
+  logic across three languages (Phase 2), enforcing NSE isolation via Cargo's
+  dependency graph (Phases 2–4), aligning desktop and iOS session ownership
+  (Phase 4), speeding incremental Rust builds, and retiring legacy `folds` UI
+  primitives cleanly (Phase 5).
 - **Trade-off:** Multi-crate workspaces require explicit crate boundaries,
   updated `ci-scopes.sh` and scaffold-check paths, and disciplined
   cross-platform verification per phase.

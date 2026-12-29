@@ -30,8 +30,10 @@ or release acceptance.
 
 ## Decision
 
-Maintain one workspace crate, `crates/synara-core`, as the shared
-transport-independent Matrix/application authority for all supported clients.
+Maintain `crates/synara-core` (plus purpose-scoped workspace crates
+authorized by [ADR 0008](0008-architecture-streamlining-and-crate-topology.md))
+as the shared transport-independent Matrix/application authority for all
+supported clients.
 It depends on `matrix-rust-sdk` and exposes typed operations, models, and event
 streams through thin platform adapters:
 
