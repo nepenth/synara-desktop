@@ -1,3 +1,4 @@
+import WebKit
 import XCTest
 @testable import Synara
 
@@ -202,5 +203,157 @@ final class XPostEmbedTests: XCTestCase {
             isMainFrame: true,
             requestURL: wrongURL
         ))
+    }
+
+    @MainActor
+    func testWebViewConfigurationAllowsInlineTapPlaybackAndMobileViewport() {
+        let controller = WKUserContentController()
+        let config = XPostEmbed.makeWebViewConfiguration(userContentController: controller)
+        XCTAssertTrue(config.userContentController === controller)
+        XCTAssertFalse(config.websiteDataStore.isPersistent)
+        XCTAssertTrue(config.allowsInlineMediaPlayback)
+        XCTAssertEqual(config.mediaTypesRequiringUserActionForPlayback, [])
+        XCTAssertTrue(config.allowsPictureInPictureMediaPlayback)
+        XCTAssertEqual(config.defaultWebpagePreferences.preferredContentMode, .mobile)
+        XCTAssertTrue(config.preferences.isElementFullscreenEnabled)
+    }
+
+    func testBridgeScriptInjectsViewportStylesAndAvoidsDocumentElementHeightRatchet() {
+        let script = XPostEmbed.bridgeScript(fallbackEmbedID: "synara-x-1")
+        XCTAssertTrue(script.contains("width=device-width"))
+        XCTAssertTrue(script.contains("initial-scale=1.0"))
+        XCTAssertTrue(script.contains("shrink-to-fit=no"))
+        XCTAssertFalse(script.contains("viewport-fit=cover"))
+        XCTAssertTrue(script.contains("synara-x-embed-style"))
+        XCTAssertTrue(script.contains("overflow-x: hidden"))
+        XCTAssertTrue(script.contains("height: auto !important"))
+        XCTAssertTrue(script.contains("min-height: 0 !important"))
+        XCTAssertTrue(script.contains("app.firstElementChild"))
+        XCTAssertTrue(script.contains("MutationObserver"))
+        XCTAssertTrue(script.contains(#"messageHandlers[handlerName]"#))
+        XCTAssertTrue(script.contains(#"var handlerName = "synaraXEmbed";"#))
+        XCTAssertTrue(script.contains("URLSearchParams"))
+        XCTAssertFalse(script.contains("document.documentElement.scrollHeight"))
+        XCTAssertFalse(script.contains("app.getBoundingClientRect().height"))
+        XCTAssertFalse(script.contains("observer.observe(document.documentElement)"))
+        XCTAssertTrue(
+            script.contains(#"event.origin !== "https://platform.twitter.com" || event.source !== window"#)
+        )
+    }
+
+    func testBridgeScriptSafelyQuotesHandlerNameAndSpecialEmbedIDCharacters() {
+        let script = XPostEmbed.bridgeScript(
+            fallbackEmbedID: #"a"b</script>"# + "\u{2028}\u{2029}",
+            messageHandlerName: #"bad"]alert(1)//"#
+        )
+        XCTAssertFalse(script.contains("</script>"))
+        XCTAssertFalse(script.contains("\u{2028}"))
+        XCTAssertFalse(script.contains("\u{2029}"))
+        XCTAssertTrue(script.contains(#"<\/script>"#))
+        XCTAssertTrue(script.contains(#"\u2028"#))
+        XCTAssertTrue(script.contains(#"\u2029"#))
+        XCTAssertTrue(script.contains(#"bad\"]alert(1)"#))
+        XCTAssertFalse(script.contains(#"messageHandlers["bad"]"#))
+    }
+
+    @MainActor
+    func testBridgeScriptSetsMobileViewportAndShrinksHeightInLiveWKWebView() async throws {
+        final class LiveTestDelegate: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+            var onLoadFinished: (() -> Void)?
+            var onEvent: ((XPostEmbed.EmbedEvent) -> Void)?
+            private let expectedEmbedID: String
+
+            init(expectedEmbedID: String) {
+                self.expectedEmbedID = expectedEmbedID
+            }
+
+            func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+                let callback = onLoadFinished
+                onLoadFinished = nil
+                callback?()
+            }
+
+            func userContentController(
+                _ userContentController: WKUserContentController,
+                didReceive message: WKScriptMessage
+            ) {
+                guard let event = XPostEmbed.parseEmbedEvent(
+                    message.body,
+                    expectedEmbedID: expectedEmbedID
+                ) else {
+                    return
+                }
+                onEvent?(event)
+            }
+        }
+
+        let embedID = "synara-x-live"
+        let delegate = LiveTestDelegate(expectedEmbedID: embedID)
+        let controller = WKUserContentController()
+        controller.addUserScript(WKUserScript(
+            source: XPostEmbed.bridgeScript(fallbackEmbedID: embedID),
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        ))
+        controller.add(delegate, name: XPostEmbed.scriptMessageHandlerName)
+
+        let config = XPostEmbed.makeWebViewConfiguration(userContentController: controller)
+        let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 315, height: 280), configuration: config)
+        webView.navigationDelegate = delegate
+        defer {
+            controller.removeScriptMessageHandler(forName: XPostEmbed.scriptMessageHandlerName)
+            webView.navigationDelegate = nil
+        }
+
+        let loaded = expectation(description: "stub Tweet.html finished loading")
+        delegate.onLoadFinished = { loaded.fulfill() }
+
+        let baseURL = try XCTUnwrap(
+            URL(string: "https://platform.twitter.com/embed/Tweet.html?id=20&embedId=\(embedID)")
+        )
+        webView.loadHTMLString(
+            #"<!doctype html><html><head><meta charset="utf-8"/></head><body><div id="app"></div></body></html>"#,
+            baseURL: baseURL
+        )
+        await fulfillment(of: [loaded], timeout: 10)
+
+        let innerWidth = try await webView.evaluateJavaScript("window.innerWidth") as? NSNumber
+        XCTAssertEqual(innerWidth?.doubleValue, 315)
+
+        let grew = expectation(description: "reported initial 600px child height")
+        var observedHeights: [CGFloat] = []
+        delegate.onEvent = { event in
+            if case let .resize(height) = event {
+                observedHeights.append(height)
+                if height == 600 {
+                    grew.fulfill()
+                }
+            }
+        }
+        _ = try await webView.evaluateJavaScript(
+            #"document.getElementById("app").innerHTML = '<div id="tweet-root" style="height:600px;width:100%;"></div>';"#
+        )
+        await fulfillment(of: [grew], timeout: 10)
+
+        // Simulate SwiftUI stretching the WKWebView frame to 600pt, then shrinking content to 240px.
+        webView.frame = CGRect(x: 0, y: 0, width: 315, height: 600)
+        webView.layoutIfNeeded()
+
+        let shrank = expectation(description: "reported shrunk 240px child height")
+        delegate.onEvent = { event in
+            if case let .resize(height) = event {
+                observedHeights.append(height)
+                if height == 240 {
+                    shrank.fulfill()
+                }
+            }
+        }
+        _ = try await webView.evaluateJavaScript(
+            #"document.getElementById("tweet-root").style.height = "240px";"#
+        )
+        await fulfillment(of: [shrank], timeout: 10)
+
+        XCTAssertTrue(observedHeights.contains(600))
+        XCTAssertEqual(observedHeights.last, 240)
     }
 }
