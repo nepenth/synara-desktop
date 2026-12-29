@@ -84,7 +84,7 @@ export function RoomMentionAutocomplete({
 }: RoomMentionAutocompleteProps) {
   const mDirects = useAtomValue(mDirectAtom);
 
-  const allRooms = useAtomValue(allRoomsAtom).sort(factoryRoomIdByActivity());
+  const allRooms = [...useAtomValue(allRoomsAtom)].sort(factoryRoomIdByActivity());
 
   const [result, search, resetSearch] = useAsyncSearch(
     allRooms,

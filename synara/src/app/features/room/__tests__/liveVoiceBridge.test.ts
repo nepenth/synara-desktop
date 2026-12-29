@@ -22,6 +22,7 @@ import {
   normalizeVoiceModel,
   parseSyncedLiveVoiceSettings,
   probeLiveVoiceCapabilities,
+  selectLiveVoiceAutoSpeakUpdates,
   sendLiveVoiceToolUpdate,
   serializeSyncedLiveVoiceSettings,
   setLiveVoiceMuted,
@@ -31,7 +32,6 @@ import {
   summarizeMessageWithLiveVoice,
   syncLiveVoiceToken,
 } from '../liveVoiceBridge';
-import { selectLiveVoiceAutoSpeakUpdates } from '../useLiveVoiceAutoSpeak';
 
 test('formatDelegationMatrixMessage preserves safe task text and blocks slash/bang commands', () => {
   assert.equal(

@@ -148,6 +148,7 @@ const tests = [
   'src/app/features/room/__tests__/attachmentSendPlan.test.ts',
   'src/app/features/room/__tests__/composerSendQueue.test.ts',
   'src/app/features/room/__tests__/composerSendError.test.ts',
+  'src/app/features/room/__tests__/liveVoiceBridge.test.ts',
   'src/app/features/room/__tests__/composerWiringSourceGuard.test.ts',
   'src/app/features/room/__tests__/nativeTimelineNavigation.test.ts',
   'src/app/features/room/__tests__/nativeTimelineKeyboardSelection.test.ts',

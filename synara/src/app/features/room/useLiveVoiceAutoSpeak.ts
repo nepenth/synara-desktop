@@ -5,102 +5,20 @@ import {
   subscribeAgentNotificationPreferences,
 } from '../settings/notifications/nativeAgentNotificationPreferences';
 import { readRoomMembersWithNativeOwner } from '../../hooks/nativeRoomMembersOwner';
-import { sendLiveVoiceToolUpdate } from './liveVoiceBridge';
+import {
+  selectLiveVoiceAutoSpeakUpdates,
+  sendLiveVoiceToolUpdate,
+  type LiveVoiceAutoSpeakRow,
+} from './liveVoiceBridge';
 import { useLiveVoiceSnapshot } from './LiveVoiceController';
 
-export type LiveVoiceAutoSpeakRow = {
-  kind: string;
-  eventId?: string;
-  senderId?: string;
-  senderName?: string;
-  body?: string;
-  originServerTs?: number;
-  isAgentApproval?: boolean;
-  agentApprovalDecision?: unknown;
-  isLocalEcho?: boolean;
-};
+export { selectLiveVoiceAutoSpeakUpdates, type LiveVoiceAutoSpeakRow };
 
 type UseLiveVoiceAutoSpeakInput = {
   roomId: string;
   rows: readonly LiveVoiceAutoSpeakRow[] | undefined;
   ownUserId?: string;
 };
-
-/**
- * Pure filter deciding whether an incoming timeline row should be forwarded as
- * a closed-loop `role: "tool"` update to an active Live Voice delegation call.
- *
- * - Never forwards history, backfilled older pages (`originServerTs <= baselineTsMs`),
- *   own messages, local echoes, or empty bodies.
- * - When `configuredAgentIds` is non-empty, restricts strictly to configured
- *   agents so silent alert bots in 3-member rooms are never spoken aloud.
- * - When `configuredAgentIds` is empty, only forwards in 1:1 DMs (`isDirect`).
- */
-export function selectLiveVoiceAutoSpeakUpdates(params: {
-  rows: readonly LiveVoiceAutoSpeakRow[];
-  seenEventIds: Set<string>;
-  baselineTsMs: number;
-  ownUserId?: string;
-  configuredAgentIds: readonly string[];
-  isDirect: boolean;
-}): Array<{
-  eventId: string;
-  kind: 'reply' | 'approval';
-  text: string;
-  senderName?: string;
-}> {
-  const { rows, seenEventIds, baselineTsMs, ownUserId, configuredAgentIds, isDirect } = params;
-  const agentSet =
-    configuredAgentIds.length > 0 ? new Set(configuredAgentIds.map((id) => id.trim())) : null;
-  const updates: Array<{
-    eventId: string;
-    kind: 'reply' | 'approval';
-    text: string;
-    senderName?: string;
-  }> = [];
-
-  for (const row of rows) {
-    if (!row.eventId) continue;
-    if (seenEventIds.has(row.eventId)) continue;
-    seenEventIds.add(row.eventId);
-
-    if (row.kind !== 'message' || row.isLocalEcho) continue;
-    if (
-      row.originServerTs === undefined ||
-      !Number.isFinite(row.originServerTs) ||
-      row.originServerTs <= baselineTsMs
-    ) {
-      continue;
-    }
-    if (!row.body || !row.body.trim()) continue;
-    if (ownUserId && row.senderId === ownUserId) continue;
-
-    if (agentSet) {
-      if (!row.senderId || !agentSet.has(row.senderId)) continue;
-    } else if (!isDirect) {
-      continue;
-    }
-
-    if (row.isAgentApproval) {
-      if (row.agentApprovalDecision) continue;
-      updates.push({
-        eventId: row.eventId,
-        kind: 'approval',
-        text: row.body,
-        senderName: row.senderName,
-      });
-    } else {
-      updates.push({
-        eventId: row.eventId,
-        kind: 'reply',
-        text: row.body,
-        senderName: row.senderName,
-      });
-    }
-  }
-
-  return updates;
-}
 
 /**
  * Watches incoming decrypted timeline rows while a Live Voice `"delegation"`
