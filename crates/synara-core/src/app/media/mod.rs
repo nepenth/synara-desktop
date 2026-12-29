@@ -57,5 +57,19 @@ pub use preview::{
 };
 pub use upload_queue::{UploadQueue, MAX_ACTIVE_UPLOADS};
 
+/// Read the homeserver upload-size limit through a live [`SessionClient`] and
+/// return the closed scalar Platform projection.
+pub async fn media_config_projection(
+    client: &crate::app::SessionClient,
+) -> Result<crate::platform::PlatformMediaConfig, crate::platform::PlatformMediaConfigError> {
+    let upload_size = client
+        .load_or_fetch_max_upload_size()
+        .await
+        .map_err(|_| crate::platform::PlatformMediaConfigError::LoadFailed)?;
+    let upload_size = u64::try_from(i64::from(upload_size))
+        .map_err(|_| crate::platform::PlatformMediaConfigError::UnsafeSize)?;
+    crate::platform::PlatformMediaConfig::new(upload_size)
+}
+
 #[cfg(test)]
 mod tests;

@@ -755,19 +755,6 @@ fn crypto_status_routes_through_core_while_desktop_keeps_the_mutex_bound_sdk_rea
         );
     }
 
-    assert_eq!(
-        crypto_cross_signing_state(false, false, false, false),
-        PlatformCryptoCrossSigningState::NotSetUp
-    );
-    assert_eq!(
-        crypto_cross_signing_state(false, true, false, false),
-        PlatformCryptoCrossSigningState::Partial
-    );
-    assert_eq!(
-        crypto_cross_signing_state(true, true, true, true),
-        PlatformCryptoCrossSigningState::Ready
-    );
-
     let product_source = include_str!("product.rs");
     let projection = product_source
         .split("pub(crate) async fn crypto_status_projection")
@@ -782,8 +769,8 @@ fn crypto_status_routes_through_core_while_desktop_keeps_the_mutex_bound_sdk_rea
         .find("self.session.lock().await")
         .expect("crypto projection must take the existing auth mutex");
     let sample = projection
-        .find("cross_signing_status().await")
-        .expect("crypto projection must sample only the existing SDK status");
+        .find("synara_core::app::cross_signing::crypto_status_projection(")
+        .expect("crypto projection must delegate to Core");
     assert!(
         lock < sample,
         "the existing auth mutex must remain held while crypto status is awaited"
@@ -867,25 +854,16 @@ fn cross_signing_status_routes_only_through_core_and_releases_the_auth_mutex_bef
     let clone = projection
         .find("active.client.clone()")
         .expect("projection must clone the live client before identity lookup");
-    let private_status = projection
-        .find("cross_signing_status().await")
-        .expect("projection must retain the existing private status observation");
-    let local_identity = projection
-        .find("get_user_identity(user_id)")
-        .expect("projection must prefer the local crypto-store identity");
-    let identity_query = projection
-        .find("request_user_identity(user_id)")
-        .expect("projection may still fetch identity after releasing the mutex");
+    let release = projection[clone..]
+        .find("};")
+        .map(|offset| clone + offset)
+        .expect("release the auth mutex before delegating to Core");
+    let delegate = projection
+        .find("synara_core::app::cross_signing::cross_signing_status_projection(")
+        .expect("projection must delegate to Core after releasing the mutex");
     assert!(
-        lock < clone
-            && clone < private_status
-            && private_status < local_identity
-            && local_identity < identity_query,
-        "clone and release the auth mutex before private status and identity lookup"
-    );
-    assert!(
-        projection.contains("timeout"),
-        "homeserver identity fetch must be bounded so Devices cannot spin forever"
+        lock < clone && clone < release && release < delegate,
+        "clone and release the auth mutex before Core cross-signing lookup"
     );
     for forbidden in [
         "MatrixIpcError",
@@ -948,8 +926,8 @@ fn secret_storage_status_routes_only_through_core_and_preserves_desktop_observat
         .find("self.session.lock().await")
         .expect("secret-storage projection must take the existing auth mutex");
     let observation = projection
-        .find("live_secret_storage::status(&active.client, active.sync.session_generation())")
-        .expect("projection must retain the existing desktop secret-storage status observation");
+        .find("synara_core::app::secret_storage::secret_storage_status_projection(")
+        .expect("projection must delegate to Core while holding the auth mutex");
     assert!(
         lock < observation,
         "the existing auth mutex must be acquired before and held through status observation"
@@ -988,13 +966,9 @@ fn secret_storage_status_routes_only_through_core_and_preserves_desktop_observat
         ),
     ] {
         assert_eq!(
-            map_secret_storage_status_error(MatrixAuthCommandError::new(
-                "Recovery",
-                "Native secret storage status is unavailable.",
-                diagnostic_id,
-            )),
+            synara_core::app::secret_storage::map_secret_storage_status_error(diagnostic_id),
             expected,
-            "desktop error text must reduce only to the closed Platform failure"
+            "Core error mapper must reduce only to the closed Platform failure"
         );
     }
 }
@@ -1036,17 +1010,19 @@ fn secret_storage_desktop_reducer_covers_every_state_and_fixed_missing_secret_bi
                 .enumerate()
                 .filter_map(|(index, missing)| (bits & (1 << index) != 0).then_some(*missing))
                 .collect();
-            let projection = platform_secret_storage_status(NativeSecretStorageStatus {
-                session_generation: 9,
-                state,
-                exists: true,
-                unlocked,
-                default_key_set: true,
-                passphrase_configured: true,
-                bootstrap_ready: true,
-                missing_secrets,
-                action,
-            })
+            let projection = synara_core::app::secret_storage::platform_secret_storage_status(
+                NativeSecretStorageStatus {
+                    session_generation: 9,
+                    state,
+                    exists: true,
+                    unlocked,
+                    default_key_set: true,
+                    passphrase_configured: true,
+                    bootstrap_ready: true,
+                    missing_secrets,
+                    action,
+                },
+            )
             .expect("every existing state/missing-secret projection is closed and valid");
             let missing = projection.missing_secrets();
             assert_eq!(missing.cross_signing_master(), bits & 1 != 0);
@@ -1057,17 +1033,19 @@ fn secret_storage_desktop_reducer_covers_every_state_and_fixed_missing_secret_bi
     }
 
     assert_eq!(
-        platform_secret_storage_status(NativeSecretStorageStatus {
-            session_generation: 9,
-            state: NativeSecretStorageState::Ready,
-            exists: true,
-            unlocked: false,
-            default_key_set: true,
-            passphrase_configured: true,
-            bootstrap_ready: true,
-            missing_secrets: Vec::new(),
-            action: NativeSecretStorageAction::None,
-        }),
+        synara_core::app::secret_storage::platform_secret_storage_status(
+            NativeSecretStorageStatus {
+                session_generation: 9,
+                state: NativeSecretStorageState::Ready,
+                exists: true,
+                unlocked: false,
+                default_key_set: true,
+                passphrase_configured: true,
+                bootstrap_ready: true,
+                missing_secrets: Vec::new(),
+                action: NativeSecretStorageAction::None,
+            }
+        ),
         Err(PlatformSecretStorageStatusError::InvalidSnapshot)
     );
 }
@@ -3706,13 +3684,12 @@ async fn media_config_desktop_owner_keeps_the_live_client_and_closed_no_session_
         .map(|offset| clone + offset)
         .expect("close the client/mutex scope before the SDK load");
     let load = projection
-        .find("load_or_fetch_max_upload_size")
-        .expect("desktop owns the SDK cache/network load");
+        .find("synara_core::app::media::media_config_projection(&client)")
+        .expect("Core owns the SDK cache/network load and scalar projection");
     assert!(
         clone < release && release < load,
         "media config must preserve the existing clone-then-release lock semantics"
     );
-    assert!(projection.contains("PlatformMediaConfig::new(upload_size)"));
     assert!(!projection.contains("synara_core::Core"));
     assert!(!projection.contains("matrix-js-sdk"));
 

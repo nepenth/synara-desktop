@@ -25,6 +25,7 @@ mod persistence;
 mod recover;
 mod rejection;
 mod rotation;
+mod runtime;
 mod sign_out;
 mod store_lifecycle;
 mod store_recovery;
@@ -72,6 +73,7 @@ pub use rotation::{
     install_session_rotation_callbacks, RotationDiagnostics, RotationHooks,
     SessionRotationCallbackError,
 };
+pub use runtime::CoreSessionRuntime;
 pub use sign_out::{
     finish_orphan_sign_out, record_server_ended_session, refuse_restore_after_sign_out_with,
     wipe_after_sign_out_with, LogoutIntent, SessionEnding,

@@ -26,10 +26,9 @@ use mime::Mime;
 use serde::Serialize;
 
 use synara_core::platform::{
-    PlatformCrossSigningOwnIdentity, PlatformCrossSigningPrivateState, PlatformCrossSigningStatus,
-    PlatformCryptoCrossSigningState, PlatformCryptoStatus, PlatformMediaConfig,
-    PlatformMediaConfigError, PlatformSecretStorageAction, PlatformSecretStorageMissingSecrets,
-    PlatformSecretStorageState, PlatformSecretStorageStatus, PlatformSecretStorageStatusError,
+    PlatformCrossSigningStatus, PlatformCryptoCrossSigningState, PlatformCryptoStatus,
+    PlatformMediaConfig, PlatformMediaConfigError, PlatformSecretStorageStatus,
+    PlatformSecretStorageStatusError,
 };
 
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -95,8 +94,11 @@ use crate::matrix::room_profile::NativeRoomJoinRuleOwner;
 use crate::matrix::rtc_transports::NativeRtcTransportsOwner;
 
 use crate::matrix::secret_storage::live::{
-    self as live_secret_storage, NativeMissingSecret, NativeSecretStorageAction,
-    NativeSecretStorageOperationResult, NativeSecretStorageState, NativeSecretStorageStatus,
+    self as live_secret_storage, NativeSecretStorageOperationResult, NativeSecretStorageStatus,
+};
+#[cfg(test)]
+use crate::matrix::secret_storage::live::{
+    NativeMissingSecret, NativeSecretStorageAction, NativeSecretStorageState,
 };
 
 use crate::matrix::send::{AttachmentEnqueue, AttachmentKind, AttachmentSendQueue};
@@ -148,7 +150,9 @@ use synara_core::app::media_cache::NativeMediaRetentionOwner;
 
 /// Non-secret account locator; the wire shape is owned by Core.
 pub use synara_core::app::lifecycle::session::SessionLocator as MatrixLoginIdentity;
-use synara_core::app::lifecycle::session::{InstalledSession, SessionLifecycleOwner};
+use synara_core::app::lifecycle::session::{
+    CoreSessionRuntime, InstalledSession, SessionLifecycleOwner,
+};
 
 // Core owns the public session, crypto and cross-signing status types; the
 // desktop returns them from Tauri commands unchanged.
@@ -247,28 +251,13 @@ impl MatrixAuthCommandError {
     }
 }
 
-/// One installed desktop session: the SDK client and every live owner. Fields
-/// stay private to the auth module; only `MatrixAuthState` exposes the slot.
+/// One installed desktop session: the shell-neutral [`CoreSessionRuntime`]
+/// plus desktop-only owners. Fields stay private to the auth module; only
+/// `MatrixAuthState` exposes the slot.
 pub struct ManagedMatrixSession {
-    client: Client,
-    session_persistence: SessionPersistenceOwner,
-    identity: MatrixLoginIdentity,
-    sync: Arc<SyncServiceOwner>,
-    invite_avatars: Arc<tokio::sync::Mutex<InviteAvatarHandles>>,
-    timelines: Arc<NativeTimelineOwner>,
+    pub(super) core: CoreSessionRuntime,
     attachments: AttachmentSendQueue,
-    verification: Arc<NativeVerificationOwner>,
-    devices: Arc<NativeDeviceOwner>,
-    dehydrated_devices: Arc<NativeDehydratedDevicesOwner>,
-    _image_packs: Arc<NativeImagePackOwner>,
-    typing: Arc<NativeTypingOwner>,
-    presence: Arc<NativePresenceOwner>,
-    rtc_transports: Arc<NativeRtcTransportsOwner>,
-    user_status: Arc<NativeUserStatusOwner>,
     widgets: Arc<NativeWidgetOwner>,
-    join_rules: Arc<NativeRoomJoinRuleOwner>,
-    _own_profile: NativeOwnProfileOwner,
-    _media_retention: NativeMediaRetentionOwner,
     /// Emits `matrix-room-list-updated`; dropping the session aborts it.
     _room_list_live: synara_core::app::room_list::NativeRoomListOwner,
     /// Core→renderer observation stream; retired on logout, dropped with
@@ -277,7 +266,14 @@ pub struct ManagedMatrixSession {
     room_key_transfer: Arc<Mutex<RoomKeyTransferFlow>>,
     selected_room_key_import: Option<SelectedRoomKeyImport>,
     next_room_key_import_selection_id: u64,
-    exclude_unverified_devices: bool,
+}
+
+impl std::ops::Deref for ManagedMatrixSession {
+    type Target = CoreSessionRuntime;
+
+    fn deref(&self) -> &Self::Target {
+        &self.core
+    }
 }
 
 /// Desktop session state. The slot, transition gate, generation counter,
@@ -305,7 +301,7 @@ impl std::ops::Deref for MatrixAuthState {
 
 impl InstalledSession for ManagedMatrixSession {
     fn session_generation(&self) -> u64 {
-        self.sync.session_generation()
+        self.core.session_generation()
     }
 }
 
@@ -511,24 +507,11 @@ impl MatrixAuthState {
             .expect("unavailable is a valid closed crypto projection");
         };
 
-        let cross_signing = active.client.encryption().cross_signing_status().await;
-        let (encryption_enabled, cross_signing_state) = match cross_signing.as_ref() {
-            None => (false, PlatformCryptoCrossSigningState::Unavailable),
-            Some(status) => (
-                true,
-                crypto_cross_signing_state(
-                    status.is_complete(),
-                    status.has_master,
-                    status.has_self_signing,
-                    status.has_user_signing,
-                ),
-            ),
-        };
-        PlatformCryptoStatus::new(
+        synara_core::app::cross_signing::crypto_status_projection(
+            &active.client,
             active.sync.session_generation(),
-            encryption_enabled,
-            cross_signing_state,
         )
+        .await
         .expect("desktop crypto observation must map to a valid closed projection")
     }
 
@@ -558,61 +541,12 @@ impl MatrixAuthState {
             )
         };
 
-        let encryption = client.encryption();
-        let private_status = encryption.cross_signing_status().await;
-        let Some(user_id) = client.user_id() else {
-            return Err(synara_core::platform::PlatformCrossSigningStatusError::UserMissing);
-        };
-        let local_identity = encryption.get_user_identity(user_id).await.map_err(|_| {
-            synara_core::platform::PlatformCrossSigningStatusError::IdentityQueryFailed
-        })?;
-        let own_identity = match local_identity {
-            Some(identity) => Some(identity),
-            // Once the own-user query has run this generation, the SDK keeps
-            // the local identity current from sync; a missing one is missing.
-            None if !devices.own_keys_query().try_begin() => None,
-            None => {
-                let fetched = tokio::time::timeout(
-                    Duration::from_secs(8),
-                    encryption.request_user_identity(user_id),
-                )
-                .await;
-                devices
-                    .own_keys_query()
-                    .finish(matches!(fetched, Ok(Ok(_))));
-                match fetched {
-                    Ok(Ok(identity)) => identity,
-                    Ok(Err(_)) => {
-                        return Err(
-                            synara_core::platform::PlatformCrossSigningStatusError::IdentityQueryFailed,
-                        );
-                    }
-                    Err(_) => None,
-                }
-            }
-        };
-
-        let private_state = match private_status.as_ref() {
-            None => PlatformCrossSigningPrivateState::Unavailable,
-            Some(status) => cross_signing_private_state(
-                status.is_complete(),
-                status.has_master,
-                status.has_self_signing,
-                status.has_user_signing,
-            ),
-        };
-        let own_identity = match own_identity.as_ref() {
-            Some(identity) if identity.is_verified() => PlatformCrossSigningOwnIdentity::Verified,
-            Some(_) => PlatformCrossSigningOwnIdentity::Unverified,
-            None if matches!(private_state, PlatformCrossSigningPrivateState::Complete) => {
-                // Local private keys exist but the identity query did not
-                // return. Offer verification instead of hanging the Devices
-                // page on a spinner.
-                PlatformCrossSigningOwnIdentity::Unverified
-            }
-            None => PlatformCrossSigningOwnIdentity::Missing,
-        };
-        PlatformCrossSigningStatus::new(session_generation, private_state, own_identity)
+        synara_core::app::cross_signing::cross_signing_status_projection(
+            &client,
+            session_generation,
+            devices.own_keys_query(),
+        )
+        .await
     }
 
     /// Read secret-storage status through the desktop-owned Matrix session.
@@ -628,17 +562,18 @@ impl MatrixAuthState {
         let active = session
             .as_ref()
             .ok_or(PlatformSecretStorageStatusError::NoSession)?;
-        let status = live_secret_storage::status(&active.client, active.sync.session_generation())
-            .await
-            .map_err(map_secret_storage_status_error)?;
-        platform_secret_storage_status(status)
+        synara_core::app::secret_storage::secret_storage_status_projection(
+            &active.client,
+            active.sync.session_generation(),
+        )
+        .await
     }
 
     /// Read the upload-size config through the desktop-owned SDK client.
     ///
     /// This preserves the pre-Core `matrix_media_config` concurrency contract
     /// exactly: clone the SDK Client while holding the auth mutex, release that
-    /// mutex, then allow `load_or_fetch_max_upload_size` to use its cache or
+    /// mutex, then allow `media_config_projection` to use its cache or
     /// network. `Client` is reference-counted and the old command already did
     /// this, so logout/session replacement may proceed without invalidating the
     /// in-flight client/cache load. Core receives only the closed scalar result.
@@ -652,13 +587,7 @@ impl MatrixAuthState {
                 .ok_or(PlatformMediaConfigError::NoSession)?;
             active.client.clone()
         };
-        let upload_size = client
-            .load_or_fetch_max_upload_size()
-            .await
-            .map_err(|_| PlatformMediaConfigError::LoadFailed)?;
-        let upload_size = u64::try_from(i64::from(upload_size))
-            .map_err(|_| PlatformMediaConfigError::UnsafeSize)?;
-        PlatformMediaConfig::new(upload_size)
+        synara_core::app::media::media_config_projection(&client).await
     }
 
     /// Resolve an opaque V-ROOMS invite-avatar capability for the native URI
@@ -809,106 +738,6 @@ pub fn spawn_suspend_resume_watch(app: AppHandle) {
             }
         }
     });
-}
-
-/// Reduce the existing desktop-only secret-storage DTO before it reaches Core.
-///
-/// `NativeSecretStorageStatus` can contain a dynamic public list locally; this
-/// conversion collapses its four known labels into fixed bits before returning.
-fn platform_secret_storage_status(
-    status: NativeSecretStorageStatus,
-) -> Result<PlatformSecretStorageStatus, PlatformSecretStorageStatusError> {
-    let state = match status.state {
-        NativeSecretStorageState::Unavailable => PlatformSecretStorageState::Unavailable,
-        NativeSecretStorageState::NotSetUp => PlatformSecretStorageState::NotSetUp,
-        NativeSecretStorageState::Locked => PlatformSecretStorageState::Locked,
-        NativeSecretStorageState::Ready => PlatformSecretStorageState::Ready,
-    };
-    let action = match status.action {
-        NativeSecretStorageAction::BootstrapRequired => {
-            PlatformSecretStorageAction::BootstrapRequired
-        }
-        NativeSecretStorageAction::UnlockRequired => PlatformSecretStorageAction::UnlockRequired,
-        NativeSecretStorageAction::None => PlatformSecretStorageAction::None,
-    };
-    let missing_secrets = PlatformSecretStorageMissingSecrets::new(
-        status
-            .missing_secrets
-            .contains(&NativeMissingSecret::CrossSigningMaster),
-        status
-            .missing_secrets
-            .contains(&NativeMissingSecret::CrossSigningSelfSigning),
-        status
-            .missing_secrets
-            .contains(&NativeMissingSecret::CrossSigningUserSigning),
-        status
-            .missing_secrets
-            .contains(&NativeMissingSecret::EncryptionBackup),
-    );
-    PlatformSecretStorageStatus::new(
-        status.session_generation,
-        state,
-        status.exists,
-        status.unlocked,
-        status.default_key_set,
-        status.passphrase_configured,
-        status.bootstrap_ready,
-        missing_secrets,
-        action,
-    )
-}
-
-/// Map only the three exact legacy status failures to closed Platform errors.
-/// Any unexpected local result fails closed without moving a diagnostic string.
-fn map_secret_storage_status_error(
-    error: MatrixAuthCommandError,
-) -> PlatformSecretStorageStatusError {
-    match error.diagnostic_id.as_str() {
-        "v-crypto.4-status-default-key-failed" => {
-            PlatformSecretStorageStatusError::DefaultKeyLoadFailed
-        }
-        "v-crypto.4-status-key-info-failed" => PlatformSecretStorageStatusError::KeyInfoLoadFailed,
-        "v-crypto.4-status-secret-check-failed" => {
-            PlatformSecretStorageStatusError::SecretCheckFailed
-        }
-        _ => PlatformSecretStorageStatusError::InvalidSnapshot,
-    }
-}
-
-/// Reduce the current desktop SDK observation to only the existing coarse
-/// cross-signing vocabulary. The inputs are booleans so no SDK type can cross
-/// the Platform/Core seam.
-fn crypto_cross_signing_state(
-    is_complete: bool,
-    has_master: bool,
-    has_self_signing: bool,
-    has_user_signing: bool,
-) -> PlatformCryptoCrossSigningState {
-    if is_complete {
-        PlatformCryptoCrossSigningState::Ready
-    } else if has_master || has_self_signing || has_user_signing {
-        PlatformCryptoCrossSigningState::Partial
-    } else {
-        PlatformCryptoCrossSigningState::NotSetUp
-    }
-}
-
-/// Reduce the desktop SDK's private cross-signing result locally, before the
-/// closed projection enters the Platform/Core seam. This keeps all SDK status
-/// types and key details in the desktop process.
-fn cross_signing_private_state(
-    is_complete: bool,
-    has_master: bool,
-    has_self_signing: bool,
-    has_user_signing: bool,
-) -> PlatformCrossSigningPrivateState {
-    if is_complete {
-        PlatformCrossSigningPrivateState::Complete
-    } else if has_master || has_self_signing || has_user_signing {
-        PlatformCrossSigningPrivateState::Partial
-    } else {
-        PlatformCrossSigningPrivateState::Missing
-    }
 }
 
 #[cfg(test)]

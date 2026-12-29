@@ -1575,7 +1575,7 @@ pub async fn matrix_set_exclude_unverified_devices(
     let app_data_root = app_data_root(&app)?;
     let identity = active.identity.clone();
     let account = account_identity(&identity)?;
-    let indexed_message_search = active._image_packs.indexed_message_search();
+    let indexed_message_search = active.image_packs.indexed_message_search();
     let session_generation = active.sync.session_generation();
 
     // Stop owners, detach Core, and pause+drop the old Client so SQLite locks
@@ -1681,22 +1681,11 @@ async fn wire_desktop_session(
     .await?;
     session::attach_owner_set(
         core,
-        session::SessionOwnerSet {
-            typing: active.typing.clone(),
-            presence: active.presence.clone(),
-            rtc_transports: active.rtc_transports.clone(),
-            user_status: active.user_status.clone(),
-            widgets: Some(active.widgets.clone()),
-            verification: active.verification.clone(),
-            devices: active.devices.clone(),
-            dehydrated_devices: active.dehydrated_devices.clone(),
-            join_rules: active.join_rules.clone(),
-            image_packs: active._image_packs.clone(),
-            http_pusher: None,
-            timelines: active.timelines.clone(),
-            notification_decisions: Some(notification_decisions),
-            sync: active.sync.clone(),
-        },
+        active.owner_set(
+            Some(active.widgets.clone()),
+            None,
+            Some(notification_decisions),
+        ),
     )
     .map_err(|kind| MatrixAuthCommandError::unavailable(kind.attach_diagnostic_id()))?;
     Ok(())
@@ -2039,32 +2028,35 @@ impl DesktopSessionOwners {
         let room_key_transfer = self.devices.room_key_transfer();
         (
             ManagedMatrixSession {
-                client,
-                session_persistence,
-                identity,
-                sync: self.sync,
-                invite_avatars: self.join_rules.invite_avatars(),
-                timelines,
+                core: CoreSessionRuntime {
+                    client,
+                    session_persistence,
+                    identity,
+                    sync: self.sync,
+                    invite_avatars: self.join_rules.invite_avatars(),
+                    timelines,
+                    verification: self.verification,
+                    devices: self.devices,
+                    dehydrated_devices: self.dehydrated_devices,
+                    image_packs: self.image_packs,
+                    typing: self.typing,
+                    presence: self.presence,
+                    rtc_transports: self.rtc_transports,
+                    user_status: self.user_status,
+                    join_rules: self.join_rules,
+                    own_profile: self.own_profile,
+                    media_retention: self.media_retention,
+                    exclude_unverified_devices:
+                        synara_core::app::client_builder::exclude_unverified_devices_setting_enabled(
+                        ),
+                },
                 attachments: AttachmentSendQueue::new(session_generation),
-                verification: self.verification,
-                devices: self.devices,
-                dehydrated_devices: self.dehydrated_devices,
-                _image_packs: self.image_packs,
-                typing: self.typing,
-                presence: self.presence,
-                rtc_transports: self.rtc_transports,
-                user_status: self.user_status,
                 widgets: self.widgets,
-                join_rules: self.join_rules,
-                _own_profile: self.own_profile,
-                _media_retention: self.media_retention,
                 _room_list_live: room_list_live,
                 notification_observations: self.notification_observations,
                 room_key_transfer,
                 selected_room_key_import: None,
                 next_room_key_import_selection_id: 0,
-                exclude_unverified_devices:
-                    synara_core::app::client_builder::exclude_unverified_devices_setting_enabled(),
             },
             self.notification_decisions,
         )
