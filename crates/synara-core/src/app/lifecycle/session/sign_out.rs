@@ -128,8 +128,11 @@ pub fn refuse_restore_after_sign_out_with<
         return Ok(());
     }
     crate::ffi_runtime::block_in_place_if_worker(|| {
-        let _ = clear_native_logout_material(session_vault, identity, app_data_root);
-        let _ = complete_pending_wipe(&target, key_vault);
+        // Keep the pending-wipe marker until credentials actually clear so a
+        // later restore cannot proceed while stale tokens remain in the vault.
+        if clear_native_logout_material(session_vault, identity, app_data_root).is_ok() {
+            let _ = complete_pending_wipe(&target, key_vault);
+        }
     });
     Err(SessionFault::new(
         SessionFaultKind::Forbidden,
@@ -281,6 +284,69 @@ mod tests {
         .unwrap();
         assert!(recorded.is_none());
         assert!(paths.account_root().exists());
+    }
+
+    struct FailingClearVault;
+
+    impl SessionMaterialVault for FailingClearVault {
+        fn get(
+            &self,
+            _id: &crate::app::lifecycle::SessionMaterialId,
+        ) -> Result<
+            Option<crate::app::lifecycle::SessionMaterial>,
+            crate::app::lifecycle::LifecycleError,
+        > {
+            Ok(None)
+        }
+
+        fn set(
+            &self,
+            _id: &crate::app::lifecycle::SessionMaterialId,
+            _material: &crate::app::lifecycle::SessionMaterial,
+        ) -> Result<(), crate::app::lifecycle::LifecycleError> {
+            Ok(())
+        }
+
+        fn clear(
+            &self,
+            _id: &crate::app::lifecycle::SessionMaterialId,
+        ) -> Result<bool, crate::app::lifecycle::LifecycleError> {
+            Err(crate::app::lifecycle::LifecycleError::Vault {
+                diagnostic_id: "test-vault-locked",
+                category: crate::transport::MatrixIpcErrorCategory::StoreUnavailable,
+            })
+        }
+    }
+
+    #[test]
+    fn refuse_restore_keeps_pending_wipe_marker_when_credential_clear_fails() {
+        let root = TempRoot::new("keep-marker");
+        let (locator, account) = alice();
+        let target = WipeTarget::resolve(root.path(), account.clone()).unwrap();
+        fs::create_dir_all(target.account_root()).unwrap();
+        let keys = InMemoryStoreKeyVault::new();
+        keys.set(
+            &StoreKeyId::from_identity(&account),
+            &StoreKeyMaterial::from_bytes([7; 32]),
+        )
+        .unwrap();
+        wipe_after_sign_out_with(root.path(), &account, false, &keys);
+        assert!(pending_wipe_marker_path(&target).is_file());
+
+        let err = refuse_restore_after_sign_out_with(
+            root.path(),
+            &locator,
+            &account,
+            &FailingClearVault,
+            &keys,
+        )
+        .unwrap_err();
+        assert_eq!(err.diagnostic_id, "d0.1-session-restore-failed");
+        assert!(
+            pending_wipe_marker_path(&target).is_file(),
+            "marker must stay until credentials actually clear"
+        );
+        assert!(target.account_root().exists());
     }
 
     #[test]

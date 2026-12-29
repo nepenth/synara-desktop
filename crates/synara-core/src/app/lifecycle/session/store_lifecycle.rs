@@ -123,20 +123,17 @@ where
         (SignInStore::Leftover, detached) => {
             let detached = match detached {
                 Some(detached) => detached,
-                None => {
-                    let detached = sign_in().await?;
-                    if let Err(error) = authenticated_login_identity(
-                        detached.identity().user_id(),
-                        detached.identity().homeserver_url(),
-                        requested_identity,
-                    ) {
-                        forget_remembered_account();
-                        detached.revoke();
-                        return Err(error.into());
-                    }
-                    detached
-                }
+                None => sign_in().await?,
             };
+            if let Err(error) = authenticated_login_identity(
+                detached.identity().user_id(),
+                detached.identity().homeserver_url(),
+                requested_identity,
+            ) {
+                forget_remembered_account();
+                detached.revoke();
+                return Err(error.into());
+            }
             replace_leftover_store(
                 app_data_root,
                 requested_identity,
@@ -241,22 +238,24 @@ where
 {
     let store_paths = StorePaths::derive(app_data_root, &identity)
         .map_err(|_| SessionFault::unavailable("p3.2-login-store-migration-failed"))?;
-    if let Ok(target) = WipeTarget::resolve(app_data_root, identity.clone()) {
+    let target = WipeTarget::resolve(app_data_root, identity.clone())
+        .map_err(|_| SessionFault::unavailable("p3.2-login-store-migration-failed"))?;
+    let store_key = crate::ffi_runtime::block_in_place_if_worker(|| {
         let pending = has_pending_wipe(&target)
             .map_err(|_| SessionFault::unavailable("p3.2-login-store-open-failed"))?;
         if pending {
-            crate::ffi_runtime::block_in_place_if_worker(|| {
-                complete_pending_wipe(&target, key_vault)
-            })
-            .map_err(|_| SessionFault::unavailable(LOGIN_STORE_WIPE_INCOMPLETE_DIAGNOSTIC_ID))?;
+            complete_pending_wipe(&target, key_vault).map_err(|_| {
+                SessionFault::unavailable(LOGIN_STORE_WIPE_INCOMPLETE_DIAGNOSTIC_ID)
+            })?;
         }
-    }
-    let key_creation_policy = store_paths
-        .key_creation_policy()
-        .map_err(|_| SessionFault::unavailable("p3.2-login-store-migration-failed"))?;
-    let store_key = get_or_migrate_store_key(key_vault, &identity, key_creation_policy)
-        .map_err(map_store_key_vault_fault)?;
-    migrate_store_to_current(&store_paths).map_err(map_store_migration_fault)?;
+        let key_creation_policy = store_paths
+            .key_creation_policy()
+            .map_err(|_| SessionFault::unavailable("p3.2-login-store-migration-failed"))?;
+        let store_key = get_or_migrate_store_key(key_vault, &identity, key_creation_policy)
+            .map_err(map_store_key_vault_fault)?;
+        migrate_store_to_current(&store_paths).map_err(map_store_migration_fault)?;
+        Ok::<_, SessionFault>(store_key)
+    })?;
     let config = build_config(app_data_root, identity, store_key)?;
     let client = build_unauthenticated_client(&config)
         .await
