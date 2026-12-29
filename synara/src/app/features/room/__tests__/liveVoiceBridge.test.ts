@@ -1,15 +1,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  EVENT_LIVE_VOICE_DELEGATE,
+  EVENT_LIVE_VOICE_LEVEL,
+  EVENT_LIVE_VOICE_SETTINGS_UPDATED,
+  EVENT_LIVE_VOICE_STATE,
+  EVENT_LIVE_VOICE_TRANSCRIPT,
+  configureLiveVoice,
   formatDelegationMatrixMessage,
   GEMINI_LIVE_DEFAULT_ENDPOINT,
+  getLiveVoiceStatus,
   isBlockedDelegationCommand,
   isValidLiveVoiceEndpointUrl,
+  listenLiveVoiceDelegate,
+  listenLiveVoiceLevel,
+  listenLiveVoiceSettingsUpdated,
+  listenLiveVoiceState,
+  listenLiveVoiceTranscript,
   normalizeLiveVoiceProtocol,
   normalizeVoiceId,
   normalizeVoiceModel,
   parseSyncedLiveVoiceSettings,
+  probeLiveVoiceCapabilities,
+  sendLiveVoiceToolUpdate,
   serializeSyncedLiveVoiceSettings,
+  setLiveVoiceMuted,
+  setLiveVoicePtt,
+  startLiveVoice,
+  stopLiveVoice,
+  summarizeMessageWithLiveVoice,
+  syncLiveVoiceToken,
 } from '../liveVoiceBridge';
 import { selectLiveVoiceAutoSpeakUpdates } from '../useLiveVoiceAutoSpeak';
 
@@ -251,4 +271,143 @@ test('selectLiveVoiceAutoSpeakUpdates ignores alert bots, history, and backfille
     isDirect: false,
   });
   assert.deepEqual(second, []);
+});
+
+test('Live Voice IPC and listener helpers fail closed off desktop and route command/event payloads on desktop', async () => {
+  const originalWindow = (globalThis as { window?: unknown }).window;
+  const restoreWindow = () => {
+    if (originalWindow === undefined) {
+      delete (globalThis as { window?: unknown }).window;
+    } else {
+      (globalThis as { window?: unknown }).window = originalWindow;
+    }
+  };
+
+  try {
+    // Non-desktop: invoke helpers return null/false, listeners return no-op unlisten.
+    (globalThis as { window?: unknown }).window = {};
+    assert.equal(await getLiveVoiceStatus(), null);
+    assert.equal(await stopLiveVoice(), null);
+    assert.equal(await setLiveVoicePtt(true), null);
+    assert.equal(await setLiveVoiceMuted(false), null);
+    assert.equal(await syncLiveVoiceToken(), null);
+    assert.equal(
+      await sendLiveVoiceToolUpdate({ roomId: '!r:example.org', kind: 'reply', text: 'hi' }),
+      false
+    );
+    const noopUnlisten = await listenLiveVoiceState(() => {
+      throw new Error('should not fire off desktop');
+    });
+    assert.equal(typeof noopUnlisten, 'function');
+    await noopUnlisten();
+
+    // Desktop: route every command, default start args, unavailable -> null/false, and event unlisten.
+    const invokes: Array<{ command: string; args?: Record<string, unknown> }> = [];
+    const handlers = new Map<number, (evt: { payload: unknown }) => void>();
+    const listenedEvents: string[] = [];
+    const unlistenedEvents: Array<{ event: string; eventId: number }> = [];
+    let nextId = 0;
+
+    (globalThis as { window?: unknown }).window = {
+      __SYNARA_DESKTOP__: {
+        platform: 'tauri',
+        invoke: async (command: string, args?: Record<string, unknown>) => {
+          invokes.push({ command, args });
+          if (command === 'desktop_live_voice_send_tool_update') return true;
+          if (command === 'desktop_live_voice_stop') return undefined;
+          return { command, args };
+        },
+      },
+      __TAURI_EVENT_PLUGIN_INTERNALS__: {
+        unregisterListener: () => undefined,
+      },
+      __TAURI_INTERNALS__: {
+        transformCallback: (cb: (evt: { payload: unknown }) => void) => {
+          nextId += 1;
+          handlers.set(nextId, cb);
+          return nextId;
+        },
+        invoke: async (command: string, args?: Record<string, unknown>) => {
+          if (command === 'plugin:event|listen') {
+            listenedEvents.push(String(args?.event));
+            return args?.handler as number;
+          }
+          if (command === 'plugin:event|unlisten') {
+            unlistenedEvents.push({
+              event: String(args?.event),
+              eventId: args?.eventId as number,
+            });
+            return null;
+          }
+          return null;
+        },
+      },
+    };
+
+    assert.equal(await stopLiveVoice(), null);
+    assert.equal(
+      await sendLiveVoiceToolUpdate({ roomId: '!r:example.org', kind: 'reply', text: 'ok' }),
+      true
+    );
+    await getLiveVoiceStatus();
+    await configureLiveVoice({
+      protocol: 'openai_realtime',
+      endpointUrl: 'wss://api.openai.com/v1/realtime',
+      pttMode: true,
+      autoSpeakAgentReplies: false,
+    });
+    await probeLiveVoiceCapabilities();
+    await startLiveVoice({});
+    await setLiveVoicePtt(true);
+    await setLiveVoiceMuted(true);
+    await syncLiveVoiceToken();
+    await summarizeMessageWithLiveVoice({ roomId: '!r:example.org', text: 'summary' });
+
+    assert.deepEqual(
+      invokes.map((entry) => entry.command),
+      [
+        'desktop_live_voice_stop',
+        'desktop_live_voice_send_tool_update',
+        'desktop_live_voice_status',
+        'desktop_live_voice_configure',
+        'desktop_live_voice_probe',
+        'desktop_live_voice_start',
+        'desktop_live_voice_set_ptt',
+        'desktop_live_voice_set_muted',
+        'desktop_live_voice_sync_token',
+        'desktop_live_voice_summarize_text',
+      ]
+    );
+    assert.deepEqual(invokes[5]?.args, {
+      input: { roomId: '', mode: 'delegation', voice: undefined },
+    });
+
+    const received: string[] = [];
+    const unState = await listenLiveVoiceState(() => received.push('state'));
+    const unLevel = await listenLiveVoiceLevel(() => received.push('level'));
+    const unDelegate = await listenLiveVoiceDelegate(() => received.push('delegate'));
+    const unTranscript = await listenLiveVoiceTranscript(() => received.push('transcript'));
+    const unSettings = await listenLiveVoiceSettingsUpdated(() => received.push('settings'));
+
+    assert.deepEqual(listenedEvents, [
+      EVENT_LIVE_VOICE_STATE,
+      EVENT_LIVE_VOICE_LEVEL,
+      EVENT_LIVE_VOICE_DELEGATE,
+      EVENT_LIVE_VOICE_TRANSCRIPT,
+      EVENT_LIVE_VOICE_SETTINGS_UPDATED,
+    ]);
+    for (const cb of handlers.values()) {
+      cb({ payload: { ok: true } });
+    }
+    assert.deepEqual(received, ['state', 'level', 'delegate', 'transcript', 'settings']);
+
+    await unState();
+    await unLevel();
+    await unDelegate();
+    await unTranscript();
+    await unSettings();
+    assert.equal(unlistenedEvents.length, 5);
+  } finally {
+    restoreWindow();
+  }
 });

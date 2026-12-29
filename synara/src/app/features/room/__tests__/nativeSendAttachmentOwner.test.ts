@@ -4,7 +4,6 @@ import test from 'node:test';
 
 import {
   isNativeMatrixLoggedIn,
-  sendAttachmentPlanWithNativeOwner,
   sendAttachmentWithNativeOwner,
   type NativeInvoke,
 } from '../nativeSendAttachmentOwner';
@@ -124,39 +123,6 @@ test('native command failure never falls through to legacy upload/send', async (
     ),
     /Native Matrix attachment send is unavailable/
   );
-});
-
-test('partial attachment plan reports only completed steps so retry cannot resend them', async () => {
-  const sentSteps: number[] = [];
-  let attachmentCalls = 0;
-  const calls: Array<{ command: string; args?: Record<string, unknown> | Uint8Array }> = [];
-  await assert.rejects(
-    sendAttachmentPlanWithNativeOwner(
-      [
-        {
-          roomId: '!room:example.org',
-          transactionId: 'synara-attachment-one',
-          file: { filename: 'one.png', mimeType: 'image/png', bytes: new Uint8Array([1]) },
-        },
-        {
-          roomId: '!room:example.org',
-          transactionId: 'synara-attachment-two',
-          file: { filename: 'two.png', mimeType: 'image/png', bytes: new Uint8Array([2]) },
-        },
-      ],
-      true,
-      nativeInvoke(calls, () => {
-        attachmentCalls += 1;
-        return attachmentCalls === 2 ? { available: false } : sent;
-      }),
-      (index) => {
-        sentSteps.push(index);
-      }
-    ),
-    /Native Matrix attachment send is unavailable/
-  );
-
-  assert.deepEqual(sentSteps, [0]);
 });
 
 test('an attachment the native send queue still holds is accepted, not re-attached', async () => {

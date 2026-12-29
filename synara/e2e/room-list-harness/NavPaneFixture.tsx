@@ -25,7 +25,6 @@ import { createNativeSession, setNativeSessionForTests } from '../../src/app/nat
 import { getNativeRoom } from '../../src/app/native/nativeSession';
 import { useBindAllRoomsAtom } from '../../src/app/state/room-list/roomList';
 import { useBindMDirectAtom } from '../../src/app/state/mDirectList';
-import { useBindRoomToUnreadAtom } from '../../src/app/state/room/roomToUnread';
 import { useBindRoomToParentsAtom } from '../../src/app/state/room/roomToParents';
 import type { RoomSummary } from '../../src/app/features/matrix-dto/room';
 import { Home } from '../../src/app/pages/client/home/Home';
@@ -310,7 +309,6 @@ function Client() {
   );
   useBindMDirectAtom();
   useBindRoomToParentsAtom();
-  useBindRoomToUnreadAtom();
   const homeLayout = (
     <PageRoot collapsibleNav nav={<HomePane />}>
       <Outlet />

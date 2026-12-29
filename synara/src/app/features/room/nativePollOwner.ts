@@ -15,12 +15,6 @@ export type NativeSendPollInput = {
   replyTo?: string;
 };
 
-export type NativePollRespondInput = {
-  roomId: string;
-  pollEventId: string;
-  answerIds: string[];
-};
-
 export type NativePollSendResult = {
   roomId: string;
   eventId: string;
@@ -99,31 +93,4 @@ export async function sendPollCommandWithNativeOwner(
     await onNativeSent();
   }
   return owner;
-}
-
-/**
- * Sole poll-response (vote) owner when a native session is live.
- * Never falls through to `mx.sendEvent` for poll.response.
- */
-export async function respondPollWithNativeOwner(
-  input: NativePollRespondInput,
-  desktopAvailable: boolean,
-  invoke: NativeInvoke
-): Promise<'native' | 'legacy'> {
-  if (!(await isNativeMatrixLoggedIn(desktopAvailable, invoke))) {
-    return 'legacy';
-  }
-
-  const send = await invoke('matrix_poll_respond', {
-    roomId: input.roomId,
-    pollEventId: input.pollEventId,
-    answerIds: input.answerIds,
-  });
-  if (!send.available) {
-    throw new Error('Native Matrix poll response is unavailable.');
-  }
-  if (!isAcceptedNativePollResult(send.value)) {
-    throw new Error('Native Matrix poll response is unavailable.');
-  }
-  return 'native';
 }

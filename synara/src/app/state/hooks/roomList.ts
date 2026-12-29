@@ -1,6 +1,6 @@
 import { Atom, useAtomValue } from 'jotai';
 import { useCallback, useMemo } from 'react';
-import { getAllParents, isRoom, isSpace, isUnsupportedRoom } from '../../utils/room';
+import { getAllParents, isRoom, isSpace } from '../../utils/room';
 import { compareRoomsEqual } from '../room-list/utils';
 import { useNativeRoomListSnapshot } from '../room-list/roomList';
 import { RoomToParents } from '../../../types/matrix/room';
@@ -54,15 +54,6 @@ export const useRecursiveChildScopeFactory = (
     [roomToParents]
   );
 
-export const useChildSpaceScopeFactory = (
-  roomToParents: RoomToParents
-): SpaceChildSelectorFactory =>
-  useCallback(
-    (parentId: string) => (roomId) =>
-      isSpace(getNativeRoom(roomId)) && roomToParents.get(roomId)?.has(parentId),
-    [roomToParents]
-  );
-
 export const useRecursiveChildSpaceScopeFactory = (
   roomToParents: RoomToParents
 ): SpaceChildSelectorFactory =>
@@ -74,18 +65,6 @@ export const useRecursiveChildSpaceScopeFactory = (
     [roomToParents]
   );
 
-export const useChildRoomScopeFactory = (
-  mDirects: Set<string>,
-  roomToParents: RoomToParents
-): SpaceChildSelectorFactory =>
-  useCallback(
-    (parentId: string) => (roomId) =>
-      isRoom(getNativeRoom(roomId)) &&
-      !mDirects.has(roomId) &&
-      roomToParents.get(roomId)?.has(parentId),
-    [mDirects, roomToParents]
-  );
-
 export const useRecursiveChildRoomScopeFactory = (
   mDirects: Set<string>,
   roomToParents: RoomToParents
@@ -94,31 +73,6 @@ export const useRecursiveChildRoomScopeFactory = (
     (parentId: string) => (roomId) =>
       isRoom(getNativeRoom(roomId)) &&
       !mDirects.has(roomId) &&
-      roomToParents.has(roomId) &&
-      getAllParents(roomToParents, roomId).has(parentId),
-    [mDirects, roomToParents]
-  );
-
-export const useChildDirectScopeFactory = (
-  mDirects: Set<string>,
-  roomToParents: RoomToParents
-): SpaceChildSelectorFactory =>
-  useCallback(
-    (parentId: string) => (roomId) =>
-      isRoom(getNativeRoom(roomId)) &&
-      mDirects.has(roomId) &&
-      roomToParents.get(roomId)?.has(parentId),
-    [mDirects, roomToParents]
-  );
-
-export const useRecursiveChildDirectScopeFactory = (
-  mDirects: Set<string>,
-  roomToParents: RoomToParents
-): SpaceChildSelectorFactory =>
-  useCallback(
-    (parentId: string) => (roomId) =>
-      isRoom(getNativeRoom(roomId)) &&
-      mDirects.has(roomId) &&
       roomToParents.has(roomId) &&
       getAllParents(roomToParents, roomId).has(parentId),
     [mDirects, roomToParents]
@@ -157,31 +111,10 @@ export const useRooms = (roomsAtom: RoomsAtom, mDirects: Set<string>) => {
   return useSelectedRooms(roomsAtom, selector);
 };
 
-export const useOrphanRooms = (
-  roomsAtom: RoomsAtom,
-  mDirects: Set<string>,
-  roomToParents: RoomToParents
-) => {
-  const selector: RoomSelector = useCallback(
-    (roomId) =>
-      isRoom(getNativeRoom(roomId)) && !mDirects.has(roomId) && !roomToParents.has(roomId),
-    [mDirects, roomToParents]
-  );
-  return useSelectedRooms(roomsAtom, selector);
-};
-
 export const useDirects = (roomsAtom: RoomsAtom, mDirects: Set<string>) => {
   const selector: RoomSelector = useCallback(
     (roomId) => isRoom(getNativeRoom(roomId)) && mDirects.has(roomId),
     [mDirects]
-  );
-  return useSelectedRooms(roomsAtom, selector);
-};
-
-export const useUnsupportedRooms = (roomsAtom: RoomsAtom) => {
-  const selector: RoomSelector = useCallback(
-    (roomId) => isUnsupportedRoom(getNativeRoom(roomId)),
-    []
   );
   return useSelectedRooms(roomsAtom, selector);
 };

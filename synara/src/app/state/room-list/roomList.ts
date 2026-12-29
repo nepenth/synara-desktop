@@ -5,7 +5,6 @@ import type { Unread } from '../../../types/matrix/room';
 import { parseRoomSummary, type RoomSummary } from '../../features/matrix-dto/room';
 import { isObject } from '../../features/matrix-dto/parseUtil';
 import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desktop';
-import { RoomsAction } from './utils';
 import { startRoomListUpdateDrivenPoll } from '../../utils/nativeRoomListUpdates';
 import {
   createCoalescedRefresh,
@@ -184,22 +183,10 @@ let loadedSessionGeneration: number | undefined;
 
 export const useNativeRoomListLoaded = (): boolean => useAtomValue(nativeRoomListLoadedAtom);
 
-const baseRoomsAtom = atom<string[]>([]);
-export const allRoomsAtom = atom<string[], [RoomsAction], undefined>(
-  (get) => get(baseRoomsAtom),
-  (get, set, action) => {
-    if (action.type === 'INITIALIZE') {
-      const current = get(baseRoomsAtom);
-      if (sameStringList(current, action.rooms)) return;
-      set(baseRoomsAtom, action.rooms);
-      return;
-    }
-    set(baseRoomsAtom, (ids) => {
-      const newIds = ids.filter((id) => id !== action.roomId);
-      if (action.type === 'PUT') newIds.push(action.roomId);
-      return newIds;
-    });
-  }
+export const allRoomsAtom = selectAtom(
+  nativeRoomListSnapshotAtom,
+  (snapshot) => snapshot.orderedRoomIds,
+  sameStringList
 );
 
 /**
@@ -256,12 +243,6 @@ export const useNativeRoomSummary = (roomId: string | undefined): RoomSummary | 
 /** One room's (or space's) unread attention from Core's presentation. */
 export const useNativeRoomUnread = (roomId: string | undefined): Unread | undefined =>
   useAtomValue(roomId ? nativeRoomUnreadAtom(roomId) : NO_ROOM_ATOM);
-
-/**
- * Read the latest native snapshot outside React, for synchronous widget APIs.
- * An empty snapshot means that no native room-list readback is available yet.
- */
-export const getNativeRoomListSnapshot = (): NativeRoomListSnapshot => latestNativeRoomListSnapshot;
 
 const parseNativeRoomListSnapshot = (value: unknown): NativeRoomListSnapshot | null => {
   if (!value || typeof value !== 'object') return null;
@@ -366,7 +347,6 @@ export const useBindAllRoomsAtom = (
   onSnapshot?: (snapshot: NativeRoomListSnapshot) => void,
   onSessionSnapshot?: (snapshot: NativeSessionSnapshot) => void
 ) => {
-  const setRooms = useSetAtom(allRoomsAtom);
   const setSnapshot = useSetAtom(nativeRoomListSnapshotAtom);
   const setLoaded = useSetAtom(nativeRoomListLoadedAtom);
 
@@ -387,7 +367,6 @@ export const useBindAllRoomsAtom = (
             latestNativeRoomListSnapshot = emptyRoomListSnapshot;
             latestNativeRoomListRevision = undefined;
             setSnapshot(emptyRoomListSnapshot);
-            setRooms({ type: 'INITIALIZE', rooms: [] });
             loadedSessionGeneration = undefined;
             setLoaded(true);
             return;
@@ -431,11 +410,10 @@ export const useBindAllRoomsAtom = (
           latestNativeRoomListRevision = reply.revision;
           if (sameNativeRoomListSnapshot(latestNativeRoomListSnapshot, snapshot)) return;
           latestNativeRoomListSnapshot = snapshot;
-          // Hydrate the synchronous facade before either atom setter can schedule
+          // Hydrate the synchronous facade before the atom setter can schedule
           // selectors that combine a fresh room id with getNativeRoom().
           onSnapshot?.(snapshot);
           setSnapshot(snapshot);
-          setRooms({ type: 'INITIALIZE', rooms: snapshot.orderedRoomIds });
         } catch {
           // Preserve the last known snapshot during a transient sync/protocol failure.
         }
@@ -447,7 +425,6 @@ export const useBindAllRoomsAtom = (
       latestNativeRoomListSnapshot = emptyRoomListSnapshot;
       latestNativeRoomListRevision = undefined;
       setSnapshot(emptyRoomListSnapshot);
-      setRooms({ type: 'INITIALIZE', rooms: [] });
       setLoaded(true);
       return undefined;
     }
@@ -458,5 +435,5 @@ export const useBindAllRoomsAtom = (
       disposed = true;
       stopPolling();
     };
-  }, [onSessionSnapshot, onSnapshot, setLoaded, setRooms, setSnapshot]);
+  }, [onSessionSnapshot, onSnapshot, setLoaded, setSnapshot]);
 };

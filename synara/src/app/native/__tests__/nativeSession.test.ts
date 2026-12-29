@@ -541,11 +541,10 @@ test('room-list bridge hydrates the session before atom writes and ClientRoot ow
   const successfulSnapshotBranch = roomListSource.slice(successfulSnapshotStart);
   const applyIndex = successfulSnapshotBranch.indexOf('onSnapshot?.(snapshot);');
   const snapshotAtomIndex = successfulSnapshotBranch.indexOf('setSnapshot(snapshot);');
-  const roomsAtomIndex = successfulSnapshotBranch.indexOf(
-    "setRooms({ type: 'INITIALIZE', rooms: snapshot.orderedRoomIds });"
-  );
-  assert.ok(
-    applyIndex >= 0 && applyIndex < snapshotAtomIndex && snapshotAtomIndex < roomsAtomIndex
+  assert.ok(applyIndex >= 0 && applyIndex < snapshotAtomIndex);
+  assert.match(
+    roomListSource,
+    /export const allRoomsAtom = selectAtom\(\s*nativeRoomListSnapshotAtom,\s*\(snapshot\) => snapshot\.orderedRoomIds,\s*sameStringList\s*\)/
   );
   assert.ok(
     roomListSource.indexOf('onSessionSnapshot?.(session);') < successfulSnapshotStart + applyIndex

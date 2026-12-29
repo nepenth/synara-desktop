@@ -151,20 +151,6 @@ export function toggleReactionWithNativeOwner(
   );
 }
 
-/** Native idempotent add used by approval controls; never implemented as a toggle. */
-export function ensureReactionWithNativeOwner(
-  input: ReactionInput,
-  invoke: NativeReactionInvoke = defaultInvoke
-) {
-  return invokeNativeReaction(
-    'matrix_reaction_ensure',
-    input,
-    invoke,
-    input,
-    new Set(['added', 'already_present'])
-  );
-}
-
 /**
  * Shared-core approval authority. It resolves the exact event, enforces the
  * five-minute policy and terminal-decision state, then applies at most one

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useAtom } from 'jotai';
 import { readRoomMembersWithNativeOwner } from '../../hooks/nativeRoomMembersOwner';
 import { getMxIdLocalPart } from '../../utils/matrix';
 import { invokeDesktopWithAvailability, isSynaraDesktop, listen } from '../../utils/desktop';
@@ -10,7 +9,6 @@ import {
 } from '../settings/notifications/nativeAgentNotificationPreferences';
 import { requestRoomLatestAfterSend } from './nativeTimelineNavigation';
 import { sendComposerAttachmentWithNativeOwner } from './nativeSendAttachment';
-import { setLiveVoiceSelectedAgent } from './LiveVoiceController';
 import {
   getRoomAgentUserIds,
   resolveVoiceMentionUserIds,
@@ -19,7 +17,6 @@ import {
   type ActiveVoiceRecorder,
   type RecordedVoiceClip,
 } from './voiceRecorder';
-import { selectedVoiceAgentByRoomAtom } from './voiceRoomState';
 import { composerErrorMessage } from './composerSendError';
 
 export type RoomVoiceAgent = {
@@ -140,7 +137,6 @@ export function useRoomVoiceComposer({
   clearReplyDraftAfterSend,
   onError,
 }: UseRoomVoiceComposerInput) {
-  const [selectedAgentByRoom] = useAtom(selectedVoiceAgentByRoomAtom);
   const [configuredAgents, setConfiguredAgents] = useState<string[]>([]);
   const [joinedMembers, setJoinedMembers] = useState<
     Array<{ userId: string; displayName?: string | null }>
@@ -235,10 +231,6 @@ export function useRoomVoiceComposer({
     }));
   }, [roomMemberIds, configuredAgents, currentUserId, joinedMembers]);
 
-  const selectedAgentId = selectedAgentByRoom[roomId];
-  useEffect(() => {
-    setLiveVoiceSelectedAgent(roomId, selectedAgentId);
-  }, [roomId, selectedAgentId]);
   const voiceMentionUserIds = useMemo(
     () =>
       resolveVoiceMentionUserIds({
@@ -246,9 +238,8 @@ export function useRoomVoiceComposer({
         roomMemberIds,
         agentUserIds: configuredAgents,
         currentUserId,
-        selectedAgentId,
       }),
-    [isDirect, roomMemberIds, configuredAgents, currentUserId, selectedAgentId]
+    [isDirect, roomMemberIds, configuredAgents, currentUserId]
   );
 
   const mentionTargetLabel = useMemo(() => {
@@ -291,7 +282,6 @@ export function useRoomVoiceComposer({
         roomMemberIds: resolvedMemberIds,
         agentUserIds: configuredAgents,
         currentUserId,
-        selectedAgentId,
       });
       const transactionId = `synara-voice-${crypto.randomUUID()}`;
       const owner = await sendComposerAttachmentWithNativeOwner({
@@ -335,7 +325,6 @@ export function useRoomVoiceComposer({
     replyRelation.replyTo,
     replyRelation.threadRoot,
     roomId,
-    selectedAgentId,
     sendingVoice,
   ]);
 
@@ -403,7 +392,6 @@ export function useRoomVoiceComposer({
     levels,
     mentionTargetLabel,
     roomAgents,
-    selectedAgentId,
     startRecording,
     cancelRecording,
     sendRecording,

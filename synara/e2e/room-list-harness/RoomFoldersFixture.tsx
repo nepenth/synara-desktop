@@ -30,7 +30,6 @@ import {
   useNativeRoomListSnapshot,
 } from '../../src/app/state/room-list/roomList';
 import { useBindMDirectAtom } from '../../src/app/state/mDirectList';
-import { useBindRoomToUnreadAtom } from '../../src/app/state/room/roomToUnread';
 import { useBindRoomToParentsAtom } from '../../src/app/state/room/roomToParents';
 import type { RoomSummary } from '../../src/app/features/matrix-dto/room';
 import { Home } from '../../src/app/pages/client/home/Home';
@@ -484,7 +483,6 @@ function BindAtoms({ children }: { children: ReactNode }) {
   );
   useBindMDirectAtom();
   useBindRoomToParentsAtom();
-  useBindRoomToUnreadAtom();
   return children;
 }
 
