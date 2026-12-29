@@ -1,5 +1,5 @@
 import React, { FormEventHandler, useCallback, useState } from 'react';
-import { Box, color, config, Icon, Icons, Text, toRem } from 'folds';
+import { color, config, Icon, Icons, toRem } from 'folds';
 import type { MatrixError } from '../../../utils/matrix';
 import { SettingTile } from '../../../components/setting-tile';
 import { SequenceCard } from '../../../components/sequence-card';
@@ -22,7 +22,7 @@ import { getMxIdServer } from '../../../utils/matrix';
 import { getSafeMyUserId } from '../../../state/nativeIdentity';
 import { composerErrorMessage, coreDiagnosticId } from '../../room/composerSendError';
 import { SettingsDestructiveButton, SettingsTonalButton } from '../../settings/styles.css';
-import { Badge, Button, Checkbox, Input, Spinner } from '../../../components/ui';
+import { Badge, Box, Button, Checkbox, Input, Spinner, Text } from '../../../components/ui';
 
 type RoomPublishedAddressesProps = {
   permissions: RoomPermissionsAPI;

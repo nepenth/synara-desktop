@@ -1,9 +1,9 @@
-import { Box, Text } from 'folds';
 import React from 'react';
 import { Atom, atom, useAtomValue } from 'jotai';
 import * as css from './styles.css';
 import { useMediaAuthentication } from '../../../hooks/useMediaAuthentication';
 import { resolveOptionalMatrixMediaUrl } from '../../../matrix/media';
+import { Box, Text } from '../../ui';
 
 export type PreviewData = {
   key: string;

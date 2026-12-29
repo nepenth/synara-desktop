@@ -1,5 +1,5 @@
 import React, { FormEventHandler, useCallback, useEffect, useRef, useState } from 'react';
-import { Box, config, Text } from 'folds';
+import { config } from 'folds';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../styles.css';
 import { DeviceDeleteBtn, DeviceTile } from './DeviceTile';
@@ -23,7 +23,7 @@ import {
 } from './nativeDevices';
 import { RefreshDeviceList } from '../../../hooks/useDeviceList';
 import { SettingsSection } from '../../../components/settings-layout';
-import { Button, Menu, Spinner } from '../../../components/ui';
+import { Box, Button, Menu, Spinner, Text } from '../../../components/ui';
 
 type OtherDevicesProps = {
   devices: NativeDevice[];

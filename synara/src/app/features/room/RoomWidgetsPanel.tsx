@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Box, Icon, Icons, Text, config } from 'folds';
+import { Icon, Icons, config } from 'folds';
 import { ContainerColor } from '../../styles/ContainerColor.css';
 import * as depthCss from '../../styles/Depth.css';
 import { InlineMessage } from '../../components/inline-message';
@@ -15,7 +15,17 @@ import {
   widgetsPanelEmptyCopy,
   type ListedWidget,
 } from '../widgets/experimentalWidgets';
-import { Button, Header, IconButton, Line, Scroll, Spinner, Switch } from '../../components/ui';
+import {
+  Box,
+  Button,
+  Header,
+  IconButton,
+  Line,
+  Scroll,
+  Spinner,
+  Switch,
+  Text,
+} from '../../components/ui';
 
 type RoomWidgetsPanelProps = {
   roomId: string;

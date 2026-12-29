@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect } from 'react';
 import { hasSessionExpiryNotice } from '../../utils/sessionExpiry';
-import { Icon, Icons, Text } from 'folds';
+import { Icon, Icons } from 'folds';
 import {
   Outlet,
   generatePath,
@@ -33,7 +33,7 @@ import {
 } from './authServerResolution';
 import { SynaraMark } from './SynaraMark';
 import { AuthWindowChrome } from '../../features/desktop-titlebar/DesktopTitleBar';
-import { Scroll, Spinner } from '../../components/ui';
+import { Scroll, Spinner, Text } from '../../components/ui';
 
 const currentAuthPath = (pathname: string): string => {
   if (matchPath(LOGIN_PATH, pathname)) {

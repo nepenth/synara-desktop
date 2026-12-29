@@ -1,8 +1,9 @@
 import React from 'react';
-import { Box, Text, Icon, Icons, config, IconSrc } from 'folds';
+import { Icon, Icons, config, IconSrc } from 'folds';
 import { SequenceCard } from '../sequence-card';
 import { SettingTile } from '../setting-tile';
 import { CreateRoomAccess } from './types';
+import { Box, Text } from '../ui';
 
 type CreateRoomAccessSelectorProps = {
   value?: CreateRoomAccess;

@@ -1,9 +1,9 @@
 import FocusTrap from './FocusTrap';
-import { Box, config, Text } from 'folds';
+import { config } from 'folds';
 import React, { MouseEventHandler, ReactNode, useState } from 'react';
 import { stopPropagation } from '../utils/keyboard';
 import * as depthCss from '../styles/Depth.css';
-import { Button, Menu, PopOut, RectCords } from './ui';
+import { Box, Button, Menu, PopOut, RectCords, Text } from './ui';
 
 type HexColorPickerPopOutProps = {
   children: (onOpen: MouseEventHandler<HTMLElement>, opened: boolean) => ReactNode;

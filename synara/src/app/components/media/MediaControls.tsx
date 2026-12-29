@@ -1,5 +1,6 @@
 import React, { ReactNode } from 'react';
-import { Box, as } from 'folds';
+import { as } from 'folds';
+import { Box } from '../ui';
 
 export type MediaControlProps = {
   before?: ReactNode;

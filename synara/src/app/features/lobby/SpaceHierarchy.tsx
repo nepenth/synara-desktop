@@ -1,6 +1,6 @@
 import React, { forwardRef, MouseEventHandler, useEffect, useMemo } from 'react';
 import type { RoomReading } from '../../utils/room';
-import { Box, config, Text } from 'folds';
+import { config } from 'folds';
 import {
   HierarchyItem,
   HierarchyItemRoom,
@@ -16,6 +16,7 @@ import { RoomItemCard } from './RoomItem';
 import { RoomType, StateEvent } from '../../../types/matrix/room';
 import { SequenceCard } from '../../components/sequence-card';
 import { getRoomPermissionsAPI } from '../../hooks/useRoomPermissions';
+import { Box, Text } from '../../components/ui';
 
 type SpaceHierarchyProps = {
   summary: SpaceHierarchyRoom | undefined;

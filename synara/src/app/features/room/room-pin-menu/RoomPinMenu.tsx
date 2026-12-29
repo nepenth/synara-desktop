@@ -1,6 +1,6 @@
 /* eslint-disable react/destructuring-assignment */
 import React, { forwardRef, MouseEventHandler, useCallback, useMemo, useRef } from 'react';
-import { Box, config, Icon, Icons, Text, toRem } from 'folds';
+import { config, Icon, Icons, toRem } from 'folds';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useRoomPinnedEvents } from '../../../hooks/useRoomPinnedEvents';
 import { type NativePinnedEventItem, useNativePinnedEvents } from '../nativePinnedEvents';
@@ -61,6 +61,7 @@ import { resolveMatrixThumbnailUrl } from '../../../matrix/media';
 import { IImageContent } from '../../../../types/matrix/common';
 import {
   Avatar,
+  Box,
   Button,
   Chip,
   Header,
@@ -68,6 +69,7 @@ import {
   Menu,
   Scroll,
   Spinner,
+  Text,
 } from '../../../components/ui';
 
 /** A js-sdk-backed MatrixEvent as read by the pin menu (renderer receives live SDK events). */

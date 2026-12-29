@@ -1,7 +1,8 @@
 import React from 'react';
-import { Text, as } from 'folds';
+import { as } from 'folds';
 import classNames from 'classnames';
 import * as css from './layout.css';
+import { Text } from '../../ui';
 
 export const MessageBase = as<'div', css.MessageBaseVariants>(
   ({ className, highlight, selected, collapse, autoCollapse, space, ...props }, ref) => (

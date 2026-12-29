@@ -1,5 +1,5 @@
 import React, { FormEventHandler, MouseEventHandler, useCallback, useMemo, useState } from 'react';
-import { Box, Text, Icon, Icons, config, toRem } from 'folds';
+import { Icon, Icons, config, toRem } from 'folds';
 import { HexColorPicker } from 'react-colorful';
 import { useAtomValue } from 'jotai';
 import { Page, PageContent, PageHeader } from '../../../components/page';
@@ -33,6 +33,7 @@ import { creatorsSupported } from '../../../utils/matrix';
 import { isSynaraDesktop, invokeDesktopWithAvailability } from '../../../utils/desktop';
 import { setRoomPowerLevelTagsWithNativeOwner } from './nativeRoomPowerLevelsOwner';
 import {
+  Box,
   Button,
   IconButton,
   Input,
@@ -41,6 +42,7 @@ import {
   RectCords,
   Scroll,
   Spinner,
+  Text,
   Tooltip,
   TooltipProvider,
 } from '../../../components/ui';

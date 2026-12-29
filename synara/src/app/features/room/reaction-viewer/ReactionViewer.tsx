@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import classNames from 'classnames';
-import { Box, Icon, Icons, Text, as, config } from 'folds';
+import { Icon, Icons, as, config } from 'folds';
 import * as css from './ReactionViewer.css';
 import { Reaction } from '../../../components/message';
 import { InlineMessage } from '../../../components/inline-message';
@@ -14,12 +14,14 @@ import { redactReactionWithNativeOwner, type NativeReactionReadback } from '../n
 import { reactionSenderName, useReactionSenderNames } from '../reactionSenders';
 import {
   Avatar,
+  Box,
   Header,
   IconButton,
   Line,
   MenuItem,
   Scroll,
   Spinner,
+  Text,
 } from '../../../components/ui';
 
 type LegacyRoomReference = { roomId: string };

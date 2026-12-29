@@ -6,7 +6,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Box, Icon, Icons, Text, config } from 'folds';
+import { Icon, Icons, config } from 'folds';
 import { Dialog } from '../../../components/modal-dialog';
 import FocusTrap from '../../../components/FocusTrap';
 import { Link } from 'react-router-dom';
@@ -38,6 +38,7 @@ import { stopPropagation } from '../../../utils/keyboard';
 import { synaraDeviceDisplayName } from '../../../utils/user-agent';
 import { useAuthServerPending, useAuthServerReady } from '../authServerResolution';
 import {
+  Box,
   Button,
   Header,
   IconButton,
@@ -49,6 +50,7 @@ import {
   PopOut,
   RectCords,
   Spinner,
+  Text,
 } from '../../../components/ui';
 
 function UsernameHint({ server }: { server: string }) {

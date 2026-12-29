@@ -6,7 +6,7 @@ import React, {
   useId,
   useState,
 } from 'react';
-import { Box, Icon, Icons, Text } from 'folds';
+import { Icon, Icons } from 'folds';
 import { InlineMessage } from '../../../components/inline-message';
 import { SettingsSection } from '../../../components/settings-layout';
 import { SequenceCard } from '../../../components/sequence-card';
@@ -20,7 +20,7 @@ import {
   nativeIgnoredUsersSnapshot,
   nativeIgnoredUsersUnignore,
 } from './nativeIgnoredUsers';
-import { Button, Chip, Input, Spinner } from '../../../components/ui';
+import { Box, Button, Chip, Input, Spinner, Text } from '../../../components/ui';
 
 export function IgnoredUserList() {
   return <NativeIgnoredUserList />;

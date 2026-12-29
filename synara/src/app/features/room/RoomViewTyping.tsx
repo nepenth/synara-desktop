@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Box, Icon, Icons, Text, as } from 'folds';
+import { Icon, Icons, as } from 'folds';
 import classNames from 'classnames';
 import { useSetAtom } from 'jotai';
 import { roomIdToTypingMembersAtom } from '../../state/typingMembers';
@@ -9,7 +9,7 @@ import * as css from './RoomViewTyping.css';
 import { useRoomTypingMember } from '../../hooks/useRoomTypingMembers';
 import { isNativeMatrixSession } from '../verification/nativeVerification';
 import { useRoomMembers, type RoomMemberListItem } from '../../hooks/useRoomMembers';
-import { IconButton } from '../../components/ui';
+import { Box, IconButton, Text } from '../../components/ui';
 
 type RoomIdentity = {
   roomId: string;

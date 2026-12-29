@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Box, config, Icon, Icons, Text } from 'folds';
+import { config, Icon, Icons } from 'folds';
 import { Dialog } from '../../components/modal-dialog';
 import { InlineMessage } from '../../components/inline-message';
 import FocusTrap from '../../components/FocusTrap';
@@ -16,6 +16,7 @@ import {
 } from './nativeIdentityReset';
 import { useBlockWhatsNew } from '../../state/whatsNew';
 import {
+  Box,
   Button,
   Header,
   IconButton,
@@ -24,6 +25,7 @@ import {
   OverlayBackdrop,
   OverlayCenter,
   Spinner,
+  Text,
 } from '../../components/ui';
 
 function RecoveryKeyStep() {

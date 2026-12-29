@@ -1,10 +1,10 @@
 import React from 'react';
-import { Box, Icon, Icons, Text } from 'folds';
+import { Icon, Icons } from 'folds';
 import { InlineMessage } from '../inline-message';
 import { Page, PageContent, PageHeader } from '../page';
 import { ContainerColor } from '../../styles/ContainerColor.css';
 import { formatUnknownError } from './errorMessage';
-import { Button, IconButton } from '../ui';
+import { Box, Button, IconButton, Text } from '../ui';
 
 type AppErrorFallbackProps = {
   error: unknown;

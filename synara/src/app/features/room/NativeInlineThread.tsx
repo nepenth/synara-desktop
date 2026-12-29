@@ -1,5 +1,4 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { Box, Text } from 'folds';
 import { useNativeTimelineView, type NativeTimelineThreadSummary } from './nativeTimelineView';
 import {
   inlineThreadReplies,
@@ -18,7 +17,7 @@ import { NativePlainMessageBody } from './nativeLinkUnfurlCard';
 import { NativeTimelineNotice } from './NativeTimelineNotice';
 import { nativeTimelineLoadErrorMessage } from './nativeTimelineErrorCopy';
 import * as htmlCss from './nativeTimelineHtml.css';
-import { Button } from '../../components/ui';
+import { Box, Button, Text } from '../../components/ui';
 
 /**
  * Thread presentation for the room timeline. The presenter provides it; row

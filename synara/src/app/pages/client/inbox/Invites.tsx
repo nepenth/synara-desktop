@@ -1,11 +1,12 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Box, Icon, Icons, Text, config } from 'folds';
+import { Icon, Icons, config } from 'folds';
 import FocusTrap from '../../../components/FocusTrap';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { InlineMessage } from '../../../components/inline-message';
 import {
   Avatar,
   Badge,
+  Box,
   Button,
   IconButton,
   Overlay,
@@ -14,6 +15,7 @@ import {
   Scroll,
   Spinner,
   SynaraSegmentedControl,
+  Text,
 } from '../../../components/ui';
 import { useNavigate } from 'react-router-dom';
 import {

@@ -1,4 +1,4 @@
-import { Box, Text, color } from 'folds';
+import { color } from 'folds';
 import React, { ChangeEventHandler, useCallback, useEffect, useId, useState } from 'react';
 import { PasswordInput } from '../../../components/password-input';
 import {
@@ -42,6 +42,7 @@ import {
   uiaAuthDataFromChallenge,
 } from './nativeRegister';
 import {
+  Box,
   Button,
   Checkbox,
   Input,
@@ -49,6 +50,7 @@ import {
   OverlayBackdrop,
   OverlayCenter,
   Spinner,
+  Text,
 } from '../../../components/ui';
 
 export { SUPPORTED_REGISTER_STAGES };

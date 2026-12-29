@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Box, Icon, Icons, Text } from 'folds';
+import { Icon, Icons } from 'folds';
 import { useAtomValue } from 'jotai';
 import {
   Page,
@@ -17,7 +17,7 @@ import { roomToParentsAtom } from '../../../state/room/roomToParents';
 import { ScreenSize, useScreenSizeContext } from '../../../hooks/useScreenSize';
 import { BackRouteHandler } from '../../../components/BackRouteHandler';
 import { ShowRoomListButton } from '../../../features/room-list-pane/RoomListToggleButton';
-import { IconButton, Scroll } from '../../../components/ui';
+import { Box, IconButton, Scroll, Text } from '../../../components/ui';
 
 export function SpaceSearch() {
   const scrollRef = useRef<HTMLDivElement>(null);

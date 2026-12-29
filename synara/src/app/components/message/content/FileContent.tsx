@@ -1,5 +1,5 @@
 import React, { ReactNode, useCallback, useState } from 'react';
-import { Box, Icon, Icons, Text, as } from 'folds';
+import { Icon, Icons, as } from 'folds';
 import { Modal } from '../../modal-dialog';
 import { EncryptedAttachmentInfo, IFileInfo } from '../../../../types/matrix/common';
 import FocusTrap from '../../FocusTrap';
@@ -20,11 +20,13 @@ import {
   saveMatrixMediaFile,
 } from '../../../matrix/media';
 import {
+  Box,
   Button,
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
   Spinner,
+  Text,
   Tooltip,
   TooltipProvider,
 } from '../../ui';

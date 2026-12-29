@@ -1,12 +1,22 @@
 import React, { FormEventHandler, useState } from 'react';
 import FocusTrap from '../FocusTrap';
-import { config, Box, Text, Icon, Icons, color } from 'folds';
+import { config, Icon, Icons, color } from 'folds';
 import { Dialog } from '../modal-dialog';
 import { stopPropagation } from '../../utils/keyboard';
 import { isRoomAlias, isRoomId } from '../../utils/matrix';
 import { parseMatrixToRoom, parseMatrixToRoomEvent, testMatrixTo } from '../../plugins/matrix-to';
 import { tryDecodeURIComponent } from '../../utils/dom';
-import { Button, Header, IconButton, Input, Overlay, OverlayBackdrop, OverlayCenter } from '../ui';
+import {
+  Box,
+  Button,
+  Header,
+  IconButton,
+  Input,
+  Overlay,
+  OverlayBackdrop,
+  OverlayCenter,
+  Text,
+} from '../ui';
 
 type JoinAddressProps = {
   onOpen: (roomIdOrAlias: string, via?: string[], eventId?: string) => void;

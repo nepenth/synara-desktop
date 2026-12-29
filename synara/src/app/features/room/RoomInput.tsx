@@ -15,7 +15,7 @@ import type { EventedRoomReading } from '../../utils/roomEvents';
 import { MsgType } from '../../utils/messageContent';
 import { useTranslation } from 'react-i18next';
 import { Descendant, Transforms, Editor } from 'slate';
-import { Box, Icon, Icons, Text, config, toRem } from 'folds';
+import { Icon, Icons, config, toRem } from 'folds';
 import FocusTrap from '../../components/FocusTrap';
 import { InlineMessage } from '../../components/inline-message';
 import { showToast } from '../../components/toast';
@@ -201,6 +201,7 @@ import {
   mediaConfigUploadLimit,
 } from '../../utils/nativeMediaLimits';
 import {
+  Box,
   Button,
   Dialog,
   IconButton,
@@ -214,6 +215,7 @@ import {
   RectCords,
   Scroll,
   Spinner,
+  Text,
 } from '../../components/ui';
 
 /** The composer opens its GIF picker for /gif itself; Core runs every other command. */

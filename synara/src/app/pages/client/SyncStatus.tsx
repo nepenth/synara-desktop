@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Box, config, Icon, Icons, Text } from 'folds';
+import { config, Icon, Icons } from 'folds';
 import type { NativeSession } from '../../native/nativeSession';
 import { useSyncState } from '../../hooks/useSyncState';
 import { ContainerColor } from '../../styles/ContainerColor.css';
@@ -11,7 +11,7 @@ import {
   type SyncState,
 } from './syncStatusCopy';
 import { ConnectionBeam, useConnectionBeamPhase } from './ConnectionBeam';
-import { Button, Line } from '../../components/ui';
+import { Box, Button, Line, Text } from '../../components/ui';
 
 type StateData = {
   current: SyncState | null;

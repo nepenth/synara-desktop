@@ -1,7 +1,7 @@
 import React from 'react';
-import { Box, Icon, Icons, Text } from 'folds';
+import { Icon, Icons } from 'folds';
 import * as htmlCss from './nativeTimelineHtml.css';
-import { Button, IconButton } from '../../components/ui';
+import { Box, Button, IconButton, Text } from '../../components/ui';
 
 export type NativeTimelineNoticeState = { tone: 'error' | 'info'; message: string };
 

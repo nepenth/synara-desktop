@@ -9,7 +9,7 @@ import React, {
   useMemo,
   useRef,
 } from 'react';
-import { Box, config, Icons } from 'folds';
+import { config, Icons } from 'folds';
 import FocusTrap, { returnFocusOrFallback } from '../FocusTrap';
 import { isKeyHotkey } from 'is-hotkey';
 import { atom, PrimitiveAtom, useAtom, useSetAtom } from 'jotai';
@@ -54,7 +54,7 @@ import { EmojiType } from './types';
 import { VirtualTile } from '../virtualizer';
 
 import { getNativeRoom } from '../../native/nativeSession';
-import { Scroll } from '../ui';
+import { Box, Scroll } from '../ui';
 const RECENT_GROUP_ID = 'recent_group';
 const SEARCH_GROUP_ID = 'search_group';
 

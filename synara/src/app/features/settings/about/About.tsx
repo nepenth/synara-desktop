@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Text, Icon, Icons, config } from 'folds';
+import { Icon, Icons, config } from 'folds';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle, SettingsQuietControl } from '../styles.css';
 import { SynaraMark } from '../../../pages/auth/SynaraMark';
@@ -16,7 +16,7 @@ import { SettingsPage, SettingsSection } from '../../../components/settings-layo
 import { BUNDLED_WHATS_NEW } from '../../whats-new/bundledNotes';
 import { WhatsNewItems, WhatsNewReleaseLink } from '../../whats-new/WhatsNewCard';
 import { whatsNewReleaseUrl } from '../../whats-new/whatsNewNotes';
-import { Button } from '../../../components/ui';
+import { Box, Button, Text } from '../../../components/ui';
 
 /**
  * The same notes as the card after an update, for this version, at any

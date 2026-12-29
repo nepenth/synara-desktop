@@ -1,6 +1,6 @@
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Box, Icon, IconSrc, Icons, Text, config, toRem } from 'folds';
-import { Badge, Spinner, SynaraButton } from '../ui';
+import { Icon, IconSrc, Icons, config, toRem } from 'folds';
+import { Badge, Box, Spinner, SynaraButton, Text } from '../ui';
 import { InlineMessage } from '../inline-message';
 import { ApprovalInboxContext } from '../../features/approvals/ApprovalInboxProvider';
 import {

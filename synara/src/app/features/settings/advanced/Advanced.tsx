@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useId, useState } from 'react';
-import { Box, Icon, Icons, Text } from 'folds';
+import { Icon, Icons } from 'folds';
 import { useTranslation } from 'react-i18next';
 import { SequenceCard } from '../../../components/sequence-card';
 import { useSetting } from '../../../state/hooks/settings';
@@ -32,7 +32,7 @@ import { setNativeAccountData, useNativeAccountData } from '../../../native/nati
 import { AccountData } from './AccountData';
 import { SettingsPage, SettingsSection } from '../../../components/settings-layout';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
-import { Badge, Button, Input, Spinner, Switch } from '../../../components/ui';
+import { Badge, Box, Button, Input, Spinner, Switch, Text } from '../../../components/ui';
 
 /** Room widgets and agent widget URLs; desktop app only. */
 function WidgetsSetting() {

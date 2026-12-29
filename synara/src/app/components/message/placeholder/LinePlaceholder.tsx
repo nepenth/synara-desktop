@@ -1,7 +1,8 @@
 import React from 'react';
-import { Box, as } from 'folds';
+import { as } from 'folds';
 import classNames from 'classnames';
 import * as css from './LinePlaceholder.css';
+import { Box } from '../../ui';
 
 export const LinePlaceholder = as<'div', css.LinePlaceholderVariants>(
   ({ className, variant, ...props }, ref) => (

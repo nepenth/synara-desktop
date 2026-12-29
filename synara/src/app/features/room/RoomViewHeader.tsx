@@ -9,7 +9,7 @@ import React, {
 import classNames from 'classnames';
 import { useAtom, useAtomValue } from 'jotai';
 import FocusTrap from '../../components/FocusTrap';
-import { Box, Text, Icon, Icons, toRem, config, IconSrc } from 'folds';
+import { Icon, Icons, toRem, config, IconSrc } from 'folds';
 import { useNavigate } from 'react-router-dom';
 import { PageHeader, useHasCollapsibleRoomList } from '../../components/page';
 import { UseStateProvider } from '../../components/UseStateProvider';
@@ -79,6 +79,7 @@ import {
 import { LiveVoiceHeaderButton } from './LiveVoiceBar';
 import {
   Badge,
+  Box,
   IconButton,
   Line,
   Menu,
@@ -89,6 +90,7 @@ import {
   PopOut,
   RectCords,
   Spinner,
+  Text,
   Tooltip,
   TooltipProvider,
 } from '../../components/ui';

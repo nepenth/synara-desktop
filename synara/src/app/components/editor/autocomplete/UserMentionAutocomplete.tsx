@@ -1,6 +1,6 @@
 import React, { useEffect, KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Editor } from 'slate';
-import { Icon, Icons, Text } from 'folds';
+import { Icon, Icons } from 'folds';
 import type { RoomReading } from '../../../utils/room';
 
 import { AutocompleteQuery } from './autocompleteQuery';
@@ -27,7 +27,7 @@ import { resolveMatrixThumbnailUrl } from '../../../matrix/media';
 import { getSessionBootstrapResult } from '../../../state/sessionBootstrap';
 import { isSynaraDesktop } from '../../../utils/desktop';
 import { getMyUserId } from '../../../state/nativeIdentity';
-import { Avatar, MenuItem } from '../../ui';
+import { Avatar, MenuItem, Text } from '../../ui';
 
 type MentionAutoCompleteHandler = (userId: string, name: string) => void;
 

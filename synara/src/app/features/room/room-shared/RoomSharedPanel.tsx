@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Box, Icon, IconSrc, Icons, Text, config } from 'folds';
+import { Icon, IconSrc, Icons, config } from 'folds';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { ContainerColor } from '../../../styles/ContainerColor.css';
 import * as depthCss from '../../../styles/Depth.css';
@@ -11,6 +11,7 @@ import { timeDayMonYear } from '../../../utils/time';
 import { nativeMediaDisplayUrl, nativeThumbnailContentUri } from '../../../matrix/media';
 import { Time } from '../../../components/message';
 import {
+  Box,
   Button,
   Chip,
   Header,
@@ -20,6 +21,7 @@ import {
   Scroll,
   SlidingChipRow,
   Spinner,
+  Text,
 } from '../../../components/ui';
 import { InlineMessage } from '../../../components/inline-message';
 import { useRoomNavigate } from '../../../hooks/useRoomNavigate';

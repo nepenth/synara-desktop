@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Box, Text, Icon, Icons } from 'folds';
+import { Icon, Icons } from 'folds';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle, SettingsQuietControl, SettingsTonalButton } from '../styles.css';
 import { SettingTile } from '../../../components/setting-tile';
 import { CutoutCard } from '../../../components/cutout-card';
 import { listNativeAccountDataTypes } from '../../../native/nativeAccountData';
-import { Button, MenuItem } from '../../../components/ui';
+import { Box, Button, MenuItem, Text } from '../../../components/ui';
 
 type AccountDataProps = {
   expand: boolean;

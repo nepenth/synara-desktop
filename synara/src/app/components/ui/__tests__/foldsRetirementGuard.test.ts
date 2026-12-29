@@ -47,6 +47,8 @@ const RETIRED_FOLDS_EXPORTS = [
   'RectCords',
   'Position',
   'percent',
+  'Box',
+  'Text',
 ];
 
 test('retired primitives are no longer imported or re-exported from folds', () => {
@@ -208,4 +210,14 @@ test('Synara retired-folds primitives preserve ADR 0006 accessibility invariants
   assert.match(popOutTsx, /data-pop-out-container="true"/);
   assert.match(tooltipTsx, /role="tooltip"/);
   assert.match(tooltipCss, /prefers-reduced-motion: reduce/);
+
+  const boxTsx = read('src/app/components/ui/Box.tsx');
+  const boxCss = read('src/app/components/ui/Box.css.ts');
+  const textTsx = read('src/app/components/ui/Text.tsx');
+  const textCss = read('src/app/components/ui/Text.css.ts');
+
+  assert.match(boxTsx, /AsBox = 'div'/);
+  assert.match(boxCss, /minWidth: 0/);
+  assert.match(textTsx, /AsText = 'p'/);
+  assert.match(textCss, /textOverflow: 'ellipsis'/);
 });

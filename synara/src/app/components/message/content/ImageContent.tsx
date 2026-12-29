@@ -1,5 +1,5 @@
 import React, { ReactNode, useCallback, useEffect, useState } from 'react';
-import { Box, Icon, Icons, Text, as } from 'folds';
+import { Icon, Icons, as } from 'folds';
 import { Modal } from '../../modal-dialog';
 import classNames from 'classnames';
 import { BlurhashCanvas } from 'react-blurhash';
@@ -20,12 +20,14 @@ import { validBlurHash } from '../../../utils/blurHash';
 import { createMatrixMediaObjectUrl } from '../../../matrix/media';
 import {
   Badge,
+  Box,
   Button,
   Chip,
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
   Spinner,
+  Text,
   Tooltip,
   TooltipProvider,
 } from '../../ui';

@@ -1,5 +1,6 @@
 export { Avatar, AvatarFallback, AvatarImage, type AvatarVariants } from './Avatar';
 export { Badge, type BadgeVariants } from './Badge';
+export { Box, type BoxVariants } from './Box';
 export { Button, type ButtonProps, type ButtonVariants } from './Button';
 export { Checkbox, type CheckboxProps, type CheckboxVariants } from './Checkbox';
 export { Chip, type ChipProps, type ChipVariants } from './Chip';
@@ -28,6 +29,7 @@ export { Spinner, type SpinnerVariants } from './Spinner';
 export { Switch, type SwitchProps, type SwitchVariants } from './Switch';
 export { SynaraButton, type SynaraButtonProps } from './SynaraButton';
 export { SynaraSegmentedControl, type SegmentedOption } from './SynaraSegmentedControl';
+export { Text, type TextVariants } from './Text';
 export { TextArea, type TextAreaProps, type TextAreaVariants } from './TextArea';
 export {
   Tooltip,

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef } from 'react';
-import { Icon, Icons, Text, color } from 'folds';
+import { Icon, Icons, color } from 'folds';
 import { useAtom } from 'jotai';
 import { UploadCard, UploadCardError, CompactUploadCardProgress } from './UploadCard';
 import {
@@ -18,7 +18,7 @@ import {
   mediaConfigUploadLimit,
 } from '../../utils/nativeMediaLimits';
 import { composerErrorMessage } from '../../features/room/composerSendError';
-import { Chip, IconButton } from '../ui';
+import { Chip, IconButton, Text } from '../ui';
 
 type CompactUploadCardRendererProps = {
   /** Unused: Core encrypts uploads for encrypted rooms. */

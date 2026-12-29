@@ -1,5 +1,5 @@
 import React, { FormEvent, useId, useState } from 'react';
-import { Box, Icon, Icons, Text, color, config, toRem } from 'folds';
+import { Icon, Icons, color, config, toRem } from 'folds';
 import FocusTrap from '../../components/FocusTrap';
 import { Dialog } from '../../components/modal-dialog';
 import { RoomAvatar } from '../../components/room-avatar';
@@ -21,6 +21,7 @@ import {
 import * as css from './NavPane.css';
 import {
   Avatar,
+  Box,
   Button,
   Checkbox,
   Header,
@@ -29,6 +30,7 @@ import {
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
+  Text,
 } from '../../components/ui';
 
 const nameOf = (spaceId: string): string => getNativeRoom(spaceId)?.name ?? spaceId;

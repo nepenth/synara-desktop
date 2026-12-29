@@ -6,12 +6,21 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Icon, Icons, Text, config } from 'folds';
+import { Icon, Icons, config } from 'folds';
 import FocusTrap from '../../components/FocusTrap';
 
 import { useDebounce } from '../../hooks/useDebounce';
 import { stopPropagation } from '../../utils/keyboard';
-import { Header, IconButton, Input, Menu, MenuItem, PopOut, RectCords } from '../../components/ui';
+import {
+  Header,
+  IconButton,
+  Input,
+  Menu,
+  MenuItem,
+  PopOut,
+  RectCords,
+  Text,
+} from '../../components/ui';
 
 export function ServerPicker({
   id,

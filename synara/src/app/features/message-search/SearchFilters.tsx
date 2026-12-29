@@ -9,7 +9,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Box, Text, Icon, Icons, config, toRem } from 'folds';
+import { Icon, Icons, config, toRem } from 'folds';
 import { useTranslation } from 'react-i18next';
 import FocusTrap from '../../components/FocusTrap';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -35,6 +35,7 @@ import * as depthCss from '../../styles/Depth.css';
 import { getNativeRoom, getNativeRooms, getNativeRoomSummary } from '../../native/nativeSession';
 import {
   Badge,
+  Box,
   Button,
   Chip,
   Header,
@@ -45,6 +46,7 @@ import {
   PopOut,
   RectCords,
   Scroll,
+  Text,
 } from '../../components/ui';
 type OrderButtonProps = {
   order?: string;

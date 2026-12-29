@@ -10,7 +10,7 @@ import React, {
   useState,
 } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, Icon, Icons, Text, config, toRem } from 'folds';
+import { Icon, Icons, config, toRem } from 'folds';
 import { useTranslation } from 'react-i18next';
 import { useLatestRef } from '../../../hooks/useLatestRef';
 import { useAtom, useAtomValue } from 'jotai';
@@ -103,6 +103,7 @@ import {
   type RoomListNavSource,
 } from '../../../features/desktop-keyboard/roomListNavigation';
 import {
+  Box,
   Button,
   IconButton,
   Line,
@@ -110,6 +111,7 @@ import {
   MenuItem,
   PopOut,
   RectCords,
+  Text,
 } from '../../../components/ui';
 
 /** Sort options shared by every room-list section (Home, Direct, spaces). */

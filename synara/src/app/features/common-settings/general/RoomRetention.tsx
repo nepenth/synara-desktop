@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Text, color } from 'folds';
+import { color } from 'folds';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../../room-settings/styles.css';
 import { SettingTile } from '../../../components/setting-tile';
@@ -9,7 +9,7 @@ import {
   getRoomRetentionWithNativeOwner,
   type NativeRoomRetentionSnapshot,
 } from './nativeRoomRetentionOwner';
-import { Spinner } from '../../../components/ui';
+import { Spinner, Text } from '../../../components/ui';
 
 export function RoomRetention() {
   const room = useRoom();

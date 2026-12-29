@@ -1,4 +1,4 @@
-import { Box, Icon, Icons, Text, as, color, toRem } from 'folds';
+import { Icon, Icons, as, color, toRem } from 'folds';
 import React, { MouseEventHandler, ReactNode, useCallback, useMemo } from 'react';
 import classNames from 'classnames';
 import { getMemberDisplayName, trimReplyFromBody } from '../../utils/room';
@@ -10,6 +10,7 @@ import { MessageBadEncryptedContent, MessageDeletedContent, MessageFailedContent
 import { useRoomEvent } from '../../hooks/useRoomEvent';
 import colorMXID from '../../../util/colorMXID';
 import { GetMemberPowerTag } from '../../hooks/useMemberPowerTag';
+import { Box, Text } from '../ui';
 
 type ReplyRoom = Parameters<typeof useRoomEvent>[0];
 type ReplyTimelineSet = {

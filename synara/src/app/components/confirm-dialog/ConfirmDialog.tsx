@@ -1,5 +1,5 @@
 import React, { FormEventHandler, ReactNode, RefObject, useRef } from 'react';
-import { Box, Icon, Icons, Text } from 'folds';
+import { Icon, Icons } from 'folds';
 import classNames from 'classnames';
 import FocusTrap from '../FocusTrap';
 import { Dialog } from '../modal-dialog';
@@ -7,6 +7,7 @@ import { InlineMessage } from '../inline-message';
 import { stopPropagation } from '../../utils/keyboard';
 import * as css from './ConfirmDialog.css';
 import {
+  Box,
   Button,
   Header,
   IconButton,
@@ -14,6 +15,7 @@ import {
   OverlayBackdrop,
   OverlayCenter,
   Spinner,
+  Text,
 } from '../ui';
 
 export type ConfirmDialogTone = 'critical' | 'primary';

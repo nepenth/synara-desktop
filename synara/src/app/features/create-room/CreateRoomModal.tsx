@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, config, Icon, Icons, Text } from 'folds';
+import { config, Icon, Icons } from 'folds';
 import { Modal } from '../../components/modal-dialog';
 import FocusTrap from '../../components/FocusTrap';
 import { useAllJoinedRoomsSet, useGetRoom } from '../../hooks/useGetRoom';
@@ -13,12 +13,14 @@ import { CreateRoomModalState } from '../../state/createRoomModal';
 import { stopPropagation } from '../../utils/keyboard';
 import { CreateRoomType } from '../../components/create-room/types';
 import {
+  Box,
   Header,
   IconButton,
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
   Scroll,
+  Text,
 } from '../../components/ui';
 
 type CreateRoomModalProps = {

@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useAtomValue } from 'jotai';
-import { Box, Text } from 'folds';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { InlineMessage } from '../../../components/inline-message';
 import { DesktopIntegrationSection } from './DesktopIntegration';
@@ -26,7 +25,7 @@ import {
 } from '../../../utils/diagnosticsReport';
 import { SequenceCardStyle, SettingsDestructiveButton, SettingsTonalButton } from '../styles.css';
 import { SettingsPage, SettingsSection } from '../../../components/settings-layout';
-import { Button, Switch } from '../../../components/ui';
+import { Box, Button, Switch, Text } from '../../../components/ui';
 
 const formatBytes = (bytes: number): string => {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 KB';

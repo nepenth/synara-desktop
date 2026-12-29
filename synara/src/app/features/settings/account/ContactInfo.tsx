@@ -1,5 +1,5 @@
 import React, { FormEventHandler, useCallback, useEffect, useId, useState } from 'react';
-import { Box, Text, Icon, Icons } from 'folds';
+import { Icon, Icons } from 'folds';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle, SettingsInputChip, SettingsTonalButton } from '../styles.css';
 import { SettingTile } from '../../../components/setting-tile';
@@ -16,7 +16,7 @@ import { InlineMessage } from '../../../components/inline-message';
 import { PasswordInput } from '../../../components/password-input';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { composerErrorMessage } from '../../room/composerSendError';
-import { Button, Chip, Input, Spinner } from '../../../components/ui';
+import { Box, Button, Chip, Input, Spinner, Text } from '../../../components/ui';
 
 export function ContactInformation() {
   return <NativeContactInformation />;

@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Box, Icon, Icons, Text, config } from 'folds';
+import { Icon, Icons, config } from 'folds';
 import type { EventedRoomReading } from '../../utils/roomEvents';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import classNames from 'classnames';
@@ -49,6 +49,7 @@ import { isSynaraDesktop } from '../../utils/desktop';
 import {
   Avatar,
   Badge,
+  Box,
   Chip,
   Header,
   IconButton,
@@ -58,6 +59,7 @@ import {
   RectCords,
   Scroll,
   Spinner,
+  Text,
   Tooltip,
   TooltipProvider,
 } from '../../components/ui';

@@ -1,6 +1,6 @@
 import React, { MouseEventHandler, useCallback, useMemo, useState } from 'react';
 import FocusTrap from '../../../components/FocusTrap';
-import { config, Box, Text, Icon, Icons } from 'folds';
+import { config, Icon, Icons } from 'folds';
 import { Dialog } from '../../../components/modal-dialog';
 import { InlineMessage } from '../../../components/inline-message';
 import type { MatrixError } from '../../../utils/matrix';
@@ -17,6 +17,7 @@ import { useSetting } from '../../../state/hooks/settings';
 import { settingsAtom } from '../../../state/settings';
 import { composerErrorMessage } from '../composerSendError';
 import {
+  Box,
   Button,
   Header,
   IconButton,
@@ -26,6 +27,7 @@ import {
   PopOut,
   RectCords,
   Spinner,
+  Text,
 } from '../../../components/ui';
 
 type JumpToTimeProps = {

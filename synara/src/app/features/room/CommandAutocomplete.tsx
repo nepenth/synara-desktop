@@ -1,6 +1,6 @@
 import React, { KeyboardEvent as ReactKeyboardEvent, useEffect, useState } from 'react';
 import { Editor } from 'slate';
-import { Box, config, Text } from 'folds';
+import { config } from 'folds';
 import type { RoomReading } from '../../utils/room';
 import {
   AutocompleteMenu,
@@ -15,7 +15,7 @@ import { useKeyDown } from '../../hooks/useKeyDown';
 import { onTabPress } from '../../utils/keyboard';
 import type { CommandSuggestion } from '../matrix-dto/generated';
 import { composerCommandSuggestions } from './nativeComposerCommands';
-import { MenuItem } from '../../components/ui';
+import { Box, MenuItem, Text } from '../../components/ui';
 
 type CommandAutocompleteProps = {
   room: RoomReading;

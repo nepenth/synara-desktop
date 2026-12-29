@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import FocusTrap from '../../components/FocusTrap';
-import { Box, Icon, Icons, Text, config } from 'folds';
+import { Icon, Icons, config } from 'folds';
 import { Modal } from '../../components/modal-dialog';
 import { copyToClipboard } from '../../utils/dom';
 import { useTimeoutToggle } from '../../hooks/useTimeoutToggle';
@@ -25,6 +25,7 @@ import {
 } from './nativeTimelineFilePreview';
 import * as htmlCss from './nativeTimelineHtml.css';
 import {
+  Box,
   Button,
   Header,
   IconButton,
@@ -33,6 +34,7 @@ import {
   OverlayCenter,
   Scroll,
   Spinner,
+  Text,
 } from '../../components/ui';
 
 export function NativeTimelineMarkdownPreview({

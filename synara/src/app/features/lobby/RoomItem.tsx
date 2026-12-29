@@ -1,5 +1,5 @@
 import React, { MouseEventHandler, ReactNode, useCallback, useRef } from 'react';
-import { Box, Icon, Icons, Text, as, color, toRem } from 'folds';
+import { Icon, Icons, as, color, toRem } from 'folds';
 import FocusTrap from '../../components/FocusTrap';
 import type { RoomReading } from '../../utils/room';
 import { RoomAvatar, RoomIcon } from '../../components/room-avatar';
@@ -30,6 +30,7 @@ import { composerErrorMessage } from '../room/composerSendError';
 import {
   Avatar,
   Badge,
+  Box,
   Button,
   IconButton,
   Line,
@@ -37,6 +38,7 @@ import {
   OverlayBackdrop,
   OverlayCenter,
   Spinner,
+  Text,
   Tooltip,
   TooltipProvider,
 } from '../../components/ui';

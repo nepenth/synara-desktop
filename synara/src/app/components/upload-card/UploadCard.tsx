@@ -1,9 +1,9 @@
-import { Box, Icon, Icons, Text } from 'folds';
+import { Icon, Icons } from 'folds';
 import React, { ReactNode, forwardRef } from 'react';
 
 import * as css from './UploadCard.css';
 import { bytesToSize } from '../../utils/common';
-import { Badge, ProgressBar, percent } from '../ui';
+import { Badge, Box, ProgressBar, Text, percent } from '../ui';
 
 type UploadCardProps = {
   before?: ReactNode;

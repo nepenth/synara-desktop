@@ -1,5 +1,5 @@
 import FocusTrap from '../FocusTrap';
-import { Box, config, Icon, Icons, IconSrc, Text, toRem } from 'folds';
+import { config, Icon, Icons, IconSrc, toRem } from 'folds';
 import React, { MouseEventHandler, ReactNode, useState } from 'react';
 import { ReactEditor, useSlate } from 'slate-react';
 import { isAnyMarkActive, isMarkActive, toggleMark } from './utils';
@@ -21,12 +21,14 @@ import { settingsAtom } from '../../state/settings';
 import { stopPropagation } from '../../utils/keyboard';
 import {
   Badge,
+  Box,
   IconButton,
   Line,
   Menu,
   PopOut,
   RectCords,
   Scroll,
+  Text,
   Tooltip,
   TooltipProvider,
 } from '../ui';

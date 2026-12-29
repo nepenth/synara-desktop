@@ -1,5 +1,5 @@
 import React, { FormEventHandler, useCallback, useId, useMemo, useState } from 'react';
-import { Box, Text, Icon, Icons } from 'folds';
+import { Icon, Icons } from 'folds';
 import { nameInitials } from '../../utils/common';
 import { BreakWord } from '../../styles/Text.css';
 import { NativeLinkifiedText } from '../../features/room/nativeTimelineFormattedBody';
@@ -12,7 +12,7 @@ import { useMediaAuthentication } from '../../hooks/useMediaAuthentication';
 import { PackMetaReader } from '../../plugins/custom-emoji';
 import { resolveOptionalMatrixMediaUrl } from '../../matrix/media';
 import { useNativeMatrixMediaSrc } from '../../hooks/useNativeMatrixMediaSrc';
-import { Avatar, AvatarFallback, AvatarImage, Button, Input, TextArea } from '../ui';
+import { Avatar, AvatarFallback, AvatarImage, Box, Button, Input, Text, TextArea } from '../ui';
 
 type ImagePackAvatarProps = {
   url?: string;

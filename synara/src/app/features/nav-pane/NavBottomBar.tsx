@@ -10,7 +10,7 @@ import React, {
   useState,
 } from 'react';
 import { useMatch } from 'react-router-dom';
-import { Box, Icon, IconSrc, Icons, Text, config, toRem } from 'folds';
+import { Icon, IconSrc, Icons, config, toRem } from 'folds';
 import { useAtomValue } from 'jotai';
 import FocusTrap from '../../components/FocusTrap';
 import { UnreadBadge } from '../../components/unread-badge';
@@ -65,10 +65,12 @@ import * as depthCss from '../../styles/Depth.css';
 import * as css from './NavPane.css';
 import {
   Badge,
+  Box,
   Menu,
   MenuItem,
   PopOut,
   RectCords,
+  Text,
   Tooltip,
   TooltipProvider,
 } from '../../components/ui';

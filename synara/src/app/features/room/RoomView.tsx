@@ -1,5 +1,5 @@
 import React, { useCallback, useRef } from 'react';
-import { Box, Text, config } from 'folds';
+import { config } from 'folds';
 import type { Editor } from 'slate';
 import { ReactEditor } from 'slate-react';
 import { isKeyHotkey } from 'is-hotkey';
@@ -25,6 +25,7 @@ import { useRoom } from '../../hooks/useRoom';
 import { useRoomNavigate } from '../../hooks/useRoomNavigate';
 import { useNativeRoomSummary } from '../../state/room-list/roomList';
 import type { ThreadDisplayMode } from '../../utils/threadDisplay';
+import { Box, Text } from '../../components/ui';
 
 const FN_KEYS_REGEX = /^F\d+$/;
 const shouldFocusMessageField = (evt: KeyboardEvent): boolean => {

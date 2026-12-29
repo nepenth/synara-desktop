@@ -1,5 +1,5 @@
 import React, { FormEventHandler, useEffect, useId, useRef, useState } from 'react';
-import { Box, config, Icon, Icons, Text } from 'folds';
+import { config, Icon, Icons } from 'folds';
 import { Dialog } from '../../components/modal-dialog';
 import FocusTrap from '../../components/FocusTrap';
 import { PasswordInput } from '../../components/password-input';
@@ -19,6 +19,7 @@ import {
   startIdentityReset,
 } from './nativeIdentityReset';
 import {
+  Box,
   Button,
   Header,
   IconButton,
@@ -26,6 +27,7 @@ import {
   OverlayBackdrop,
   OverlayCenter,
   Spinner,
+  Text,
 } from '../../components/ui';
 
 type ResetStep = 'warning' | 'password' | 'approval' | 'recovery' | 'cancelled';

@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Box, Icon, Icons, Text } from 'folds';
+import { Icon, Icons } from 'folds';
 import { isSynaraDesktop } from '../../utils/desktop';
 import { showToast } from '../../components/toast';
-import { SynaraSegmentedControl, Tooltip, TooltipProvider } from '../../components/ui';
+import { Box, SynaraSegmentedControl, Text, Tooltip, TooltipProvider } from '../../components/ui';
 import {
   configureLiveVoice,
   listenLiveVoiceTranscript,

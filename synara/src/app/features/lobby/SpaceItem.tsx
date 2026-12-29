@@ -1,5 +1,5 @@
 import React, { MouseEventHandler, ReactNode, useCallback, useRef, useState } from 'react';
-import { Box, Text, Icon, Icons, as, toRem, config } from 'folds';
+import { Icon, Icons, as, toRem, config } from 'folds';
 import FocusTrap from '../../components/FocusTrap';
 import classNames from 'classnames';
 import type { RoomReading } from '../../utils/room';
@@ -26,6 +26,7 @@ import { joinRoomWithNativeOwner } from '../../components/nativeRoomJoinOwner';
 import {
   Avatar,
   Badge,
+  Box,
   Button,
   Chip,
   Menu,
@@ -33,6 +34,7 @@ import {
   PopOut,
   RectCords,
   Spinner,
+  Text,
 } from '../../components/ui';
 
 function SpaceProfileLoading() {

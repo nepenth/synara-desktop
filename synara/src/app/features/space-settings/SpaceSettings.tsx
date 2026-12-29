@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useAtomValue } from 'jotai';
-import { Icon, Icons, IconSrc, Text } from 'folds';
+import { Icon, Icons, IconSrc } from 'folds';
 import { PageRoot } from '../../components/page';
 import { SettingsNav, SettingsNavGroup } from '../../components/settings-layout';
 import { commonSettingsSearchIndex } from '../common-settings/settingsSearchIndex';
@@ -19,7 +19,7 @@ import { General } from './general';
 import { Permissions } from './permissions';
 import { normalizeRoomJoinRulePresentation } from '../matrix-dto/roomJoinRule';
 import * as depthCss from '../../styles/Depth.css';
-import { Avatar, IconButton } from '../../components/ui';
+import { Avatar, IconButton, Text } from '../../components/ui';
 
 type SpaceSettingsMenuItem = {
   page: SpaceSettingsPage;

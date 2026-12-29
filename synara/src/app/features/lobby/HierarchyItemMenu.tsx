@@ -1,6 +1,6 @@
 import React, { MouseEventHandler, useCallback, useEffect, useState } from 'react';
 import FocusTrap from '../../components/FocusTrap';
-import { Box, Icon, Icons, Text, config, toRem } from 'folds';
+import { Icon, Icons, config, toRem } from 'folds';
 import { HierarchyItem } from '../../hooks/useSpaceHierarchy';
 import { MSpaceChildContent } from '../../../types/matrix/room';
 import { AsyncStatus, useAsyncCallback } from '../../hooks/useAsyncCallback';
@@ -20,7 +20,17 @@ import { InviteUserPrompt } from '../../components/invite-user-prompt';
 import * as depthCss from '../../styles/Depth.css';
 
 import { getNativeRoom } from '../../native/nativeSession';
-import { IconButton, Line, Menu, MenuItem, PopOut, RectCords, Spinner } from '../../components/ui';
+import {
+  Box,
+  IconButton,
+  Line,
+  Menu,
+  MenuItem,
+  PopOut,
+  RectCords,
+  Spinner,
+  Text,
+} from '../../components/ui';
 type HierarchyItemWithParent = HierarchyItem & {
   parentId: string;
 };

@@ -1,11 +1,12 @@
 import React, { RefObject, useCallback, useState } from 'react';
-import { Box, as } from 'folds';
+import { as } from 'folds';
 import classNames from 'classnames';
 import * as css from './style.css';
 import {
   getIntersectionObserverEntry,
   useIntersectionObserver,
 } from '../../hooks/useIntersectionObserver';
+import { Box } from '../ui';
 
 export const ScrollTopContainer = as<
   'div',

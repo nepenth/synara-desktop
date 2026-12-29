@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Box, Text } from 'folds';
 import { useTranslation } from 'react-i18next';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SettingTile } from '../../../components/setting-tile';
@@ -21,7 +20,7 @@ import {
   getSessionBootstrapResult,
   shouldSurfaceNativeStoreErrorWarning,
 } from '../../../state/sessionBootstrap';
-import { Button, Chip } from '../../../components/ui';
+import { Box, Button, Chip, Text } from '../../../components/ui';
 
 const LOADING_CHECK = {
   ready: false,

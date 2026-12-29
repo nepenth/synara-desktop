@@ -1,4 +1,4 @@
-import { Box, config, Icon, Icons, Text } from 'folds';
+import { config, Icon, Icons } from 'folds';
 import React, { MouseEventHandler, ReactNode, useMemo, useState } from 'react';
 import FocusTrap from './FocusTrap';
 import { useTranslation } from 'react-i18next';
@@ -12,7 +12,7 @@ import {
   useSetRoomNotificationPreference,
 } from '../hooks/useRoomsNotificationPreferences';
 import { AsyncStatus } from '../hooks/useAsyncCallback';
-import { Menu, MenuItem, PopOut, RectCords } from './ui';
+import { Box, Menu, MenuItem, PopOut, RectCords, Text } from './ui';
 
 const useRoomNotificationModes = (): RoomNotificationMode[] =>
   useMemo(

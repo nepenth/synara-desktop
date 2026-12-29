@@ -1,4 +1,4 @@
-import { Box, config, Icon, Icons, Text, toRem } from 'folds';
+import { config, Icon, Icons, toRem } from 'folds';
 import { isKeyHotkey } from 'is-hotkey';
 import FocusTrap from '../FocusTrap';
 import React, {
@@ -15,7 +15,19 @@ import { stopPropagation } from '../../utils/keyboard';
 import { useAsyncSearch, UseAsyncSearchOptions } from '../../hooks/useAsyncSearch';
 import { highlightText, makeHighlightRegex } from '../../utils/highlightText';
 import { getSafeMyUserId } from '../../state/nativeIdentity';
-import { Button, Chip, Input, Line, Menu, MenuItem, PopOut, RectCords, Scroll } from '../ui';
+import {
+  Box,
+  Button,
+  Chip,
+  Input,
+  Line,
+  Menu,
+  MenuItem,
+  PopOut,
+  RectCords,
+  Scroll,
+  Text,
+} from '../ui';
 
 export const useAdditionalCreators = (defaultCreators?: string[]) => {
   const [additionalCreators, setAdditionalCreators] = useState<string[]>(

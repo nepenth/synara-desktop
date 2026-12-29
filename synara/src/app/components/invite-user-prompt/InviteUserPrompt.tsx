@@ -9,7 +9,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Box, config, Text, Icon, Icons, color, toRem } from 'folds';
+import { config, Icon, Icons, color, toRem } from 'folds';
 import { Dialog } from '../modal-dialog';
 import { showToast } from '../toast';
 
@@ -30,6 +30,7 @@ import { isNativeMatrixSession } from '../../features/verification/nativeVerific
 import { isObject, optString, reqString } from '../../features/matrix-dto/parseUtil';
 import { composerErrorMessage } from '../../features/room/composerSendError';
 import {
+  Box,
   Button,
   Header,
   IconButton,
@@ -41,6 +42,7 @@ import {
   OverlayCenter,
   Scroll,
   Spinner,
+  Text,
   TextArea,
 } from '../ui';
 

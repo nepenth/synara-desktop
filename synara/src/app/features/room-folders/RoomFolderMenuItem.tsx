@@ -1,5 +1,5 @@
 import React, { MouseEventHandler, useState } from 'react';
-import { Box, Icon, Icons, Text, color, config, toRem } from 'folds';
+import { Icon, Icons, color, config, toRem } from 'folds';
 import FocusTrap from '../../components/FocusTrap';
 import { stopPropagation } from '../../utils/keyboard';
 import { useNativeRoomListSnapshot, useNativeRoomSummary } from '../../state/room-list/roomList';
@@ -10,7 +10,7 @@ import {
   useRoomFolderCommands,
   useRoomFoldersReadOnly,
 } from './roomFolderState';
-import { Line, Menu, MenuItem, PopOut, RectCords, Spinner } from '../../components/ui';
+import { Box, Line, Menu, MenuItem, PopOut, RectCords, Spinner, Text } from '../../components/ui';
 
 /** Core files joined rooms that are neither DMs nor spaces; favorites too. */
 export const canFileRoomInFolder = (room: RoomSummary | undefined): boolean =>

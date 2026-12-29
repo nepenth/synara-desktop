@@ -1,10 +1,10 @@
 import React, { ReactNode, useCallback, useRef, useState } from 'react';
-import { Box, Icon, Icons, Text, config } from 'folds';
+import { Icon, Icons, config } from 'folds';
 import { NativeTimelinePresenter } from './NativeTimelinePresenter';
 import { portalOpen, useAppShortcutHandler } from '../desktop-keyboard/appShortcutHandlers';
 import { clampThreadPaneWidth } from '../../utils/threadDisplay';
 import * as css from './ThreadSidePanel.css';
-import { IconButton } from '../../components/ui';
+import { Box, IconButton, Text } from '../../components/ui';
 
 /**
  * A thread beside the live room timeline. The room presenter stays mounted

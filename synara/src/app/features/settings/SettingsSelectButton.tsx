@@ -1,8 +1,8 @@
 import React, { forwardRef, type MouseEventHandler, type ReactNode } from 'react';
 import classNames from 'classnames';
-import { Icon, Icons, Text } from 'folds';
+import { Icon, Icons } from 'folds';
 import * as css from './SettingsSelectButton.css';
-import { Button } from '../../components/ui';
+import { Button, Text } from '../../components/ui';
 
 export type SettingsSelectButtonProps = {
   /** Currently selected option label shown inside the trigger. */

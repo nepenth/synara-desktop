@@ -1,10 +1,10 @@
 import React, { forwardRef, MouseEventHandler, ReactNode, useState } from 'react';
 import FocusTrap from '../FocusTrap';
-import { Box, config, Text, toRem } from 'folds';
+import { config, toRem } from 'folds';
 import { getPowers, PowerLevelTags } from '../../hooks/usePowerLevelTags';
 import { PowerColorBadge } from './PowerColorBadge';
 import { stopPropagation } from '../../utils/keyboard';
-import { Menu, MenuItem, PopOut, RectCords, Scroll } from '../ui';
+import { Box, Menu, MenuItem, PopOut, RectCords, Scroll, Text } from '../ui';
 
 type PowerSelectorProps = {
   powerLevelTags: PowerLevelTags;

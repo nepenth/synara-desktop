@@ -1,7 +1,8 @@
 import React from 'react';
-import { Box, Text, config } from 'folds';
+import { config } from 'folds';
 import { ConfirmDialog } from '../../components/confirm-dialog';
 import type { CommandSuggestion } from '../matrix-dto/generated';
+import { Box, Text } from '../../components/ui';
 
 type CommandConfirmDialogProps = {
   title: string;

@@ -1,6 +1,6 @@
 import type { RoomReading } from '../../utils/room';
 import FocusTrap from '../../components/FocusTrap';
-import { Box, config, Icon, Icons, Text } from 'folds';
+import { config, Icon, Icons } from 'folds';
 import { Modal } from '../../components/modal-dialog';
 import React, {
   ChangeEventHandler,
@@ -39,6 +39,7 @@ import { useAlive } from '../../hooks/useAlive';
 import { normalizeRoomJoinRulePresentation } from '../matrix-dto/roomJoinRule';
 import {
   Avatar,
+  Box,
   Button,
   Header,
   IconButton,
@@ -50,6 +51,7 @@ import {
   OverlayCenter,
   Scroll,
   Spinner,
+  Text,
 } from '../../components/ui';
 
 const SEARCH_OPTS: UseAsyncSearchOptions = {

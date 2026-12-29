@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useLocation } from 'react-router-dom';
-import { Box, Icon, Icons, Text } from 'folds';
+import { Icon, Icons } from 'folds';
 import { desktopPlatformSettingsAtom } from '../../state/settings';
 import { useSetting } from '../../state/hooks/settings';
 import { useAppSettingsOpen } from '../../state/appSettings';
@@ -13,7 +13,7 @@ import { SETTINGS_PATH } from '../../pages/paths';
 import { BUNDLED_WHATS_NEW } from './bundledNotes';
 import { decideWhatsNewAtStartup, type WhatsNewNotes } from './whatsNewNotes';
 import * as css from './WhatsNewCard.css';
-import { Button, IconButton } from '../../components/ui';
+import { Box, Button, IconButton, Text } from '../../components/ui';
 
 /** Wait this long after the signed-in window is ready, so the card is not part of its first paint. */
 export const WHATS_NEW_SHOW_DELAY_MS = 1500;

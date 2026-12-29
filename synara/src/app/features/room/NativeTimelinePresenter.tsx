@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next';
 import FocusTrap, { returnFocusOrFallback } from '../../components/FocusTrap';
 import { Modal } from '../../components/modal-dialog';
 import { ErrorBoundary } from 'react-error-boundary';
-import { Box, Icon, Icons, Text, config, toRem } from 'folds';
+import { Icon, Icons, config, toRem } from 'folds';
 import { EmojiBoard } from '../../components/emoji-board';
 import { AgentApprovalCard } from '../../components/agent-approval/AgentApprovalCard';
 import { AgentQuestionCard } from '../../components/agent-question/AgentQuestionCard';
@@ -236,6 +236,7 @@ import {
 } from './nativeTimelineErrorCopy';
 import {
   Avatar,
+  Box,
   Button,
   Checkbox,
   IconButton,
@@ -250,6 +251,7 @@ import {
   RectCords,
   Scroll,
   Spinner,
+  Text,
   TextArea,
   Tooltip,
   TooltipProvider,

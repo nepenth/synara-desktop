@@ -1,10 +1,10 @@
 import FocusTrap from './FocusTrap';
 import React from 'react';
-import { config, Icon, Icons, Text } from 'folds';
+import { config, Icon, Icons } from 'folds';
 import * as depthCss from '../styles/Depth.css';
 import { stopPropagation } from '../utils/keyboard';
 import { useMemberSortMenu } from '../hooks/useMemberSort';
-import { Menu, MenuItem } from './ui';
+import { Menu, MenuItem, Text } from './ui';
 
 type MemberSortMenuProps = {
   requestClose: () => void;

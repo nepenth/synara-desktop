@@ -1,5 +1,5 @@
 import React, { FormEventHandler, useMemo, useState } from 'react';
-import { Box, config, Icon, Icons, Text, color, toRem } from 'folds';
+import { config, Icon, Icons, color, toRem } from 'folds';
 import { useAtomValue } from 'jotai';
 import { SynaraRoomNoteItem } from '../../../../types/matrix/accountData';
 import {
@@ -11,6 +11,7 @@ import { roomNotesContentAtom } from '../../../state/roomNotesList';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { InlineMessage } from '../../../components/inline-message';
 import {
+  Box,
   Button,
   Checkbox,
   Chip,
@@ -19,6 +20,7 @@ import {
   Line,
   Scroll,
   SynaraSegmentedControl,
+  Text,
   TextArea,
 } from '../../../components/ui';
 import {

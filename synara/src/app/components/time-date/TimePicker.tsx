@@ -1,12 +1,11 @@
 import React, { forwardRef } from 'react';
-import { Box, Text } from 'folds';
 import dayjs from 'dayjs';
 import * as css from './styles.css';
 import { PickerColumn } from './PickerColumn';
 import { hour12to24, hour24to12, hoursToMs, inSameDay, minutesToMs } from '../../utils/time';
 import { useSetting } from '../../state/hooks/settings';
 import { settingsAtom } from '../../state/settings';
-import { Chip, Menu } from '../ui';
+import { Box, Chip, Menu, Text } from '../ui';
 
 type TimePickerProps = {
   min: number;

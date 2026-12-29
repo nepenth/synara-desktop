@@ -1,5 +1,4 @@
 import React from 'react';
-import { Box } from 'folds';
 import { InlineMessage } from '../../../components/inline-message';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../../room-settings/styles.css';
@@ -10,7 +9,7 @@ import { StateEvent } from '../../../../types/matrix/room';
 import { RoomPermissionsAPI } from '../../../hooks/useRoomPermissions';
 import { useNativeRoomJoinRule } from '../../../hooks/useNativeRoomJoinRule';
 import { composerErrorMessage } from '../../room/composerSendError';
-import { Spinner, Switch } from '../../../components/ui';
+import { Box, Spinner, Switch } from '../../../components/ui';
 
 const DIRECTORY_VISIBILITY_FAILED =
   'Synara could not update whether this room is listed in the directory. Try again.';

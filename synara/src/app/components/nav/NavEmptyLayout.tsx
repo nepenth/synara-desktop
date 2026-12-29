@@ -1,6 +1,6 @@
-import { Box, Text, config } from 'folds';
+import { config } from 'folds';
 import React, { ReactNode } from 'react';
-import { Spinner } from '../ui';
+import { Box, Spinner, Text } from '../ui';
 
 export function NavEmptyCenter({ children }: { children: ReactNode }) {
   return (

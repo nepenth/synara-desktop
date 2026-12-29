@@ -1,5 +1,5 @@
 import React, { MouseEventHandler, forwardRef, useState } from 'react';
-import { Box, Icon, Icons, Text, config, toRem } from 'folds';
+import { Icon, Icons, config, toRem } from 'folds';
 import FocusTrap from '../../components/FocusTrap';
 import { PageHeader, useHasCollapsibleRoomList } from '../../components/page';
 import { useSetSetting } from '../../state/hooks/settings';
@@ -24,12 +24,14 @@ import { resolveMatrixThumbnailUrl } from '../../matrix/media';
 import { ShowRoomListButton } from '../../features/room-list-pane/RoomListToggleButton';
 import {
   Avatar,
+  Box,
   IconButton,
   Line,
   Menu,
   MenuItem,
   PopOut,
   RectCords,
+  Text,
   Tooltip,
   TooltipProvider,
 } from '../../components/ui';

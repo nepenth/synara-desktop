@@ -1,5 +1,5 @@
 import React, { FormEventHandler, useEffect, useId, useRef, useState } from 'react';
-import { Box, config, Icon, Icons, Text } from 'folds';
+import { config, Icon, Icons } from 'folds';
 import { Dialog } from '../../../components/modal-dialog';
 import FocusTrap from '../../../components/FocusTrap';
 import { VerificationStatus } from './nativeDevices';
@@ -18,6 +18,7 @@ import { InlineMessage } from '../../../components/inline-message';
 import { stopPropagation } from '../../../utils/keyboard';
 import {
   Badge,
+  Box,
   Button,
   Header,
   IconButton,
@@ -25,6 +26,7 @@ import {
   OverlayBackdrop,
   OverlayCenter,
   Spinner,
+  Text,
 } from '../../../components/ui';
 
 type VerificationStatusBadgeProps = {

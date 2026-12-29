@@ -1,5 +1,5 @@
 import React, { FormEventHandler, useCallback, useEffect, useRef, useState } from 'react';
-import { Box, Text, color, config } from 'folds';
+import { color, config } from 'folds';
 import { Dialog } from '../../../components/modal-dialog';
 import { useNavigate } from 'react-router-dom';
 import FocusTrap from '../../../components/FocusTrap';
@@ -22,12 +22,14 @@ import {
   type NativePasswordResetOutcome,
 } from './nativePasswordReset';
 import {
+  Box,
   Button,
   Input,
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
   Spinner,
+  Text,
 } from '../../../components/ui';
 
 type FormData = {

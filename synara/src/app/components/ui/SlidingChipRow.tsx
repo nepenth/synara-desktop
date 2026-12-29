@@ -1,12 +1,12 @@
 import React, { ReactNode } from 'react';
 import classNames from 'classnames';
-import { Box } from 'folds';
+import { Box } from './Box';
 import { SelectionIndicator } from './slidingSelection.css';
 import { useSlidingSelection } from './slidingSelection';
 import * as css from './SlidingChipRow.css';
 
 /**
- * A row of folds `Chip`s of which one is chosen (`role="radio"` with
+ * A row of `Chip`s of which one is chosen (`role="radio"` with
  * `aria-checked`, or `aria-pressed`). The chosen chip's fill slides to the
  * chip that is picked next instead of jumping. Give the chosen chip
  * `variant="Success"` and `outlined` as before: until the row has been

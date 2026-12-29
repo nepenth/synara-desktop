@@ -1,5 +1,5 @@
 import React, { FormEventHandler, useCallback, useMemo, useState } from 'react';
-import { Box, Text, Icon, Icons, toRem, config } from 'folds';
+import { Icon, Icons, toRem, config } from 'folds';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { InlineMessage } from '../../../components/inline-message';
 import type { MatrixError } from '../../../utils/matrix';
@@ -33,11 +33,13 @@ import { composerErrorMessage } from '../../room/composerSendError';
 import {
   Avatar,
   AvatarFallback,
+  Box,
   Button,
   IconButton,
   Input,
   Menu,
   Spinner,
+  Text,
 } from '../../../components/ui';
 type CreatePackTileProps = {
   packs: ImagePack[];

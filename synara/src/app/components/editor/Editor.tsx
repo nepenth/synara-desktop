@@ -9,7 +9,6 @@ import React, {
   useEffect,
   useState,
 } from 'react';
-import { Box, Text } from 'folds';
 import { Descendant, Editor, createEditor } from 'slate';
 import {
   Slate,
@@ -29,7 +28,7 @@ import { withComposer } from './composerEditor';
 import { handleReplacementText } from './replacementText';
 import { enableDesktopSpellcheck } from '../../utils/desktop';
 import { useComposingCheck } from '../../hooks/useComposingCheck';
-import { Scroll } from '../ui';
+import { Box, Scroll, Text } from '../ui';
 
 const initialValue: CustomElement[] = [
   {

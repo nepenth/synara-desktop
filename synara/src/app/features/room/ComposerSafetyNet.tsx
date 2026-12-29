@@ -9,7 +9,7 @@ import React, {
   useState,
 } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
-import { Icon, Icons, Text } from 'folds';
+import { Icon, Icons } from 'folds';
 import { ConfirmDialog } from '../../components/confirm-dialog';
 import { Editor, Transforms } from 'slate';
 import { createComposerEditor, focusEditorAfterRender } from '../../components/editor';
@@ -30,7 +30,7 @@ import {
   snapshotHasDraft,
 } from './composerSafetyNetPolicy';
 import * as css from './ComposerSafetyNet.css';
-import { Button } from '../../components/ui';
+import { Button, Text } from '../../components/ui';
 
 export type ComposerSurface = 'room' | 'thread' | 'edit';
 

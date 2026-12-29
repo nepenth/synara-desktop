@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Text, config, Box } from 'folds';
+import { config } from 'folds';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { composerErrorMessage } from '../../room/composerSendError';
 import { SequenceCard } from '../../../components/sequence-card';
@@ -22,7 +22,7 @@ import { upgradeRoom } from '../../../native/nativeRoomExtras';
 import { creatorsSupported } from '../../../utils/matrix';
 import { useRoomCreators } from '../../../hooks/useRoomCreators';
 import { SettingsTonalButton } from '../../settings/styles.css';
-import { Button } from '../../../components/ui';
+import { Box, Button, Text } from '../../../components/ui';
 
 type RoomTombstoneEventContent = {
   body: string;

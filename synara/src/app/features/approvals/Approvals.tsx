@@ -1,6 +1,7 @@
 import React, { RefObject, useEffect, useMemo, useRef, useState } from 'react';
-import { Box, Icon, Icons, Text, config } from 'folds';
+import { Icon, Icons, config } from 'folds';
 import {
+  Box,
   Button,
   Chip,
   Input,
@@ -8,6 +9,7 @@ import {
   Spinner,
   SynaraButton,
   SynaraSegmentedControl,
+  Text,
 } from '../../components/ui';
 import { InlineMessage } from '../../components/inline-message';
 import { Page, PageHeader, useHasCollapsibleRoomList } from '../../components/page';

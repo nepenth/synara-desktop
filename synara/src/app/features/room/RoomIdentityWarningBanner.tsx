@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Box, Icon, Icons, Text, color, config } from 'folds';
+import { Icon, Icons, color, config } from 'folds';
 import { startVisibilityAwarePoll } from '../../utils/visibilityPoll';
 import {
   INITIAL_ROOM_IDENTITY_WARNINGS_STATE,
@@ -10,7 +10,7 @@ import {
   resolveRoomIdentityWarning,
   roomIdentityBanner,
 } from './nativeRoomIdentityWarnings';
-import { Button } from '../../components/ui';
+import { Box, Button, Text } from '../../components/ui';
 
 const FAILURE_COPY = "Couldn't update this identity change.";
 
