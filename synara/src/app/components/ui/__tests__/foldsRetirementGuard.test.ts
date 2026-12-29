@@ -4,6 +4,10 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 const read = (relPath: string): string => readFileSync(join(process.cwd(), relPath), 'utf8');
+const readCode = (relPath: string): string =>
+  read(relPath)
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
 
 const RETIRED_FOLDS_EXPORTS = [
   'Spinner',
@@ -89,7 +93,8 @@ test('folds package is uninstalled and no source or e2e file imports from folds'
   }
 
   const offenders: string[] = [];
-  const importPattern = /(?:from\s+|import\s+|require\s*\(\s*)['"]folds(?:\/[^'"]*)?['"]/g;
+  const importPattern =
+    /(?:from\s+|import\s*\(\s*|import\s+|require\s*\(\s*|@import\s+(?:url\s*\(\s*)?)['"]?folds(?:\/[^'")\s]*)?['"]?/g;
 
   for (const root of ['src', 'e2e']) {
     for (const file of walkAllFiles(join(process.cwd(), root))) {
@@ -118,16 +123,16 @@ test('owned theme layer stays free of React/tsx imports', () => {
 });
 
 test('Synara retired-folds primitives preserve ADR 0006 accessibility invariants', () => {
-  const uiIndex = read('src/app/components/ui/index.ts');
-  const settingTile = read('src/app/components/setting-tile/SettingTile.tsx');
-  const spinner = read('src/app/components/ui/Spinner.tsx');
-  const spinnerCss = read('src/app/components/ui/Spinner.css.ts');
-  const badge = read('src/app/components/ui/Badge.tsx');
-  const badgeCss = read('src/app/components/ui/Badge.css.ts');
-  const switchTsx = read('src/app/components/ui/Switch.tsx');
-  const switchCss = read('src/app/components/ui/Switch.css.ts');
-  const lineTsx = read('src/app/components/ui/Line.tsx');
-  const lineCss = read('src/app/components/ui/Line.css.ts');
+  const uiIndex = readCode('src/app/components/ui/index.ts');
+  const settingTile = readCode('src/app/components/setting-tile/SettingTile.tsx');
+  const spinner = readCode('src/app/components/ui/Spinner.tsx');
+  const spinnerCss = readCode('src/app/components/ui/Spinner.css.ts');
+  const badge = readCode('src/app/components/ui/Badge.tsx');
+  const badgeCss = readCode('src/app/components/ui/Badge.css.ts');
+  const switchTsx = readCode('src/app/components/ui/Switch.tsx');
+  const switchCss = readCode('src/app/components/ui/Switch.css.ts');
+  const lineTsx = readCode('src/app/components/ui/Line.tsx');
+  const lineCss = readCode('src/app/components/ui/Line.css.ts');
 
   for (const name of RETIRED_FOLDS_EXPORTS) {
     assert.match(uiIndex, new RegExp(`export\\s*\\{[^}]*\\b${name}\\b`));
@@ -159,12 +164,12 @@ test('Synara retired-folds primitives preserve ADR 0006 accessibility invariants
   assert.match(lineCss, /Horizontal:/);
   assert.match(lineCss, /Vertical:/);
 
-  const headerTsx = read('src/app/components/ui/Header.tsx');
-  const headerCss = read('src/app/components/ui/Header.css.ts');
-  const avatarTsx = read('src/app/components/ui/Avatar.tsx');
-  const avatarCss = read('src/app/components/ui/Avatar.css.ts');
-  const chipTsx = read('src/app/components/ui/Chip.tsx');
-  const chipCss = read('src/app/components/ui/Chip.css.ts');
+  const headerTsx = readCode('src/app/components/ui/Header.tsx');
+  const headerCss = readCode('src/app/components/ui/Header.css.ts');
+  const avatarTsx = readCode('src/app/components/ui/Avatar.tsx');
+  const avatarCss = readCode('src/app/components/ui/Avatar.css.ts');
+  const chipTsx = readCode('src/app/components/ui/Chip.tsx');
+  const chipCss = readCode('src/app/components/ui/Chip.css.ts');
 
   assert.match(headerTsx, /AsHeader = 'header'/);
   assert.match(headerCss, /height: '2\.5rem'/);
@@ -182,14 +187,14 @@ test('Synara retired-folds primitives preserve ADR 0006 accessibility invariants
   assert.match(chipCss, /&:focus-visible/);
   assert.match(chipCss, /&:disabled, &\[aria-disabled=true\]/);
 
-  const buttonTsx = read('src/app/components/ui/Button.tsx');
-  const buttonCss = read('src/app/components/ui/Button.css.ts');
-  const iconButtonTsx = read('src/app/components/ui/IconButton.tsx');
-  const iconButtonCss = read('src/app/components/ui/IconButton.css.ts');
-  const checkboxTsx = read('src/app/components/ui/Checkbox.tsx');
-  const checkboxCss = read('src/app/components/ui/Checkbox.css.ts');
-  const progressBarTsx = read('src/app/components/ui/ProgressBar.tsx');
-  const progressBarCss = read('src/app/components/ui/ProgressBar.css.ts');
+  const buttonTsx = readCode('src/app/components/ui/Button.tsx');
+  const buttonCss = readCode('src/app/components/ui/Button.css.ts');
+  const iconButtonTsx = readCode('src/app/components/ui/IconButton.tsx');
+  const iconButtonCss = readCode('src/app/components/ui/IconButton.css.ts');
+  const checkboxTsx = readCode('src/app/components/ui/Checkbox.tsx');
+  const checkboxCss = readCode('src/app/components/ui/Checkbox.css.ts');
+  const progressBarTsx = readCode('src/app/components/ui/ProgressBar.tsx');
+  const progressBarCss = readCode('src/app/components/ui/ProgressBar.css.ts');
 
   assert.match(buttonTsx, /data-ui-before=/);
   assert.match(buttonTsx, /data-ui-after=/);
@@ -212,12 +217,12 @@ test('Synara retired-folds primitives preserve ADR 0006 accessibility invariants
   assert.match(progressBarCss, /continuousMotion\(/);
   assert.match(progressBarCss, /prefers-reduced-motion: reduce/);
 
-  const inputTsx = read('src/app/components/ui/Input.tsx');
-  const inputCss = read('src/app/components/ui/Input.css.ts');
-  const textAreaTsx = read('src/app/components/ui/TextArea.tsx');
-  const textAreaCss = read('src/app/components/ui/TextArea.css.ts');
-  const scrollTsx = read('src/app/components/ui/Scroll.tsx');
-  const scrollCss = read('src/app/components/ui/Scroll.css.ts');
+  const inputTsx = readCode('src/app/components/ui/Input.tsx');
+  const inputCss = readCode('src/app/components/ui/Input.css.ts');
+  const textAreaTsx = readCode('src/app/components/ui/TextArea.tsx');
+  const textAreaCss = readCode('src/app/components/ui/TextArea.css.ts');
+  const scrollTsx = readCode('src/app/components/ui/Scroll.tsx');
+  const scrollCss = readCode('src/app/components/ui/Scroll.css.ts');
 
   assert.match(inputTsx, /data-ui-before=/);
   assert.match(inputTsx, /data-ui-after=/);
@@ -234,13 +239,13 @@ test('Synara retired-folds primitives preserve ADR 0006 accessibility invariants
   assert.match(scrollTsx, /data-y-scrollbar-width/);
   assert.match(scrollCss, /compoundVariants:/);
 
-  const overlayCss = read('src/app/components/ui/Overlay.css.ts');
-  const dialogCss = read('src/app/components/ui/Dialog.css.ts');
-  const modalCss = read('src/app/components/ui/Modal.css.ts');
-  const menuItemCss = read('src/app/components/ui/MenuItem.css.ts');
-  const popOutTsx = read('src/app/components/ui/PopOut.tsx');
-  const tooltipTsx = read('src/app/components/ui/Tooltip.tsx');
-  const tooltipCss = read('src/app/components/ui/Tooltip.css.ts');
+  const overlayCss = readCode('src/app/components/ui/Overlay.css.ts');
+  const dialogCss = readCode('src/app/components/ui/Dialog.css.ts');
+  const modalCss = readCode('src/app/components/ui/Modal.css.ts');
+  const menuItemCss = readCode('src/app/components/ui/MenuItem.css.ts');
+  const popOutTsx = readCode('src/app/components/ui/PopOut.tsx');
+  const tooltipTsx = readCode('src/app/components/ui/Tooltip.tsx');
+  const tooltipCss = readCode('src/app/components/ui/Tooltip.css.ts');
 
   assert.match(overlayCss, /prefers-reduced-motion: reduce/);
   assert.match(dialogCss, /prefers-reduced-motion: reduce/);
@@ -252,10 +257,10 @@ test('Synara retired-folds primitives preserve ADR 0006 accessibility invariants
   assert.match(tooltipTsx, /role="tooltip"/);
   assert.match(tooltipCss, /prefers-reduced-motion: reduce/);
 
-  const boxTsx = read('src/app/components/ui/Box.tsx');
-  const boxCss = read('src/app/components/ui/Box.css.ts');
-  const textTsx = read('src/app/components/ui/Text.tsx');
-  const textCss = read('src/app/components/ui/Text.css.ts');
+  const boxTsx = readCode('src/app/components/ui/Box.tsx');
+  const boxCss = readCode('src/app/components/ui/Box.css.ts');
+  const textTsx = readCode('src/app/components/ui/Text.tsx');
+  const textCss = readCode('src/app/components/ui/Text.css.ts');
 
   assert.match(boxTsx, /AsBox = 'div'/);
   assert.match(boxCss, /minWidth: 0/);

@@ -9,7 +9,9 @@ use serde::Serialize;
 use serde_json::Value;
 use url::{Host, Url};
 
-use crate::ssrf::{build_embed_http_client, EMBED_MAX_BODY_BYTES, EMBED_USER_AGENT};
+use crate::ssrf::{
+    build_embed_http_client, validate_embed_request_url, EMBED_MAX_BODY_BYTES, EMBED_USER_AGENT,
+};
 
 const SYNDICATION_URL: &str = "https://cdn.syndication.twimg.com/tweet-result";
 const MAX_POST_ID_DIGITS: usize = 20;
@@ -270,15 +272,18 @@ pub fn syndication_url(id: &str, token: &str) -> Option<String> {
         .then(|| format!("{SYNDICATION_URL}?id={id}&lang=en&token={token}"))
 }
 
-fn post_request(client: &reqwest::Client, url: String) -> reqwest::RequestBuilder {
-    client
-        .get(url)
-        .header(reqwest::header::ACCEPT, "application/json")
-        .header(reqwest::header::USER_AGENT, EMBED_USER_AGENT)
+fn post_request(client: &reqwest::Client, url: String) -> Option<reqwest::RequestBuilder> {
+    let validated = validate_embed_request_url(&url)?;
+    Some(
+        client
+            .get(validated)
+            .header(reqwest::header::ACCEPT, "application/json")
+            .header(reqwest::header::USER_AGENT, EMBED_USER_AGENT),
+    )
 }
 
 async fn fetch_post_with_client(client: &reqwest::Client, url: String) -> Option<String> {
-    let mut response = post_request(client, url).send().await.ok()?;
+    let mut response = post_request(client, url)?.send().await.ok()?;
     if !response.status().is_success() {
         return None;
     }
@@ -577,6 +582,7 @@ mod tests {
             &reqwest::Client::new(),
             syndication_url("20", "6dq1a2xwd93").unwrap(),
         )
+        .unwrap()
         .build()
         .unwrap();
         let user_agent = request.headers()[reqwest::header::USER_AGENT]

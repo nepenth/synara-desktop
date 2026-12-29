@@ -17,7 +17,8 @@ use serde::Serialize;
 use url::{Host, Url};
 
 use crate::ssrf::{
-    build_embed_http_client, decode_path_segment, EMBED_MAX_BODY_BYTES, EMBED_USER_AGENT,
+    build_embed_http_client, decode_path_segment, validate_embed_request_url, EMBED_MAX_BODY_BYTES,
+    EMBED_USER_AGENT,
 };
 
 const PLUGIN_BASE_URL: &str = "https://www.facebook.com/plugins/video.php";
@@ -250,11 +251,14 @@ pub fn plugin_request_url(canonical_url: &str) -> Option<String> {
     Some(url.into())
 }
 
-fn html_request(client: &reqwest::Client, url: String) -> reqwest::RequestBuilder {
-    client
-        .get(url)
-        .header(reqwest::header::ACCEPT, "text/html,application/xhtml+xml")
-        .header(reqwest::header::USER_AGENT, EMBED_USER_AGENT)
+fn html_request(client: &reqwest::Client, url: String) -> Option<reqwest::RequestBuilder> {
+    let validated = validate_embed_request_url(&url)?;
+    Some(
+        client
+            .get(validated)
+            .header(reqwest::header::ACCEPT, "text/html,application/xhtml+xml")
+            .header(reqwest::header::USER_AGENT, EMBED_USER_AGENT),
+    )
 }
 
 async fn resolve_share_target(
@@ -262,7 +266,7 @@ async fn resolve_share_target(
     mut current_url: String,
 ) -> Option<(String, String)> {
     for _ in 0..MAX_SHARE_REDIRECTS {
-        let response = html_request(client, current_url.clone())
+        let response = html_request(client, current_url.clone())?
             .send()
             .await
             .ok()?;
@@ -290,7 +294,7 @@ async fn resolve_share_target(
 }
 
 async fn fetch_plugin_html(client: &reqwest::Client, plugin_url: String) -> Option<String> {
-    let mut response = html_request(client, plugin_url).send().await.ok()?;
+    let mut response = html_request(client, plugin_url)?.send().await.ok()?;
     if !response.status().is_success() {
         return None;
     }
@@ -798,7 +802,10 @@ mod tests {
             url,
             "https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2Freel%2F1454507203502087%2F&show_text=true"
         );
-        let request = html_request(&reqwest::Client::new(), url).build().unwrap();
+        let request = html_request(&reqwest::Client::new(), url)
+            .unwrap()
+            .build()
+            .unwrap();
         let ua = request.headers()[reqwest::header::USER_AGENT]
             .to_str()
             .unwrap();

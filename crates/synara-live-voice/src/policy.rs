@@ -60,7 +60,11 @@ pub fn compute_playback_mute_until_ms(
     output_sample_rate: u32,
     tail_guard_ms: u64,
 ) -> u64 {
-    let rate = u64::from(output_sample_rate.max(1));
+    let rate = u64::from(if output_sample_rate == 0 {
+        OPENAI_REALTIME_DEFAULT_SAMPLE_RATE
+    } else {
+        output_sample_rate
+    });
     let remaining_ms =
         ((buffered_output_samples as u64).saturating_mul(1_000)).saturating_add(rate - 1) / rate;
     now_mono_ms
@@ -251,5 +255,6 @@ mod tests {
     fn playback_mute_until_rounds_up_partial_ms_and_handles_zero_rate() {
         assert_eq!(compute_playback_mute_until_ms(100, 1, 24_000, 250), 351);
         assert_eq!(compute_playback_mute_until_ms(100, 0, 0, 250), 350);
+        assert_eq!(compute_playback_mute_until_ms(0, 24_000, 0, 250), 1_250);
     }
 }

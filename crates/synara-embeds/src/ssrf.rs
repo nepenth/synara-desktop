@@ -99,6 +99,21 @@ impl reqwest::dns::Resolve for GuardedResolver {
     }
 }
 
+/// Validates that `raw` is an HTTP(S) URL and that any IP-literal host is
+/// globally routable. Hostname URLs are still enforced at connect time by
+/// [`GuardedResolver`].
+pub(crate) fn validate_embed_request_url(raw: &str) -> Option<reqwest::Url> {
+    let url = reqwest::Url::parse(raw).ok()?;
+    if !matches!(url.scheme(), "http" | "https") {
+        return None;
+    }
+    match url.host()? {
+        url::Host::Ipv4(v4) => is_public_ip(IpAddr::V4(v4)).then_some(url),
+        url::Host::Ipv6(v6) => is_public_ip(IpAddr::V6(v6)).then_some(url),
+        url::Host::Domain(_) => Some(url),
+    }
+}
+
 /// Builds a redirect-free, proxy-free, cookie-free HTTP client pinned to
 /// public IP addresses via [`GuardedResolver`].
 pub(crate) fn build_embed_http_client() -> Option<reqwest::Client> {
@@ -185,6 +200,28 @@ mod tests {
             let ip: IpAddr = allowed.parse().unwrap();
             assert!(is_public_ip(ip), "{allowed} must be allowed");
         }
+    }
+
+    #[test]
+    fn validate_embed_request_url_rejects_non_public_ip_literals_and_non_http_schemes() {
+        for blocked in [
+            "http://127.0.0.1/",
+            "https://127.0.0.1/path",
+            "http://10.0.0.1/",
+            "http://169.254.169.254/latest/meta-data/",
+            "http://[::1]/",
+            "http://[::ffff:127.0.0.1]/",
+            "http://[64:ff9b::10.0.0.1]/",
+            "file:///etc/passwd",
+            "ftp://example.com/",
+        ] {
+            assert!(
+                validate_embed_request_url(blocked).is_none(),
+                "{blocked} must be rejected"
+            );
+        }
+        assert!(validate_embed_request_url("https://example.com/embed").is_some());
+        assert!(validate_embed_request_url("https://93.184.216.34/embed").is_some());
     }
 
     #[test]

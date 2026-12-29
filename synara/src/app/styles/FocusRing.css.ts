@@ -11,14 +11,14 @@ const fieldFocusRing = {
   outlineOffset: `calc(-1 * ${config.borderWidth.B500})`,
 };
 
-// folds Input: the <input> sits directly inside the bordered field. Checkboxes
-// and radios share the class but draw the folds focus ring themselves.
+// Input: the <input> sits directly inside the bordered field. Checkboxes
+// and radios share the class but draw their own focus ring.
 globalStyle(
   `div:has(> input.${Disabled}:not([type=checkbox]):not([type=radio]):focus-visible)`,
   fieldFocusRing
 );
 
-// folds TextArea is the bordered <textarea> itself.
+// TextArea is the bordered <textarea> itself.
 globalStyle(`textarea.${Disabled}:focus-visible`, fieldFocusRing);
 
 // Keyboard-focusable split/panel resize separators always draw a crisp 2px Primary ring.

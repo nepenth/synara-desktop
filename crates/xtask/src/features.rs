@@ -211,19 +211,26 @@ pub fn validate_manifest_metadata(meta: &CargoMetadata) -> Result<(), String> {
         }
     }
 
-    let nse_core_dep = nse
+    let nse_core_deps: Vec<_> = nse
         .dependencies
         .iter()
-        .find(|d| d.name == "synara-core")
-        .ok_or_else(|| "synara-nse-core must depend on synara-core".to_owned())?;
-    if nse_core_dep.uses_default_features {
-        return Err("synara-nse-core must set default-features = false on synara-core".to_owned());
+        .filter(|d| d.name == "synara-core" && d.kind.as_deref() != Some("dev"))
+        .collect();
+    if nse_core_deps.is_empty() {
+        return Err("synara-nse-core must depend on synara-core".to_owned());
     }
-    if nse_core_dep.features != vec!["nse-preview".to_owned()] {
-        return Err(format!(
-            "synara-nse-core must enable only [\"nse-preview\"] on synara-core, got {:?}",
-            nse_core_dep.features
-        ));
+    for nse_core_dep in nse_core_deps {
+        if nse_core_dep.uses_default_features {
+            return Err(
+                "synara-nse-core must set default-features = false on synara-core".to_owned(),
+            );
+        }
+        if nse_core_dep.features != vec!["nse-preview".to_owned()] {
+            return Err(format!(
+                "synara-nse-core must enable only [\"nse-preview\"] on synara-core, got {:?}",
+                nse_core_dep.features
+            ));
+        }
     }
     for dep in &nse.dependencies {
         if NSE_FORBIDDEN_CRATES.contains(&dep.name.as_str()) {
@@ -445,6 +452,8 @@ pub fn check_all(manifest: &Path) -> Result<(), String> {
                 "synara-nse-core",
                 "-e",
                 "normal,build,features",
+                "--prefix",
+                "none",
                 "--format",
                 "{p} [{f}]",
                 "--target",
@@ -555,6 +564,65 @@ matrix-sdk v0.21.0 [e2e-encryption]
             "aarch64-apple-ios"
         )
         .is_err());
+        // Prefix-free transitive line (as produced by `cargo tree --prefix none`)
+        // must be parsed and rejected.
+        assert!(check_nse_graphs(
+            "",
+            "synara-nse-core v0.1.0 [default]\nsome-dep v1.0.0 [x509-identity]",
+            "",
+            "aarch64-apple-ios"
+        )
+        .is_err());
+        // Indented tree rows are intentionally not relied upon when `--prefix none` is used.
+        let parsed = parse_tree_features(
+            "synara-nse-core v0.1.0 [default]\nsynara-core v0.1.0 [nse-preview]\n└── ignored v0.1.0 [search-index]",
+        );
+        assert!(parsed.contains_key("synara-core"));
+        assert!(!parsed.contains_key("ignored"));
+    }
+
+    #[test]
+    fn manifest_metadata_rejects_second_target_specific_nse_core_dep() {
+        let meta = CargoMetadata {
+            packages: vec![
+                MetadataPackage {
+                    name: "synara-core".to_owned(),
+                    features: BTreeMap::from([
+                        ("default".to_owned(), vec!["full-uniffi".to_owned()]),
+                        (
+                            "full-uniffi".to_owned(),
+                            vec!["full-app".to_owned(), "dep:uniffi".to_owned()],
+                        ),
+                        ("nse-preview".to_owned(), vec![]),
+                    ]),
+                    dependencies: vec![],
+                },
+                MetadataPackage {
+                    name: "synara-nse-core".to_owned(),
+                    features: BTreeMap::new(),
+                    dependencies: vec![
+                        MetadataDependency {
+                            name: "synara-core".to_owned(),
+                            kind: None,
+                            uses_default_features: false,
+                            features: vec!["nse-preview".to_owned()],
+                        },
+                        MetadataDependency {
+                            name: "synara-core".to_owned(),
+                            kind: None,
+                            uses_default_features: false,
+                            features: vec!["full-app".to_owned()],
+                        },
+                    ],
+                },
+                MetadataPackage {
+                    name: "synara".to_owned(),
+                    features: BTreeMap::new(),
+                    dependencies: vec![],
+                },
+            ],
+        };
+        assert!(validate_manifest_metadata(&meta).is_err());
     }
 
     #[test]

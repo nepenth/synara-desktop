@@ -43,7 +43,14 @@ test('Synara Spinner and ProgressBar infinite animations use continuousMotion wi
     const css = withoutComments(source(relPath));
     assert.match(css, /\bcontinuousMotion\(/, `${relPath} must wrap its infinite animation`);
     assert.match(css, /\bsteps\(/, `${relPath} must step in safe rendering mode`);
-    for (const keyframes of css.matchAll(/keyframes\(\{([\s\S]*?)\}\);/g)) {
+    assert.match(
+      css,
+      /prefers-reduced-motion:\s*reduce/,
+      `${relPath} must handle prefers-reduced-motion`
+    );
+    const keyframeBlocks = [...css.matchAll(/keyframes\(\{([\s\S]*?)\}\);/g)];
+    assert.ok(keyframeBlocks.length > 0, `${relPath} must define at least one keyframes() block`);
+    for (const keyframes of keyframeBlocks) {
       assert.doesNotMatch(keyframes[1], /animationTimingFunction/);
     }
   }
