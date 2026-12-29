@@ -1,4 +1,4 @@
-//! Desktop bridges for the ignored-user list through `Core::command`.
+//! Desktop bridges for the ignored-user list through typed `Core` methods.
 
 use synara_core::app::user_profile::{
     MatrixIgnoredUsersSnapshot, MatrixIgnoredUsersWriteResult, MatrixReportUserWriteResult,

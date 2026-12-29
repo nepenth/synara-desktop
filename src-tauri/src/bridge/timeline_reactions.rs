@@ -1,4 +1,4 @@
-//! Desktop bridges for timeline reaction mutations through `Core::command`.
+//! Desktop bridges for timeline reaction mutations through typed `Core` methods.
 
 use synara_core::app::agent_questions::AgentQuestionAnswer;
 use synara_core::app::timeline::{

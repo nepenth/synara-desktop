@@ -1,4 +1,4 @@
-//! Desktop bridge for room create through `Core::command`.
+//! Desktop bridge for room create through typed `Core` methods.
 
 use synara_core::app::room_ops::MatrixRoomCreateRequest;
 use synara_core::transport::{MatrixIpcError, MatrixIpcErrorCategory};

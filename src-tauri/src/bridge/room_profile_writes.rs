@@ -1,4 +1,4 @@
-//! Desktop bridges for room name/topic/avatar writes through `Core::command`.
+//! Desktop bridges for room name/topic/avatar writes through typed `Core` methods.
 
 use synara_core::transport::{MatrixIpcError, MatrixIpcErrorCategory};
 use synara_core::Core;

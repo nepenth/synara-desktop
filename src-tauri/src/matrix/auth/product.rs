@@ -87,7 +87,7 @@ use crate::matrix::room_keys::{
     RoomKeyTransferFlow,
 };
 
-use crate::matrix::room_list::{InviteAvatarHandles, NativeInviteSnapshot, NativeRoomListSnapshot};
+use crate::matrix::room_list::{NativeInviteSnapshot, NativeRoomListSnapshot};
 
 use crate::matrix::room_profile::NativeRoomJoinRuleOwner;
 
@@ -136,8 +136,6 @@ use crate::matrix::timeline::{
 
 use crate::matrix::typing::{NativeTypingOwner, NativeTypingSnapshot};
 
-use crate::matrix::user_profile::NativeOwnProfileOwner;
-
 use crate::matrix::user_status::NativeUserStatusOwner;
 
 use crate::matrix::verification::live::{
@@ -145,8 +143,6 @@ use crate::matrix::verification::live::{
 };
 
 use crate::matrix::widgets::NativeWidgetOwner;
-
-use synara_core::app::media_cache::NativeMediaRetentionOwner;
 
 /// Non-secret account locator; the wire shape is owned by Core.
 pub use synara_core::app::lifecycle::session::SessionLocator as MatrixLoginIdentity;

@@ -1,12 +1,25 @@
-//! Desktop bridges for directory search/cancel through `Core::command`.
+//! Desktop bridges for room directory protocols, search/cancel, and
+//! visibility through typed `Core` methods.
 
 use synara_core::app::room_directory::{
-    DirectoryRoomTypeFilter, NativeRoomDirectorySearchResponse,
+    DirectoryRoomTypeFilter, NativeRoomDirectoryProtocols, NativeRoomDirectorySearchResponse,
+};
+use synara_core::app::room_profile::{
+    MatrixRoomDirectoryVisibilityResult, MatrixRoomDirectoryVisibilityWriteResult,
 };
 use synara_core::transport::{MatrixIpcError, MatrixIpcErrorCategory};
 use synara_core::Core;
 
+use super::error::no_session;
 use crate::matrix::auth::product::MatrixAuthCommandError;
+
+pub(crate) async fn room_directory_protocols(
+    core: &Core,
+) -> Result<NativeRoomDirectoryProtocols, MatrixAuthCommandError> {
+    core.room_directory_protocols()
+        .await
+        .map_err(map_directory_protocols_core_error)
+}
 
 #[allow(clippy::too_many_arguments)] // Stable directory-search IPC fields are intentionally explicit.
 pub(crate) async fn room_directory_search(
@@ -20,20 +33,18 @@ pub(crate) async fn room_directory_search(
     limit: u64,
     since: Option<String>,
 ) -> Result<NativeRoomDirectorySearchResponse, MatrixAuthCommandError> {
-    let payload = core
-        .room_directory_search(synara_core::core_api::MatrixRoomDirectorySearchRequest {
-            session_generation,
-            request_id,
-            server_name,
-            term,
-            room_type,
-            third_party_instance_id,
-            limit,
-            since,
-        })
-        .await
-        .map_err(map_directory_search_core_error)?;
-    Ok(payload)
+    core.room_directory_search(synara_core::core_api::MatrixRoomDirectorySearchRequest {
+        session_generation,
+        request_id,
+        server_name,
+        term,
+        room_type,
+        third_party_instance_id,
+        limit,
+        since,
+    })
+    .await
+    .map_err(map_directory_search_core_error)
 }
 
 pub(crate) async fn room_directory_cancel(
@@ -41,14 +52,68 @@ pub(crate) async fn room_directory_cancel(
     session_generation: u64,
     request_id: u64,
 ) -> Result<NativeRoomDirectorySearchResponse, MatrixAuthCommandError> {
-    let payload = core
-        .room_directory_cancel(synara_core::core_api::MatrixRoomDirectoryCancelRequest {
+    core.room_directory_cancel(synara_core::core_api::MatrixRoomDirectoryCancelRequest {
+        session_generation,
+        request_id,
+    })
+    .await
+    .map_err(map_directory_search_core_error)
+}
+
+pub(crate) async fn get_room_directory_visibility(
+    core: &Core,
+    room_id: String,
+    session_generation: u64,
+) -> Result<MatrixRoomDirectoryVisibilityResult, MatrixAuthCommandError> {
+    core.get_room_directory_visibility(
+        synara_core::core_api::MatrixGetRoomDirectoryVisibilityRequest {
+            room_id,
             session_generation,
-            request_id,
-        })
-        .await
-        .map_err(map_directory_search_core_error)?;
-    Ok(payload)
+        },
+    )
+    .await
+    .map_err(map_directory_visibility_core_error)
+}
+
+pub(crate) async fn set_room_directory_visibility(
+    core: &Core,
+    room_id: String,
+    session_generation: u64,
+    visibility: String,
+) -> Result<MatrixRoomDirectoryVisibilityWriteResult, MatrixAuthCommandError> {
+    core.set_room_directory_visibility(
+        synara_core::core_api::MatrixSetRoomDirectoryVisibilityRequest {
+            room_id,
+            session_generation,
+            visibility,
+        },
+    )
+    .await
+    .map_err(map_directory_visibility_core_error)
+}
+
+fn map_directory_protocols_core_error(error: MatrixIpcError) -> MatrixAuthCommandError {
+    match error.category {
+        MatrixIpcErrorCategory::Forbidden => {
+            no_session("v-rooms.directory-protocols-requires-session")
+        }
+        MatrixIpcErrorCategory::SdkInvariant => MatrixAuthCommandError::new(
+            "InvalidRequest",
+            "The native Matrix directory protocol list is invalid.",
+            error
+                .diagnostic_id
+                .as_deref()
+                .unwrap_or("v-rooms.directory-protocol-instance-invalid"),
+        ),
+        _ => MatrixAuthCommandError::new(
+            "Unknown",
+            "The native Matrix directory protocol list is unavailable.",
+            error
+                .diagnostic_id
+                .as_deref()
+                .unwrap_or("v-rooms.directory-protocols-sdk-failed"),
+        ),
+    }
 }
 
 fn map_directory_search_core_error(error: MatrixIpcError) -> MatrixAuthCommandError {
@@ -130,7 +195,57 @@ fn directory_search_user_error(
             _ => (
                 "Unknown",
                 "The public room directory could not be loaded.",
-            )}}
+            ),
+        },
+    }
+}
+
+fn map_directory_visibility_core_error(error: MatrixIpcError) -> MatrixAuthCommandError {
+    let diagnostic = error
+        .diagnostic_id
+        .as_deref()
+        .unwrap_or("v-send.r-room-profile-directory-visibility-get-sdk-failed");
+    match error.category {
+        MatrixIpcErrorCategory::Forbidden => match diagnostic {
+            "v-send.r-room-profile-directory-visibility-permission-denied" => {
+                MatrixAuthCommandError::new(
+                    "Forbidden",
+                    "The native Matrix room directory visibility change is not permitted.",
+                    diagnostic,
+                )
+            }
+            _ => no_session("v-send.r-room-profile-directory-visibility-requires-session"),
+        },
+        MatrixIpcErrorCategory::StaleSessionGeneration => MatrixAuthCommandError::new(
+            "Forbidden",
+            "The native Matrix room directory visibility session is stale.",
+            "v-send.r-room-profile-directory-visibility-stale-generation",
+        ),
+        MatrixIpcErrorCategory::SdkInvariant => {
+            let (code, message) = match diagnostic {
+                "v-send.r-room-profile-directory-visibility-room-not-found" => {
+                    ("NotFound", "The native Matrix room is not available.")
+                }
+                _ => (
+                    "InvalidRequest",
+                    "The native Matrix room directory visibility request is invalid.",
+                ),
+            };
+            MatrixAuthCommandError::new(code, message, diagnostic)
+        }
+        _ => {
+            let message = match diagnostic {
+                "v-send.r-room-profile-directory-visibility-permission-state-unavailable" => {
+                    "The native Matrix room permissions are unavailable."
+                }
+                "v-send.r-room-profile-directory-visibility-set-sdk-failed" => {
+                    "The native Matrix room directory visibility could not be updated."
+                }
+                _ => "The native Matrix room directory visibility could not be read.",
+            };
+            MatrixAuthCommandError::new("Unknown", message, diagnostic)
+        }
+    }
 }
 
 #[cfg(test)]

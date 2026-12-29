@@ -1,4 +1,4 @@
-//! Desktop bridges for timeline open/jump-latest through `Core::command`.
+//! Desktop bridges for timeline open/jump-latest through typed `Core` methods.
 //!
 //! The shell attaches a `NativeTimelineOwner` that already holds the view-delta
 //! emit sink. React still invokes `matrix_timeline_open` and

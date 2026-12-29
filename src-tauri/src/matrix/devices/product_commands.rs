@@ -4,7 +4,7 @@ use super::*;
 pub async fn matrix_device_snapshot(
     core: State<'_, Arc<synara_core::Core>>,
 ) -> Result<NativeDeviceSnapshot, MatrixAuthCommandError> {
-    crate::bridge::device_snapshot::device_snapshot(core.inner().as_ref()).await
+    crate::bridge::devices::device_snapshot(core.inner().as_ref()).await
 }
 
 #[tauri::command]
@@ -13,8 +13,7 @@ pub async fn matrix_device_rename(
     device_id: String,
     display_name: String,
 ) -> Result<NativeDeviceSnapshot, MatrixAuthCommandError> {
-    crate::bridge::device_rename::device_rename(core.inner().as_ref(), device_id, display_name)
-        .await
+    crate::bridge::devices::device_rename(core.inner().as_ref(), device_id, display_name).await
 }
 
 #[tauri::command]
@@ -22,7 +21,7 @@ pub async fn matrix_device_delete_start(
     core: State<'_, Arc<synara_core::Core>>,
     device_ids: Vec<String>,
 ) -> Result<NativeDeviceDeleteResult, MatrixAuthCommandError> {
-    crate::bridge::device_delete::device_delete_start(core.inner().as_ref(), device_ids).await
+    crate::bridge::devices::device_delete_start(core.inner().as_ref(), device_ids).await
 }
 
 #[tauri::command]
@@ -51,7 +50,7 @@ pub async fn matrix_device_delete_cancel(
     operation_id: u64,
     session_generation: u64,
 ) -> Result<(), MatrixAuthCommandError> {
-    crate::bridge::device_delete::device_delete_cancel(
+    crate::bridge::devices::device_delete_cancel(
         core.inner().as_ref(),
         operation_id,
         session_generation,

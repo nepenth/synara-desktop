@@ -1,4 +1,4 @@
-//! Desktop bridge for `matrix_media_preview` through `Core::command`.
+//! Desktop bridge for `matrix_media_preview` through typed `Core` methods.
 
 use synara_core::app::media::MatrixMediaPreviewSnapshot;
 use synara_core::transport::{MatrixIpcError, MatrixIpcErrorCategory};

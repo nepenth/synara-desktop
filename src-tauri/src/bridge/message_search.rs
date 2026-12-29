@@ -1,4 +1,4 @@
-//! Desktop bridge for `matrix_message_search` through `Core::command`.
+//! Desktop bridge for `matrix_message_search` through typed `Core` methods.
 
 use synara_core::app::search::MatrixMessageSearchResult;
 use synara_core::transport::{MatrixIpcError, MatrixIpcErrorCategory};

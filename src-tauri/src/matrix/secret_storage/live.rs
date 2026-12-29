@@ -20,16 +20,6 @@ pub use synara_core::app::secret_storage::{
     NativeSecretStorageState, NativeSecretStorageStatus,
 };
 
-pub async fn status(
-    client: &Client,
-    session_generation: u64,
-) -> Result<NativeSecretStorageStatus, MatrixAuthCommandError> {
-    let result = synara_core::app::secret_storage::status(client, session_generation)
-        .await
-        .map_err(map_error)?;
-    Ok(result)
-}
-
 pub async fn bootstrap(
     client: &Client,
     session_generation: u64,

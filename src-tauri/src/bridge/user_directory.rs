@@ -1,4 +1,4 @@
-//! Desktop bridge for user-directory search through `Core::command`.
+//! Desktop bridge for user-directory search through typed `Core` methods.
 
 use synara_core::app::user_profile::MatrixUserDirectorySearchResult;
 use synara_core::transport::{MatrixIpcError, MatrixIpcErrorCategory};

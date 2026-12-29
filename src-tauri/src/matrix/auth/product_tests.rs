@@ -1475,7 +1475,7 @@ fn directory_protocols_routes_through_core_without_desktop_client_io() {
         .split("#[tauri::command]")
         .next()
         .expect("directory protocols command body");
-    assert!(command.contains("crate::bridge::directory_protocols::room_directory_protocols"));
+    assert!(command.contains("crate::bridge::directory::room_directory_protocols"));
     assert!(command.contains("core: State<'_, Arc<synara_core::Core>>"));
     assert!(!command.contains("active.client"));
     assert!(!command.contains("fetch_protocols"));
@@ -1487,11 +1487,11 @@ fn directory_search_and_cancel_route_through_core_without_desktop_client_io() {
     for (name, bridge) in [
         (
             "matrix_room_directory_search",
-            "crate::bridge::directory_search::room_directory_search",
+            "crate::bridge::directory::room_directory_search",
         ),
         (
             "matrix_room_directory_cancel",
-            "crate::bridge::directory_search::room_directory_cancel",
+            "crate::bridge::directory::room_directory_cancel",
         ),
     ] {
         let command = product
@@ -2299,9 +2299,7 @@ fn room_directory_visibility_commands_keep_the_native_owner_contract() {
         .split("#[tauri::command]")
         .next()
         .expect("directory visibility get command body");
-    assert!(
-        get_command.contains("crate::bridge::directory_visibility::get_room_directory_visibility")
-    );
+    assert!(get_command.contains("crate::bridge::directory::get_room_directory_visibility"));
     assert!(get_command.contains("core: State<'_, Arc<synara_core::Core>>"));
     assert!(!get_command.contains("get_room_visibility()"));
     let set_command = PRODUCT_SOURCE
@@ -2311,9 +2309,7 @@ fn room_directory_visibility_commands_keep_the_native_owner_contract() {
         .split("#[tauri::command]")
         .next()
         .expect("directory visibility set command body");
-    assert!(
-        set_command.contains("crate::bridge::directory_visibility::set_room_directory_visibility")
-    );
+    assert!(set_command.contains("crate::bridge::directory::set_room_directory_visibility"));
     assert!(set_command.contains("core: State<'_, Arc<synara_core::Core>>"));
     assert!(!set_command.contains("get_room_visibility()"));
     assert!(!set_command.contains("update_room_visibility(native_visibility)"));

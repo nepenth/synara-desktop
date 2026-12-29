@@ -1,4 +1,4 @@
-//! Desktop bridges for `in.synara.later` through `Core::command`.
+//! Desktop bridges for `in.synara.later` through typed `Core` methods.
 
 use synara_core::app::account_data::{NativeLaterSnapshot, SynaraLaterItem};
 use synara_core::transport::{MatrixIpcError, MatrixIpcErrorCategory};

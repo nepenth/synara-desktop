@@ -1,4 +1,4 @@
-//! Desktop bridges for own display-name / avatar reads and writes through `Core::command`.
+//! Desktop bridges for own display-name / avatar reads and writes through typed `Core` methods.
 
 use synara_core::app::user_profile::{MatrixOwnProfile, MatrixProfileWriteResult};
 use synara_core::transport::{MatrixIpcError, MatrixIpcErrorCategory};

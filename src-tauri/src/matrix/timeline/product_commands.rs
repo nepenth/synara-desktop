@@ -77,7 +77,7 @@ pub async fn matrix_timeline_close(
     request: NativeTimelineCloseRequest,
 ) -> Result<bool, MatrixAuthCommandError> {
     channels.release_stream(&request.stream_id);
-    crate::bridge::timeline_close::timeline_close(core.inner().as_ref(), request.stream_id).await
+    crate::bridge::timeline_views::timeline_close(core.inner().as_ref(), request.stream_id).await
 }
 
 #[tauri::command]
@@ -102,7 +102,7 @@ pub async fn matrix_timeline_follow_live(
     stream_id: String,
     observed_live_tail_event_id: String,
 ) -> Result<crate::matrix::timeline::TimelineViewSnapshot, MatrixAuthCommandError> {
-    crate::bridge::timeline_follow_live::timeline_follow_live(
+    crate::bridge::timeline_views::timeline_follow_live(
         core.inner().as_ref(),
         stream_id,
         observed_live_tail_event_id,
@@ -116,12 +116,8 @@ pub async fn matrix_timeline_event_readback(
     room_id: String,
     event_id: String,
 ) -> Result<NativeTimelineEventReadback, MatrixAuthCommandError> {
-    crate::bridge::timeline_event_readback::timeline_event_readback(
-        core.inner().as_ref(),
-        room_id,
-        event_id,
-    )
-    .await
+    crate::bridge::timeline_views::timeline_event_readback(core.inner().as_ref(), room_id, event_id)
+        .await
 }
 
 #[tauri::command]
@@ -130,7 +126,7 @@ pub async fn matrix_timeline_timestamp_to_event(
     room_id: String,
     timestamp_ms: u64,
 ) -> Result<NativeTimelineTimestampToEventReadback, MatrixAuthCommandError> {
-    crate::bridge::timeline_timestamp_to_event::timeline_timestamp_to_event(
+    crate::bridge::timeline_views::timeline_timestamp_to_event(
         core.inner().as_ref(),
         room_id,
         timestamp_ms,
@@ -143,7 +139,7 @@ pub async fn matrix_timeline_paginate(
     core: State<'_, Arc<synara_core::Core>>,
     request: NativeTimelineViewPaginationRequest,
 ) -> Result<synara_core::app::timeline::TimelineViewMetadata, MatrixAuthCommandError> {
-    crate::bridge::timeline_paginate::timeline_paginate(
+    crate::bridge::timeline_views::timeline_paginate(
         core.inner().as_ref(),
         request.stream_id,
         request.direction,

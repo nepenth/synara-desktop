@@ -1,4 +1,4 @@
-//! Desktop bridge for `matrix_thread_list` through `Core::command`.
+//! Desktop bridge for `matrix_thread_list` through typed `Core` methods.
 
 use synara_core::app::threads::NativeThreadListSnapshot;
 use synara_core::transport::{MatrixIpcError, MatrixIpcErrorCategory};

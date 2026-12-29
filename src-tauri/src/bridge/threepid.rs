@@ -1,4 +1,4 @@
-//! Desktop bridges for 3PID/email attachment through `Core::command`.
+//! Desktop bridges for 3PID/email attachment through typed `Core` methods.
 //! Password stays off JSON and uses `Core::threepid_add_email_password`.
 
 use synara_core::app::user_profile::{

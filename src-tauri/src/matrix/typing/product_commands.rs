@@ -6,7 +6,7 @@ use super::*;
 pub async fn matrix_typing_snapshot(
     core: State<'_, Arc<synara_core::Core>>,
 ) -> Result<NativeTypingSnapshot, MatrixAuthCommandError> {
-    crate::bridge::typing_snapshot::typing_snapshot(core.inner().as_ref()).await
+    crate::bridge::typing::typing_snapshot(core.inner().as_ref()).await
 }
 
 #[tauri::command]
@@ -15,7 +15,7 @@ pub async fn matrix_typing_set(
     room_id: String,
     typing: bool,
 ) -> Result<(), MatrixAuthCommandError> {
-    crate::bridge::typing_set::typing_set(core.inner().as_ref(), room_id, typing).await
+    crate::bridge::typing::typing_set(core.inner().as_ref(), room_id, typing).await
 }
 
 pub(super) fn map_typing_error(diagnostic_id: &'static str) -> MatrixAuthCommandError {

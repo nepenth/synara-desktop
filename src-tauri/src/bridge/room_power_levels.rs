@@ -1,4 +1,4 @@
-//! Desktop bridges for bulk power-level writes through `Core::command`.
+//! Desktop bridges for bulk power-level writes through typed `Core` methods.
 
 use synara_core::app::members::NativePowerLevelWriteResult;
 use synara_core::transport::{MatrixIpcError, MatrixIpcErrorCategory};
