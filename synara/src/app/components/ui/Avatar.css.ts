@@ -21,6 +21,10 @@ const avatarBase = style([
         outline: `2px solid ${color.Primary.Main}`,
         outlineOffset: toRem(2),
       },
+      '&:disabled, &[aria-disabled=true]': {
+        opacity: 0.45,
+        cursor: 'not-allowed',
+      },
     },
   },
 ]);
@@ -49,22 +53,28 @@ export const AvatarRecipe = recipe({
   },
 });
 
-export const AvatarImage = style({
-  objectFit: 'cover',
-  width: '100%',
-  height: '100%',
-  borderRadius: 'inherit',
-  position: 'absolute',
-});
+export const AvatarImage = style([
+  DefaultReset,
+  {
+    objectFit: 'cover',
+    width: '100%',
+    height: '100%',
+    borderRadius: 'inherit',
+    position: 'absolute',
+  },
+]);
 
-export const AvatarFallback = style({
-  display: 'inline-flex',
-  justifyContent: 'center',
-  alignItems: 'center',
-  width: '100%',
-  height: '100%',
-  borderRadius: 'inherit',
-  position: 'absolute',
-});
+export const AvatarFallback = style([
+  DefaultReset,
+  {
+    display: 'inline-flex',
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: '100%',
+    height: '100%',
+    borderRadius: 'inherit',
+    position: 'absolute',
+  },
+]);
 
 export type AvatarVariants = RecipeVariants<typeof AvatarRecipe>;

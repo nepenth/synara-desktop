@@ -22,18 +22,20 @@ const chipBase = style([
       '&[aria-selected=true], &[aria-pressed=true]': {
         backgroundColor: containerActiveVar,
       },
-      '&:hover:not(:disabled):not([aria-disabled=true]), &:focus-visible': {
-        backgroundColor: containerHoverVar,
-      },
-      '&:active:not(:disabled):not([aria-disabled=true])': {
-        backgroundColor: containerActiveVar,
-      },
+      '&:not(span):not(div):hover:not(:disabled):not([aria-disabled=true]), &:not(span):not(div):focus-visible:not(:disabled):not([aria-disabled=true]), &[role=button]:hover:not(:disabled):not([aria-disabled=true]), &[role=button]:focus-visible:not(:disabled):not([aria-disabled=true])':
+        {
+          backgroundColor: containerHoverVar,
+        },
+      '&:not(span):not(div):active:not(:disabled):not([aria-disabled=true]), &[role=button]:active:not(:disabled):not([aria-disabled=true])':
+        {
+          backgroundColor: containerActiveVar,
+        },
       '&:focus-visible': {
         outline: `2px solid ${color.Primary.Main}`,
         outlineOffset: toRem(2),
       },
       '&:disabled, &[aria-disabled=true]': {
-        opacity: 0.48,
+        opacity: 0.45,
         cursor: 'not-allowed',
       },
       '&[data-ui-before=true]': {
@@ -42,11 +44,8 @@ const chipBase = style([
       '&[data-ui-after=true]': {
         paddingRight: iconPadVar,
       },
-      'span&:not([role=button])': {
+      'span&:not([role=button]), div&:not([role=button])': {
         cursor: 'default',
-      },
-      'span&:not([role=button]):hover': {
-        backgroundColor: containerVar,
       },
     },
     '@media': {
@@ -54,6 +53,7 @@ const chipBase = style([
         transition: 'none',
       },
       '(prefers-contrast: more)': {
+        boxShadow: `inset 0 0 0 ${config.borderWidth.B300} var(--synara-depth-contrast-strong-edge)`,
         borderColor: 'var(--synara-depth-contrast-strong-edge)',
       },
     },
@@ -157,11 +157,6 @@ export const ChipRecipe = recipe({
       },
       None: {
         backgroundColor: 'transparent',
-        selectors: {
-          'span&:not([role=button]):hover': {
-            backgroundColor: 'transparent',
-          },
-        },
       },
     },
     outlined: {

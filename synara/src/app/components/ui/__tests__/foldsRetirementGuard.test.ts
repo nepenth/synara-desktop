@@ -51,7 +51,7 @@ test('retired primitives are no longer imported or re-exported from folds', () =
   assert.deepEqual(offenders, []);
 });
 
-test('Synara Spinner, Badge, Switch, and Line preserve ADR 0006 accessibility invariants', () => {
+test('Synara retired-folds primitives preserve ADR 0006 accessibility invariants', () => {
   const uiIndex = read('src/app/components/ui/index.ts');
   const settingTile = read('src/app/components/setting-tile/SettingTile.tsx');
   const spinner = read('src/app/components/ui/Spinner.tsx');
@@ -94,16 +94,25 @@ test('Synara Spinner, Badge, Switch, and Line preserve ADR 0006 accessibility in
   assert.match(lineCss, /Vertical:/);
 
   const headerTsx = read('src/app/components/ui/Header.tsx');
+  const headerCss = read('src/app/components/ui/Header.css.ts');
+  const avatarTsx = read('src/app/components/ui/Avatar.tsx');
   const avatarCss = read('src/app/components/ui/Avatar.css.ts');
   const chipTsx = read('src/app/components/ui/Chip.tsx');
   const chipCss = read('src/app/components/ui/Chip.css.ts');
 
   assert.match(headerTsx, /AsHeader = 'header'/);
+  assert.match(headerCss, /height: '2\.5rem'/);
+  assert.match(avatarTsx, /AsAvatar = 'span'/);
   assert.match(avatarCss, /&:focus-visible/);
+  assert.match(avatarCss, /&:disabled, &\[aria-disabled=true\]/);
+  assert.match(avatarCss, /AvatarImage = style\(\[\s*DefaultReset,/);
+  assert.match(avatarCss, /AvatarFallback = style\(\[\s*DefaultReset,/);
   assert.match(chipTsx, /data-ui-before=/);
   assert.match(chipTsx, /data-ui-after=/);
   assert.match(chipCss, /prefers-reduced-motion: reduce/);
   assert.match(chipCss, /prefers-contrast: more/);
+  assert.match(chipCss, /boxShadow: `inset 0 0 0/);
+  assert.match(chipCss, /span&:not\(\[role=button\]\), div&:not\(\[role=button\]\)/);
   assert.match(chipCss, /&:focus-visible/);
   assert.match(chipCss, /&:disabled, &\[aria-disabled=true\]/);
 });
