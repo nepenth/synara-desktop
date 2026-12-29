@@ -30,6 +30,7 @@ synara-core = { path = "../crates/synara-core", version = "0.1.0", default-featu
   "x509-identity",
 ] }
 synara-embeds = { workspace = true }
+synara-live-voice = { workspace = true }
 keyring = { version = "3.6.3", default-features = false, features = [
   "apple-native",
   "linux-native-sync-persistent",

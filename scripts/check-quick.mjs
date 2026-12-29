@@ -21,6 +21,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const WORKSPACE_CRATES = {
   "crates/synara-core": "synara-core",
   "crates/synara-embeds": "synara-embeds",
+  "crates/synara-live-voice": "synara-live-voice",
   "crates/synara-nse-core": "synara-nse-core",
   "crates/synara-core-bindgen": "synara-core-bindgen",
 };

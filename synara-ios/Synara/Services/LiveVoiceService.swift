@@ -29,18 +29,37 @@ private enum LiveVoiceClock {
     static let maxMessageBytes = 1_048_576
 }
 
-/// Pure, unit-tested audio stability policies matching `synara-core` and Desktop.
+/// Pure, unit-tested audio stability policies backed by `synara-live-voice` via `SynaraCore`.
 enum LiveVoicePlaybackPolicy {
     static let prebufferSeconds: Double = LiveVoiceClock.prebufferSeconds
     static let prebufferMaxWaitSeconds: TimeInterval = LiveVoiceClock.prebufferMaxWaitSeconds
     static let summaryQuietDrainSeconds: TimeInterval = LiveVoiceClock.summaryDrainMinimum
 
+    private static func clampedSampleRate(_ sampleRate: Double) -> UInt32 {
+        guard sampleRate.isFinite, sampleRate > 0 else { return 0 }
+        let rounded = sampleRate.rounded()
+        guard rounded < Double(UInt32.max) else { return UInt32.max }
+        return UInt32(rounded)
+    }
+
+    private static func clampedSampleCount(_ samples: Int) -> UInt32 {
+        guard samples > 0 else { return 0 }
+        return samples >= Int(UInt32.max) ? UInt32.max : UInt32(samples)
+    }
+
+    private static func clampedMilliseconds(_ seconds: TimeInterval) -> UInt64 {
+        guard seconds.isFinite, seconds > 0 else { return 0 }
+        let ms = (seconds * 1_000.0).rounded()
+        guard ms < Double(UInt64.max) else { return UInt64.max }
+        return UInt64(ms)
+    }
+
     static func prebufferSamples(forSampleRate sampleRate: Double) -> Int {
-        max(1_920, Int(sampleRate * prebufferSeconds))
+        Int(SynaraCore.liveVoicePrebufferSamples(sampleRate: clampedSampleRate(sampleRate)))
     }
 
     static func shouldFlushPlaybackOnYield(pttMode: Bool, pttPressed: Bool) -> Bool {
-        !pttMode || pttPressed
+        SynaraCore.liveVoiceShouldFlushPlaybackOnYield(pttMode: pttMode, pttPressed: pttPressed)
     }
 
     static func shouldCloseSummaryAfterDrain(
@@ -49,12 +68,14 @@ enum LiveVoicePlaybackPolicy {
         sinceLastAudio: TimeInterval,
         maxDrainTimeout: TimeInterval
     ) -> Bool {
-        if sinceReplyDone >= maxDrainTimeout {
-            return true
-        }
-        return queuedSamples == 0
-            && sinceReplyDone >= summaryQuietDrainSeconds
-            && sinceLastAudio >= summaryQuietDrainSeconds
+        SynaraCore.liveVoiceShouldCloseSummaryAfterDrain(
+            queuedSamples: clampedSampleCount(queuedSamples),
+            nowMonoMs: 0,
+            playbackUntilMonoMs: 0,
+            sinceReplyDoneMs: clampedMilliseconds(sinceReplyDone),
+            sinceLastAudioMs: clampedMilliseconds(sinceLastAudio),
+            maxDrainTimeoutMs: clampedMilliseconds(maxDrainTimeout)
+        )
     }
 
     static func shouldStartPrebufferedPlayback(
@@ -64,12 +85,13 @@ enum LiveVoicePlaybackPolicy {
         unprimedWait: TimeInterval,
         sampleRate: Double
     ) -> Bool {
-        if primed || scheduledSamples > 0 {
-            return pendingSamples > 0
-        }
-        guard pendingSamples > 0 else { return false }
-        return pendingSamples >= prebufferSamples(forSampleRate: sampleRate)
-            || unprimedWait >= prebufferMaxWaitSeconds
+        SynaraCore.liveVoiceShouldStartPrebufferedPlayback(
+            pendingSamples: clampedSampleCount(pendingSamples),
+            scheduledSamples: clampedSampleCount(scheduledSamples),
+            primed: primed,
+            unprimedWaitMs: clampedMilliseconds(unprimedWait),
+            sampleRate: clampedSampleRate(sampleRate)
+        )
     }
 }
 

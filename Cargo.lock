@@ -6911,6 +6911,7 @@ dependencies = [
  "sha1 0.11.0",
  "synara-core",
  "synara-embeds",
+ "synara-live-voice",
  "tar",
  "tauri",
  "tauri-build",
@@ -6956,6 +6957,7 @@ dependencies = [
  "serde_json",
  "sha2 0.11.3",
  "synara-embeds",
+ "synara-live-voice",
  "tokio",
  "ts-rs",
  "uniffi",
@@ -6982,6 +6984,16 @@ dependencies = [
  "tokio",
  "url",
  "wiremock",
+]
+
+[[package]]
+name = "synara-live-voice"
+version = "0.1.0"
+dependencies = [
+ "regex",
+ "serde",
+ "serde_json",
+ "url",
 ]
 
 [[package]]

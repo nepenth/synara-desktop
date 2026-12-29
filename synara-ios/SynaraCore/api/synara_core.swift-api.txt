@@ -1333,8 +1333,12 @@ public func liveVoiceNormalizeModel(raw: String?) -> String
 public func liveVoiceNormalizeRoomInstructions(raw: String?) -> String
 public func liveVoiceNormalizeVoiceId(raw: String?) -> String
 public func liveVoicePcm16Rms(pcm16Le: Data) -> Float
+public func liveVoicePrebufferSamples(sampleRate: UInt32) -> UInt32
 public func liveVoiceSanitizeForSummary(raw: String, senderName: String?) -> String?
 public func liveVoiceScrubError(raw: String, token: String?) -> String
+public func liveVoiceShouldCloseSummaryAfterDrain(queuedSamples: UInt32, nowMonoMs: UInt64, playbackUntilMonoMs: UInt64, sinceReplyDoneMs: UInt64, sinceLastAudioMs: UInt64, maxDrainTimeoutMs: UInt64) -> Bool
+public func liveVoiceShouldFlushPlaybackOnYield(pttMode: Bool, pttPressed: Bool) -> Bool
+public func liveVoiceShouldStartPrebufferedPlayback(pendingSamples: UInt32, scheduledSamples: UInt32, primed: Bool, unprimedWaitMs: UInt64, sampleRate: UInt32) -> Bool
 public func liveVoiceShouldTransmitMic(pttMode: Bool, pttPressed: Bool, muted: Bool, playbackActive: Bool, hardwareAecActive: Bool, allowBargeIn: Bool, interrupted: Bool) -> Bool
 public func liveVoiceValidateEndpoint(raw: String) -> LiveVoiceUrlValidationDto
 public func loginFlows(homeserverUrl: String, appVersion: String) async throws -> [LoginFlowDto]
