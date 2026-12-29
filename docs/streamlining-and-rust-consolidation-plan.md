@@ -81,8 +81,14 @@ and no Rust desktop UI rewrite).
 | **Phase 4A** | Done | `774efd6c` | Extracted pure `crates/synara-types` (zero `uniffi`/SDK deps; 166 TS DTOs, 0 diff; NSE Release simulator appex unchanged at `14,370,120` bytes) |
 | **Phase 4B** | Done | `9d0f03fd` | Decoupled `src-tauri/src/lib.rs` `synara-media` protocol from direct `matrix_sdk`/`ruma` types |
 | **Phase 4A+4B Review** | Done | `01ad082f` | Grok 4.7 xhigh P3 CI follow-ups (`check-quick`, Synapse scope, Windows spike) |
-| **Phase 4C** | Remaining | — | Move desktop `ManagedMatrixSession` (`src-tauri/src/matrix/auth/`, ~10.1k non-test LOC / 42 direct `client.*` calls) into Core-owned session lifecycle and drop direct prod `matrix-sdk` from `src-tauri/Cargo.toml` |
-| **Phase 5** | Remaining | — | Retire `folds` across 374 TS/TSX files (top imports: `Text` 226, `Box` 213, `config` 208, `Icons` 181, `Icon` 179, `Button` 121, `toRem` 119, `color` 112, `Spinner` 95, `IconButton` 93) onto ADR 0006 primitives (requires `synara/node_modules`) |
+| **Phase 4C** | Done | `98d56bd0` | Dropped direct prod `matrix-sdk` from `src-tauri/Cargo.toml` (kept `[dev-dependencies]`); added `SessionClient`, `SessionAuthKind`, `restore_oauth_session`, and progress media helpers in `synara-core`; enforced in `crates/xtask` (`669/669` `src-tauri` tests, 0 `Cargo.lock` diff) |
+| **Phase 4C Review** | Done | `cfedf1ce` | Grok 4.7 xhigh fixes: updated `p4_s36_desktop_media_cutover` guard, tightened `xtask` normal+build checks for all 5 SDK crates + moved desktop SDK features, restored device-delete session mutex serialization, removed duplicate `#[cfg(test)]` |
+| **Phase 5A** | Done | `b4ad2ba1` | Replaced `folds` `Spinner`, `Badge`, `Switch`, and `Line` across 126 files with ADR 0006 primitives under `synara/src/app/components/ui/` + `foldsRetirementGuard.test.ts` (`1,870/1,870` modernization tests, build green) |
+| **Phase 5A Review** | Done | `203f3ae8` | Grok 4.7 xhigh fixes: matched `folds` `Spinner` timing + `DefaultReset`, re-enabled unnamed-switch scan in `nativeTimelineAccessibility.test.ts`, fixed disabled+high-contrast `Switch` opacity, added `Badge` disabled rule, broadened retirement guard |
+| **Phase 5B** | Done | `060f8a43` | Replaced `folds` `Header`, `Avatar` (`AvatarImage`, `AvatarFallback`), and `Chip` across 91 files with ADR 0006 primitives (`1,870/1,870` modernization tests, build green) |
+| **Phase 5B Review** | Done | `d1d86b16` | Grok 4.7 xhigh fixes: added disabled `Avatar` state + `DefaultReset` on `AvatarImage`/`AvatarFallback`, fixed static `span`/`div` `Chip` hover specificity and `prefers-contrast` inset outline, extended retirement guard |
+| **Phase 4D** | Remaining | — | Move desktop `ManagedMatrixSession` (`src-tauri/src/matrix/auth/`, ~10.1k non-test LOC) into Core-owned session lifecycle |
+| **Phase 5C+** | Remaining | — | Retire remaining `folds` imports across 383 TS/TSX files (top: `Text` 226, `config` 214, `Box` 213, `Icons` 182, `Icon` 180, `toRem` 123, `Button` 121, `color` 119, `IconButton` 93, `Input` 55, `as` 54, `Scroll` 54, `Menu` 51, `MenuItem` 43, `RectCords` 42, `DefaultReset` 42, `PopOut` 41, `Overlay` 32, `OverlayBackdrop` 32, `OverlayCenter` 31) onto ADR 0006 primitives (also migrate `synara/e2e/room-list-harness/avatar.tsx`) |
 
 ## Open real-world proof gates (tracked separately)
 
