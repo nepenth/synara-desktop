@@ -181,8 +181,8 @@ Target boundary:
 Synara Desktop sets its CSP in `src-tauri/tauri.conf.json` (`app.security.csp`;
 `devCsp` adds the Vite dev server's loopback HTTP and WebSocket sources and is
 used only by `tauri dev`). The baseline is `default-src 'self'` with hardening
-directives (`base-uri 'none'`, `object-src 'none'`, `frame-src 'none'`,
-`form-action 'none'`). The renderer no longer talks to homeservers after
+directives (`base-uri 'none'`, `object-src 'none'`, `form-action 'none'`;
+`frame-src` allows only `https://platform.twitter.com` for official X embeds). The renderer no longer talks to homeservers after
 sign-in: sync, media and every Matrix request go through Rust commands and the
 `synara-media:` protocol. The following sources deviate from the baseline.
 `src-tauri/src/lib.rs` (`csp_tests`) pins them.
@@ -195,7 +195,7 @@ sign-in: sync, media and every Matrix request go through Rust commands and the
 | `img-src` | `blob:` | Object URLs for local previews before upload and for decrypted media. |
 | `img-src` `media-src` `connect-src` | `synara-media:` | The Rust media protocol (`src-tauri/src/lib.rs`) serves every Matrix image, video, audio and PDF, decrypted by the SDK. |
 | `img-src` | `https://static.klipy.com` `https://static1.klipy.com` `https://static2.klipy.com` `https://*.giphy.com` | GIF search results, and GIF links played inline in the timeline, from the built-in Klipy and GIPHY providers (search is off unless `config.json` configures `gifPicker`). Both providers require their media to be loaded straight from their CDNs, never re-hosted, so these GIFs are sent as links. A custom GIF endpoint also needs its media host added here. |
-| `img-src` `media-src` | `https://pbs.twimg.com` `https://video.twimg.com` | X post cards, on by default (Settings > General > Show X Posts): the author avatar, photos and video of an x.com link. The post JSON itself is fetched natively (`desktop_x_post`), because X's endpoint refuses browser origins. |
+| `frame-src` | `https://platform.twitter.com` | X post cards, on by default (Settings › Media & links › Show X posts): renders X's official sandboxed `platform.twitter.com/embed/Tweet.html` embed with `dnt=true` (replacing direct `cdn.syndication.twimg.com` fetches, which X now blocks with HTTP 403). On macOS/Linux, `on_navigation` filters subframe `Tweet.html` loads via `desktop_navigation::is_allowed_x_embed_navigation` and `on_page_load` bounces any non-app main-frame load back to the app origin. On Windows, `on_navigation` stays strictly app-origin (`is_app_navigation`); parent CSP `frame-src` constrains the iframe origin, `desktop_bridge.js` guards `window.top === window` and the app origin, and `capabilities/main.json` grants zero `remote` permissions (upstream WebView2 injects init scripts into subframes). Desktop iframes use default webview storage (disclosed in Settings); iOS uses `WKWebsiteDataStore.nonPersistent()`. |
 | `font-src` | `data:` | Embedded icon and font data URIs shipped with the bundled frontend assets. |
 | `media-src` | `data:` `blob:` | Local audio/video previews and object-URL playback. |
 | `connect-src` | `blob:` | `fetch` of object URLs (image viewer download, pdf.js). |

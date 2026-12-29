@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Box, Text } from 'folds';
 import { isDesktopPlatform, openPlatformExternalUrl } from '../../platform';
+import { ThemeKind, useOptionalThemeKind } from '../../hooks/useTheme';
 import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desktop';
 import type { InlineGifLink } from '../../utils/gifLinks';
 import {
@@ -8,7 +9,16 @@ import {
   fetchFacebookVideo,
   type FacebookVideo,
 } from '../../utils/facebookEmbed';
-import { fetchXPost, xStatusId, type XPost, type XPostMedia } from '../../utils/xEmbed';
+import {
+  X_EMBED_DEFAULT_HEIGHT,
+  X_EMBED_LOAD_TIMEOUT_MS,
+  X_EMBED_ORIGIN,
+  parseXEmbedMessage,
+  sanitizeXEmbedId,
+  xEmbedIframeUrl,
+  xStatusId,
+  type XEmbedTheme,
+} from '../../utils/xEmbed';
 import * as htmlCss from './nativeTimelineHtml.css';
 
 const openExternal: React.MouseEventHandler<HTMLAnchorElement> = (evt) => {
@@ -45,106 +55,94 @@ export function NativeInlineGif({ gif }: { gif: InlineGifLink }) {
   );
 }
 
-const mediaAspect = (media: XPostMedia): string | undefined =>
-  media.width && media.height ? `${media.width} / ${media.height}` : undefined;
-
-function XPostMediaView({ media }: { media: XPostMedia }) {
-  if (media.kind === 'photo') {
-    return (
-      <img
-        className={htmlCss.XPostMedia}
-        style={{ aspectRatio: mediaAspect(media) }}
-        src={media.url}
-        alt=""
-        loading="lazy"
-        referrerPolicy="no-referrer"
-      />
-    );
-  }
-  // X's "GIFs" are short MP4s: they loop silently like a GIF would.
-  const gif = media.kind === 'gif';
-  return (
-    // eslint-disable-next-line jsx-a11y/media-has-caption -- X provides no caption track.
-    <video
-      className={htmlCss.XPostMedia}
-      style={{ aspectRatio: mediaAspect(media) }}
-      src={media.src}
-      poster={media.poster}
-      controls={!gif}
-      autoPlay={gif}
-      loop={gif}
-      muted={gif}
-      playsInline
-      preload="metadata"
-      data-testid="x-post-video"
-    />
-  );
-}
-
-export function NativeXPostCard({ post }: { post: XPost }) {
-  const media = post.media.slice(0, post.media[0]?.kind === 'photo' ? 4 : 1);
-  return (
-    <div className={htmlCss.XPostCard} data-testid="x-post-card">
-      <Box alignItems="Center" gap="200">
-        {post.avatarUrl ? (
-          <img
-            className={htmlCss.XPostAvatar}
-            src={post.avatarUrl}
-            alt=""
-            referrerPolicy="no-referrer"
-          />
-        ) : null}
-        <Box direction="Column" style={{ minWidth: 0 }}>
-          <Text size="T300" truncate style={{ fontWeight: 600 }}>
-            {post.authorName}
-          </Text>
-          <Text size="T200" truncate priority="300">
-            @{post.authorHandle}
-          </Text>
-        </Box>
-      </Box>
-      {post.text ? (
-        <Text size="T300" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-          {post.text}
-        </Text>
-      ) : null}
-      {media.length > 0 ? (
-        <div className={media.length > 1 ? htmlCss.XPostMediaGrid : undefined}>
-          {media.map((item) => (
-            <XPostMediaView key={item.kind === 'photo' ? item.url : item.src} media={item} />
-          ))}
-        </div>
-      ) : null}
-      <a
-        className={htmlCss.XPostSource}
-        href={post.url}
-        target="_blank"
-        rel="noreferrer noopener"
-        onClick={openExternal}
-      >
-        View on X
-      </a>
-    </div>
-  );
-}
-
-/** The X card for an x.com or twitter.com status link; nothing while loading or if X has no post. */
+/**
+ * The official X embed frame for an x.com or twitter.com status link; hidden
+ * while loading and removed if X reports `no_results`, errors, or times out.
+ */
 export function NativeXPostEmbed({ url }: { url: string }) {
-  const [post, setPost] = useState<XPost>();
+  const reactId = useId();
+  const themeKind = useOptionalThemeKind();
+  const theme: XEmbedTheme = themeKind === ThemeKind.Light ? 'light' : 'dark';
+  const statusId = xStatusId(url);
+  const desktop = isSynaraDesktop();
+  const [generation, setGeneration] = useState(0);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
+  const [height, setHeight] = useState<number>();
+  const iframeRef = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
-    setPost(undefined);
-    if (!xStatusId(url) || !isSynaraDesktop()) return undefined;
-    let cancelled = false;
-    void fetchXPost(url, invokeDesktopWithAvailability).then((next) => {
-      if (!cancelled) setPost(next);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [url]);
+    setGeneration((prev) => prev + 1);
+    setStatus('loading');
+    setHeight(undefined);
+  }, [statusId, theme]);
 
-  return post ? <NativeXPostCard post={post} /> : null;
+  const embedId = sanitizeXEmbedId(`${reactId}-${generation}`);
+  const iframeUrl =
+    desktop && statusId ? xEmbedIframeUrl({ id: statusId, embedId, theme }) : undefined;
+
+  useEffect(() => {
+    if (!iframeUrl || status !== 'loading') return undefined;
+    const timer = window.setTimeout(() => {
+      setStatus((prev) => (prev === 'loading' ? 'unavailable' : prev));
+    }, X_EMBED_LOAD_TIMEOUT_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [iframeUrl, status]);
+
+  useEffect(() => {
+    if (!iframeUrl) return undefined;
+    const handleMessage = (event: MessageEvent) => {
+      if (event.origin !== X_EMBED_ORIGIN || event.source !== iframeRef.current?.contentWindow) {
+        return;
+      }
+      const parsed = parseXEmbedMessage(event.data, embedId);
+      if (!parsed) return;
+      if (parsed.kind === 'resize') {
+        setHeight(parsed.height);
+        setStatus('ready');
+      } else if (parsed.kind === 'rendered') {
+        setStatus('ready');
+      } else if (parsed.kind === 'no_results') {
+        setStatus('unavailable');
+      }
+    };
+    window.addEventListener('message', handleMessage);
+    return () => {
+      window.removeEventListener('message', handleMessage);
+    };
+  }, [iframeUrl, embedId]);
+
+  if (!iframeUrl || status === 'unavailable') return null;
+
+  return (
+    <div
+      className={htmlCss.XPostEmbedFrame}
+      data-testid="x-post-card"
+      style={
+        status === 'loading'
+          ? { height: 0, opacity: 0, overflow: 'hidden', marginTop: 0, pointerEvents: 'none' }
+          : undefined
+      }
+    >
+      <iframe
+        ref={iframeRef}
+        className={htmlCss.XPostEmbedIframe}
+        src={iframeUrl}
+        title="X post"
+        referrerPolicy="no-referrer"
+        sandbox="allow-scripts allow-same-origin allow-popups"
+        allow="fullscreen"
+        allowFullScreen
+        onError={() => setStatus('unavailable')}
+        style={{
+          height: status === 'ready' ? (height ?? X_EMBED_DEFAULT_HEIGHT) : X_EMBED_DEFAULT_HEIGHT,
+          colorScheme: theme,
+        }}
+        data-testid="x-post-embed-iframe"
+      />
+    </div>
+  );
 }
 
 const facebookVideoAspect = (video: FacebookVideo): string | undefined => {
