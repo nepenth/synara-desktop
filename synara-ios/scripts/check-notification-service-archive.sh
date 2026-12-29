@@ -12,18 +12,24 @@ if [[ -z "$product_path" || ! -d "$product_path" ]]; then
   exit 1
 fi
 
-if [[ "$product_path" == *.app ]]; then
+if [[ "$product_path" == *.appex ]]; then
+  appex="$product_path"
+  app_path=""
+elif [[ "$product_path" == *.app ]]; then
   app_path="$product_path"
+  appex="$app_path/PlugIns/SynaraNotificationService.appex"
 else
   app_path="$product_path/Products/Applications/Synara.app"
+  appex="$app_path/PlugIns/SynaraNotificationService.appex"
 fi
-appex="$app_path/PlugIns/SynaraNotificationService.appex"
 if [[ ! -d "$appex" ]]; then
   echo "Release archive is missing SynaraNotificationService.appex: $appex" >&2
   exit 1
 fi
 
-"$repo_root/synara-ios/scripts/check-notification-capabilities.sh" "$app_path"
+if [[ -n "$app_path" ]]; then
+  "$repo_root/synara-ios/scripts/check-notification-capabilities.sh" "$app_path"
+fi
 
 executable_name="$(plutil -extract CFBundleExecutable raw "$appex/Info.plist")"
 executable="$appex/$executable_name"

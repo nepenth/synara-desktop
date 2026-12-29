@@ -8,6 +8,7 @@ members = [
   "crates/synara-embeds",
   "crates/synara-live-voice",
   "crates/synara-nse-core",
+  "crates/xtask",
   "src-tauri",
 ]
 

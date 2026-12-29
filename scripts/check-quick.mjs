@@ -24,6 +24,7 @@ const WORKSPACE_CRATES = {
   "crates/synara-live-voice": "synara-live-voice",
   "crates/synara-nse-core": "synara-nse-core",
   "crates/synara-core-bindgen": "synara-core-bindgen",
+  "crates/xtask": "xtask",
 };
 // Edits here can change every crate's build.
 const WORKSPACE_WIDE = ["Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo/", "clippy.toml"];

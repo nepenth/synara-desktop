@@ -89,12 +89,7 @@ repo_root="$(cd .. && pwd)"
 source "$repo_root/scripts/lib/rust-cache.sh"
 synara_configure_rust_cache "$repo_root"
 
-checker="$repo_root/scripts/check-synara-core-swift-scaffold.mjs"
-if [[ ! -f "$checker" ]]; then
-  echo "SynaraCore Swift scaffold checker is required at $checker" >&2
-  exit 127
-fi
-node "$checker"
+(cd "$repo_root" && cargo xtask check-swift-scaffold)
 
 nse_checker="$repo_root/scripts/check-synara-nse-core-isolation.mjs"
 if [[ ! -f "$nse_checker" ]]; then
@@ -294,6 +289,25 @@ if [[ "${RUN_IOS_TESTS:-0}" == "1" ]]; then
     "${UNSIGNED_BUILD_ARGS[@]}"
   )
   "${test_command[@]}"
+fi
+
+# Fast PR regression guard (~8s): build ONLY the Release simulator NSE appex
+# reusing the already-built simulator XCFramework and cached SourcePackages.
+if [[ "${CHECK_IOS_NSE_SIZE:-1}" == "1" ]]; then
+  xcodebuild \
+    -project Synara.xcodeproj \
+    -target SynaraNotificationService \
+    -configuration Release \
+    -sdk iphonesimulator \
+    SYMROOT="$DERIVED_DATA_PATH/nse-release-check/sym" \
+    OBJROOT="$DERIVED_DATA_PATH/nse-release-check/obj" \
+    "${PACKAGE_ARGS[@]}" \
+    build \
+    "${UNSIGNED_BUILD_ARGS[@]}"
+
+  scripts/check-notification-service-archive.sh \
+    "$DERIVED_DATA_PATH/nse-release-check/sym/Release-iphonesimulator/SynaraNotificationService.appex" \
+    "$RESULT_BUNDLE_DIR"
 fi
 
 # The simulator product cannot prove the architecture, linkage, or stripped

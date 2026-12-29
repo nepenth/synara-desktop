@@ -138,8 +138,11 @@ jobs:
         run: cargo clippy --locked --all-targets -- -D warnings
         working-directory: src-tauri
 
+      - name: Run xtask governance checks
+        run: cargo xtask check --skip-js-tests
+
       - name: Lint shared Rust workspace
-        run: cargo clippy --locked -p synara-core -p synara-embeds -p synara-live-voice -p synara-nse-core -p synara-core-bindgen --all-targets -- -D warnings
+        run: cargo clippy --locked -p synara-core -p synara-embeds -p synara-live-voice -p synara-nse-core -p synara-core-bindgen -p xtask --all-targets -- -D warnings
 
       # Desktop-only Core features are otherwise only compiled through src-tauri.
       - name: Lint desktop-only Core features
@@ -190,7 +193,7 @@ jobs:
         if: matrix.shard == 'core-workspace'
         env:
           RUST_TEST_THREADS: 4
-        run: cargo test --locked -p synara-core -p synara-embeds -p synara-live-voice -p synara-nse-core -p synara-core-bindgen
+        run: cargo test --locked -p synara-core -p synara-embeds -p synara-live-voice -p synara-nse-core -p synara-core-bindgen -p xtask
 
       - name: Test desktop-only Core features
         if: matrix.shard == 'core-desktop-features'
@@ -256,10 +259,10 @@ jobs:
           SYNARA_APPLE_BINDGEN_TARGET_DIR: ${{ github.workspace }}/target
         run: |
           (cd src-tauri && cargo test --locked --no-run)
-          cargo test --locked --no-run -p synara-core -p synara-embeds -p synara-live-voice -p synara-nse-core -p synara-core-bindgen
+          cargo test --locked --no-run -p synara-core -p synara-embeds -p synara-live-voice -p synara-nse-core -p synara-core-bindgen -p xtask
           cargo test --locked --no-run -p synara-core --features search-index,x509-identity
           (cd src-tauri && cargo clippy --locked --all-targets)
-          cargo clippy --locked -p synara-core -p synara-embeds -p synara-live-voice -p synara-nse-core -p synara-core-bindgen --all-targets
+          cargo clippy --locked -p synara-core -p synara-embeds -p synara-live-voice -p synara-nse-core -p synara-core-bindgen -p xtask --all-targets
           cargo clippy --locked -p synara-core --features search-index,x509-identity --all-targets
           scripts/generate-ts-dto.sh
           scripts/check-swift-api-snapshot.sh
@@ -508,7 +511,7 @@ jobs:
         uses: ./.github/actions/setup-xcode-cache
 
       - name: Check SynaraCore Swift scaffold
-        run: node scripts/check-synara-core-swift-scaffold.mjs
+        run: cargo xtask check-swift-scaffold
 
       - name: Check SynaraNseCore isolation
         run: node scripts/check-synara-nse-core-isolation.mjs
@@ -581,7 +584,7 @@ jobs:
         uses: ./.github/actions/setup-xcode-cache
 
       - name: Check SynaraCore Swift scaffold
-        run: node scripts/check-synara-core-swift-scaffold.mjs
+        run: cargo xtask check-swift-scaffold
 
       - name: Check SynaraNseCore isolation
         run: node scripts/check-synara-nse-core-isolation.mjs
@@ -639,7 +642,7 @@ jobs:
         uses: ./.github/actions/setup-xcode-cache
 
       - name: Check SynaraCore Swift scaffold
-        run: node scripts/check-synara-core-swift-scaffold.mjs
+        run: cargo xtask check-swift-scaffold
 
       - name: Check SynaraNseCore isolation
         run: node scripts/check-synara-nse-core-isolation.mjs
