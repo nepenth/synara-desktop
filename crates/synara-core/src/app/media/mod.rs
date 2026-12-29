@@ -24,7 +24,9 @@ pub use bounded::{
 };
 pub use cache::{
     clear_hot_media_cache, clear_hot_media_cache_for_client, clear_hot_media_cache_for_user,
-    fetch_media_cached, HotMediaCache, HOT_MEDIA_CACHE_MAX_BYTES, HOT_MEDIA_CACHE_MAX_ITEM_BYTES,
+    fetch_file_bytes, fetch_media_cached, fetch_plain_mxc_file_bytes,
+    fetch_plain_mxc_thumbnail_bytes, fetch_thumbnail_bytes, HotMediaCache,
+    HOT_MEDIA_CACHE_MAX_BYTES, HOT_MEDIA_CACHE_MAX_ITEM_BYTES,
 };
 #[cfg(test)]
 pub(crate) use cache::{
