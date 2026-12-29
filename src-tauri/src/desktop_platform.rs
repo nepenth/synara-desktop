@@ -11,14 +11,14 @@
 
 use std::sync::Arc;
 
-use tauri::{AppHandle, Emitter, Manager, Runtime};
+use tauri::{AppHandle, Manager, Runtime};
 
 use synara_core::platform::{
     CrossSigningStatusFuture, CryptoStatusFuture, MediaConfigFuture, Platform,
     PlatformCryptoStatus, PlatformStatus, PlatformSyncStatus, SecretStorageStatusFuture,
     SecretVault, SyncStatusFuture, UnavailableSecretVault,
 };
-use synara_core::transport::{MatrixIpcEnvelope, MatrixIpcError, MatrixIpcErrorCategory};
+use synara_core::transport::{MatrixIpcError, MatrixIpcErrorCategory};
 
 use crate::desktop_tray;
 
@@ -34,21 +34,6 @@ impl<R: Runtime> TauriPlatform<R> {
 }
 
 impl<R: Runtime> Platform for TauriPlatform<R> {
-    /// Push one protocol envelope to the renderer stream.
-    ///
-    /// P1.6: envelope topic/body map 1:1 to the existing Tauri event names so
-    /// renderer behavior is unchanged when P2 routes callers through this seam.
-    fn emit(&self, envelope: MatrixIpcEnvelope) -> Result<(), MatrixIpcError> {
-        let topic = envelope.kind();
-        let body = envelope
-            .to_json_value()
-            .map_err(|_| MatrixIpcError::new(MatrixIpcErrorCategory::SdkInvariant))?;
-        self.app.emit(topic, body).map_err(|error| {
-            MatrixIpcError::new(MatrixIpcErrorCategory::SdkInvariant)
-                .with_diagnostic(error.to_string())
-        })
-    }
-
     /// Secret vault. P1.6: fail-closed stub — no reads/writes are attempted
     /// until the P2 keychain/Secret Service wiring replaces this.
     fn secret_store(&self) -> Arc<dyn SecretVault + Send + Sync> {

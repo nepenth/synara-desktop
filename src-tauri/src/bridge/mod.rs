@@ -1,4 +1,4 @@
-//! Thin desktop adapters for the transport-neutral shared Core.
+//! Thin desktop adapters calling typed [`synara_core::Core`] methods.
 
 pub(crate) mod agent_approval_history;
 pub(crate) mod agent_notification_preferences;

@@ -385,8 +385,12 @@ fn test_runtime() -> tokio::runtime::Runtime {
 fn shared_core_constructs_and_retains_the_built_in_core() {
     let shared_core = SharedCore::new();
     assert!(
-        !shared_core.core.registered_commands().is_empty(),
-        "P4-S2 must retain a real Core with its built-in registry"
+        shared_core
+            .core
+            .session_snapshot()
+            .expect("Core session snapshot succeeds")
+            .is_none(),
+        "P4-S2 must retain a real Core starting logged out"
     );
 }
 
@@ -421,8 +425,12 @@ fn shared_core_with_secret_store_round_trips_through_the_callback() {
     ))));
     let shared = SharedCore::new_with_secret_store(store);
     assert!(
-        !shared.core.registered_commands().is_empty(),
-        "P4-S3a must still retain a real Core"
+        shared
+            .core
+            .session_snapshot()
+            .expect("Core session snapshot succeeds")
+            .is_none(),
+        "P4-S3a must still retain a real Core starting logged out"
     );
 }
 

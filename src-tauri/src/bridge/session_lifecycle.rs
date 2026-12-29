@@ -130,7 +130,7 @@ mod tests {
         PlatformStatus, PlatformSyncFailure, PlatformSyncStatus, PlatformSyncStatusError,
         SecretVault, UnavailableSecretVault,
     };
-    use synara_core::transport::{MatrixIpcEnvelope, MatrixIpcError};
+    use synara_core::transport::MatrixIpcError;
 
     use super::*;
 
@@ -142,10 +142,6 @@ mod tests {
     }
 
     impl Platform for TestPlatform {
-        fn emit(&self, _envelope: MatrixIpcEnvelope) -> Result<(), MatrixIpcError> {
-            Ok(())
-        }
-
         fn secret_store(&self) -> Arc<dyn SecretVault + Send + Sync> {
             Arc::new(UnavailableSecretVault)
         }

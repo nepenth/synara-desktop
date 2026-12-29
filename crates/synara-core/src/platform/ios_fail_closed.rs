@@ -11,7 +11,7 @@ use super::{
     PlatformCrossSigningStatusError, PlatformCryptoStatusError, PlatformMediaConfigError,
     PlatformStatus, PlatformSyncStatusError, SecretVault, SyncStatusFuture, UnavailableSecretVault,
 };
-use crate::transport::{MatrixIpcEnvelope, MatrixIpcError};
+use crate::transport::MatrixIpcError;
 
 /// Unauthenticated requests before the shell names its app version.
 const IOS_FALLBACK_USER_AGENT: &str = "Synara-iOS-Core/1.0";
@@ -19,8 +19,8 @@ const IOS_FALLBACK_USER_AGENT: &str = "Synara-iOS-Core/1.0";
 /// iOS shell placeholder that permits safe Core construction.
 ///
 /// Calls that need a live client return the existing static unavailable or
-/// no-session errors. The typed IPC envelope sink and OS badge/status
-/// sinks are intentional no-ops until the corresponding iOS shell work lands.
+/// no-session errors. OS badge/status sinks are intentional no-ops until the
+/// corresponding iOS shell work lands.
 pub struct IosFailClosedPlatform {
     vault: Arc<dyn SecretVault + Send + Sync>,
     user_agent: String,
@@ -56,10 +56,6 @@ impl IosFailClosedPlatform {
 }
 
 impl Platform for IosFailClosedPlatform {
-    fn emit(&self, _: MatrixIpcEnvelope) -> Result<(), MatrixIpcError> {
-        Ok(())
-    }
-
     fn secret_store(&self) -> Arc<dyn SecretVault + Send + Sync> {
         Arc::clone(&self.vault)
     }

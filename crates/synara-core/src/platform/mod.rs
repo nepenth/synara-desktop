@@ -14,9 +14,7 @@ use crate::app::sync::{
     SyncReadiness, SyncReadinessSnapshot, SYNC_AUTHENTICATION_FAILURE_DIAGNOSTIC_ID,
     SYNC_SERVICE_FAILURE_DIAGNOSTIC_ID,
 };
-use crate::transport::{
-    MatrixIpcEnvelope, MatrixIpcError, MatrixIpcErrorCategory, MAX_WIRE_COUNTER,
-};
+use crate::transport::{MatrixIpcError, MatrixIpcErrorCategory, MAX_WIRE_COUNTER};
 
 mod ios_fail_closed;
 pub use ios_fail_closed::IosFailClosedPlatform;
@@ -622,8 +620,6 @@ pub trait SecretVault: Send + Sync {
 /// opts in; P2 makes this (plus `synara_core::Core`) the only entry points
 /// shells use.
 pub trait Platform: Send + Sync + 'static {
-    /// Push a protocol envelope onto the UI stream (sic the ipc protocol).
-    fn emit(&self, envelope: MatrixIpcEnvelope) -> Result<(), MatrixIpcError>;
     /// Key-value secret vault (session material, keys).
     fn secret_store(&self) -> Arc<dyn SecretVault + Send + Sync>;
     /// Product identity for unauthenticated HTTP requests.

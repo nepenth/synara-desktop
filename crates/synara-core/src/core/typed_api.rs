@@ -1,8 +1,7 @@
-//! Typed Core API: one async method per `matrix_*` command.
+//! Typed Core API: one async method per `matrix_*` operation.
 //!
-//! Shells call these directly instead of building a JSON `CommandEnvelope`
-//! for an in-process round trip. The registry handlers are thin adapters over
-//! the same functions, so both paths share one implementation and wire shape.
+//! Shells call these directly. The original JSON `CommandEnvelope` dispatcher
+//! was retired by ADR 0008.
 
 use super::*;
 
