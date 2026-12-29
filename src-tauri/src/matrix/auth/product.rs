@@ -1,7 +1,7 @@
 //! D0.1–D0.3 product password-login, native session, sync, and timeline ownership.
 //!
 //! This is the only desktop product boundary for password login. The live
-//! `matrix_sdk::Client` and all access/refresh tokens remain in the Rust host.
+//! `synara_core::app::SessionClient` and all access/refresh tokens remain in the Rust host.
 
 use std::path::{Path, PathBuf};
 
@@ -12,17 +12,11 @@ use std::time::{Duration, Instant, SystemTime};
 #[cfg(test)]
 use matrix_sdk::ruma::{
     api::client::room::{create_room, Visibility},
-    Int, OwnedRoomOrAliasId, OwnedServerName, OwnedUserId,
+    Int, OwnedEventId, OwnedMxcUri, OwnedRoomId, OwnedRoomOrAliasId, OwnedServerName,
+    OwnedTransactionId, OwnedUserId,
 };
 
-use matrix_sdk::{
-    media::{MediaFormat, MediaRequestParameters},
-    ruma::{
-        api::client::uiaa, events::room::MediaSource, OwnedEventId, OwnedMxcUri, OwnedRoomId,
-        OwnedTransactionId,
-    },
-    Client,
-};
+use synara_core::app::SessionClient as Client;
 
 #[cfg(test)]
 use super::LoginFlow;

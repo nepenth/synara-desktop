@@ -46,6 +46,14 @@ const NSE_FORBIDDEN_CRATES: &[&str] = &[
     "tokio-tungstenite",
 ];
 
+const DESKTOP_FORBIDDEN_PROD_CRATES: &[&str] = &[
+    "matrix-sdk",
+    "matrix-sdk-ui",
+    "matrix-sdk-crypto",
+    "matrix-sdk-sqlite",
+    "ruma",
+];
+
 #[derive(Debug, Deserialize)]
 pub struct CargoMetadata {
     pub packages: Vec<MetadataPackage>,
@@ -61,6 +69,8 @@ pub struct MetadataPackage {
 #[derive(Debug, Deserialize)]
 pub struct MetadataDependency {
     pub name: String,
+    #[serde(default)]
+    pub kind: Option<String>,
     #[serde(default)]
     pub uses_default_features: bool,
     #[serde(default)]
@@ -215,6 +225,16 @@ pub fn validate_manifest_metadata(meta: &CargoMetadata) -> Result<(), String> {
     for feat in ["search-index", "x509-identity"] {
         if nse.features.contains_key(feat) {
             return Err(format!("synara-nse-core must not define feature {feat}"));
+        }
+    }
+    if let Some(desktop) = meta.packages.iter().find(|p| p.name == "synara") {
+        for dep in &desktop.dependencies {
+            if dep.kind.is_none() && DESKTOP_FORBIDDEN_PROD_CRATES.contains(&dep.name.as_str()) {
+                return Err(format!(
+                    "desktop package synara must not have a normal dependency on {}",
+                    dep.name
+                ));
+            }
         }
     }
     Ok(())
@@ -483,5 +503,48 @@ matrix-sdk v0.21.0 [e2e-encryption]
             "aarch64-apple-ios"
         )
         .is_err());
+    }
+
+    #[test]
+    fn manifest_metadata_rejects_desktop_normal_matrix_sdk_dep_but_allows_dev() {
+        let base_meta = |kind: Option<&str>| CargoMetadata {
+            packages: vec![
+                MetadataPackage {
+                    name: "synara-core".to_owned(),
+                    features: BTreeMap::from([
+                        ("default".to_owned(), vec!["full-uniffi".to_owned()]),
+                        (
+                            "full-uniffi".to_owned(),
+                            vec!["full-app".to_owned(), "dep:uniffi".to_owned()],
+                        ),
+                        ("nse-preview".to_owned(), vec![]),
+                    ]),
+                    dependencies: vec![],
+                },
+                MetadataPackage {
+                    name: "synara-nse-core".to_owned(),
+                    features: BTreeMap::new(),
+                    dependencies: vec![MetadataDependency {
+                        name: "synara-core".to_owned(),
+                        kind: None,
+                        uses_default_features: false,
+                        features: vec!["nse-preview".to_owned()],
+                    }],
+                },
+                MetadataPackage {
+                    name: "synara".to_owned(),
+                    features: BTreeMap::new(),
+                    dependencies: vec![MetadataDependency {
+                        name: "matrix-sdk".to_owned(),
+                        kind: kind.map(str::to_owned),
+                        uses_default_features: false,
+                        features: vec![],
+                    }],
+                },
+            ],
+        };
+
+        assert!(validate_manifest_metadata(&base_meta(None)).is_err());
+        assert!(validate_manifest_metadata(&base_meta(Some("dev"))).is_ok());
     }
 }

@@ -19,13 +19,14 @@ mod preview;
 mod upload_queue;
 
 pub use bounded::{
-    download_media_bounded, download_media_bounded_with_progress, BoundedMediaError,
-    MediaDownloadProgress, MediaProgressSink,
+    download_file_with_progress, download_media_bounded, download_media_bounded_with_progress,
+    download_plain_mxc_file_with_progress, BoundedMediaError, MediaDownloadProgress,
+    MediaProgressSink,
 };
 pub use cache::{
     clear_hot_media_cache, clear_hot_media_cache_for_client, clear_hot_media_cache_for_user,
     fetch_file_bytes, fetch_media_cached, fetch_plain_mxc_file_bytes,
-    fetch_plain_mxc_thumbnail_bytes, fetch_thumbnail_bytes, HotMediaCache,
+    fetch_plain_mxc_thumbnail_bytes, fetch_thumbnail_bytes, HotMediaCache, OwnedMxcUri,
     HOT_MEDIA_CACHE_MAX_BYTES, HOT_MEDIA_CACHE_MAX_ITEM_BYTES,
 };
 #[cfg(test)]

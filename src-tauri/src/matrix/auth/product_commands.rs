@@ -2,8 +2,8 @@ use super::*;
 use crate::matrix::user_profile::NativeOwnProfileOwner;
 use synara_core::app::auth::{
     abort_oauth_login, account_management_url_for_client, finish_oauth_login, logout_sdk_client,
-    require_native_sliding_sync, start_oauth_login, DesktopOAuthLoopback,
-    OAuthAccountManagementAction, OAuthClientPlatform,
+    require_native_sliding_sync, restore_oauth_session, session_auth_kind, start_oauth_login,
+    DesktopOAuthLoopback, OAuthAccountManagementAction, OAuthClientPlatform, SessionAuthKind,
     LOGIN_SLIDING_SYNC_UNSUPPORTED_DIAGNOSTIC_ID, OAUTH_LOGIN_TIMEOUT,
 };
 use synara_core::app::media_cache::NativeMediaRetentionOwner;
@@ -502,12 +502,7 @@ pub async fn matrix_login_oauth(
         }
     };
 
-    if client
-        .oauth()
-        .restore_session(
-            completed.oauth_session.clone(),
-            matrix_sdk::store::RoomLoadSettings::default(),
-        )
+    if restore_oauth_session(&client, completed.oauth_session.clone())
         .await
         .is_err()
     {
@@ -641,19 +636,19 @@ pub async fn matrix_session_auth_info(
             account_management_url: None,
         });
     };
-    match client.session() {
-        Some(matrix_sdk::authentication::AuthSession::OAuth(_)) => {
+    match session_auth_kind(&client) {
+        SessionAuthKind::OAuth => {
             let url = account_management_url_for_client(&client, None).await;
             Ok(MatrixSessionAuthInfo {
                 auth_kind: "oauth",
                 account_management_url: url,
             })
         }
-        Some(matrix_sdk::authentication::AuthSession::Matrix(_)) => Ok(MatrixSessionAuthInfo {
+        SessionAuthKind::Matrix => Ok(MatrixSessionAuthInfo {
             auth_kind: "matrix",
             account_management_url: None,
         }),
-        _ => Ok(MatrixSessionAuthInfo {
+        SessionAuthKind::None => Ok(MatrixSessionAuthInfo {
             auth_kind: "none",
             account_management_url: None,
         }),

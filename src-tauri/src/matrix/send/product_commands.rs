@@ -1,5 +1,6 @@
 use super::*;
 #[cfg(test)]
+#[cfg(test)]
 use matrix_sdk::ruma::events::room::message::RoomMessageEventContent;
 
 #[tauri::command]
@@ -197,10 +198,13 @@ pub async fn matrix_send_attachment(
     voice_duration_ms: Option<u64>,
     voice_waveform: Option<Vec<f32>>,
 ) -> Result<MatrixSendAttachmentResult, MatrixAuthCommandError> {
-    let room_id = parse_send_room_id(&room_id)?;
-    let reply_to = parse_reply_event_id(reply_to)?;
-    let thread_root = parse_thread_root_event_id(thread_root)?;
-    let transaction_id = parse_transaction_id(transaction_id)?;
+    let room_id = synara_core::app::send::parse_send_room_id(&room_id).map_err(map_send_error)?;
+    let reply_to =
+        synara_core::app::send::parse_reply_event_id(reply_to).map_err(map_send_error)?;
+    let thread_root =
+        synara_core::app::send::parse_thread_root_event_id(thread_root).map_err(map_send_error)?;
+    let transaction_id =
+        synara_core::app::send::parse_transaction_id(transaction_id).map_err(map_send_error)?;
     crate::matrix::send::attachment_caption(caption.clone(), formatted_caption.clone())
         .map_err(map_attachment_error)?;
     synara_core::app::send::validated_mentions(
@@ -366,10 +370,11 @@ pub async fn matrix_edit_attachment(
     voice_duration_ms: Option<u64>,
     voice_waveform: Option<Vec<f32>>,
 ) -> Result<MatrixSendAttachmentResult, MatrixAuthCommandError> {
-    let room_id = parse_send_room_id(&room_id)?;
+    let room_id = synara_core::app::send::parse_send_room_id(&room_id).map_err(map_send_error)?;
     let edited_event_id =
         synara_core::app::send::parse_edit_event_id(&event_id).map_err(map_attachment_error)?;
-    let transaction_id = parse_transaction_id(transaction_id)?;
+    let transaction_id =
+        synara_core::app::send::parse_transaction_id(transaction_id).map_err(map_send_error)?;
     crate::matrix::send::attachment_caption(caption.clone(), formatted_caption.clone())
         .map_err(map_attachment_error)?;
     synara_core::app::send::validated_mentions(
@@ -551,29 +556,18 @@ pub async fn matrix_poll_respond(
     .await
 }
 
+#[cfg(test)]
 pub(super) fn parse_thread_root_event_id(
     thread_root: Option<String>,
 ) -> Result<Option<OwnedEventId>, MatrixAuthCommandError> {
-    thread_root
-        .map(|event_id| {
-            event_id
-                .parse()
-                .map_err(|_| map_send_error("v-send.5-invalid-thread-root-event-id"))
-        })
-        .transpose()
+    synara_core::app::send::parse_thread_root_event_id(thread_root).map_err(map_send_error)
 }
 
+#[cfg(test)]
 pub(super) fn parse_transaction_id(
     txn_id: Option<String>,
 ) -> Result<Option<OwnedTransactionId>, MatrixAuthCommandError> {
-    txn_id
-        .map(|txn_id| {
-            if txn_id.is_empty() || txn_id.len() > 255 {
-                return Err(map_send_error("d0.4-send-invalid-transaction-id"));
-            }
-            Ok(OwnedTransactionId::from(txn_id))
-        })
-        .transpose()
+    synara_core::app::send::parse_transaction_id(txn_id).map_err(map_send_error)
 }
 
 pub(super) fn map_attachment_error(diagnostic_id: &'static str) -> MatrixAuthCommandError {

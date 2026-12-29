@@ -36,43 +36,14 @@ pub async fn matrix_device_delete_password(
     if password.is_empty() {
         return Err(map_device_error("v-crypto.7-device-delete-password-empty"));
     }
-    let mut session = state.session.lock().await;
-    let active = require_device_session_mut(session.as_mut())?;
-    let pending = active
-        .devices
-        .pending_deletion(operation_id, session_generation)
-        .map_err(map_device_error)?;
-    let user_id = active
-        .client
-        .user_id()
-        .ok_or_else(|| map_device_error("v-crypto.7-device-delete-user-missing"))?;
-    let mut auth = uiaa::Password::new(
-        uiaa::UserIdentifier::Matrix(uiaa::MatrixUserIdentifier::new(user_id.to_string())),
-        password.to_string(),
-    );
-    auth.session = Some(pending.auth_session.clone());
-    let device_ids = pending.device_ids.clone();
-    match active
-        .client
-        .delete_devices(&device_ids, Some(uiaa::AuthData::Password(auth)))
+    let devices = {
+        let mut session = state.session.lock().await;
+        Arc::clone(&require_device_session_mut(session.as_mut())?.devices)
+    };
+    devices
+        .authenticate_delete_password(operation_id, session_generation, &password)
         .await
-    {
-        Ok(_) => active
-            .devices
-            .complete_deletion(&device_ids)
-            .await
-            .map_err(map_device_error),
-        Err(error) => {
-            let info = error
-                .as_uiaa_response()
-                .ok_or_else(|| map_device_error("v-crypto.7-device-delete-password-failed"))?;
-            let authentication_failed = !info.completed.contains(&uiaa::AuthType::Password);
-            active
-                .devices
-                .refresh_delete_challenge(info, authentication_failed)
-                .map_err(map_device_error)
-        }
-    }
+        .map_err(map_device_error)
 }
 
 #[tauri::command]

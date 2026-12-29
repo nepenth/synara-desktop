@@ -3,7 +3,7 @@
 use serde::Serialize;
 
 use crate::matrix::auth::product::MatrixAuthCommandError;
-use matrix_sdk::Client;
+use synara_core::app::SessionClient as Client;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]

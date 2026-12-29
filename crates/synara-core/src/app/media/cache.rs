@@ -31,6 +31,8 @@ use matrix_sdk::{
 };
 use sha2::{Digest, Sha256};
 
+pub use matrix_sdk::ruma::OwnedMxcUri;
+
 use super::bounded::{
     decrypt_attachment_bounded, download_network_bytes_bounded, BoundedMediaError,
 };

@@ -26,7 +26,7 @@ pub async fn desktop_timeline_subscribe(
             "v-timeline-subscribe-window-rejected",
         ));
     }
-    if room_id.parse::<OwnedRoomId>().is_err() {
+    if synara_core::app::send::parse_send_room_id(&room_id).is_err() {
         return Err(MatrixAuthCommandError::new(
             "InvalidRequest",
             "The native Matrix timeline request is invalid.",
@@ -563,20 +563,14 @@ pub(super) fn map_send_error(diagnostic_id: &'static str) -> MatrixAuthCommandEr
     )
 }
 
+#[cfg(test)]
 pub(super) fn parse_send_room_id(room_id: &str) -> Result<OwnedRoomId, MatrixAuthCommandError> {
-    room_id
-        .parse()
-        .map_err(|_| map_send_error("d0.4-send-invalid-room-id"))
+    synara_core::app::send::parse_send_room_id(room_id).map_err(map_send_error)
 }
 
+#[cfg(test)]
 pub(super) fn parse_reply_event_id(
     reply_to: Option<String>,
 ) -> Result<Option<OwnedEventId>, MatrixAuthCommandError> {
-    reply_to
-        .map(|event_id| {
-            event_id
-                .parse()
-                .map_err(|_| map_send_error("d0.4-send-invalid-reply-event-id"))
-        })
-        .transpose()
+    synara_core::app::send::parse_reply_event_id(reply_to).map_err(map_send_error)
 }
