@@ -340,7 +340,7 @@ pub struct TimelineViewRowDto {
     pub agent_card_json: Option<String>,
     pub is_agent_approval: bool,
     /// This account's own decision on an approval prompt: `approve_once`,
-    /// `approve_always` or `deny`. Absent while undecided.
+    /// `approve_session`, `approve_always` or `deny`. Absent while undecided.
     pub agent_approval_decision: Option<String>,
     /// Milliseconds since the epoch of that decision's reaction, when known.
     pub agent_approval_decided_at: Option<u64>,

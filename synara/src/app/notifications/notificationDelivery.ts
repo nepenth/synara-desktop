@@ -113,10 +113,11 @@ export const shouldRequestNotificationPermission = ({
   !alreadyAsked &&
   (permission === 'prompt' || permission === 'prompt-with-rationale');
 
-type ApprovalDecisionName = 'approve_once' | 'approve_always' | 'deny';
+type ApprovalDecisionName = 'approve_once' | 'approve_session' | 'approve_always' | 'deny';
 
 const APPROVAL_DECISION_LABELS: Record<ApprovalDecisionName, string> = {
   approve_once: 'approved',
+  approve_session: 'approved for session',
   approve_always: 'always approved',
   deny: 'denied',
 };

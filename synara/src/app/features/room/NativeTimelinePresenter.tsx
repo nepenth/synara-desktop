@@ -140,7 +140,7 @@ import colorMXID from '../../../util/colorMXID';
 import { nameInitials } from '../../utils/common';
 import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desktop';
 import { stopPropagation } from '../../utils/keyboard';
-import { AGENT_APPROVAL_TTL_MS, formatCoreAgentApprovalPrompt } from '../../utils/agentApprovals';
+import { formatCoreAgentApprovalPrompt } from '../../utils/agentApprovals';
 import { composerErrorMessage } from './composerSendError';
 import { NativeFormattedBody, useNativePermalink } from './nativeTimelineFormattedBody';
 import { NativePlainMessageBody, NativeTimelineLinkUnfurl } from './nativeLinkUnfurlCard';
@@ -2874,7 +2874,7 @@ const NativeTimelineRowImpl = ({
                         coreEligible: true,
                         decision: row.agentApprovalDecision,
                         expiresAt: originServerTs
-                          ? originServerTs + AGENT_APPROVAL_TTL_MS
+                          ? originServerTs + approvalPrompt.ttlMs
                           : undefined,
                       }}
                     />

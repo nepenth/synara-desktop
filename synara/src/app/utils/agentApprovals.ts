@@ -5,11 +5,15 @@ const MAX_AGENT_APPROVAL_SOURCE_CONTEXT_CHARS = 4_000;
 const MAX_AGENT_APPROVAL_REPLY_INSTRUCTIONS_CHARS = 600;
 
 export const AGENT_APPROVAL_TTL_MS = 5 * 60 * 1000;
+export const AGENT_APPROVAL_MIN_TTL_MS = 5_000;
+export const AGENT_APPROVAL_MAX_TTL_MS = 24 * 60 * 60 * 1000;
 
 export const AGENT_APPROVAL_REACTION_APPROVE_ONCE = '✅';
+export const AGENT_APPROVAL_REACTION_APPROVE_SESSION = '🌀';
 export const AGENT_APPROVAL_REACTION_APPROVE_ALWAYS = '♾️';
 export const AGENT_APPROVAL_REACTION_DENY = '❌';
 export const AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_ONCE = 'agent-approval.approve-once';
+export const AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_SESSION = 'agent-approval.approve-session';
 export const AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_ALWAYS = 'agent-approval.approve-always';
 export const AGENT_APPROVAL_NOTIFICATION_ACTION_DENY = 'agent-approval.deny';
 export const AGENT_APPROVAL_NOTIFICATION_ACTION_REVIEW = 'agent-approval.review';
@@ -20,18 +24,20 @@ export const AGENT_APPROVAL_NATIVE_ACTION_DEDUP_STORAGE_KEY =
 
 export const AGENT_APPROVAL_REACTION_KEYS = [
   AGENT_APPROVAL_REACTION_APPROVE_ONCE,
+  AGENT_APPROVAL_REACTION_APPROVE_SESSION,
   AGENT_APPROVAL_REACTION_APPROVE_ALWAYS,
   AGENT_APPROVAL_REACTION_DENY,
 ] as const;
 
 export type AgentApprovalOwnDecision = {
-  decision: 'approve_once' | 'approve_always' | 'deny';
+  decision: 'approve_once' | 'approve_session' | 'approve_always' | 'deny';
   /** Epoch milliseconds of this account's terminal reaction, when known. */
   decidedAt?: number;
 };
 
 const AGENT_APPROVAL_DECISION_LABELS: Record<AgentApprovalOwnDecision['decision'], string> = {
   approve_once: 'Approved once',
+  approve_session: 'Approved for session',
   approve_always: 'Approved always',
   deny: 'Denied',
 };
@@ -49,6 +55,7 @@ export function describeAgentApprovalDecision(
 export type AgentApprovalNotificationActionId =
   | typeof AGENT_APPROVAL_NOTIFICATION_ACTION_REVIEW
   | typeof AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_ONCE
+  | typeof AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_SESSION
   | typeof AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_ALWAYS
   | typeof AGENT_APPROVAL_NOTIFICATION_ACTION_DENY;
 
@@ -65,6 +72,10 @@ export const AGENT_APPROVAL_NOTIFICATION_ACTIONS: {
     label: 'Approve once',
   },
   {
+    id: AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_SESSION,
+    label: 'Approve session',
+  },
+  {
     id: AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_ALWAYS,
     label: 'Approve always',
   },
@@ -75,8 +86,8 @@ export const AGENT_APPROVAL_NOTIFICATION_ACTIONS: {
 ];
 
 /**
- * Actions exposed on native OS notifications. Approve-always is intentionally excluded:
- * permanent approval requires an explicit in-app confirmation path.
+ * Actions exposed on native OS notifications. Approve-always and approve-session
+ * are intentionally excluded so background OS notification buttons stay minimal.
  */
 export const AGENT_APPROVAL_NATIVE_NOTIFICATION_ACTIONS: {
   id: AgentApprovalNotificationActionId;
@@ -99,6 +110,9 @@ export const getAgentApprovalReactionForNotificationAction = (
   if (actionId === AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_ONCE) {
     return AGENT_APPROVAL_REACTION_APPROVE_ONCE;
   }
+  if (actionId === AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_SESSION) {
+    return AGENT_APPROVAL_REACTION_APPROVE_SESSION;
+  }
   if (actionId === AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_ALWAYS) {
     return AGENT_APPROVAL_REACTION_APPROVE_ALWAYS;
   }
@@ -113,6 +127,7 @@ export const isKnownAgentApprovalNotificationActionId = (
 ): actionId is AgentApprovalNotificationActionId =>
   actionId === AGENT_APPROVAL_NOTIFICATION_ACTION_REVIEW ||
   actionId === AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_ONCE ||
+  actionId === AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_SESSION ||
   actionId === AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_ALWAYS ||
   actionId === AGENT_APPROVAL_NOTIFICATION_ACTION_DENY;
 
@@ -187,7 +202,15 @@ export const planAgentApprovalNativeNotificationAction = (
     return { type: 'reject', reason: 'already-reacted' };
   }
 
-  // Permanent approval must not fire from a background OS notification action.
+  // Session and permanent approvals must not fire from background OS notification actions.
+  if (actionId === AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_SESSION) {
+    return {
+      type: 'open-room',
+      roomId,
+      eventId,
+      reason: 'approve-session-requires-in-app-action',
+    };
+  }
   if (actionId === AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_ALWAYS) {
     return {
       type: 'open-room',
@@ -306,7 +329,7 @@ export const hasLocalAgentApprovalReactionFromSenders = (
 
 export type AgentApprovalPrompt = {
   title: string;
-  /** Prominent short reason summary (from `Reason:` when present). */
+  /** Prominent short reason summary (from `Reason:` / `Why it was flagged:` when present). */
   body: string;
   command?: string;
   commandPreview?: string;
@@ -317,6 +340,10 @@ export type AgentApprovalPrompt = {
   sourceContext?: string;
   /** Reply / reaction instruction section when present in the source body. */
   replyInstructions?: string;
+  /** Advertised expiry window parsed from the Hermes deadline line (default 5m). */
+  ttlMs: number;
+  /** Actions actually offered by this prompt card. */
+  offeredActions: AgentApprovalNotificationActionId[];
 };
 
 const COMMAND_FENCE_RE = /```(?:[a-z0-9_-]+)?\s*\n([\s\S]*?)```/i;
@@ -325,9 +352,144 @@ const COMMAND_FENCE_RE = /```(?:[a-z0-9_-]+)?\s*\n([\s\S]*?)```/i;
  * multi-line commands (including heredocs) are preserved intact.
  */
 const CODE_BLOCK_LABEL_RE =
-  /\bCode\b(?:\s|\n)+(?:Copy\b(?:\s|\n)+)?([\s\S]*?)(?=\n+Reason:|\n+Reply\s+[!/](?:approve|deny)\b|$)/i;
+  /\bCode\b(?:\s|\n)+(?:Copy\b(?:\s|\n)+)?([\s\S]*?)(?=\n+(?:Reason|Why it was flagged):|\n+Reply\s+[!/](?:approve|deny)\b|$)/i;
 const REPLY_INSTRUCTIONS_RE = /(Reply\s+[!/](?:approve|deny)\b[\s\S]*?)(?=\n{3,}|$)/i;
+const REASON_LINE_RE = /(?:\bReason|\bWhy it was flagged):\s*([^\n]+)/i;
 const normalizeWhitespace = (value: string): string => value.replace(/\s+/g, ' ').trim();
+
+function normalizedApprovalHeading(body: string): string | undefined {
+  const firstLine = body.split('\n').find((line) => line.trim().length > 0);
+  if (!firstLine) return undefined;
+  return firstLine
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+    .replace(/^(?:⚠\ufe0f|⚠|\s|\*)+/, '')
+    .replace(/[\s*:]+$/, '')
+    .trim();
+}
+
+export function agentApprovalPromptTitle(body: string): string {
+  switch (normalizedApprovalHeading(body)) {
+    case 'hermes wants to schedule a job':
+      return 'Approval Required: Scheduled Job';
+    case 'hermes wants to schedule these jobs':
+      return 'Approval Required: Scheduled Jobs';
+    case 'hermes wants to change a scheduled job':
+      return 'Approval Required: Schedule Change';
+    case 'smart deny — owner override for one operation':
+    case 'smart deny - owner override for one operation':
+      return 'Approval Required: Smart DENY Override';
+    default:
+      return 'Approval Required: Dangerous Command';
+  }
+}
+
+export function parseAgentApprovalTtlMs(body: string): number {
+  for (const line of body.split('\n')) {
+    const lower = line.toLowerCase();
+    const mentionsDeadline =
+      lower.includes("don't answer") ||
+      lower.includes('don\u2019t answer') ||
+      lower.includes('will not') ||
+      lower.includes('expires') ||
+      lower.includes('timeout');
+    if (!mentionsDeadline) continue;
+    const match = lower.match(/\bwithin\s+(\d+)\s+(seconds?|secs?|minutes?|mins?|hours?|hrs?)\b/);
+    if (!match) continue;
+    const amount = Number.parseInt(match[1], 10);
+    if (!Number.isFinite(amount) || amount <= 0) continue;
+    const unit = match[2];
+    const factor = unit.startsWith('h') ? 3_600_000 : unit.startsWith('m') ? 60_000 : 1_000;
+    const rawMs = amount * factor;
+    return Math.min(Math.max(rawMs, AGENT_APPROVAL_MIN_TTL_MS), AGENT_APPROVAL_MAX_TTL_MS);
+  }
+  return AGENT_APPROVAL_TTL_MS;
+}
+
+export function offeredAgentApprovalActions(body: string): AgentApprovalNotificationActionId[] {
+  const lower = body.toLowerCase();
+  if (lower.includes('only deny is offered')) {
+    return [AGENT_APPROVAL_NOTIFICATION_ACTION_DENY];
+  }
+  const isSmartDeny = lower.includes('smart deny');
+
+  let hasOnce = false;
+  let hasSession = false;
+  let hasAlways = false;
+  let hasDeny = false;
+  let sawLegend = false;
+
+  for (const line of body.split('\n')) {
+    const trimmed = line.trim();
+    const lineLower = trimmed.toLowerCase();
+    const isLegendLine =
+      trimmed.startsWith('✅ =') ||
+      trimmed.startsWith('🌀 =') ||
+      trimmed.startsWith('♾️ =') ||
+      trimmed.startsWith('♾ =') ||
+      trimmed.startsWith('❌ =') ||
+      trimmed.startsWith('❎ =') ||
+      lineLower.startsWith('reactions:');
+    if (!isLegendLine) continue;
+    sawLegend = true;
+    if (trimmed.includes('✅')) hasOnce = true;
+    if (trimmed.includes('🌀')) hasSession = true;
+    if (trimmed.includes('♾')) hasAlways = true;
+    if (trimmed.includes('❌') || trimmed.includes('❎')) hasDeny = true;
+  }
+
+  if (sawLegend) {
+    const actions: AgentApprovalNotificationActionId[] = [];
+    if (hasOnce) actions.push(AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_ONCE);
+    if (hasSession && !isSmartDeny) {
+      actions.push(AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_SESSION);
+    }
+    if (hasAlways && !isSmartDeny) {
+      actions.push(AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_ALWAYS);
+    }
+    if (hasDeny) actions.push(AGENT_APPROVAL_NOTIFICATION_ACTION_DENY);
+    if (actions.length > 0) return actions;
+  }
+
+  if (isSmartDeny) {
+    return [
+      AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_ONCE,
+      AGENT_APPROVAL_NOTIFICATION_ACTION_DENY,
+    ];
+  }
+
+  const hasReplyLine = lower.split('\n').some((line) => {
+    const trimmed = line.trim();
+    return (
+      trimmed.startsWith('reply ') &&
+      (trimmed.includes('!approve') ||
+        trimmed.includes('/approve') ||
+        trimmed.includes('!deny') ||
+        trimmed.includes('/deny'))
+    );
+  });
+  if (hasReplyLine) {
+    const actions: AgentApprovalNotificationActionId[] = [];
+    if (lower.includes('!approve') || lower.includes('/approve')) {
+      actions.push(AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_ONCE);
+    }
+    if (lower.includes('approve session')) {
+      actions.push(AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_SESSION);
+    }
+    if (lower.includes('approve always')) {
+      actions.push(AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_ALWAYS);
+    }
+    actions.push(AGENT_APPROVAL_NOTIFICATION_ACTION_DENY);
+    return actions;
+  }
+
+  return [
+    AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_ONCE,
+    AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_ALWAYS,
+    AGENT_APPROVAL_NOTIFICATION_ACTION_DENY,
+  ];
+}
 
 const truncate = (value: string, maxChars: number): string =>
   value.length > maxChars ? `${value.slice(0, maxChars - 1)}...` : value;
@@ -401,7 +563,10 @@ const extractCommand = (body: string): string | undefined => {
   for (let index = start; index < lines.length; index += 1) {
     const line = lines[index] ?? '';
     const trimmed = line.trim();
-    if (/^Reason:/i.test(trimmed) || /^Reply\s+[!/](?:approve|deny)\b/i.test(trimmed)) {
+    if (
+      /^(?:Reason|Why it was flagged):/i.test(trimmed) ||
+      /^Reply\s+[!/](?:approve|deny)\b/i.test(trimmed)
+    ) {
       break;
     }
     commandLines.push(line.trimEnd());
@@ -432,22 +597,27 @@ const extractReplyInstructions = (body: string): string | undefined => {
 
 /** Formatting only: the caller must obtain eligibility from Core. */
 export const formatCoreAgentApprovalPrompt = (body: string): AgentApprovalPrompt => {
+  const title = agentApprovalPromptTitle(body);
   const command = extractCommand(body);
   const commandPreview = extractCommandPreview(command);
-  const reason = body.match(/\bReason:\s*([^\n]+)/i)?.[1];
+  const reason = body.match(REASON_LINE_RE)?.[1];
   const reasonBody = reason ? truncate(normalizeWhitespace(reason), 220) : undefined;
   const sourceContext = normalizeSourceBody(body);
   const replyInstructions = extractReplyInstructions(body);
+  const ttlMs = parseAgentApprovalTtlMs(body);
+  const offeredActions = offeredAgentApprovalActions(body);
 
   return {
-    title: 'Approval Required: Dangerous Command',
-    body: reasonBody ?? 'A Hermes Agent command is waiting for approval.',
+    title,
+    body: reasonBody ?? 'A Hermes Agent request is waiting for approval.',
     command,
     commandPreview,
     sourceContext: sourceContext
       ? truncate(sourceContext, MAX_AGENT_APPROVAL_SOURCE_CONTEXT_CHARS)
       : undefined,
     replyInstructions,
+    ttlMs,
+    offeredActions,
   };
 };
 

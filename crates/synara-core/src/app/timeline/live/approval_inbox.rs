@@ -431,7 +431,7 @@ async fn latest_candidate_until(room: &Room, own_user: &str, now: u64) -> u64 {
     };
     let sender = parsed["sender"].as_str().unwrap_or_default();
     let origin_server_ts = parsed["origin_server_ts"].as_u64().unwrap_or_default();
-    if origin_server_ts == 0 || now.saturating_sub(origin_server_ts) >= AGENT_APPROVAL_TTL_MS {
+    if origin_server_ts == 0 || now.saturating_sub(origin_server_ts) >= HISTORY_MS {
         return 0;
     }
     let body = if let Some(body) = parsed.pointer("/content/body").and_then(|v| v.as_str()) {

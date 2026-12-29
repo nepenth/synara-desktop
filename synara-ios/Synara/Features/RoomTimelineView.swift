@@ -8931,7 +8931,7 @@ private struct TimelineRow: View {
         } else if let approvalPrompt {
             // Only a request still waiting on you carries the critical plane.
             let isPending = item.agentApprovalDecision == nil
-            let approvalExpiresAt = item.timestamp.addingTimeInterval(300)
+            let approvalExpiresAt = item.timestamp.addingTimeInterval(TimeInterval(approvalPrompt.ttlMilliseconds) / 1000)
             SynaraMessageBubble(
                 alignment: bubbleAlignment,
                 variant: isPending ? .critical : .standard,
@@ -10754,15 +10754,17 @@ private struct AgentApprovalPromptTimelineCard: View {
                 }
 
                 // One row when it fits; else Approve once above the other
-                // two; at large Dynamic Type, one full-width button each.
+                // choices (when offered); at large Dynamic Type, one full-width button each.
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: SynaraSpacing.small) {
                         ForEach(visibleActions) { actionButton($0, stacked: false) }
                     }
-                    VStack(spacing: SynaraSpacing.small) {
-                        actionButton(.approveOnce, stacked: true)
-                        HStack(spacing: SynaraSpacing.small) {
-                            ForEach(visibleActions.filter { $0 != .approveOnce }) { actionButton($0, stacked: true) }
+                    if visibleActions.contains(.approveOnce) && visibleActions.count > 1 {
+                        VStack(spacing: SynaraSpacing.small) {
+                            actionButton(.approveOnce, stacked: true)
+                            HStack(spacing: SynaraSpacing.small) {
+                                ForEach(visibleActions.filter { $0 != .approveOnce }) { actionButton($0, stacked: true) }
+                            }
                         }
                     }
                     VStack(spacing: SynaraSpacing.small) {
@@ -10770,10 +10772,12 @@ private struct AgentApprovalPromptTimelineCard: View {
                     }
                 }
 
-                Text("To approve for the whole session, reply !approve session.")
-                    .font(SynaraTypography.messageMeta)
-                    .foregroundStyle(SynaraColor.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
+                if prompt.offeredReactions.contains(.approveOnce) && !prompt.offeredReactions.contains(.approveSession) {
+                    Text("To approve for the whole session, reply !approve session.")
+                        .font(SynaraTypography.messageMeta)
+                        .foregroundStyle(SynaraColor.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .onChange(of: isExpired) { expired in
@@ -10819,7 +10823,7 @@ private struct AgentApprovalPromptTimelineCard: View {
 
     /// Approve always gives way to its confirmation while that is open.
     private var visibleActions: [SynaraAgentApprovalPromptReaction] {
-        SynaraAgentApprovalPromptReaction.allCases.filter { !(confirmApproveAlways && $0 == .approveAlways) }
+        prompt.offeredReactions.filter { !(confirmApproveAlways && $0 == .approveAlways) }
     }
 
     /// In one row the labels keep one line so `ViewThatFits` can measure
@@ -11079,6 +11083,8 @@ private extension SynaraAgentApprovalPromptReaction {
         switch self {
         case .approveOnce:
             return "checkmark"
+        case .approveSession:
+            return "clock.arrow.circlepath"
         case .approveAlways:
             return "infinity"
         case .deny:
@@ -11099,6 +11105,8 @@ private extension SynaraAgentApprovalPromptReaction {
         switch self {
         case .approveOnce:
             return String(localized: "Approve once")
+        case .approveSession:
+            return String(localized: "Approve for session")
         case .approveAlways:
             return String(localized: "Approve always")
         case .deny:
@@ -11108,7 +11116,7 @@ private extension SynaraAgentApprovalPromptReaction {
 
     var tint: Color {
         switch self {
-        case .approveOnce, .approveAlways:
+        case .approveOnce, .approveSession, .approveAlways:
             return SynaraColor.success
         case .deny:
             return SynaraColor.critical

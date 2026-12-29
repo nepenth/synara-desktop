@@ -6,9 +6,11 @@ import { ApprovalInboxContext } from '../../features/approvals/ApprovalInboxProv
 import {
   AGENT_APPROVAL_REACTION_APPROVE_ALWAYS,
   AGENT_APPROVAL_REACTION_APPROVE_ONCE,
+  AGENT_APPROVAL_REACTION_APPROVE_SESSION,
   AGENT_APPROVAL_REACTION_DENY,
   AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_ALWAYS,
   AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_ONCE,
+  AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_SESSION,
   AGENT_APPROVAL_NOTIFICATION_ACTION_DENY,
   describeAgentApprovalDecision,
   type AgentApprovalOwnDecision,
@@ -53,8 +55,8 @@ type ApprovalAction = {
   variant: 'Primary' | 'Critical' | 'Secondary';
 };
 
-// Rendered left to right: Deny sits apart on the left, the two approvals on
-// the right with Approve once as the primary.
+// Rendered left to right: Deny sits apart on the left, approvals on the right
+// with Approve once as the primary.
 const APPROVAL_ACTIONS: ApprovalAction[] = [
   {
     actionId: AGENT_APPROVAL_NOTIFICATION_ACTION_DENY,
@@ -68,6 +70,13 @@ const APPROVAL_ACTIONS: ApprovalAction[] = [
     key: AGENT_APPROVAL_REACTION_APPROVE_ALWAYS,
     label: 'Approve always',
     icon: Icons.CheckTwice,
+    variant: 'Secondary',
+  },
+  {
+    actionId: AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_SESSION,
+    key: AGENT_APPROVAL_REACTION_APPROVE_SESSION,
+    label: 'Approve session',
+    icon: Icons.Clock,
     variant: 'Secondary',
   },
   {
@@ -133,6 +142,15 @@ export function AgentApprovalCard({
 
   const canReact = Boolean(target?.coreEligible === true && target.canSendReaction !== false);
   const disabled = !canReact || isExpired || Boolean(busyKey || sentKey || coreDecision);
+  const offeredActions = APPROVAL_ACTIONS.filter((action) =>
+    prompt.offeredActions.includes(action.actionId as (typeof prompt.offeredActions)[number])
+  );
+  const offersApproveOnce = prompt.offeredActions.includes(
+    AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_ONCE
+  );
+  const offersApproveSession = prompt.offeredActions.includes(
+    AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_SESSION
+  );
 
   const submitDecision = useCallback(
     async (action: ApprovalAction) => {
@@ -287,7 +305,7 @@ export function AgentApprovalCard({
 
         {!isResolved && !isExpired && (
           <Box gap="200" wrap="Wrap" alignItems="Center">
-            {APPROVAL_ACTIONS.map((action) => {
+            {offeredActions.map((action) => {
               const isAlways = action.key === AGENT_APPROVAL_REACTION_APPROVE_ALWAYS;
               const isDeny = action.key === AGENT_APPROVAL_REACTION_DENY;
               const isOnce = action.key === AGENT_APPROVAL_REACTION_APPROVE_ONCE;
@@ -316,7 +334,9 @@ export function AgentApprovalCard({
                   >
                     {action.label}
                   </SynaraButton>
-                  {isDeny && <span className={css.ActionSpacer} aria-hidden />}
+                  {isDeny && offeredActions.length > 1 && (
+                    <span className={css.ActionSpacer} aria-hidden />
+                  )}
                 </React.Fragment>
               );
             })}
@@ -343,7 +363,7 @@ export function AgentApprovalCard({
             This approval request has expired.
           </Text>
         )}
-        {!isResolved && !isExpired && (
+        {!isResolved && !isExpired && offersApproveOnce && !offersApproveSession && (
           <details className={css.MoreWays}>
             <summary className={css.MoreWaysSummary}>
               <Text as="span" size="T200" priority="300">

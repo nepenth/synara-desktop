@@ -7,36 +7,41 @@
 use serde::{Deserialize, Serialize};
 
 pub const AGENT_APPROVAL_TTL_MS: u64 = 5 * 60 * 1000;
+pub const AGENT_APPROVAL_MIN_TTL_MS: u64 = 5_000;
+pub const AGENT_APPROVAL_MAX_TTL_MS: u64 = 24 * 60 * 60 * 1000;
 pub const AGENT_APPROVAL_MAX_BODY_CHARS: usize = 100_000;
 pub const AGENT_APPROVAL_ACTION_APPROVE_ONCE: &str = "agent-approval.approve-once";
+pub const AGENT_APPROVAL_ACTION_APPROVE_SESSION: &str = "agent-approval.approve-session";
 pub const AGENT_APPROVAL_ACTION_APPROVE_ALWAYS: &str = "agent-approval.approve-always";
 pub const AGENT_APPROVAL_ACTION_DENY: &str = "agent-approval.deny";
 pub const AGENT_APPROVAL_REACTION_APPROVE_ONCE: &str = "✅";
+pub const AGENT_APPROVAL_REACTION_APPROVE_SESSION: &str = "🌀";
 pub const AGENT_APPROVAL_REACTION_APPROVE_ALWAYS: &str = "♾️";
 pub const AGENT_APPROVAL_REACTION_APPROVE_ALWAYS_TEXT: &str = "♾";
 pub const AGENT_APPROVAL_REACTION_DENY: &str = "❌";
 pub const AGENT_APPROVAL_REACTION_DENY_ALTERNATE: &str = "❎";
-pub const AGENT_APPROVAL_TERMINAL_REACTIONS: [&str; 5] = [
+pub const AGENT_APPROVAL_TERMINAL_REACTIONS: [&str; 6] = [
     AGENT_APPROVAL_REACTION_APPROVE_ONCE,
+    AGENT_APPROVAL_REACTION_APPROVE_SESSION,
     AGENT_APPROVAL_REACTION_APPROVE_ALWAYS,
     AGENT_APPROVAL_REACTION_APPROVE_ALWAYS_TEXT,
     AGENT_APPROVAL_REACTION_DENY,
     AGENT_APPROVAL_REACTION_DENY_ALTERNATE,
 ];
 
-const APPROVAL_HEADINGS: [&str; 3] = [
+const APPROVAL_HEADINGS: [&str; 8] = [
     "approval required: dangerous command",
     "dangerous command requires approval",
     "hermes wants to run a command that needs your ok",
+    "hermes wants to schedule a job",
+    "hermes wants to schedule these jobs",
+    "hermes wants to change a scheduled job",
+    "smart deny — owner override for one operation",
+    "smart deny - owner override for one operation",
 ];
 
-pub fn is_agent_approval_prompt(body: &str) -> bool {
-    if body.chars().count() > AGENT_APPROVAL_MAX_BODY_CHARS {
-        return false;
-    }
-    let Some(first_line) = body.lines().find(|line| !line.trim().is_empty()) else {
-        return false;
-    };
+fn normalized_approval_heading(body: &str) -> Option<String> {
+    let first_line = body.lines().find(|line| !line.trim().is_empty())?;
     let normalized = first_line
         .split_whitespace()
         .collect::<Vec<_>>()
@@ -46,7 +51,186 @@ pub fn is_agent_approval_prompt(body: &str) -> bool {
         .trim_start_matches(['⚠', '️', ' ', '*'])
         .trim_end_matches([' ', '*', ':'])
         .trim();
-    APPROVAL_HEADINGS.contains(&normalized)
+    Some(normalized.to_owned())
+}
+
+pub fn is_agent_approval_prompt(body: &str) -> bool {
+    if body.chars().count() > AGENT_APPROVAL_MAX_BODY_CHARS {
+        return false;
+    }
+    normalized_approval_heading(body)
+        .is_some_and(|heading| APPROVAL_HEADINGS.contains(&heading.as_str()))
+}
+
+pub fn agent_approval_prompt_title(body: &str) -> &'static str {
+    match normalized_approval_heading(body).as_deref() {
+        Some("hermes wants to schedule a job") => "Approval Required: Scheduled Job",
+        Some("hermes wants to schedule these jobs") => "Approval Required: Scheduled Jobs",
+        Some("hermes wants to change a scheduled job") => "Approval Required: Schedule Change",
+        Some("smart deny — owner override for one operation")
+        | Some("smart deny - owner override for one operation") => {
+            "Approval Required: Smart DENY Override"
+        }
+        _ => "Approval Required: Dangerous Command",
+    }
+}
+
+fn is_reason_terminator(line: &str) -> bool {
+    strip_reason_prefix(line).is_some()
+}
+
+fn strip_reason_prefix(line: &str) -> Option<&str> {
+    for prefix in ["why it was flagged:", "reason:"] {
+        if line.len() >= prefix.len()
+            && line.is_char_boundary(prefix.len())
+            && line[..prefix.len()].eq_ignore_ascii_case(prefix)
+        {
+            return Some(&line[prefix.len()..]);
+        }
+    }
+    None
+}
+
+/// Parse the approval timeout window advertised by upstream Hermes in the
+/// prompt's deadline line (e.g. `"If you don't answer within 15 minutes it
+/// will NOT run."`). Falls back to `AGENT_APPROVAL_TTL_MS` (5 minutes).
+pub fn parse_agent_approval_ttl_ms(body: &str) -> u64 {
+    for line in body.lines() {
+        let lower = line.to_ascii_lowercase();
+        let mentions_deadline = lower.contains("don't answer")
+            || lower.contains("don\u{2019}t answer")
+            || lower.contains("will not")
+            || lower.contains("expires")
+            || lower.contains("timeout");
+        if !mentions_deadline {
+            continue;
+        }
+        let mut search = lower.as_str();
+        while let Some(pos) = search.find("within ") {
+            let after = search[pos + "within ".len()..].trim_start();
+            let mut parts = after.split_whitespace();
+            if let (Some(raw_num), Some(raw_unit)) = (parts.next(), parts.next()) {
+                let unit = raw_unit.trim_end_matches(|ch: char| !ch.is_ascii_alphabetic());
+                if let Ok(amount) = raw_num.parse::<u64>() {
+                    if amount > 0 {
+                        let factor = match unit {
+                            "second" | "seconds" | "sec" | "secs" => Some(1_000_u64),
+                            "minute" | "minutes" | "min" | "mins" => Some(60_000_u64),
+                            "hour" | "hours" | "hr" | "hrs" => Some(3_600_000_u64),
+                            _ => None,
+                        };
+                        if let Some(ms_per_unit) = factor {
+                            return amount
+                                .saturating_mul(ms_per_unit)
+                                .clamp(AGENT_APPROVAL_MIN_TTL_MS, AGENT_APPROVAL_MAX_TTL_MS);
+                        }
+                    }
+                }
+            }
+            search = &search[pos + "within ".len()..];
+        }
+    }
+    AGENT_APPROVAL_TTL_MS
+}
+
+/// Determine which actions Hermes actually offered on a prompt card so
+/// presenters never show Approve buttons on Deny-only or Smart DENY cards,
+/// and Core rejects actions the card did not offer.
+pub fn offered_agent_approval_actions(body: &str) -> Vec<&'static str> {
+    let lower = body.to_lowercase();
+    if lower.contains("only deny is offered") {
+        return vec![AGENT_APPROVAL_ACTION_DENY];
+    }
+    let is_smart_deny = lower.contains("smart deny");
+
+    let mut has_once = false;
+    let mut has_session = false;
+    let mut has_always = false;
+    let mut has_deny = false;
+    let mut saw_legend = false;
+
+    for line in body.lines() {
+        let trimmed = line.trim();
+        let line_lower = trimmed.to_lowercase();
+        let is_legend_line = trimmed.starts_with("✅ =")
+            || trimmed.starts_with("🌀 =")
+            || trimmed.starts_with("♾️ =")
+            || trimmed.starts_with("♾ =")
+            || trimmed.starts_with("❌ =")
+            || trimmed.starts_with("❎ =")
+            || line_lower.starts_with("reactions:");
+        if !is_legend_line {
+            continue;
+        }
+        saw_legend = true;
+        if trimmed.contains('✅') {
+            has_once = true;
+        }
+        if trimmed.contains('🌀') {
+            has_session = true;
+        }
+        if trimmed.contains('♾') {
+            has_always = true;
+        }
+        if trimmed.contains('❌') || trimmed.contains('❎') {
+            has_deny = true;
+        }
+    }
+
+    if saw_legend {
+        let mut actions = Vec::with_capacity(4);
+        if has_once {
+            actions.push(AGENT_APPROVAL_ACTION_APPROVE_ONCE);
+        }
+        if has_session && !is_smart_deny {
+            actions.push(AGENT_APPROVAL_ACTION_APPROVE_SESSION);
+        }
+        if has_always && !is_smart_deny {
+            actions.push(AGENT_APPROVAL_ACTION_APPROVE_ALWAYS);
+        }
+        if has_deny {
+            actions.push(AGENT_APPROVAL_ACTION_DENY);
+        }
+        if !actions.is_empty() {
+            return actions;
+        }
+    }
+
+    if is_smart_deny {
+        return vec![
+            AGENT_APPROVAL_ACTION_APPROVE_ONCE,
+            AGENT_APPROVAL_ACTION_DENY,
+        ];
+    }
+
+    let has_reply_line = lower.lines().any(|line| {
+        let trimmed = line.trim();
+        trimmed.starts_with("reply ")
+            && (trimmed.contains("!approve")
+                || trimmed.contains("/approve")
+                || trimmed.contains("!deny")
+                || trimmed.contains("/deny"))
+    });
+    if has_reply_line {
+        let mut actions = Vec::with_capacity(4);
+        if lower.contains("!approve") || lower.contains("/approve") {
+            actions.push(AGENT_APPROVAL_ACTION_APPROVE_ONCE);
+        }
+        if lower.contains("approve session") {
+            actions.push(AGENT_APPROVAL_ACTION_APPROVE_SESSION);
+        }
+        if lower.contains("approve always") {
+            actions.push(AGENT_APPROVAL_ACTION_APPROVE_ALWAYS);
+        }
+        actions.push(AGENT_APPROVAL_ACTION_DENY);
+        return actions;
+    }
+
+    vec![
+        AGENT_APPROVAL_ACTION_APPROVE_ONCE,
+        AGENT_APPROVAL_ACTION_APPROVE_ALWAYS,
+        AGENT_APPROVAL_ACTION_DENY,
+    ]
 }
 
 /// Classify a prompt only when it came from another Matrix account.
@@ -106,9 +290,10 @@ pub fn classify_agent_approval<'a>(
     if origin_server_ts == 0 || origin_server_ts > now_ms.saturating_add(60_000) {
         return Err("agent-approval-timestamp-invalid");
     }
+    let ttl_ms = parse_agent_approval_ttl_ms(body);
     Ok(AgentApprovalClassification {
-        expires_at: origin_server_ts.saturating_add(AGENT_APPROVAL_TTL_MS),
-        expired: now_ms.saturating_sub(origin_server_ts) >= AGENT_APPROVAL_TTL_MS,
+        expires_at: origin_server_ts.saturating_add(ttl_ms),
+        expired: now_ms.saturating_sub(origin_server_ts) >= ttl_ms,
         decided: existing_reactions
             .into_iter()
             .any(|(key, own)| own && AGENT_APPROVAL_TERMINAL_REACTIONS.contains(&key)),
@@ -134,6 +319,7 @@ pub fn plan_agent_approval<'a, 'b>(
 ) -> Result<AgentApprovalPlan<'a>, &'static str> {
     let reaction = match action_id {
         AGENT_APPROVAL_ACTION_APPROVE_ONCE => AGENT_APPROVAL_REACTION_APPROVE_ONCE,
+        AGENT_APPROVAL_ACTION_APPROVE_SESSION => AGENT_APPROVAL_REACTION_APPROVE_SESSION,
         AGENT_APPROVAL_ACTION_APPROVE_ALWAYS => AGENT_APPROVAL_REACTION_APPROVE_ALWAYS,
         AGENT_APPROVAL_ACTION_DENY => AGENT_APPROVAL_REACTION_DENY,
         _ => return Err("agent-approval-action-unsupported"),
@@ -154,6 +340,9 @@ pub fn plan_agent_approval<'a, 'b>(
             status: AgentApprovalDecisionStatus::AlreadyDecided,
             reaction: None,
         });
+    }
+    if !offered_agent_approval_actions(body).contains(&action_id) {
+        return Err("agent-approval-action-not-offered");
     }
     Ok(AgentApprovalPlan {
         status: AgentApprovalDecisionStatus::Applied,
@@ -372,9 +561,7 @@ fn extract_labeled_command_line(body: &str) -> Option<&str> {
             if lowered == "code" || lowered == "copy" {
                 continue;
             }
-            if trimmed.to_ascii_lowercase().starts_with("reason:")
-                || trimmed.to_ascii_lowercase().starts_with("reply ")
-            {
+            if is_reason_terminator(trimmed) || trimmed.to_ascii_lowercase().starts_with("reply ") {
                 break;
             }
             return Some(trimmed);
@@ -387,10 +574,7 @@ fn extract_labeled_command_line(body: &str) -> Option<&str> {
 fn extract_reason_preview(body: &str) -> Option<String> {
     for line in body.lines() {
         let trimmed = line.trim();
-        let Some(rest) = trimmed
-            .strip_prefix("Reason:")
-            .or_else(|| trimmed.strip_prefix("reason:"))
-        else {
+        let Some(rest) = strip_reason_prefix(trimmed) else {
             continue;
         };
         return preview_from_line(first_display_line(rest));
@@ -510,9 +694,7 @@ fn notification_command(body: &str) -> Option<String> {
 fn notification_reason(body: &str) -> Option<String> {
     body.lines().find_map(|line| {
         let trimmed = line.trim();
-        let rest = trimmed
-            .strip_prefix("Reason:")
-            .or_else(|| trimmed.strip_prefix("reason:"))?;
+        let rest = strip_reason_prefix(trimmed)?;
         notification_text(
             &clean_display_line(rest),
             AGENT_APPROVAL_NOTIFICATION_REASON_MAX_CHARS,
@@ -595,6 +777,32 @@ mod tests {
         assert_eq!(
             plan_agent_approval(
                 "agent-approval.approve-session",
+                PROMPT,
+                HERMES,
+                CURRENT_USER,
+                1_000,
+                1_001,
+                [],
+            ),
+            Err("agent-approval-action-not-offered")
+        );
+        assert_eq!(
+            plan_agent_approval(
+                AGENT_APPROVAL_ACTION_APPROVE_SESSION,
+                HERMES_FORGE_PROMPT,
+                HERMES,
+                CURRENT_USER,
+                1_000,
+                1_001,
+                [],
+            )
+            .unwrap()
+            .reaction,
+            Some(AGENT_APPROVAL_REACTION_APPROVE_SESSION)
+        );
+        assert_eq!(
+            plan_agent_approval(
+                "agent-approval.bogus",
                 PROMPT,
                 HERMES,
                 CURRENT_USER,
@@ -840,6 +1048,168 @@ mod tests {
         }
     }
 
+    #[test]
+    fn upstream_hermes_headings_reason_ttl_and_offered_choices() {
+        let schedule = "⚠️ **Hermes wants to schedule a job**\n```\nname: daily\n```\n\nIf you don't answer within 15 minutes the job will NOT be created.\n\nReply `!approve session` to allow new jobs for the rest of this chat, `!approve always` to always allow new jobs, `!approve` to create it, or `!deny` to cancel.\n\nYou can also click the reaction to approve:\n✅ = approve once\n🌀 = approve for this session\n♾️ = approve always\n❎ = deny";
+        assert!(is_agent_approval_prompt(schedule));
+        assert_eq!(
+            agent_approval_prompt_title(schedule),
+            "Approval Required: Scheduled Job"
+        );
+        assert_eq!(parse_agent_approval_ttl_ms(schedule), 15 * 60 * 1000);
+        assert_eq!(
+            offered_agent_approval_actions(schedule),
+            vec![
+                AGENT_APPROVAL_ACTION_APPROVE_ONCE,
+                AGENT_APPROVAL_ACTION_APPROVE_SESSION,
+                AGENT_APPROVAL_ACTION_APPROVE_ALWAYS,
+                AGENT_APPROVAL_ACTION_DENY,
+            ]
+        );
+        assert!(is_agent_approval_prompt(
+            "⚠️ **Hermes wants to schedule these jobs**\n```\njobs\n```"
+        ));
+        assert_eq!(
+            agent_approval_prompt_title("⚠️ **Hermes wants to schedule these jobs**"),
+            "Approval Required: Scheduled Jobs"
+        );
+        assert!(is_agent_approval_prompt(
+            "⚠️ **Hermes wants to change a scheduled job**\n```\nedit\n```"
+        ));
+        assert_eq!(
+            agent_approval_prompt_title("⚠️ **Hermes wants to change a scheduled job**"),
+            "Approval Required: Schedule Change"
+        );
+
+        let flagged = "⚠️ **Hermes wants to run a command that needs your OK**\n```\nrm -rf /tmp/x\n```\nWhy it was flagged: recursive delete\n\nIf you don't answer within 90 seconds it will NOT run.";
+        assert_eq!(agent_approval_history_summary(flagged), "rm -rf <path>");
+        assert_eq!(
+            agent_approval_notification_summary(flagged)
+                .reason
+                .as_deref(),
+            Some("recursive delete")
+        );
+        assert_eq!(parse_agent_approval_ttl_ms(flagged), 90_000);
+        assert_eq!(
+            parse_agent_approval_ttl_ms("If you don't answer within 1 hour it will NOT run."),
+            3_600_000
+        );
+        assert_eq!(
+            parse_agent_approval_ttl_ms("If you don't answer within 1 second it will NOT run."),
+            AGENT_APPROVAL_MIN_TTL_MS
+        );
+        assert_eq!(
+            parse_agent_approval_ttl_ms("If you don't answer within 100 hours it will NOT run."),
+            AGENT_APPROVAL_MAX_TTL_MS
+        );
+        assert_eq!(
+            parse_agent_approval_ttl_ms("Approval Required: Dangerous Command\nrm file"),
+            AGENT_APPROVAL_TTL_MS
+        );
+        let flagged_no_fence = "⚠️ **Hermes wants to run a command that needs your OK**\nWhy it was flagged: destructive flag";
+        assert_eq!(
+            agent_approval_history_summary(flagged_no_fence),
+            "destructive flag"
+        );
+
+        let deny_only = "⚠️ **Hermes wants to run a command that needs your OK**\n```\necho truncated...\n```\nWhy it was flagged: dangerous\n\nPreview shortened (25000 characters) and the full command could not be shown here, so only Deny is offered. Review it in the CLI or Desktop app.\n\nYou can also click the reaction to approve:\n❎ = deny";
+        assert_eq!(
+            offered_agent_approval_actions(deny_only),
+            vec![AGENT_APPROVAL_ACTION_DENY]
+        );
+        assert_eq!(
+            plan_agent_approval(
+                AGENT_APPROVAL_ACTION_APPROVE_ONCE,
+                deny_only,
+                HERMES,
+                CURRENT_USER,
+                1_000,
+                1_001,
+                [],
+            ),
+            Err("agent-approval-action-not-offered")
+        );
+        assert_eq!(
+            plan_agent_approval(
+                AGENT_APPROVAL_ACTION_DENY,
+                deny_only,
+                HERMES,
+                CURRENT_USER,
+                1_000,
+                1_001,
+                [],
+            )
+            .unwrap()
+            .reaction,
+            Some(AGENT_APPROVAL_REACTION_DENY)
+        );
+
+        let smart_deny = "⚠️ **Smart DENY — owner override for one operation:**\n```\nrm -rf /var/tmp/x\n```\nWhy it was flagged: smart deny\n\nYou can also click the reaction to approve:\n✅ = approve once\n🌀 = approve for this session\n♾️ = approve always\n❎ = deny";
+        assert!(is_agent_approval_prompt(smart_deny));
+        assert_eq!(
+            agent_approval_prompt_title(smart_deny),
+            "Approval Required: Smart DENY Override"
+        );
+        assert_eq!(
+            offered_agent_approval_actions(smart_deny),
+            vec![
+                AGENT_APPROVAL_ACTION_APPROVE_ONCE,
+                AGENT_APPROVAL_ACTION_DENY,
+            ]
+        );
+        assert_eq!(
+            plan_agent_approval(
+                AGENT_APPROVAL_ACTION_APPROVE_ALWAYS,
+                smart_deny,
+                HERMES,
+                CURRENT_USER,
+                1_000,
+                1_001,
+                [],
+            ),
+            Err("agent-approval-action-not-offered")
+        );
+        assert_eq!(
+            plan_agent_approval(
+                AGENT_APPROVAL_ACTION_APPROVE_SESSION,
+                smart_deny,
+                HERMES,
+                CURRENT_USER,
+                1_000,
+                1_001,
+                [],
+            ),
+            Err("agent-approval-action-not-offered")
+        );
+        assert_eq!(
+            plan_agent_approval(
+                AGENT_APPROVAL_ACTION_APPROVE_ONCE,
+                smart_deny,
+                HERMES,
+                CURRENT_USER,
+                1_000,
+                1_001,
+                [],
+            )
+            .unwrap()
+            .reaction,
+            Some(AGENT_APPROVAL_REACTION_APPROVE_ONCE)
+        );
+
+        // Session reaction (🌀) marks a prompt already decided.
+        let already = plan_agent_approval(
+            AGENT_APPROVAL_ACTION_DENY,
+            schedule,
+            HERMES,
+            CURRENT_USER,
+            1_000,
+            1_001,
+            [(AGENT_APPROVAL_REACTION_APPROVE_SESSION, true)],
+        )
+        .unwrap();
+        assert_eq!(already.status, AgentApprovalDecisionStatus::AlreadyDecided);
+    }
+
     /// iOS's NSE mirrors this rule in Swift (`SynaraAgentApprovalFreshness`)
     /// and its XCTest reads the same vectors, so the two cannot drift.
     #[test]
@@ -880,19 +1250,17 @@ pub mod prompt_extract {
     const MAX_PROMPT_REPLY_INSTRUCTIONS_CHARS: usize = 600;
     const MAX_PROMPT_REASON_CHARS: usize = 220;
 
-    const PROMPT_HEADINGS: [&str; 2] = [
-        "approval required: dangerous command",
-        "dangerous command requires approval",
-    ];
-
     #[derive(Debug, Clone, PartialEq, Eq)]
     #[cfg_attr(feature = "full-uniffi", derive(uniffi::Record))]
     pub struct AgentApprovalPromptExtractDto {
+        pub title: String,
         pub reason: Option<String>,
         pub command: Option<String>,
         pub command_preview: Option<String>,
         pub source_context: Option<String>,
         pub reply_instructions: Option<String>,
+        pub ttl_ms: u64,
+        pub offered_actions: Vec<String>,
     }
 
     pub fn extract_agent_approval_prompt_inner(
@@ -927,17 +1295,11 @@ pub mod prompt_extract {
     }
 
     fn detect_single(body: &str) -> Option<AgentApprovalPromptExtractDto> {
-        if body.chars().count() > MAX_PROMPT_BODY_CHARS {
-            return None;
-        }
-        let normalized = normalize_whitespace(body).to_lowercase();
-        if !PROMPT_HEADINGS
-            .iter()
-            .any(|heading| normalized.contains(heading))
-        {
+        if body.chars().count() > MAX_PROMPT_BODY_CHARS || !super::is_agent_approval_prompt(body) {
             return None;
         }
 
+        let title = super::agent_approval_prompt_title(body).to_owned();
         let command = extract_command(body);
         let command_preview = command.as_deref().and_then(extract_command_preview);
         let reason = reason_regex()
@@ -953,13 +1315,21 @@ pub mod prompt_extract {
             }
         };
         let reply_instructions = extract_reply_instructions(body);
+        let ttl_ms = super::parse_agent_approval_ttl_ms(body);
+        let offered_actions = super::offered_agent_approval_actions(body)
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
 
         Some(AgentApprovalPromptExtractDto {
+            title,
             reason,
             command,
             command_preview,
             source_context,
             reply_instructions,
+            ttl_ms,
+            offered_actions,
         })
     }
 
@@ -1002,22 +1372,27 @@ pub mod prompt_extract {
     fn code_label_end_regex() -> &'static Regex {
         static RE: OnceLock<Regex> = OnceLock::new();
         RE.get_or_init(|| {
-            Regex::new(r"(?i)(?:\n+Reason:|\n+Reply\s+[!/](?:approve|deny)\b)")
-                .expect("valid code label terminator regex")
+            Regex::new(
+                r"(?i)(?:\n+(?:Reason|Why it was flagged):|\n+Reply\s+[!/](?:approve|deny)\b)",
+            )
+            .expect("valid code label terminator regex")
         })
     }
 
     fn line_terminator_regex() -> &'static Regex {
         static RE: OnceLock<Regex> = OnceLock::new();
         RE.get_or_init(|| {
-            Regex::new(r"(?i)^(?:Reason:|Reply\s+[!/](?:approve|deny)\b)")
+            Regex::new(r"(?i)^(?:(?:Reason|Why it was flagged):|Reply\s+[!/](?:approve|deny)\b)")
                 .expect("valid line terminator regex")
         })
     }
 
     fn reason_regex() -> &'static Regex {
         static RE: OnceLock<Regex> = OnceLock::new();
-        RE.get_or_init(|| Regex::new(r"(?i)\bReason:\s*([^\n]+)").expect("valid reason regex"))
+        RE.get_or_init(|| {
+            Regex::new(r"(?i)(?:\bReason|\bWhy it was flagged):\s*([^\n]+)")
+                .expect("valid reason regex")
+        })
     }
 
     fn reply_start_regex() -> &'static Regex {

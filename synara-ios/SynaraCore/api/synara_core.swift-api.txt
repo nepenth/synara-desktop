@@ -624,6 +624,7 @@ public enum AgentApprovalHistoryCommandError: Swift.Error, Equatable, Hashable, 
   public var errorDescription: String?
 public enum AgentApprovalHistoryDecisionDto: Equatable, Hashable
   case approveOnce
+  case approveSession
   case approveAlways
   case deny
 public enum AgentApprovalInboxError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError
@@ -1668,12 +1669,15 @@ public struct AgentApprovalInboxItemDto: Equatable, Hashable
   public var bodyTruncated: Bool
   public init(roomId: String, eventId: String, sender: String, body: String, originServerTs: UInt64, expiresAt: UInt64, status: AgentApprovalInboxStatusDto, canSendReaction: Bool, bodyTruncated: Bool)
 public struct AgentApprovalPromptExtractDto: Equatable, Hashable
+  public var title: String
   public var reason: String?
   public var command: String?
   public var commandPreview: String?
   public var sourceContext: String?
   public var replyInstructions: String?
-  public init(reason: String?, command: String?, commandPreview: String?, sourceContext: String?, replyInstructions: String?)
+  public var ttlMs: UInt64
+  public var offeredActions: [String]
+  public init(title: String, reason: String?, command: String?, commandPreview: String?, sourceContext: String?, replyInstructions: String?, ttlMs: UInt64, offeredActions: [String])
 public struct AgentApprovalSendDto: Equatable, Hashable
   public var eventId: String
   public var status: String

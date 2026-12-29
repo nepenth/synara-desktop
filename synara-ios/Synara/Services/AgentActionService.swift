@@ -39,6 +39,7 @@ enum SynaraAgentApprovalError: LocalizedError, Equatable {
 enum SynaraAgentApprovalNotificationActionID: String, Equatable {
     case review = "agent-approval.review"
     case approveOnce = "agent-approval.approve-once"
+    case approveSession = "agent-approval.approve-session"
     case approveAlways = "agent-approval.approve-always"
     case deny = "agent-approval.deny"
 
@@ -48,6 +49,8 @@ enum SynaraAgentApprovalNotificationActionID: String, Equatable {
             return nil
         case .approveOnce:
             return "✅"
+        case .approveSession:
+            return "🌀"
         case .approveAlways:
             return "♾️"
         case .deny:
@@ -58,6 +61,7 @@ enum SynaraAgentApprovalNotificationActionID: String, Equatable {
 
 enum SynaraAgentApprovalPromptReaction: String, CaseIterable, Equatable, Identifiable {
     case approveOnce
+    case approveSession
     case approveAlways
     case deny
 
@@ -67,6 +71,8 @@ enum SynaraAgentApprovalPromptReaction: String, CaseIterable, Equatable, Identif
         switch self {
         case .approveOnce:
             return "✅"
+        case .approveSession:
+            return "🌀"
         case .approveAlways:
             return "♾️"
         case .deny:
@@ -78,6 +84,8 @@ enum SynaraAgentApprovalPromptReaction: String, CaseIterable, Equatable, Identif
         switch self {
         case .approveOnce:
             return SynaraAgentApprovalNotificationActionID.approveOnce.rawValue
+        case .approveSession:
+            return SynaraAgentApprovalNotificationActionID.approveSession.rawValue
         case .approveAlways:
             return SynaraAgentApprovalNotificationActionID.approveAlways.rawValue
         case .deny:
@@ -89,6 +97,8 @@ enum SynaraAgentApprovalPromptReaction: String, CaseIterable, Equatable, Identif
         switch self {
         case .approveOnce:
             return String(localized: "Approve once")
+        case .approveSession:
+            return String(localized: "Session")
         case .approveAlways:
             return String(localized: "Always")
         case .deny:
@@ -100,6 +110,8 @@ enum SynaraAgentApprovalPromptReaction: String, CaseIterable, Equatable, Identif
         switch self {
         case .approveOnce:
             return "approveOnce"
+        case .approveSession:
+            return "approveSession"
         case .approveAlways:
             return "approveAlways"
         case .deny:
@@ -114,11 +126,13 @@ struct SynaraAgentApprovalCardDecision: Equatable {
     let reaction: SynaraAgentApprovalPromptReaction
     let decidedAt: Date?
 
-    /// Maps the closed Core strings `approve_once`, `approve_always`, `deny`.
+    /// Maps the closed Core strings `approve_once`, `approve_session`, `approve_always`, `deny`.
     init?(coreDecision: String?, decidedAtMilliseconds: UInt64?) {
         switch coreDecision {
         case "approve_once":
             reaction = .approveOnce
+        case "approve_session":
+            reaction = .approveSession
         case "approve_always":
             reaction = .approveAlways
         case "deny":
@@ -135,6 +149,8 @@ struct SynaraAgentApprovalCardDecision: Equatable {
         switch reaction {
         case .approveOnce:
             return String(localized: "Approved once")
+        case .approveSession:
+            return String(localized: "Approved for session")
         case .approveAlways:
             return String(localized: "Approved always")
         case .deny:
@@ -164,6 +180,8 @@ struct SynaraAgentApprovalPrompt: Equatable {
     /// Bounded original source body for operator context.
     let sourceContext: String?
     let replyInstructions: String?
+    let ttlMilliseconds: UInt64
+    let offeredReactions: [SynaraAgentApprovalPromptReaction]
 
     init(
         title: String,
@@ -171,7 +189,9 @@ struct SynaraAgentApprovalPrompt: Equatable {
         command: String?,
         commandPreview: String?,
         sourceContext: String? = nil,
-        replyInstructions: String? = nil
+        replyInstructions: String? = nil,
+        ttlMilliseconds: UInt64 = 300_000,
+        offeredReactions: [SynaraAgentApprovalPromptReaction] = [.approveOnce, .approveAlways, .deny]
     ) {
         self.title = title
         self.body = body
@@ -179,6 +199,8 @@ struct SynaraAgentApprovalPrompt: Equatable {
         self.commandPreview = commandPreview
         self.sourceContext = sourceContext
         self.replyInstructions = replyInstructions
+        self.ttlMilliseconds = ttlMilliseconds
+        self.offeredReactions = offeredReactions
     }
 }
 
@@ -207,13 +229,18 @@ enum SynaraAgentApprovalPromptDetector {
         guard let extracted else {
             return nil
         }
+        let offered = extracted.offeredActions.compactMap { actionID in
+            SynaraAgentApprovalPromptReaction.allCases.first { $0.actionIdentifier == actionID }
+        }
         return SynaraAgentApprovalPrompt(
-            title: String(localized: "Approval Required: Dangerous Command"),
-            body: extracted.reason ?? "An agent command is waiting for approval.",
+            title: extracted.title,
+            body: extracted.reason ?? "An agent request is waiting for approval.",
             command: extracted.command,
             commandPreview: extracted.commandPreview,
             sourceContext: extracted.sourceContext,
-            replyInstructions: extracted.replyInstructions
+            replyInstructions: extracted.replyInstructions,
+            ttlMilliseconds: extracted.ttlMs,
+            offeredReactions: offered.isEmpty ? [.approveOnce, .approveAlways, .deny] : offered
         )
     }
 }

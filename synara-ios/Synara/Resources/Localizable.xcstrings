@@ -696,12 +696,14 @@
     "Approvals": {},
     "Approve always": {},
     "Approve always permanently trusts this command pattern. Confirm only if you intend to allow it without future prompts.": {},
+    "Approve for session": {},
     "Approve once": {},
     "Approve once and Deny work from the Lock Screen and Apple Watch without unlocking your iPhone.": {},
     "Approve once requires unlocking your iPhone first. Deny works without unlocking.": {},
     "Approve once without unlocking": {},
     "Approve the request from one of your already trusted sessions.": {},
     "Approved always": {},
+    "Approved for session": {},
     "Approved once": {},
     "Asks for confirmation before logging out of this device": {},
     "Assistant speaking (interruptible)": {},
@@ -1954,6 +1956,7 @@
         }
       }
     },
+    "Session": {},
     "Session changed, updating push registration": {},
     "Session logged out.": {},
     "Session logout is unavailable.": {},

@@ -166,6 +166,89 @@ final class AgentApprovalServiceTests: XCTestCase {
             )
         )
     }
+
+    func testAgentApprovalPromptDetectorExtractsUpstreamHermesMetadata() throws {
+        let schedule = try XCTUnwrap(
+            SynaraAgentApprovalPromptDetector.detect(
+                body: """
+                ⚠️ **Hermes wants to schedule a job**
+                ```
+                name: daily
+                ```
+                Why it was flagged: cron creation
+
+                If you don't answer within 15 minutes the job will NOT be created.
+
+                You can also click the reaction to approve:
+                ✅ = approve once
+                🌀 = approve for this session
+                ♾️ = approve always
+                ❎ = deny
+                """
+            )
+        )
+
+        XCTAssertEqual(schedule.title, "Approval Required: Scheduled Job")
+        XCTAssertEqual(schedule.body, "cron creation")
+        XCTAssertEqual(schedule.ttlMilliseconds, 15 * 60 * 1_000)
+        XCTAssertEqual(
+            schedule.offeredReactions,
+            [.approveOnce, .approveSession, .approveAlways, .deny]
+        )
+
+        let denyOnly = try XCTUnwrap(
+            SynaraAgentApprovalPromptDetector.detect(
+                body: """
+                ⚠️ **Hermes wants to run a command that needs your OK**
+                Preview shortened (25000 characters) and the full command could not be shown here, so only Deny is offered.
+                """
+            )
+        )
+        XCTAssertEqual(denyOnly.offeredReactions, [.deny])
+
+        let smartDeny = try XCTUnwrap(
+            SynaraAgentApprovalPromptDetector.detect(
+                body: """
+                ⚠️ **Smart DENY — owner override for one operation:**
+                ```
+                rm -rf /var/tmp/x
+                ```
+                If you don't answer within 90 seconds it will NOT run.
+                ✅ = approve once
+                🌀 = approve for this session
+                ♾️ = approve always
+                ❎ = deny
+                """
+            )
+        )
+        XCTAssertEqual(smartDeny.title, "Approval Required: Smart DENY Override")
+        XCTAssertEqual(smartDeny.ttlMilliseconds, 90_000)
+        XCTAssertEqual(smartDeny.offeredReactions, [.approveOnce, .deny])
+        XCTAssertEqual(
+            SynaraAgentApprovalCardDecision(coreDecision: "approve_session", decidedAtMilliseconds: 1000)?.title,
+            "Approved for session"
+        )
+    }
+
+    func testApproveSessionRoutesToInAppFromNotifications() {
+        let plan = SynaraNotificationActionContract.planAgentApprovalNotificationAction(
+            actionIdentifier: SynaraAgentApprovalNotificationActionID.approveSession.rawValue,
+            userInfo: ["room_id": "!room:matrix.org", "event_id": "$event:matrix.org"]
+        )
+        XCTAssertEqual(
+            plan,
+            .openRoom(
+                roomID: "!room:matrix.org",
+                eventID: "$event:matrix.org",
+                reason: "approve-session-requires-in-app-action"
+            )
+        )
+        XCTAssertFalse(
+            SynaraBackgroundApprovalActionPolicy.runsInBackground(
+                actionIdentifier: SynaraAgentApprovalNotificationActionID.approveSession.rawValue
+            )
+        )
+    }
 }
 
 private func XCTAssertThrowsErrorAsync(

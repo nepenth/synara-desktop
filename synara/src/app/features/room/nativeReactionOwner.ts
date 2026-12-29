@@ -42,7 +42,12 @@ export type NativeAgentApprovalDecisionResult = {
   decidedAt?: number;
 };
 
-const APPROVAL_DECISIONS: ReadonlySet<string> = new Set(['approve_once', 'approve_always', 'deny']);
+const APPROVAL_DECISIONS: ReadonlySet<string> = new Set([
+  'approve_once',
+  'approve_session',
+  'approve_always',
+  'deny',
+]);
 
 /**
  * The decision to record for a successful call. `applied` is the clicked
