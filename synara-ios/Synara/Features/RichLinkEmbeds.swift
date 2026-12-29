@@ -60,7 +60,6 @@ struct XPostEmbedView: View {
     let url: String
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openURL) private var openURL
-    @State private var embedID = "synara-x-\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))"
     @State private var height: CGFloat?
     @State private var loadState: XEmbedLoadState = .loading
 
@@ -72,33 +71,37 @@ struct XPostEmbedView: View {
         "\(url)|\(theme.rawValue)"
     }
 
-    private var embedURL: URL? {
-        XPostEmbed.embedURL(for: url, embedID: embedID, theme: theme)
+    private var hasValidStatusID: Bool {
+        XPostEmbed.statusID(url) != nil
     }
 
-    private var resolvedHeight: CGFloat {
-        loadState == .ready ? (height ?? XPostEmbed.defaultHeight) : 1
+    private var webViewHeight: CGFloat {
+        height ?? XPostEmbed.defaultHeight
     }
 
     var body: some View {
         Group {
-            if loadState == .unavailable || embedURL == nil {
+            if loadState == .unavailable || hasValidStatusID == false {
                 Color.clear
                     .frame(width: 0, height: 0)
                     .accessibilityHidden(true)
-            } else if let embedURL {
+            } else {
                 XPostEmbedWebView(
-                    url: embedURL,
-                    embedID: embedID,
+                    postURL: url,
+                    theme: theme,
                     onEvent: handleEvent,
                     onOpenExternalURL: { target in
                         openURL(target)
                     }
                 )
                 .id(loadKey)
-                .frame(maxWidth: 460, minHeight: resolvedHeight, maxHeight: resolvedHeight)
+                .frame(maxWidth: 460, minHeight: webViewHeight, maxHeight: webViewHeight)
+                .frame(height: loadState == .ready ? webViewHeight : 0, alignment: .top)
+                .frame(maxWidth: 460, alignment: .leading)
+                .clipped()
                 .clipShape(RoundedRectangle(cornerRadius: SynaraRadius.card, style: .continuous))
                 .opacity(loadState == .ready ? 1 : 0)
+                .allowsHitTesting(loadState == .ready)
                 .accessibilityLabel(Text("Post on X"))
                 .accessibilityIdentifier("XPostCard")
             }
@@ -106,7 +109,6 @@ struct XPostEmbedView: View {
         .onChange(of: loadKey) { _ in
             height = nil
             loadState = .loading
-            embedID = "synara-x-\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))"
         }
         .task(id: loadKey) {
             try? await Task.sleep(nanoseconds: XPostEmbed.loadTimeoutSeconds * 1_000_000_000)
@@ -120,7 +122,9 @@ struct XPostEmbedView: View {
     private func handleEvent(_ event: XPostEmbed.EmbedEvent) {
         switch event {
         case let .resize(nextHeight):
-            height = nextHeight
+            if height != nextHeight {
+                height = nextHeight
+            }
             loadState = .ready
         case .rendered:
             loadState = .ready
@@ -146,121 +150,116 @@ private final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
 }
 
 private struct XPostEmbedWebView: UIViewRepresentable {
-    let url: URL
-    let embedID: String
+    let postURL: String
+    let theme: XPostEmbed.Theme
     let onEvent: (XPostEmbed.EmbedEvent) -> Void
     let onOpenExternalURL: (URL) -> Void
 
-    private static let messageHandlerName = "synaraXEmbed"
+    final class EmbedWebView: WKWebView {
+        private var lastReportedWidth: CGFloat = 0
+        private var lastBoundsSize: CGSize = .zero
 
-    func makeCoordinator() -> Coordinator {
-        Coordinator(embedID: embedID, onEvent: onEvent, onOpenExternalURL: onOpenExternalURL)
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            if bounds.size != lastBoundsSize {
+                lastBoundsSize = bounds.size
+                if scrollView.contentOffset != .zero {
+                    scrollView.setContentOffset(.zero, animated: false)
+                }
+            }
+            if bounds.width > 0, abs(bounds.width - lastReportedWidth) >= 1 {
+                lastReportedWidth = bounds.width
+                evaluateJavaScript(
+                    "window.__synaraXReportHeight && window.__synaraXReportHeight();",
+                    completionHandler: nil
+                )
+            }
+        }
     }
 
-    func makeUIView(context: Context) -> WKWebView {
+    func makeCoordinator() -> Coordinator {
+        Coordinator(
+            embedID: XPostEmbed.makeEmbedID(),
+            onEvent: onEvent,
+            onOpenExternalURL: onOpenExternalURL
+        )
+    }
+
+    func makeUIView(context: Context) -> EmbedWebView {
         let controller = WKUserContentController()
         let userScript = WKUserScript(
-            source: Self.bridgeScript(embedID: embedID),
+            source: XPostEmbed.bridgeScript(fallbackEmbedID: context.coordinator.embedID),
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true
         )
         controller.addUserScript(userScript)
-        controller.add(WeakScriptMessageHandler(context.coordinator), name: Self.messageHandlerName)
+        controller.add(WeakScriptMessageHandler(context.coordinator), name: XPostEmbed.scriptMessageHandlerName)
 
-        let config = WKWebViewConfiguration()
-        config.userContentController = controller
-        config.websiteDataStore = .nonPersistent()
-        config.allowsInlineMediaPlayback = true
-        config.mediaTypesRequiringUserActionForPlayback = [.all]
-        config.allowsPictureInPictureMediaPlayback = true
-
-        let webView = WKWebView(frame: .zero, configuration: config)
+        let config = XPostEmbed.makeWebViewConfiguration(userContentController: controller)
+        let webView = EmbedWebView(
+            frame: CGRect(x: 0, y: 0, width: 320, height: XPostEmbed.defaultHeight),
+            configuration: config
+        )
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
         webView.scrollView.isScrollEnabled = false
         webView.scrollView.bounces = false
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
+        webView.scrollView.automaticallyAdjustsScrollIndicatorInsets = false
+        webView.scrollView.showsVerticalScrollIndicator = false
+        webView.scrollView.showsHorizontalScrollIndicator = false
         webView.isOpaque = false
         webView.backgroundColor = .clear
         webView.scrollView.backgroundColor = .clear
 
-        context.coordinator.loadedURL = url
-        webView.load(URLRequest(url: url))
+        if let embedURL = XPostEmbed.embedURL(
+            for: postURL,
+            embedID: context.coordinator.embedID,
+            theme: theme
+        ) {
+            context.coordinator.loadedURL = embedURL
+            webView.load(URLRequest(url: embedURL))
+        } else {
+            Task { @MainActor in
+                onEvent(.noResults)
+            }
+        }
         return webView
     }
 
-    func updateUIView(_ webView: WKWebView, context: Context) {
-        context.coordinator.embedID = embedID
+    func updateUIView(_ webView: EmbedWebView, context: Context) {
         context.coordinator.onEvent = onEvent
         context.coordinator.onOpenExternalURL = onOpenExternalURL
-        if context.coordinator.loadedURL != url {
-            context.coordinator.loadedURL = url
-            webView.load(URLRequest(url: url))
+        guard let nextURL = XPostEmbed.embedURL(
+            for: postURL,
+            embedID: context.coordinator.embedID,
+            theme: theme
+        ) else {
+            webView.pauseAllMediaPlayback()
+            webView.closeAllMediaPresentations()
+            webView.stopLoading()
+            Task { @MainActor in
+                onEvent(.noResults)
+            }
+            return
+        }
+        if context.coordinator.loadedURL != nextURL {
+            context.coordinator.loadedURL = nextURL
+            webView.pauseAllMediaPlayback()
+            webView.closeAllMediaPresentations()
+            webView.load(URLRequest(url: nextURL))
         }
     }
 
-    static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
+    static func dismantleUIView(_ webView: EmbedWebView, coordinator: Coordinator) {
+        webView.pauseAllMediaPlayback()
+        webView.closeAllMediaPresentations()
         webView.stopLoading()
         webView.navigationDelegate = nil
         webView.uiDelegate = nil
-        webView.configuration.userContentController.removeScriptMessageHandler(forName: messageHandlerName)
-    }
-
-    private static func bridgeScript(embedID: String) -> String {
-        """
-        (function() {
-          var embedId = \(quotedJSString(embedID));
-          var handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.\(messageHandlerName);
-          if (!handler) return;
-          window.addEventListener("message", function(event) {
-            if (event.origin !== "https://platform.twitter.com" || event.source !== window) return;
-            var data = event.data;
-            if (typeof data === "string") {
-              try { data = JSON.parse(data); } catch (_) { return; }
-            }
-            if (data && typeof data === "object" && data["twttr.embed"]) {
-              handler.postMessage(data);
-            }
-          });
-          var lastHeight = 0;
-          function reportHeight() {
-            var app = document.getElementById("app");
-            var h = Math.ceil(Math.max(
-              app ? app.scrollHeight : 0,
-              app ? app.getBoundingClientRect().height : 0,
-              document.documentElement.scrollHeight || 0
-            ));
-            if (h > 40 && h !== lastHeight) {
-              lastHeight = h;
-              handler.postMessage({ synaraResize: h, id: embedId });
-            }
-          }
-          function attachObserver() {
-            reportHeight();
-            if (window.ResizeObserver) {
-              var observer = new ResizeObserver(reportHeight);
-              window.__synaraXResizeObserver = observer;
-              observer.observe(document.documentElement);
-              var app = document.getElementById("app");
-              if (app) observer.observe(app);
-            }
-          }
-          if (document.readyState === "loading") {
-            document.addEventListener("DOMContentLoaded", attachObserver, { once: true });
-          } else {
-            attachObserver();
-          }
-        })();
-        """
-    }
-
-    private static func quotedJSString(_ value: String) -> String {
-        guard let data = try? JSONSerialization.data(withJSONObject: [value]),
-              let array = String(data: data, encoding: .utf8),
-              array.count >= 2
-        else {
-            return "\"\""
-        }
-        return String(array.dropFirst().dropLast())
+        webView.configuration.userContentController.removeScriptMessageHandler(
+            forName: XPostEmbed.scriptMessageHandlerName
+        )
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
@@ -283,7 +282,7 @@ private struct XPostEmbedWebView: UIViewRepresentable {
             _ userContentController: WKUserContentController,
             didReceive message: WKScriptMessage
         ) {
-            guard message.name == XPostEmbedWebView.messageHandlerName,
+            guard message.name == XPostEmbed.scriptMessageHandlerName,
                   XPostEmbed.isAllowedScriptMessageOrigin(
                       scheme: message.frameInfo.securityOrigin.`protocol`,
                       host: message.frameInfo.securityOrigin.host,
