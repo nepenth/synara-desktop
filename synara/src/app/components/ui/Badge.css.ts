@@ -22,6 +22,10 @@ const badgeBase = style([
         outline: `2px solid ${color.Primary.Main}`,
         outlineOffset: toRem(2),
       },
+      '&:disabled, &[aria-disabled=true]': {
+        opacity: 0.45,
+        cursor: 'not-allowed',
+      },
     },
     '@media': {
       '(prefers-contrast: more)': {

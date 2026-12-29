@@ -25,14 +25,15 @@ const spinnerBase = style([
   },
 ]);
 
-export const SpinnerSvg = style(
+export const SpinnerSvg = style([
+  DefaultReset,
   continuousMotion(
     {
       width: '100%',
       height: '100%',
       animationName: spin,
-      animationDuration: '1s',
-      animationTimingFunction: 'linear',
+      animationDuration: '1.2s',
+      animationTimingFunction: 'cubic-bezier(0.73, 0.32, 0.67, 0.86)',
       animationIterationCount: 'infinite',
       '@media': {
         '(prefers-reduced-motion: reduce)': {
@@ -41,11 +42,11 @@ export const SpinnerSvg = style(
       },
     },
     {
-      animationDuration: '1s',
-      animationTimingFunction: 'steps(8, end)',
+      animationDuration: '1.6s',
+      animationTimingFunction: 'steps(8)',
     }
-  )
-);
+  ),
+]);
 
 export const SpinnerOuter = style({
   fill: outerColorVar,

@@ -20,7 +20,7 @@ type ControlNameProps = {
 export function SettingTile({ title, description, before, after, children }: SettingTileProps) {
   const titleId = useId();
   const descriptionId = useId();
-  // A folds Switch is an empty button: name it after the row's title so it is
+  // Switch is an empty button: name it after the row's title so it is
   // not announced as an unlabelled switch.
   const control =
     title &&

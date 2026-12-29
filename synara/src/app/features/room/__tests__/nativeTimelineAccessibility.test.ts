@@ -158,12 +158,12 @@ test('settings controls have names (B8a follow-up)', () => {
     /aria-label=\{t\('modernization\.nav\.home_options', 'Home options'\)\}/
   );
   assert.match(read('pages/client/space/Space.tsx'), /aria-label=\{`\$\{spaceName\} options`\}/);
-  // Every folds Switch is named: by SettingTile when it is the tile's `after`,
+  // Every Switch is named: by SettingTile when it is the tile's `after`,
   // otherwise by its own aria-label.
   const unnamed: string[] = [];
   for (const path of tsxFiles('src/app')) {
     const text = readFileSync(path, 'utf8');
-    if (!/import \{[^}]*\bSwitch\b[^}]*\} from 'folds'/.test(text)) continue;
+    if (!/import \{[^}]*\bSwitch\b[^}]*\} from '[^']*components\/ui'/.test(text)) continue;
     for (const match of text.matchAll(/<Switch\b[^>]*?\/>/gs)) {
       const before = text.slice(Math.max(0, (match.index ?? 0) - 40), match.index);
       if (/aria-label/.test(match[0]) || /after=\{\s*$/.test(before)) continue;

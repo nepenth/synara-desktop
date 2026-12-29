@@ -35,7 +35,7 @@ const switchBase = style([
         outlineOffset: toRem(2),
       },
       '&:disabled, &[aria-disabled=true]': {
-        opacity: 0.48,
+        opacity: 0.45,
         cursor: 'not-allowed',
       },
     },
@@ -45,10 +45,10 @@ const switchBase = style([
       },
       '(prefers-contrast: more)': {
         selectors: {
-          '&[aria-checked=false]': {
+          '&[aria-checked=false]:not(:disabled):not([aria-disabled=true])': {
             opacity: 1,
           },
-          '&[aria-checked=true]': {
+          '&[aria-checked=true]:not(:disabled):not([aria-disabled=true])': {
             boxShadow: `inset 0 0 0 ${config.borderWidth.B300} ${onMainVar}`,
           },
         },
@@ -57,32 +57,35 @@ const switchBase = style([
   },
 ]);
 
-export const SwitchThumb = style({
-  width: toRem(14),
-  height: toRem(14),
-  display: 'inline-flex',
-  justifyContent: 'center',
-  alignItems: 'center',
-  transform: `translateX(${toRem(5)})`,
-  backgroundColor: 'currentColor',
-  borderRadius: config.radii.Pill,
-  transition:
-    'transform 140ms ease-out, width 140ms ease-out, height 140ms ease-out, background-color 140ms ease-out',
-  selectors: {
-    [`${switchBase}[aria-checked=true] &`]: {
-      width: toRem(18),
-      height: toRem(18),
-      transform: `translateX(${toRem(23)})`,
-      backgroundColor: onMainVar,
-      color: mainVar,
+export const SwitchThumb = style([
+  DefaultReset,
+  {
+    width: toRem(14),
+    height: toRem(14),
+    display: 'inline-flex',
+    justifyContent: 'center',
+    alignItems: 'center',
+    transform: `translateX(${toRem(5)})`,
+    backgroundColor: 'currentColor',
+    borderRadius: config.radii.Pill,
+    transition:
+      'transform 140ms ease-out, width 140ms ease-out, height 140ms ease-out, background-color 140ms ease-out',
+    selectors: {
+      [`${switchBase}[aria-checked=true] &`]: {
+        width: toRem(18),
+        height: toRem(18),
+        transform: `translateX(${toRem(23)})`,
+        backgroundColor: onMainVar,
+        color: mainVar,
+      },
+    },
+    '@media': {
+      '(prefers-reduced-motion: reduce)': {
+        transition: 'none',
+      },
     },
   },
-  '@media': {
-    '(prefers-reduced-motion: reduce)': {
-      transition: 'none',
-    },
-  },
-});
+]);
 
 export const SwitchThumbCheck = style({
   display: 'inline-flex',

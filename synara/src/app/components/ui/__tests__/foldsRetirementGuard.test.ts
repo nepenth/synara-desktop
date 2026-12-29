@@ -14,13 +14,17 @@ const walkSources = (dir: string): string[] =>
     return /\.(ts|tsx)$/.test(entry) ? [full] : [];
   });
 
-test('Spinner, Badge, Switch, and Line are no longer imported from folds', () => {
-  const retired = new Set(['Spinner', 'Badge', 'Switch', 'Line']);
+const RETIRED_FOLDS_EXPORTS = ['Spinner', 'Badge', 'Switch', 'Line'];
+
+test('retired primitives are no longer imported or re-exported from folds', () => {
+  const retired = new Set(RETIRED_FOLDS_EXPORTS);
   const offenders: string[] = [];
+  const pattern =
+    /(?:import|export)\s+(?:type\s+)?\{([^}]+)\}\s+from\s+['"]folds(?:\/[^'"]*)?['"]/gs;
 
   for (const file of walkSources(join(process.cwd(), 'src'))) {
     const src = readFileSync(file, 'utf8');
-    for (const match of src.matchAll(/import\s+(?:type\s+)?\{([^}]+)\}\s+from\s+'folds'/gs)) {
+    for (const match of src.matchAll(pattern)) {
       for (const part of match[1].split(',')) {
         const cleaned = part
           .trim()
@@ -38,26 +42,44 @@ test('Spinner, Badge, Switch, and Line are no longer imported from folds', () =>
 });
 
 test('Synara Spinner, Badge, Switch, and Line preserve ADR 0006 accessibility invariants', () => {
+  const uiIndex = read('src/app/components/ui/index.ts');
+  const settingTile = read('src/app/components/setting-tile/SettingTile.tsx');
   const spinner = read('src/app/components/ui/Spinner.tsx');
   const spinnerCss = read('src/app/components/ui/Spinner.css.ts');
+  const badge = read('src/app/components/ui/Badge.tsx');
   const badgeCss = read('src/app/components/ui/Badge.css.ts');
   const switchTsx = read('src/app/components/ui/Switch.tsx');
   const switchCss = read('src/app/components/ui/Switch.css.ts');
   const lineTsx = read('src/app/components/ui/Line.tsx');
+  const lineCss = read('src/app/components/ui/Line.css.ts');
+
+  for (const name of RETIRED_FOLDS_EXPORTS) {
+    assert.match(uiIndex, new RegExp(`export\\s*\\{[^}]*\\b${name}\\b`));
+  }
+  assert.match(settingTile, /import\s*\{[^}]*\bSwitch\b[^}]*\}\s*from\s*'\.\.\/ui'/);
+  assert.match(settingTile, /after\.type === Switch/);
 
   assert.match(spinner, /aria-hidden="true"/);
   assert.match(spinner, /'status'/);
+  assert.match(spinnerCss, /continuousMotion\(/);
   assert.match(spinnerCss, /prefers-reduced-motion: reduce/);
 
+  assert.match(badge, /AsBadge = 'span'/);
   assert.match(badgeCss, /prefers-contrast: more/);
   assert.match(badgeCss, /&:focus-visible/);
+  assert.match(badgeCss, /&:disabled, &\[aria-disabled=true\]/);
 
   assert.match(switchTsx, /role="switch"/);
   assert.match(switchTsx, /aria-checked=\{value\}/);
   assert.match(switchTsx, /type="button"/);
+  assert.match(switchTsx, /css\.SwitchThumb[^>]*aria-hidden="true"/);
   assert.match(switchCss, /prefers-reduced-motion: reduce/);
   assert.match(switchCss, /prefers-contrast: more/);
+  assert.match(switchCss, /\[aria-checked=false\]:not\(:disabled\):not\(\[aria-disabled=true\]\)/);
   assert.match(switchCss, /&:focus-visible/);
+  assert.match(switchCss, /&:disabled, &\[aria-disabled=true\]/);
 
   assert.match(lineTsx, /AsLine = 'div'/);
+  assert.match(lineCss, /Horizontal:/);
+  assert.match(lineCss, /Vertical:/);
 });
