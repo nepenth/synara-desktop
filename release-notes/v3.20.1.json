@@ -1,0 +1,18 @@
+{
+  "version": "3.20.1",
+  "headline": "X post previews and inline videos are back",
+  "items": [
+    {
+      "text": "X links now show post previews and play videos inline again on desktop and iOS using X's official embed.",
+      "platforms": ["desktop", "ios"]
+    },
+    {
+      "text": "X embeds match your light or dark theme, resize to fit tall posts, and open links in your browser on tap.",
+      "platforms": ["desktop", "ios"]
+    },
+    {
+      "text": "Updated Settings copy explains how X embeds load and clarifies temporary storage on iOS versus site data on desktop.",
+      "platforms": ["desktop", "ios"]
+    }
+  ]
+}
