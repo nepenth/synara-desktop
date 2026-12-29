@@ -1,12 +1,12 @@
 import React, { MutableRefObject, ReactNode, useEffect } from 'react';
 import FocusTrap from '../../FocusTrap';
 import { isKeyHotkey } from 'is-hotkey';
-import { Menu, Scroll, config } from 'folds';
+import { Menu, config } from 'folds';
 
 import * as css from './AutocompleteMenu.css';
 import { preventScrollWithArrowKey, stopPropagation } from '../../../utils/keyboard';
 import { useAlive } from '../../../hooks/useAlive';
-import { Header } from '../../ui';
+import { Header, Scroll } from '../../ui';
 
 /**
  * Lets the composer pick an open autocomplete's first suggestion (as Tab

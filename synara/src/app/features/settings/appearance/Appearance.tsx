@@ -11,7 +11,6 @@ import {
   config,
   Icon,
   Icons,
-  Input,
   Menu,
   MenuItem,
   PopOut,
@@ -64,7 +63,7 @@ import {
 } from '../styles.css';
 import { SettingsSelectButton } from '../SettingsSelectButton';
 import { InlineMessage } from '../../../components/inline-message';
-import { Button, Chip, Switch, SynaraSegmentedControl } from '../../../components/ui';
+import { Button, Chip, Input, Switch, SynaraSegmentedControl } from '../../../components/ui';
 import {
   CURATED_THEMES,
   resolveCuratedTheme,

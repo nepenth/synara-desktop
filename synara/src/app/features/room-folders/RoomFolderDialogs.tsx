@@ -1,6 +1,6 @@
 import React, { useId, useRef, useState } from 'react';
 import { useAtom } from 'jotai';
-import { Box, Input, Text } from 'folds';
+import { Box, Text } from 'folds';
 import { ConfirmDialog } from '../../components/confirm-dialog';
 import {
   ROOM_FOLDER_NAME_MAX,
@@ -13,6 +13,7 @@ import {
   useRoomFolderCommands,
   type RoomFolderDialogRequest,
 } from './roomFolderState';
+import { Input } from '../../components/ui';
 
 type NameDialogProps = {
   request: Extract<RoomFolderDialogRequest, { kind: 'create' | 'rename' }>;

@@ -28,6 +28,9 @@ const RETIRED_FOLDS_EXPORTS = [
   'IconButton',
   'Checkbox',
   'ProgressBar',
+  'Input',
+  'TextArea',
+  'Scroll',
 ];
 
 test('retired primitives are no longer imported or re-exported from folds', () => {
@@ -149,4 +152,26 @@ test('Synara retired-folds primitives preserve ADR 0006 accessibility invariants
   assert.match(progressBarTsx, /role="progressbar"/);
   assert.match(progressBarCss, /continuousMotion\(/);
   assert.match(progressBarCss, /prefers-reduced-motion: reduce/);
+
+  const inputTsx = read('src/app/components/ui/Input.tsx');
+  const inputCss = read('src/app/components/ui/Input.css.ts');
+  const textAreaTsx = read('src/app/components/ui/TextArea.tsx');
+  const textAreaCss = read('src/app/components/ui/TextArea.css.ts');
+  const scrollTsx = read('src/app/components/ui/Scroll.tsx');
+  const scrollCss = read('src/app/components/ui/Scroll.css.ts');
+
+  assert.match(inputTsx, /data-ui-before=/);
+  assert.match(inputTsx, /data-ui-after=/);
+  assert.match(inputCss, /&:has\(input:focus-visible\)/);
+  assert.match(inputCss, /&:has\(input:disabled\)/);
+  assert.match(inputCss, /prefers-contrast: more/);
+
+  assert.match(textAreaTsx, /<textarea/);
+  assert.match(textAreaCss, /&:focus-visible/);
+  assert.match(textAreaCss, /&:disabled, &\[aria-disabled=true\]/);
+  assert.match(textAreaCss, /prefers-contrast: more/);
+
+  assert.match(scrollTsx, /data-x-scrollbar-width/);
+  assert.match(scrollTsx, /data-y-scrollbar-width/);
+  assert.match(scrollCss, /compoundVariants:/);
 });

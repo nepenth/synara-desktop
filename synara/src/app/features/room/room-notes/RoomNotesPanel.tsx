@@ -1,5 +1,5 @@
 import React, { FormEventHandler, useMemo, useState } from 'react';
-import { Box, config, Icon, Icons, Scroll, Text, TextArea, color, toRem } from 'folds';
+import { Box, config, Icon, Icons, Text, color, toRem } from 'folds';
 import { useAtomValue } from 'jotai';
 import { SynaraRoomNoteItem } from '../../../../types/matrix/accountData';
 import {
@@ -17,7 +17,9 @@ import {
   Header,
   IconButton,
   Line,
+  Scroll,
   SynaraSegmentedControl,
+  TextArea,
 } from '../../../components/ui';
 import {
   completeRoomTodoWithNativeOwner,

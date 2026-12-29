@@ -20,7 +20,6 @@ import {
   Dialog,
   Icon,
   Icons,
-  Input,
   Menu,
   MenuItem,
   Overlay,
@@ -28,7 +27,6 @@ import {
   OverlayCenter,
   PopOut,
   RectCords,
-  Scroll,
   Text,
   config,
   toRem,
@@ -217,7 +215,7 @@ import {
   effectiveNativeAttachmentLimit,
   mediaConfigUploadLimit,
 } from '../../utils/nativeMediaLimits';
-import { Button, IconButton, Spinner } from '../../components/ui';
+import { Button, IconButton, Input, Scroll, Spinner } from '../../components/ui';
 
 /** The composer opens its GIF picker for /gif itself; Core runs every other command. */
 const GIF_COMMAND = 'gif';

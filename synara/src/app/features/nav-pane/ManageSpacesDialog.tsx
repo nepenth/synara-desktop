@@ -3,7 +3,6 @@ import {
   Box,
   Icon,
   Icons,
-  Input,
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
@@ -31,7 +30,7 @@ import {
   ungroupFolder,
 } from './spaceOrder';
 import * as css from './NavPane.css';
-import { Avatar, Button, Checkbox, Header, IconButton } from '../../components/ui';
+import { Avatar, Button, Checkbox, Header, IconButton, Input } from '../../components/ui';
 
 const nameOf = (spaceId: string): string => getNativeRoom(spaceId)?.name ?? spaceId;
 const NEW_FOLDER = '';

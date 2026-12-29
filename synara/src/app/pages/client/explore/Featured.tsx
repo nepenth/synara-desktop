@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Icon, Icons, Scroll, Text } from 'folds';
+import { Box, Icon, Icons, Text } from 'folds';
 import { useAtomValue } from 'jotai';
 import { useClientConfig } from '../../../hooks/useClientConfig';
 import { RoomCard, RoomCardGrid } from '../../../components/room-card';
@@ -21,7 +21,7 @@ import { ScreenSize, useScreenSizeContext } from '../../../hooks/useScreenSize';
 import { BackRouteHandler } from '../../../components/BackRouteHandler';
 import * as depthCss from '../../../styles/Depth.css';
 import { ShowRoomListHeader } from '../../../features/room-list-pane/RoomListToggleButton';
-import { IconButton } from '../../../components/ui';
+import { IconButton, Scroll } from '../../../components/ui';
 
 export function FeaturedRooms() {
   const { featuredCommunities } = useClientConfig();

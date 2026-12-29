@@ -1,7 +1,7 @@
 import React, { ChangeEventHandler, useRef } from 'react';
-import { Input, Icon, Icons, Text } from 'folds';
+import { Icon, Icons, Text } from 'folds';
 import { mobileOrTablet } from '../../../utils/user-agent';
-import { Button } from '../../ui';
+import { Button, Input } from '../../ui';
 
 type SearchInputProps = {
   query?: string;

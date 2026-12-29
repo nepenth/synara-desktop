@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Icon, Icons, Scroll, Text, toRem } from 'folds';
+import { Box, Icon, Icons, Text, toRem } from 'folds';
 import { useAtomValue } from 'jotai';
 import { RoomCard } from '../../components/room-card';
 import { RoomTopicViewer } from '../../components/room-topic-viewer';
@@ -12,7 +12,7 @@ import { BackRouteHandler } from '../../components/BackRouteHandler';
 
 import { getNativeRoom } from '../../native/nativeSession';
 import { ShowRoomListButton } from '../../features/room-list-pane/RoomListToggleButton';
-import { IconButton } from '../../components/ui';
+import { IconButton, Scroll } from '../../components/ui';
 type JoinBeforeNavigateProps = {
   roomIdOrAlias: string;
   eventId?: string;

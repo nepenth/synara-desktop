@@ -18,12 +18,9 @@ import {
   Text,
   Icon,
   Icons,
-  Input,
   color,
-  TextArea,
   Menu,
   toRem,
-  Scroll,
   MenuItem,
 } from 'folds';
 import { Dialog } from '../modal-dialog';
@@ -45,7 +42,7 @@ import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desk
 import { isNativeMatrixSession } from '../../features/verification/nativeVerification';
 import { isObject, optString, reqString } from '../../features/matrix-dto/parseUtil';
 import { composerErrorMessage } from '../../features/room/composerSendError';
-import { Button, Header, IconButton, Spinner } from '../ui';
+import { Button, Header, IconButton, Input, Scroll, Spinner, TextArea } from '../ui';
 
 const SEARCH_OPTIONS: UseAsyncSearchOptions = {
   limit: 1000,

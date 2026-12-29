@@ -1,4 +1,4 @@
-import { Box, color, config, Icon, Icons, Input, Text } from 'folds';
+import { Box, color, config, Icon, Icons, Text } from 'folds';
 import React, { FormEventHandler, useCallback, useState } from 'react';
 import type { MatrixError } from '../../utils/matrix';
 import { useNavigate } from 'react-router-dom';
@@ -12,7 +12,7 @@ import { useSetting } from '../../state/hooks/settings';
 import { settingsAtom } from '../../state/settings';
 import { createDirectChat } from './directChat';
 import { composerErrorMessage } from '../room/composerSendError';
-import { Button, Spinner, Switch } from '../../components/ui';
+import { Button, Input, Spinner, Switch } from '../../components/ui';
 
 type CreateChatProps = {
   defaultUserId?: string;

@@ -4,8 +4,6 @@ import {
   Text,
   Icon,
   Icons,
-  Scroll,
-  Input,
   RectCords,
   PopOut,
   Menu,
@@ -46,7 +44,7 @@ import { getPowerTagIconSrc } from '../../../hooks/useMemberPowerTag';
 import { creatorsSupported } from '../../../utils/matrix';
 import { isSynaraDesktop, invokeDesktopWithAvailability } from '../../../utils/desktop';
 import { setRoomPowerLevelTagsWithNativeOwner } from './nativeRoomPowerLevelsOwner';
-import { Button, IconButton, Spinner } from '../../../components/ui';
+import { Button, IconButton, Input, Scroll, Spinner } from '../../../components/ui';
 
 type EditPowerProps = {
   maxPower: number;

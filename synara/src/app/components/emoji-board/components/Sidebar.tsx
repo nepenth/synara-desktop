@@ -1,8 +1,8 @@
 import React, { ReactNode } from 'react';
-import { Box, Scroll, as, TooltipProvider, Tooltip, Text, Icon, IconSrc, Icons } from 'folds';
+import { Box, as, TooltipProvider, Tooltip, Text, Icon, IconSrc, Icons } from 'folds';
 import classNames from 'classnames';
 import * as css from './styles.css';
-import { IconButton, Line } from '../../ui';
+import { IconButton, Line, Scroll } from '../../ui';
 
 export function Sidebar({ children }: { children: ReactNode }) {
   return (

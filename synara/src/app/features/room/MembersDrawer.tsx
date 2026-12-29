@@ -11,11 +11,9 @@ import {
   Box,
   Icon,
   Icons,
-  Input,
   MenuItem,
   PopOut,
   RectCords,
-  Scroll,
   Text,
   Tooltip,
   TooltipProvider,
@@ -59,7 +57,16 @@ import { useRoomCreators } from '../../hooks/useRoomCreators';
 import { resolveMatrixThumbnailUrl } from '../../matrix/media';
 import { getSessionBootstrapResult } from '../../state/sessionBootstrap';
 import { isSynaraDesktop } from '../../utils/desktop';
-import { Avatar, Badge, Chip, Header, IconButton, Spinner } from '../../components/ui';
+import {
+  Avatar,
+  Badge,
+  Chip,
+  Header,
+  IconButton,
+  Input,
+  Scroll,
+  Spinner,
+} from '../../components/ui';
 
 type MemberDrawerHeaderProps = {
   joinedMemberCount?: number;

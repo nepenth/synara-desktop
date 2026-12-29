@@ -11,7 +11,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Box, Scroll, Text, as } from 'folds';
+import { Box, Text, as } from 'folds';
 import classNames from 'classnames';
 import { useInRouterContext, useLocation } from 'react-router-dom';
 import { ContainerColor } from '../../styles/ContainerColor.css';
@@ -25,7 +25,7 @@ import {
 import { ROOM_LIST_PANE_ID } from '../../features/room-list-pane/roomListPane';
 import { portalOpen } from '../../features/desktop-keyboard/appShortcutHandlers';
 import { WindowControlsCluster } from '../../features/desktop-titlebar/DesktopTitleBar';
-import { Header, Line } from '../ui';
+import { Header, Line, Scroll } from '../ui';
 
 /** Set by a `PageRoot` whose pane can collapse: whether it is collapsed now. */
 const PageNavCollapsedContext = createContext<boolean | undefined>(undefined);

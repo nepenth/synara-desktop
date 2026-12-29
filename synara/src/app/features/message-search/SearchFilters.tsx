@@ -9,20 +9,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import {
-  Box,
-  Text,
-  Icon,
-  Icons,
-  config,
-  PopOut,
-  Menu,
-  MenuItem,
-  toRem,
-  Scroll,
-  Input,
-  RectCords,
-} from 'folds';
+import { Box, Text, Icon, Icons, config, PopOut, Menu, MenuItem, toRem, RectCords } from 'folds';
 import { useTranslation } from 'react-i18next';
 import FocusTrap from '../../components/FocusTrap';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -46,7 +33,7 @@ import { normalizeRoomJoinRulePresentation } from '../matrix-dto/roomJoinRule';
 import * as depthCss from '../../styles/Depth.css';
 
 import { getNativeRoom, getNativeRooms, getNativeRoomSummary } from '../../native/nativeSession';
-import { Badge, Button, Chip, Header, Line } from '../../components/ui';
+import { Badge, Button, Chip, Header, Input, Line, Scroll } from '../../components/ui';
 type OrderButtonProps = {
   order?: string;
   onChange: (order?: string) => void;

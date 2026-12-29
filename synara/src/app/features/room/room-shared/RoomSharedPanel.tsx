@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Box, Icon, IconSrc, Icons, Input, Scroll, Text, config } from 'folds';
+import { Box, Icon, IconSrc, Icons, Text, config } from 'folds';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { ContainerColor } from '../../../styles/ContainerColor.css';
 import * as depthCss from '../../../styles/Depth.css';
@@ -15,7 +15,9 @@ import {
   Chip,
   Header,
   IconButton,
+  Input,
   Line,
+  Scroll,
   SlidingChipRow,
   Spinner,
 } from '../../../components/ui';

@@ -9,7 +9,6 @@ import {
   Text,
   Icon,
   Icons,
-  Input,
   color,
 } from 'folds';
 import { Dialog } from '../modal-dialog';
@@ -17,7 +16,7 @@ import { stopPropagation } from '../../utils/keyboard';
 import { isRoomAlias, isRoomId } from '../../utils/matrix';
 import { parseMatrixToRoom, parseMatrixToRoomEvent, testMatrixTo } from '../../plugins/matrix-to';
 import { tryDecodeURIComponent } from '../../utils/dom';
-import { Button, Header, IconButton } from '../ui';
+import { Button, Header, IconButton, Input } from '../ui';
 
 type JoinAddressProps = {
   onOpen: (roomIdOrAlias: string, via?: string[], eventId?: string) => void;

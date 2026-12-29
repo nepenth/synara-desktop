@@ -1,15 +1,5 @@
 import React from 'react';
-import {
-  Box,
-  config,
-  Icon,
-  Icons,
-  Overlay,
-  OverlayBackdrop,
-  OverlayCenter,
-  Scroll,
-  Text,
-} from 'folds';
+import { Box, config, Icon, Icons, Overlay, OverlayBackdrop, OverlayCenter, Text } from 'folds';
 import { Modal } from '../../components/modal-dialog';
 import FocusTrap from '../../components/FocusTrap';
 import { useAllJoinedRoomsSet, useGetRoom } from '../../hooks/useGetRoom';
@@ -21,7 +11,7 @@ import {
 } from '../../state/hooks/createSpaceModal';
 import { CreateSpaceModalState } from '../../state/createSpaceModal';
 import { stopPropagation } from '../../utils/keyboard';
-import { Header, IconButton } from '../../components/ui';
+import { Header, IconButton, Scroll } from '../../components/ui';
 
 type CreateSpaceModalProps = {
   state: CreateSpaceModalState;

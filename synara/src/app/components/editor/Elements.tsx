@@ -1,4 +1,4 @@
-import { Scroll, Text } from 'folds';
+import { Text } from 'folds';
 import React from 'react';
 import {
   RenderElementProps,
@@ -14,6 +14,7 @@ import { getBeginCommand } from './utils';
 import { BlockType } from './types';
 import { useMediaAuthentication } from '../../hooks/useMediaAuthentication';
 import { resolveOptionalMatrixMediaUrl } from '../../matrix/media';
+import { Scroll } from '../ui';
 
 // Put this at the start and end of an inline component to work around this Chromium bug:
 // https://bugs.chromium.org/p/chromium/issues/detail?id=1249405

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, Icon, Icons, Scroll } from 'folds';
+import { Box, Icon, Icons } from 'folds';
 import {
   Page,
   PageContent,
@@ -12,6 +12,7 @@ import { CreateSpaceForm } from '../../../features/create-space';
 import { useRoomNavigate } from '../../../hooks/useRoomNavigate';
 import { getHomePath } from '../../pathUtils';
 import { ShowRoomListHeader } from '../../../features/room-list-pane/RoomListToggleButton';
+import { Scroll } from '../../../components/ui';
 
 export function Create() {
   const { navigateSpace } = useRoomNavigate();

@@ -6,13 +6,14 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import { Box, Text, Icon, Icons, Input, config } from 'folds';
+import { Box, Text, Icon, Icons, config } from 'folds';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { InlineMessage } from '../../../components/inline-message';
 import {
   Avatar,
   Button,
   IconButton,
+  Input,
   Spinner,
   SynaraSegmentedControl,
 } from '../../../components/ui';

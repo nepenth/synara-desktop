@@ -4,12 +4,10 @@ import {
   config,
   Icon,
   Icons,
-  Input,
   MenuItem,
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
-  Scroll,
   Text,
   toRem,
 } from 'folds';
@@ -73,7 +71,7 @@ import {
 } from '../../pages/pathUtils';
 import { useOpenAppSettings } from '../../state/appSettings';
 import { useNavigateToApprovals } from '../../hooks/useNavigateToApprovals';
-import { Avatar, Line } from '../../components/ui';
+import { Avatar, Input, Line, Scroll } from '../../components/ui';
 
 enum SearchRoomType {
   Rooms = '#',

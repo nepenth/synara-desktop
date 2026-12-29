@@ -1,14 +1,5 @@
 import React, { FormEventHandler, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Box,
-  Text,
-  Icon,
-  Icons,
-  Input,
-  TextArea as TextAreaComponent,
-  Scroll,
-  config,
-} from 'folds';
+import { Box, Text, Icon, Icons, config } from 'folds';
 import { InlineMessage } from './inline-message';
 import { SettingsTonalButton } from '../features/settings/styles.css';
 import { Cursor } from '../plugins/text-area';
@@ -20,7 +11,7 @@ import { SequenceCard } from './sequence-card';
 import { TextViewerContent } from './text-viewer';
 import { useTextAreaCodeEditor } from '../hooks/useTextAreaCodeEditor';
 import { composerErrorMessage } from '../features/room/composerSendError';
-import { Button, IconButton, Spinner } from './ui';
+import { Button, IconButton, Input, Scroll, Spinner, TextArea as TextAreaComponent } from './ui';
 
 const EDITOR_INTENT_SPACE_COUNT = 2;
 

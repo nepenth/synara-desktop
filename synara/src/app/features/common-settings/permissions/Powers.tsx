@@ -1,19 +1,7 @@
 /* eslint-disable react/no-array-index-key */
 import React, { useState, MouseEventHandler, ReactNode } from 'react';
 import FocusTrap from '../../../components/FocusTrap';
-import {
-  Box,
-  Icon,
-  Icons,
-  Text,
-  RectCords,
-  PopOut,
-  Menu,
-  Scroll,
-  toRem,
-  config,
-  color,
-} from 'folds';
+import { Box, Icon, Icons, Text, RectCords, PopOut, Menu, toRem, config, color } from 'folds';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../styles.css';
 import { getPowers, usePowerLevelTags } from '../../../hooks/usePowerLevelTags';
@@ -28,7 +16,7 @@ import { getPowerTagIconSrc } from '../../../hooks/useMemberPowerTag';
 import { useRoomCreatorsTag } from '../../../hooks/useRoomCreatorsTag';
 import { useRoomCreators } from '../../../hooks/useRoomCreators';
 import { SettingsTonalButton } from '../../settings/styles.css';
-import { Button, Chip } from '../../../components/ui';
+import { Button, Chip, Scroll } from '../../../components/ui';
 
 type PeekPermissionsProps = {
   powerLevels: IPowerLevels;

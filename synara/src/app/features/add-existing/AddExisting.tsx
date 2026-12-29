@@ -5,13 +5,11 @@ import {
   config,
   Icon,
   Icons,
-  Input,
   Menu,
   MenuItem,
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
-  Scroll,
   Text,
 } from 'folds';
 import { Modal } from '../../components/modal-dialog';
@@ -50,7 +48,7 @@ import { rateLimitedActions } from '../../utils/matrix';
 import { BulkActionError, bulkFailureMessage } from '../../utils/bulkActions';
 import { useAlive } from '../../hooks/useAlive';
 import { normalizeRoomJoinRulePresentation } from '../matrix-dto/roomJoinRule';
-import { Avatar, Button, Header, IconButton, Spinner } from '../../components/ui';
+import { Avatar, Button, Header, IconButton, Input, Scroll, Spinner } from '../../components/ui';
 
 const SEARCH_OPTS: UseAsyncSearchOptions = {
   limit: 500,

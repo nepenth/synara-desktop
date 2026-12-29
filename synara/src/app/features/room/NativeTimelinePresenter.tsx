@@ -19,7 +19,6 @@ import {
   Box,
   Icon,
   Icons,
-  Input,
   Menu,
   MenuItem,
   Overlay,
@@ -27,9 +26,7 @@ import {
   OverlayCenter,
   PopOut,
   RectCords,
-  Scroll,
   Text,
-  TextArea,
   Tooltip,
   TooltipProvider,
   config,
@@ -253,7 +250,17 @@ import {
   nativeTimelineLoadErrorMessage,
   TIMELINE_ACTION_FAILED,
 } from './nativeTimelineErrorCopy';
-import { Avatar, Button, Checkbox, IconButton, Line, Spinner } from '../../components/ui';
+import {
+  Avatar,
+  Button,
+  Checkbox,
+  IconButton,
+  Input,
+  Line,
+  Scroll,
+  Spinner,
+  TextArea,
+} from '../../components/ui';
 
 const HermesAgentCard = React.lazy(() =>
   import('../../components/hermes/HermesAgentCard').then((module) => ({

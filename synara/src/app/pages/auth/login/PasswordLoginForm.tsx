@@ -10,7 +10,6 @@ import {
   Box,
   Icon,
   Icons,
-  Input,
   Menu,
   Overlay,
   OverlayBackdrop,
@@ -50,7 +49,7 @@ import { getResetPasswordPath } from '../../pathUtils';
 import { stopPropagation } from '../../../utils/keyboard';
 import { synaraDeviceDisplayName } from '../../../utils/user-agent';
 import { useAuthServerPending, useAuthServerReady } from '../authServerResolution';
-import { Button, Header, IconButton, Spinner } from '../../../components/ui';
+import { Button, Header, IconButton, Input, Spinner } from '../../../components/ui';
 
 function UsernameHint({ server }: { server: string }) {
   const [anchor, setAnchor] = useState<RectCords>();

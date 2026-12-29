@@ -6,7 +6,6 @@ import {
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
-  Scroll,
   Text,
   config,
   toRem,
@@ -15,7 +14,7 @@ import FocusTrap from '../../components/FocusTrap';
 import { Modal } from '../../components/modal-dialog';
 import { stopPropagation } from '../../utils/keyboard';
 import { appShortcutHelp, type AppShortcutPlatform } from './appShortcuts';
-import { Header, IconButton } from '../../components/ui';
+import { Header, IconButton, Scroll } from '../../components/ui';
 
 const kbdStyle: React.CSSProperties = {
   flexShrink: 0,

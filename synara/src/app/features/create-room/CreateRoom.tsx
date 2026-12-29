@@ -1,5 +1,5 @@
 import React, { FormEventHandler, useCallback, useEffect, useState } from 'react';
-import { Box, color, config, Icon, Icons, Input, Text, TextArea } from 'folds';
+import { Box, color, config, Icon, Icons, Text } from 'folds';
 import { SettingTile } from '../../components/setting-tile';
 import { SequenceCard } from '../../components/sequence-card';
 import {
@@ -34,7 +34,7 @@ import {
 import { useSetting } from '../../state/hooks/settings';
 import { settingsAtom } from '../../state/settings';
 import { composerErrorMessage } from '../room/composerSendError';
-import { Button, Spinner, Switch } from '../../components/ui';
+import { Button, Input, Spinner, Switch, TextArea } from '../../components/ui';
 
 const getCreateRoomAccessToIcon = (access: CreateRoomAccess, type?: CreateRoomType) => {
   const isVoiceRoom = type === CreateRoomType.VoiceRoom;
