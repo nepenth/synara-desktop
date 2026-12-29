@@ -1211,6 +1211,51 @@ pub fn live_voice_pcm16_rms(pcm16_le: Vec<u8>) -> f32 {
     pcm16_le_rms_level(&pcm16_le)
 }
 
+#[cfg(feature = "full-uniffi")]
+#[derive(uniffi::Object)]
+pub struct LiveVoicePcmUplinkFramer(std::sync::Mutex<synara_live_voice::LiveVoiceUplinkFramer>);
+
+#[cfg(feature = "full-uniffi")]
+#[uniffi::export]
+impl LiveVoicePcmUplinkFramer {
+    #[uniffi::constructor]
+    pub fn new(sample_rate: u32) -> std::sync::Arc<Self> {
+        std::sync::Arc::new(Self(std::sync::Mutex::new(
+            synara_live_voice::LiveVoiceUplinkFramer::for_sample_rate(sample_rate),
+        )))
+    }
+
+    pub fn chunk_bytes(&self) -> u32 {
+        let guard = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        u32::try_from(guard.frame_bytes()).unwrap_or(u32::MAX)
+    }
+
+    pub fn buffered_bytes(&self) -> u32 {
+        let guard = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        u32::try_from(guard.buffered_bytes()).unwrap_or(u32::MAX)
+    }
+
+    pub fn configure(&self, sample_rate: u32) {
+        let mut guard = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        guard.configure(sample_rate);
+    }
+
+    pub fn reset(&self) {
+        let mut guard = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        guard.reset();
+    }
+
+    pub fn push(&self, pcm16_le: Vec<u8>, transmit_mic: bool) -> Vec<Vec<u8>> {
+        let mut guard = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        guard.push_pcm16(&pcm16_le, transmit_mic)
+    }
+
+    pub fn flush_remaining(&self) -> Option<Vec<u8>> {
+        let mut guard = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        guard.flush_remaining()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

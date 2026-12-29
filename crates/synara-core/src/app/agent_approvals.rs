@@ -863,3 +863,437 @@ mod tests {
         }
     }
 }
+
+#[cfg(feature = "full-app")]
+pub mod prompt_extract {
+    //! Structured dangerous-command approval prompt extraction shared with iOS.
+    //! Gated behind `full-app` so `synara-nse-core` never compiles it.
+
+    use std::sync::OnceLock;
+
+    use regex::Regex;
+
+    const MAX_PROMPT_BODY_CHARS: usize = 100_000;
+    const MAX_PROMPT_COMMAND_PREVIEW_CHARS: usize = 180;
+    const MAX_PROMPT_COMMAND_CHARS: usize = 8_000;
+    const MAX_PROMPT_SOURCE_CONTEXT_CHARS: usize = 4_000;
+    const MAX_PROMPT_REPLY_INSTRUCTIONS_CHARS: usize = 600;
+    const MAX_PROMPT_REASON_CHARS: usize = 220;
+
+    const PROMPT_HEADINGS: [&str; 2] = [
+        "approval required: dangerous command",
+        "dangerous command requires approval",
+    ];
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    #[cfg_attr(feature = "full-uniffi", derive(uniffi::Record))]
+    pub struct AgentApprovalPromptExtractDto {
+        pub reason: Option<String>,
+        pub command: Option<String>,
+        pub command_preview: Option<String>,
+        pub source_context: Option<String>,
+        pub reply_instructions: Option<String>,
+    }
+
+    pub fn extract_agent_approval_prompt_inner(
+        candidates: &[String],
+    ) -> Option<AgentApprovalPromptExtractDto> {
+        let mut best: Option<(usize, AgentApprovalPromptExtractDto)> = None;
+        let mut prev: Option<&str> = None;
+
+        for candidate in candidates {
+            if prev == Some(candidate.as_str()) {
+                continue;
+            }
+            prev = Some(candidate.as_str());
+            let Some(prompt) = detect_single(candidate) else {
+                continue;
+            };
+            let s = score(&prompt);
+            if best.as_ref().is_none_or(|(best_score, _)| s > *best_score) {
+                best = Some((s, prompt));
+            }
+        }
+
+        best.map(|(_, prompt)| prompt)
+    }
+
+    #[cfg(feature = "full-uniffi")]
+    #[uniffi::export]
+    pub fn extract_agent_approval_prompt(
+        candidates: Vec<String>,
+    ) -> Option<AgentApprovalPromptExtractDto> {
+        extract_agent_approval_prompt_inner(&candidates)
+    }
+
+    fn detect_single(body: &str) -> Option<AgentApprovalPromptExtractDto> {
+        if body.chars().count() > MAX_PROMPT_BODY_CHARS {
+            return None;
+        }
+        let normalized = normalize_whitespace(body).to_lowercase();
+        if !PROMPT_HEADINGS
+            .iter()
+            .any(|heading| normalized.contains(heading))
+        {
+            return None;
+        }
+
+        let command = extract_command(body);
+        let command_preview = command.as_deref().and_then(extract_command_preview);
+        let reason = reason_regex()
+            .captures(body)
+            .and_then(|caps| caps.get(1))
+            .map(|m| truncate(&normalize_whitespace(m.as_str()), MAX_PROMPT_REASON_CHARS));
+        let source_context = {
+            let normalized_body = normalize_source_body(body);
+            if normalized_body.is_empty() {
+                None
+            } else {
+                Some(truncate(&normalized_body, MAX_PROMPT_SOURCE_CONTEXT_CHARS))
+            }
+        };
+        let reply_instructions = extract_reply_instructions(body);
+
+        Some(AgentApprovalPromptExtractDto {
+            reason,
+            command,
+            command_preview,
+            source_context,
+            reply_instructions,
+        })
+    }
+
+    fn score(prompt: &AgentApprovalPromptExtractDto) -> usize {
+        let mut value = 0usize;
+        if let Some(command) = prompt.command.as_deref() {
+            value += command.chars().count().min(2_000);
+        }
+        if let Some(source_context) = prompt.source_context.as_deref() {
+            value += source_context.chars().count().min(1_000);
+        }
+        if prompt.reply_instructions.is_some() {
+            value += 80;
+        }
+        if prompt
+            .reason
+            .as_deref()
+            .is_some_and(|r| !r.to_lowercase().contains("waiting for approval"))
+        {
+            value += 40;
+        }
+        value
+    }
+
+    fn fence_regex() -> &'static Regex {
+        static RE: OnceLock<Regex> = OnceLock::new();
+        RE.get_or_init(|| {
+            Regex::new(r"(?is)```(?:[a-z0-9_-]+)?\s*\n(.*?)```").expect("valid fence regex")
+        })
+    }
+
+    fn code_label_start_regex() -> &'static Regex {
+        static RE: OnceLock<Regex> = OnceLock::new();
+        RE.get_or_init(|| {
+            Regex::new(r"(?i)\bCode\b(?:\s|\n)+(?:Copy\b(?:\s|\n)+)?")
+                .expect("valid code label regex")
+        })
+    }
+
+    fn code_label_end_regex() -> &'static Regex {
+        static RE: OnceLock<Regex> = OnceLock::new();
+        RE.get_or_init(|| {
+            Regex::new(r"(?i)(?:\n+Reason:|\n+Reply\s+[!/](?:approve|deny)\b)")
+                .expect("valid code label terminator regex")
+        })
+    }
+
+    fn line_terminator_regex() -> &'static Regex {
+        static RE: OnceLock<Regex> = OnceLock::new();
+        RE.get_or_init(|| {
+            Regex::new(r"(?i)^(?:Reason:|Reply\s+[!/](?:approve|deny)\b)")
+                .expect("valid line terminator regex")
+        })
+    }
+
+    fn reason_regex() -> &'static Regex {
+        static RE: OnceLock<Regex> = OnceLock::new();
+        RE.get_or_init(|| Regex::new(r"(?i)\bReason:\s*([^\n]+)").expect("valid reason regex"))
+    }
+
+    fn reply_start_regex() -> &'static Regex {
+        static RE: OnceLock<Regex> = OnceLock::new();
+        RE.get_or_init(|| {
+            Regex::new(r"(?i)Reply\s+[!/](?:approve|deny)\b").expect("valid reply start regex")
+        })
+    }
+
+    fn extract_command(body: &str) -> Option<String> {
+        if let Some(fenced) = fence_regex().captures(body).and_then(|caps| caps.get(1)) {
+            if let Some(cleaned) = clean_command(fenced.as_str()) {
+                return Some(cleaned);
+            }
+        }
+        if let Some(label) = code_label_start_regex().find(body) {
+            let tail = &body[label.end()..];
+            let end = code_label_end_regex()
+                .find(tail)
+                .map_or(tail.len(), |m| m.start());
+            if let Some(cleaned) = clean_command(&tail[..end]) {
+                return Some(cleaned);
+            }
+        }
+
+        // Fallback: preserve multi-line / heredoc bodies between Code/Copy chrome and Reason/Reply.
+        let normalized = body.replace("\r\n", "\n");
+        let lines: Vec<&str> = normalized.split('\n').collect();
+        let mut start: Option<usize> = None;
+        for (index, line) in lines.iter().enumerate() {
+            let trimmed = line.trim().to_lowercase();
+            if trimmed == "code" || trimmed == "copy" {
+                start = Some(index + 1);
+                continue;
+            }
+            if let Some(candidate_start) = start {
+                if index >= candidate_start
+                    && !trimmed.is_empty()
+                    && trimmed != "code"
+                    && trimmed != "copy"
+                {
+                    start = Some(index);
+                    break;
+                }
+            }
+        }
+        let start = start?;
+        let mut command_lines = Vec::new();
+        for line in lines.iter().skip(start) {
+            let trimmed = line.trim();
+            if line_terminator_regex().is_match(trimmed) {
+                break;
+            }
+            command_lines.push(line.trim_end());
+        }
+        clean_command(&command_lines.join("\n"))
+    }
+
+    fn clean_command(value: &str) -> Option<String> {
+        let normalized = value.replace("\r\n", "\n");
+        let mut lines: Vec<&str> = normalized.split('\n').map(str::trim_end).collect();
+        while let Some(head) = lines.first() {
+            let lower = head.trim().to_lowercase();
+            if lower.is_empty() || lower == "copy" || lower == "code" {
+                lines.remove(0);
+            } else {
+                break;
+            }
+        }
+        let joined = lines.join("\n");
+        let trimmed = joined.trim();
+        if trimmed.is_empty() {
+            None
+        } else {
+            Some(truncate(trimmed, MAX_PROMPT_COMMAND_CHARS))
+        }
+    }
+
+    fn extract_command_preview(command: &str) -> Option<String> {
+        let first_useful = command
+            .lines()
+            .map(str::trim)
+            .find(|line| !line.is_empty())?;
+        Some(truncate(
+            &normalize_whitespace(first_useful),
+            MAX_PROMPT_COMMAND_PREVIEW_CHARS,
+        ))
+    }
+
+    fn extract_reply_instructions(body: &str) -> Option<String> {
+        let start = reply_start_regex().find(body)?.start();
+        let tail = &body[start..];
+        let end = tail.find("\n\n\n").unwrap_or(tail.len());
+        let normalized = normalize_source_body(&tail[..end]);
+        if normalized.is_empty() {
+            None
+        } else {
+            Some(truncate(&normalized, MAX_PROMPT_REPLY_INSTRUCTIONS_CHARS))
+        }
+    }
+
+    fn normalize_source_body(value: &str) -> String {
+        let normalized = value.replace("\r\n", "\n");
+        let mut collapsed = Vec::new();
+        let mut blank_run = 0usize;
+        for line in normalized.split('\n').map(str::trim_end) {
+            if line.trim().is_empty() {
+                blank_run += 1;
+                if blank_run <= 1 {
+                    collapsed.push("");
+                }
+            } else {
+                blank_run = 0;
+                collapsed.push(line);
+            }
+        }
+        collapsed.join("\n").trim().to_owned()
+    }
+
+    fn normalize_whitespace(value: &str) -> String {
+        value.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    fn truncate(value: &str, max_chars: usize) -> String {
+        if value.chars().count() <= max_chars {
+            return value.to_owned();
+        }
+        let prefix_count = max_chars.saturating_sub(3);
+        let mut out: String = value.chars().take(prefix_count).collect();
+        out.push_str("...");
+        out
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn extracts_automation_prompt() {
+            let body = "\
+⚠️ Dangerous command requires approval
+
+Code
+
+Copy
+set -euo pipefail
+curl -fsS http://browser-control.example.com:9377/openapi.json -o /tmp/browser_openapi.json
+
+Reason: Security scan - [HIGH] Plain HTTP URL in execution context.
+
+Reply !approve to execute, !approve always to approve permanently, or !deny to cancel.
+
+You can also react to this prompt:
+✅ = approve once
+♾️ = approve always
+❌ = deny";
+
+            let prompt = extract_agent_approval_prompt_inner(&[body.to_owned()])
+                .expect("prompt should match");
+            assert_eq!(
+                prompt.reason.as_deref(),
+                Some("Security scan - [HIGH] Plain HTTP URL in execution context.")
+            );
+            assert_eq!(prompt.command_preview.as_deref(), Some("set -euo pipefail"));
+            assert!(prompt
+                .command
+                .as_deref()
+                .unwrap()
+                .contains("curl -fsS http://browser-control.example.com:9377/openapi.json"));
+            assert!(prompt
+                .reply_instructions
+                .as_deref()
+                .unwrap()
+                .contains("Reply !approve"));
+            assert!(prompt
+                .source_context
+                .as_deref()
+                .unwrap()
+                .contains("You can also react"));
+        }
+
+        #[test]
+        fn keeps_heredoc_and_invalid_hostname_context() {
+            let body = "\
+⚠️ Dangerous command requires approval
+
+Code
+
+Copy
+python3 - <<'PY'
+import socket
+hostname = socket.gethostname()
+if hostname not in {\"worker-a\", \"worker-b\"}:
+    raise SystemExit(f\"invalid hostname: {hostname}\")
+print(\"ok\", hostname)
+PY
+
+Reason: Security scan — [HIGH] Invalid hostname: target host is not in the allowlist for remote execution.
+
+Reply !approve to execute, !approve always to approve permanently, or !deny to cancel.
+
+You can also react to this prompt:
+✅ = approve once
+♾️ = approve always
+❌ = deny";
+
+            let prompt = extract_agent_approval_prompt_inner(&[body.to_owned()])
+                .expect("prompt should match");
+            assert!(prompt
+                .reason
+                .as_deref()
+                .unwrap()
+                .contains("Invalid hostname"));
+            assert_eq!(prompt.command_preview.as_deref(), Some("python3 - <<'PY'"));
+            let command = prompt.command.unwrap();
+            assert!(command.contains("python3 - <<'PY'"));
+            assert!(command.contains("socket.gethostname"));
+            assert!(command.contains("raise SystemExit"));
+            assert!(!command.contains("Reason:"));
+            assert!(prompt
+                .reply_instructions
+                .as_deref()
+                .unwrap()
+                .contains("approve always"));
+            assert!(prompt.source_context.as_deref().unwrap().contains("Code"));
+        }
+
+        #[test]
+        fn selects_highest_scoring_candidate_and_dedupes_adjacent() {
+            let weak = "Dangerous command requires approval".to_owned();
+            let rich = "\
+Dangerous command requires approval
+```sh
+printf 'ship it'
+```
+Reason: operator approval required."
+                .to_owned();
+            let prompt = extract_agent_approval_prompt_inner(&[weak.clone(), weak, rich])
+                .expect("rich candidate should win");
+            assert_eq!(prompt.command_preview.as_deref(), Some("printf 'ship it'"));
+            assert_eq!(
+                prompt.reason.as_deref(),
+                Some("operator approval required.")
+            );
+        }
+
+        #[test]
+        fn ignores_non_approval_and_oversized_bodies() {
+            assert!(extract_agent_approval_prompt_inner(&[
+                "Security scan completed for the dangerous command run.".to_owned()
+            ])
+            .is_none());
+            assert!(extract_agent_approval_prompt_inner(&[format!(
+                "Dangerous command requires approval\n{}",
+                "x".repeat(MAX_PROMPT_BODY_CHARS)
+            )])
+            .is_none());
+        }
+
+        #[test]
+        fn truncates_long_fields_with_ellipsis() {
+            let long_cmd = format!("echo {}", "a".repeat(MAX_PROMPT_COMMAND_CHARS + 50));
+            let body = format!(
+                "Dangerous command requires approval\n```sh\n{long_cmd}\n```\nReason: {}\nReply !approve to continue.",
+                "r".repeat(MAX_PROMPT_REASON_CHARS + 30)
+            );
+            let prompt = extract_agent_approval_prompt_inner(&[body]).expect("prompt should match");
+            let cmd = prompt.command.unwrap();
+            assert_eq!(cmd.chars().count(), MAX_PROMPT_COMMAND_CHARS);
+            assert!(cmd.ends_with("..."));
+            let preview = prompt.command_preview.unwrap();
+            assert_eq!(preview.chars().count(), MAX_PROMPT_COMMAND_PREVIEW_CHARS);
+            assert!(preview.ends_with("..."));
+            let reason = prompt.reason.unwrap();
+            assert_eq!(reason.chars().count(), MAX_PROMPT_REASON_CHARS);
+            assert!(reason.ends_with("..."));
+        }
+    }
+}

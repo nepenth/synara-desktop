@@ -355,10 +355,22 @@ pub use core::{
 
 pub mod app;
 pub mod ffi_runtime;
+#[cfg(feature = "full-uniffi")]
+pub use app::agent_approvals::prompt_extract::extract_agent_approval_prompt;
+#[cfg(feature = "full-app")]
+pub use app::agent_approvals::prompt_extract::AgentApprovalPromptExtractDto;
+#[cfg(feature = "full-uniffi")]
+pub use app::live_voice::LiveVoicePcmUplinkFramer;
 #[cfg(feature = "full-app")]
 pub use app::room_list::{
     room_unread_presentation, RoomUnreadMembership, RoomUnreadPresentationDto,
 };
+#[cfg(feature = "full-uniffi")]
+pub use app::room_profile::parse_room_power_levels_presentation;
+#[cfg(feature = "full-app")]
+pub use app::room_profile::ParsedRoomPowerLevelsDto;
+#[cfg(feature = "full-uniffi")]
+pub use app::timeline::reactions::{reaction_key_fold, reaction_key_same};
 
 #[cfg(feature = "full-app")]
 pub use synara_types::dto;

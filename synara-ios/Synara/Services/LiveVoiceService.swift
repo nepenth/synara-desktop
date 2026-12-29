@@ -555,75 +555,40 @@ final class LiveVoiceDelegateDeduplicator {
 // MARK: - Dynamic-Rate PCM16 LE Uplink Framer (No Silence Clock)
 
 struct LiveVoiceUplinkFramer {
-    private var frameBytes: Int
-    private var buffer = Data()
-    private var dangling: UInt8?
-    private var gateOpen = false
+    private let core: SynaraCore.LiveVoicePcmUplinkFramer
 
     init(sampleRate: Double = 24_000) {
-        let samples = max(160, Int((sampleRate * Double(LiveVoiceClock.frameMilliseconds)) / 1_000.0))
-        self.frameBytes = samples * 2
+        self.core = SynaraCore.LiveVoicePcmUplinkFramer(
+            sampleRate: Self.clampedSampleRate(sampleRate)
+        )
     }
 
-    var chunkBytes: Int { frameBytes }
-    var bufferedBytes: Int { buffer.count }
+    var chunkBytes: Int { Int(core.chunkBytes()) }
+    var bufferedBytes: Int { Int(core.bufferedBytes()) }
 
     mutating func configure(sampleRate: Double) {
-        let samples = max(160, Int((sampleRate * Double(LiveVoiceClock.frameMilliseconds)) / 1_000.0))
-        frameBytes = samples * 2
-        reset()
+        core.configure(sampleRate: Self.clampedSampleRate(sampleRate))
     }
 
     mutating func reset() {
-        buffer.removeAll(keepingCapacity: true)
-        dangling = nil
-        gateOpen = false
+        core.reset()
     }
 
     /// Emits PCM16 LE chunks ONLY while `transmitMic` is `true`. Dropping the gate
     /// clears any partial open-gate mic samples immediately and emits nothing.
     mutating func push(pcm16LE: Data, transmitMic: Bool) -> [Data] {
-        guard transmitMic else {
-            if gateOpen || buffer.isEmpty == false {
-                buffer.removeAll(keepingCapacity: true)
-                dangling = nil
-            }
-            gateOpen = false
-            return []
-        }
-        gateOpen = true
-        guard pcm16LE.isEmpty == false else { return [] }
-
-        if let carry = dangling {
-            buffer.append(carry)
-            dangling = nil
-        }
-        buffer.append(pcm16LE)
-        if buffer.count % 2 == 1, buffer.isEmpty == false {
-            dangling = buffer.removeLast()
-        }
-
-        var frames: [Data] = []
-        while buffer.count >= frameBytes {
-            frames.append(Data(buffer.prefix(frameBytes)))
-            buffer.removeFirst(frameBytes)
-        }
-        return frames
+        core.push(pcm16Le: pcm16LE, transmitMic: transmitMic)
     }
 
     /// Drains any remaining even-length buffered samples on PTT release before
     /// signalling `input_audio_buffer.commit` / `activityEnd`.
     mutating func flushRemaining() -> Data? {
-        dangling = nil
-        gateOpen = false
-        let even = buffer.count & ~1
-        guard even > 0 else {
-            buffer.removeAll(keepingCapacity: true)
-            return nil
-        }
-        let chunk = Data(buffer.prefix(even))
-        buffer.removeAll(keepingCapacity: true)
-        return chunk
+        core.flushRemaining()
+    }
+
+    private static func clampedSampleRate(_ sampleRate: Double) -> UInt32 {
+        guard sampleRate.isFinite, sampleRate > 0 else { return 0 }
+        return UInt32(min(sampleRate, Double(UInt32.max)))
     }
 }
 

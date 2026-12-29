@@ -1,4 +1,5 @@
 import Foundation
+import SynaraCore
 
 enum SynaraAgentCardActionError: Error, Equatable {
     case unsupportedKind(String)
@@ -182,214 +183,38 @@ struct SynaraAgentApprovalPrompt: Equatable {
 }
 
 enum SynaraAgentApprovalPromptDetector {
-    private static let maxBodyCharacters = 100_000
-    private static let maxCommandPreviewCharacters = 180
-    private static let maxCommandCharacters = 8_000
-    private static let maxSourceContextCharacters = 4_000
-    private static let maxReplyInstructionsCharacters = 600
-    private static let commandFencePattern = #"```(?:[a-z0-9_-]+)?\s*\n([\s\S]*?)```"#
-    private static let codeBlockLabelPattern =
-        #"\bCode\b(?:\s|\n)+(?:Copy\b(?:\s|\n)+)?([\s\S]*?)(?=\n+Reason:|\n+Reply\s+[!/](?:approve|deny)\b|$)"#
-    private static let replyInstructionsPattern =
-        #"(Reply\s+[!/](?:approve|deny)\b[\s\S]*?)(?=\n{3,}|$)"#
-    private static let approvalHeadings = [
-        "approval required: dangerous command",
-        "dangerous command requires approval"
-    ]
-
     static func detect(in item: TimelineItem) -> SynaraAgentApprovalPrompt? {
         switch item.kind {
         case .text(let body):
             return detect(body: body)
         case .formattedText(let body, let html):
             let markdown = MatrixHTMLRenderer.sanitizedMarkdown(body: body, html: html)
-            let prompts = [body, markdown]
-                .removingAdjacentDuplicates()
-                .compactMap(detect(body:))
-            return prompts.max(by: { score($0) < score($1) })
+            return mapExtracted(
+                SynaraCore.extractAgentApprovalPrompt(candidates: [body, markdown])
+            )
         default:
             return nil
         }
     }
 
     static func detect(body: String) -> SynaraAgentApprovalPrompt? {
-        guard body.count <= maxBodyCharacters else {
+        mapExtracted(SynaraCore.extractAgentApprovalPrompt(candidates: [body]))
+    }
+
+    private static func mapExtracted(
+        _ extracted: AgentApprovalPromptExtractDto?
+    ) -> SynaraAgentApprovalPrompt? {
+        guard let extracted else {
             return nil
         }
-
-        let normalized = normalizeWhitespace(body).lowercased()
-        guard approvalHeadings.contains(where: { normalized.contains($0) }) else {
-            return nil
-        }
-
-        let command = extractCommand(from: body)
-        let reason = firstCapture(in: body, pattern: #"\bReason:\s*([^\n]+)"#)
-            .map(normalizeWhitespace)
-            .map { truncate($0, maxCharacters: 220) }
-        let sourceContext = truncate(normalizeSourceBody(body), maxCharacters: maxSourceContextCharacters)
-        let replyInstructions = extractReplyInstructions(from: body)
-
         return SynaraAgentApprovalPrompt(
             title: String(localized: "Approval Required: Dangerous Command"),
-            body: reason ?? "An agent command is waiting for approval.",
-            command: command,
-            commandPreview: command.flatMap { commandPreview(for: $0) },
-            sourceContext: sourceContext.isEmpty ? nil : sourceContext,
-            replyInstructions: replyInstructions
+            body: extracted.reason ?? "An agent command is waiting for approval.",
+            command: extracted.command,
+            commandPreview: extracted.commandPreview,
+            sourceContext: extracted.sourceContext,
+            replyInstructions: extracted.replyInstructions
         )
-    }
-
-    private static func score(_ prompt: SynaraAgentApprovalPrompt) -> Int {
-        var value = 0
-        if let command = prompt.command { value += min(command.count, 2_000) }
-        if let sourceContext = prompt.sourceContext { value += min(sourceContext.count, 1_000) }
-        if prompt.replyInstructions != nil { value += 80 }
-        if prompt.body.localizedCaseInsensitiveContains("waiting for approval") == false {
-            value += 40
-        }
-        return value
-    }
-
-    private static func extractCommand(from body: String) -> String? {
-        if let fenced = firstCapture(in: body, pattern: commandFencePattern),
-           let cleaned = cleanCommand(fenced) {
-            return cleaned
-        }
-        if let labeled = firstCapture(in: body, pattern: codeBlockLabelPattern),
-           let cleaned = cleanCommand(labeled) {
-            return cleaned
-        }
-
-        // Fallback: preserve multi-line / heredoc bodies between Code/Copy chrome and Reason/Reply.
-        let lines = body.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
-        var start = -1
-        for (index, line) in lines.enumerated() {
-            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            if trimmed == "code" || trimmed == "copy" {
-                start = index + 1
-                continue
-            }
-            if start >= 0, trimmed.isEmpty == false, trimmed != "code", trimmed != "copy" {
-                start = index
-                break
-            }
-        }
-        guard start >= 0 else {
-            return nil
-        }
-
-        var commandLines: [String] = []
-        for index in start..<lines.count {
-            let line = lines[index]
-            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
-            if trimmed.range(of: #"^Reason:"#, options: [.regularExpression, .caseInsensitive]) != nil
-                || trimmed.range(
-                    of: #"^Reply\s+[!/](?:approve|deny)\b"#,
-                    options: [.regularExpression, .caseInsensitive]
-                ) != nil {
-                break
-            }
-            commandLines.append(trimmingTrailingWhitespace(from: line))
-        }
-        return cleanCommand(commandLines.joined(separator: "\n"))
-    }
-
-    private static func cleanCommand(_ value: String) -> String? {
-        var lines = value
-            .replacingOccurrences(of: "\r\n", with: "\n")
-            .components(separatedBy: "\n")
-            .map(trimmingTrailingWhitespace(from:))
-
-        while let head = lines.first?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
-              head.isEmpty || head == "copy" || head == "code" {
-            lines.removeFirst()
-        }
-
-        let command = lines
-            .joined(separator: "\n")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        return command.isEmpty ? nil : truncate(command, maxCharacters: maxCommandCharacters)
-    }
-
-    private static func commandPreview(for command: String) -> String? {
-        let firstUsefulLine = command
-            .components(separatedBy: .newlines)
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .first(where: { $0.isEmpty == false })
-        guard let firstUsefulLine else {
-            return nil
-        }
-        return truncate(normalizeWhitespace(firstUsefulLine), maxCharacters: maxCommandPreviewCharacters)
-    }
-
-    private static func extractReplyInstructions(from body: String) -> String? {
-        guard let section = firstCapture(in: body, pattern: replyInstructionsPattern) else {
-            return nil
-        }
-        let normalized = normalizeSourceBody(section)
-        return normalized.isEmpty
-            ? nil
-            : truncate(normalized, maxCharacters: maxReplyInstructionsCharacters)
-    }
-
-    private static func normalizeSourceBody(_ value: String) -> String {
-        let lines = value
-            .replacingOccurrences(of: "\r\n", with: "\n")
-            .components(separatedBy: "\n")
-            .map(trimmingTrailingWhitespace(from:))
-        var collapsed: [String] = []
-        var blankRun = 0
-        for line in lines {
-            if line.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                blankRun += 1
-                if blankRun <= 1 {
-                    collapsed.append("")
-                }
-            } else {
-                blankRun = 0
-                collapsed.append(line)
-            }
-        }
-        return collapsed
-            .joined(separator: "\n")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private static func normalizeWhitespace(_ value: String) -> String {
-        value
-            .components(separatedBy: .whitespacesAndNewlines)
-            .filter { $0.isEmpty == false }
-            .joined(separator: " ")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private static func truncate(_ value: String, maxCharacters: Int) -> String {
-        guard value.count > maxCharacters else {
-            return value
-        }
-        let prefixCount = max(0, maxCharacters - 3)
-        return "\(value.prefix(prefixCount))..."
-    }
-
-    private static func trimmingTrailingWhitespace(from value: String) -> String {
-        var output = value
-        while output.last?.isWhitespace == true {
-            output.removeLast()
-        }
-        return output
-    }
-
-    private static func firstCapture(in value: String, pattern: String) -> String? {
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
-            return nil
-        }
-        let range = NSRange(value.startIndex..<value.endIndex, in: value)
-        guard let match = regex.firstMatch(in: value, range: range),
-              match.numberOfRanges > 1,
-              let captureRange = Range(match.range(at: 1), in: value) else {
-            return nil
-        }
-        return String(value[captureRange])
     }
 }
 
@@ -564,15 +389,5 @@ final class MockAgentApprovalDecisionService: AgentApprovalDecisionServicing {
         }
         submitted.append(request)
         return outcome
-    }
-}
-
-private extension Array where Element: Equatable {
-    func removingAdjacentDuplicates() -> [Element] {
-        reduce(into: []) { result, element in
-            if result.last != element {
-                result.append(element)
-            }
-        }
     }
 }

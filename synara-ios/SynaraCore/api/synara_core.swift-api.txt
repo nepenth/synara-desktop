@@ -8,6 +8,7 @@ extension AgentApprovalInboxDto: Sendable
 extension AgentApprovalInboxError: Sendable
 extension AgentApprovalInboxItemDto: Sendable
 extension AgentApprovalInboxStatusDto: Sendable
+extension AgentApprovalPromptExtractDto: Sendable
 extension AgentApprovalSendDto: Sendable
 extension AgentApprovalSendError: Sendable
 extension AgentNotificationPreferencesDto: Sendable
@@ -148,6 +149,7 @@ extension OwnProfileWriteDto: Sendable
 extension OwnVerificationDetailDto: Sendable
 extension OwnerUpdateDto: Sendable
 extension OwnerUpdateError: Sendable
+extension ParsedRoomPowerLevelsDto: Sendable
 extension PlainMediaError: Sendable
 extension PollRespondDto: Sendable
 extension PollRespondError: Sendable
@@ -363,6 +365,14 @@ open class HttpPusherOwner: HttpPusherOwnerProtocol, @unchecked Sendable
   open func deleteHttpPusher(pushKey: String, appId: String) async throws -> PusherWriteDto
   open func deleteHttpPushersForDevice(appId: String, lastPushKey: String?) async throws -> PusherWriteDto
   open func registerHttpPusher(pushKey: String, appId: String, gatewayUrl: String, appDisplayName: String, lang: String) async throws -> PusherWriteDto
+open class LiveVoicePcmUplinkFramer: LiveVoicePcmUplinkFramerProtocol, @unchecked Sendable
+  open func bufferedBytes() -> UInt32
+  open func chunkBytes() -> UInt32
+  open func configure(sampleRate: UInt32)
+  open func flushRemaining() -> Data?
+  open func push(pcm16Le: Data, transmitMic: Bool) -> [Data]
+  open func reset()
+  public convenience init(sampleRate: UInt32)
 open class SessionProjectionCore: SessionProjectionCoreProtocol, @unchecked Sendable
   open func `open`(projection: SessionProjection) async throws
   open func close() async throws
@@ -1295,6 +1305,7 @@ public enum XPostMediaKindDto: Equatable, Hashable
   case video
   case gif
 public func bindingScaffoldVersion() -> String
+public func extractAgentApprovalPrompt(candidates: [String]) -> AgentApprovalPromptExtractDto?
 public func facebookVideoClassifyUrl(rawUrl: String) -> FacebookTargetDto?
 public func facebookVideoFetchEmbed(rawUrl: String) async -> FacebookVideoEmbedDto?
 public func facebookVideoIsFbcdnUrl(rawUrl: String) -> Bool
@@ -1344,7 +1355,10 @@ public func liveVoiceValidateEndpoint(raw: String) -> LiveVoiceUrlValidationDto
 public func loginFlows(homeserverUrl: String, appVersion: String) async throws -> [LoginFlowDto]
 public func markdownToHtml(body: String) -> String?
 public func orderRoomIds(rooms: [RoomOrderInput], order: RoomListOrder) -> [String]
+public func parseRoomPowerLevelsPresentation(powerLevelsJson: String?, ownUserId: String?, ownMemberPowerLevel: Int64?) -> ParsedRoomPowerLevelsDto?
 public func planMemberActions(context: MemberActionContext) -> MemberActionPlan
+public func reactionKeyFold(key: String) -> String
+public func reactionKeySame(left: String, right: String) -> Bool
 public func registerFlows(homeserverUrl: String, appVersion: String) async throws -> RegisterFlowsDto
 public func remuxCafOpusToOgg(caf: Data) -> Data?
 public func remuxOggOpusToCaf(ogg: Data) -> Data?
@@ -1369,6 +1383,13 @@ public protocol IosSecretVault: AnyObject, Sendable
   func delete(key: String) throws
   func get(key: String) throws -> Data?
   func put(key: String, value: Data) throws
+public protocol LiveVoicePcmUplinkFramerProtocol: AnyObject, Sendable
+  func bufferedBytes() -> UInt32
+  func chunkBytes() -> UInt32
+  func configure(sampleRate: UInt32)
+  func flushRemaining() -> Data?
+  func push(pcm16Le: Data, transmitMic: Bool) -> [Data]
+  func reset()
 public protocol SessionProjectionCoreProtocol: AnyObject, Sendable
   func `open`(projection: SessionProjection) async throws
   func close() async throws
@@ -1646,6 +1667,13 @@ public struct AgentApprovalInboxItemDto: Equatable, Hashable
   public var canSendReaction: Bool
   public var bodyTruncated: Bool
   public init(roomId: String, eventId: String, sender: String, body: String, originServerTs: UInt64, expiresAt: UInt64, status: AgentApprovalInboxStatusDto, canSendReaction: Bool, bodyTruncated: Bool)
+public struct AgentApprovalPromptExtractDto: Equatable, Hashable
+  public var reason: String?
+  public var command: String?
+  public var commandPreview: String?
+  public var sourceContext: String?
+  public var replyInstructions: String?
+  public init(reason: String?, command: String?, commandPreview: String?, sourceContext: String?, replyInstructions: String?)
 public struct AgentApprovalSendDto: Equatable, Hashable
   public var eventId: String
   public var status: String
@@ -2040,6 +2068,19 @@ public struct OwnerUpdateDto: Equatable, Hashable
   public var sessionGeneration: UInt64
   public var roomId: String?
   public init(family: String, sessionGeneration: UInt64, roomId: String?)
+public struct ParsedRoomPowerLevelsDto: Equatable, Hashable
+  public var usersDefault: Int64
+  public var eventsDefault: Int64
+  public var stateDefault: Int64
+  public var invite: Int64
+  public var kick: Int64
+  public var ban: Int64
+  public var redact: Int64
+  public var roomName: Int64
+  public var roomTopic: Int64
+  public var roomAvatar: Int64
+  public var ownUserLevel: Int64
+  public init(usersDefault: Int64, eventsDefault: Int64, stateDefault: Int64, invite: Int64, kick: Int64, ban: Int64, redact: Int64, roomName: Int64, roomTopic: Int64, roomAvatar: Int64, ownUserLevel: Int64)
 public struct PollRespondDto: Equatable, Hashable
   public var roomId: String
   public var pollEventId: String

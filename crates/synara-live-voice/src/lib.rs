@@ -895,6 +895,11 @@ impl LiveVoiceUplinkFramer {
         self.buf.len()
     }
 
+    pub fn configure(&mut self, sample_rate: u32) {
+        self.frame_bytes = live_voice_frame_bytes_for_rate(sample_rate);
+        self.reset();
+    }
+
     pub fn reset(&mut self) {
         self.buf.clear();
         self.dangling = None;
