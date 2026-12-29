@@ -3,7 +3,7 @@
 [package]
 publish.workspace = true
 name = "synara"
-version = "3.20.0"
+version = "3.20.1"
 description = "A modern Matrix client"
 authors.workspace = true
 license.workspace = true
@@ -16,8 +16,9 @@ rust-version.workspace = true
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-# Rich social embeds (Facebook/X) live in crates/synara-embeds; link previews
-# live in synara-core (app::link_preview). reqwest remains for desktop HTTP helpers.
+# Facebook video embeds live in crates/synara-embeds; link previews live in
+# synara-core (app::link_preview). X embeds use X's official Tweet.html frame.
+# reqwest remains for desktop HTTP helpers.
 reqwest = { workspace = true, features = ["rustls", "http2"] }
 serde_json = { workspace = true }
 serde = { workspace = true, features = ["derive"] }

@@ -39,7 +39,7 @@
       },
       "x_embeds": {
         "title": "Show X posts",
-        "description": "Show the post and play its video for x.com links. Your device contacts X, which can see your IP address."
+        "description": "Show X's official embed and play its video for x.com links. Your device loads the embed from X, which can see your IP address and may store cookies or site data."
       },
       "link_previews": {
         "title": "Link previews",

@@ -134,7 +134,7 @@ const RUST_ALLOWED_RAW_HTTP_PATHS = new Map([
   ],
   [
     "crates/synara-embeds/src/x_post.rs",
-    "RUST-RAW-HTTP-003: opt-in X post cards fetch public post JSON from X's syndication endpoint, which refuses browser origins; not Matrix traffic, fixed host, redirect-free, public-IP pinned, time- and size-bounded.",
+    "RUST-RAW-HTTP-003: legacy X post embed helper retained in synara-embeds for ABI stability; desktop and iOS now use X's official Tweet.html iframe.",
   ],
   [
     "crates/synara-core/src/app/link_preview/mod.rs",

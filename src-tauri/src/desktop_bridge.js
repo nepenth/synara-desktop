@@ -1,4 +1,14 @@
 (() => {
+  if (window.top !== window) return;
+  const protocol = window.location?.protocol ?? "";
+  const hostname = window.location?.hostname ?? "";
+  const isAppOrigin =
+    protocol === "tauri:" ||
+    hostname === "tauri.localhost" ||
+    hostname === "localhost" ||
+    hostname === "127.0.0.1";
+  if (!isAppOrigin) return;
+
   const invoke = (command, args) => {
     if (typeof window.__TAURI_INTERNALS__?.invoke !== "function") {
       throw new Error("Tauri IPC bridge is unavailable");

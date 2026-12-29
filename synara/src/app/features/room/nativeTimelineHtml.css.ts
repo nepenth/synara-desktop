@@ -1233,6 +1233,22 @@ export const XPostSource = style({
   opacity: 0.75,
 });
 
+export const XPostEmbedFrame = style({
+  maxWidth: toRem(460),
+  width: '100%',
+  minWidth: 0,
+  marginTop: config.space.S200,
+  borderRadius: toRem(12),
+  overflow: 'hidden',
+});
+
+export const XPostEmbedIframe = style({
+  display: 'block',
+  width: '100%',
+  border: 0,
+  background: 'transparent',
+});
+
 const historyStatusOverlay = {
   position: 'absolute',
   top: 0,

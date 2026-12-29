@@ -35,7 +35,10 @@ export const isPrivateIpv6 = (host: string): boolean => {
     lowerHost === '::' ||
     lowerHost.startsWith('fc') ||
     lowerHost.startsWith('fd') ||
-    lowerHost.startsWith('fe80') ||
+    lowerHost.startsWith('fe8') ||
+    lowerHost.startsWith('fe9') ||
+    lowerHost.startsWith('fea') ||
+    lowerHost.startsWith('feb') ||
     lowerHost.startsWith('::ffff:')
   );
 };

@@ -1,5 +1,6 @@
-//! CSP unit tests: verify production CSP restricts network and media sources
-//! to the app, Tauri IPC, the local media protocol, and the built-in GIF/X/Facebook CDNs.
+//! CSP unit tests: verify production CSP restricts network, media, and frame
+//! sources to the app, Tauri IPC, the local media protocol, the built-in
+//! GIF/Facebook CDNs, and X's official embed frame.
 
 fn csp(key: &str) -> String {
     let config: serde_json::Value =
@@ -25,9 +26,10 @@ fn directive(policy: &str, name: &str) -> Vec<String> {
 fn production_csp_loads_media_only_through_the_app() {
     let policy = csp("csp");
     // Images and media come from the bundle, blobs and synara-media: (served
-    // as http://synara-media.localhost on Windows); the
-    // only remote ones are the built-in GIF providers' CDNs, which forbid
-    // re-hosting, and X/Facebook CDNs for opt-in social embed cards.
+    // as http://synara-media.localhost on Windows); the only remote ones are
+    // the built-in GIF providers' CDNs, which forbid re-hosting, and Facebook's
+    // CDN for opt-in video cards. X posts render in X's official embed frame
+    // (`frame-src`).
     assert_eq!(
         directive(&policy, "img-src"),
         [
@@ -40,7 +42,6 @@ fn production_csp_loads_media_only_through_the_app() {
             "https://static1.klipy.com",
             "https://static2.klipy.com",
             "https://*.giphy.com",
-            "https://pbs.twimg.com",
             "https://*.fbcdn.net"
         ]
     );
@@ -52,11 +53,13 @@ fn production_csp_loads_media_only_through_the_app() {
             "blob:",
             "synara-media:",
             "http://synara-media.localhost",
-            "https://video.twimg.com",
             "https://*.fbcdn.net"
         ]
     );
-    assert_eq!(directive(&policy, "frame-src"), ["'none'"]);
+    assert_eq!(
+        directive(&policy, "frame-src"),
+        ["https://platform.twitter.com"]
+    );
     assert_eq!(directive(&policy, "form-action"), ["'none'"]);
     assert_eq!(directive(&policy, "object-src"), ["'none'"]);
     assert_eq!(
@@ -103,4 +106,8 @@ fn dev_csp_alone_allows_the_vite_dev_server() {
     assert!(!production
         .iter()
         .any(|source| source == "http://localhost:*"));
+    assert_eq!(
+        directive(&csp("devCsp"), "frame-src"),
+        ["https://platform.twitter.com"]
+    );
 }

@@ -9,10 +9,28 @@
 //!   audio-only `UserMediaPermissionRequest` grant.
 
 /// Decide whether a user-media permission request should be granted for voice
-/// message recording. Only audio-only requests are allowed.
+/// message recording. Only audio-only requests on the app origin are allowed.
 #[cfg(any(target_os = "linux", test))]
 fn allow_voice_recording_request(for_audio: bool, for_video: bool) -> bool {
     for_audio && !for_video
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn is_app_origin_uri(uri: &str) -> bool {
+    let Ok(url) = url::Url::parse(uri) else {
+        return false;
+    };
+    let app = url::Url::parse(crate::desktop_navigation::PACKAGED_ASSET_ORIGIN);
+    if app
+        .as_ref()
+        .is_ok_and(|app_url| crate::desktop_navigation::is_app_navigation(app_url, &url))
+    {
+        return true;
+    }
+    matches!(url.scheme(), "http" | "https")
+        && matches!(url.host_str(), Some("localhost" | "127.0.0.1"))
+        && url.username().is_empty()
+        && url.password().is_none()
 }
 
 #[cfg(target_os = "macos")]
@@ -105,17 +123,24 @@ pub fn install<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) -> Result<()
                 settings.set_enable_media_stream(true);
                 settings.set_enable_webaudio(true);
             }
-            inner.connect_permission_request(|_webview, request| {
-                if let Ok(user_media) = request.clone().downcast::<UserMediaPermissionRequest>() {
-                    if allow_voice_recording_request(
-                        user_media.is_for_audio_device(),
-                        user_media.is_for_video_device(),
-                    ) {
-                        request.allow();
-                    } else {
-                        request.deny();
+            inner.connect_permission_request(|webview, request| {
+                let on_app_origin = webview
+                    .uri()
+                    .map(|uri| is_app_origin_uri(uri.as_str()))
+                    .unwrap_or(false);
+                if on_app_origin {
+                    if let Ok(user_media) = request.clone().downcast::<UserMediaPermissionRequest>()
+                    {
+                        if allow_voice_recording_request(
+                            user_media.is_for_audio_device(),
+                            user_media.is_for_video_device(),
+                        ) {
+                            request.allow();
+                        } else {
+                            request.deny();
+                        }
+                        return true;
                     }
-                    return true;
                 }
                 request.deny();
                 true
@@ -131,7 +156,7 @@ pub fn install<R: tauri::Runtime>(_window: &tauri::WebviewWindow<R>) -> Result<(
 
 #[cfg(test)]
 mod tests {
-    use super::allow_voice_recording_request;
+    use super::{allow_voice_recording_request, is_app_origin_uri};
 
     #[test]
     fn allows_only_audio_only_user_media_requests() {
@@ -139,5 +164,16 @@ mod tests {
         assert!(!allow_voice_recording_request(true, true));
         assert!(!allow_voice_recording_request(false, true));
         assert!(!allow_voice_recording_request(false, false));
+    }
+
+    #[test]
+    fn restricts_media_permissions_to_app_origin() {
+        assert!(is_app_origin_uri("tauri://localhost/index.html"));
+        assert!(is_app_origin_uri("http://localhost:8080/"));
+        assert!(is_app_origin_uri("http://127.0.0.1:49152/"));
+        assert!(!is_app_origin_uri(
+            "https://platform.twitter.com/embed/Tweet.html?id=20"
+        ));
+        assert!(!is_app_origin_uri("https://example.org/"));
     }
 }
