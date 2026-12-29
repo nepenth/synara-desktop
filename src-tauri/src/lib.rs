@@ -43,7 +43,6 @@ mod desktop_url;
 mod desktop_voice_recorder;
 mod desktop_webview_performance;
 mod desktop_window_drag;
-mod desktop_x_embed;
 // P1.2: compile-only Matrix Rust SDK linkage; no production client session.
 // P1.3: Matrix IPC schema foundation (types/helpers only; no production commands).
 mod matrix;
@@ -702,7 +701,6 @@ pub fn run() {
             desktop_notifications::desktop_take_notification_responses,
             desktop::desktop_open_external_url,
             desktop_facebook_embed::desktop_facebook_video,
-            desktop_x_embed::desktop_x_post,
             desktop_link_preview::desktop_link_preview,
             desktop_file_transfer::desktop_save_file,
             desktop_file_transfer::desktop_save_file_begin,
@@ -1143,17 +1141,33 @@ pub fn run() {
                 .traffic_light_position(desktop_traffic_lights::position());
             #[cfg(target_os = "linux")]
             let window_builder = window_builder.decorations(false);
+            let page_load_app_url = navigation_url.clone();
             let window = window_builder
                 .initialization_script(bridge_script)
-                .on_navigation(move |url| desktop_navigation::is_app_navigation(&navigation_url, url))
+                .on_navigation(move |url| {
+                    #[cfg(target_os = "windows")]
+                    {
+                        desktop_navigation::is_app_navigation(&navigation_url, url)
+                    }
+                    #[cfg(not(target_os = "windows"))]
+                    {
+                        desktop_navigation::is_app_or_embed_navigation(&navigation_url, url)
+                    }
+                })
                 // A reload drops the page's timeline views without unmounting
                 // them: close their delta channels with the old page.
-                .on_page_load(|window, payload| {
+                .on_page_load(move |window, payload| {
                     if payload.event() == PageLoadEvent::Started {
                         if let Some(channels) =
                             window.try_state::<Arc<matrix::timeline::TimelineViewChannels>>()
                         {
                             channels.close_webview(window.label());
+                        }
+                        if !desktop_navigation::is_app_navigation(
+                            &page_load_app_url,
+                            payload.url(),
+                        ) {
+                            let _ = window.navigate(page_load_app_url.clone());
                         }
                     }
                 })

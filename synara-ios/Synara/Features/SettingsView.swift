@@ -2496,7 +2496,7 @@ private struct RichLinkSettingsView: View {
                         environment.settings.set(value, for: RichLinkSettings.xEmbedsKey)
                     }
             } footer: {
-                Text("Show the post and play its video for x.com links. Your device contacts X, which can see your IP address.")
+                Text("Show X's official embed and play its video for x.com links. Your device loads the embed from X in temporary storage; X can see your IP address.")
             }
 
             Section {

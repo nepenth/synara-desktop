@@ -107,3 +107,10 @@ export const useTheme = (): Theme => {
 
   return theme;
 };
+
+/** Current theme kind, falling back to `prefers-color-scheme` outside a `ThemeContextProvider`. */
+export const useOptionalThemeKind = (): ThemeKind => {
+  const theme = useContext(ThemeContext);
+  const systemThemeKind = useSystemThemeKind();
+  return theme?.kind ?? systemThemeKind;
+};

@@ -9299,7 +9299,7 @@ private struct TimelineRow: View {
             hasApprovalPrompt: approvalPrompt != nil || item.agentQuestion != nil,
             hasInteractivePoll: item.poll != nil
         )
-            // An X or Facebook card's play and source buttons must stay reachable.
+            // X embeds host interactive WebView controls; Facebook cards expose play and source buttons.
             || xPostLink != nil
             || facebookVideoLink != nil
     }

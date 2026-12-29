@@ -507,7 +507,7 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
     section: 'Links',
     title: 'Show X posts',
     description:
-      'Show the post and play its video for x.com links. Your device contacts X, which can see your IP address.',
+      "Show X's official embed and play its video for x.com links. Your device loads the embed from X, which can see your IP address and may store cookies or site data.",
     synonyms: ['x', 'twitter', 'tweet', 'video', 'embed'],
   },
   {
