@@ -4,7 +4,7 @@
 //! timestamps (`now_mono_ms`), decoded or raw server events, and client input
 //! transitions, then execute the returned [`LiveVoiceSessionAction`] list.
 
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 use std::fmt;
 
 use crate::{
@@ -18,6 +18,8 @@ use crate::{
     LiveVoiceDelegateDecision, LiveVoiceDelegateDeduplicator, LiveVoiceDelegateKind, LiveVoiceMode,
     LiveVoiceProtocol, LiveVoiceServerEvent, OpenAiRealtimeDialect, SUMMARY_DRAIN_TIMEOUT_MS,
 };
+
+const MAX_CANCELLED_GEMINI_CALL_IDS: usize = 128;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LiveVoiceHandshakePhase {
@@ -123,6 +125,7 @@ pub struct LiveVoiceSessionMachine {
     pending_commit_response: bool,
     pending_openai_tool_outputs: Vec<String>,
     cancelled_gemini_call_ids: HashSet<String>,
+    cancelled_gemini_call_order: VecDeque<String>,
     dedupe: LiveVoiceDelegateDeduplicator,
     last_audio_rx_mono_ms: u64,
     draining_summary_since_mono_ms: Option<u64>,
@@ -181,6 +184,7 @@ impl LiveVoiceSessionMachine {
             pending_commit_response: false,
             pending_openai_tool_outputs: Vec::new(),
             cancelled_gemini_call_ids: HashSet::new(),
+            cancelled_gemini_call_order: VecDeque::new(),
             dedupe: LiveVoiceDelegateDeduplicator::new(),
             last_audio_rx_mono_ms: 0,
             draining_summary_since_mono_ms: None,
@@ -214,6 +218,13 @@ impl LiveVoiceSessionMachine {
 
     pub fn is_draining_summary(&self) -> bool {
         self.draining_summary_since_mono_ms.is_some()
+    }
+
+    /// Synchronize the live UI/mute PTT state before processing server yield
+    /// events so a delayed capture-thread `PttReleased` packet cannot cut off
+    /// playback. Packet transitions remain responsible for commit / activity framing.
+    pub fn sync_ptt_active(&mut self, ptt_active: bool) {
+        self.ptt_active = ptt_active;
     }
 
     pub fn scrubbing_error(&self, raw: &str) -> String {
@@ -451,7 +462,15 @@ impl LiveVoiceSessionMachine {
             }
             LiveVoiceServerEvent::ToolCallCancelled { ids } => {
                 for id in ids {
-                    self.cancelled_gemini_call_ids.insert(id);
+                    if self.cancelled_gemini_call_ids.insert(id.clone()) {
+                        self.cancelled_gemini_call_order.push_back(id);
+                        while self.cancelled_gemini_call_order.len() > MAX_CANCELLED_GEMINI_CALL_IDS
+                        {
+                            if let Some(evicted) = self.cancelled_gemini_call_order.pop_front() {
+                                self.cancelled_gemini_call_ids.remove(&evicted);
+                            }
+                        }
+                    }
                 }
             }
             LiveVoiceServerEvent::ToolCall {
@@ -1036,5 +1055,50 @@ mod tests {
         let machine = LiveVoiceSessionMachine::new(cfg);
         let m_dbg = format!("{machine:?}");
         assert!(!m_dbg.contains("sk-super-secret-token-12345"));
+
+        let dial = crate::LiveVoiceDialRequest {
+            dial_url: "wss://generativelanguage.googleapis.com/ws/test?key=secret-key".to_owned(),
+            authorization_header: Some("Bearer super-secret-bearer".to_owned()),
+            uses_query_key: true,
+        };
+        let dial_dbg = format!("{dial:?}");
+        assert!(!dial_dbg.contains("secret-key"));
+        assert!(!dial_dbg.contains("super-secret-bearer"));
+    }
+
+    #[test]
+    fn sync_ptt_active_prevents_yield_flush_race_and_caps_cancelled_gemini_ids() {
+        let mut machine =
+            LiveVoiceSessionMachine::new_ready(openai_cfg(LiveVoiceMode::Delegation, true));
+        let _ = machine.handle_ptt_pressed(false);
+        // Simulate UI/mute clearing the atomic before capture thread polls PttReleased.
+        machine.sync_ptt_active(false);
+        assert!(machine
+            .handle_server_event(LiveVoiceServerEvent::SpeechStarted, 10)
+            .is_empty());
+        let done = machine.handle_server_event(
+            LiveVoiceServerEvent::ResponseDone {
+                cancelled: true,
+                status: Some("cancelled".to_owned()),
+            },
+            20,
+        );
+        assert!(!done
+            .iter()
+            .any(|a| matches!(a, LiveVoiceSessionAction::FlushPlayback)));
+
+        let mut gemini = LiveVoiceSessionMachine::new_ready(gemini_cfg(true));
+        let ids: Vec<String> = (0..(MAX_CANCELLED_GEMINI_CALL_IDS + 10))
+            .map(|i| format!("c_{i}"))
+            .collect();
+        let _ = gemini.handle_server_event(LiveVoiceServerEvent::ToolCallCancelled { ids }, 10);
+        assert_eq!(
+            gemini.cancelled_gemini_call_ids.len(),
+            MAX_CANCELLED_GEMINI_CALL_IDS
+        );
+        assert!(!gemini.cancelled_gemini_call_ids.contains("c_0"));
+        assert!(gemini
+            .cancelled_gemini_call_ids
+            .contains(&format!("c_{}", MAX_CANCELLED_GEMINI_CALL_IDS + 9)));
     }
 }

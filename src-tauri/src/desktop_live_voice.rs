@@ -1829,6 +1829,7 @@ async fn start_session_locked(
     let app_task = app.clone();
     let stop_task = Arc::clone(&stop_flag);
     let flush_task = Arc::clone(&flush_flag);
+    let ptt_active_task = Arc::clone(&ptt_active);
     let buffered_task = Arc::clone(&playback_buffered_samples);
     let pb_until_task = Arc::clone(&playback_until_mono_ms);
     let token_for_scrub = token.clone();
@@ -1989,6 +1990,9 @@ async fn start_session_locked(
                             let _ = ws_sink.send(WsMessage::Pong(payload)).await;
                         }
                         Some(Ok(WsMessage::Text(raw))) => {
+                            // Keep yield/flush gating locked to the UI/mute atomic rather than
+                            // waiting for the capture thread's next 12 ms PttReleased poll.
+                            machine.sync_ptt_active(ptt_active_task.load(Ordering::Relaxed));
                             let actions = machine.handle_raw_server_message(&raw, elapsed_mono_ms(session_start));
                             if dispatch_actions(actions, &mut ws_sink, &mut session_err).await {
                                 break;

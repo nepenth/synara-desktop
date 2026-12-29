@@ -16,9 +16,8 @@ rust-version.workspace = true
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-# X post embeds fetch public post JSON natively (desktop_x_embed.rs); the
-# crate is already in the graph through synara-core. Link previews use
-# synara-core's fetcher (app::link_preview).
+# Rich social embeds (Facebook/X) live in crates/synara-embeds; link previews
+# live in synara-core (app::link_preview). reqwest remains for desktop HTTP helpers.
 reqwest = { workspace = true, features = ["rustls", "http2"] }
 serde_json = { workspace = true }
 serde = { workspace = true, features = ["derive"] }

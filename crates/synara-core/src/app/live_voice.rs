@@ -392,12 +392,25 @@ impl From<synara_live_voice::LiveVoiceSyncedSettings> for LiveVoiceSyncedSetting
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "full-uniffi", derive(uniffi::Record))]
 pub struct LiveVoiceDialRequest {
     pub dial_url: String,
     pub authorization_header: Option<String>,
     pub uses_query_key: bool,
+}
+
+impl std::fmt::Debug for LiveVoiceDialRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LiveVoiceDialRequest")
+            .field("dial_url", &"[redacted]")
+            .field(
+                "authorization_header",
+                &self.authorization_header.as_ref().map(|_| "[redacted]"),
+            )
+            .field("uses_query_key", &self.uses_query_key)
+            .finish()
+    }
 }
 
 impl From<synara_live_voice::LiveVoiceDialRequest> for LiveVoiceDialRequest {

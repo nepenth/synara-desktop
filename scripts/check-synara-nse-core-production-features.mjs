@@ -170,6 +170,9 @@ for (const target of productionTargets) {
     "tantivy",
     "matrix-sdk-qrcode",
     "pulldown-cmark",
+    "synara-embeds",
+    "synara-live-voice",
+    "tokio-tungstenite",
   ]) {
     if (tree.stdout.includes(leaked)) {
       console.error(`SynaraNseCore must not pull ${leaked} on ${target}`);

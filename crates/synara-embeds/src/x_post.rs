@@ -286,7 +286,7 @@ async fn fetch_post_with_client(client: &reqwest::Client, url: String) -> Option
         .headers()
         .get(reqwest::header::CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
-        .is_some_and(|value| value.starts_with("application/json"));
+        .is_some_and(|value| value.to_ascii_lowercase().starts_with("application/json"));
     if !is_json || response.content_length().unwrap_or(0) > EMBED_MAX_BODY_BYTES as u64 {
         return None;
     }
