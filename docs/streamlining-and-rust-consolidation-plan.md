@@ -87,8 +87,10 @@ and no Rust desktop UI rewrite).
 | **Phase 5A Review** | Done | `203f3ae8` | Grok 4.7 xhigh fixes: matched `folds` `Spinner` timing + `DefaultReset`, re-enabled unnamed-switch scan in `nativeTimelineAccessibility.test.ts`, fixed disabled+high-contrast `Switch` opacity, added `Badge` disabled rule, broadened retirement guard |
 | **Phase 5B** | Done | `060f8a43` | Replaced `folds` `Header`, `Avatar` (`AvatarImage`, `AvatarFallback`), and `Chip` across 91 files with ADR 0006 primitives (`1,870/1,870` modernization tests, build green) |
 | **Phase 5B Review** | Done | `d1d86b16` | Grok 4.7 xhigh fixes: added disabled `Avatar` state + `DefaultReset` on `AvatarImage`/`AvatarFallback`, fixed static `span`/`div` `Chip` hover specificity and `prefers-contrast` inset outline, extended retirement guard |
+| **Phase 5C** | Done | `34e001d4` | Replaced `folds` `Button`, `IconButton`, `Checkbox`, and `ProgressBar` across 165 files with ADR 0006 primitives + `continuousMotion` (`1,870/1,870` modernization tests, build green; pending external review) |
+| **Phase 5D** | Done | `c6e0fdd9` | Replaced `folds` `Input`, `TextArea`, and `Scroll` across 92 files with ADR 0006 primitives (`1,870/1,870` modernization tests, build green; 16 total `folds` primitives retired; pending external review) |
 | **Phase 4D** | Remaining | — | Move desktop `ManagedMatrixSession` (`src-tauri/src/matrix/auth/`, ~10.1k non-test LOC) into Core-owned session lifecycle |
-| **Phase 5C+** | Remaining | — | Retire remaining `folds` imports across 383 TS/TSX files (top: `Text` 226, `config` 214, `Box` 213, `Icons` 182, `Icon` 180, `toRem` 123, `Button` 121, `color` 119, `IconButton` 93, `Input` 55, `as` 54, `Scroll` 54, `Menu` 51, `MenuItem` 43, `RectCords` 42, `DefaultReset` 42, `PopOut` 41, `Overlay` 32, `OverlayBackdrop` 32, `OverlayCenter` 31) onto ADR 0006 primitives (also migrate `synara/e2e/room-list-harness/avatar.tsx`) |
+| **Phase 5E+** | Remaining | — | Retire remaining `folds` overlays/menus/tooltips (`Menu`, `MenuItem`, `PopOut`, `Overlay*`, `Tooltip*`, `Dialog`, `Modal`), `Text`, `Box`, `Icon`/`Icons`, and tokens (`config`, `color`, `toRem`, `DefaultReset`, `as`) across 395 TS/TSX files (including `synara/src/app/components/ui/` token imports and `synara/e2e/room-list-harness/avatar.tsx`) |
 
 ## Open real-world proof gates (tracked separately)
 
