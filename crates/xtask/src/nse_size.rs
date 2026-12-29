@@ -37,6 +37,12 @@ fn resolve_executable(path: &Path) -> Result<(PathBuf, bool), String> {
         _ => None,
     };
     let Some(appex_dir) = appex else {
+        if !path.is_file() {
+            return Err(format!(
+                "expected a regular file or .appex/.app/.xcarchive bundle: {}",
+                path.display()
+            ));
+        }
         let is_macho = ext != "a";
         return Ok((path.to_path_buf(), is_macho));
     };

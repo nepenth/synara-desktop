@@ -8,7 +8,7 @@ diagnostics_dir="${2:-}"
 max_executable_bytes="${SYNARA_NSE_MAX_EXECUTABLE_BYTES:-25000000}"
 
 if [[ -z "$product_path" || ! -d "$product_path" ]]; then
-  echo "Usage: $0 <Synara.xcarchive|Synara.app> [diagnostics-directory]" >&2
+  echo "Usage: $0 <Synara.xcarchive|Synara.app|SynaraNotificationService.appex> [diagnostics-directory]" >&2
   exit 1
 fi
 

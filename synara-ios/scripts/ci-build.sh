@@ -291,8 +291,9 @@ if [[ "${RUN_IOS_TESTS:-0}" == "1" ]]; then
   "${test_command[@]}"
 fi
 
-# Fast PR regression guard (~8s): build ONLY the Release simulator NSE appex
-# reusing the already-built simulator XCFramework and cached SourcePackages.
+# Fast PR simulator Release regression guard (~8s): builds ONLY the Release
+# simulator NSE appex reusing the already-built simulator XCFramework and cached
+# SourcePackages. Unsigned device Release stays gated by CHECK_IOS_DEVICE_RELEASE=1.
 if [[ "${CHECK_IOS_NSE_SIZE:-1}" == "1" ]]; then
   xcodebuild \
     -project Synara.xcodeproj \

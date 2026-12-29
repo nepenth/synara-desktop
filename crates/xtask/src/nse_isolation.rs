@@ -245,6 +245,35 @@ pub fn check(root: &Path) -> Result<(), String> {
     if combined_sym.contains("grep -a") || combined_sym.contains("nm_cannot_read") {
         return Err("NSE isolation cannot fall back to raw byte inspection".to_owned());
     }
+    require_text(
+        &generator,
+        "target_build_dir=\"$work_dir/cargo-target-$target\"",
+        "isolated NSE target build dir",
+    )?;
+    require_text(
+        &generator,
+        "remove_bounded_target_dir \"$target_build_dir\"",
+        "bounded NSE target cleanup",
+    )?;
+    let prod_features = read(
+        root,
+        "scripts/check-synara-nse-core-production-features.mjs",
+    )?;
+    for required in [
+        "aarch64-apple-ios",
+        "aarch64-apple-ios-sim",
+        "x86_64-apple-ios",
+        "automatic-room-key-forwarding",
+        "matrix-sdk-search",
+        "tantivy",
+        "x509-identity",
+        "rust-x509-verifier-impl",
+        "synara-embeds",
+        "synara-live-voice",
+        "tokio-tungstenite",
+    ] {
+        require_text(&prod_features, required, "NSE production-feature pin")?;
+    }
     check_apple_toolchain_llvm("CI", &ci_workflow)?;
     check_apple_toolchain_llvm("release", &release_workflow)?;
 
