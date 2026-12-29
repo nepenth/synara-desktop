@@ -88,6 +88,25 @@ UniFFI call returns.
   HTTP-owner boundary rather than assuming socket lifetime from a dropped
   future.
 
+## Live Core/macOS measurements (2026-12-29)
+
+Executed through `SharedCore::timeline_media_bytes` against two authorized test
+accounts across one unencrypted room and one encrypted room on macOS (aggregate
+numbers only; zero identifiers, bytes, keys, or URLs recorded):
+
+| Payload / room          | Bytes     | First fetch | Repeat fetch | Exact match |
+| ----------------------- | --------- | ----------- | ------------ | ----------- |
+| Plain 256 KiB           | `262144`  | `120 ms`    | `0 ms`       | yes         |
+| Encrypted 256 KiB       | `262144`  | `131 ms`    | `0 ms`       | yes         |
+| Plain 4 MiB             | `4194304` | `998 ms`    | `0 ms`       | yes         |
+| Encrypted 4 MiB         | `4194304` | `1585 ms`   | `0 ms`       | yes         |
+
+- Unknown opaque handle rejected fail-closed (`unknown_handle_rejected = true`).
+- Process RSS moved from `90.6 MiB` baseline to `135.0 MiB` peak (`44.4 MiB`
+  delta across all 4 plain/encrypted uploads, downloads, and decrypts).
+- Physical iOS hardware `xctrace` RSS, near-cap 32 MiB/64 MiB stress, and
+  Swift/UniFFI in-flight cancellation remain open.
+
 ## Live evidence gate
 
 Keep A10 open until an opt-in real-device run records, for representative plain
