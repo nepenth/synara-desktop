@@ -138,7 +138,7 @@ if changed .github/workflows .github/actions devAssets packaging .node-version \
 fi
 
 if changed .github/workflows/ci.yml Cargo.lock Cargo.toml src-tauri/Cargo.toml \
-  crates/synara-core/Cargo.toml crates/synara-nse-core/Cargo.toml .cargo/audit.toml; then
+  crates/synara-core/Cargo.toml crates/synara-embeds/Cargo.toml crates/synara-nse-core/Cargo.toml .cargo/audit.toml; then
   RUST_AUDIT=true
 fi
 

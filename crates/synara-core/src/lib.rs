@@ -268,7 +268,11 @@ pub use session_projection_ffi::{
 mod shared_core_ffi;
 #[cfg(feature = "full-uniffi")]
 pub use shared_core_ffi::{
-    AgentApprovalDecisionDto, AgentApprovalDecisionStatusDto, AgentApprovalHistoryCommandError,
+    facebook_video_classify_url, facebook_video_fetch_embed, facebook_video_is_fbcdn_url,
+    facebook_video_normalize_url, facebook_video_parse_plugin_html, x_post_derive_token,
+    x_post_extract_target, x_post_fetch_embed, x_post_js_radix_string,
+    x_post_parse_syndication_json, x_post_syndication_url, AgentApprovalDecisionDto,
+    AgentApprovalDecisionStatusDto, AgentApprovalHistoryCommandError,
     AgentApprovalHistoryDecisionDto, AgentApprovalHistoryItemDto, AgentApprovalHistorySnapshotDto,
     AgentApprovalInboxDto, AgentApprovalInboxError, AgentApprovalInboxItemDto,
     AgentApprovalInboxStatusDto, AgentApprovalSendDto, AgentApprovalSendError,
@@ -281,15 +285,15 @@ pub use shared_core_ffi::{
     CrossSigningStatusDto, CryptoStatusDto, DeviceCommandError, DeviceDeleteAuthenticationDto,
     DeviceDeleteChallengeDto, DeviceDeleteDto, DeviceDeleteOutcomeDto, DeviceSnapshotDto,
     DeviceSummaryDto, DeviceTrustDto, DirectorySearchCommandError, DirectoryVisibilityCommandError,
-    EditMessageDto, EditMessageError, GlobalImagePacksSnapshotDto, HttpPusherOwner,
-    IgnoredUsersCommandError, IgnoredUsersSnapshotDto, IgnoredUsersWriteDto, ImagePackCommandError,
-    ImagePackDto, ImagePackWriteDto, InboxNotificationDto, InboxNotificationsError,
-    InboxNotificationsPageDto, InviteActionError, InviteDto, InviteSnapshotDto,
-    InviteSnapshotError, IosSecretVault, IosSecretVaultError, JoinRuleCommandError,
-    LaterCommandError, LaterItemDto, LaterItemKindDto, LaterSnapshotDto, LeftoverAckDto,
-    LeftoverAckStatusDto, LeftoverBytesDto, LeftoverCommandError, MDirectCommandError,
-    MDirectMutationDto, MDirectSnapshotDto, MediaBytesDto, MediaConfigDto, MediaUploadDto,
-    MediaUploadError, MessageSearchDto, MessageSearchError, MessageSearchGroupDto,
+    EditMessageDto, EditMessageError, FacebookTargetDto, FacebookVideoEmbedDto,
+    GlobalImagePacksSnapshotDto, HttpPusherOwner, IgnoredUsersCommandError,
+    IgnoredUsersSnapshotDto, IgnoredUsersWriteDto, ImagePackCommandError, ImagePackDto,
+    ImagePackWriteDto, InboxNotificationDto, InboxNotificationsError, InboxNotificationsPageDto,
+    InviteActionError, InviteDto, InviteSnapshotDto, InviteSnapshotError, IosSecretVault,
+    IosSecretVaultError, JoinRuleCommandError, LaterCommandError, LaterItemDto, LaterItemKindDto,
+    LaterSnapshotDto, LeftoverAckDto, LeftoverAckStatusDto, LeftoverBytesDto, LeftoverCommandError,
+    MDirectCommandError, MDirectMutationDto, MDirectSnapshotDto, MediaBytesDto, MediaConfigDto,
+    MediaUploadDto, MediaUploadError, MessageSearchDto, MessageSearchError, MessageSearchGroupDto,
     MessageSearchItemDto, MissingSecretDto, OAuthLoginStartDto, OwnDeviceVerificationDto,
     OwnProfileCommandError, OwnProfileDto, OwnProfileUploadDto, OwnProfileWriteDto,
     OwnVerificationDetailDto, OwnerUpdateDto, OwnerUpdateError, PlainMediaError, PollRespondDto,
@@ -339,7 +343,7 @@ pub use shared_core_ffi::{
     UserStatusCommandError, UserStatusFieldDto, UserStatusSnapshotDto, UserStatusWriteDto,
     VerificationDirectionDto, VerificationEmojiDto, VerificationInboxDto, VerificationListError,
     VerificationPhaseDto, VerificationQrDto, VerificationRequestDto, VerificationSasDto,
-    VerificationSasError,
+    VerificationSasError, XPostEmbedDto, XPostMediaDto, XPostMediaKindDto, XPostTargetDto,
 };
 
 #[cfg(feature = "full-app")]

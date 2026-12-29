@@ -717,6 +717,8 @@ pub use account_data::*;
 mod composer;
 pub use composer::ComposerCommandRunError;
 mod drafts;
+mod embeds;
+pub use embeds::*;
 mod link_preview;
 pub use link_preview::*;
 mod media;

@@ -6910,6 +6910,7 @@ dependencies = [
  "serde_json",
  "sha1 0.11.0",
  "synara-core",
+ "synara-embeds",
  "tar",
  "tauri",
  "tauri-build",
@@ -6954,6 +6955,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.3",
+ "synara-embeds",
  "tokio",
  "ts-rs",
  "uniffi",
@@ -6967,6 +6969,19 @@ name = "synara-core-bindgen"
 version = "0.1.0"
 dependencies = [
  "uniffi",
+]
+
+[[package]]
+name = "synara-embeds"
+version = "0.1.0"
+dependencies = [
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+ "wiremock",
 ]
 
 [[package]]

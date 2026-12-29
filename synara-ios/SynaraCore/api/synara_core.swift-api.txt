@@ -72,6 +72,8 @@ extension DraftWriteResultDto: Sendable
 extension DraftsCommandError: Sendable
 extension EditMessageDto: Sendable
 extension EditMessageError: Sendable
+extension FacebookTargetDto: Sendable
+extension FacebookVideoEmbedDto: Sendable
 extension GlobalImagePacksSnapshotDto: Sendable
 extension IdentityResetStateDto: Sendable
 extension IdentityResetStepDto: Sendable
@@ -353,6 +355,10 @@ extension VerificationRequestDto: Sendable
 extension VerificationSasDto: Sendable
 extension VerificationSasError: Sendable
 extension WriteAckDto: Sendable
+extension XPostEmbedDto: Sendable
+extension XPostMediaDto: Sendable
+extension XPostMediaKindDto: Sendable
+extension XPostTargetDto: Sendable
 open class HttpPusherOwner: HttpPusherOwnerProtocol, @unchecked Sendable
   open func deleteHttpPusher(pushKey: String, appId: String) async throws -> PusherWriteDto
   open func deleteHttpPushersForDevice(appId: String, lastPushKey: String?) async throws -> PusherWriteDto
@@ -836,6 +842,9 @@ public enum DraftsCommandError: Swift.Error, Equatable, Hashable, Foundation.Loc
 public enum EditMessageError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError
   case Failed(code: String, description: String)
   public var errorDescription: String?
+public enum FacebookTargetDto: Equatable, Hashable
+  case share(url: String)
+  case canonical(id: String, url: String)
 public enum IdentityResetStepDto: Equatable, Hashable
   case complete
   case passwordRequired
@@ -1281,7 +1290,16 @@ public enum VerificationSasError: Swift.Error, Equatable, Hashable, Foundation.L
   public var errorDescription: String?
 public enum WriteAckDto: Equatable, Hashable
   case ok
+public enum XPostMediaKindDto: Equatable, Hashable
+  case photo
+  case video
+  case gif
 public func bindingScaffoldVersion() -> String
+public func facebookVideoClassifyUrl(rawUrl: String) -> FacebookTargetDto?
+public func facebookVideoFetchEmbed(rawUrl: String) async -> FacebookVideoEmbedDto?
+public func facebookVideoIsFbcdnUrl(rawUrl: String) -> Bool
+public func facebookVideoNormalizeUrl(rawUrl: String) -> String?
+public func facebookVideoParsePluginHtml(html: String, canonicalId: String, canonicalUrl: String) -> FacebookVideoEmbedDto?
 public func liveVoiceBuildDialRequest(`protocol`: LiveVoiceProtocol, endpointUrl: String, model: String?, token: String?) -> LiveVoiceDialRequest?
 public func liveVoiceDecodeProtocolEvents(`protocol`: LiveVoiceProtocol, endpointUrl: String, rawJson: String, defaultOutputRate: UInt32) -> [LiveVoiceServerEvent]
 public func liveVoiceDefaultEndpoint(`protocol`: LiveVoiceProtocol) -> String
@@ -1331,6 +1349,12 @@ public func roomSectionPlacement(input: RoomSectionInput) -> RoomSectionPlacemen
 public func roomUnreadPresentation(membership: RoomUnreadMembership, numUnreadMessages: UInt64, numUnreadNotifications: UInt64, numUnreadMentions: UInt64, isMarkedUnread: Bool) -> RoomUnreadPresentationDto
 public func summarizeAppIconBadge(input: AppIconBadgeInput) -> AppIconBadgeSummary
 public func summarizeBadges(input: BadgeSummaryInput) -> BadgeSummary
+public func xPostDeriveToken(id: String) -> String
+public func xPostExtractTarget(rawUrl: String) -> XPostTargetDto?
+public func xPostFetchEmbed(rawUrl: String) async -> XPostEmbedDto?
+public func xPostJsRadixString(input: Double, radix: UInt32) -> String
+public func xPostParseSyndicationJson(rawJson: String, canonicalUrl: String) -> XPostEmbedDto?
+public func xPostSyndicationUrl(id: String, token: String) -> String?
 public protocol HttpPusherOwnerProtocol: AnyObject, Sendable
   func deleteHttpPusher(pushKey: String, appId: String) async throws -> PusherWriteDto
   func deleteHttpPushersForDevice(appId: String, lastPushKey: String?) async throws -> PusherWriteDto
@@ -1778,6 +1802,19 @@ public struct EditMessageDto: Equatable, Hashable
   public var localTxnId: String
   public var status: SendStatusDto
   public init(roomId: String, eventId: String, localTxnId: String, status: SendStatusDto)
+public struct FacebookVideoEmbedDto: Equatable, Hashable
+  public var id: String
+  public var url: String
+  public var canonicalUrl: String
+  public var authorName: String?
+  public var avatarUrl: String?
+  public var text: String
+  public var videoSrc: String
+  public var posterUrl: String?
+  public var width: UInt32?
+  public var height: UInt32?
+  public var aspectRatio: Double?
+  public init(id: String, url: String, canonicalUrl: String, authorName: String?, avatarUrl: String?, text: String, videoSrc: String, posterUrl: String?, width: UInt32?, height: UInt32?, aspectRatio: Double?)
 public struct GlobalImagePacksSnapshotDto: Equatable, Hashable
   public var sessionGeneration: UInt64
   public var packs: [ImagePackDto]
@@ -2830,3 +2867,25 @@ public struct VerificationSasDto: Equatable, Hashable
   public var emoji: [VerificationEmojiDto]?
   public var decimals: [UInt16]?
   public init(emoji: [VerificationEmojiDto]?, decimals: [UInt16]?)
+public struct XPostEmbedDto: Equatable, Hashable
+  public var id: String
+  public var url: String
+  public var authorName: String
+  public var authorHandle: String
+  public var avatarUrl: String?
+  public var text: String
+  public var createdAt: String?
+  public var media: [XPostMediaDto]
+  public init(id: String, url: String, authorName: String, authorHandle: String, avatarUrl: String?, text: String, createdAt: String?, media: [XPostMediaDto])
+public struct XPostMediaDto: Equatable, Hashable
+  public var kind: XPostMediaKindDto
+  public var url: String
+  public var posterUrl: String?
+  public var width: Double?
+  public var height: Double?
+  public init(kind: XPostMediaKindDto, url: String, posterUrl: String?, width: Double?, height: Double?)
+public struct XPostTargetDto: Equatable, Hashable
+  public var id: String
+  public var token: String
+  public var url: String
+  public init(id: String, token: String, url: String)

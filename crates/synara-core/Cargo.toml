@@ -36,6 +36,7 @@ full-app = [
   "dep:hmac",
   "dep:regex",
   "dep:chacha20poly1305",
+  "dep:synara-embeds",
 ]
 # Apple adds its binding surface explicitly; desktop opts out of the default
 # so it never compiles UniFFI runtime/scaffolding or exports Apple symbols.
@@ -67,6 +68,8 @@ ts-rs = { workspace = true, optional = true }
 serde_json = { workspace = true }
 # URL parser for fail-closed homeserver base validation.
 url = { workspace = true }
+# Shared SSRF-guarded Facebook/X rich embed fetchers (full-app only; never NSE).
+synara-embeds = { workspace = true, optional = true }
 # Credential-free login-flow discovery transport (moved from desktop auth).
 reqwest = { workspace = true, features = ["rustls", "http2", "stream"], optional = true }
 # SNC-P1-4: task registry (moved from src-tauri/matrix/tasks) supervises async
