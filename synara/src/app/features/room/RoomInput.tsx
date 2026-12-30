@@ -1241,6 +1241,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
         }
       },
       [
+        editor,
         navigateRoom,
         openUserProfile,
         roomId,
