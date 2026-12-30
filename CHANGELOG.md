@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## [3.22.0] - 2026-12-30
+
+- Settings reorganization into **AI & Agents** and **Voice assistant** (desktop & iOS): unified Settings into five matching groups (`App`, `Chat`, `Account`, `AI & Agents`, `Advanced`); added a dedicated **Agents** page consolidating agent accounts, approval alerts, and progressive message notification filters (disabled until an agent account is added); renamed **Voice** to **Voice assistant** with four matching sections (`Provider & connection`, `Direct conversation`, `Voice & microphone`, `Room assistant`), a 3-way `OpenAI` / `Gemini Live` / `Custom` provider preset, instant-apply voice/microphone/room toggles on desktop, and a direct link to manage agent accounts (`#1391`).
+- Broad-audience Settings polish (desktop & iOS): removed personal/internal terminology and protocol jargon across Voice assistant, Agents, Notifications, Appearance, General, Advanced custom widgets, and X.509 identity descriptions; renamed **Legacy username color** to **Per-user name colors**; aligned iOS push rule mode labels to `All messages` / `Mentions and keywords` / `Off`; added a **Privacy policy** link on desktop About and a **Voice assistant & media** row in the iOS Privacy Policy data inventory; and preserved all existing stored keys, route slugs, and accessibility identifiers (`#1391`).
+- GIF picker focus fix (desktop): ensured `/gif <query>` keeps the **Search GIFs** input focused after Slate resets the composer selection (`#1391`).
+
 ## [3.21.0] - 2026-12-29
 
 - Upstream Hermes Agent Matrix protocol alignment (core, desktop & iOS): added session-scoped approvals (`🌀` / `approve_session`) end-to-end across Core, Desktop, and iOS while keeping native OS notifications restricted to `approve-once`, `deny`, and `review`; added scheduled-job and paid-video approval cards, `Why it was flagged:` / `Reason:` extraction, and fenced-code-safe prompt-derived expiry countdowns (clamped `5s`–`24h`, default `5m`); enforced offered-choice / Deny-only / Smart DENY rules (blocking unoffered actions and terminal approval reaction toggles in Core and hiding generic reactions on approval rows on iOS); and added plain-text `❓` multi-select clarify cards with space/comma reply settling (`#1387`).
