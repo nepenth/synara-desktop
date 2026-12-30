@@ -1,23 +1,55 @@
 # Rust dependency security dispositions
 
-Reviewed against the consolidated production workspace lockfile on 2026-12-27.
+Reviewed against the consolidated production workspace lockfile on 2026-12-30.
 The dependency owner is the Synara maintainer responsible for Cargo and SDK
 updates. `cargo audit` runs without a general advisory ignore list, apart from
-the scoped [zbus exception for 3.20.0](#zbus-exception-for-3200) in
-`.cargo/audit.toml`; informational warnings remain visible in CI. Reassess the
+the scoped [zbus exception for 3.20.0](#zbus-exception-for-3200) and
+[zbus and zvariant exceptions for 3.22.0](#zbus-and-zvariant-exceptions-for-3220)
+in `.cargo/audit.toml`; informational warnings remain visible in CI. Reassess the
 source evidence below whenever Matrix SDK, Tantivy, Tauri, GTK/WebKit, or their
 lockfile entries change.
+
+## zbus and zvariant exceptions for 3.22.0
+
+[RUSTSEC-2026-0740](https://rustsec.org/advisories/RUSTSEC-2026-0740) (published
+2026-12-29, severity 5.5 medium): `zbus` messages can disconnect a client from
+D-Bus or consume excessive memory (fixed in `^5.19.2` and `>= 6.10.0`).
+[RUSTSEC-2026-0741](https://rustsec.org/advisories/RUSTSEC-2026-0741) (published
+2026-12-29, severity 5.5 medium): `zvariant` decoding of untrusted data can
+consume excessive memory or panic (fixed in `>= 5.15.2`).
+
+In Synara 3.22.0, the active Linux runtime path was upgraded to `zbus 5.19.2`
+(`src-tauri/Cargo.toml` floor raised from `5.19.0` to `5.19.2`) and
+`zvariant 5.15.2` (with `zbus_macros 5.19.2` and `zvariant_utils 4.2.1`),
+resolving both advisories for all compiled targets across Linux, macOS, Windows,
+and iOS.
+
+The remaining `Cargo.lock` matches (`zbus 4.4.0` and `zvariant 4.2.0`) exist
+solely because `keyring 3.6.3` declares `secret-service 4.0.0` as an optional
+dependency behind the disabled `async-secret-service` feature; Synara enables
+`linux-native-sync-persistent`, which selects `dbus-secret-service` instead.
+`cargo tree --locked --workspace --target all --edges all -i zbus@4.4.0`
+reports zero active consumers across the entire workspace. Because `cargo-audit`
+scans every entry in `Cargo.lock` regardless of enabled Cargo features,
+`.cargo/audit.toml` ignores `RUSTSEC-2026-0740` and `RUSTSEC-2026-0741` solely
+for those uncompiled optional lockfile entries.
+
+Exit condition: remove `RUSTSEC-2026-0740` and `RUSTSEC-2026-0741` from
+`.cargo/audit.toml` once `keyring` migrates to `4.x` (dropping
+`secret-service 4.0.0` from `Cargo.lock`). These exceptions do not carry over to
+any new advisory.
 
 ## zbus exception for 3.20.0
 
 [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724) (published
 2026-12-26, severity 5.5 medium): `zbus < 6.9.0` can disconnect from D-Bus when
 it receives a message containing an unknown header field. On Linux desktop
-builds, `zbus 4.4.0` reaches Synara through `secret-service 4.0.0` (keyring
-backend) and `zbus 5.19.0` reaches Synara through `notify-rust 4.18.2`,
-`tauri-plugin-notification 2.8.1`, `tauri-plugin-opener 2.7.3`,
-`tauri-plugin-single-instance 2.5.5`, and `src-tauri`'s Linux notification
-dismissal path.
+builds, `zbus 4.4.0` appears in `Cargo.lock` through `keyring 3.6.3`'s disabled
+optional `secret-service 4.0.0` dependency (zero active consumers) and
+`zbus 5.19.2` (patched from `5.19.0` in 3.22.0) reaches Synara through
+`notify-rust 4.18.2`, `tauri-plugin-notification 2.8.1`,
+`tauri-plugin-opener 2.7.3`, `tauri-plugin-single-instance 2.5.5`, and
+`src-tauri`'s Linux notification dismissal path.
 
 Exposure is limited to Linux local session D-Bus denial-of-service from a
 process already running on the user's private session bus; macOS, Windows, and
@@ -26,9 +58,9 @@ iOS builds do not compile or link `zbus`. Upstream Tauri 2.x plugins,
 yet released `zbus >= 6.9.0` upgrades.
 
 Exit condition: remove the ignore and delete `.cargo/audit.toml` once upstream
-Tauri plugins, `notify-rust`, and `secret-service` migrate to `zbus >= 6.9.0`
-and `src-tauri` upgrades alongside them. The exception does not carry over to
-any new advisory.
+Tauri plugins, `notify-rust`, and `src-tauri` migrate to `zbus >= 6.9.0` (and
+`RUSTSEC-2026-0740` / `RUSTSEC-2026-0741` are cleared). The exception does not
+carry over to any new advisory.
 
 ## Retired exceptions (resolved in Matrix SDK 0.21.0)
 
@@ -138,7 +170,8 @@ cargo tree --locked -p synara-core --target all -i uniffi@0.33.0
 cargo tree --locked -p synara --target all -i quick-xml@0.41.0
 cargo tree --locked -p synara --target all -i chacha20@0.10.2
 cargo tree --locked -p synara --target all -i tauri@2.11.6
-cargo tree --locked -p synara --target all -i zbus@5.19.0
+cargo tree --locked -p synara --target all -i zbus@5.19.2
+cargo tree --locked --workspace --target all --edges all -i zbus@4.4.0
 cargo tree --locked -p synara --target all -i wayland-scanner
 cargo tree --locked -p synara --target all -i lru
 cargo tree --locked -p synara --target all -i glib
