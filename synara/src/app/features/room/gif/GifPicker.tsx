@@ -179,6 +179,7 @@ export const GifPicker = forwardRef<HTMLDivElement, GifPickerProps>(
               <Input
                 ref={searchInputRef}
                 autoFocus
+                data-gif-picker-search="true"
                 variant="Background"
                 size="400"
                 outlined
