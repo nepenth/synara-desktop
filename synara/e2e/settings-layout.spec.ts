@@ -84,6 +84,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         'Media & links',
         'Privacy',
         'Account',
+        'Agents',
         'Advanced',
         'About',
       ]) {
@@ -218,7 +219,7 @@ test('every setting renders on its pinned page and section', async ({ page }) =>
   const groups = await nav
     .getByRole('group')
     .evaluateAll((items) => items.map((item) => item.getAttribute('aria-label')));
-  expect(groups).toEqual(['App', 'Chat', 'Account', 'Advanced']);
+  expect(groups).toEqual(['App', 'Chat', 'Account', 'AI & Agents', 'Advanced']);
 
   for (const inventoryPage of SETTINGS_INVENTORY) {
     await nav.getByRole('button', { name: inventoryPage.page, exact: true }).click();

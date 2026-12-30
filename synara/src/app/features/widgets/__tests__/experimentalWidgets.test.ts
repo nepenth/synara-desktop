@@ -60,14 +60,14 @@ test('experimental widgets stay off by default and are not account data', () => 
   assert.doesNotMatch(settingsSource, /account_data/);
 });
 
-test('widget empty-state copy points at Advanced › Experimental and explains agents', () => {
+test('widget empty-state copy points at Advanced › Experimental and explains custom widgets', () => {
   assert.equal(
     widgetsPanelEmptyCopy(false),
     `Experimental Widgets are off. Enable them in ${WIDGETS_SETTINGS_PATH}.`
   );
   assert.match(
     widgetsPanelEmptyCopy(true),
-    /Add an agent URL in Settings → Advanced → Experimental/
+    /Add a custom widget URL in Settings → Advanced → Experimental/
   );
   assert.match(widgetsPanelEmptyCopy(true), /m\.widget/);
   assert.match(widgetsAgentHowToCopy(), /http:\/\/127\.0\.0\.1/);
@@ -84,11 +84,11 @@ test('Advanced › Experimental owns the Widgets editor, and only one page has i
   assert.match(advanced, /title="Experimental widgets"/);
   assert.match(advanced, /experimentalWidgetsEnabled/);
   assert.match(advanced, /agentWidgetEntries/);
-  assert.match(advanced, /Add agent widget/);
+  assert.match(advanced, /Add custom widget/);
   assert.match(advanced, /widgetsSettingsDescription/);
   assert.match(advanced, /closeExperimentalWidgets/);
   assert.equal(general.includes('experimentalWidgetsEnabled'), false);
-  assert.equal(general.includes('Add agent widget'), false);
+  assert.equal(general.includes('Add custom widget'), false);
   assert.match(panel, /widgetsPanelEmptyCopy\(experimentalWidgetsEnabled\)/);
   assert.match(panel, /widgetsAgentHowToCopy\(\)/);
   const host = readFileSync('src/app/features/widgets/experimentalWidgets.ts', 'utf8');

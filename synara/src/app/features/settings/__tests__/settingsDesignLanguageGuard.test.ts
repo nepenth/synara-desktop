@@ -111,7 +111,7 @@ test('Settings design language spec, ADR 0006, and information architecture docs
   );
   const ia = readFileSync(iaPath, 'utf8');
   assert.match(ia, /settings-design-language\.md/);
-  assert.match(ia, /\|\s*Chat\s*\|\s*Voice/);
+  assert.match(ia, /\|\s*AI & Agents\s*\|\s*Voice assistant/);
 
   const css = read('src/index.css');
   assert.match(css, /--synara-space-1:\s*4px/);

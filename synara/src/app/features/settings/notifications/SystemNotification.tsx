@@ -95,8 +95,8 @@ export function SystemNotification() {
               </InlineMessage>
             ) : (
               <span>
-                Show desktop notifications when messages arrive. Approval requests alert even when
-                this is off.
+                Show desktop notifications when messages arrive. Urgent approval requests from
+                configured agents can still alert.
               </span>
             )
           }
@@ -128,7 +128,7 @@ export function SystemNotification() {
             title="Notification permission"
             description={
               isMacOS()
-                ? 'On supported macOS builds, requesting permission also lets you opt into Critical Alerts for verified agent approvals. Your macOS notification settings control which alerts can be delivered.'
+                ? 'On supported macOS builds, requesting permission also lets you opt into Critical Alerts for urgent agent approvals. Your macOS notification settings control which alerts can be delivered.'
                 : 'Request system notification permission again if alerts are not arriving. Your system notification settings control which alerts can be delivered.'
             }
             after={

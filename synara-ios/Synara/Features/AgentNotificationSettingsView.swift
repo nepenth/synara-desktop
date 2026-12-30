@@ -14,7 +14,7 @@ final class AgentNotificationPreferencesEditor: ObservableObject {
 
     static let savedMessage = String(localized: "Saved to your account.")
     static let saveFailedMessage = String(localized: "Settings were not saved. Check your connection and agent IDs, then try again.")
-    static let loadFailedMessage = String(localized: "Agent notification settings could not be loaded. Check your connection and try again.")
+    static let loadFailedMessage = String(localized: "Agent settings could not be loaded. Check your connection and try again.")
 
     /// The account's last confirmed preferences.
     private var saved: Preferences?
@@ -76,11 +76,20 @@ final class AgentNotificationPreferencesEditor: ObservableObject {
     }
 }
 
-struct AgentNotificationSettingsView: View {
+/// Settings › Agents: canonical home for agent accounts, approval alerts,
+/// and agent message notification filters.
+struct AgentsSettingsView: View {
     @Environment(\.appEnvironment) private var environment
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var editor = AgentNotificationPreferencesEditor()
     @State private var agentID = ""
+    @State private var timeSensitiveAgentApprovals = SynaraSharedConstants.defaultTimeSensitiveAgentApprovals
+    @State private var approvalNotificationDetails = SynaraSharedConstants.defaultApprovalNotificationDetails
+    @State private var approveOnceWithoutUnlock = SynaraSharedConstants.defaultApproveOnceWithoutUnlock
+
+    private var hasAgents: Bool {
+        (editor.preferences?.agentUserIDs.isEmpty == false)
+    }
 
     var body: some View {
         Form {
@@ -98,10 +107,10 @@ struct AgentNotificationSettingsView: View {
                         .accessibilityIdentifier("AgentNotificationAgent-\(id)")
                     }
                     if preferences.agentUserIDs.isEmpty {
-                        Text("No agents selected. All message categories continue to notify.")
+                        Text("No agent accounts added yet. Add an agent’s Matrix user ID to filter status updates, allow urgent approval alerts in muted rooms, or read replies aloud in Voice assistant.")
                             .foregroundStyle(SynaraColor.secondaryText)
                     }
-                    TextField("@hermes:example.org", text: $agentID)
+                    TextField("@agent:example.org", text: $agentID)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .submitLabel(.done)
@@ -118,64 +127,142 @@ struct AgentNotificationSettingsView: View {
             } header: {
                 Text("Agent accounts")
             } footer: {
-                Text("Add each agent’s full Matrix ID. Once you add one, only listed agents can send urgent approval alerts, even in muted rooms. With none listed, approval alerts follow each room’s notification settings.")
+                Text("Add each agent’s full Matrix ID. Once you add one, only listed agents can raise urgent approval alerts, even in muted rooms. With none listed, approval alerts follow each room’s notification settings.")
+            }
+
+            Section {
+                Toggle("Urgent agent approvals", isOn: $timeSensitiveAgentApprovals)
+                    .accessibilityIdentifier("TimeSensitiveAgentApprovalsToggle")
+                    .onChange(of: timeSensitiveAgentApprovals) { value in
+                        environment.settings.set(
+                            value,
+                            for: SynaraSharedConstants.timeSensitiveAgentApprovalsKey
+                        )
+                    }
+                Toggle("Show approval details", isOn: $approvalNotificationDetails)
+                    .accessibilityIdentifier("ApprovalNotificationDetailsToggle")
+                    .onChange(of: approvalNotificationDetails) { value in
+                        environment.settings.set(
+                            value,
+                            for: SynaraSharedConstants.approvalNotificationDetailsKey
+                        )
+                    }
+                Toggle(
+                    SynaraApprovalNotificationSettingsCopy.approveOnceWithoutUnlockTitle,
+                    isOn: $approveOnceWithoutUnlock
+                )
+                .accessibilityIdentifier("ApproveOnceWithoutUnlockToggle")
+                .onChange(of: approveOnceWithoutUnlock) { value in
+                    environment.settings.set(
+                        value,
+                        for: SynaraSharedConstants.approveOnceWithoutUnlockKey
+                    )
+                    SynaraNotificationActionContract.registerCategories(
+                        approveOnceWithoutUnlock: value
+                    )
+                }
+            } header: {
+                Text("Approval alerts")
+            } footer: {
+                Text(
+                    SynaraApprovalNotificationSettingsCopy.footer(
+                        approveOnceWithoutUnlock: approveOnceWithoutUnlock
+                    )
+                )
+                .accessibilityIdentifier("AgentApprovalsFooter")
             }
 
             if editor.preferences != nil {
                 Section {
-                    Toggle("Notify for tool activity", isOn: preference(\.notifyToolActivity))
-                        .accessibilityIdentifier("AgentNotifyToolActivityToggle")
-                    Toggle("Notify for commentary", isOn: preference(\.notifyCommentary))
-                        .accessibilityIdentifier("AgentNotifyCommentaryToggle")
-                    Toggle("Notify for final responses", isOn: preference(\.notifyFinalResponses))
-                        .accessibilityIdentifier("AgentNotifyFinalResponsesToggle")
-                } header: {
-                    Text("Message categories")
-                } footer: {
-                    Text("Messages that start with 🛠 Tool activity or 💬 Commentary count as those categories. Other messages from these agents count as final responses. Approval requests can still send urgent alerts, and every message stays in the conversation.")
-                }
-            }
-
-            Section {
-                if editor.isSaving {
-                    HStack(spacing: SynaraSpacing.small) {
-                        ProgressView()
-                        Text("Saving…")
+                    if hasAgents == false {
+                        Text("Add at least one agent account above to filter notifications by message type.")
+                            .font(SynaraTypography.supporting)
                             .foregroundStyle(SynaraColor.secondaryText)
                     }
-                    .accessibilityElement(children: .combine)
-                }
-                Button("Refresh settings") {
-                    Task { await refresh() }
-                }
-                .disabled(editor.isSaving || editor.isLoading)
-                .accessibilityIdentifier("RefreshAgentNotificationPreferencesButton")
-                if let message = editor.message {
-                    let isError = message != AgentNotificationPreferencesEditor.savedMessage
-                    HStack(alignment: .firstTextBaseline, spacing: SynaraSpacing.xSmall) {
-                        if isError {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .font(SynaraTypography.supporting)
-                                .foregroundStyle(SynaraColor.criticalText)
-                                .accessibilityHidden(true)
+                    Toggle(isOn: preference(\.notifyToolActivity)) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Notify for tool activity")
+                            Text("Progress updates when an agent runs tools or commands.")
+                                .font(SynaraTypography.messageMeta)
+                                .foregroundStyle(SynaraColor.secondaryText)
                         }
-                        Text(message)
-                            .foregroundStyle(
-                                isError
-                                    ? SynaraColor.criticalText
-                                    : SynaraColor.secondaryText
-                            )
                     }
-                    .accessibilityIdentifier("AgentNotificationPreferencesStatus")
+                    .disabled(hasAgents == false)
+                    .accessibilityIdentifier("AgentNotifyToolActivityToggle")
+
+                    Toggle(isOn: preference(\.notifyCommentary)) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Notify for commentary")
+                            Text("Intermediate status notes and reasoning updates.")
+                                .font(SynaraTypography.messageMeta)
+                                .foregroundStyle(SynaraColor.secondaryText)
+                        }
+                    }
+                    .disabled(hasAgents == false)
+                    .accessibilityIdentifier("AgentNotifyCommentaryToggle")
+
+                    Toggle(isOn: preference(\.notifyFinalResponses)) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Notify for final responses")
+                            Text("Completed replies and other messages from listed agents.")
+                                .font(SynaraTypography.messageMeta)
+                                .foregroundStyle(SynaraColor.secondaryText)
+                        }
+                    }
+                    .disabled(hasAgents == false)
+                    .accessibilityIdentifier("AgentNotifyFinalResponsesToggle")
+
+                    if editor.isSaving {
+                        HStack(spacing: SynaraSpacing.small) {
+                            ProgressView()
+                            Text("Saving…")
+                                .foregroundStyle(SynaraColor.secondaryText)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                    Button("Refresh settings") {
+                        Task { await refresh() }
+                    }
+                    .disabled(editor.isSaving || editor.isLoading)
+                    .accessibilityIdentifier("RefreshAgentNotificationPreferencesButton")
+                    if let message = editor.message {
+                        let isError = message != AgentNotificationPreferencesEditor.savedMessage
+                        HStack(alignment: .firstTextBaseline, spacing: SynaraSpacing.xSmall) {
+                            if isError {
+                                Image(systemName: "exclamationmark.triangle.fill")
+                                    .font(SynaraTypography.supporting)
+                                    .foregroundStyle(SynaraColor.criticalText)
+                                    .accessibilityHidden(true)
+                            }
+                            Text(message)
+                                .foregroundStyle(
+                                    isError
+                                        ? SynaraColor.criticalText
+                                        : SynaraColor.secondaryText
+                                )
+                        }
+                        .accessibilityIdentifier("AgentNotificationPreferencesStatus")
+                    }
+                } header: {
+                    Text("Message notifications")
+                } footer: {
+                    Text("Recognizes compatible agent status updates (🛠 Tool activity, 💬 Commentary). Turning a category off mutes its notifications while keeping messages in the room. Changes save to your account; some encrypted background alerts may still appear as generic activity.")
                 }
-            } footer: {
-                Text("Changes save to your account as you make them. Some encrypted alerts may still show as generic activity, even with previews hidden.")
             }
         }
-        .navigationTitle("Agent notifications")
+        .navigationTitle(SettingsPage.agents.title)
         .synaraSettingsChrome()
-        .accessibilityIdentifier("AgentNotificationSettingsScreen")
+        .accessibilityIdentifier(SettingsPage.agents.screenIdentifier)
         .task {
+            timeSensitiveAgentApprovals = environment.settings.bool(
+                for: SynaraSharedConstants.timeSensitiveAgentApprovalsKey
+            )
+            approvalNotificationDetails = environment.settings.bool(
+                for: SynaraSharedConstants.approvalNotificationDetailsKey
+            )
+            approveOnceWithoutUnlock = environment.settings.bool(
+                for: SynaraSharedConstants.approveOnceWithoutUnlockKey
+            )
             let updates = environment.matrix.agentNotificationPreferenceUpdates()
             await refresh()
             for await _ in updates {

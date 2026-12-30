@@ -8,8 +8,8 @@ import {
   saveAgentNotificationPreferences,
   subscribeAgentNotificationPreferences,
   type AgentNotificationPreferences,
-} from './nativeAgentNotificationPreferences';
-import { SettingsSection } from '../../../components/settings-layout';
+} from '../notifications/nativeAgentNotificationPreferences';
+import { SettingsPage, SettingsSection } from '../../../components/settings-layout';
 import { composerErrorMessage } from '../../room/composerSendError';
 import { isUserId } from '../../../utils/matrix';
 import { InlineMessage } from '../../../components/inline-message';
@@ -17,16 +17,24 @@ import { useSetting } from '../../../state/hooks/settings';
 import { settingsAtom } from '../../../state/settings';
 
 const categories = [
-  ['notifyToolActivity', 'Notify for tool activity', 'Messages starting with “🛠 Tool activity”.'],
-  ['notifyCommentary', 'Notify for commentary', 'Messages starting with “💬 Commentary”.'],
+  [
+    'notifyToolActivity',
+    'Notify for tool activity',
+    'Progress updates when an agent runs tools or commands.',
+  ],
+  ['notifyCommentary', 'Notify for commentary', 'Intermediate status notes and reasoning updates.'],
   [
     'notifyFinalResponses',
     'Notify for final responses',
-    'Other messages from the agents you select.',
+    'Completed replies and other messages from listed agents.',
   ],
 ] as const;
 
-export function AgentNotifications() {
+type AgentsProps = {
+  requestClose: () => void;
+};
+
+export function Agents({ requestClose }: AgentsProps) {
   const [draft, setDraft] = useState<AgentNotificationPreferences | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -48,10 +56,7 @@ export function AgentNotifications() {
     } catch (error) {
       setMessage({
         tone: 'critical',
-        text: composerErrorMessage(
-          error,
-          'Synara could not load your agent notification settings. Try again.'
-        ),
+        text: composerErrorMessage(error, 'Synara could not load your agent settings. Try again.'),
       });
     } finally {
       setLoading(false);
@@ -101,10 +106,7 @@ export function AgentNotifications() {
       setDraft(previous);
       setMessage({
         tone: 'critical',
-        text: composerErrorMessage(
-          error,
-          'Synara could not save your agent notification settings. Try again.'
-        ),
+        text: composerErrorMessage(error, 'Synara could not save your agent settings. Try again.'),
       });
       return false;
     } finally {
@@ -113,20 +115,23 @@ export function AgentNotifications() {
     }
   };
 
+  const hasAgents = (draft?.agentUserIds.length ?? 0) > 0;
+
   return (
-    <SettingsSection
-      title="Agent notifications"
-      description="Agent accounts and categories save to your account and apply on every Synara client. Show approval details applies to this device only."
+    <SettingsPage
+      title="Agents"
+      description="Configure Matrix accounts for AI agents or automated bots. Listed accounts work with approval alerts, notification filters, and Voice assistant."
+      requestClose={requestClose}
     >
-      <SequenceCard
-        className={SequenceCardStyle}
-        variant="SurfaceVariant"
-        direction="Column"
-        gap="400"
+      <SettingsSection
+        title="Agent accounts"
+        description="Add each agent’s full Matrix user ID. Listed agents can raise urgent approval alerts even in muted rooms, use custom notification filters below, and work with Voice assistant."
       >
-        <SettingTile
-          title="Agent accounts"
-          description="Add each agent’s full Matrix user ID. These rules apply only to the listed agents. Once you add an agent, only listed agents can raise urgent approval alerts, even in muted rooms; with no agents listed, approval alerts follow each room’s notification settings."
+        <SequenceCard
+          className={SequenceCardStyle}
+          variant="SurfaceVariant"
+          direction="Column"
+          gap="400"
         >
           {loading && !draft && <Spinner size="100" />}
           {draft && (
@@ -159,7 +164,8 @@ export function AgentNotifications() {
               ))}
               {draft.agentUserIds.length === 0 && (
                 <Text size="T200" priority="300">
-                  No agents selected. All message categories continue to notify.
+                  No agent accounts added yet. Add an agent’s Matrix user ID (for example
+                  @agent:example.org) to configure approval alerts and notification filters.
                 </Text>
               )}
               <Box
@@ -217,53 +223,85 @@ export function AgentNotifications() {
               </Box>
             </Box>
           )}
-        </SettingTile>
-        {draft &&
-          categories.map(([key, title, description]) => (
-            <SettingTile
-              key={key}
-              title={title}
-              description={description}
-              after={
-                <Switch
-                  variant="Primary"
-                  aria-label={title}
-                  value={draft[key]}
-                  disabled={saving || loading}
-                  onChange={(value) => void save({ ...draft, [key]: value })}
-                />
-              }
-            />
-          ))}
-        <Text size="T200" priority="300">
-          Approval requests from listed agents remain eligible for urgent alerts. Turning a category
-          off keeps its messages in the conversation. On iOS, encrypted background alerts may still
-          appear as generic activity unless the installed build supports Apple’s Notification
-          Filtering capability.
-        </Text>
-        {saving && (
-          <Box gap="200" alignItems="Center" role="status">
-            <Spinner size="100" variant="Secondary" />
+          {saving && (
+            <Box gap="200" alignItems="Center" role="status">
+              <Spinner size="100" variant="Secondary" />
+              <Text size="T200" priority="300">
+                Saving…
+              </Text>
+            </Box>
+          )}
+          {!saving && message && <InlineMessage tone={message.tone}>{message.text}</InlineMessage>}
+        </SequenceCard>
+      </SettingsSection>
+
+      <SettingsSection
+        title="Approval alerts"
+        description="Control how action approval requests from your configured agents alert you on this device."
+      >
+        <SequenceCard
+          className={SequenceCardStyle}
+          variant="SurfaceVariant"
+          direction="Column"
+          gap="300"
+        >
+          <SettingTile
+            title="Show approval details"
+            description="Include the reason and requested command in approval notifications. When off, approval notifications only name the room."
+            after={
+              <Switch
+                variant="Primary"
+                value={showApprovalDetails}
+                onChange={setShowApprovalDetails}
+              />
+            }
+          />
+          <Text size="T200" priority="300">
+            Approval requests from listed agents remain eligible for urgent alerts even when
+            standard desktop notifications are off or a room is muted.
+          </Text>
+        </SequenceCard>
+      </SettingsSection>
+
+      <SettingsSection
+        title="Message notifications"
+        description="Choose which message types from your configured agents trigger notifications across all your Synara clients."
+      >
+        <SequenceCard
+          className={SequenceCardStyle}
+          variant="SurfaceVariant"
+          direction="Column"
+          gap="400"
+        >
+          {loading && !draft && <Spinner size="100" />}
+          {draft && !hasAgents && (
             <Text size="T200" priority="300">
-              Saving…
+              Add at least one agent account above to filter notifications by message type.
             </Text>
-          </Box>
-        )}
-        {!saving && message && <InlineMessage tone={message.tone}>{message.text}</InlineMessage>}
-      </SequenceCard>
-      <SequenceCard className={SequenceCardStyle} variant="SurfaceVariant" direction="Column">
-        <SettingTile
-          title="Show approval details"
-          description="Show the reason and requested command in agent approval notifications. When off, approval notifications only name the room."
-          after={
-            <Switch
-              variant="Primary"
-              value={showApprovalDetails}
-              onChange={setShowApprovalDetails}
-            />
-          }
-        />
-      </SequenceCard>
-    </SettingsSection>
+          )}
+          {draft &&
+            categories.map(([key, title, description]) => (
+              <SettingTile
+                key={key}
+                title={title}
+                description={description}
+                after={
+                  <Switch
+                    variant="Primary"
+                    aria-label={title}
+                    value={draft[key]}
+                    disabled={saving || loading || !hasAgents}
+                    onChange={(value) => void save({ ...draft, [key]: value })}
+                  />
+                }
+              />
+            ))}
+          <Text size="T200" priority="300">
+            Recognizes compatible agent status updates (“🛠 Tool activity”, “💬 Commentary”). Turning
+            a category off mutes its notifications while keeping messages in the room.
+          </Text>
+        </SequenceCard>
+      </SettingsSection>
+    </SettingsPage>
   );
 }

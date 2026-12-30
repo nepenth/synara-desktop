@@ -13,11 +13,12 @@ const PAGE_IDS: Record<string, SettingsPages> = {
   Notifications: SettingsPages.NotificationPage,
   Messages: SettingsPages.MessagesPage,
   'Media & links': SettingsPages.MediaPage,
-  Voice: SettingsPages.VoicePage,
   Privacy: SettingsPages.PrivacyPage,
   Account: SettingsPages.AccountPage,
   'Security & recovery': SettingsPages.SecurityPage,
   Sessions: SettingsPages.DevicesPage,
+  Agents: SettingsPages.AgentsPage,
+  'Voice assistant': SettingsPages.VoicePage,
   Advanced: SettingsPages.AdvancedPage,
   Diagnostics: SettingsPages.DiagnosticsPage,
   About: SettingsPages.AboutPage,
@@ -30,7 +31,7 @@ const pageSource = (page: SettingsPages) =>
 const key = (page: SettingsPages, section: string, title: string) =>
   `${page} › ${section} › ${title}`;
 
-test('the inventory names every page in nav order, in four groups', () => {
+test('the inventory names every page in nav order, in five groups', () => {
   assert.deepEqual(
     SETTINGS_INVENTORY.map((page) => `${page.group}: ${page.page}`),
     [
@@ -39,11 +40,12 @@ test('the inventory names every page in nav order, in four groups', () => {
       'App: Notifications',
       'Chat: Messages',
       'Chat: Media & links',
-      'Chat: Voice',
       'Chat: Privacy',
       'Account: Account',
       'Account: Security & recovery',
       'Account: Sessions',
+      'AI & Agents: Agents',
+      'AI & Agents: Voice assistant',
       'Advanced: Advanced',
       'Advanced: Diagnostics',
       'Advanced: About',
@@ -53,7 +55,7 @@ test('the inventory names every page in nav order, in four groups', () => {
   const navOrder = Array.from(settings.matchAll(/name: '([^']+)'/g)).map((match) => match[1]);
   assert.deepEqual(navOrder, Object.keys(PAGE_IDS));
   const groups = Array.from(settings.matchAll(/label: '([^']+)'/g)).map((match) => match[1]);
-  assert.deepEqual(groups, ['App', 'Chat', 'Account', 'Advanced']);
+  assert.deepEqual(groups, ['App', 'Chat', 'Account', 'AI & Agents', 'Advanced']);
   assert.doesNotMatch(settings, /Developer tools/);
 });
 
@@ -149,8 +151,7 @@ test('the regroup moved these settings, and only these', () => {
     'Message layout: Appearance › Messages → Appearance › Message display',
     'Message spacing: Appearance › Messages → Appearance › Message display',
     'Thread display: Appearance › Text → Appearance › Message display',
-    'Legacy username color: Appearance › Messages → Appearance › Message display',
-    'Show approval details: Notifications › System → Notifications › Agent notifications',
+    'Per-user name colors: Appearance › Messages → Appearance › Message display',
     'Enter adds a new line: General › Composer → Messages › Composer',
     'Markdown formatting: General › Composer → Messages › Composer',
     'Hide membership changes: General › Messages → Messages › Timeline',
@@ -164,6 +165,19 @@ test('the regroup moved these settings, and only these', () => {
     'Shorten long links: General › Messages → Media & links › Links',
     'Hide typing & read receipts: General › Composer → Privacy › Activity',
     'Block a user: Account › Blocked users → Privacy › Blocked users',
+    'Show approval details: Notifications › System → Agents › Approval alerts',
+    'Notify for tool activity: Notifications › Agent notifications → Agents › Message notifications',
+    'Notify for commentary: Notifications › Agent notifications → Agents › Message notifications',
+    'Notify for final responses: Notifications › Agent notifications → Agents › Message notifications',
+    'Voice endpoint: Voice › Live Voice → Voice assistant › Provider & connection',
+    'Provider preset: Voice › Live Voice → Voice assistant › Provider & connection',
+    'Protocol: Voice › Live Voice → Voice assistant › Provider & connection',
+    'Direct Live Voice: Voice › Live Voice → Voice assistant › Direct conversation',
+    'Voice: Voice › Live Voice → Voice assistant › Voice & microphone',
+    'Microphone mode: Voice › Live Voice → Voice assistant › Voice & microphone',
+    'Read agent replies aloud: Voice › Live Voice → Voice assistant › Room assistant',
+    'Room reply summary depth: Voice › Live Voice → Voice assistant › Room assistant',
+    'Room instructions: Voice › Live Voice → Voice assistant › Room assistant',
     'Indexed message search: General › Messages → Advanced › Experimental',
     'Show hidden events: General › Messages → Advanced › Experimental',
     'Experimental widgets: General › Widgets → Advanced › Experimental',

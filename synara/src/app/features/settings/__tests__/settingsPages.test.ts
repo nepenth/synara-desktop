@@ -22,6 +22,8 @@ import {
 test('every page has a route slug, and unknown slugs open nothing', () => {
   assert.equal(settingsPageFromSlug('media-links'), SettingsPages.MediaPage);
   assert.equal(settingsPageFromSlug('security'), SettingsPages.SecurityPage);
+  assert.equal(settingsPageFromSlug('agents'), SettingsPages.AgentsPage);
+  assert.equal(settingsPageFromSlug('voice'), SettingsPages.VoicePage);
   assert.equal(settingsPageFromSlug('developer-tools'), undefined);
   assert.equal(settingsPageFromSlug(undefined), undefined);
   assert.equal(new Set(Object.values(SettingsPages)).size, Object.values(SettingsPages).length);
