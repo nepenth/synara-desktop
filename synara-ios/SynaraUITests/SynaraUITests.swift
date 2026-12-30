@@ -1467,6 +1467,8 @@ final class SynaraUITests: XCTestCase {
             ("PrivacySettingsLink", "PrivacySettingsScreen"),
             ("SecuritySettingsLink", "SecuritySettingsScreen"),
             ("SessionsSettingsLink", "SessionsSettingsScreen"),
+            ("AgentsSettingsLink", "AgentsSettingsScreen"),
+            ("VoiceSettingsLink", "VoiceSettingsScreen"),
             ("AdvancedSettingsLink", "AdvancedSettingsScreen"),
             ("DiagnosticsSettingsLink", "NotificationDiagnosticsScreen"),
             ("AboutSettingsLink", "AboutSettingsScreen"),

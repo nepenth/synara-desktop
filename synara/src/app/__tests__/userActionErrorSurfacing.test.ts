@@ -123,7 +123,7 @@ test('D24: action failures no longer show raw error.message', () => {
     'features/settings/devices/DeviceTile.tsx',
     'features/settings/devices/LocalBackup.tsx',
     'features/settings/devices/Verification.tsx',
-    'features/settings/notifications/AgentNotifications.tsx',
+    'features/settings/agents/Agents.tsx',
     'pages/client/ClientRoot.tsx',
     'pages/client/inbox/Invites.tsx',
     'pages/client/space/Space.tsx',

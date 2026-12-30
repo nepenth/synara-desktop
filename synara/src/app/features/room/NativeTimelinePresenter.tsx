@@ -849,7 +849,7 @@ const NativeTimelineRowActions = ({
           void summarizeMessageWithLiveVoice({ roomId, text: body, senderName })
             .then((next) => {
               if (!next) {
-                showToast('Configure Live Voice in Settings → Voice first');
+                showToast('Configure Voice assistant in Settings → Voice assistant first');
               }
             })
             .catch((err: unknown) => {
@@ -1640,7 +1640,9 @@ const NativeTimelineRowActionSurface = ({
                     })
                       .then((next) => {
                         if (!next) {
-                          showToast('Configure Live Voice in Settings → Voice first');
+                          showToast(
+                            'Configure Voice assistant in Settings → Voice assistant first'
+                          );
                         }
                       })
                       .catch((err: unknown) => {

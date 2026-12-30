@@ -574,7 +574,7 @@ function DesktopShortcutsSection() {
               <Text size="T200" priority="300">
                 {t(
                   'modernization.settings.desktop_shortcuts.hint',
-                  'Example: CommandOrControl+Shift+S'
+                  'Example: CommandOrControl+Shift+S (Cmd on macOS, Ctrl on Windows and Linux)'
                 )}
               </Text>
             )}
@@ -696,7 +696,7 @@ function RoomListSettingsSection() {
         />
         <SettingTile
           title="Recent activity window"
-          description="Include non-low-priority rooms with activity within this many days."
+          description="Include active rooms (excluding Low Priority) with activity within this many days."
           after={
             <PopOut
               anchor={daysMenuAnchor}

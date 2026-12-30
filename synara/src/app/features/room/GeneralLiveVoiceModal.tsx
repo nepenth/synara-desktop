@@ -485,7 +485,7 @@ export function GeneralLiveVoiceModal() {
 
               {!configured ? (
                 <Text size="T200" priority="300" style={{ textAlign: 'center' }}>
-                  Configure a Live Voice endpoint in Settings → Voice to start a direct
+                  Configure a voice provider in Settings → Voice assistant to start a direct
                   conversation.
                 </Text>
               ) : null}

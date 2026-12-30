@@ -62,6 +62,7 @@ test('settings left nav stacks categories with a gap on the reading plane', () =
   assert.match(settings, /<SettingsNav/);
   assert.match(settings, /label: 'App'/);
   assert.match(settings, /label: 'Chat'/);
+  assert.match(settings, /label: 'AI & Agents'/);
   const layout = readFileSync(
     join(process.cwd(), 'src/app/components/settings-layout/SettingsLayout.tsx'),
     'utf8'
@@ -83,7 +84,7 @@ test('Log out stays in the settings nav footer', () => {
 test('native Appearance hides Message Layout and does not name other clients', () => {
   const messages = appearance.slice(
     appearance.indexOf('function MessageDisplay'),
-    appearance.indexOf('title="Legacy username color"')
+    appearance.indexOf('title="Per-user name colors"')
   );
   assert.match(messages, /!isNativeMatrixSession\(\)/);
   assert.match(messages, /<SelectMessageLayout \/>/);
@@ -107,7 +108,7 @@ test('Appearance is its own Settings page and General hosts no theme, layout or 
   assert.equal(general.includes('Message Layout'), false);
   assert.equal(general.includes('legacyUsernameColor'), false);
   assert.match(appearance, /Message layout/);
-  assert.match(appearance, /Legacy username color/);
+  assert.match(appearance, /Per-user name colors/);
   // Thread display is a message display choice, next to spacing.
   const display = appearance.slice(appearance.indexOf('function MessageDisplay'));
   assert.match(display, /<SettingsSection title="Message display">/);
@@ -189,7 +190,7 @@ test('Advanced › Experimental hosts the Widgets editor with its Beta badge', (
   assert.match(advanced, /experimentalWidgetsEnabled/);
   assert.match(advanced, /agentWidgetEntries/);
   assert.match(advanced, /widgetsSettingsDescription/);
-  assert.match(advanced, /Add agent widget/);
+  assert.match(advanced, /Add custom widget/);
   // Encrypted state events still push the setting to Core when the page opens.
   assert.match(advanced, /pushEncryptedStateEventsSetting\(encryptedStateEvents\)/);
 });

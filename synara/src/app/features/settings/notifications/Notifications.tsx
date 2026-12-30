@@ -18,7 +18,6 @@ import { config } from '../../../theme';
 import FocusTrap from '../../../components/FocusTrap';
 import { InlineMessage } from '../../../components/inline-message';
 import { SystemNotification } from './SystemNotification';
-import { AgentNotifications } from './AgentNotifications';
 import { SequenceCard } from '../../../components/sequence-card';
 import {
   SequenceCardStyle,
@@ -377,7 +376,6 @@ export function Notifications({ requestClose }: NotificationsProps) {
   return (
     <SettingsPage title="Notifications" requestClose={requestClose}>
       <SystemNotification />
-      <AgentNotifications />
       <NativePushRulesEditor />
     </SettingsPage>
   );

@@ -51,7 +51,8 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
     page: P.GeneralPage,
     section: 'Room list',
     title: 'Recent activity window',
-    description: 'Include non-low-priority rooms with activity within this many days.',
+    description:
+      'Include active rooms (excluding Low Priority) with activity within this many days.',
     synonyms: ['recent', 'days', 'window', 'pinned', 'activity', 'room list'],
   },
   {
@@ -133,7 +134,6 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
     title: 'Follow system theme colors',
     description: 'Use the colors of your desktop theme, or your macOS accent color, kept readable.',
     synonyms: [
-      'omarchy',
       'macos accent',
       'system accent',
       'desktop theme',
@@ -149,7 +149,7 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
     section: 'Theme',
     title: 'Curated palettes',
     description:
-      'Perceptually balanced Obsidian themes tuned for long reading and agent triage. Surfaces stay solid by default.',
+      'Perceptually balanced palettes tuned for comfortable long-form reading. Surfaces stay solid by default.',
     synonyms: [
       'moon haze',
       'kyoto dusk',
@@ -157,7 +157,6 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
       'cedar smoke',
       'low tide',
       'harbor dawn',
-      'obsidian',
       'presets',
       'theme',
     ],
@@ -181,8 +180,7 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
     page: P.AppearancePage,
     section: 'Theme',
     title: 'Base color',
-    description:
-      'Tints the side panels, room list and chat. Lightness is mapped to the stacked greys, not used as a fill.',
+    description: 'Tints the side panels, room list, and chat surfaces while keeping text readable.',
     synonyms: ['background', 'tint', 'colour'],
   },
   {
@@ -262,9 +260,9 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
   {
     page: P.AppearancePage,
     section: 'Message display',
-    title: 'Legacy username color',
-    description: 'Color sender names with the legacy per-user palette instead of the theme accent.',
-    synonyms: ['username', 'name color', 'sender', 'colour'],
+    title: 'Per-user name colors',
+    description: 'Color each sender’s name uniquely instead of using the theme accent.',
+    synonyms: ['username', 'name color', 'sender', 'colour', 'legacy username color'],
   },
   {
     page: P.AppearancePage,
@@ -325,7 +323,7 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
     section: 'System',
     title: 'Desktop notifications',
     description:
-      'Show desktop notifications when messages arrive. Approval requests alert even when this is off.',
+      'Show desktop notifications when messages arrive. Urgent approval requests from configured agents can still alert.',
     synonyms: ['alerts', 'popups', 'banners', 'notify'],
   },
   {
@@ -333,7 +331,7 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
     section: 'System',
     title: 'Notification permission',
     description:
-      'On supported macOS builds, requesting permission also lets you opt into Critical Alerts for verified agent approvals. Your macOS notification settings control which alerts can be delivered.',
+      'On supported macOS builds, requesting permission also lets you opt into Critical Alerts for urgent agent approvals. Your macOS notification settings control which alerts can be delivered.',
     synonyms: ['permission', 'allow', 'critical alerts'],
   },
   {
@@ -342,30 +340,6 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
     title: 'Notification sound',
     description: 'Play a sound when a message arrives.',
     synonyms: ['sound', 'audio', 'ping', 'chime', 'mute'],
-  },
-  {
-    page: P.NotificationPage,
-    section: 'Agent notifications',
-    title: 'Agent notifications',
-    description:
-      'Agent accounts and categories save to your account and apply on every Synara client. Show approval details applies to this device only.',
-    synonyms: ['agents', 'bots', 'approvals', 'tool activity', 'commentary'],
-  },
-  {
-    page: P.NotificationPage,
-    section: 'Agent notifications',
-    title: 'Agent accounts',
-    description:
-      'Add each agent’s full Matrix user ID. These rules apply only to the listed agents. Once you add an agent, only listed agents can raise urgent approval alerts, even in muted rooms; with no agents listed, approval alerts follow each room’s notification settings.',
-    synonyms: ['agents', 'bots'],
-  },
-  {
-    page: P.NotificationPage,
-    section: 'Agent notifications',
-    title: 'Show approval details',
-    description:
-      'Show the reason and requested command in agent approval notifications. When off, approval notifications only name the room.',
-    synonyms: ['approval', 'agent', 'hermes', 'command', 'privacy', 'preview'],
   },
   {
     page: P.NotificationPage,
@@ -527,31 +501,63 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
     synonyms: ['link', 'url', 'shorten', 'truncate', 'tracking', 'long'],
   },
 
-  // Voice
+  // Agents
+  {
+    page: P.AgentsPage,
+    section: 'Agent accounts',
+    title: 'Agent accounts',
+    description:
+      'Add each agent’s full Matrix user ID. Listed agents can raise urgent approval alerts even in muted rooms, use custom notification filters below, and work with Voice assistant.',
+    synonyms: ['agents', 'bots', 'ai', 'agent notifications', 'matrix user id'],
+  },
+  {
+    page: P.AgentsPage,
+    section: 'Approval alerts',
+    title: 'Approval alerts',
+    description:
+      'Control how action approval requests from your configured agents alert you on this device.',
+    synonyms: ['approvals', 'alerts', 'critical alerts', 'agents'],
+  },
+  {
+    page: P.AgentsPage,
+    section: 'Approval alerts',
+    title: 'Show approval details',
+    description:
+      'Include the reason and requested command in approval notifications. When off, approval notifications only name the room.',
+    synonyms: ['approval', 'agent', 'command', 'privacy', 'preview'],
+  },
+  {
+    page: P.AgentsPage,
+    section: 'Message notifications',
+    title: 'Message notifications',
+    description:
+      'Choose which message types from your configured agents trigger notifications across all your Synara clients.',
+    synonyms: ['tool activity', 'commentary', 'final responses', 'agent notifications', 'filters'],
+  },
+
+  // Voice assistant
   {
     page: P.VoicePage,
-    section: 'Live Voice',
-    title: 'Live Voice',
+    section: 'Provider & connection',
+    title: 'Provider & connection',
     description:
-      'Connect any OpenAI Realtime or Gemini Live endpoint for direct conversation, room voice delegation, and one-click Voice Summary.',
-    synonyms: ['openai realtime', 'gemini live', 'omni voice', 'voice summary', 'beta'],
+      'Configure your voice API provider. Connection preferences sync via Matrix account data; your API key is encrypted with Recovery (or saved in your local OS keyring if Recovery is locked).',
+    synonyms: [
+      'openai realtime',
+      'gemini live',
+      'voice assistant',
+      'live voice',
+      'provider',
+      'beta',
+    ],
     when: 'synaraDesktop',
   },
   {
     page: P.VoicePage,
-    section: 'Live Voice',
-    title: 'Direct Live Voice',
-    description:
-      "Talk directly with your configured voice endpoint outside any Matrix room, or start a room session from any room's header.",
-    synonyms: ['live voice', 'direct', 'start voice', 'conversation', 'call'],
-    when: 'synaraDesktop',
-  },
-  {
-    page: P.VoicePage,
-    section: 'Live Voice',
+    section: 'Provider & connection',
     title: 'Voice endpoint',
     description:
-      'Protocol, endpoint URL, model, and preferences sync across your Synara devices via Matrix account data. Your API key is encrypted with Matrix Secret Storage (Recovery) and falls back to the local OS keyring if Recovery is locked.',
+      'Choose a provider preset or connect any OpenAI Realtime or Gemini Live compatible WebSocket endpoint.',
     synonyms: [
       'websocket',
       'wss',
@@ -562,63 +568,101 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
       'gemini',
       'grok',
       'vllm',
-      'ssss',
       'sync',
     ],
     when: 'synaraDesktop',
   },
   {
     page: P.VoicePage,
-    section: 'Live Voice',
+    section: 'Provider & connection',
+    title: 'Provider preset',
+    description:
+      'Quickly pre-fill standard endpoints, or choose Custom for self-hosted gateways like vLLM or LiteLLM.',
+    synonyms: ['openai', 'gemini', 'custom', 'preset', 'provider', 'self-hosted'],
+    when: 'synaraDesktop',
+  },
+  {
+    page: P.VoicePage,
+    section: 'Provider & connection',
     title: 'Protocol',
     description:
-      "OpenAI Realtime works with OpenAI, xAI Grok Voice, vLLM, LiteLLM, and self-hosted Realtime gateways. Gemini Live connects directly to Google's BidiGenerateContent API.",
+      'OpenAI Realtime works with OpenAI, xAI Grok Voice, vLLM, LiteLLM, and self-hosted Realtime gateways. Gemini Live connects directly to Google’s Gemini Live API.',
     synonyms: ['openai realtime', 'gemini live', 'xai', 'grok', 'vllm', 'protocol'],
     when: 'synaraDesktop',
   },
   {
     page: P.VoicePage,
-    section: 'Live Voice',
+    section: 'Direct conversation',
+    title: 'Direct conversation',
+    synonyms: ['live voice', 'direct', 'start voice', 'call'],
+    when: 'synaraDesktop',
+  },
+  {
+    page: P.VoicePage,
+    section: 'Direct conversation',
+    title: 'Direct Live Voice',
+    description:
+      'Talk directly with your configured voice provider outside any Matrix room, or start a room session from any room’s header.',
+    synonyms: ['live voice', 'direct', 'start voice', 'conversation', 'call'],
+    when: 'synaraDesktop',
+  },
+  {
+    page: P.VoicePage,
+    section: 'Voice & microphone',
+    title: 'Voice & microphone',
+    synonyms: ['microphone', 'speaker', 'voice', 'audio', 'ptt'],
+    when: 'synaraDesktop',
+  },
+  {
+    page: P.VoicePage,
+    section: 'Voice & microphone',
     title: 'Voice',
     description:
-      "Use the endpoint's default voice, pick a voice discovered from your server, or enter a custom voice ID.",
+      'Use the provider’s default voice, pick a voice discovered from your server, or enter a custom voice ID.',
     synonyms: ['voice id', 'voice preset', 'discover voices', 'speaker', 'alloy', 'puck', 'voice'],
     when: 'synaraDesktop',
   },
   {
     page: P.VoicePage,
-    section: 'Live Voice',
+    section: 'Voice & microphone',
     title: 'Microphone mode',
     description:
-      'Choose Push-to-talk (hold the Talk button or Spacebar) or Hands-free (mic stays open and auto-mutes while the assistant speaks).',
+      'Choose Push-to-talk (hold the Talk button or Spacebar) or Hands-free (keep the mic open; you can interrupt while the assistant speaks).',
     synonyms: ['hold to talk', 'push to talk', 'ptt', 'open mic', 'hands free', 'spacebar'],
     when: 'synaraDesktop',
   },
   {
     page: P.VoicePage,
-    section: 'Live Voice',
+    section: 'Room assistant',
+    title: 'Room assistant',
+    synonyms: ['room voice', 'summary', 'read replies', 'instructions', 'agents'],
+    when: 'synaraDesktop',
+  },
+  {
+    page: P.VoicePage,
+    section: 'Room assistant',
     title: 'Read agent replies aloud',
     description:
-      'While a Live Voice call is active in a room, automatically speak newly arriving replies and approval prompts from your configured agent accounts.',
-    synonyms: ['auto speak', 'read replies', 'speak replies', 'agent', 'hermes', 'voice summary'],
+      'While a Voice assistant call is active in a room, automatically speak new replies and approval prompts from your configured agent accounts.',
+    synonyms: ['auto speak', 'read replies', 'speak replies', 'agent', 'voice summary'],
     when: 'synaraDesktop',
   },
   {
     page: P.VoicePage,
-    section: 'Live Voice',
+    section: 'Room assistant',
     title: 'Room reply summary depth',
     description:
-      'Control how thoroughly Live Voice summarizes incoming room agent replies (Brief: 1–3 sentence headline; Balanced: scales naturally with technical depth; Detailed: thorough walkthrough).',
-    synonyms: ['brief', 'balanced', 'detailed', 'summary depth', 'facilitator', 'relay', 'hermes'],
+      'Choose how detailed spoken summaries of incoming room replies should be (Brief: 1–3 sentence headline; Balanced: scales with technical depth; Detailed: thorough walkthrough).',
+    synonyms: ['brief', 'balanced', 'detailed', 'summary depth', 'voice summary'],
     when: 'synaraDesktop',
   },
   {
     page: P.VoicePage,
-    section: 'Live Voice',
+    section: 'Room assistant',
     title: 'Room instructions',
     description:
-      'Optional extra guidance appended to Synara’s room Live Voice prompt, synced across devices.',
-    synonyms: ['custom instructions', 'system prompt', 'facilitator', 'relay', 'hermes', 'room'],
+      'Optional extra guidance appended to Synara’s room voice instructions, synced across devices.',
+    synonyms: ['custom instructions', 'system prompt', 'room voice', 'guidance'],
     when: 'synaraDesktop',
   },
 
@@ -772,7 +816,7 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
     section: 'Certificate identities',
     title: 'X.509 identity (experimental)',
     description:
-      'Sit beside emoji verification. Trusts whoever the imported CA issued a Matrix ID for — including bots — via matrix:u/… or email SAN. Enabling this shares encrypted room keys with those users’ devices without an emoji prompt. A CA-re-signed identity reset is accepted without the usual pin warning; that is not the same as comparing emoji. Changes apply after a session reload.',
+      'Optional certificate-based trust alongside emoji verification. Trusts Matrix accounts—including bots—issued by an imported Certificate Authority (via matrix:u/… or email SAN). Enabling this shares encrypted room keys with those accounts’ devices without an emoji prompt, and accepts CA-re-signed identity resets without the usual pin warning. Changes apply after a session reload.',
     synonyms: ['x509', 'certificate', 'ca'],
     when: 'nativeSession',
   },
@@ -875,8 +919,8 @@ export const APP_SETTINGS_SEARCH_INDEX: AppSettingsSearchEntry[] = [
     section: 'Experimental',
     title: 'Experimental widgets',
     description:
-      'Default off. This device only — not synced to the account or other devices. Widgets run third-party or local web code as you. Room-state widgets cannot load localhost; agent URLs may use loopback.',
-    synonyms: ['widgets', 'integrations', 'apps', 'beta', 'agent widget'],
+      'Default off. This device only — not synced to the account or other devices. Widgets run external or local web apps with permissions you grant. Room widgets can only load HTTPS sites; custom widgets added here may use localhost.',
+    synonyms: ['widgets', 'integrations', 'apps', 'beta', 'custom widget'],
     when: 'synaraDesktop',
   },
   {

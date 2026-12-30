@@ -20,6 +20,7 @@ import { Notifications } from './notifications';
 import { Devices, SecurityRecovery } from './devices';
 import { Messages } from './messages/Messages';
 import { MediaLinks } from './media/MediaLinks';
+import { Agents } from './agents';
 import { Voice } from './voice';
 import { Privacy } from './privacy/Privacy';
 import { Advanced } from './advanced/Advanced';
@@ -57,8 +58,8 @@ const indexConditionHolds = (condition: SettingsIndexCondition): boolean => {
 };
 
 /**
- * Four groups, by task: the app itself, chatting, your account, and the
- * advanced and support pages. Everyday pages come before advanced ones.
+ * Five groups, by task: the app itself, chatting, your account, AI & Agents,
+ * and the advanced and support pages. Everyday pages come before advanced ones.
  */
 const useSettingsNavGroups = (): SettingsNavGroup<SettingsPages>[] =>
   useMemo(
@@ -94,7 +95,7 @@ const useSettingsNavGroups = (): SettingsNavGroup<SettingsPages>[] =>
             id: SettingsPages.NotificationPage,
             name: 'Notifications',
             icon: Icons.Bell,
-            keywords: ['sound', 'mentions', 'keywords', 'agent', 'approvals', 'system', 'badge'],
+            keywords: ['sound', 'mentions', 'keywords', 'system', 'badge', 'push'],
           },
         ],
       },
@@ -113,25 +114,6 @@ const useSettingsNavGroups = (): SettingsNavGroup<SettingsPages>[] =>
             icon: Icons.Photo,
             keywords: ['gif', 'images', 'video', 'previews', 'url', 'embeds'],
           },
-          ...(isSynaraDesktop()
-            ? [
-                {
-                  id: SettingsPages.VoicePage,
-                  name: 'Voice',
-                  icon: Icons.Mic,
-                  keywords: [
-                    'live voice',
-                    'amphion',
-                    'amphionlive',
-                    'voice summary',
-                    'microphone',
-                    'hold to talk',
-                    'open mic',
-                    'read replies',
-                  ],
-                },
-              ]
-            : []),
           {
             id: SettingsPages.PrivacyPage,
             name: 'Privacy',
@@ -170,6 +152,45 @@ const useSettingsNavGroups = (): SettingsNavGroup<SettingsPages>[] =>
             icon: Icons.Monitor,
             keywords: ['devices', 'sessions', 'log out', 'export keys', 'import keys'],
           },
+        ],
+      },
+      {
+        label: 'AI & Agents',
+        items: [
+          {
+            id: SettingsPages.AgentsPage,
+            name: 'Agents',
+            icon: Icons.Shield,
+            keywords: [
+              'agents',
+              'bots',
+              'approvals',
+              'approval alerts',
+              'tool activity',
+              'commentary',
+              'notifications',
+            ],
+          },
+          ...(isSynaraDesktop()
+            ? [
+                {
+                  id: SettingsPages.VoicePage,
+                  name: 'Voice assistant',
+                  icon: Icons.Mic,
+                  keywords: [
+                    'live voice',
+                    'voice assistant',
+                    'voice summary',
+                    'microphone',
+                    'push to talk',
+                    'hands free',
+                    'openai',
+                    'gemini',
+                    'read replies',
+                  ],
+                },
+              ]
+            : []),
         ],
       },
       {
@@ -341,7 +362,10 @@ export function Settings({ initialPage, initialSetting, requestClose }: Settings
       {activePage === SettingsPages.MediaPage && (
         <MediaLinks requestClose={handlePageRequestClose} />
       )}
-      {activePage === SettingsPages.VoicePage && <Voice requestClose={handlePageRequestClose} />}
+      {activePage === SettingsPages.AgentsPage && <Agents requestClose={handlePageRequestClose} />}
+      {activePage === SettingsPages.VoicePage && (
+        <Voice requestClose={handlePageRequestClose} onSelectPage={handleSelectPage} />
+      )}
       {activePage === SettingsPages.PrivacyPage && (
         <Privacy requestClose={handlePageRequestClose} />
       )}

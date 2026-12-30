@@ -8,6 +8,7 @@ import {
   APP_VERSION,
   SYNARA_BUYMEACOFFEE_URL,
   SYNARA_KOFI_URL,
+  SYNARA_PRIVACY_URL,
   SYNARA_PROJECT_URL,
   SYNARA_SOURCE_CODE_URL,
   SYNARA_SUPPORT_URL,
@@ -112,6 +113,21 @@ export function About({ requestClose }: AboutProps) {
               before={<Icon src={Icons.Info} size="100" />}
             >
               <Text size="B300">Project</Text>
+            </Button>
+            <Button
+              as="a"
+              className={SettingsQuietControl}
+              href={SYNARA_PRIVACY_URL}
+              onClick={(evt) => openExternalUrlFromClick(evt, SYNARA_PRIVACY_URL)}
+              rel="noreferrer noopener"
+              target="_blank"
+              variant="Secondary"
+              fill="None"
+              size="300"
+              radii="300"
+              before={<Icon src={Icons.Shield} size="100" />}
+            >
+              <Text size="B300">Privacy policy</Text>
             </Button>
             <Button
               as="a"

@@ -710,7 +710,7 @@ function Appearance() {
       <SequenceCard className={SequenceCardStyle} variant="SurfaceVariant" direction="Column">
         <SettingTile
           title="Curated palettes"
-          description="Perceptually balanced Obsidian themes tuned for long reading and agent triage. Surfaces stay solid by default."
+          description="Perceptually balanced palettes tuned for comfortable long-form reading. Surfaces stay solid by default."
         >
           {derivedRampDisabled && (
             <Box style={{ paddingTop: config.space.S200 }}>
@@ -791,7 +791,7 @@ function Appearance() {
           title={t('modernization.settings.base_color.title', 'Base color')}
           description={t(
             'modernization.settings.base_color.description',
-            'Tints the side panels, room list and chat. Lightness is mapped to the stacked greys, not used as a fill.'
+            'Tints the side panels, room list, and chat surfaces while keeping text readable.'
           )}
           after={<ThemeRampPreview baseColor={baseColor} kind={activeTheme.kind} />}
         >
@@ -1197,8 +1197,8 @@ function MessageDisplay() {
       </SequenceCard>
       <SequenceCard className={SequenceCardStyle} variant="SurfaceVariant" direction="Column">
         <SettingTile
-          title="Legacy username color"
-          description="Color sender names with the legacy per-user palette instead of the theme accent."
+          title="Per-user name colors"
+          description="Color each sender’s name uniquely instead of using the theme accent."
           after={
             <Switch
               variant="Primary"

@@ -973,7 +973,7 @@ struct GeneralLiveVoiceSheet: View {
 
                     if isConfigured == false {
                         VStack(spacing: SynaraSpacing.medium) {
-                            Text("Configure a Live Voice endpoint in Settings › Voice to start a direct conversation.")
+                            Text("Configure a voice provider in Settings › Voice assistant to start a direct conversation.")
                                 .font(SynaraTypography.supporting)
                                 .foregroundStyle(SynaraColor.secondaryText)
                                 .multilineTextAlignment(.center)
@@ -985,7 +985,7 @@ struct GeneralLiveVoiceSheet: View {
                                 dismiss()
                                 environment.router.openSettings(page: .voice)
                             } label: {
-                                Label("Open Voice settings", systemImage: "gearshape")
+                                Label("Open Voice assistant settings", systemImage: "gearshape")
                                     .font(SynaraTypography.body.weight(.semibold))
                                     .foregroundStyle(Color.white)
                                     .padding(.horizontal, SynaraSpacing.large)
