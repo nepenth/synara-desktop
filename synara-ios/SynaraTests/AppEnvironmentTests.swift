@@ -171,6 +171,16 @@ final class AppEnvironmentTests: XCTestCase {
         )
     }
 
+    func testSettingsAccountAvatarURLParsingTrimsAndRejectsEmpty() {
+        XCTAssertEqual(
+            SettingsAccountIdentitySelection.avatarURL(from: " mxc://example.org/abc123 "),
+            URL(string: "mxc://example.org/abc123")
+        )
+        XCTAssertNil(SettingsAccountIdentitySelection.avatarURL(from: ""))
+        XCTAssertNil(SettingsAccountIdentitySelection.avatarURL(from: "   "))
+        XCTAssertNil(SettingsAccountIdentitySelection.avatarURL(from: nil))
+    }
+
     func testLiveHomeserverDiscoveryConstructorUsesCoreService() {
         XCTAssertTrue(AppEnvironment.makeLiveHomeserverDiscovery() is CoreHomeserverDiscoveryService)
     }

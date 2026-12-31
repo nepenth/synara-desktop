@@ -204,6 +204,7 @@ struct SettingsView: View {
   @State private var state: SettingsState = .idle
     @State private var searchQuery = ""
     @State private var accountDisplayName: String?
+    @State private var accountAvatarURL: URL?
     @State private var accountVerification: SynaraCryptoVerificationStatus = .unknown
     @State private var logoutAttempt = 0
     @State private var inFlightLogout: Task<Void, Error>?
@@ -235,19 +236,29 @@ struct SettingsView: View {
         .navigationTitle("Settings")
         .searchable(text: $searchQuery, prompt: "Search settings")
         .task {
-            if case .signedIn = environment.session.currentState {
-                async let profile = environment.matrix.ownProfile()
-                async let crypto = environment.sessionCrypto.refresh()
-                let resolvedProfile = await profile
-                let resolvedCrypto = await crypto
-                await MainActor.run {
-                    let trimmed = resolvedProfile?.displayName?.trimmingCharacters(in: .whitespacesAndNewlines)
-                    accountDisplayName = (trimmed?.isEmpty == false) ? trimmed : nil
-                    accountVerification = resolvedCrypto.verification
-                }
+            await refreshAccountSummary()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .synaraOwnProfileDidUpdate)) { _ in
+            Task {
+                await refreshAccountSummary()
             }
         }
         .accessibilityIdentifier("SettingsScreen")
+    }
+
+    @MainActor
+    private func refreshAccountSummary() async {
+        guard case .signedIn = environment.session.currentState else {
+            return
+        }
+        async let profile = environment.matrix.ownProfile()
+        async let crypto = environment.sessionCrypto.refresh()
+        let resolvedProfile = await profile
+        let resolvedCrypto = await crypto
+        let trimmed = resolvedProfile?.displayName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        accountDisplayName = (trimmed?.isEmpty == false) ? trimmed : nil
+        accountAvatarURL = SettingsAccountIdentitySelection.avatarURL(from: resolvedProfile?.avatarURL)
+        accountVerification = resolvedCrypto.verification
     }
 
     private var trimmedSearchQuery: String {
@@ -290,6 +301,8 @@ struct SettingsView: View {
                                     for: accountDisplayName ?? fallbackName,
                                     fallbackID: session.userID
                                 ),
+                                avatarURL: accountAvatarURL,
+                                avatarSeed: session.userID,
                                 verification: accountVerification
                             )
                         }
@@ -433,6 +446,8 @@ private struct AccountSettingsView: View {
     @State private var savedDisplayName = ""
     @State private var isSavingDisplayName = false
     @State private var displayNameMessage: String?
+    @State private var avatarURL: URL?
+    @State private var uploadedAvatarImage: UIImage?
     @State private var selectedAvatarPhoto: PhotosPickerItem?
     @State private var isUploadingAvatar = false
     @State private var emails: [String] = []
@@ -443,9 +458,108 @@ private struct AccountSettingsView: View {
     @State private var pendingEmailRemoval: String?
     @State private var accountManagementURL: URL?
 
+    private var shownProfileName: String {
+        let trimmed = savedDisplayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty == false {
+            return trimmed
+        }
+        return session.userID
+            .dropFirst(session.userID.hasPrefix("@") ? 1 : 0)
+            .split(separator: ":")
+            .first
+            .map(String.init) ?? session.userID
+    }
+
     var body: some View {
         Form {
-            Section("Account") {
+            Section {
+                HStack(spacing: SynaraSpacing.medium) {
+                    if let uploadedAvatarImage {
+                        Image(uiImage: uploadedAvatarImage)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: SynaraAvatarSize.hero, height: SynaraAvatarSize.hero)
+                            .clipShape(Circle())
+                            .accessibilityHidden(true)
+                    } else {
+                        SynaraPersonGlyph(
+                            initial: SynaraRoomGlyph.initial(
+                                for: shownProfileName,
+                                fallbackID: session.userID
+                            ),
+                            avatarURL: avatarURL,
+                            size: SynaraAvatarSize.hero,
+                            seed: session.userID
+                        )
+                    }
+                    VStack(alignment: .leading, spacing: SynaraSpacing.xSmall) {
+                        Text(shownProfileName)
+                            .font(SynaraTypography.body.weight(.semibold))
+                            .lineLimit(1)
+                        Text(session.userID)
+                            .font(SynaraTypography.supporting)
+                            .foregroundStyle(SynaraColor.secondaryText)
+                            .lineLimit(1)
+                    }
+                }
+                .padding(.vertical, SynaraSpacing.xSmall)
+                .accessibilityIdentifier("SettingsAccountAvatarPreview")
+
+                PhotosPicker(selection: $selectedAvatarPhoto, matching: .images) {
+                    if isUploadingAvatar {
+                        HStack(spacing: SynaraSpacing.small) {
+                            ProgressView()
+                            Text("Uploading photo...")
+                        }
+                    } else {
+                        Label("Change photo", systemImage: "photo")
+                    }
+                }
+                .disabled(isUploadingAvatar)
+                .accessibilityIdentifier("SettingsAvatarUploadButton")
+
+                VStack(alignment: .leading, spacing: SynaraSpacing.xSmall) {
+                    Text("Display name")
+                        .font(.caption)
+                        .foregroundStyle(SynaraColor.secondaryText)
+                    TextField("Enter your display name", text: $displayNameDraft)
+                        .textInputAutocapitalization(.words)
+                        .submitLabel(.done)
+                        .onSubmit {
+                            saveDisplayName()
+                        }
+                        .accessibilityIdentifier("SettingsDisplayNameField")
+                }
+
+                Button {
+                    saveDisplayName()
+                } label: {
+                    if isSavingDisplayName {
+                        ProgressView()
+                    } else {
+                        Text("Save display name")
+                    }
+                }
+                .disabled(
+                    isSavingDisplayName
+                        || displayNameDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        || displayNameDraft.trimmingCharacters(in: .whitespacesAndNewlines) == savedDisplayName
+                )
+                .accessibilityIdentifier("SettingsSaveDisplayNameButton")
+
+                if let displayNameMessage {
+                    Text(displayNameMessage)
+                        .font(SynaraTypography.supporting)
+                        .foregroundStyle(SynaraColor.secondaryText)
+                        .accessibilityIdentifier("SettingsDisplayNameMessage")
+                }
+            } header: {
+                Text("Profile")
+            } footer: {
+                Text("Your photo and display name are stored on your homeserver and shown to other people in rooms.")
+            }
+
+            Section {
                 let displayIdentity = SettingsAccountIdentitySelection.matchingCoreIdentity(
                     coreSessionIdentity,
                     for: session
@@ -476,100 +590,14 @@ private struct AccountSettingsView: View {
                     }
                     .accessibilityIdentifier("SettingsAccountManageInBrowser")
                 }
-            }
-
-            Section {
-                TextField("Display name", text: $displayNameDraft)
-                    .textInputAutocapitalization(.words)
-                    .accessibilityIdentifier("SettingsDisplayNameField")
-                Button {
-                    saveDisplayName()
-                } label: {
-                    if isSavingDisplayName {
-                        ProgressView()
-                    } else {
-                        Text("Save display name")
-                    }
-                }
-                .disabled(
-                    isSavingDisplayName
-                        || displayNameDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                        || displayNameDraft.trimmingCharacters(in: .whitespacesAndNewlines) == savedDisplayName
-                )
-                .accessibilityIdentifier("SettingsSaveDisplayNameButton")
             } header: {
-                Text("Profile")
+                Text("Account details")
             } footer: {
-                Text("This is the name other people see in rooms. It is stored on your homeserver.")
+                Text("Read-only details for this signed-in session. Long-press any value to copy it.")
             }
 
             Section {
-                PhotosPicker(selection: $selectedAvatarPhoto, matching: .images) {
-                    if isUploadingAvatar {
-                        ProgressView()
-                    } else {
-                        Label("Upload avatar", systemImage: "photo")
-                    }
-                }
-                .disabled(isUploadingAvatar)
-                .accessibilityIdentifier("SettingsAvatarUploadButton")
-            } header: {
-                Text("Avatar")
-            } footer: {
-                Text("Photos are uploaded to your homeserver, then set as your profile avatar.")
-            }
-
-            if let displayNameMessage {
-                Section {
-                    Text(displayNameMessage)
-                        .font(SynaraTypography.supporting)
-                        .foregroundStyle(SynaraColor.secondaryText)
-                        .accessibilityIdentifier("SettingsDisplayNameMessage")
-                }
-            }
-
-            Section {
-                ForEach(emails, id: \.self) { address in
-                    SettingsRemovableRow(
-                        title: address,
-                        accessibilityLabel: "Remove \(address)"
-                    ) {
-                        pendingEmailRemoval = address
-                    }
-                    .accessibilityIdentifier("SettingsEmail-\(address)")
-                }
-                TextField("you@example.org", text: $emailDraft)
-                    .textInputAutocapitalization(.never)
-                    .keyboardType(.emailAddress)
-                    .accessibilityIdentifier("SettingsEmailField")
-                Button("Add email") {
-                    addEmail()
-                }
-                .disabled(emailDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .accessibilityIdentifier("SettingsAddEmailButton")
-                if needsEmailPassword {
-                    SynaraSecretField(
-                        title: String(localized: "Account password"),
-                        text: $emailPassword,
-                        contentType: .password
-                    )
-                    Button("Confirm email") {
-                        confirmEmail()
-                    }
-                    .disabled(emailPassword.isEmpty)
-                    .accessibilityIdentifier("SettingsConfirmEmailButton")
-                }
-                if let emailMessage {
-                    Text(emailMessage)
-                        .font(SynaraTypography.supporting)
-                        .foregroundStyle(SynaraColor.secondaryText)
-                }
-            } header: {
-                Text("Contact")
-            }
-
-            Section("Presence") {
-                Picker("Status", selection: $presenceDraft) {
+                Picker("Availability", selection: $presenceDraft) {
                     Text("Online").tag("online")
                     Text("Away").tag("unavailable")
                     Text("Appear offline").tag("offline")
@@ -583,15 +611,30 @@ private struct AccountSettingsView: View {
                     SettingsInfoRow(title: String(localized: "Message"), value: status)
                         .accessibilityIdentifier("SettingsPresenceMessage")
                 }
+            } header: {
+                Text("Availability")
+            } footer: {
+                Text("Changes apply right away and control whether others see you as Online, Away, or Offline. Your choice is remembered when you reopen Synara.")
             }
 
-            Section("Status") {
-                TextField("Emoji", text: $statusEmojiDraft)
-                    .disabled(isSettingStatus)
-                    .accessibilityIdentifier("SettingsUserStatusEmoji")
-                TextField("What are you doing?", text: $statusTextDraft)
-                    .disabled(isSettingStatus)
-                    .accessibilityIdentifier("SettingsUserStatusText")
+            Section {
+                VStack(alignment: .leading, spacing: SynaraSpacing.xSmall) {
+                    Text("Emoji (optional)")
+                        .font(.caption)
+                        .foregroundStyle(SynaraColor.secondaryText)
+                    TextField("e.g. ☕️ or 🏖️", text: $statusEmojiDraft)
+                        .disabled(isSettingStatus)
+                        .accessibilityIdentifier("SettingsUserStatusEmoji")
+                }
+                VStack(alignment: .leading, spacing: SynaraSpacing.xSmall) {
+                    Text("Status message (optional)")
+                        .font(.caption)
+                        .foregroundStyle(SynaraColor.secondaryText)
+                    TextField("e.g. In a meeting, Working from home", text: $statusTextDraft)
+                        .submitLabel(.done)
+                        .disabled(isSettingStatus)
+                        .accessibilityIdentifier("SettingsUserStatusText")
+                }
                 Button("Save status") {
                     applyUserStatus()
                 }
@@ -619,6 +662,64 @@ private struct AccountSettingsView: View {
                         .foregroundStyle(SynaraColor.secondaryText)
                         .accessibilityIdentifier("SettingsUserStatusMessage")
                 }
+            } header: {
+                Text("Custom status")
+            } footer: {
+                Text("Optional short note shown next to your name on homeservers that support custom status. Enter an emoji or message, then tap Save status.")
+            }
+
+            Section {
+                if emails.isEmpty {
+                    Text("No email addresses linked yet.")
+                        .font(SynaraTypography.supporting)
+                        .foregroundStyle(SynaraColor.secondaryText)
+                }
+                ForEach(emails, id: \.self) { address in
+                    SettingsRemovableRow(
+                        title: address,
+                        accessibilityLabel: "Remove \(address)"
+                    ) {
+                        pendingEmailRemoval = address
+                    }
+                    .accessibilityIdentifier("SettingsEmail-\(address)")
+                }
+                VStack(alignment: .leading, spacing: SynaraSpacing.xSmall) {
+                    Text("Add an email address")
+                        .font(.caption)
+                        .foregroundStyle(SynaraColor.secondaryText)
+                    TextField("name@example.org", text: $emailDraft)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.emailAddress)
+                        .textContentType(.emailAddress)
+                        .accessibilityIdentifier("SettingsEmailField")
+                }
+                Button("Add email") {
+                    addEmail()
+                }
+                .disabled(emailDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .accessibilityIdentifier("SettingsAddEmailButton")
+                if needsEmailPassword {
+                    SynaraSecretField(
+                        title: String(localized: "Account password"),
+                        text: $emailPassword,
+                        contentType: .password
+                    )
+                    Button("Confirm email") {
+                        confirmEmail()
+                    }
+                    .disabled(emailPassword.isEmpty)
+                    .accessibilityIdentifier("SettingsConfirmEmailButton")
+                }
+                if let emailMessage {
+                    Text(emailMessage)
+                        .font(SynaraTypography.supporting)
+                        .foregroundStyle(SynaraColor.secondaryText)
+                }
+            } header: {
+                Text("Email addresses")
+            } footer: {
+                Text("Optional. Link an email address to your homeserver account for recovery or notifications. After tapping Add email, check your inbox to verify it.")
             }
         }
         .navigationTitle(SettingsPage.account.title)
@@ -680,6 +781,7 @@ private struct AccountSettingsView: View {
                     presenceDraft = state
                 }
                 emails = loadedEmails
+                avatarURL = SettingsAccountIdentitySelection.avatarURL(from: profile?.avatarURL)
                 if let homeserverDisplayName = profile?.displayName?
                     .trimmingCharacters(in: .whitespacesAndNewlines),
                    homeserverDisplayName.isEmpty == false {
@@ -771,9 +873,17 @@ private struct AccountSettingsView: View {
                     throw NSError(domain: "synara.avatar", code: 1)
                 }
                 let status = await environment.matrix.uploadOwnAvatarStatus(payload: data, mimeType: "image/jpeg")
+                let refreshed = status == .updated ? await environment.matrix.ownProfile() : nil
                 await MainActor.run {
                     selectedAvatarPhoto = nil
                     isUploadingAvatar = false
+                    if status == .updated {
+                        uploadedAvatarImage = UIImage(data: data)
+                        if let refreshedURL = SettingsAccountIdentitySelection.avatarURL(from: refreshed?.avatarURL) {
+                            avatarURL = refreshedURL
+                        }
+                        NotificationCenter.default.post(name: .synaraOwnProfileDidUpdate, object: nil)
+                    }
                     displayNameMessage = status.message(for: .avatar)
                 }
             } catch {
@@ -842,6 +952,7 @@ private struct AccountSettingsView: View {
                 isSavingDisplayName = false
                 if case .updated = status {
                     savedDisplayName = name
+                    NotificationCenter.default.post(name: .synaraOwnProfileDidUpdate, object: nil)
                 }
                 displayNameMessage = status.message(for: .displayName)
             }
@@ -3961,20 +4072,19 @@ private struct SettingsSummaryRow: View {
     let subtitle: String
     let systemImage: String
     var avatarInitial: String? = nil
+    var avatarURL: URL? = nil
+    var avatarSeed: String? = nil
     var verification: SynaraCryptoVerificationStatus = .unknown
 
     var body: some View {
         HStack(spacing: SynaraSpacing.medium) {
             if let avatarInitial {
-                ZStack {
-                    Circle()
-                        .fill(SynaraColor.accentFill.opacity(0.16))
-                    Text(avatarInitial)
-                        .font(SynaraTypography.emphasis)
-                        .foregroundStyle(SynaraColor.accentText)
-                }
-                .frame(width: 40, height: 40)
-                .accessibilityHidden(true)
+                SynaraPersonGlyph(
+                    initial: avatarInitial,
+                    avatarURL: avatarURL,
+                    size: SynaraAvatarSize.profileRow,
+                    seed: avatarSeed ?? avatarInitial
+                )
             } else {
                 Image(systemName: systemImage)
                     .font(.title2)
@@ -4377,9 +4487,21 @@ private enum SettingsState {
     }
 }
 
+extension Notification.Name {
+    static let synaraOwnProfileDidUpdate = Notification.Name("synara.ownProfileDidUpdate")
+}
+
 /// Selects Core's optional values only as a matching account-display factor.
 /// Swift session state remains authoritative for all lifecycle and security use.
 enum SettingsAccountIdentitySelection {
+    static func avatarURL(from raw: String?) -> URL? {
+        guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
+              trimmed.isEmpty == false else {
+            return nil
+        }
+        return URL(string: trimmed)
+    }
+
     static func matchingCoreIdentity(
         _ candidate: CoreSessionIdentity?,
         for session: AuthenticatedSession

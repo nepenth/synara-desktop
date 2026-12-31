@@ -87,6 +87,7 @@ private struct AccountMenuSheet: View {
     @State private var isLoggingOut = false
     @State private var logoutError: String?
     @State private var displayName: String?
+    @State private var avatarURL: URL?
     @State private var verification: SynaraCryptoVerificationStatus = .unknown
 
     var body: some View {
@@ -102,15 +103,12 @@ private struct AccountMenuSheet: View {
                             .map(String.init) ?? session.userID
                         let shownName = displayName ?? fallbackName
                         HStack(spacing: SynaraSpacing.medium) {
-                            ZStack {
-                                Circle()
-                                    .fill(SynaraColor.accentFill.opacity(0.16))
-                                Text(SynaraRoomGlyph.initial(for: shownName, fallbackID: session.userID))
-                                    .font(SynaraTypography.emphasis)
-                                    .foregroundStyle(SynaraColor.accentText)
-                            }
-                            .frame(width: 40, height: 40)
-                            .accessibilityHidden(true)
+                            SynaraPersonGlyph(
+                                initial: SynaraRoomGlyph.initial(for: shownName, fallbackID: session.userID),
+                                avatarURL: avatarURL,
+                                size: SynaraAvatarSize.profileRow,
+                                seed: session.userID
+                            )
 
                             VStack(alignment: .leading, spacing: SynaraSpacing.xSmall) {
                                 HStack(spacing: SynaraSpacing.xSmall) {
@@ -190,6 +188,7 @@ private struct AccountMenuSheet: View {
                     await MainActor.run {
                         let trimmed = resolvedProfile?.displayName?.trimmingCharacters(in: .whitespacesAndNewlines)
                         displayName = (trimmed?.isEmpty == false) ? trimmed : nil
+                        avatarURL = SettingsAccountIdentitySelection.avatarURL(from: resolvedProfile?.avatarURL)
                         verification = resolvedCrypto.verification
                     }
                 }
