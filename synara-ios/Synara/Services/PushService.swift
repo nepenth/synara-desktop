@@ -519,47 +519,7 @@ final class SynaraPushService: NSObject, @preconcurrency PushServicing {
     }
 
     func parseBadgeCount(from notificationPayload: [AnyHashable: Any]) -> Int? {
-        let flattened = NotificationPushRouteParser.flattenPayload(notificationPayload)
-        let candidates: [Any?] = [
-            notificationPayload["badge"],
-            notificationPayload["badge_count"],
-            notificationPayload["synara.badge"],
-            flattened["badge"],
-            flattened["badge_count"],
-            flattened["appBadgeCount"],
-            (notificationPayload["aps"] as? [AnyHashable: Any])?["badge"],
-            flattened["aps.badge"],
-            notificationPayload["notification_summary"],
-            flattened["notification_summary"],
-            flattened["synara"],
-            flattened["synara.notification_summary"],
-            flattened["count"]
-        ]
-
-        for value in candidates {
-            if let badge = badgeCount(from: value) {
-                return badge
-            }
-        }
-
-        return nil
-    }
-
-    private func badgeCount(from value: Any?) -> Int? {
-        if let parsed = IntValueParser.parse(value) {
-            return parsed
-        }
-        return extractSummaryBadgeCount(from: value)
-    }
-
-    private func extractSummaryBadgeCount(from value: Any?) -> Int? {
-        guard let summary = value as? [AnyHashable: Any] else {
-            return nil
-        }
-
-        return IntValueParser.parse(summary["appBadgeCount"]) ??
-            IntValueParser.parse(summary["badge"]) ??
-            IntValueParser.parse(summary["count"])
+        AppIconBadge.parseBadgeCount(from: notificationPayload)
     }
 
     func applyAppIconBadge(_ count: Int) {
@@ -568,6 +528,10 @@ final class SynaraPushService: NSObject, @preconcurrency PushServicing {
 
     func removeDeliveredNotifications(forRoomIDs roomIDs: Set<String>) {
         AppIconBadge.removeDeliveredNotifications(forRoomIDs: roomIDs)
+    }
+
+    func removeAllDeliveredRoomNotifications() {
+        AppIconBadge.removeAllDeliveredRoomNotifications()
     }
 
     func removeDeliveredNotifications(forEventIDs eventIDs: Set<String>) {
@@ -785,6 +749,52 @@ final class SynaraPushService: NSObject, @preconcurrency PushServicing {
 }
 
 enum AppIconBadge {
+    static let localApprovalNotSentIdentifierPrefix = "synara.agent-approval.not-sent."
+
+    static func parseBadgeCount(from notificationPayload: [AnyHashable: Any]) -> Int? {
+        let flattened = NotificationPushRouteParser.flattenPayload(notificationPayload)
+        let candidates: [Any?] = [
+            notificationPayload["badge"],
+            notificationPayload["badge_count"],
+            notificationPayload["synara.badge"],
+            flattened["badge"],
+            flattened["badge_count"],
+            flattened["appBadgeCount"],
+            (notificationPayload["aps"] as? [AnyHashable: Any])?["badge"],
+            flattened["aps.badge"],
+            notificationPayload["notification_summary"],
+            flattened["notification_summary"],
+            flattened["synara"],
+            flattened["synara.notification_summary"],
+            flattened["count"]
+        ]
+
+        for value in candidates {
+            if let badge = badgeCount(from: value) {
+                return badge
+            }
+        }
+
+        return nil
+    }
+
+    private static func badgeCount(from value: Any?) -> Int? {
+        if let parsed = IntValueParser.parse(value) {
+            return parsed
+        }
+        return extractSummaryBadgeCount(from: value)
+    }
+
+    private static func extractSummaryBadgeCount(from value: Any?) -> Int? {
+        guard let summary = value as? [AnyHashable: Any] else {
+            return nil
+        }
+
+        return IntValueParser.parse(summary["appBadgeCount"]) ??
+            IntValueParser.parse(summary["badge"]) ??
+            IntValueParser.parse(summary["count"])
+    }
+
     static func apply(_ count: Int, logger: LoggingServicing? = nil) {
         let clamped = max(0, count)
         let logger = logger
@@ -874,18 +884,50 @@ enum AppIconBadge {
     }
 
     /// A background push whose payload badge is 0 means the server counts
-    /// nothing unread: clear the icon and the stored rooms. Other payload
+    /// nothing unread: clear the icon, the stored rooms, and delivered room
+    /// notifications (preserving local failure notices). Other payload
     /// badges are in the gateway's per-message unit and are ignored.
     static func applyBackgroundPayloadBadge(
         _ payloadBadge: Int?,
-        push: PushServicing,
+        push: PushServicing?,
         defaults: UserDefaults? = SynaraSharedConstants.appGroupDefaults()
     ) {
         guard payloadBadge == 0 else {
             return
         }
         SynaraAppIconBadgeStore.clear(defaults: defaults)
-        push.applyAppIconBadge(0)
+        if let push {
+            push.removeAllDeliveredRoomNotifications()
+            push.applyAppIconBadge(0)
+        } else {
+            removeAllDeliveredRoomNotifications()
+            apply(0)
+        }
+    }
+
+    /// Removes delivered room notifications while keeping local notices such
+    /// as failed background approval decisions.
+    static func removeAllDeliveredRoomNotifications(
+        center: UNUserNotificationCenter = .current()
+    ) {
+        center.getDeliveredNotifications { notifications in
+            let identifiers = deliveredRoomNotificationIdentifiers(
+                notifications.map { ($0.request.identifier, $0.request.content) }
+            )
+            if identifiers.isEmpty == false {
+                center.removeDeliveredNotifications(withIdentifiers: identifiers)
+            }
+        }
+    }
+
+    static func deliveredRoomNotificationIdentifiers(
+        _ notifications: [(identifier: String, content: UNNotificationContent)]
+    ) -> [String] {
+        notifications.compactMap { notification in
+            notification.identifier.hasPrefix(localApprovalNotSentIdentifierPrefix)
+                ? nil
+                : notification.identifier
+        }
     }
 
     /// Delivered notifications carry the gateway payload, whose `room_id`

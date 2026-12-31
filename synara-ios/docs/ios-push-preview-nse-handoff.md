@@ -162,18 +162,27 @@ Core defines that rule (`summarize_app_icon_badge`).
   approval actions do not apply the payload badge.
 - The app stores its last count and the rooms it counted in the App Group
   (`SynaraAppIconBadgeStore`, key `synara.notification.appIconBadge.v1`).
-- The NSE sets the push's badge from that store: the stored count, plus 1 when
-  the push's room is not already counted, and then adds the room, so pushes
-  for several rooms accumulate. With no stored state it passes the gateway
-  badge through. A payload badge of 0 sets 0 and clears the stored rooms; the
-  app's background-push handler does the same and ignores other payload
-  badges.
+- The NSE previews the push's badge from that store (without mutating it) for
+  the sanitized deadline fallback, then commits
+  `SynaraAppIconBadgeStore.badgeForIncomingPush` only when a non-suppressed
+  notification is delivered or expires: the stored count, plus 1 when the push's
+  room is not already counted, and then adds the room, so pushes for several
+  rooms accumulate. Suppressed `.agentPolicyFiltered` events do not increment
+  the stored count (though an explicit payload badge of 0 still clears it). With
+  no stored state it passes the gateway badge through. A payload badge of 0 sets
+  0 and clears the stored rooms; the app's background-push handler does the same
+  (and also removes delivered room notifications while keeping local
+  `"Approval not sent"` notices), even on a cold background launch before
+  SwiftUI binds `AppEnvironment`, and ignores other payload badges.
+- Sign-out clears `SynaraAppIconBadgeStore`, removes delivered room
+  notifications, and sets the icon badge to 0.
 - When a room-list update shows that a room no longer needs attention, the app
   removes that room's delivered notifications (matched on the payload
   `room_id`, or `threadIdentifier`).
 - Count-only gateway pushes (no IDs, no `mutable-content`) never reach the
-  NSE or the app, so iOS applies their nonzero `aps.badge` as sent until the
-  app next runs.
+  NSE, so iOS applies their `aps.badge` directly; `aps.badge: 0` updates with
+  `content-available: 1` can wake the app in the background to clear the stored
+  state and delivered room notifications.
 
 ### A5. Keychain session access (critical)
 

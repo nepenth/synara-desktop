@@ -504,14 +504,43 @@ final class PushServiceTests: XCTestCase {
         AppIconBadge.applyBackgroundPayloadBadge(23, push: push, defaults: defaults)
         AppIconBadge.applyBackgroundPayloadBadge(nil, push: push, defaults: defaults)
         XCTAssertNil(push.lastAppIconBadgeCount)
+        XCTAssertEqual(push.removeAllDeliveredRoomNotificationsCallCount, 0)
         XCTAssertEqual(SynaraAppIconBadgeStore.load(defaults: defaults)?.count, 2)
 
         AppIconBadge.applyBackgroundPayloadBadge(0, push: push, defaults: defaults)
         XCTAssertEqual(push.lastAppIconBadgeCount, 0)
+        XCTAssertEqual(push.removeAllDeliveredRoomNotificationsCallCount, 1)
         XCTAssertEqual(
             SynaraAppIconBadgeStore.load(defaults: defaults),
             SynaraAppIconBadgeStore.State(count: 0, roomIDs: [])
         )
+    }
+
+    func testDeliveredRoomNotificationIdentifiersPreserveLocalFailureNotices() {
+        let content = UNMutableNotificationContent()
+        let notifications: [(identifier: String, content: UNNotificationContent)] = [
+            ("push-1", content),
+            ("synara.agent-approval.not-sent.abc", content),
+            ("push-2", content)
+        ]
+        XCTAssertEqual(
+            AppIconBadge.deliveredRoomNotificationIdentifiers(notifications),
+            ["push-1", "push-2"]
+        )
+    }
+
+    func testAppIconBadgeParseBadgeCountHandlesZeroAndSummaries() {
+        XCTAssertEqual(AppIconBadge.parseBadgeCount(from: ["aps": ["badge": 0]]), 0)
+        XCTAssertEqual(AppIconBadge.parseBadgeCount(from: ["aps": ["badge": 3]]), 3)
+        XCTAssertEqual(
+            AppIconBadge.parseBadgeCount(from: ["notification_summary": ["appBadgeCount": 0]]),
+            0
+        )
+        XCTAssertEqual(
+            AppIconBadge.parseBadgeCount(from: ["synara": ["notification_summary": ["appBadgeCount": "5"]]]),
+            5
+        )
+        XCTAssertNil(AppIconBadge.parseBadgeCount(from: ["aps": ["alert": "hi"]]))
     }
 
     func testApplyCurrentSummaryUsesRoomListDueRemindersAndSkipsUnreadySnapshots() async throws {

@@ -254,8 +254,9 @@ final class NotificationPreviewSupportTests: XCTestCase {
     }
 
     /// The extension computes the push's badge in the app's unit (from the
-    /// shared store) instead of passing the gateway's count through, but it
-    /// still only sets the content badge and never writes the icon itself.
+    /// shared store) instead of passing the gateway's count through, previews
+    /// without mutating before suppression, and only commits on non-suppressed
+    /// delivery or deadline expiry. It never writes the icon itself.
     func testNotificationServiceExtensionComputesBadgeFromSharedStoreOnly() throws {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
@@ -264,7 +265,39 @@ final class NotificationPreviewSupportTests: XCTestCase {
         let source = try String(contentsOf: url, encoding: .utf8)
         XCTAssertFalse(source.contains("setBadgeCount"))
         XCTAssertFalse(source.contains("applyAppIconBadge"))
+        XCTAssertTrue(source.contains("SynaraAppIconBadgeStore.previewBadgeForIncomingPush("))
         XCTAssertTrue(source.contains("SynaraAppIconBadgeStore.badgeForIncomingPush("))
+        XCTAssertTrue(source.contains("onExpire: commitBadge"))
+        XCTAssertTrue(source.contains("finalizeContent: commitBadge"))
+    }
+
+    func testExtensionBadgePreviewDoesNotMutateStoredState() throws {
+        let (defaults, cleanup) = try badgeDefaults()
+        defer { cleanup() }
+
+        XCTAssertEqual(
+            SynaraAppIconBadgeStore.previewBadgeForIncomingPush(roomID: "!a:x", payloadBadge: 23, defaults: defaults),
+            23
+        )
+        XCTAssertNil(SynaraAppIconBadgeStore.load(defaults: defaults))
+
+        SynaraAppIconBadgeStore.replace(count: 2, roomIDs: ["!a:x"], defaults: defaults)
+        XCTAssertEqual(
+            SynaraAppIconBadgeStore.previewBadgeForIncomingPush(roomID: "!a:x", payloadBadge: 23, defaults: defaults),
+            2
+        )
+        XCTAssertEqual(
+            SynaraAppIconBadgeStore.previewBadgeForIncomingPush(roomID: "!b:x", payloadBadge: 24, defaults: defaults),
+            3
+        )
+        XCTAssertEqual(
+            SynaraAppIconBadgeStore.previewBadgeForIncomingPush(roomID: "!b:x", payloadBadge: 0, defaults: defaults),
+            0
+        )
+        XCTAssertEqual(
+            SynaraAppIconBadgeStore.load(defaults: defaults),
+            .init(count: 2, roomIDs: ["!a:x"])
+        )
     }
 
     private func badgeDefaults() throws -> (UserDefaults, () -> Void) {
