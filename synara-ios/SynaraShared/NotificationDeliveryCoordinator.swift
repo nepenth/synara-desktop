@@ -54,11 +54,13 @@ actor NotificationResolutionGate {
 /// lock inversion with framework code.
 final class NotificationDeliveryCoordinator: @unchecked Sendable {
     typealias ContentHandler = (UNNotificationContent) -> Void
+    typealias ContentFinalizer = (UNMutableNotificationContent) -> Void
 
     private struct RequestState {
         let id: UUID
         let fallback: UNNotificationContent
         var handler: ContentHandler?
+        var onExpire: ContentFinalizer?
         var task: Task<Void, Never>?
         var cancelCore: (() -> Void)?
     }
@@ -67,6 +69,7 @@ final class NotificationDeliveryCoordinator: @unchecked Sendable {
         let id: UUID
         let handler: ContentHandler?
         let content: UNNotificationContent
+        let finalize: ContentFinalizer?
         let task: Task<Void, Never>?
         let cancelCore: (() -> Void)?
     }
@@ -77,7 +80,11 @@ final class NotificationDeliveryCoordinator: @unchecked Sendable {
     private var requests: [UUID: RequestState] = [:]
 
     @discardableResult
-    func begin(content: UNNotificationContent, handler: @escaping ContentHandler) -> UUID {
+    func begin(
+        content: UNNotificationContent,
+        onExpire: ContentFinalizer? = nil,
+        handler: @escaping ContentHandler
+    ) -> UUID {
         let requestID = UUID()
         let fallback = (content.copy() as? UNNotificationContent) ?? content
         queue.sync {
@@ -85,6 +92,7 @@ final class NotificationDeliveryCoordinator: @unchecked Sendable {
                 id: requestID,
                 fallback: fallback,
                 handler: handler,
+                onExpire: onExpire,
                 task: nil,
                 cancelCore: nil
             )
@@ -125,6 +133,7 @@ final class NotificationDeliveryCoordinator: @unchecked Sendable {
     func deliver(
         _ content: UNNotificationContent,
         requestID: UUID,
+        finalizeContent: ContentFinalizer? = nil,
         beforeDelivery: () -> Void = {}
     ) -> Bool {
         let delivery = queue.sync { () -> Completion? in
@@ -136,6 +145,7 @@ final class NotificationDeliveryCoordinator: @unchecked Sendable {
                 id: current.id,
                 handler: current.handler,
                 content: (content.copy() as? UNNotificationContent) ?? content,
+                finalize: finalizeContent,
                 task: nil,
                 cancelCore: nil
             )
@@ -165,6 +175,7 @@ final class NotificationDeliveryCoordinator: @unchecked Sendable {
             id: state.id,
             handler: state.handler,
             content: state.fallback,
+            finalize: state.onExpire,
             task: state.task,
             cancelCore: state.cancelCore
         )
@@ -176,6 +187,14 @@ final class NotificationDeliveryCoordinator: @unchecked Sendable {
             completion.task?.cancel()
             completion.cancelCore?()
         }
-        completion.handler?(completion.content)
+        let finalContent: UNNotificationContent
+        if let finalize = completion.finalize,
+           let mutable = completion.content.mutableCopy() as? UNMutableNotificationContent {
+            finalize(mutable)
+            finalContent = mutable
+        } else {
+            finalContent = completion.content
+        }
+        completion.handler?(finalContent)
     }
 }

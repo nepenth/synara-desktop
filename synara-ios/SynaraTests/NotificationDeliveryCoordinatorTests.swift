@@ -139,6 +139,81 @@ final class NotificationDeliveryCoordinatorTests: XCTestCase {
         XCTAssertTrue(delivered)
         XCTAssertEqual(expiredRequestIDs.count, 1)
     }
+
+    func testFinalizeContentRunsOnceOnlyWhenDeliverWins() {
+        let coordinator = NotificationDeliveryCoordinator()
+        let fallback = UNMutableNotificationContent()
+        fallback.body = "fallback"
+        var deliveredBadges: [NSNumber?] = []
+        var finalizeCount = 0
+        var expireCount = 0
+
+        let firstID = coordinator.begin(
+            content: fallback,
+            onExpire: { _ in expireCount += 1 }
+        ) { content in
+            deliveredBadges.append(content.badge)
+        }
+        let result = UNMutableNotificationContent()
+        result.body = "resolved"
+        XCTAssertTrue(
+            coordinator.deliver(
+                result,
+                requestID: firstID,
+                finalizeContent: { mutable in
+                    finalizeCount += 1
+                    mutable.badge = 4
+                }
+            )
+        )
+        XCTAssertTrue(coordinator.expireAll().isEmpty)
+        XCTAssertEqual(finalizeCount, 1)
+        XCTAssertEqual(expireCount, 0)
+        XCTAssertEqual(deliveredBadges, [4])
+
+        // If expiration wins first, deliver's finalizer must not run.
+        let secondID = coordinator.begin(
+            content: fallback,
+            onExpire: { mutable in
+                expireCount += 1
+                mutable.badge = 7
+            }
+        ) { content in
+            deliveredBadges.append(content.badge)
+        }
+        XCTAssertEqual(coordinator.expireAll(), [secondID])
+        XCTAssertFalse(
+            coordinator.deliver(
+                result,
+                requestID: secondID,
+                finalizeContent: { _ in finalizeCount += 1 }
+            )
+        )
+        XCTAssertEqual(finalizeCount, 1)
+        XCTAssertEqual(expireCount, 1)
+        XCTAssertEqual(deliveredBadges, [4, 7])
+    }
+
+    func testOnExpirePreservesSanitizedFallbackWhileFinalizingBadge() {
+        let gateway = UNMutableNotificationContent()
+        gateway.categoryIdentifier = "synara.agent-approval"
+        gateway.interruptionLevel = .critical
+        gateway.body = "Private command"
+        let fallback = SynaraNotificationPresentationPolicy.fallback(from: gateway)
+        let coordinator = NotificationDeliveryCoordinator()
+        var delivered: [UNNotificationContent] = []
+        let requestID = coordinator.begin(
+            content: fallback,
+            onExpire: { mutable in mutable.badge = 2 }
+        ) { delivered.append($0) }
+
+        XCTAssertEqual(coordinator.expireAll(), [requestID])
+        XCTAssertEqual(delivered.count, 1)
+        XCTAssertEqual(delivered.first?.categoryIdentifier, "")
+        XCTAssertEqual(delivered.first?.interruptionLevel, .active)
+        XCTAssertEqual(delivered.first?.body, "New activity")
+        XCTAssertEqual(delivered.first?.badge, 2)
+    }
 }
 
 private actor ResolutionGateProbe {

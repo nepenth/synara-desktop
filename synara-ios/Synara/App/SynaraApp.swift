@@ -582,8 +582,8 @@ final class SynaraAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
     }
 
     private func handleBackgroundRemoteNotification(_ userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
-        let payloadBadge = push?.parseBadgeCount(from: userInfo)
-        if payloadBadge == 0, let push {
+        let payloadBadge = push?.parseBadgeCount(from: userInfo) ?? AppIconBadge.parseBadgeCount(from: userInfo)
+        if payloadBadge == 0 {
             await MainActor.run {
                 AppIconBadge.applyBackgroundPayloadBadge(payloadBadge, push: push)
             }
@@ -761,7 +761,7 @@ final class SynaraAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
             content.userInfo = ["room_id": target.roomID, "event_id": target.eventID]
         }
         let request = UNNotificationRequest(
-            identifier: "synara.agent-approval.not-sent.\(UUID().uuidString)",
+            identifier: "\(AppIconBadge.localApprovalNotSentIdentifierPrefix)\(UUID().uuidString)",
             content: content,
             trigger: nil
         )

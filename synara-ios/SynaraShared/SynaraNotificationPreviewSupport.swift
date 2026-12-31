@@ -713,6 +713,43 @@ enum SynaraAppIconBadgeStore {
         save(State(count: 0, roomIDs: []), defaults: defaults)
     }
 
+    /// Pure transition for a notifying push. Returns the badge number to
+    /// display and, when defaults should change, the updated state.
+    private static func nextState(
+        current: State?,
+        roomID: String?,
+        payloadBadge: NSNumber?
+    ) -> (badge: NSNumber?, updated: State?) {
+        if payloadBadge?.intValue == 0 {
+            return (0, State(count: 0, roomIDs: []))
+        }
+        guard var state = current else {
+            return (payloadBadge, nil)
+        }
+        guard let roomID, state.roomIDs.contains(roomID) == false else {
+            return (NSNumber(value: state.count), nil)
+        }
+        state.count += 1
+        state.roomIDs.append(roomID)
+        return (NSNumber(value: state.count), state)
+    }
+
+    /// Computes the icon number for an incoming push without mutating the
+    /// stored state, for sanitized deadline fallbacks before final delivery.
+    static func previewBadgeForIncomingPush(
+        roomID: String?,
+        payloadBadge: NSNumber?,
+        defaults: UserDefaults? = SynaraSharedConstants.appGroupDefaults()
+    ) -> NSNumber? {
+        lock.lock()
+        defer { lock.unlock() }
+        return nextState(
+            current: loadWithoutLock(defaults: defaults),
+            roomID: roomID,
+            payloadBadge: payloadBadge
+        ).badge
+    }
+
     /// The icon number for a notifying push in the extension. A payload badge
     /// of 0 sets 0 and clears the stored rooms. Otherwise, with stored state,
     /// a push for a room the stored count already includes keeps the count
@@ -726,20 +763,15 @@ enum SynaraAppIconBadgeStore {
     ) -> NSNumber? {
         lock.lock()
         defer { lock.unlock() }
-        if payloadBadge?.intValue == 0 {
-            save(State(count: 0, roomIDs: []), defaults: defaults)
-            return 0
+        let result = nextState(
+            current: loadWithoutLock(defaults: defaults),
+            roomID: roomID,
+            payloadBadge: payloadBadge
+        )
+        if let updated = result.updated {
+            save(updated, defaults: defaults)
         }
-        guard var state = loadWithoutLock(defaults: defaults) else {
-            return payloadBadge
-        }
-        guard let roomID, state.roomIDs.contains(roomID) == false else {
-            return NSNumber(value: state.count)
-        }
-        state.count += 1
-        state.roomIDs.append(roomID)
-        save(state, defaults: defaults)
-        return NSNumber(value: state.count)
+        return result.badge
     }
 
     private static func loadWithoutLock(defaults: UserDefaults?) -> State? {

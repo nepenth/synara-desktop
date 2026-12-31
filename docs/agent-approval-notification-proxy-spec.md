@@ -210,9 +210,8 @@ For `POST /_matrix/push/v1/notify`:
 
 ### Confirmed counts only gateway repair
 
-The October 4 infrastructure evidence identifies the deployed source as
-`/home/nepenthe/synara-push-gateway-src` on `hermes-agent`, commit
-`906b9a01b4c438a84e639d4d802aff0373641ebd`. The deployed binary matched that
+The October 4 infrastructure evidence identified the deployed gateway source
+at commit `906b9a01b4c438a84e639d4d802aff0373641ebd`. The deployed binary matched that
 source at the time of capture; the maintainer subsequently reported the gateway
 repair completed before preparation of the client release.
 At 20:12:11 EDT, Synapse sent a legitimate counts-only update, with no
@@ -244,18 +243,30 @@ when appropriate:
 
 ```json
 {
-  "aps": { "badge": 0 }
+  "aps": { "badge": 0, "content-available": 1 }
 }
 ```
 
-Retain `content-available: 1` only if the existing background bookkeeping needs
-it. Omit `alert`, `sound`, `mutable-content`, `category`, `interruption-level`,
-approval metadata and Matrix event routing hints. Send `apns-push-type: alert`,
-the configured app topic and `apns-priority: 5`. Apple defines this push type to
-include badge updates; it does not imply a visible banner. A background push
-type is for a payload without alert, sound or badge, and is not the direct
-badge-update route. Missing Matrix `prio` must not add sound or priority 10 to
-the badge branch. See [Apple APNs request headers](https://developer.apple.com/documentation/usernotifications/sending-notification-requests-to-apns)
+Include `"content-available": 1` on `badge: 0` updates so iOS can wake Synara
+in the background (best-effort) to clear `SynaraAppIconBadgeStore` and remove
+stale delivered room notifications while still applying `aps.badge: 0`
+immediately. For nonzero counts-only updates, retain `content-available: 1`
+only if existing background bookkeeping needs it. Omit `alert`, `sound`,
+`mutable-content`, `category`, `interruption-level`, approval metadata and
+Matrix event routing hints. Send `apns-push-type: alert`, the configured app
+topic and **`apns-priority: 10`** (at minimum when `badge == 0`, and
+recommended for counts-only badge updates generally). Apple treats
+`apns-priority: 5` as power-conserving, deferrable delivery and routinely
+delays counts-only badge clears by 10–30+ minutes after the user reads rooms on
+another client; deployed push gateway logs confirmed Synapse and the
+gateway accepted badge updates within seconds while `apns-priority: 5` held
+delivery on APNs. If APNs ever throttles or rejects `content-available: 1` at
+priority 10, omit `content-available: 1` on `badge: 0` and keep
+`apns-push-type: alert` with `apns-priority: 10` and `{ "aps": { "badge": 0 } }`.
+Apple defines `apns-push-type: alert` to include badge updates; it does not
+imply a visible banner. A `background` push type is for a payload without
+alert, sound or badge, and is not the direct badge-update route. Missing Matrix
+`prio` must not add sound to the badge branch. See [Apple APNs request headers](https://developer.apple.com/documentation/usernotifications/sending-notification-requests-to-apns)
 and [background updates](https://developer.apple.com/documentation/usernotifications/pushing-background-updates-to-your-app).
 
 The event branch retains a nonempty generic alert, `mutable-content: 1` and exact
@@ -282,8 +293,10 @@ This follows the [Matrix Push Gateway contract](https://spec.matrix.org/latest/p
 
 Required gateway regression coverage:
 
-- Counts-only zero, nonzero and omitted-zero members; exact payload and headers;
-  absent `prio`; legacy empty fields; no alert, sound or NSE invocation.
+- Counts-only zero, nonzero and omitted-zero members; exact payload and headers
+  (`apns-push-type: alert`, `apns-priority: 10`, and `content-available: 1` on
+  `badge: 0`); absent `prio`; legacy empty fields; no alert, sound or NSE
+  invocation.
 - Partial/invalid IDs and invalid counts produce no invented alert.
 - Low-priority valid event retains exact IDs, no sound and priority 5; normal
   events retain their alert behavior. Both paths serialize authoritative zero

@@ -118,6 +118,35 @@ final class AppRouteTests: XCTestCase {
         XCTAssertEqual(push.lastAppIconBadgeCount, 0)
     }
 
+    @MainActor
+    func testUnboundBackgroundRemoteNotificationHandlesBadgeZeroAndIgnoresNonzero() async {
+        let delegate = SynaraAppDelegate()
+
+        let zeroExpectation = expectation(description: "zero badge returns newData")
+        var zeroResult: UIBackgroundFetchResult?
+        delegate.application(
+            UIApplication.shared,
+            didReceiveRemoteNotification: ["aps": ["badge": 0]]
+        ) { result in
+            zeroResult = result
+            zeroExpectation.fulfill()
+        }
+        await fulfillment(of: [zeroExpectation], timeout: 5)
+        XCTAssertEqual(zeroResult, .newData)
+
+        let nonzeroExpectation = expectation(description: "nonzero badge returns noData")
+        var nonzeroResult: UIBackgroundFetchResult?
+        delegate.application(
+            UIApplication.shared,
+            didReceiveRemoteNotification: ["aps": ["badge": 3]]
+        ) { result in
+            nonzeroResult = result
+            nonzeroExpectation.fulfill()
+        }
+        await fulfillment(of: [nonzeroExpectation], timeout: 5)
+        XCTAssertEqual(nonzeroResult, .noData)
+    }
+
     func testTabsExposeExpectedDestinations() {
         XCTAssertEqual(AppTab.allCases.map(\.rawValue), ["rooms", "later", "activity", "settings"])
     }

@@ -18,14 +18,27 @@ final class NotificationService: UNNotificationServiceExtension {
         withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void
     ) {
         let content = SynaraNotificationPresentationPolicy.fallback(from: request.content)
-        // The icon counts conversations, as the app does, not the gateway's
-        // per-message `aps.badge`; see SynaraAppIconBadgeStore.
-        content.badge = SynaraAppIconBadgeStore.badgeForIncomingPush(
-            roomID: try? SynaraNotificationPreviewPayloadParser
-                .reference(from: request.content.userInfo, trimWhitespace: true).get().roomID,
-            payloadBadge: request.content.badge
+        let incomingRoomID = try? SynaraNotificationPreviewPayloadParser
+            .reference(from: request.content.userInfo, trimWhitespace: true).get().roomID
+        let incomingPayloadBadge = request.content.badge
+        // Preview the conversation-unit badge for the deadline fallback without
+        // mutating SynaraAppIconBadgeStore yet; commit only if this push is
+        // actually delivered (not suppressed by agent notification policy).
+        content.badge = SynaraAppIconBadgeStore.previewBadgeForIncomingPush(
+            roomID: incomingRoomID,
+            payloadBadge: incomingPayloadBadge
         )
-        let requestID = coordinator.begin(content: content, handler: contentHandler)
+        let commitBadge: (UNMutableNotificationContent) -> Void = { mutable in
+            mutable.badge = SynaraAppIconBadgeStore.badgeForIncomingPush(
+                roomID: incomingRoomID,
+                payloadBadge: incomingPayloadBadge
+            )
+        }
+        let requestID = coordinator.begin(
+            content: content,
+            onExpire: commitBadge,
+            handler: contentHandler
+        )
         SynaraNotificationDiagnostics.record(.received, runID: requestID)
 
         let showPreview = SynaraNotificationPreviewPreference.isEnabled()
@@ -39,19 +52,19 @@ final class NotificationService: UNNotificationServiceExtension {
             logger.info("preview stage=payload-invalid")
             SynaraNotificationDiagnostics.record(.payloadInvalid, runID: requestID)
             SynaraNotificationDiagnostics.record(failure.stage, runID: requestID)
-            deliver(content, requestID: requestID)
+            deliver(content, requestID: requestID, commitBadge: commitBadge)
             return
         }
         guard SynaraSharedConstants.appGroupDefaults() != nil else {
             logger.error("preview stage=app-group-unavailable")
             SynaraNotificationDiagnostics.record(.appGroupUnavailable, runID: requestID)
-            deliver(content, requestID: requestID)
+            deliver(content, requestID: requestID, commitBadge: commitBadge)
             return
         }
         guard showPreview || timeSensitiveApprovals || SynaraNotificationCapabilities.filteringEnabled() else {
             logger.info("preview stage=preferences-disabled")
             SynaraNotificationDiagnostics.record(.preferencesDisabled, runID: requestID)
-            deliver(content, requestID: requestID)
+            deliver(content, requestID: requestID, commitBadge: commitBadge)
             return
         }
 
@@ -62,7 +75,7 @@ final class NotificationService: UNNotificationServiceExtension {
         let enrichmentTask = Task { [coordinator, resolutionGate] in
             guard await resolutionGate.acquire() else {
                 SynaraNotificationDiagnostics.record(.resolutionCancelled, runID: requestID)
-                coordinator.deliver(content, requestID: requestID) {
+                coordinator.deliver(content, requestID: requestID, finalizeContent: commitBadge) {
                     SynaraNotificationDiagnostics.record(.delivered, runID: requestID)
                 }
                 return
@@ -70,7 +83,7 @@ final class NotificationService: UNNotificationServiceExtension {
             if Task.isCancelled {
                 await resolutionGate.release()
                 SynaraNotificationDiagnostics.record(.resolutionCancelled, runID: requestID)
-                coordinator.deliver(content, requestID: requestID) {
+                coordinator.deliver(content, requestID: requestID, finalizeContent: commitBadge) {
                     SynaraNotificationDiagnostics.record(.delivered, runID: requestID)
                 }
                 return
@@ -127,6 +140,9 @@ final class NotificationService: UNNotificationServiceExtension {
                     filteringEnabled: SynaraNotificationCapabilities.filteringEnabled()
                 ) {
                     coordinator.deliver(suppressed, requestID: requestID) {
+                        if incomingPayloadBadge?.intValue == 0 {
+                            SynaraAppIconBadgeStore.clear()
+                        }
                         SynaraNotificationDiagnostics.record(.agentPolicySuppressed, runID: requestID)
                         SynaraNotificationDiagnostics.record(.delivered, runID: requestID)
                     }
@@ -135,7 +151,7 @@ final class NotificationService: UNNotificationServiceExtension {
             } else {
                 logger.error("preview stage=resolution-failed")
             }
-            coordinator.deliver(content, requestID: requestID) {
+            coordinator.deliver(content, requestID: requestID, finalizeContent: commitBadge) {
                 SynaraNotificationDiagnostics.record(.delivered, runID: requestID)
             }
         }
@@ -148,8 +164,12 @@ final class NotificationService: UNNotificationServiceExtension {
         SynaraNotificationDiagnostics.recordDeadlineDeliveries(for: expiredRequestIDs)
     }
 
-    private func deliver(_ content: UNNotificationContent, requestID: UUID) {
-        coordinator.deliver(content, requestID: requestID) {
+    private func deliver(
+        _ content: UNNotificationContent,
+        requestID: UUID,
+        commitBadge: ((UNMutableNotificationContent) -> Void)?
+    ) {
+        coordinator.deliver(content, requestID: requestID, finalizeContent: commitBadge) {
             SynaraNotificationDiagnostics.record(.delivered, runID: requestID)
         }
     }

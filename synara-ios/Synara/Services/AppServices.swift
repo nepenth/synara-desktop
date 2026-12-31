@@ -340,6 +340,9 @@ protocol PushServicing {
     func applyAppIconBadge(_ count: Int)
     /// Removes delivered notifications of rooms that no longer need attention.
     func removeDeliveredNotifications(forRoomIDs roomIDs: Set<String>)
+    /// Removes delivered room notifications, preserving local notices such as
+    /// failed background approval sends.
+    func removeAllDeliveredRoomNotifications()
     /// Removes delivered notifications for resolved events (e.g. decided approvals).
     func removeDeliveredNotifications(forEventIDs eventIDs: Set<String>)
 }
@@ -1407,6 +1410,8 @@ final class PlaceholderPushService: PushServicing {
         _ = roomIDs
     }
 
+    func removeAllDeliveredRoomNotifications() {}
+
     func removeDeliveredNotifications(forEventIDs eventIDs: Set<String>) {
         _ = eventIDs
     }
@@ -2071,6 +2076,7 @@ final class MockPushService: PushServicing {
     private(set) var appIconBadgeApplyCallCount = 0
     private(set) var removedDeliveredNotificationRoomIDs: [Set<String>] = []
     private(set) var removedDeliveredNotificationEventIDs: [Set<String>] = []
+    private(set) var removeAllDeliveredRoomNotificationsCallCount = 0
     private(set) var lastAppIconBadgeCount: Int?
     private(set) var tokenCallCount = 0
     private(set) var registrationFailureCallCount = 0
@@ -2174,6 +2180,10 @@ final class MockPushService: PushServicing {
 
     func removeDeliveredNotifications(forRoomIDs roomIDs: Set<String>) {
         removedDeliveredNotificationRoomIDs.append(roomIDs)
+    }
+
+    func removeAllDeliveredRoomNotifications() {
+        removeAllDeliveredRoomNotificationsCallCount += 1
     }
 
     func removeDeliveredNotifications(forEventIDs eventIDs: Set<String>) {

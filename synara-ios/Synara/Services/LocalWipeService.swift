@@ -138,6 +138,9 @@ struct AppLocalWipeService: LocalWiping {
         // the Matrix client.
         await sessionReadiness.resetForSignOut()
         roomList.clearCache()
+        SynaraAppIconBadgeStore.clear()
+        push.removeAllDeliveredRoomNotifications()
+        push.applyAppIconBadge(0)
         timeline.clearSessionCaches()
         drafts.clearAll()
         outgoingSends?.queue.clear()
