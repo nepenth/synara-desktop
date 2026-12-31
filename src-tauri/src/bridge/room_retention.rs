@@ -1,4 +1,4 @@
-//! Desktop bridge for `matrix_room_retention` through `Core::command`.
+//! Desktop bridge for `matrix_room_retention` through typed `Core` methods.
 
 use synara_core::app::room_profile::MatrixRoomRetentionSnapshot;
 use synara_core::transport::{MatrixIpcError, MatrixIpcErrorCategory};

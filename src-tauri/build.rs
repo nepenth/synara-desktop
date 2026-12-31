@@ -25,7 +25,6 @@ const DESKTOP_COMMANDS: &[&str] = &[
     "desktop_take_notification_responses",
     "desktop_open_external_url",
     "desktop_facebook_video",
-    "desktop_x_post",
     "desktop_link_preview",
     "desktop_save_file",
     "desktop_save_file_begin",

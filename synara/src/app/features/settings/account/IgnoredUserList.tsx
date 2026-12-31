@@ -6,7 +6,7 @@ import React, {
   useId,
   useState,
 } from 'react';
-import { Box, Button, Chip, Icon, Icons, Input, Spinner, Text } from 'folds';
+import { Icon, Icons, Box, Button, Chip, Input, Spinner, Text } from '../../../components/ui';
 import { InlineMessage } from '../../../components/inline-message';
 import { SettingsSection } from '../../../components/settings-layout';
 import { SequenceCard } from '../../../components/sequence-card';

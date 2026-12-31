@@ -1,9 +1,10 @@
-import { Box, ContainerColor, Text } from 'folds';
+import { ContainerColor } from '../../theme';
 import React, { ReactNode } from 'react';
 import classNames from 'classnames';
 import { BreakWord } from '../../styles/Text.css';
 import { ContainerColor as ContainerClr } from '../../styles/ContainerColor.css';
 import * as css from './styles.css';
+import { Box, Text } from '../ui';
 
 type InfoCardProps = {
   variant?: ContainerColor;

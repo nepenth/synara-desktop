@@ -1,6 +1,7 @@
 import React, { MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, Button, Icon, Icons, Text, color, config, toRem } from 'folds';
+import { Icon, Icons, Box, Button, Text } from '../../components/ui';
+import { color, config, toRem } from '../../theme';
 import { Page } from '../../components/page';
 import { SynaraMark } from '../auth/SynaraMark';
 import { getDirectCreatePath, getExplorePath, getHomeCreatePath } from '../pathUtils';

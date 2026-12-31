@@ -139,6 +139,7 @@ final class SharedCoreAgentApprovalHistoryService: AgentApprovalHistoryServicing
         let decision: AgentApprovalHistoryDecision
         switch item.decision {
         case .approveOnce: decision = .approveOnce
+        case .approveSession: decision = .approveSession
         case .approveAlways: decision = .approveAlways
         case .deny: decision = .deny
         }

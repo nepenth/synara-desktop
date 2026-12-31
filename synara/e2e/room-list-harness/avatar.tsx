@@ -1,8 +1,8 @@
 // Real avatar component. Display uses a synara-media URL and does not download bytes.
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Avatar, configClass, varsClass } from 'folds';
-import 'folds/dist/style.css';
+import { Avatar } from '../../src/app/components/ui';
+import { configClass, varsClass } from '../../src/app/theme';
 import { UserAvatar } from '../../src/app/components/user-avatar';
 import { setNativeIdentity } from '../../src/app/state/nativeIdentity';
 import { useNativeMatrixMediaSrc } from '../../src/app/hooks/useNativeMatrixMediaSrc';

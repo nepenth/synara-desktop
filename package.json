@@ -1,6 +1,6 @@
 {
   "name": "synara-desktop",
-  "version": "3.20.0",
+  "version": "3.22.0",
   "description": "Synara Desktop, a Matrix client for macOS and Linux with a shared Rust core.",
   "engines": {
     "node": ">=24.13.1"
@@ -13,7 +13,6 @@
     "sign:apt-repo": "scripts/sign-apt-repo.sh",
     "audit:matrix-public": "node scripts/audit-matrix-public.mjs",
     "check:matrix-boundaries": "node scripts/check-matrix-boundaries.mjs",
-    "test:matrix-rust-traceability-tooling": "node --test scripts/__tests__/feature-parity-traceability-v2.test.mjs",
     "inventory:matrix-sdk-usage": "node scripts/inventory-matrix-sdk-usage.mjs --write",
     "check:matrix-sdk-usage": "node scripts/inventory-matrix-sdk-usage.mjs --check",
     "check:docs": "node scripts/check-documentation-hygiene.mjs",
@@ -38,7 +37,8 @@
     "test:modernization": "npm --prefix synara run test:modernization",
     "typecheck:modernization": "npm --prefix synara run typecheck:modernization",
     "audit:build-cache": "node scripts/audit-build-cache.mjs",
-    "check:core-features": "node scripts/check-synara-core-production-features.mjs && node scripts/check-synara-nse-core-production-features.mjs"
+    "check:core-features": "node scripts/check-synara-core-production-features.mjs && node scripts/check-synara-nse-core-production-features.mjs",
+    "check:xtask": "cargo xtask check"
   },
   "keywords": [
     "matrix",

@@ -1,17 +1,17 @@
 import React, { FormEventHandler, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Box,
-  Text,
   Icon,
   Icons,
+  Box,
+  Button,
   IconButton,
   Input,
-  Button,
-  TextArea as TextAreaComponent,
-  Spinner,
   Scroll,
-  config,
-} from 'folds';
+  Spinner,
+  Text,
+  TextArea as TextAreaComponent,
+} from './ui';
+import { config } from '../theme';
 import { InlineMessage } from './inline-message';
 import { SettingsTonalButton } from '../features/settings/styles.css';
 import { Cursor } from '../plugins/text-area';

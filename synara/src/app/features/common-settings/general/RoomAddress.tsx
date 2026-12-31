@@ -1,18 +1,16 @@
 import React, { FormEventHandler, useCallback, useState } from 'react';
 import {
+  Icon,
+  Icons,
   Badge,
   Box,
   Button,
   Checkbox,
-  color,
-  config,
-  Icon,
-  Icons,
   Input,
   Spinner,
   Text,
-  toRem,
-} from 'folds';
+} from '../../../components/ui';
+import { color, config, toRem } from '../../../theme';
 import type { MatrixError } from '../../../utils/matrix';
 import { SettingTile } from '../../../components/setting-tile';
 import { SequenceCard } from '../../../components/sequence-card';

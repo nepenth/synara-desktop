@@ -1,5 +1,6 @@
 import React from 'react';
-import { Box, as, toRem } from 'folds';
+import { as, Box } from '../ui';
+import { toRem } from '../../theme';
 import * as css from './TypingIndicator.css';
 
 export type TypingIndicatorProps = {

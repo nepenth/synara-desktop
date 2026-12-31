@@ -1,4 +1,5 @@
-import { Badge, Box, Icon, IconButton, Icons, Spinner, Text, as, toRem } from 'folds';
+import { Icon, Icons, as, Badge, Box, IconButton, Spinner, Text } from '../ui';
+import { toRem } from '../../theme';
 import React, { ReactNode, useCallback } from 'react';
 import { EncryptedAttachmentInfo } from '../../../types/matrix/common';
 import { mimeTypeToExt } from '../../utils/mimeTypes';

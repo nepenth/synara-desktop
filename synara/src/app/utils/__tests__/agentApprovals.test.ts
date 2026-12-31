@@ -4,12 +4,14 @@ import {
   AGENT_APPROVAL_NATIVE_NOTIFICATION_ACTIONS,
   AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_ALWAYS,
   AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_ONCE,
+  AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_SESSION,
   AGENT_APPROVAL_NOTIFICATION_ACTION_DENY,
   AGENT_APPROVAL_NOTIFICATION_ACTION_REVIEW,
   AGENT_APPROVAL_NOTIFICATION_ACTIONS,
   AGENT_APPROVAL_NOTIFICATION_KIND,
   AGENT_APPROVAL_REACTION_APPROVE_ONCE,
   AGENT_APPROVAL_REACTION_DENY,
+  AGENT_APPROVAL_TTL_MS,
   buildAgentApprovalNativeActionDedupeKey,
   buildAgentApprovalNotificationText,
   createAgentApprovalNativeActionDedupeStore,
@@ -339,8 +341,78 @@ test('a Core-projected own decision reads as the decided state with its time', (
     'Approved once at t1700000060000.'
   );
   assert.equal(
+    describeAgentApprovalDecision({ decision: 'approve_session' }, at),
+    'Approved for session.'
+  );
+  assert.equal(
     describeAgentApprovalDecision({ decision: 'approve_always' }, at),
     'Approved always.'
   );
   assert.equal(describeAgentApprovalDecision({ decision: 'deny', decidedAt: 0 }, at), 'Denied.');
+});
+
+test('upstream Hermes headings, reason label, timeout window, and offered actions are parsed', () => {
+  const schedule =
+    "⚠️ **Hermes wants to schedule a job**\n```\nname: daily\n```\nWhy it was flagged: cron creation\n\nIf you don't answer within 15 minutes the job will NOT be created.\n\nYou can also click the reaction to approve:\n✅ = approve once\n🌀 = approve for this session\n♾️ = approve always\n❎ = deny";
+  const parsedSchedule = formatCoreAgentApprovalPrompt(schedule);
+  assert.equal(parsedSchedule.title, 'Approval Required: Scheduled Job');
+  assert.equal(parsedSchedule.body, 'cron creation');
+  assert.equal(parsedSchedule.ttlMs, 15 * 60 * 1000);
+  assert.deepEqual(parsedSchedule.offeredActions, [
+    AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_ONCE,
+    AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_SESSION,
+    AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_ALWAYS,
+    AGENT_APPROVAL_NOTIFICATION_ACTION_DENY,
+  ]);
+
+  const denyOnly = formatCoreAgentApprovalPrompt(
+    '⚠️ **Hermes wants to run a command that needs your OK**\nPreview shortened (25000 characters) and the full command could not be shown here, so only Deny is offered.'
+  );
+  assert.deepEqual(denyOnly.offeredActions, [AGENT_APPROVAL_NOTIFICATION_ACTION_DENY]);
+  assert.equal(denyOnly.ttlMs, AGENT_APPROVAL_TTL_MS);
+
+  const smartDeny = formatCoreAgentApprovalPrompt(
+    '⚠️ **Smart DENY — owner override for one operation:**\n```\nrm -rf /var/tmp/x\n```\nIf you don’t answer within 90 seconds it will NOT run.\n\n✅ = approve once\n🌀 = approve for this session\n♾️ = approve always\n❎ = deny'
+  );
+  assert.equal(smartDeny.title, 'Approval Required: Smart DENY Override');
+  assert.equal(smartDeny.ttlMs, 90_000);
+  assert.deepEqual(smartDeny.offeredActions, [
+    AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_ONCE,
+    AGENT_APPROVAL_NOTIFICATION_ACTION_DENY,
+  ]);
+
+  const paidVideo = formatCoreAgentApprovalPrompt(
+    "⚠️ **Hermes wants to start a paid video**\n```\nmodel: veo\n```\nIf you don't answer within 10 minutes it will NOT run."
+  );
+  assert.equal(paidVideo.title, 'Approval Required: Paid Video');
+  assert.equal(paidVideo.ttlMs, 10 * 60 * 1000);
+
+  const matrixSmartDeny = formatCoreAgentApprovalPrompt(
+    '⚠️ **Hermes wants to run a command that needs your OK**\n```\necho hi\n```\nSmart DENY: owner override applies to this one operation only.'
+  );
+  assert.equal(matrixSmartDeny.title, 'Approval Required: Smart DENY Override');
+
+  const spoofedTtl = formatCoreAgentApprovalPrompt(
+    "⚠️ **Hermes wants to run a command that needs your OK**\n```\necho 'will not finish within 2 hours'\n```"
+  );
+  assert.equal(spoofedTtl.ttlMs, AGENT_APPROVAL_TTL_MS);
+
+  assert.deepEqual(
+    planAgentApprovalNativeNotificationAction({
+      actionId: AGENT_APPROVAL_NOTIFICATION_ACTION_APPROVE_SESSION,
+      context: {
+        kind: AGENT_APPROVAL_NOTIFICATION_KIND,
+        roomId: '!room:matrix.org',
+        eventId: '$event:matrix.org',
+      },
+      eventResolved: true,
+      isApprovalPrompt: true,
+    }),
+    {
+      type: 'open-room',
+      roomId: '!room:matrix.org',
+      eventId: '$event:matrix.org',
+      reason: 'approve-session-requires-in-app-action',
+    }
+  );
 });

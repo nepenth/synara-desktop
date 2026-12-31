@@ -311,6 +311,32 @@ pub async fn download_media_bounded_with_progress(
     decrypt_attachment_bounded(ciphertext, file, max_bytes)
 }
 
+/// Download and, when needed, decrypt an original file for a plain or
+/// encrypted `MediaSource`, reporting [`MediaDownloadProgress`] as chunks arrive.
+pub async fn download_file_with_progress(
+    client: &Client,
+    source: MediaSource,
+    max_bytes: usize,
+    on_progress: MediaProgressSink<'_>,
+) -> Result<Vec<u8>, BoundedMediaError> {
+    let request = MediaRequestParameters {
+        source,
+        format: MediaFormat::File,
+    };
+    download_media_bounded_with_progress(client, &request, max_bytes, on_progress).await
+}
+
+/// Download original file bytes for an unencrypted `mxc://` URI, reporting
+/// [`MediaDownloadProgress`] as chunks arrive.
+pub async fn download_plain_mxc_file_with_progress(
+    client: &Client,
+    mxc_uri: matrix_sdk::ruma::OwnedMxcUri,
+    max_bytes: usize,
+    on_progress: MediaProgressSink<'_>,
+) -> Result<Vec<u8>, BoundedMediaError> {
+    download_file_with_progress(client, MediaSource::Plain(mxc_uri), max_bytes, on_progress).await
+}
+
 /// The bytes the homeserver serves for `request`'s URL and format, before any
 /// attachment decryption. At most `max_bytes` are buffered.
 pub(super) async fn download_network_bytes_bounded(

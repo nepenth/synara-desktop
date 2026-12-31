@@ -1,5 +1,5 @@
 import React, { ReactNode } from 'react';
-import { as, Avatar, Box, Icon, Icons, Text } from 'folds';
+import { as, Icon, Icons, Avatar, Box, Text } from '../ui';
 import type { EventedRoomReading, JsRoomMemberReading } from '../../utils/roomEvents';
 import { getMemberDisplayName } from '../../utils/room';
 import { getMxIdLocalPart } from '../../utils/matrix';

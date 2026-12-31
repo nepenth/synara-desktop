@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Box, Icon, IconButton, Icons, ProgressBar, Text } from 'folds';
+import { Icon, Icons, Box, IconButton, ProgressBar, Text } from '../../components/ui';
 import { revealSavedMatrixMediaFile } from '../../matrix/media';
 import {
   dismissNativeTimelineFileSave,

@@ -1,12 +1,13 @@
 import React, { MouseEventHandler, ReactNode, useCallback, useRef } from 'react';
 import {
+  Icon,
+  Icons,
+  as,
   Avatar,
   Badge,
   Box,
   Button,
-  Icon,
   IconButton,
-  Icons,
   Line,
   Overlay,
   OverlayBackdrop,
@@ -15,10 +16,8 @@ import {
   Text,
   Tooltip,
   TooltipProvider,
-  as,
-  color,
-  toRem,
-} from 'folds';
+} from '../../components/ui';
+import { color, toRem } from '../../theme';
 import FocusTrap from '../../components/FocusTrap';
 import type { RoomReading } from '../../utils/room';
 import { RoomAvatar, RoomIcon } from '../../components/room-avatar';

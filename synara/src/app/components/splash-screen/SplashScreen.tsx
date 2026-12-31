@@ -1,6 +1,6 @@
-import { Box, Text } from 'folds';
 import React, { ReactNode } from 'react';
 import * as css from './SplashScreen.css';
+import { Box, Text } from '../ui';
 
 type SplashScreenProps = {
   children: ReactNode;

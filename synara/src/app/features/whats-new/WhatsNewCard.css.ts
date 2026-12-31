@@ -1,5 +1,5 @@
 import { keyframes, style } from '@vanilla-extract/css';
-import { color, config, toRem } from 'folds';
+import { color, config, toRem } from '../../theme';
 import { floatingSurface } from '../../styles/Depth.css';
 import { MOTION_ALLOWED_QUERY } from '../../utils/motion';
 

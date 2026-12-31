@@ -1,5 +1,5 @@
 import { globalStyle, style } from '@vanilla-extract/css';
-import { color, config, DefaultReset, toRem } from 'folds';
+import { color, config, DefaultReset, toRem } from '../../theme';
 import * as editorCss from '../../components/editor/Editor.css';
 import { quietActionButton, raisedShadow } from '../../styles/Depth.css';
 

@@ -1,7 +1,9 @@
 # A7 timeline product actions
 
-Status: deterministic implementation complete; live Matrix interoperability
-proof **Not confirmed**.
+Status: deterministic implementation complete; 2026-12-29 live Core two-client
+proof **Confirmed** vote, report, and text forward (encrypted-to-encrypted,
+downgrade block, and confirmed downgrade); MatrixRTC `decline_call` live proof
+remains **Not confirmed**.
 
 ## Boundary
 
@@ -30,10 +32,10 @@ Wrong room, event, key, mutation, or projected reaction key still fails closed.
 
 | Slice        | Core authority and validation                                                                                                                                                                                                                  | Native presenter                                                                                                                                                                                   | Deterministic status   | Live status                                                  |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------ |
-| Vote         | Open Core poll capability; exact visible poll options, closed state, maximum selections, uniqueness, and shared poll-wire bounds are checked before the SDK send                                                                               | Accessible single/multi-select answers, clear vote, bounded selection, pending state                                                                                                               | Implemented and tested | **Not confirmed**                                            |
-| Report       | Remote-event Core capability; optional reason is trimmed and capped at 512 Unicode scalar values; exact source-event readback                                                                                                                  | Deliberate destructive confirmation, optional bounded reason, administrator disclosure                                                                                                             | Implemented and tested | **Not confirmed**                                            |
-| Forward      | Core projects only `text` for text/notice/emote and `media` for image/file/audio/video/sticker; every other semantic message fails closed; the write owner re-reads both rooms' encryption state and requires explicit downgrade authorization | Searchable joined-room target picker; quote only for text; forwarding consumes the required tri-state Core room projection, blocks Unknown/error, and asks for encrypted-to-cleartext confirmation | Implemented and tested | **Not confirmed**, including encrypted-to-encrypted readback |
-| Decline call | Remote active-call Core capability; SDK prepares and sends the decline event; exact new-event readback                                                                                                                                         | Accessible pending decline control on call rows                                                                                                                                                    | Implemented and tested | **Not confirmed**                                            |
+| Vote         | Open Core poll capability; exact visible poll options, closed state, maximum selections, uniqueness, and shared poll-wire bounds are checked before the SDK send                                                                               | Accessible single/multi-select answers, clear vote, bounded selection, pending state                                                                                                               | Implemented and tested | **Confirmed** (2026-12-29 live Core: vote sent and aggregated projection observed)                                                                                                                              |
+| Report       | Remote-event Core capability; optional reason is trimmed and capped at 512 Unicode scalar values; exact source-event readback                                                                                                                  | Deliberate destructive confirmation, optional bounded reason, administrator disclosure                                                                                                             | Implemented and tested | **Confirmed** (2026-12-29 live Core: homeserver accepted bounded report)                                                                                                                                        |
+| Forward      | Core projects only `text` for text/notice/emote and `media` for image/file/audio/video/sticker; every other semantic message fails closed; the write owner re-reads both rooms' encryption state and requires explicit downgrade authorization | Searchable joined-room target picker; quote only for text; forwarding consumes the required tri-state Core room projection, blocks Unknown/error, and asks for encrypted-to-cleartext confirmation | Implemented and tested | **Confirmed** for text (2026-12-29 live Core: encrypted→encrypted + decrypt readback, unconfirmed encrypted→cleartext blocked with `v-timeline-forward-encryption-downgrade-not-confirmed`, confirmed encrypted→cleartext + readback); media forward live not run |
+| Decline call | Remote active-call Core capability; SDK prepares and sends the decline event; exact new-event readback                                                                                                                                         | Accessible pending decline control on call rows                                                                                                                                                    | Implemented and tested | **Not confirmed** (live MatrixRTC client invite/decline round-trip still open)                                                                                                                                  |
 
 Desktop also consumes applicable Core action capabilities on membership, state,
 call, redacted, undecryptable, and fallback rows instead of silently dropping
@@ -78,10 +80,12 @@ live action-interoperability evidence.
 
 ## Explicitly open evidence
 
-No deterministic presenter or projection test proves a homeserver accepted and
-aggregated each action, an encrypted forward decrypted on a second device, or a
-decline interoperated with another call client. Those require live two-client
-evidence before promotion from **Not confirmed**.
+Vote, report, and text forwarding (including encrypted-to-encrypted decrypt
+readback and encrypted-to-cleartext downgrade blocking/confirmation) were
+confirmed live on 2026-12-29 through `SharedCore` with two authorized test
+accounts against an unencrypted room and an encrypted room. Media forwarding
+and MatrixRTC `decline_call` interoperability with a live call client remain
+**Not confirmed** before full promotion.
 
 ## Core timeline sequencing gates
 

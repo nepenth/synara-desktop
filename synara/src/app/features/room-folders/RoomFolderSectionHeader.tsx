@@ -1,9 +1,9 @@
 import React, { MouseEventHandler, useState } from 'react';
 import {
-  Box,
   Icon,
-  IconButton,
   Icons,
+  Box,
+  IconButton,
   Line,
   Menu,
   MenuItem,
@@ -11,10 +11,8 @@ import {
   RectCords,
   Spinner,
   Text,
-  color,
-  config,
-  toRem,
-} from 'folds';
+} from '../../components/ui';
+import { color, config, toRem } from '../../theme';
 import FocusTrap from '../../components/FocusTrap';
 import { NavSectionHeader } from '../../components/nav';
 import { UnreadBadge } from '../../components/unread-badge';

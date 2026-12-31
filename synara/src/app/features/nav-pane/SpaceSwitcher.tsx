@@ -10,7 +10,17 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Avatar, Icon, IconButton, Icons, Input, Menu, PopOut, RectCords, Text } from 'folds';
+import {
+  Icon,
+  Icons,
+  Avatar,
+  IconButton,
+  Input,
+  Menu,
+  PopOut,
+  RectCords,
+  Text,
+} from '../../components/ui';
 import { useAtom } from 'jotai';
 import {
   draggable,

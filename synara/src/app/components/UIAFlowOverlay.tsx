@@ -1,17 +1,17 @@
 import React, { ReactNode } from 'react';
 import {
-  Overlay,
-  OverlayBackdrop,
-  Box,
-  config,
-  Text,
-  TooltipProvider,
-  Tooltip,
   Icons,
   Icon,
+  Box,
   Chip,
   IconButton,
-} from 'folds';
+  Overlay,
+  OverlayBackdrop,
+  Text,
+  Tooltip,
+  TooltipProvider,
+} from './ui';
+import { config } from '../theme';
 import FocusTrap from './FocusTrap';
 import { ModalDialogBox } from './modal-dialog';
 

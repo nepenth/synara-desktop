@@ -8,7 +8,8 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Box, Button, Icon, Icons, Spinner, Text, color, config, toRem } from 'folds';
+import { Icon, Icons, Box, Button, Spinner, Text } from '../../components/ui';
+import { color, config, toRem } from '../../theme';
 import { createPortal } from 'react-dom';
 import { ConfirmDialog } from '../../components/confirm-dialog';
 import { SettingTile } from '../../components/setting-tile';

@@ -1,5 +1,5 @@
 import { style } from '@vanilla-extract/css';
-import { color, config } from 'folds';
+import { color, config } from '../../theme';
 
 export const SplashScreen = style({
   flex: '1 1 0',

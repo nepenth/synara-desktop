@@ -1,5 +1,6 @@
 import React, { FormEventHandler, ReactNode, useCallback, useState } from 'react';
-import { Box, Text, Button, Icon, Icons, Spinner, config } from 'folds';
+import { Icon, Icons, Box, Button, Spinner, Text } from './ui';
+import { config } from '../theme';
 import { PasswordInput } from './password-input';
 import { InlineMessage } from './inline-message';
 import { ConfirmDialog } from './confirm-dialog';

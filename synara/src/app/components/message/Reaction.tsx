@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Text, as } from 'folds';
+import { as, Box, Text } from '../ui';
 import classNames from 'classnames';
 import * as css from './Reaction.css';
 import { getShortcodeForEmoji } from '../../plugins/emoji';

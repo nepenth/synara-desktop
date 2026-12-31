@@ -1,4 +1,4 @@
-//! Desktop bridge for MatrixRTC transport snapshot/refresh through `Core::command`.
+//! Desktop bridge for MatrixRTC transport snapshot/refresh through typed `Core` methods.
 //!
 //! Core owns `NativeRtcTransportsOwner` after the shell attaches it. React
 //! still invokes `matrix_rtc_transports_snapshot` / `refresh`. This is not a

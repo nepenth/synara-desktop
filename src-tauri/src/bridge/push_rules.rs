@@ -1,4 +1,4 @@
-//! Desktop bridges for homeserver push rules through `Core::command`.
+//! Desktop bridges for homeserver push rules through typed `Core` methods.
 
 use synara_core::app::notifications::{MatrixPushRulesSnapshot, MatrixPushRulesWriteResult};
 use synara_core::transport::{MatrixIpcError, MatrixIpcErrorCategory};

@@ -1,17 +1,17 @@
 import React, { ReactNode, useCallback, useEffect, useState } from 'react';
 import {
+  Icon,
+  Icons,
+  as,
   Badge,
   Box,
   Button,
   Chip,
-  Icon,
-  Icons,
   Spinner,
   Text,
   Tooltip,
   TooltipProvider,
-  as,
-} from 'folds';
+} from '../../ui';
 import classNames from 'classnames';
 import { BlurhashCanvas } from 'react-blurhash';
 import {

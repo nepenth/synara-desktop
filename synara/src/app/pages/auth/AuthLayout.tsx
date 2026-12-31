@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect } from 'react';
 import { hasSessionExpiryNotice } from '../../utils/sessionExpiry';
-import { Icon, Icons, Scroll, Spinner, Text } from 'folds';
+import { Icon, Icons, Scroll, Spinner, Text } from '../../components/ui';
 import {
   Outlet,
   generatePath,

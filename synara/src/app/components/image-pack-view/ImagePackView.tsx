@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, IconButton, Text, Icon, Icons, Scroll, Chip } from 'folds';
+import { Icon, Icons, Box, Chip, IconButton, Scroll, Text } from '../ui';
 import { PackAddress } from '../../plugins/custom-emoji';
 import { Page, PageHeader, PageContent } from '../page';
 import { RoomImagePack } from './RoomImagePack';

@@ -2,6 +2,7 @@ import Foundation
 
 enum AgentApprovalHistoryDecision: String, Equatable {
     case approveOnce = "approve_once"
+    case approveSession = "approve_session"
     case approveAlways = "approve_always"
     case deny
 }
@@ -57,6 +58,8 @@ enum AgentApprovalHistoryProjection {
         switch decision {
         case .approveOnce:
             return String(localized: "Approved once")
+        case .approveSession:
+            return String(localized: "Approved for session")
         case .approveAlways:
             return String(localized: "Approved always")
         case .deny:

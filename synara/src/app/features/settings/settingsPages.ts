@@ -13,6 +13,7 @@ export enum SettingsPages {
   AccountPage = 'account',
   SecurityPage = 'security',
   DevicesPage = 'sessions',
+  AgentsPage = 'agents',
   AdvancedPage = 'advanced',
   DiagnosticsPage = 'diagnostics',
   AboutPage = 'about',
@@ -47,6 +48,17 @@ export type SettingsLocation = {
 export const GIF_SEARCH_SETTING: SettingsLocation = {
   page: SettingsPages.MediaPage,
   setting: 'GIF search',
+};
+
+/** Where configured AI agent accounts live. */
+export const AGENTS_SETTINGS: SettingsLocation = {
+  page: SettingsPages.AgentsPage,
+  setting: 'Agent accounts',
+};
+
+/** Where the Voice assistant provider and preferences live. */
+export const VOICE_ASSISTANT_SETTINGS: SettingsLocation = {
+  page: SettingsPages.VoicePage,
 };
 
 /**

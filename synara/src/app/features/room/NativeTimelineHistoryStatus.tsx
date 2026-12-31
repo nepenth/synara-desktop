@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Button, Spinner, Text, color, config } from 'folds';
+import { color, config } from '../../theme';
 import type { TimelineHistoryOverlayKind } from '../../utils/timelinePagination';
 import * as htmlCss from './nativeTimelineHtml.css';
+import { Button, Spinner, Text } from '../../components/ui';
 
 const LOADING_CHROME_DELAY_MS = 320;
 const LOADING_CHROME_HOLD_MS = 480;
@@ -104,7 +105,7 @@ function NativeTimelineHistoryStatusView({
           data-timeline-history-status="loading"
           data-timeline-history-edge={edge}
         >
-          <Spinner size="200" variant="Secondary" aria-label={copy.loadingLabel} />
+          <Spinner size="200" variant="Secondary" aria-hidden="true" />
           <Text size="T300">{copy.loadingText}</Text>
         </div>
       ) : null}

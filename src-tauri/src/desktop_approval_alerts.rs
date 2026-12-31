@@ -12,8 +12,10 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+#[cfg(test)]
+use synara_core::app::agent_approvals::AGENT_APPROVAL_TTL_MS;
 use synara_core::app::agent_approvals::{
-    classify_agent_approval, is_eligible_agent_approval_prompt, AGENT_APPROVAL_TTL_MS,
+    classify_agent_approval, is_eligible_agent_approval_prompt, AGENT_APPROVAL_MAX_TTL_MS,
 };
 use synara_core::app::timeline::{
     NativeAgentApprovalInboxItem, NativeAgentApprovalInboxStatus, NativeTimelineItem,
@@ -264,9 +266,9 @@ fn approval_alert(
         key,
         TrackedApprovalAlert {
             session_generation,
-            // The prompt was sent before it was posted, so it expires no
-            // later than this; the first readback narrows it.
-            expires_at_ms: now_ms.saturating_add(AGENT_APPROVAL_TTL_MS),
+            // The prompt was sent before it was posted; the first readback
+            // narrows this upper bound to the prompt's own parsed expiry.
+            expires_at_ms: now_ms.saturating_add(AGENT_APPROVAL_MAX_TTL_MS),
             seen_pending_in_inbox: false,
         },
     ))
@@ -609,7 +611,7 @@ mod tests {
         };
         let (tracked_key, tracked) = approval_alert(&payload, Some(3), NOW).unwrap();
         assert_eq!(tracked_key, key("$prompt"));
-        assert_eq!(tracked.expires_at_ms, NOW + AGENT_APPROVAL_TTL_MS);
+        assert_eq!(tracked.expires_at_ms, NOW + AGENT_APPROVAL_MAX_TTL_MS);
         assert_eq!(tracked.session_generation, Some(3));
         assert_eq!(tracked_key.dismiss_key().as_deref(), Some("event:$prompt"));
 

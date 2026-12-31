@@ -568,6 +568,7 @@
     "@user:server": {},
     "A Matrix client for iOS, macOS, Windows, and Linux.": {},
     "A Matrix client for iOS, macOS, and Linux.": {},
+    "AI & Agents": {},
     "APNs device tokens and Matrix pusher registration are used only when notifications are enabled.": {},
     "APNs registration failed": {},
     "APNs registration failed; existing pusher retained": {},
@@ -667,6 +668,7 @@
     "Agent notification settings could not be loaded. Check your connection and try again.": {},
     "Agent notifications": {},
     "Agent room": {},
+    "Agent settings could not be loaded. Check your connection and try again.": {},
     "Agents": {},
     "Alias /%@": {},
     "Aliases And Avatar": {},
@@ -696,12 +698,14 @@
     "Approvals": {},
     "Approve always": {},
     "Approve always permanently trusts this command pattern. Confirm only if you intend to allow it without future prompts.": {},
+    "Approve for session": {},
     "Approve once": {},
     "Approve once and Deny work from the Lock Screen and Apple Watch without unlocking your iPhone.": {},
     "Approve once requires unlocking your iPhone first. Deny works without unlocking.": {},
     "Approve once without unlocking": {},
     "Approve the request from one of your already trusted sessions.": {},
     "Approved always": {},
+    "Approved for session": {},
     "Approved once": {},
     "Asks for confirmation before logging out of this device": {},
     "Assistant speaking (interruptible)": {},
@@ -887,6 +891,7 @@
     "Confirm before forwarding from an encrypted room to an unencrypted room.": {},
     "Confirm email": {},
     "Confirming the reset removes your key backup and recovery key. Cancelling before you confirm leaves them unchanged.": {},
+    "Connect a voice provider above to start a direct conversation outside any Matrix room.": {},
     "Connect any OpenAI Realtime or Gemini Live endpoint over trusted wss:// (or loopback ws://). Leave blank to hide Live Voice controls across rooms. Endpoint preferences sync via Matrix account data; API keys and tokens are encrypted via Matrix Secret Storage (Recovery) with local Keychain fallback.": {
       "extractionState": "manual",
       "localizations": {
@@ -1256,6 +1261,7 @@
     "Hide key": {},
     "Hide password": {},
     "Hide typing & read receipts": {},
+    "Hold the Talk button while speaking.": {},
     "Hold to Talk": {},
     "Hold to speak": {},
     "Hold to speak with playback mic-mute guard.": {
@@ -1319,6 +1325,7 @@
     "Jumps to the message": {},
     "Keep looking": {},
     "Keep mine": {},
+    "Keep the mic open; you can interrupt while the assistant speaks.": {},
     "Key backup": {},
     "Key recovery": {},
     "Key recovery is incomplete. Review Security to protect access to encrypted history.": {},
@@ -1622,6 +1629,7 @@
     "Opens the thread.": {},
     "Opens the video in your browser": {},
     "Opens your homeserver's sign-in page securely, then returns to Synara.": {},
+    "Optional Voice assistant providers, GIF search, link previews, and third-party embeds are contacted only when configured or enabled.": {},
     "Other…": {},
     "Overdue": {},
     "PTT": {},
@@ -1954,6 +1962,7 @@
         }
       }
     },
+    "Session": {},
     "Session changed, updating push registration": {},
     "Session logged out.": {},
     "Session logout is unavailable.": {},
@@ -1979,7 +1988,7 @@
     "Show formatting toolbar": {},
     "Show message content in notifications": {},
     "Show password": {},
-    "Show the post and play its video for x.com links. Your device contacts X, which can see your IP address.": {},
+    "Show X's official embed and play its video for x.com links. Your device loads the embed from X in temporary storage; X can see your IP address.": {},
     "Show who reacted": {},
     "Shows account details, settings, and logout": {},
     "Shows the original message": {},
@@ -2100,9 +2109,11 @@
         }
       }
     },
+    "Synced via Recovery": {},
     "Syncing": {},
     "Syncing history…": {},
     "System": {},
+    "Talk directly with your configured voice provider outside any Matrix room, or start a room session from any room’s header.": {},
     "Talking": {
       "localizations": {
         "en": {
@@ -2359,6 +2370,8 @@
       }
     },
     "Voice Summary": {},
+    "Voice assistant": {},
+    "Voice assistant & media": {},
     "Voice controls": {},
     "Voice controls (On)": {},
     "Voice endpoint not configured": {},

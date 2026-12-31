@@ -1,4 +1,4 @@
-import { IconName, IconSrc } from 'folds';
+import { IconName, IconSrc } from '../components/ui';
 
 export const bytesToSize = (bytes: number): string => {
   const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];

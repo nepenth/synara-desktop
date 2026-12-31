@@ -1,8 +1,9 @@
 import React, { useEffect, useCallback, FormEventHandler } from 'react';
-import { Text, Box, Button, config, Input } from 'folds';
+import { config } from '../../theme';
 import { Dialog } from '../modal-dialog';
 import { AuthStageType } from '../../utils/matrix-uia';
 import { StageComponentProps } from './types';
+import { Box, Button, Input, Text } from '../ui';
 
 function RegistrationTokenErrorDialog({
   title,

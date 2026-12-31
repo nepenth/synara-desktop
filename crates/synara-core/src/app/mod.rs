@@ -7,6 +7,10 @@
 
 #[cfg(feature = "full-app")]
 pub mod account_data;
+/// Re-exported Matrix SDK client type for shell adapters that hold a live
+/// session handle without depending on `matrix-sdk` directly.
+#[cfg(feature = "full-app")]
+pub type SessionClient = matrix_sdk::Client;
 pub mod agent_approvals;
 pub mod agent_questions;
 pub mod audio_container;

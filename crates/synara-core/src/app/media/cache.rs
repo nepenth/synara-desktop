@@ -31,6 +31,8 @@ use matrix_sdk::{
 };
 use sha2::{Digest, Sha256};
 
+pub use matrix_sdk::ruma::OwnedMxcUri;
+
 use super::bounded::{
     decrypt_attachment_bounded, download_network_bytes_bounded, BoundedMediaError,
 };
@@ -384,6 +386,72 @@ pub async fn fetch_media_cached(
         }
     }
     Ok(bytes)
+}
+
+/// Fetch a bounded server thumbnail for a plain `MediaSource`.
+/// Returns `Ok(None)` for encrypted sources because homeservers cannot
+/// thumbnail encrypted attachments.
+pub async fn fetch_thumbnail_bytes(
+    client: &Client,
+    source: &MediaSource,
+    width: u32,
+    height: u32,
+    crop: bool,
+    max_bytes: usize,
+) -> Result<Option<Vec<u8>>, BoundedMediaError> {
+    let MediaSource::Plain(_) = source else {
+        return Ok(None);
+    };
+    let mut settings = matrix_sdk::media::MediaThumbnailSettings::new(width.into(), height.into());
+    settings.method = if crop {
+        matrix_sdk::ruma::api::client::media::get_content_thumbnail::v3::Method::Crop
+    } else {
+        matrix_sdk::ruma::api::client::media::get_content_thumbnail::v3::Method::Scale
+    };
+    let request = MediaRequestParameters {
+        source: source.clone(),
+        format: MediaFormat::Thumbnail(settings),
+    };
+    fetch_media_cached(client, &request, max_bytes)
+        .await
+        .map(Some)
+}
+
+/// Fetch bounded original file bytes for a plain or encrypted `MediaSource`.
+pub async fn fetch_file_bytes(
+    client: &Client,
+    source: MediaSource,
+    max_bytes: usize,
+) -> Result<Vec<u8>, BoundedMediaError> {
+    let request = MediaRequestParameters {
+        source,
+        format: MediaFormat::File,
+    };
+    fetch_media_cached(client, &request, max_bytes).await
+}
+
+/// Fetch a bounded thumbnail for an unencrypted `mxc://` URI.
+pub async fn fetch_plain_mxc_thumbnail_bytes(
+    client: &Client,
+    mxc_uri: matrix_sdk::ruma::OwnedMxcUri,
+    width: u32,
+    height: u32,
+    crop: bool,
+    max_bytes: usize,
+) -> Result<Vec<u8>, BoundedMediaError> {
+    let source = MediaSource::Plain(mxc_uri);
+    fetch_thumbnail_bytes(client, &source, width, height, crop, max_bytes)
+        .await?
+        .ok_or(BoundedMediaError::InvalidUri)
+}
+
+/// Fetch bounded original file bytes for an unencrypted `mxc://` URI.
+pub async fn fetch_plain_mxc_file_bytes(
+    client: &Client,
+    mxc_uri: matrix_sdk::ruma::OwnedMxcUri,
+    max_bytes: usize,
+) -> Result<Vec<u8>, BoundedMediaError> {
+    fetch_file_bytes(client, MediaSource::Plain(mxc_uri), max_bytes).await
 }
 
 #[cfg(test)]

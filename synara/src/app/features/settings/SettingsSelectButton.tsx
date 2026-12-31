@@ -1,6 +1,6 @@
 import React, { forwardRef, type MouseEventHandler, type ReactNode } from 'react';
 import classNames from 'classnames';
-import { Button, Icon, Icons, Text } from 'folds';
+import { Icon, Icons, Button, Text } from '../../components/ui';
 import * as css from './SettingsSelectButton.css';
 
 export type SettingsSelectButtonProps = {

@@ -16,17 +16,17 @@ import FocusTrap, { returnFocusOrFallback } from '../../components/FocusTrap';
 import { Modal } from '../../components/modal-dialog';
 import { ErrorBoundary } from 'react-error-boundary';
 import {
+  Icon,
+  Icons,
   Avatar,
   Box,
   Button,
   Checkbox,
-  Icon,
   IconButton,
-  Icons,
   Input,
+  Line,
   Menu,
   MenuItem,
-  Line,
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
@@ -38,9 +38,8 @@ import {
   TextArea,
   Tooltip,
   TooltipProvider,
-  config,
-  toRem,
-} from 'folds';
+} from '../../components/ui';
+import { config, toRem } from '../../theme';
 import { EmojiBoard } from '../../components/emoji-board';
 import { AgentApprovalCard } from '../../components/agent-approval/AgentApprovalCard';
 import { AgentQuestionCard } from '../../components/agent-question/AgentQuestionCard';
@@ -141,7 +140,7 @@ import colorMXID from '../../../util/colorMXID';
 import { nameInitials } from '../../utils/common';
 import { invokeDesktopWithAvailability, isSynaraDesktop } from '../../utils/desktop';
 import { stopPropagation } from '../../utils/keyboard';
-import { AGENT_APPROVAL_TTL_MS, formatCoreAgentApprovalPrompt } from '../../utils/agentApprovals';
+import { formatCoreAgentApprovalPrompt } from '../../utils/agentApprovals';
 import { composerErrorMessage } from './composerSendError';
 import { NativeFormattedBody, useNativePermalink } from './nativeTimelineFormattedBody';
 import { NativePlainMessageBody, NativeTimelineLinkUnfurl } from './nativeLinkUnfurlCard';
@@ -850,7 +849,7 @@ const NativeTimelineRowActions = ({
           void summarizeMessageWithLiveVoice({ roomId, text: body, senderName })
             .then((next) => {
               if (!next) {
-                showToast('Configure Live Voice in Settings → Voice first');
+                showToast('Configure Voice assistant in Settings → Voice assistant first');
               }
             })
             .catch((err: unknown) => {
@@ -1641,7 +1640,9 @@ const NativeTimelineRowActionSurface = ({
                     })
                       .then((next) => {
                         if (!next) {
-                          showToast('Configure Live Voice in Settings → Voice first');
+                          showToast(
+                            'Configure Voice assistant in Settings → Voice assistant first'
+                          );
                         }
                       })
                       .catch((err: unknown) => {
@@ -2875,7 +2876,7 @@ const NativeTimelineRowImpl = ({
                         coreEligible: true,
                         decision: row.agentApprovalDecision,
                         expiresAt: originServerTs
-                          ? originServerTs + AGENT_APPROVAL_TTL_MS
+                          ? originServerTs + approvalPrompt.ttlMs
                           : undefined,
                       }}
                     />

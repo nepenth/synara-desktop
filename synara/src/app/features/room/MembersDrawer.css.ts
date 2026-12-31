@@ -1,5 +1,5 @@
 import { keyframes, style } from '@vanilla-extract/css';
-import { config, toRem } from 'folds';
+import { config, toRem } from '../../theme';
 
 export const MembersDrawer = style({
   width: toRem(266),

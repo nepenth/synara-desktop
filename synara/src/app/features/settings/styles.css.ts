@@ -1,5 +1,5 @@
 import { globalStyle, style } from '@vanilla-extract/css';
-import { color, config, toRem } from 'folds';
+import { color, config, toRem } from '../../theme';
 import { quietInteractiveSurface } from '../../styles/Depth.css';
 
 /**

@@ -1,5 +1,15 @@
 import React, { useCallback, useEffect, useId, useState } from 'react';
-import { Badge, Box, Button, Icon, Icons, Input, Spinner, Switch, Text } from 'folds';
+import {
+  Icon,
+  Icons,
+  Badge,
+  Box,
+  Button,
+  Input,
+  Spinner,
+  Switch,
+  Text,
+} from '../../../components/ui';
 import { useTranslation } from 'react-i18next';
 import { SequenceCard } from '../../../components/sequence-card';
 import { useSetting } from '../../../state/hooks/settings';
@@ -88,7 +98,7 @@ function WidgetsSetting() {
       {experimentalWidgetsEnabled && (
         <Box direction="Column" gap="200">
           <Text size="T200" priority="300">
-            Agent widget URLs stay on this device. Loopback is allowed only here; room-state widgets
+            Custom widget URLs stay on this device. Localhost is allowed only here; room widgets
             cannot load localhost.
           </Text>
           {agentWidgetEntries.map((entry) => (
@@ -107,7 +117,7 @@ function WidgetsSetting() {
                 outlined
                 radii="300"
                 before={<Icon size="100" src={Icons.Delete} />}
-                aria-label={`Remove agent widget ${entry.name}`}
+                aria-label={`Remove custom widget ${entry.name}`}
                 onClick={() => setConfirmRemoveWidget({ id: entry.id, name: entry.name })}
               >
                 <Text size="B300">Remove</Text>
@@ -117,7 +127,7 @@ function WidgetsSetting() {
           <Box direction="Column" gap="200">
             <Box direction="Column" gap="100">
               <Text as="label" size="L400" priority="300" htmlFor={agentNameId}>
-                Agent name
+                Widget name
               </Text>
               <Input
                 id={agentNameId}
@@ -165,7 +175,7 @@ function WidgetsSetting() {
                 setAgentUrl('');
               }}
             >
-              <Text size="B300">Add agent widget</Text>
+              <Text size="B300">Add custom widget</Text>
             </Button>
           </Box>
         </Box>
@@ -173,7 +183,7 @@ function WidgetsSetting() {
       {confirmRemoveWidget && (
         <ConfirmDialog
           title={`Remove "${confirmRemoveWidget.name}" widget?`}
-          description="This agent widget URL will be removed from this device."
+          description="This custom widget URL will be removed from this device."
           confirmLabel="Remove"
           tone="critical"
           onConfirm={() => {

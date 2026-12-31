@@ -1,5 +1,5 @@
 import React, { ReactNode, useEffect, useMemo, useRef } from 'react';
-import { color, config, configClass, varsClass } from 'folds';
+import { color, config, configClass, varsClass } from '../theme';
 import {
   DarkTheme,
   LightTheme,

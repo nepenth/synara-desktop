@@ -1,17 +1,16 @@
 import React, { FormEventHandler, useCallback, useEffect, useState } from 'react';
 import {
-  Box,
-  Button,
-  color,
-  config,
   Icon,
   Icons,
+  Box,
+  Button,
   Input,
   Spinner,
   Switch,
   Text,
   TextArea,
-} from 'folds';
+} from '../../components/ui';
+import { color, config } from '../../theme';
 import { SettingTile } from '../../components/setting-tile';
 import { SequenceCard } from '../../components/sequence-card';
 import {

@@ -1,4 +1,5 @@
-import { Box, Button, color, config, Icon, Icons, Spinner, Text, Input } from 'folds';
+import { Icon, Icons, Box, Button, Input, Spinner, Text } from '../ui';
+import { color, config } from '../../theme';
 import React, { useCallback, useRef, useState } from 'react';
 import { useRoom } from '../../hooks/useRoom';
 import { CutoutCard } from '../cutout-card';

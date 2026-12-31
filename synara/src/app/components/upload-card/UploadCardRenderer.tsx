@@ -1,5 +1,6 @@
 import React, { ReactNode, useEffect } from 'react';
-import { Box, Chip, Icon, IconButton, Icons, Spinner, Text, color, config, toRem } from 'folds';
+import { Icon, Icons, Box, Chip, IconButton, Spinner, Text } from '../ui';
+import { color, config, toRem } from '../../theme';
 import { UploadCard, UploadCardError, UploadCardProgress } from './UploadCard';
 import {
   UploadStatus,

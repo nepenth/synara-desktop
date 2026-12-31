@@ -1,5 +1,6 @@
 import React, { FormEventHandler, useCallback, useState } from 'react';
-import { Badge, Box, Button, color, config, Icon, Icons, Spinner, Text } from 'folds';
+import { Icon, Icons, Badge, Box, Button, Spinner, Text } from './ui';
+import { color, config } from '../theme';
 import { InlineMessage } from './inline-message';
 import { InfoCard } from './info-card';
 import { showToast } from './toast';

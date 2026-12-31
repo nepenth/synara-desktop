@@ -1,0 +1,8 @@
+Synara 3.21.0 aligns Hermes agent approval and clarify cards with upstream Matrix conventions, streamlines shared Rust core ownership (ADR 0008), and fixes iOS X embed viewport scaling, height sizing, and inline video playback.
+
+What to test:
+- Open a Hermes agent approval card and verify Approve for session, scheduled-job titles, why-flagged reasons, and live countdown expiry render clearly.
+- Check a Deny-only approval card (including at larger Dynamic Type sizes) and verify only valid actions appear and generic reaction pills/quick-react menus stay hidden on approval rows.
+- Answer a plain-text multi-select clarify prompt using comma- or space-separated choices and confirm the card settles accurately.
+- Share or open rooms with X post and video links on iPhone and iPad; verify the embed scales to room width, shrinks cleanly to fit loaded content height, plays videos inline, and opens links externally in Safari.
+- Spot-check Live Voice and general timeline/room navigation stability, and confirm Settings › About › What's New shows 3.21.0.

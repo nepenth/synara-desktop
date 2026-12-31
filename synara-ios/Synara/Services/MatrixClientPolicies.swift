@@ -54,30 +54,3 @@ enum SecuritySettingsVerificationPolicy {
     }
 }
 
-enum RoomUnreadPresentation {
-    static func make(
-        membership: RoomSummary.Membership,
-        numUnreadMessages: UInt64 = 0,
-        numUnreadNotifications: UInt64 = 0,
-        numUnreadMentions: UInt64 = 0,
-        isMarkedUnread: Bool = false
-    ) -> (unreadCount: Int, hasHighlight: Bool) {
-        let coreMembership: SynaraCore.RoomUnreadMembership
-        switch membership {
-        case .joined:
-            coreMembership = .joined
-        case .invited:
-            coreMembership = .invited
-        }
-
-        let projection = SynaraCore.roomUnreadPresentation(
-            membership: coreMembership,
-            numUnreadMessages: numUnreadMessages,
-            numUnreadNotifications: numUnreadNotifications,
-            numUnreadMentions: numUnreadMentions,
-            isMarkedUnread: isMarkedUnread
-        )
-        return (Int(projection.unreadCount), projection.hasHighlight)
-    }
-}
-

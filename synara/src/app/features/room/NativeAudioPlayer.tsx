@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
-import { Icon, IconButton, Icons, Text } from 'folds';
+import { Icon, Icons, IconButton, Text } from '../../components/ui';
 import type { NativeTimelineMediaHandle } from './nativeTimelineView';
 import {
   startNativeTimelineFileSave,

@@ -3,7 +3,7 @@
 [package]
 publish.workspace = true
 name = "synara"
-version = "3.20.0"
+version = "3.22.0"
 description = "A modern Matrix client"
 authors.workspace = true
 license.workspace = true
@@ -16,9 +16,9 @@ rust-version.workspace = true
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-# X post embeds fetch public post JSON natively (desktop_x_embed.rs); the
-# crate is already in the graph through synara-core. Link previews use
-# synara-core's fetcher (app::link_preview).
+# Facebook video embeds live in crates/synara-embeds; link previews live in
+# synara-core (app::link_preview). X embeds use X's official Tweet.html frame.
+# reqwest remains for desktop HTTP helpers.
 reqwest = { workspace = true, features = ["rustls", "http2"] }
 serde_json = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
@@ -29,6 +29,8 @@ synara-core = { path = "../crates/synara-core", version = "0.1.0", default-featu
   "search-index",
   "x509-identity",
 ] }
+synara-embeds = { workspace = true }
+synara-live-voice = { workspace = true }
 keyring = { version = "3.6.3", default-features = false, features = [
   "apple-native",
   "linux-native-sync-persistent",
@@ -50,33 +52,9 @@ tauri-plugin-notification = "2"
 tauri-plugin-opener = "2"
 url = { workspace = true }
 mime = { workspace = true }
-# P1.2 + P2.3: Matrix Rust SDK exact pin (program: matrix-sdk-0.21.0 @ 7cc00562…).
-# default-features=false; approved features only (sqlite + bundled-sqlite for desktop stores).
-# rustls-aws-lc-rs is required with default-features=false so rustls has a crypto
-# provider (0.19.0 breaking change; previously arrived via reqwest's rustls default).
-# matrix-sdk-ui transitively enables matrix-sdk/e2e-encryption via feature unification.
-# automatic-room-key-forwarding stays off: forwarded keys are unauthenticated,
-# and history comes from the encrypted key backup instead.
-matrix-sdk = { workspace = true, features = [
-  "sqlite",
-  "bundled-sqlite",
-  "rustls-aws-lc-rs",
-  # SDK capability features (2026-08-10 best-practice pass):
-  # - markdown: timeline/event formatting (ruma/markdown)
-  # - qrcode: QR verification (also enables e2e-encryption, already on via
-  #   matrix-sdk-ui feature unification)
-  "markdown",
-  "qrcode",
-  "unstable-msc3814",
-  "unstable-msc4426",
-  # Experimental widget host compile pin. Runtime enablement is a separate
-  # in-client setting (default off). Do not add experimental-send-custom-to-device
-  # here; it arrives transitively via experimental-widgets.
-  "experimental-widgets",
-  # Desktop-only local message index. Do not enable on NSE / iOS SharedCore.
-  "experimental-search",
-  "experimental-encrypted-state-events",
-] }
+# Matrix SDK (`matrix-sdk`, `matrix-sdk-ui`, `matrix-sdk-crypto`, `matrix-sdk-sqlite`,
+# `ruma`) is owned exclusively by `synara-core` in production. Desktop keeps
+# `matrix-sdk` / `matrix-sdk-ui` in `[dev-dependencies]` for integration tests.
 # Runtime for Matrix client open/drop (also used by matrix-sdk). Kept direct so
 # SdkClientHandle can shut down SQLite pools outside an ambient async context.
 tokio = { workspace = true, features = ["rt", "rt-multi-thread", "macros", "time", "net", "sync"] }
@@ -109,7 +87,7 @@ tauri-plugin-single-instance = "2.4.5"
 notify-rust = "4.17"
 # v2_20: the web-process-terminated signal (desktop_rendering_host).
 webkit2gtk = { version = "2.0.2", features = ["v2_20"] }
-zbus = "5.19.0"
+zbus = "5.19.2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 mac-notification-sys = "0.6.12"

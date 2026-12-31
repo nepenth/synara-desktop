@@ -1,4 +1,4 @@
-//! Desktop bridge for `matrix_backup_status` through `Core::command`.
+//! Desktop bridge for `matrix_backup_status` through typed `Core` methods.
 
 use synara_core::app::backup::NativeBackupStatus;
 use synara_core::transport::{MatrixIpcError, MatrixIpcErrorCategory};

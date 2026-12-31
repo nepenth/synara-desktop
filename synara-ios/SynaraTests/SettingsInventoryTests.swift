@@ -16,8 +16,9 @@ final class SettingsInventoryTests: XCTestCase {
         }
         XCTAssertEqual(root, [
             "App: General · Appearance · Notifications",
-            "Chat: Messages · Media & links · Voice · Privacy",
+            "Chat: Messages · Media & links · Privacy",
             "Account: Security & recovery · Sessions",
+            "AI & Agents: Agents · Voice assistant",
             "Advanced: Advanced · Diagnostics · About",
         ])
         XCTAssertEqual(SettingsInventory.page(.account)?.placement, .accountSummary)
@@ -65,12 +66,6 @@ final class SettingsInventoryTests: XCTestCase {
                 + " | Mentions [PushRuleMention-userMention, PushRuleMention-displayName, PushRuleMention-userName,"
                 + " PushRuleMention-roomMention, PushRuleMention-atRoom]"
                 + " | Keywords [NotificationKeyword-, NotificationKeywordField, NotificationAddKeywordButton]"
-                + " | Agent approvals [TimeSensitiveAgentApprovalsToggle, ApprovalNotificationDetailsToggle,"
-                + " ApproveOnceWithoutUnlockToggle, AgentNotificationSettingsLink]"
-                + " | Agent notifications › Agent accounts [AgentNotificationAgent-, AgentNotificationUserIDField,"
-                + " AgentNotificationAddButton]"
-                + " | Agent notifications › Message categories [AgentNotifyToolActivityToggle,"
-                + " AgentNotifyCommentaryToggle, AgentNotifyFinalResponsesToggle, RefreshAgentNotificationPreferencesButton]"
                 + " | Previews [LockScreenMessagePreviewsToggle]"
                 + " | Troubleshooting [NotificationDiagnosticsLink]",
             "messages: Timeline [MessagesHideMembershipChangesToggle, MessagesHideProfileChangesToggle]"
@@ -78,10 +73,6 @@ final class SettingsInventoryTests: XCTestCase {
             "mediaLinks: Media [MediaLoadAutomaticallyToggle]"
                 + " | GIFs [RichLinkGifSearchToggle, RichLinkInlineGifToggle]"
                 + " | Links [RichLinkLinkPreviewsPicker, RichLinkXPostsToggle, RichLinkFacebookVideosToggle, RichLinkShortenLinksToggle]",
-            "voice: Direct Live Voice [LiveVoiceStartGeneralButton]"
-                + " | Live Voice [LiveVoiceProtocolPicker, LiveVoiceEndpointURLField, LiveVoiceModelField, LiveVoiceBearerTokenField, LiveVoiceSaveTokenButton, LiveVoiceClearTokenButton]"
-                + " | Voice & microphone [LiveVoiceProbeButton, LiveVoiceVoiceIDField, LiveVoicePushToTalkToggle]"
-                + " | Room replies & instructions [LiveVoiceAutoSpeakToggle, LiveVoiceRoomReplyDetailPicker, LiveVoiceRoomInstructionsField]",
             "privacy: Activity [AppearanceHideActivityToggle]"
                 + " | Blocked users [SettingsBlockedUser-, SettingsIgnoreUserField, SettingsBlockUserButton]",
             "security: Verification [SecurityDeviceVerificationRow, SecurityCrossSigningRow,"
@@ -92,6 +83,15 @@ final class SettingsInventoryTests: XCTestCase {
                 + " | Danger zone [ResetIdentityButton]",
             "sessions: Sessions [SettingsCurrentSessionRow, SettingsSessionRow-, VerifySessionButton-,"
                 + " SignOutSessionButton-, RefreshSessionsButton]",
+            "agents: Agent accounts [AgentNotificationAgent-, AgentNotificationUserIDField, AgentNotificationAddButton]"
+                + " | Approval alerts [TimeSensitiveAgentApprovalsToggle, ApprovalNotificationDetailsToggle,"
+                + " ApproveOnceWithoutUnlockToggle]"
+                + " | Message notifications [AgentNotifyToolActivityToggle, AgentNotifyCommentaryToggle,"
+                + " AgentNotifyFinalResponsesToggle, RefreshAgentNotificationPreferencesButton]",
+            "voice: Provider & connection [LiveVoiceProviderPresetPicker, LiveVoiceProtocolPicker, LiveVoiceEndpointURLField, LiveVoiceModelField, LiveVoiceBearerTokenField, LiveVoiceSaveTokenButton, LiveVoiceClearTokenButton]"
+                + " | Direct conversation [LiveVoiceStartGeneralButton]"
+                + " | Voice & microphone [LiveVoiceProbeButton, LiveVoiceVoiceIDField, LiveVoicePushToTalkToggle]"
+                + " | Room assistant [LiveVoiceAutoSpeakToggle, LiveVoiceRoomReplyDetailPicker, LiveVoiceRoomInstructionsField]",
             "advanced: Calls [SettingsRtcTransportsDiagnostic, SettingsRtcTransportsRefresh]"
                 + " | Security details [SecuritySessionStorageRow, SecurityMatrixSDKRow]",
             "diagnostics: Delivery [PushRegistrationStatusRow, PushRegistrationButton]"
@@ -242,6 +242,7 @@ final class SettingsInventoryTests: XCTestCase {
         .notifications: "NotificationSettingsView",
         .messages: "MessagesSettingsView",
         .mediaLinks: "RichLinkSettingsView",
+        .agents: "AgentsSettingsView",
         .voice: "VoiceSettingsView",
         .privacy: "PrivacySettingsView",
         .security: "SecuritySettingsView",
@@ -252,6 +253,7 @@ final class SettingsInventoryTests: XCTestCase {
     private func pageSource(_ page: SettingsPage, in source: String) -> String? {
         guard let name = Self.pageViews[page],
               let start = source.range(of: "private struct \(name): View {")
+                  ?? source.range(of: "struct \(name): View {")
         else { return nil }
         let rest = source[start.upperBound...]
         let end = rest.range(of: "\nprivate struct ")?.lowerBound

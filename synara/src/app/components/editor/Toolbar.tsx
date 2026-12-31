@@ -1,12 +1,11 @@
 import FocusTrap from '../FocusTrap';
 import {
-  Badge,
-  Box,
-  config,
   Icon,
-  IconButton,
   Icons,
   IconSrc,
+  Badge,
+  Box,
+  IconButton,
   Line,
   Menu,
   PopOut,
@@ -15,8 +14,8 @@ import {
   Text,
   Tooltip,
   TooltipProvider,
-  toRem,
-} from 'folds';
+} from '../ui';
+import { config, toRem } from '../../theme';
 import React, { MouseEventHandler, ReactNode, useState } from 'react';
 import { ReactEditor, useSlate } from 'slate-react';
 import { isAnyMarkActive, isMarkActive, toggleMark } from './utils';

@@ -1,5 +1,6 @@
 import React, { memo, useCallback, useMemo, useState } from 'react';
-import { Box, Button, Chip, Icon, Icons, Text, color, config, toRem } from 'folds';
+import { Icon, Icons, Box, Button, Chip, Text } from '../ui';
+import { color, config, toRem } from '../../theme';
 import { ConfirmDialog } from '../confirm-dialog';
 import { InlineMessage } from '../inline-message';
 import { useTranslation } from 'react-i18next';

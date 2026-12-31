@@ -1,5 +1,6 @@
 import React from 'react';
-import { Box, Icon, IconButton, Icons, Scroll, Text, toRem } from 'folds';
+import { Icon, Icons, Box, IconButton, Scroll, Text } from '../../components/ui';
+import { toRem } from '../../theme';
 import { useAtomValue } from 'jotai';
 import { RoomCard } from '../../components/room-card';
 import { RoomTopicViewer } from '../../components/room-topic-viewer';

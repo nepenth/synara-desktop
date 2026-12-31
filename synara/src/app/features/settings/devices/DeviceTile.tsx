@@ -1,5 +1,16 @@
 import React, { FormEventHandler, ReactNode, useCallback, useEffect, useId, useState } from 'react';
-import { Box, Text, IconButton, Icon, Icons, Chip, Input, Button, Spinner, toRem } from 'folds';
+import {
+  Icon,
+  Icons,
+  Box,
+  Button,
+  Chip,
+  IconButton,
+  Input,
+  Spinner,
+  Text,
+} from '../../../components/ui';
+import { toRem } from '../../../theme';
 import { SettingTile } from '../../../components/setting-tile';
 import { timeDayMonYear, timeHourMinute, today, yesterday } from '../../../utils/time';
 import { BreakWord } from '../../../styles/Text.css';

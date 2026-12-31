@@ -36,13 +36,15 @@ full-app = [
   "dep:hmac",
   "dep:regex",
   "dep:chacha20poly1305",
+  "dep:synara-embeds",
+  "dep:synara-live-voice",
 ]
 # Apple adds its binding surface explicitly; desktop opts out of the default
 # so it never compiles UniFFI runtime/scaffolding or exports Apple symbols.
 full-uniffi = ["full-app", "dep:uniffi"]
 nse-preview = []
 # Emit TypeScript wire types for the desktop renderer (scripts/generate-ts-dto.sh).
-ts-export = ["dep:ts-rs"]
+ts-export = ["dep:ts-rs", "synara-types/ts-export"]
 # matrix-sdk `automatic-room-key-forwarding` is deliberately not compiled on any
 # graph. Forwarded Megolm keys are unauthenticated (no sender proof), so every
 # client recovers history from the encrypted key backup instead, as Element X does.
@@ -59,6 +61,8 @@ x509-identity = [
 ]
 
 [dependencies]
+# Pure wire DTOs, closed error categories, and payload bounds (zero SDK deps).
+synara-types = { workspace = true }
 # P1.4 domain DTOs (moved from src-tauri/matrix/dto, SNC-P1-2) derive serde.
 serde = { workspace = true, features = ["derive"] }
 ts-rs = { workspace = true, optional = true }
@@ -67,6 +71,10 @@ ts-rs = { workspace = true, optional = true }
 serde_json = { workspace = true }
 # URL parser for fail-closed homeserver base validation.
 url = { workspace = true }
+# Shared SSRF-guarded Facebook/X rich embed fetchers (full-app only; never NSE).
+synara-embeds = { workspace = true, optional = true }
+# Pure Sans-IO Live Voice protocol/policy/session state machine (full-app only; never NSE).
+synara-live-voice = { workspace = true, optional = true }
 # Credential-free login-flow discovery transport (moved from desktop auth).
 reqwest = { workspace = true, features = ["rustls", "http2", "stream"], optional = true }
 # SNC-P1-4: task registry (moved from src-tauri/matrix/tasks) supervises async

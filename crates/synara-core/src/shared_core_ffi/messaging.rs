@@ -1982,14 +1982,13 @@ impl SharedCore {
                 AGENT_APPROVAL_INVALID_DESCRIPTION,
             )
         })?;
-        if let Some(event_id) = source_event_id.as_deref() {
-            matrix_sdk::ruma::OwnedEventId::try_from(event_id.trim()).map_err(|_| {
-                agent_approval_failed(
-                    AGENT_APPROVAL_INVALID_CODE,
-                    AGENT_APPROVAL_INVALID_DESCRIPTION,
-                )
-            })?;
-        }
+        let content = build_agent_approval_matrix_event_content(
+            &action_id,
+            &action_title,
+            &decision,
+            source_event_id.as_deref(),
+            created_at,
+        )?;
         let client = self.retained_client().await.map_err(|_| {
             agent_approval_failed(
                 AGENT_APPROVAL_NO_SESSION_CODE,
@@ -2002,17 +2001,6 @@ impl SharedCore {
                 AGENT_APPROVAL_FAILED_DESCRIPTION,
             )
         })?;
-        let content = serde_json::json!({
-            "msgtype": "m.notice",
-            "body": format!("{} agent action: {}", if decision == "approve" { "Approved" } else { "Rejected" }, action_title),
-            "in.synara.agent.action": {
-                "version": 1,
-                "action_id": action_id,
-                "action_title": action_title,
-                "decision": decision,
-                "source_event_id": source_event_id,
-                "created_at": created_at}
-        });
         let response = room
             .send_raw("m.room.message", content)
             .await
@@ -2026,5 +2014,175 @@ impl SharedCore {
             event_id: response.response.event_id.to_string(),
             status: "sent".to_owned(),
         })
+    }
+}
+
+const AGENT_APPROVAL_ACTION_ID_MAX_CHARS: usize = 200;
+const AGENT_APPROVAL_ACTION_TITLE_MAX_CHARS: usize = 80;
+const AGENT_APPROVAL_SOURCE_EVENT_ID_MAX_CHARS: usize = 512;
+
+fn build_agent_approval_matrix_event_content(
+    action_id: &str,
+    action_title: &str,
+    decision: &str,
+    source_event_id: Option<&str>,
+    created_at: u64,
+) -> Result<serde_json::Value, AgentApprovalSendError> {
+    let invalid = || {
+        agent_approval_failed(
+            AGENT_APPROVAL_INVALID_CODE,
+            AGENT_APPROVAL_INVALID_DESCRIPTION,
+        )
+    };
+    let action_id = action_id.trim();
+    let action_title = action_title.trim();
+    if action_id.is_empty()
+        || action_id.chars().count() > AGENT_APPROVAL_ACTION_ID_MAX_CHARS
+        || action_title.is_empty()
+        || action_title.chars().count() > AGENT_APPROVAL_ACTION_TITLE_MAX_CHARS
+        || !matches!(decision, "approve" | "reject")
+    {
+        return Err(invalid());
+    }
+    let normalized_source_event_id = match source_event_id {
+        Some(raw) => {
+            let trimmed = raw.trim();
+            if trimmed.chars().count() > AGENT_APPROVAL_SOURCE_EVENT_ID_MAX_CHARS {
+                return Err(invalid());
+            }
+            matrix_sdk::ruma::OwnedEventId::try_from(trimmed).map_err(|_| invalid())?;
+            Some(trimmed)
+        }
+        None => None,
+    };
+
+    let mut action = serde_json::Map::new();
+    action.insert("version".to_owned(), serde_json::json!(1));
+    action.insert("action_id".to_owned(), serde_json::json!(action_id));
+    action.insert("action_title".to_owned(), serde_json::json!(action_title));
+    action.insert("decision".to_owned(), serde_json::json!(decision));
+    if let Some(event_id) = normalized_source_event_id {
+        action.insert("source_event_id".to_owned(), serde_json::json!(event_id));
+    }
+    action.insert("created_at".to_owned(), serde_json::json!(created_at));
+    Ok(serde_json::json!({
+        "msgtype": "m.notice",
+        "body": format!(
+            "{} agent action: {}",
+            if decision == "approve" { "Approved" } else { "Rejected" },
+            action_title
+        ),
+        "in.synara.agent.action": serde_json::Value::Object(action),
+    }))
+}
+
+#[cfg(test)]
+mod agent_approval_event_tests {
+    use super::{
+        build_agent_approval_matrix_event_content, AGENT_APPROVAL_ACTION_ID_MAX_CHARS,
+        AGENT_APPROVAL_ACTION_TITLE_MAX_CHARS, AGENT_APPROVAL_SOURCE_EVENT_ID_MAX_CHARS,
+    };
+
+    #[test]
+    fn agent_approval_matrix_event_matches_shared_contract_fixture() {
+        let fixtures: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../synara/docs/contracts/fixtures/synara-agent-approval-action.json"
+        ))
+        .expect("shared agent approval fixture should parse");
+        let valid = fixtures
+            .get("valid")
+            .expect("fixture should contain valid cases");
+
+        let approve = build_agent_approval_matrix_event_content(
+            "deploy",
+            "Deploy",
+            "approve",
+            Some("$source:example.org"),
+            1_770_000_000_000,
+        )
+        .expect("valid approve payload should succeed");
+        assert_eq!(approve["msgtype"], "m.notice");
+        assert_eq!(approve["body"], "Approved agent action: Deploy");
+        assert_eq!(approve["in.synara.agent.action"], valid["approve"]);
+
+        let reject = build_agent_approval_matrix_event_content(
+            "deploy",
+            "Deploy",
+            "reject",
+            None,
+            1_770_000_000_000,
+        )
+        .expect("valid reject payload should succeed");
+        assert_eq!(reject["msgtype"], "m.notice");
+        assert_eq!(reject["body"], "Rejected agent action: Deploy");
+        assert_eq!(reject["in.synara.agent.action"], valid["reject"]);
+        assert!(reject["in.synara.agent.action"]
+            .get("source_event_id")
+            .is_none());
+    }
+
+    #[test]
+    fn agent_approval_matrix_event_enforces_schema_bounds_and_trims_fields() {
+        let max_id = "a".repeat(AGENT_APPROVAL_ACTION_ID_MAX_CHARS);
+        let over_id = "a".repeat(AGENT_APPROVAL_ACTION_ID_MAX_CHARS + 1);
+        let max_title = "T".repeat(AGENT_APPROVAL_ACTION_TITLE_MAX_CHARS);
+        let over_title = "T".repeat(AGENT_APPROVAL_ACTION_TITLE_MAX_CHARS + 1);
+
+        let prefix = "$";
+        let suffix = ":example.org";
+        let max_event_id = format!(
+            "{prefix}{}{suffix}",
+            "e".repeat(AGENT_APPROVAL_SOURCE_EVENT_ID_MAX_CHARS - prefix.len() - suffix.len())
+        );
+        let over_event_id = format!(
+            "{prefix}{}{suffix}",
+            "e".repeat(AGENT_APPROVAL_SOURCE_EVENT_ID_MAX_CHARS - prefix.len() - suffix.len() + 1)
+        );
+        assert_eq!(max_event_id.chars().count(), 512);
+        assert_eq!(over_event_id.chars().count(), 513);
+
+        assert!(build_agent_approval_matrix_event_content(
+            &max_id,
+            &max_title,
+            "approve",
+            Some(&max_event_id),
+            0,
+        )
+        .is_ok());
+
+        let padded = format!("  $source:example.org{}  ", " ".repeat(600));
+        let trimmed = build_agent_approval_matrix_event_content(
+            "  deploy  ",
+            "  Deploy  ",
+            "approve",
+            Some(&padded),
+            42,
+        )
+        .expect("padded valid fields should trim and succeed");
+        assert_eq!(trimmed["in.synara.agent.action"]["action_id"], "deploy");
+        assert_eq!(trimmed["in.synara.agent.action"]["action_title"], "Deploy");
+        assert_eq!(
+            trimmed["in.synara.agent.action"]["source_event_id"],
+            "$source:example.org"
+        );
+        assert_eq!(trimmed["body"], "Approved agent action: Deploy");
+
+        for (id, title, decision, event_id) in [
+            ("   ", "Deploy", "approve", None),
+            ("deploy", "   ", "approve", None),
+            (&over_id, "Deploy", "approve", None),
+            ("deploy", &over_title, "approve", None),
+            ("deploy", "Deploy", "execute", None),
+            ("deploy", "Deploy", "approve", Some(over_event_id.as_str())),
+            ("deploy", "Deploy", "approve", Some("not-an-event-id")),
+        ] {
+            assert!(
+                build_agent_approval_matrix_event_content(id, title, decision, event_id, 42)
+                    .is_err(),
+                "expected invalid payload to fail: id_len={} title_len={} decision={decision}",
+                id.chars().count(),
+                title.chars().count(),
+            );
+        }
     }
 }

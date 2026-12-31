@@ -1,4 +1,4 @@
-//! Desktop bridges for space snapshots and writes through `Core::command`.
+//! Desktop bridges for space snapshots and writes through typed `Core` methods.
 
 use synara_core::app::spaces::{
     NativeRestrictedJoinReparentResult, NativeSpaceChildMutationResult,

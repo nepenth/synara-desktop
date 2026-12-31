@@ -3,7 +3,6 @@ import test from 'node:test';
 
 import {
   callDeclineWithNativeTimelineOwner,
-  editTextWithNativeTimelineOwner,
   forwardMediaWithNativeTimelineOwner,
   forwardTextWithNativeTimelineOwner,
   isNativeTimelineForwardMedia,
@@ -27,23 +26,6 @@ const okInvoke =
     assert.equal(requested, command);
     return { available: true, value };
   };
-
-test('editTextWithNativeTimelineOwner accepts typed edit readback', async () => {
-  const readback = await editTextWithNativeTimelineOwner(
-    { roomId: '!room:example.org', eventId: '$one:example.org', body: 'edited' },
-    true,
-    okInvoke('matrix_timeline_edit_text', {
-      schemaVersion: 1,
-      action: 'edit_text',
-      roomId: '!room:example.org',
-      eventId: '$one:example.org',
-      status: 'sent',
-    })
-  );
-  assert.notEqual(readback, 'unavailable');
-  if (readback === 'unavailable') return;
-  assert.equal(readback.eventId, '$one:example.org');
-});
 
 test('redact and forward owners reject mismatched action kinds', async () => {
   assert.equal(
@@ -100,20 +82,6 @@ test('forwardMediaWithNativeTimelineOwner accepts typed media forward readback',
   if (forward === 'unavailable') return;
   assert.equal(forward.action, 'forward_media');
   assert.equal(forward.eventId, '$fwd:example.org');
-});
-
-test('native timeline action owners stay unavailable off desktop', async () => {
-  const invoke: NativeInvoke = async () => {
-    throw new Error('should not invoke');
-  };
-  assert.equal(
-    await editTextWithNativeTimelineOwner(
-      { roomId: '!room:example.org', eventId: '$one:example.org', body: 'x' },
-      false,
-      invoke
-    ),
-    'unavailable'
-  );
 });
 
 test('report and pin owners accept typed readback statuses', async () => {
@@ -220,20 +188,6 @@ test('product action owners reject readback for the wrong room, event, or status
         roomId: '!room:example.org',
         eventId: '$vote:example.org',
         status: 'voted',
-      })
-    ),
-    'unavailable'
-  );
-  assert.equal(
-    await editTextWithNativeTimelineOwner(
-      { roomId: '!room:example.org', eventId: '$one:example.org', body: 'edited' },
-      true,
-      okInvoke('matrix_timeline_edit_text', {
-        schemaVersion: 1,
-        action: 'edit_text',
-        roomId: '!room:example.org',
-        eventId: '$other:example.org',
-        status: 'sent',
       })
     ),
     'unavailable'
@@ -413,7 +367,7 @@ test('reaction flight clears on failure and session transition', () => {
   assert.equal(coordinator.has('old'), false);
 });
 
-test('queued edit, forward and vote readbacks are accepted; queued redact is not', async () => {
+test('queued forward and vote readbacks are accepted; queued redact is not', async () => {
   const readback = (action: string, eventId: string, status: string) => ({
     schemaVersion: 1,
     action,
@@ -439,12 +393,6 @@ test('queued edit, forward and vote readbacks are accepted; queued redact is not
     okInvoke('matrix_timeline_poll_vote', readback('poll_vote', '$poll:example.org', 'queued'))
   );
   assert.notEqual(vote, 'unavailable');
-  const edit = await editTextWithNativeTimelineOwner(
-    { roomId: '!room:example.org', eventId: '$original:example.org', body: 'fixed' },
-    true,
-    okInvoke('matrix_timeline_edit_text', readback('edit_text', '$original:example.org', 'queued'))
-  );
-  assert.notEqual(edit, 'unavailable');
   // A queued vote must still name its poll.
   assert.equal(
     await pollVoteWithNativeTimelineOwner(

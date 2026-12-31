@@ -124,7 +124,7 @@ enum SynaraBackgroundApprovalActionPolicy {
         switch SynaraAgentApprovalNotificationActionID(rawValue: actionIdentifier) {
         case .approveOnce, .deny:
             return true
-        case .review, .approveAlways, .none:
+        case .review, .approveSession, .approveAlways, .none:
             return false
         }
     }

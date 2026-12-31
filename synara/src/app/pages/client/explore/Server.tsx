@@ -9,11 +9,11 @@ import React, {
   useState,
 } from 'react';
 import {
+  Icon,
+  Icons,
   Box,
   Button,
-  Icon,
   IconButton,
-  Icons,
   Input,
   Line,
   Menu,
@@ -23,9 +23,8 @@ import {
   Scroll,
   Spinner,
   Text,
-  config,
-  toRem,
-} from 'folds';
+} from '../../../components/ui';
+import { config, toRem } from '../../../theme';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import FocusTrap from '../../../components/FocusTrap';
 import { useAtomValue } from 'jotai';

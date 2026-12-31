@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, Icon, Icons, Scroll } from 'folds';
+import { Icon, Icons, Box, Scroll } from '../../../components/ui';
 import {
   Page,
   PageContent,

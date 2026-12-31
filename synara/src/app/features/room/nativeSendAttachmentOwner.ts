@@ -116,22 +116,3 @@ export async function sendAttachmentWithNativeOwner(
   }
   return 'native';
 }
-
-export async function sendAttachmentPlanWithNativeOwner(
-  inputs: NativeSendAttachmentInput[],
-  desktopAvailable: boolean,
-  invoke: NativeInvoke,
-  onSent: (index: number) => void | Promise<void>
-): Promise<'native' | 'legacy'> {
-  if (!(await isNativeMatrixLoggedIn(desktopAvailable, invoke))) {
-    return 'legacy';
-  }
-  for (const [index, input] of inputs.entries()) {
-    const owner = await sendAttachmentWithNativeOwner(input, desktopAvailable, invoke);
-    if (owner !== 'native') {
-      throw new Error('Native Matrix attachment send is unavailable.');
-    }
-    await onSent(index);
-  }
-  return 'native';
-}

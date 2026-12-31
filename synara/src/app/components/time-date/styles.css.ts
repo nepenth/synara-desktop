@@ -1,5 +1,5 @@
 import { style } from '@vanilla-extract/css';
-import { config, toRem } from 'folds';
+import { config, toRem } from '../../theme';
 
 export const PickerMenu = style({
   padding: config.space.S200,

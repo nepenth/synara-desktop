@@ -1,5 +1,5 @@
 import { style } from '@vanilla-extract/css';
-import { color, config, toRem } from 'folds';
+import { color, config, toRem } from '../theme';
 
 /**
  * Synara's Whisper depth system provides quick functional separation between

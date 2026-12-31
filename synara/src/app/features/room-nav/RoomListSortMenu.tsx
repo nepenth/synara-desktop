@@ -1,17 +1,16 @@
 import React, { useState } from 'react';
 import {
-  Box,
   Icon,
-  IconButton,
   Icons,
+  Box,
+  IconButton,
   Menu,
   MenuItem,
   PopOut,
   RectCords,
   Text,
-  config,
-  toRem,
-} from 'folds';
+} from '../../components/ui';
+import { config, toRem } from '../../theme';
 import { useTranslation } from 'react-i18next';
 import FocusTrap from '../../components/FocusTrap';
 import { stopPropagation } from '../../utils/keyboard';

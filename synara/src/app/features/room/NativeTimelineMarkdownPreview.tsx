@@ -1,20 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import FocusTrap from '../../components/FocusTrap';
 import {
+  Icon,
+  Icons,
   Box,
   Button,
   Header,
-  Icon,
   IconButton,
-  Icons,
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
   Scroll,
   Spinner,
   Text,
-  config,
-} from 'folds';
+} from '../../components/ui';
+import { config } from '../../theme';
 import { Modal } from '../../components/modal-dialog';
 import { copyToClipboard } from '../../utils/dom';
 import { useTimeoutToggle } from '../../hooks/useTimeoutToggle';

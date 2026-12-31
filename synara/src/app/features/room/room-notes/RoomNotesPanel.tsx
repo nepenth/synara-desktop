@@ -1,21 +1,20 @@
 import React, { FormEventHandler, useMemo, useState } from 'react';
 import {
+  Icon,
+  Icons,
   Box,
   Button,
   Checkbox,
   Chip,
-  config,
   Header,
-  Icon,
   IconButton,
-  Icons,
   Line,
   Scroll,
+  SynaraSegmentedControl,
   Text,
   TextArea,
-  color,
-  toRem,
-} from 'folds';
+} from '../../../components/ui';
+import { config, color, toRem } from '../../../theme';
 import { useAtomValue } from 'jotai';
 import { SynaraRoomNoteItem } from '../../../../types/matrix/accountData';
 import {
@@ -26,7 +25,6 @@ import {
 import { roomNotesContentAtom } from '../../../state/roomNotesList';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { InlineMessage } from '../../../components/inline-message';
-import { SynaraSegmentedControl } from '../../../components/ui';
 import {
   completeRoomTodoWithNativeOwner,
   deleteRoomNoteWithNativeOwner,

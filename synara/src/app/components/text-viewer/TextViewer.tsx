@@ -1,7 +1,7 @@
 /* eslint-disable jsx-a11y/no-noninteractive-element-interactions */
 import React, { ComponentProps, HTMLAttributes, Suspense, forwardRef, lazy } from 'react';
 import classNames from 'classnames';
-import { Box, Button, Header, Icon, IconButton, Icons, Scroll, Text, as } from 'folds';
+import { Icon, Icons, as, Box, Button, Header, IconButton, Scroll, Text } from '../ui';
 import { ErrorBoundary } from 'react-error-boundary';
 import * as css from './TextViewer.css';
 import { copyToClipboard } from '../../utils/dom';

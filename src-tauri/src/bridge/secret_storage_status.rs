@@ -221,22 +221,16 @@ fn secret_storage_status_response_error() -> MatrixAuthCommandError {
 mod tests {
     use std::sync::Arc;
 
+    use super::*;
     use synara_core::platform::{
         Platform, PlatformCryptoCrossSigningState, PlatformCryptoStatus, PlatformMediaConfig,
         PlatformSecretStorageStatusError, PlatformStatus, PlatformSyncStatus, SecretVault,
         UnavailableSecretVault,
     };
-    use synara_core::transport::MatrixIpcEnvelope;
-
-    use super::*;
 
     struct TestPlatform;
 
     impl Platform for TestPlatform {
-        fn emit(&self, _envelope: MatrixIpcEnvelope) -> Result<(), MatrixIpcError> {
-            Ok(())
-        }
-
         fn secret_store(&self) -> Arc<dyn SecretVault + Send + Sync> {
             Arc::new(UnavailableSecretVault)
         }

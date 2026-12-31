@@ -10,7 +10,7 @@ use std::{
     sync::Arc,
 };
 
-use matrix_sdk::Client;
+use synara_core::app::SessionClient as Client;
 
 use tokio::sync::Mutex;
 

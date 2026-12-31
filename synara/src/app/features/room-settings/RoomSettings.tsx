@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useAtomValue } from 'jotai';
-import { Avatar, Icon, IconButton, Icons, IconSrc, Text } from 'folds';
+import { Icon, Icons, IconSrc, Avatar, IconButton, Text } from '../../components/ui';
 import { PageRoot } from '../../components/page';
 import { SettingsNav, SettingsNavGroup } from '../../components/settings-layout';
 import { commonSettingsSearchIndex } from '../common-settings/settingsSearchIndex';

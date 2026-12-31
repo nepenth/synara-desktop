@@ -1,0 +1,22 @@
+{
+  "version": "3.22.0",
+  "headline": "Redesigned Settings with AI & Agents and Voice assistant",
+  "items": [
+    {
+      "text": "Settings now uses five groups on desktop and iOS, giving AI & Agents its own section with Agents and Voice assistant pages.",
+      "platforms": ["desktop", "ios"]
+    },
+    {
+      "text": "Voice assistant adds OpenAI, Gemini Live, and Custom provider presets, clearer setup, and instant-apply preferences.",
+      "platforms": ["desktop", "ios"]
+    },
+    {
+      "text": "Agents brings agent accounts, approval alerts, and message filters together, disabling filters until an agent is added.",
+      "platforms": ["desktop", "ios"]
+    },
+    {
+      "text": "Clearer broad-audience labels across Settings, a Privacy policy link in About, and reliable search focus when running /gif.",
+      "platforms": ["desktop"]
+    }
+  ]
+}

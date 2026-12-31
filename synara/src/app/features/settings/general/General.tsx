@@ -7,13 +7,12 @@ import React, {
 } from 'react';
 import dayjs from 'dayjs';
 import {
+  Icon,
+  Icons,
   Box,
   Button,
-  config,
   Header,
-  Icon,
   IconButton,
-  Icons,
   Input,
   Menu,
   MenuItem,
@@ -21,8 +20,8 @@ import {
   RectCords,
   Switch,
   Text,
-  toRem,
-} from 'folds';
+} from '../../../components/ui';
+import { config, toRem } from '../../../theme';
 import FocusTrap from '../../../components/FocusTrap';
 import { useTranslation } from 'react-i18next';
 import { SequenceCard } from '../../../components/sequence-card';
@@ -575,7 +574,7 @@ function DesktopShortcutsSection() {
               <Text size="T200" priority="300">
                 {t(
                   'modernization.settings.desktop_shortcuts.hint',
-                  'Example: CommandOrControl+Shift+S'
+                  'Example: CommandOrControl+Shift+S (Cmd on macOS, Ctrl on Windows and Linux)'
                 )}
               </Text>
             )}
@@ -697,7 +696,7 @@ function RoomListSettingsSection() {
         />
         <SettingTile
           title="Recent activity window"
-          description="Include non-low-priority rooms with activity within this many days."
+          description="Include active rooms (excluding Low Priority) with activity within this many days."
           after={
             <PopOut
               anchor={daysMenuAnchor}

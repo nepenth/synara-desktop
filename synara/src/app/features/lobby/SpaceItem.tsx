@@ -1,22 +1,21 @@
 import React, { MouseEventHandler, ReactNode, useCallback, useRef, useState } from 'react';
 import {
-  Box,
-  Avatar,
-  Button,
-  Text,
-  Chip,
   Icon,
   Icons,
   as,
+  Avatar,
   Badge,
-  toRem,
-  Spinner,
-  PopOut,
+  Box,
+  Button,
+  Chip,
   Menu,
   MenuItem,
+  PopOut,
   RectCords,
-  config,
-} from 'folds';
+  Spinner,
+  Text,
+} from '../../components/ui';
+import { toRem, config } from '../../theme';
 import FocusTrap from '../../components/FocusTrap';
 import classNames from 'classnames';
 import type { RoomReading } from '../../utils/room';

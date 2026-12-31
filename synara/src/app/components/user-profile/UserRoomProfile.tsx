@@ -1,4 +1,5 @@
-import { Box, Button, color, config, Icon, Icons, Spinner, Text } from 'folds';
+import { Icon, Icons, Box, Button, Spinner, Text } from '../ui';
+import { color, config } from '../../theme';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSetAtom } from 'jotai';

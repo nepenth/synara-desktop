@@ -15,13 +15,14 @@ import type { EventedRoomReading } from '../../utils/roomEvents';
 import { MsgType } from '../../utils/messageContent';
 import { useTranslation } from 'react-i18next';
 import { Descendant, Transforms, Editor } from 'slate';
+import { ReactEditor } from 'slate-react';
 import {
+  Icon,
+  Icons,
   Box,
   Button,
   Dialog,
-  Icon,
   IconButton,
-  Icons,
   Input,
   Menu,
   MenuItem,
@@ -33,9 +34,8 @@ import {
   Scroll,
   Spinner,
   Text,
-  config,
-  toRem,
-} from 'folds';
+} from '../../components/ui';
+import { config, toRem } from '../../theme';
 import FocusTrap from '../../components/FocusTrap';
 import { InlineMessage } from '../../components/inline-message';
 import { showToast } from '../../components/toast';
@@ -1219,6 +1219,8 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
             });
             return;
           case 'open_gif_picker':
+            Transforms.deselect(editor);
+            if (ReactEditor.isFocused(editor)) ReactEditor.blur(editor);
             setGifPickerQuery((current) => ({ query: outcome.query, key: current.key + 1 }));
             setGifPickerAnchor(
               (composerToolsBtnRef.current ?? dropAnchorRef.current)?.getBoundingClientRect()
@@ -1239,6 +1241,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
         }
       },
       [
+        editor,
         navigateRoom,
         openUserProfile,
         roomId,
@@ -1297,6 +1300,8 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
           }
           resetEditor(editor);
           resetEditorHistory(editor);
+          Transforms.deselect(editor);
+          if (ReactEditor.isFocused(editor)) ReactEditor.blur(editor);
           sendTypingStatus(false);
           setSendError(undefined);
           setGifSendError(undefined);
@@ -2182,7 +2187,10 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
                   content={
                     <FocusTrap
                       focusTrapOptions={{
-                        initialFocus: false,
+                        initialFocus: () =>
+                          document.querySelector<HTMLInputElement>(
+                            '[data-gif-picker-search="true"]'
+                          ) ?? false,
                         onDeactivate: () => {
                           const returnToEditor = gifPickerEscapeCloseRef.current;
                           gifPickerEscapeCloseRef.current = false;

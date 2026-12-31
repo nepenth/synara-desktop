@@ -11,11 +11,11 @@ import React, {
 } from 'react';
 import { useMatch } from 'react-router-dom';
 import {
-  Badge,
-  Box,
   Icon,
   IconSrc,
   Icons,
+  Badge,
+  Box,
   Menu,
   MenuItem,
   PopOut,
@@ -23,9 +23,8 @@ import {
   Text,
   Tooltip,
   TooltipProvider,
-  config,
-  toRem,
-} from 'folds';
+} from '../../components/ui';
+import { config, toRem } from '../../theme';
 import { useAtomValue } from 'jotai';
 import FocusTrap from '../../components/FocusTrap';
 import { UnreadBadge } from '../../components/unread-badge';

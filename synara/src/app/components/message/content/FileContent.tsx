@@ -1,9 +1,10 @@
 import React, { ReactNode, useCallback, useState } from 'react';
 import {
-  Box,
-  Button,
   Icon,
   Icons,
+  as,
+  Box,
+  Button,
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
@@ -11,8 +12,7 @@ import {
   Text,
   Tooltip,
   TooltipProvider,
-  as,
-} from 'folds';
+} from '../../ui';
 import { Modal } from '../../modal-dialog';
 import { EncryptedAttachmentInfo, IFileInfo } from '../../../../types/matrix/common';
 import FocusTrap from '../../FocusTrap';

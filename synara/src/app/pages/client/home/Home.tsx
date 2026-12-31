@@ -11,20 +11,19 @@ import React, {
 } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  Icon,
+  Icons,
   Box,
   Button,
-  Icon,
   IconButton,
-  Icons,
   Line,
   Menu,
   MenuItem,
   PopOut,
   RectCords,
   Text,
-  config,
-  toRem,
-} from 'folds';
+} from '../../../components/ui';
+import { config, toRem } from '../../../theme';
 import { useTranslation } from 'react-i18next';
 import { useLatestRef } from '../../../hooks/useLatestRef';
 import { useAtom, useAtomValue } from 'jotai';

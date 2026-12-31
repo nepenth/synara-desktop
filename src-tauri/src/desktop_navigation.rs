@@ -29,6 +29,37 @@ pub fn is_app_navigation(app_url: &Url, target: &Url) -> bool {
     matches!(target.scheme(), "http" | "https") && target.origin() == app_url.origin()
 }
 
+/// Official first-party X post embed iframe (`platform.twitter.com/embed/Tweet.html`).
+/// WRY forwards subframe navigations to `on_navigation` on macOS WKWebView and
+/// Linux WebKitGTK, so only this exact origin, path, and single numeric `id`
+/// query parameter are permitted alongside the app origin.
+pub fn is_allowed_x_embed_navigation(target: &Url) -> bool {
+    if target.scheme() != "https"
+        || target.host_str() != Some("platform.twitter.com")
+        || target.domain() != Some("platform.twitter.com")
+        || target.port().is_some()
+        || !target.username().is_empty()
+        || target.password().is_some()
+        || target.path() != "/embed/Tweet.html"
+    {
+        return false;
+    }
+    let mut id_values = target
+        .query_pairs()
+        .filter(|(key, _)| key == "id")
+        .map(|(_, value)| value);
+    match (id_values.next(), id_values.next()) {
+        (Some(id), None) => {
+            !id.is_empty() && id.len() <= 20 && id.bytes().all(|byte| byte.is_ascii_digit())
+        }
+        _ => false,
+    }
+}
+
+pub fn is_app_or_embed_navigation(app_url: &Url, target: &Url) -> bool {
+    is_app_navigation(app_url, target) || is_allowed_x_embed_navigation(target)
+}
+
 fn is_packaged_asset_origin(url: &Url) -> bool {
     url.scheme() == "tauri"
         && url.host_str() == Some("localhost")
@@ -161,6 +192,58 @@ mod tests {
             assert!(
                 !is_app_navigation(&app, &Url::parse(target).unwrap()),
                 "{target}"
+            );
+        }
+    }
+
+    #[test]
+    fn allowed_x_embed_navigation_matches_only_tweet_html_with_single_numeric_id() {
+        let app = Url::parse(CUSTOM_SCHEME_ASSET_ORIGIN).unwrap();
+        let valid = "https://platform.twitter.com/embed/Tweet.html?dnt=true&embedId=synara-x-1&hideThread=true&id=20&lang=en&theme=dark";
+        let valid_url = Url::parse(valid).unwrap();
+        assert!(is_allowed_x_embed_navigation(&valid_url));
+        assert!(is_app_or_embed_navigation(&app, &valid_url));
+        assert!(is_app_or_embed_navigation(
+            &app,
+            &Url::parse("tauri://localhost/index.html").unwrap()
+        ));
+
+        let max_digits = format!(
+            "https://platform.twitter.com/embed/Tweet.html?id={}",
+            "1".repeat(20)
+        );
+        assert!(is_allowed_x_embed_navigation(
+            &Url::parse(&max_digits).unwrap()
+        ));
+
+        let too_many_digits = format!(
+            "https://platform.twitter.com/embed/Tweet.html?id={}",
+            "1".repeat(21)
+        );
+        for rejected in [
+            "http://platform.twitter.com/embed/Tweet.html?id=20",
+            "https://platform.twitter.com:8443/embed/Tweet.html?id=20",
+            "https://user@platform.twitter.com/embed/Tweet.html?id=20",
+            "https://user:pass@platform.twitter.com/embed/Tweet.html?id=20",
+            "https://platform.twitter.com.evil.example/embed/Tweet.html?id=20",
+            "https://platform.twitter.com/widgets.js?id=20",
+            "https://platform.twitter.com/embed/Timeline.html?id=20",
+            "https://platform.twitter.com/embed/Tweet.html/extra?id=20",
+            "https://platform.twitter.com/embed/Tweet.html",
+            "https://platform.twitter.com/embed/Tweet.html?id=",
+            "https://platform.twitter.com/embed/Tweet.html?id=20abc",
+            "https://platform.twitter.com/embed/Tweet.html?id=20&id=21",
+            too_many_digits.as_str(),
+            "https://x.com/jack/status/20",
+        ] {
+            let url = Url::parse(rejected).unwrap();
+            assert!(
+                !is_allowed_x_embed_navigation(&url),
+                "should reject {rejected}"
+            );
+            assert!(
+                !is_app_or_embed_navigation(&app, &url),
+                "should reject {rejected}"
             );
         }
     }

@@ -117,6 +117,14 @@ final class AgentQuestionCardTests: XCTestCase {
     func testRepliesReadLikeHermesReadsThem() {
         let question = SynaraAgentQuestion(dto: dto())
         XCTAssertEqual(SynaraAgentQuestionPresentation.describeReply("1, 3", for: question), .answered("Red, Green"))
+        XCTAssertEqual(SynaraAgentQuestionPresentation.describeReply("1 3", for: question), .answered("1 3"))
+        XCTAssertEqual(
+            SynaraAgentQuestionPresentation.describeReply(
+                "1 3",
+                for: SynaraAgentQuestion(dto: dto(multiSelect: true))
+            ),
+            .answered("Red, Green")
+        )
         XCTAssertEqual(SynaraAgentQuestionPresentation.describeReply("9", for: question), .answered("9"))
         XCTAssertEqual(
             SynaraAgentQuestionPresentation.describeReply("Something else", for: question),

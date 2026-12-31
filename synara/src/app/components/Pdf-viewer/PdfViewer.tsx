@@ -3,12 +3,13 @@
 import React, { FormEventHandler, MouseEventHandler, useEffect, useRef, useState } from 'react';
 import classNames from 'classnames';
 import {
+  Icon,
+  Icons,
+  as,
   Box,
   Button,
   Header,
-  Icon,
   IconButton,
-  Icons,
   Input,
   Menu,
   PopOut,
@@ -16,10 +17,8 @@ import {
   Scroll,
   Spinner,
   Text,
-  as,
-  color,
-  config,
-} from 'folds';
+} from '../ui';
+import { color, config } from '../../theme';
 import FocusTrap from '../FocusTrap';
 import FileSaver from 'file-saver';
 import * as css from './PdfViewer.css';

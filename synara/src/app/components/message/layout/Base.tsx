@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text, as } from 'folds';
+import { as, Text } from '../../ui';
 import classNames from 'classnames';
 import * as css from './layout.css';
 

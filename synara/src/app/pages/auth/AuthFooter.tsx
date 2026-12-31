@@ -1,5 +1,4 @@
 import React from 'react';
-import { Box, Text } from 'folds';
 import * as css from './styles.css';
 import {
   APP_VERSION,
@@ -9,6 +8,7 @@ import {
   SYNARA_SOURCE_CODE_URL,
   openExternalUrlFromClick,
 } from '../../utils/appLinks';
+import { Box, Text } from '../../components/ui';
 
 export function AuthFooter() {
   return (

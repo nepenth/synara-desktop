@@ -1,5 +1,5 @@
 import React, { FormEventHandler, ReactNode, useMemo } from 'react';
-import { Box, Button, Icon, IconButton, Icons, Input, Text } from 'folds';
+import { Icon, Icons, Box, Button, IconButton, Input, Text } from '../ui';
 import * as css from './style.css';
 import { PackImageReader } from '../../plugins/custom-emoji';
 import { SettingTile } from '../setting-tile';

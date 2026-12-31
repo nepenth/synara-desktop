@@ -2,8 +2,7 @@
 // a deterministic fixture. This cannot establish live SDK/Matrix correctness.
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { configClass, varsClass } from 'folds';
-import 'folds/dist/style.css';
+import { configClass, varsClass } from '../../src/app/theme';
 import { darkTheme } from '../../src/colors.css';
 import { NativeTimelinePresenter } from '../../src/app/features/room/NativeTimelinePresenter';
 import { NativePermalinkProvider } from '../../src/app/features/room/nativeTimelineFormattedBody';
@@ -205,30 +204,9 @@ if (params.has('richEdit')) {
   );
 }
 // `scenario=embeds`: the last two messages are a GIF link and an X link; the
-// X post comes from the mocked `desktop_x_post` below.
+// X post renders X's official embed iframe (`platform.twitter.com/embed/Tweet.html`).
 const EMBED_GIF_URL = 'https://media.giphy.com/media/3o7aD2saalBwwftBIY/giphy.gif';
 const EMBED_X_URL = 'https://x.com/example/status/1700000000000000001';
-const EMBED_X_POST = {
-  __typename: 'Tweet',
-  id_str: '1700000000000000001',
-  text: 'Launch day: the full video is below.',
-  user: { name: 'Example Account', screen_name: 'example' },
-  mediaDetails: [
-    {
-      type: 'video',
-      original_info: { width: 1280, height: 720 },
-      video_info: {
-        variants: [
-          {
-            bitrate: 832000,
-            content_type: 'video/mp4',
-            url: 'https://video.twimg.com/fixture.mp4',
-          },
-        ],
-      },
-    },
-  ],
-};
 if (scenario === 'embeds') {
   rows = rows.map((row, index) => {
     if (index === rows.length - 2) return { ...row, body: EMBED_GIF_URL };
@@ -521,7 +499,6 @@ window.__SYNARA_DESKTOP__ = {
         })),
       } as T;
     }
-    if (command === 'desktop_x_post') return JSON.stringify(EMBED_X_POST) as T;
     if (command === 'desktop_link_preview') {
       return (
         args?.url === LINK_PREVIEW_URL

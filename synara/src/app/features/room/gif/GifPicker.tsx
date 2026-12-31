@@ -9,19 +9,18 @@ import React, {
   useState,
 } from 'react';
 import {
+  Icon,
+  Icons,
   Avatar,
   Box,
   Button,
   Header,
-  Icon,
-  Icons,
   Input,
   Scroll,
   Spinner,
   Text,
-  config,
-  toRem,
-} from 'folds';
+} from '../../../components/ui';
+import { config, toRem } from '../../../theme';
 import { useTranslation } from 'react-i18next';
 import {
   gifAttribution,
@@ -62,8 +61,21 @@ export const GifPicker = forwardRef<HTMLDivElement, GifPickerProps>(
     const [results, setResults] = useState<GifResult[]>([]);
     const [nextPage, setNextPage] = useState<number>();
     const searchSeq = useRef(0);
+    const searchInputRef = useRef<HTMLInputElement>(null);
     const enabled = useMemo(() => gifPickerEnabled(gifConfig), [gifConfig]);
     const trending = useMemo(() => gifTrendingSupported(gifConfig), [gifConfig]);
+
+    // When opened via `/gif <query>`, Slate's post-reset selection sync can pull
+    // focus back to the composer after React's initial `autoFocus`; re-focus
+    // the search input on the next animation frame.
+    useEffect(() => {
+      if (!enabled) return undefined;
+      searchInputRef.current?.focus();
+      const rafId = window.requestAnimationFrame(() => {
+        searchInputRef.current?.focus();
+      });
+      return () => window.cancelAnimationFrame(rafId);
+    }, [enabled]);
 
     /** Loads page `page` of the feed for `term`: trending when it is empty. */
     const load = useCallback(
@@ -165,7 +177,9 @@ export const GifPicker = forwardRef<HTMLDivElement, GifPickerProps>(
             {/* Input sizes to its content, so this box gives it the free width. */}
             <Box grow="Yes" direction="Column">
               <Input
+                ref={searchInputRef}
                 autoFocus
+                data-gif-picker-search="true"
                 variant="Background"
                 size="400"
                 outlined

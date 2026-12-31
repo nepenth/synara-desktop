@@ -27,7 +27,7 @@ test("workspace-wide Rust inputs lint every crate", () => {
     assert.deepEqual(
       labels(planQuickChecks([file])),
       [
-        "clippy synara-core, synara-nse-core, synara-core-bindgen",
+        "clippy synara-core, synara-embeds, synara-live-voice, synara-nse-core, synara-types, synara-core-bindgen, xtask",
         "clippy synara-core desktop-only features",
         "clippy desktop shell",
       ],

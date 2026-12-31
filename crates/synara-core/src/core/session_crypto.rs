@@ -633,21 +633,6 @@ pub(super) async fn verification_list(
     Ok(inbox)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_verification_list(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        if !request.payload.is_null() {
-            return Err(core_state_error("p2-verification-list-invalid-payload"));
-        }
-        let response = verification_list(&state).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-verification-list-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_verification_accept`.
 pub(super) async fn verification_accept(
     state: &Arc<CoreState>,
@@ -662,20 +647,6 @@ pub(super) async fn verification_accept(
         .await
         .map_err(verification_accept_owner_error)?;
     Ok(request)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_verification_accept(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixVerificationAcceptRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-verification-accept-invalid-payload"))?;
-        let response = verification_accept(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-verification-accept-serialization-failed"))
-    })
 }
 
 pub(super) fn verification_accept_owner_error(diagnostic_id: &'static str) -> MatrixIpcError {
@@ -709,20 +680,6 @@ pub(super) async fn verification_begin_sas(
     Ok(request)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_verification_begin_sas(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixVerificationBeginSasRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-verification-begin-sas-invalid-payload"))?;
-        let response = verification_begin_sas(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-verification-begin-sas-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_verification_cancel`.
 pub(super) async fn verification_cancel(
     state: &Arc<CoreState>,
@@ -737,20 +694,6 @@ pub(super) async fn verification_cancel(
         .await
         .map_err(verification_accept_owner_error)?;
     Ok(request)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_verification_cancel(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixVerificationCancelRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-verification-cancel-invalid-payload"))?;
-        let response = verification_cancel(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-verification-cancel-serialization-failed"))
-    })
 }
 
 /// Typed `matrix_verification_confirm`.
@@ -769,20 +712,6 @@ pub(super) async fn verification_confirm(
     Ok(request)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_verification_confirm(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixVerificationConfirmRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-verification-confirm-invalid-payload"))?;
-        let response = verification_confirm(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-verification-confirm-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_verification_dismiss`.
 pub(super) async fn verification_dismiss(
     state: &Arc<CoreState>,
@@ -797,19 +726,6 @@ pub(super) async fn verification_dismiss(
         .await
         .map_err(verification_accept_owner_error)?;
     Ok(())
-}
-
-#[cfg(test)]
-pub(super) fn matrix_verification_dismiss(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixVerificationDismissRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-verification-dismiss-invalid-payload"))?;
-        verification_dismiss(&state, payload).await?;
-        Ok(serde_json::Value::Null)
-    })
 }
 
 /// Typed `matrix_verification_mismatch`.
@@ -828,20 +744,6 @@ pub(super) async fn verification_mismatch(
     Ok(request)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_verification_mismatch(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixVerificationMismatchRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-verification-mismatch-invalid-payload"))?;
-        let response = verification_mismatch(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-verification-mismatch-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_verification_start`.
 pub(super) async fn verification_start(
     state: &Arc<CoreState>,
@@ -858,20 +760,6 @@ pub(super) async fn verification_start(
     Ok(request)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_verification_start(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixVerificationStartRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-verification-start-invalid-payload"))?;
-        let response = verification_start(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-verification-start-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_backup_status`.
 pub(super) async fn backup_status(
     state: &Arc<CoreState>,
@@ -885,21 +773,6 @@ pub(super) async fn backup_status(
         .await
         .map_err(backup_status_owner_error)?;
     Ok(snapshot)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_backup_status(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        if !request.payload.is_null() {
-            return Err(core_state_error("p2-backup-status-invalid-payload"));
-        }
-        let response = backup_status(&state).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-backup-status-serialization-failed"))
-    })
 }
 
 pub(super) fn backup_status_owner_error(diagnostic_id: &'static str) -> MatrixIpcError {
@@ -929,23 +802,6 @@ pub(super) async fn room_key_transfer_status(
     Ok(snapshot)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_room_key_transfer_status(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        if !request.payload.is_null() {
-            return Err(core_state_error(
-                "p2-room-key-transfer-status-invalid-payload",
-            ));
-        }
-        let response = room_key_transfer_status(&state).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-room-key-transfer-status-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_cross_signing_setup`.
 pub(super) async fn cross_signing_setup(
     state: &Arc<CoreState>,
@@ -959,21 +815,6 @@ pub(super) async fn cross_signing_setup(
         .await
         .map_err(cross_signing_setup_owner_error)?;
     Ok(result)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_cross_signing_setup(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        if !request.payload.is_null() {
-            return Err(core_state_error("p2-cross-signing-setup-invalid-payload"));
-        }
-        let response = cross_signing_setup(&state).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-cross-signing-setup-serialization-failed"))
-    })
 }
 
 pub(super) fn cross_signing_setup_owner_error(diagnostic_id: &'static str) -> MatrixIpcError {
@@ -1000,21 +841,6 @@ pub(super) async fn device_snapshot(
     Ok(snapshot)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_device_snapshot(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        if !request.payload.is_null() {
-            return Err(core_state_error("p2-device-snapshot-invalid-payload"));
-        }
-        let response = device_snapshot(&state).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-device-snapshot-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_device_rename`.
 pub(super) async fn device_rename(
     state: &Arc<CoreState>,
@@ -1029,20 +855,6 @@ pub(super) async fn device_rename(
         .await
         .map_err(device_snapshot_owner_error)?;
     Ok(snapshot)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_device_rename(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixDeviceRenameRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-device-rename-invalid-payload"))?;
-        let response = device_rename(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-device-rename-serialization-failed"))
-    })
 }
 
 /// Typed `matrix_device_delete_start`.
@@ -1061,20 +873,6 @@ pub(super) async fn device_delete_start(
     Ok(result)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_device_delete_start(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixDeviceDeleteStartRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-device-delete-start-invalid-payload"))?;
-        let response = device_delete_start(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-device-delete-start-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_device_delete_cancel`.
 pub(super) async fn device_delete_cancel(
     state: &Arc<CoreState>,
@@ -1088,19 +886,6 @@ pub(super) async fn device_delete_cancel(
         .delete_cancel(payload.operation_id, payload.session_generation)
         .map_err(device_snapshot_owner_error)?;
     Ok(())
-}
-
-#[cfg(test)]
-pub(super) fn matrix_device_delete_cancel(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixDeviceDeleteCancelRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-device-delete-cancel-invalid-payload"))?;
-        device_delete_cancel(&state, payload).await?;
-        Ok(serde_json::Value::Null)
-    })
 }
 
 pub(super) fn device_snapshot_owner_error(diagnostic_id: &'static str) -> MatrixIpcError {
@@ -1123,27 +908,6 @@ pub(super) fn device_snapshot_owner_error(diagnostic_id: &'static str) -> Matrix
         _ => MatrixIpcErrorCategory::Unknown,
     };
     MatrixIpcError::new(category).with_diagnostic(diagnostic_id)
-}
-
-/// Typed `matrix_session_snapshot`.
-#[cfg(test)]
-pub(super) async fn session_snapshot(
-    state: &Arc<CoreState>,
-) -> Result<MatrixSessionSnapshot, MatrixIpcError> {
-    let response = state.public_session_snapshot()?;
-    Ok(response)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_session_snapshot(
-    state: Arc<CoreState>,
-    _request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let response = session_snapshot(&state).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-session-snapshot-serialization-failed"))
-    })
 }
 
 impl CoreState {
@@ -1219,57 +983,6 @@ pub(super) fn public_sync_status(
         .ok_or_else(|| core_state_error("p2-sync-status-invalid-platform-projection"))
 }
 
-/// `matrix_sync_status` is deliberately a payload-free observation. Core owns
-/// its registry entry and exact wire serialization; the Platform remains the
-/// sole owner of the live SDK client from which it reads the safe projection.
-/// Typed `matrix_sync_status`.
-#[cfg(test)]
-pub(super) async fn sync_status(
-    state: &Arc<CoreState>,
-) -> Result<SyncReadinessSnapshot, MatrixIpcError> {
-    let snapshot = state.public_sync_status().await?;
-    Ok(snapshot)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_sync_status(state: Arc<CoreState>, request: CommandEnvelope) -> CommandFuture {
-    Box::pin(async move {
-        if !request.payload.is_null() {
-            return Err(core_state_error("p2-sync-status-invalid-payload"));
-        }
-        let response = sync_status(&state).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-sync-status-serialization-failed"))
-    })
-}
-
-/// `matrix_crypto_status` is deliberately a payload-free observation. Core
-/// owns its registry entry, validation, and exact wire serialization; the
-/// Platform remains the sole owner of the live SDK crypto observation.
-/// Typed `matrix_crypto_status`.
-#[cfg(test)]
-pub(super) async fn crypto_status(
-    state: &Arc<CoreState>,
-) -> Result<MatrixCryptoStatus, MatrixIpcError> {
-    let response = state.public_crypto_status().await?;
-    Ok(response)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_crypto_status(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        if !request.payload.is_null() {
-            return Err(core_state_error("p2-crypto-status-invalid-payload"));
-        }
-        let response = crypto_status(&state).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-crypto-status-serialization-failed"))
-    })
-}
-
 /// `matrix_cross_signing_status` is a payload-free read observation. Core owns
 /// its registration, exact wire DTO, and legacy truth-table reconstruction;
 /// the Platform remains the sole owner of the Matrix SDK identity query and
@@ -1287,21 +1000,6 @@ pub(super) async fn cross_signing_status(
     let status = status.map_err(cross_signing_status_transport_error)?;
     let response = MatrixCrossSigningStatusResponse::from_platform(status)?;
     Ok(response)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_cross_signing_status(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        if !request.payload.is_null() {
-            return Err(core_state_error("p2-cross-signing-status-invalid-payload"));
-        }
-        let response = cross_signing_status(&state).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-cross-signing-status-serialization-failed"))
-    })
 }
 
 /// Convert only the closed desktop status failures into static Core errors.
@@ -1352,21 +1050,6 @@ pub(super) async fn secret_storage_status(
         .map_err(secret_storage_status_transport_error)?;
     let response = MatrixSecretStorageStatusResponse::from_platform(status)?;
     Ok(response)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_secret_storage_status(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        if !request.payload.is_null() {
-            return Err(core_state_error("p2-secret-storage-status-invalid-payload"));
-        }
-        let response = secret_storage_status(&state).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-secret-storage-status-serialization-failed"))
-    })
 }
 
 /// Convert only the closed shell failures into the established public static
@@ -1436,17 +1119,6 @@ pub(super) async fn resolve_homeserver(
     })
 }
 
-#[cfg(test)]
-pub(super) fn matrix_login_flows(state: Arc<CoreState>, request: CommandEnvelope) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixLoginFlowsRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-login-flows-invalid-payload"))?;
-        let response = login_flows(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-login-flows-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_register_flows`.
 pub(super) async fn register_flows(
     state: &Arc<CoreState>,
@@ -1459,20 +1131,6 @@ pub(super) async fn register_flows(
         .await
         .map_err(auth_transport_error)?;
     Ok(response)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_register_flows(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixRegisterFlowsRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-register-flows-invalid-payload"))?;
-        let response = register_flows(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-register-flows-serialization-failed"))
-    })
 }
 
 /// Convert the credential-free auth domain's static diagnostics into the
@@ -1489,95 +1147,6 @@ pub(super) fn auth_transport_error(error: AuthError) -> MatrixIpcError {
         transport = transport.with_retry_after_ms(retry_after_ms);
     }
     transport
-}
-
-/// Registers this domain's JSON adapters with the test-only command registry.
-#[cfg(test)]
-pub(super) fn register_commands(registry: &mut CommandRegistry) {
-    registry
-        .register("matrix_session_snapshot", matrix_session_snapshot)
-        .expect("built-in matrix_session_snapshot must remain in the command census");
-    registry
-        .register("matrix_sync_status", matrix_sync_status)
-        .expect("built-in matrix_sync_status must remain in the command census");
-    registry
-        .register("matrix_crypto_status", matrix_crypto_status)
-        .expect("built-in matrix_crypto_status must remain in the command census");
-    registry
-        .register("matrix_cross_signing_status", matrix_cross_signing_status)
-        .expect("built-in matrix_cross_signing_status must remain in the command census");
-    registry
-        .register("matrix_cross_signing_setup", matrix_cross_signing_setup)
-        .expect("built-in matrix_cross_signing_setup must remain in the command census");
-    registry
-        .register("matrix_secret_storage_status", matrix_secret_storage_status)
-        .expect("built-in matrix_secret_storage_status must remain in the command census");
-    registry
-        .register("matrix_backup_status", matrix_backup_status)
-        .expect("built-in matrix_backup_status must remain in the command census");
-    registry
-        .register(
-            "matrix_room_key_transfer_status",
-            matrix_room_key_transfer_status,
-        )
-        .expect("built-in matrix_room_key_transfer_status must remain in the command census");
-    registry
-        .register("matrix_login_flows", matrix_login_flows)
-        .expect("built-in matrix_login_flows must remain in the command census");
-    registry
-        .register("matrix_register_flows", matrix_register_flows)
-        .expect("built-in matrix_register_flows must remain in the command census");
-    registry
-        .register("matrix_verification_accept", matrix_verification_accept)
-        .expect("built-in matrix_verification_accept must remain in the command census");
-    registry
-        .register(
-            "matrix_verification_begin_sas",
-            matrix_verification_begin_sas,
-        )
-        .expect("built-in matrix_verification_begin_sas must remain in the command census");
-    registry
-        .register("matrix_verification_cancel", matrix_verification_cancel)
-        .expect("built-in matrix_verification_cancel must remain in the command census");
-    registry
-        .register("matrix_verification_confirm", matrix_verification_confirm)
-        .expect("built-in matrix_verification_confirm must remain in the command census");
-    registry
-        .register("matrix_verification_dismiss", matrix_verification_dismiss)
-        .expect("built-in matrix_verification_dismiss must remain in the command census");
-    registry
-        .register("matrix_verification_list", matrix_verification_list)
-        .expect("built-in matrix_verification_list must remain in the command census");
-    registry
-        .register("matrix_verification_mismatch", matrix_verification_mismatch)
-        .expect("built-in matrix_verification_mismatch must remain in the command census");
-    registry
-        .register("matrix_verification_start", matrix_verification_start)
-        .expect("built-in matrix_verification_start must remain in the command census");
-    registry
-        .register("matrix_device_snapshot", matrix_device_snapshot)
-        .expect("built-in matrix_device_snapshot must remain in the command census");
-    registry
-        .register("matrix_device_rename", matrix_device_rename)
-        .expect("built-in matrix_device_rename must remain in the command census");
-    registry
-        .register("matrix_device_delete_start", matrix_device_delete_start)
-        .expect("built-in matrix_device_delete_start must remain in the command census");
-    registry
-        .register("matrix_device_delete_cancel", matrix_device_delete_cancel)
-        .expect("built-in matrix_device_delete_cancel must remain in the command census");
-    registry
-        .register(
-            "matrix_room_identity_warnings",
-            matrix_room_identity_warnings,
-        )
-        .expect("built-in matrix_room_identity_warnings must remain in the command census");
-    registry
-        .register(
-            "matrix_room_identity_warning_resolve",
-            matrix_room_identity_warning_resolve,
-        )
-        .expect("built-in matrix_room_identity_warning_resolve must remain in the command census");
 }
 
 fn identity_warning_owner_error(error: IdentityWarningError) -> MatrixIpcError {
@@ -1620,32 +1189,4 @@ pub(super) async fn room_identity_warning_resolve(
         .resolve_identity_warning(payload)
         .await
         .map_err(identity_warning_owner_error)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_room_identity_warnings(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: NativeRoomIdentityWarningsRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("v-crypto.identity-warning-invalid-payload"))?;
-        let response = room_identity_warnings(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("v-crypto.identity-warning-serialization-failed"))
-    })
-}
-
-#[cfg(test)]
-pub(super) fn matrix_room_identity_warning_resolve(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: NativeIdentityWarningResolveRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("v-crypto.identity-warning-invalid-payload"))?;
-        let response = room_identity_warning_resolve(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("v-crypto.identity-warning-serialization-failed"))
-    })
 }

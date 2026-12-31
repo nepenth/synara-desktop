@@ -1,4 +1,4 @@
-//! Desktop bridge for join-rule snapshot and write through `Core::command`.
+//! Desktop bridge for join-rule snapshot and write through typed `Core` methods.
 
 use synara_core::app::room_profile::MatrixRoomJoinRuleSnapshot;
 use synara_core::app::user_profile::MatrixProfileWriteResult;

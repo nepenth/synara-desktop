@@ -9,7 +9,7 @@
 import React, { useCallback, useState } from 'react';
 import { Provider } from 'jotai';
 import { MemoryRouter } from 'react-router-dom';
-import { color, configClass, varsClass } from 'folds';
+import { color, configClass, varsClass } from '../../src/app/theme';
 import { darkTheme, synaraLightTheme as lightTheme } from '../../src/colors.css';
 import { presentationFor } from './presentation';
 import {
@@ -21,7 +21,6 @@ import {
   useBindAllRoomsAtom,
   useNativeRoomListSnapshot,
 } from '../../src/app/state/room-list/roomList';
-import { useBindRoomToUnreadAtom } from '../../src/app/state/room/roomToUnread';
 import { RoomNavItem } from '../../src/app/features/room-nav';
 import {
   NavCategory,
@@ -188,7 +187,6 @@ function BoundRows({
     useCallback((snapshot) => fixtureSession.applyRoomListSnapshot(snapshot), [fixtureSession]),
     useCallback((snapshot) => fixtureSession.applySessionSnapshot(snapshot), [fixtureSession])
   );
-  useBindRoomToUnreadAtom();
   const { orderedRoomIds, rooms: summaries } = useNativeRoomListSnapshot();
   const [closed, setClosed] = useState(false);
   const [directsClosed, setDirectsClosed] = useState(false);

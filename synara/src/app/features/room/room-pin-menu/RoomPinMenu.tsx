@@ -1,21 +1,20 @@
 /* eslint-disable react/destructuring-assignment */
 import React, { forwardRef, MouseEventHandler, useCallback, useMemo, useRef } from 'react';
 import {
+  Icon,
+  Icons,
   Avatar,
   Box,
   Button,
   Chip,
-  config,
   Header,
-  Icon,
   IconButton,
-  Icons,
   Menu,
   Scroll,
   Spinner,
   Text,
-  toRem,
-} from 'folds';
+} from '../../../components/ui';
+import { config, toRem } from '../../../theme';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useRoomPinnedEvents } from '../../../hooks/useRoomPinnedEvents';
 import { type NativePinnedEventItem, useNativePinnedEvents } from '../nativePinnedEvents';

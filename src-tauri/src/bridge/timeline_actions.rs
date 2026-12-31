@@ -1,4 +1,4 @@
-//! Desktop bridges for timeline edit/redact/report/pin through `Core::command`.
+//! Desktop bridges for timeline edit/redact/report/pin through typed `Core` methods.
 
 use synara_core::app::timeline::{NativeTimelineActionReadback, PinnedEventsSnapshot};
 use synara_core::transport::{MatrixIpcError, MatrixIpcErrorCategory};

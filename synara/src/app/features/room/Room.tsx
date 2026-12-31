@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Box, Line } from 'folds';
 import { useParams } from 'react-router-dom';
 import { RoomView } from './RoomView';
 import { MembersDrawer } from './MembersDrawer';
@@ -27,6 +26,7 @@ import { useNativePermalinkHandler } from './useNativePermalinkHandler';
 import { useAutoHideRoomList } from '../room-list-pane/useRoomListPane';
 import * as overlayCss from './RoomPanelOverlay.css';
 import { portalOpen, useAppShortcutHandler } from '../desktop-keyboard/appShortcutHandlers';
+import { Box, Line } from '../../components/ui';
 
 /**
  * Esc closes the overlay first (the registry's Escape, `close-thread`): the

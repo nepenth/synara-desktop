@@ -1,5 +1,5 @@
 import React, { ComponentProps } from 'react';
-import { Box, as } from 'folds';
+import { as, Box } from '../../components/ui';
 import classNames from 'classnames';
 
 import * as css from './RoomInputPlaceholder.css';

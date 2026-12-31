@@ -1,10 +1,9 @@
 import FocusTrap from '../../components/FocusTrap';
 import {
-  Avatar,
-  Box,
-  config,
   Icon,
   Icons,
+  Avatar,
+  Box,
   Input,
   Line,
   MenuItem,
@@ -13,8 +12,8 @@ import {
   OverlayCenter,
   Scroll,
   Text,
-  toRem,
-} from 'folds';
+} from '../../components/ui';
+import { config, toRem } from '../../theme';
 import { Modal } from '../../components/modal-dialog';
 import { getSafeMyUserId } from '../../state/nativeIdentity';
 import React, {

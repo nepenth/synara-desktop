@@ -1,4 +1,3 @@
-import { Box, Text } from 'folds';
 import React, { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { getLoginPath } from '../../pathUtils';
@@ -6,6 +5,7 @@ import { useAuthServer } from '../../../hooks/useAuthServer';
 import { PasswordResetForm } from './PasswordResetForm';
 import { ResetPasswordPathSearchParams } from '../../paths';
 import * as css from '../styles.css';
+import { Box, Text } from '../../../components/ui';
 
 const useResetPasswordSearchParams = (
   searchParams: URLSearchParams

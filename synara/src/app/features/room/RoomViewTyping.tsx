@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Box, Icon, IconButton, Icons, Text, as } from 'folds';
+import { Icon, Icons, as, Box, IconButton, Text } from '../../components/ui';
 import classNames from 'classnames';
 import { useSetAtom } from 'jotai';
 import { roomIdToTypingMembersAtom } from '../../state/typingMembers';

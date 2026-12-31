@@ -1,5 +1,5 @@
 import { style, styleVariants } from '@vanilla-extract/css';
-import { color, config } from 'folds';
+import { color, config } from '../../theme';
 
 /** Inline status beneath a form or control: icon, then one or two lines of T200. */
 export const InlineMessage = style({

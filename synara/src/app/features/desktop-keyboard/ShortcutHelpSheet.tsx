@@ -1,18 +1,17 @@
 import React, { useMemo } from 'react';
 import {
+  Icon,
+  Icons,
   Box,
   Header,
-  Icon,
   IconButton,
-  Icons,
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
   Scroll,
   Text,
-  config,
-  toRem,
-} from 'folds';
+} from '../../components/ui';
+import { config, toRem } from '../../theme';
 import FocusTrap from '../../components/FocusTrap';
 import { Modal } from '../../components/modal-dialog';
 import { stopPropagation } from '../../utils/keyboard';

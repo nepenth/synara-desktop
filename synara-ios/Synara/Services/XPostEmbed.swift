@@ -1,51 +1,13 @@
+import CoreGraphics
 import Foundation
+import WebKit
 
-/// One photo, video or GIF of an X post. X's "GIFs" are short MP4s.
-enum XPostMedia: Equatable, Hashable {
-    case photo(url: String, width: Double?, height: Double?)
-    case video(src: String, poster: String?, width: Double?, height: Double?)
-    case gif(src: String, poster: String?, width: Double?, height: Double?)
-
-    var aspectRatio: Double? {
-        let size: (Double?, Double?)
-        switch self {
-        case let .photo(_, width, height),
-             let .video(_, _, width, height),
-             let .gif(_, _, width, height):
-            size = (width, height)
-        }
-        guard let width = size.0, let height = size.1, width > 0, height > 0 else {
-            return nil
-        }
-        return width / height
-    }
-
-    var isPhoto: Bool {
-        if case .photo = self { return true }
-        return false
-    }
-}
-
-struct XPost: Equatable {
-    let id: String
-    let url: String
-    let authorName: String
-    let authorHandle: String
-    let avatarURL: String?
-    let text: String
-    let createdAt: String?
-    let media: [XPostMedia]
-
-    /// What the card draws: up to four photos, or the one video.
-    var cardMedia: [XPostMedia] {
-        Array(media.prefix(media.first?.isPhoto == true ? 4 : 1))
-    }
-}
-
-/// Matches desktop `xEmbed.ts` and the shell's `desktop_x_embed.rs`: finds
-/// post links, derives X's embed token, fetches the post's public JSON from
-/// the syndication endpoint, and keeps only what the card draws. Media must
-/// come from X's own CDNs.
+/// Official first-party X post embeds matching desktop `xEmbed.ts` and
+/// `desktop_navigation::is_allowed_x_embed_navigation`.
+///
+/// X's undocumented syndication JSON endpoint (`cdn.syndication.twimg.com/tweet-result`)
+/// now refuses direct requests with HTTP 403, so posts render inside X's official
+/// `platform.twitter.com/embed/Tweet.html` document with `dnt=true`.
 enum XPostEmbed {
     private static let hosts: Set<String> = [
         "x.com",
@@ -56,17 +18,209 @@ enum XPostEmbed {
         "mobile.twitter.com",
     ]
     private static let statusPath = try? NSRegularExpression(
-        pattern: #"^/(?:[A-Za-z0-9_]{1,15}|i(?:/web)?)/status(?:es)?/(\d{1,20})(?:/|$)"#
+        pattern: #"^/(?:[A-Za-z0-9_]{1,15}|i(?:/web)?)/status(?:es)?/([0-9]{1,20})(?:/|$)"#
     )
-    static let videoHost = "video.twimg.com"
-    static let imageHost = "pbs.twimg.com"
-    static let syndicationURL = "https://cdn.syndication.twimg.com/tweet-result"
-    private static let maxTextCharacters = 1000
-    private static let maxMedia = 4
-    private static let maxPostIDDigits = 20
-    private static let maxTokenCharacters = 32
-    private static let maxBodyBytes = 1024 * 1024
-    private static let requestTimeout: TimeInterval = 10
+    private static let embedIDPattern = try? NSRegularExpression(pattern: #"^[A-Za-z0-9-]{1,64}$"#)
+    private static let langPattern = try? NSRegularExpression(pattern: #"^[a-z]{2}(?:-[A-Za-z]{2,4})?$"#)
+    private static let numericHost = try? NSRegularExpression(
+        pattern: #"^(0x[0-9a-f]*|[0-9]+)(\.(0x[0-9a-f]*|[0-9]+)){0,3}\.?$"#
+    )
+    private static let dottedQuad = try? NSRegularExpression(
+        pattern: #"^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$"#
+    )
+
+    static let embedOrigin = "https://platform.twitter.com"
+    static let embedHost = "platform.twitter.com"
+    static let embedPath = "/embed/Tweet.html"
+    static let scriptMessageHandlerName = "synaraXEmbed"
+    static let viewportMetaContent =
+        "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, shrink-to-fit=no"
+    static let minHeight: CGFloat = 120
+    static let maxHeight: CGFloat = 2400
+    static let defaultHeight: CGFloat = 280
+    static let loadTimeoutSeconds: UInt64 = 15
+
+    static func makeEmbedID() -> String {
+        "synara-x-\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))"
+    }
+
+    /// Non-persistent `WKWebView` configuration for official `Tweet.html` embeds.
+    ///
+    /// Leaves `mediaTypesRequiringUserActionForPlayback` empty because X's video
+    /// player calls `videoTag.play()` asynchronously after tapping play, which
+    /// WebKit rejects with `NotAllowedError` when a synchronous gesture is required.
+    /// X's embedded player starts paused on its poster (`autoplay: false`).
+    @MainActor
+    static func makeWebViewConfiguration(
+        userContentController: WKUserContentController
+    ) -> WKWebViewConfiguration {
+        let config = WKWebViewConfiguration()
+        config.userContentController = userContentController
+        config.websiteDataStore = .nonPersistent()
+        config.allowsInlineMediaPlayback = true
+        config.mediaTypesRequiringUserActionForPlayback = []
+        config.allowsPictureInPictureMediaPlayback = true
+        config.defaultWebpagePreferences.preferredContentMode = .mobile
+        config.preferences.isElementFullscreenEnabled = true
+        return config
+    }
+
+    /// Document-start main-frame script that injects a mobile viewport meta tag
+    /// and reset styles into `Tweet.html`, forwards `twttr.embed` events from
+    /// `platform.twitter.com`, and reports `#app.firstElementChild` height without
+    /// letting `#app` or `document.documentElement` act as a one-way ratchet.
+    static func bridgeScript(
+        fallbackEmbedID: String,
+        messageHandlerName: String = scriptMessageHandlerName
+    ) -> String {
+        """
+        (function() {
+          var fallbackEmbedId = \(quotedJSString(fallbackEmbedID));
+          var viewportContent = \(quotedJSString(viewportMetaContent));
+          var handlerName = \(quotedJSString(messageHandlerName));
+          function ensureHeadTags() {
+            var head = document.head;
+            if (!head) return false;
+            var meta = document.querySelector('meta[name="viewport"]');
+            if (meta) {
+              if (meta.getAttribute("content") !== viewportContent) {
+                meta.setAttribute("content", viewportContent);
+              }
+            } else {
+              meta = document.createElement("meta");
+              meta.name = "viewport";
+              meta.content = viewportContent;
+              head.insertBefore(meta, head.firstChild);
+            }
+            if (!document.getElementById("synara-x-embed-style")) {
+              var style = document.createElement("style");
+              style.id = "synara-x-embed-style";
+              style.textContent = "html, body { margin: 0 !important; padding: 0 !important; background: transparent !important; width: 100% !important; overflow-x: hidden !important; } html, body, #app { height: auto !important; min-height: 0 !important; } #app { width: 100% !important; }";
+              head.appendChild(style);
+            }
+            return true;
+          }
+          if (!ensureHeadTags() && window.MutationObserver) {
+            var headObserver = new MutationObserver(function() {
+              if (ensureHeadTags()) {
+                headObserver.disconnect();
+              }
+            });
+            headObserver.observe(document, { childList: true, subtree: true });
+          }
+
+          var handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers[handlerName];
+          if (!handler) return;
+          function currentEmbedId() {
+            try {
+              var id = new URLSearchParams(window.location.search).get("embedId");
+              return id || fallbackEmbedId;
+            } catch (_) {
+              return fallbackEmbedId;
+            }
+          }
+          window.addEventListener("message", function(event) {
+            if (event.origin !== "https://platform.twitter.com" || event.source !== window) return;
+            var data = event.data;
+            if (typeof data === "string") {
+              try { data = JSON.parse(data); } catch (_) { return; }
+            }
+            if (data && typeof data === "object" && data["twttr.embed"]) {
+              handler.postMessage(data);
+            }
+          });
+          var lastHeight = 0;
+          function reportHeight() {
+            var app = document.getElementById("app");
+            var target = app && app.firstElementChild;
+            if (!target) return;
+            var h = Math.ceil(Math.max(
+              target.getBoundingClientRect().height || 0,
+              target.scrollHeight || 0
+            ));
+            if (h > 40 && h !== lastHeight) {
+              lastHeight = h;
+              handler.postMessage({ synaraResize: h, id: currentEmbedId() });
+            }
+          }
+          window.__synaraXReportHeight = reportHeight;
+
+          var observedChild = null;
+          var childResizeObserver = window.ResizeObserver ? new ResizeObserver(reportHeight) : null;
+          if (childResizeObserver) {
+            window.__synaraXResizeObserver = childResizeObserver;
+          }
+          function syncChildObserver() {
+            var app = document.getElementById("app");
+            var child = app && app.firstElementChild;
+            if (child === observedChild) return;
+            if (observedChild && childResizeObserver) {
+              childResizeObserver.unobserve(observedChild);
+            }
+            observedChild = child || null;
+            if (observedChild && childResizeObserver) {
+              childResizeObserver.observe(observedChild);
+            }
+            reportHeight();
+          }
+          var appObserver = null;
+          function attachAppObserver(app) {
+            if (!app) return;
+            if (!appObserver && window.MutationObserver) {
+              appObserver = new MutationObserver(syncChildObserver);
+              appObserver.observe(app, { childList: true });
+            }
+            syncChildObserver();
+          }
+          function attachObserver() {
+            ensureHeadTags();
+            window.addEventListener("resize", reportHeight);
+            var app = document.getElementById("app");
+            if (app) {
+              attachAppObserver(app);
+            } else if (window.MutationObserver) {
+              var docObserver = new MutationObserver(function() {
+                var found = document.getElementById("app");
+                if (found) {
+                  docObserver.disconnect();
+                  attachAppObserver(found);
+                }
+              });
+              docObserver.observe(document, { childList: true, subtree: true });
+            }
+          }
+          if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", attachObserver, { once: true });
+          } else {
+            attachObserver();
+          }
+        })();
+        """
+    }
+
+    private static func quotedJSString(_ value: String) -> String {
+        guard let data = try? JSONSerialization.data(withJSONObject: [value]),
+              let array = String(data: data, encoding: .utf8),
+              array.count >= 2
+        else {
+            return "\"\""
+        }
+        return String(array.dropFirst().dropLast())
+            .replacingOccurrences(of: "\u{2028}", with: "\\u2028")
+            .replacingOccurrences(of: "\u{2029}", with: "\\u2029")
+            .replacingOccurrences(of: "</", with: "<\\/")
+    }
+
+    enum Theme: String, Equatable {
+        case light
+        case dark
+    }
+
+    enum EmbedEvent: Equatable {
+        case resize(height: CGFloat)
+        case rendered
+        case noResults
+    }
 
     /// The post id of an x.com or twitter.com status link.
     static func statusID(_ value: String) -> String? {
@@ -100,266 +254,215 @@ enum XPostEmbed {
         return statusID(url) == nil ? nil : url
     }
 
-    /// The token X's embed endpoint expects, as X's own embed script derives
-    /// it: `((id / 1e15) * Math.PI).toString(36)` without zeros or the point.
-    static func syndicationToken(_ id: String) -> String {
-        let value = (Double(id) ?? .nan) / 1e15 * Double.pi
-        return javaScriptRadixString(value, radix: 36)
-            .filter { $0 != "0" && $0 != "." }
-    }
-
-    static func syndicationRequestURL(id: String, token: String) -> URL? {
-        guard id.isEmpty == false,
-              id.count <= maxPostIDDigits,
-              id.allSatisfy({ $0.isASCII && $0.isNumber }),
-              token.isEmpty == false,
-              token.count <= maxTokenCharacters,
-              token.allSatisfy({ $0.isASCII && ($0.isNumber || $0.isLowercase) })
+    /// Official `platform.twitter.com/embed/Tweet.html` URL with `dnt=true`,
+    /// or `nil` when any parameter fails strict validation.
+    static func embedURL(
+        id: String,
+        embedID: String,
+        theme: Theme,
+        lang: String = "en"
+    ) -> URL? {
+        guard isValidPostID(id),
+              isValidEmbedID(embedID),
+              isValidLang(lang)
         else {
             return nil
         }
-        return URL(string: "\(syndicationURL)?id=\(id)&lang=en&token=\(token)")
+        var components = URLComponents()
+        components.scheme = "https"
+        components.host = embedHost
+        components.path = embedPath
+        components.queryItems = [
+            URLQueryItem(name: "dnt", value: "true"),
+            URLQueryItem(name: "embedId", value: embedID),
+            URLQueryItem(name: "hideThread", value: "true"),
+            URLQueryItem(name: "id", value: id),
+            URLQueryItem(name: "lang", value: lang),
+            URLQueryItem(name: "theme", value: theme.rawValue),
+        ]
+        return components.url
     }
 
-    // MARK: Parsing
+    static func embedURL(
+        for postURL: String,
+        embedID: String,
+        theme: Theme,
+        lang: String = "en"
+    ) -> URL? {
+        guard let id = statusID(postURL) else {
+            return nil
+        }
+        return embedURL(id: id, embedID: embedID, theme: theme, lang: lang)
+    }
 
-    /// The card's view of a syndication response, or `nil` for a deleted or
-    /// unavailable post.
-    static func parse(_ json: Any, url: String) -> XPost? {
-        guard let post = json as? [String: Any],
-              post["__typename"] as? String == "Tweet",
-              let id = JSONValue.string(post["id_str"])
+    /// Allows only `https://platform.twitter.com/embed/Tweet.html` with no port,
+    /// no credentials, and a single ASCII numeric `id` query parameter (1...20 digits).
+    static func isAllowedEmbedNavigation(_ url: URL) -> Bool {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              components.scheme?.lowercased() == "https",
+              components.host?.lowercased() == embedHost,
+              components.port == nil,
+              (components.user ?? "").isEmpty,
+              (components.password ?? "").isEmpty,
+              components.percentEncodedPath == embedPath
         else {
-            return nil
+            return false
         }
-        let user = JSONValue.object(post["user"])
-        guard let handle = JSONValue.string(user?["screen_name"]) else {
-            return nil
+        let idValues = (components.queryItems ?? [])
+            .filter { $0.name == "id" }
+            .map { $0.value ?? "" }
+        guard idValues.count == 1, let id = idValues.first else {
+            return false
         }
-        let media = (post["mediaDetails"] as? [Any] ?? [])
-            .compactMap(parseMedia)
-            .prefix(maxMedia)
-        return XPost(
-            id: id,
-            url: url,
-            authorName: JSONValue.string(user?["name"]) ?? handle,
-            authorHandle: handle,
-            avatarURL: onHost(user?["profile_image_url_https"], imageHost),
-            text: displayText(post),
-            createdAt: JSONValue.string(post["created_at"]),
-            media: Array(media)
-        )
+        return isValidPostID(id)
     }
 
-    private static func positive(_ value: Any?) -> Double? {
-        guard let number = JSONValue.number(value), number > 0 else {
-            return nil
-        }
-        return number
-    }
-
-    private static func onHost(_ value: Any?, _ host: String) -> String? {
-        guard let url = JSONValue.string(value),
-              let safeHost = RemoteContentURL.safeHost(url),
-              safeHost == host
+    /// Allows outbound `http`/`https` links with no credentials and a public,
+    /// non-local host when a reader taps a link inside the X embed WebView.
+    static func isSafeExternalLink(_ url: URL) -> Bool {
+        let value = url.absoluteString
+        guard value.isEmpty == false,
+              value.unicodeScalars.contains(where: {
+                  CharacterSet.whitespacesAndNewlines.contains($0)
+                      || CharacterSet.controlCharacters.contains($0)
+              }) == false,
+              let components = URLComponents(string: value),
+              let scheme = components.scheme?.lowercased(),
+              scheme == "https" || scheme == "http",
+              (components.user ?? "").isEmpty,
+              (components.password ?? "").isEmpty,
+              let rawHost = components.host,
+              rawHost.isEmpty == false
         else {
-            return nil
+            return false
         }
-        return url
-    }
-
-    /// The highest-bitrate MP4 variant; HLS playlists are skipped.
-    private static func bestMP4(_ videoInfo: [String: Any]?) -> String? {
-        var best: (url: String, bitrate: Double)?
-        for raw in videoInfo?["variants"] as? [Any] ?? [] {
-            guard let variant = JSONValue.object(raw),
-                  variant["content_type"] as? String == "video/mp4",
-                  let url = onHost(variant["url"], videoHost)
-            else {
-                continue
+        let host = RemoteContentURL.normalizeHost(rawHost)
+        guard host.isEmpty == false,
+              RemoteContentURL.isLocalHostname(host) == false,
+              RemoteContentURL.isPrivateIPv4(host) == false
+        else {
+            return false
+        }
+        if host.contains(":"), RemoteContentURL.isPrivateIPv6(host) {
+            return false
+        }
+        if let numericHost, matches(numericHost, host) {
+            guard let dottedQuad, matches(dottedQuad, host) else {
+                return false
             }
-            let bitrate = JSONValue.number(variant["bitrate"]) ?? 0
-            if best == nil || bitrate > best!.bitrate {
-                best = (url, bitrate)
-            }
         }
-        return best?.url
+        return true
     }
 
-    private static func parseMedia(_ raw: Any) -> XPostMedia? {
-        guard let media = JSONValue.object(raw) else {
-            return nil
+    static func isIgnoredNavigationError(_ error: NSError) -> Bool {
+        if error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled {
+            return true
         }
-        let info = JSONValue.object(media["original_info"])
-        let width = positive(info?["width"])
-        let height = positive(info?["height"])
-        let image = onHost(media["media_url_https"], imageHost)
-        switch media["type"] as? String {
-        case "photo":
-            return image.map { .photo(url: $0, width: width, height: height) }
-        case "video":
-            return bestMP4(JSONValue.object(media["video_info"]))
-                .map { .video(src: $0, poster: image, width: width, height: height) }
-        case "animated_gif":
-            return bestMP4(JSONValue.object(media["video_info"]))
-                .map { .gif(src: $0, poster: image, width: width, height: height) }
-        default:
-            return nil
-        }
+        return error.domain == "WebKitErrorDomain" && error.code == 102
     }
 
-    private static func displayText(_ post: [String: Any]) -> String {
-        let raw = JSONValue.string(post["text"]) ?? ""
-        var text = raw
-        // `display_text_range` counts code points, as `Array.from` does.
-        if let range = post["display_text_range"] as? [Any],
-           range.count >= 2,
-           let start = JSONValue.number(range[0]),
-           let end = JSONValue.number(range[1])
+    static func isAllowedEmbedResponse(url: URL?, statusCode: Int?) -> Bool {
+        guard let url, isAllowedEmbedNavigation(url) else {
+            return false
+        }
+        if let statusCode {
+            return (200 ..< 300).contains(statusCode)
+        }
+        return true
+    }
+
+    static func isAllowedScriptMessageOrigin(
+        scheme: String,
+        host: String,
+        isMainFrame: Bool,
+        requestURL: URL?
+    ) -> Bool {
+        guard isMainFrame,
+              scheme.lowercased() == "https",
+              host.lowercased() == embedHost,
+              let requestURL
+        else {
+            return false
+        }
+        return isAllowedEmbedNavigation(requestURL)
+    }
+
+    /// Parses either a `twttr.embed` postMessage payload (dictionary or JSON string)
+    /// or our injected `ResizeObserver` fallback payload matching `expectedEmbedID`.
+    static func parseEmbedEvent(_ payload: Any, expectedEmbedID: String) -> EmbedEvent? {
+        guard isValidEmbedID(expectedEmbedID) else {
+            return nil
+        }
+        let root: [String: Any]
+        if let dict = payload as? [String: Any] {
+            root = dict
+        } else if let text = payload as? String,
+                  let data = text.data(using: .utf8),
+                  let parsed = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         {
-            let scalars = Array(raw.unicodeScalars)
-            let lower = min(max(0, Int(start)), scalars.count)
-            let upper = min(max(0, Int(end)), scalars.count)
-            var view = String.UnicodeScalarView()
-            if lower < upper {
-                view.append(contentsOf: scalars[lower ..< upper])
-            }
-            text = String(view)
-        }
-        // t.co short links read as the links they stand for.
-        for entry in JSONValue.object(post["entities"])?["urls"] as? [Any] ?? [] {
-            let link = JSONValue.object(entry)
-            if let short = JSONValue.string(link?["url"]),
-               let expanded = JSONValue.string(link?["expanded_url"])
-            {
-                text = text.replacingOccurrences(of: short, with: expanded)
-            }
-        }
-        text = text
-            .replacingOccurrences(of: "&amp;", with: "&")
-            .replacingOccurrences(of: "&lt;", with: "<")
-            .replacingOccurrences(of: "&gt;", with: ">")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard text.utf16.count > maxTextCharacters else {
-            return text
-        }
-        var clipped = ""
-        var units = 0
-        for character in text {
-            units += character.utf16.count
-            if units > maxTextCharacters { break }
-            clipped.append(character)
-        }
-        return clipped + "…"
-    }
-
-    // MARK: Fetching
-
-    /// The post for `url`, or `nil` when it is not a status link or X does
-    /// not answer with a post in time. Requests carry only the id and token.
-    static func fetch(_ url: String, session: URLSession = RemoteFetch.session) async -> XPost? {
-        guard let id = statusID(url),
-              let requestURL = syndicationRequestURL(id: id, token: syndicationToken(id)),
-              let data = try? await RemoteFetch.data(
-                  from: requestURL,
-                  maxBytes: maxBodyBytes,
-                  accept: "application/json",
-                  acceptedTypes: ["application/json"],
-                  timeout: requestTimeout,
-                  session: session
-              ),
-              let json = try? JSONSerialization.jsonObject(with: data)
-        else {
+            root = parsed
+        } else {
             return nil
         }
-        return parse(json, url: url)
-    }
 
-    /// `Number.prototype.toString(radix)` for a finite double, as V8 writes
-    /// it (`DoubleToRadixCString`): fraction digits only up to the input's
-    /// precision, rounded half to even.
-    static func javaScriptRadixString(_ input: Double, radix: Int) -> String {
-        guard input.isFinite, (2 ... 36).contains(radix) else {
-            return input.isNaN ? "NaN" : (input < 0 ? "-Infinity" : "Infinity")
-        }
-        let digits = Array("0123456789abcdefghijklmnopqrstuvwxyz")
-        let base = Double(radix)
-        let negative = input < 0
-        let value = abs(input)
-        var integer = value.rounded(.down)
-        var fraction = value - integer
-        var delta = max(Double.leastNonzeroMagnitude, 0.5 * (value.nextUp - value))
-        var fractionDigits: [Int] = []
-        if fraction >= delta {
-            repeat {
-                fraction *= base
-                delta *= base
-                let digit = Int(fraction)
-                fractionDigits.append(digit)
-                fraction -= Double(digit)
-                if fraction > 0.5 || (fraction == 0.5 && digit & 1 == 1), fraction + delta > 1 {
-                    // Round up, carrying through digits already written.
-                    while true {
-                        guard let last = fractionDigits.popLast() else {
-                            integer += 1
-                            break
-                        }
-                        if last + 1 < radix {
-                            fractionDigits.append(last + 1)
-                            break
-                        }
-                    }
-                    break
+        if let embed = JSONValue.object(root["twttr.embed"]) {
+            guard JSONValue.string(embed["id"]) == expectedEmbedID,
+                  let method = JSONValue.string(embed["method"])
+            else {
+                return nil
+            }
+            switch method {
+            case "twttr.private.resize":
+                let firstParam = (embed["params"] as? [Any]).flatMap { $0.first }
+                guard let height = JSONValue.number(JSONValue.object(firstParam)?["height"]),
+                      let clamped = clampedHeight(height)
+                else {
+                    return nil
                 }
-            } while fraction >= delta
+                return .resize(height: clamped)
+            case "twttr.private.rendered":
+                return .rendered
+            case "twttr.private.no_results":
+                return .noResults
+            default:
+                return nil
+            }
         }
 
-        var integerDigits: [Character] = []
-        // Digits beyond a double's precision are written as zeros.
-        while integer / base >= 9_007_199_254_740_992 {
-            integer /= base
-            integerDigits.append("0")
+        if JSONValue.string(root["id"]) == expectedEmbedID,
+           let height = JSONValue.number(root["synaraResize"]),
+           let clamped = clampedHeight(height)
+        {
+            return .resize(height: clamped)
         }
-        repeat {
-            let remainder = fmod(integer, base)
-            integerDigits.append(digits[Int(remainder)])
-            integer = (integer - remainder) / base
-        } while integer > 0
 
-        var result = negative ? "-" : ""
-        result += String(integerDigits.reversed())
-        if fractionDigits.isEmpty == false {
-            result += "." + String(fractionDigits.map { digits[$0] })
-        }
-        return result
+        return nil
     }
-}
 
-/// Posts by id for this session, so scrolling past a link never refetches
-/// it. A failed fetch may succeed later, so only parsed posts stay.
-actor XPostStore {
-    static let shared = XPostStore()
-
-    private var posts = BoundedLRUCache<String, XPost>(capacity: 200)
-    private var inFlight: [String: Task<XPost?, Never>] = [:]
-
-    func post(for url: String) async -> XPost? {
-        guard let id = XPostEmbed.statusID(url) else {
+    private static func clampedHeight(_ raw: Double) -> CGFloat? {
+        guard raw.isFinite, raw > 0 else {
             return nil
         }
-        if let cached = posts.value(forKey: id) {
-            return cached
-        }
-        if let task = inFlight[id] {
-            return await task.value
-        }
-        let task = Task { await XPostEmbed.fetch(url) }
-        inFlight[id] = task
-        let post = await task.value
-        inFlight[id] = nil
-        if let post {
-            posts.insert(post, forKey: id)
-        }
-        return post
+        let rounded = CGFloat(raw.rounded(.up))
+        return min(maxHeight, max(minHeight, rounded))
+    }
+
+    private static func isValidPostID(_ value: String) -> Bool {
+        value.isEmpty == false && value.count <= 20 && value.allSatisfy { $0.isASCII && $0.isNumber }
+    }
+
+    private static func isValidEmbedID(_ value: String) -> Bool {
+        guard let embedIDPattern else { return false }
+        return matches(embedIDPattern, value)
+    }
+
+    private static func isValidLang(_ value: String) -> Bool {
+        guard let langPattern else { return false }
+        return matches(langPattern, value)
+    }
+
+    private static func matches(_ expression: NSRegularExpression, _ value: String) -> Bool {
+        let range = NSRange(value.startIndex..., in: value)
+        return expression.firstMatch(in: value, range: range) != nil
     }
 }

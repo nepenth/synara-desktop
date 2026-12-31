@@ -10,9 +10,10 @@ use matrix_sdk::ruma::OwnedServerName;
 
 use crate::app::agent_approvals::{
     sanitize_agent_approval_history_summary, AGENT_APPROVAL_ACTION_APPROVE_ALWAYS,
-    AGENT_APPROVAL_ACTION_APPROVE_ONCE, AGENT_APPROVAL_ACTION_DENY,
-    AGENT_APPROVAL_REACTION_APPROVE_ALWAYS, AGENT_APPROVAL_REACTION_APPROVE_ALWAYS_TEXT,
-    AGENT_APPROVAL_REACTION_APPROVE_ONCE, AGENT_APPROVAL_REACTION_DENY,
+    AGENT_APPROVAL_ACTION_APPROVE_ONCE, AGENT_APPROVAL_ACTION_APPROVE_SESSION,
+    AGENT_APPROVAL_ACTION_DENY, AGENT_APPROVAL_REACTION_APPROVE_ALWAYS,
+    AGENT_APPROVAL_REACTION_APPROVE_ALWAYS_TEXT, AGENT_APPROVAL_REACTION_APPROVE_ONCE,
+    AGENT_APPROVAL_REACTION_APPROVE_SESSION, AGENT_APPROVAL_REACTION_DENY,
     AGENT_APPROVAL_REACTION_DENY_ALTERNATE,
 };
 
@@ -32,6 +33,7 @@ pub const MAX_AGENT_APPROVAL_HISTORY_SENDER_LENGTH: usize = 256;
 #[serde(rename_all = "snake_case")]
 pub enum SynaraAgentApprovalHistoryDecision {
     ApproveOnce,
+    ApproveSession,
     ApproveAlways,
     Deny,
 }
@@ -41,6 +43,7 @@ impl SynaraAgentApprovalHistoryDecision {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::ApproveOnce => "approve_once",
+            Self::ApproveSession => "approve_session",
             Self::ApproveAlways => "approve_always",
             Self::Deny => "deny",
         }
@@ -49,6 +52,7 @@ impl SynaraAgentApprovalHistoryDecision {
     pub fn from_action_id(action_id: &str) -> Option<Self> {
         match action_id {
             AGENT_APPROVAL_ACTION_APPROVE_ONCE => Some(Self::ApproveOnce),
+            AGENT_APPROVAL_ACTION_APPROVE_SESSION => Some(Self::ApproveSession),
             AGENT_APPROVAL_ACTION_APPROVE_ALWAYS => Some(Self::ApproveAlways),
             AGENT_APPROVAL_ACTION_DENY => Some(Self::Deny),
             _ => None,
@@ -58,6 +62,7 @@ impl SynaraAgentApprovalHistoryDecision {
     pub fn from_reaction_key(key: &str) -> Option<Self> {
         match key {
             AGENT_APPROVAL_REACTION_APPROVE_ONCE => Some(Self::ApproveOnce),
+            AGENT_APPROVAL_REACTION_APPROVE_SESSION => Some(Self::ApproveSession),
             AGENT_APPROVAL_REACTION_APPROVE_ALWAYS
             | AGENT_APPROVAL_REACTION_APPROVE_ALWAYS_TEXT => Some(Self::ApproveAlways),
             AGENT_APPROVAL_REACTION_DENY | AGENT_APPROVAL_REACTION_DENY_ALTERNATE => {
@@ -183,6 +188,7 @@ pub fn normalize_agent_approval_history_item(
     let sender = item.get("sender")?.as_str()?.to_owned();
     let decision = match item.get("decision")?.as_str()? {
         "approve_once" => SynaraAgentApprovalHistoryDecision::ApproveOnce,
+        "approve_session" => SynaraAgentApprovalHistoryDecision::ApproveSession,
         "approve_always" => SynaraAgentApprovalHistoryDecision::ApproveAlways,
         "deny" => SynaraAgentApprovalHistoryDecision::Deny,
         _ => return None,
@@ -404,6 +410,12 @@ mod tests {
         );
         assert_eq!(
             SynaraAgentApprovalHistoryDecision::from_action_id(
+                AGENT_APPROVAL_ACTION_APPROVE_SESSION
+            ),
+            Some(SynaraAgentApprovalHistoryDecision::ApproveSession)
+        );
+        assert_eq!(
+            SynaraAgentApprovalHistoryDecision::from_action_id(
                 AGENT_APPROVAL_ACTION_APPROVE_ALWAYS
             ),
             Some(SynaraAgentApprovalHistoryDecision::ApproveAlways)
@@ -421,6 +433,12 @@ mod tests {
                 AGENT_APPROVAL_REACTION_APPROVE_ONCE
             ),
             Some(SynaraAgentApprovalHistoryDecision::ApproveOnce)
+        );
+        assert_eq!(
+            SynaraAgentApprovalHistoryDecision::from_reaction_key(
+                AGENT_APPROVAL_REACTION_APPROVE_SESSION
+            ),
+            Some(SynaraAgentApprovalHistoryDecision::ApproveSession)
         );
         assert_eq!(
             SynaraAgentApprovalHistoryDecision::from_reaction_key(

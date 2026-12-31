@@ -1,18 +1,18 @@
 import React, { FormEventHandler, ReactNode, forwardRef, useEffect, useState } from 'react';
 import {
+  Icon,
+  Icons,
   Box,
   Button,
-  Icon,
   IconButton,
-  Icons,
   Input,
   Line,
   Menu,
   MenuItem,
   Spinner,
   Text,
-  config,
-} from 'folds';
+} from '../../components/ui';
+import { config } from '../../theme';
 import { Presence } from '../matrix-presence/nativePresence';
 import { UserStatusWriteError } from '../matrix-presence/nativeUserStatus';
 import {

@@ -13,8 +13,8 @@ Room and space settings (`features/common-settings`, `room-settings`,
    implemented. "Turn on GIFs" belongs with media in chat, not with the
    switches that happen to live in the same React component.
 2. **Everyday before advanced.** The groups run App, Chat, Account,
-   Advanced. Experimental, developer and maintenance items live on Advanced,
-   never among everyday rows.
+   AI & Agents, Advanced. Experimental, developer and maintenance items live
+   on Advanced, never among everyday rows.
 3. **One home per concept.** Each stored setting has exactly one row. Other
    places (the composer, error messages, the account avatar) link to that row
    instead of repeating the control.
@@ -26,21 +26,22 @@ Room and space settings (`features/common-settings`, `room-settings`,
 
 ## Structure
 
-| Group    | Page                      | Sections                                                                     |
-| -------- | ------------------------- | ---------------------------------------------------------------------------- |
-| App      | General                   | Updates (desktop app) · Date & time · Room list · Keyboard shortcuts         |
-| App      | Appearance                | Theme · Text · Message display · Window (Linux shell)                        |
-| App      | Notifications             | System · Agent notifications · Direct messages · Rooms · Mentions · Keywords |
-| Chat     | Messages                  | Composer · Timeline · Drafts                                                 |
-| Chat     | Media & links             | Media · GIFs · Links                                                         |
-| Chat     | Voice (desktop app)       | Live Voice                                                                   |
-| Chat     | Privacy                   | Activity · Blocked users                                                     |
-| Account  | Account                   | Profile · Matrix ID · Password · Contact                                     |
-| Account  | Security & recovery       | Verification · Recovery · Certificate identities · Danger zone               |
-| Account  | Sessions                  | This session · Other sessions · Export & import keys                         |
-| Advanced | Advanced                  | Experimental · Calls · Developer · Maintenance                               |
-| Advanced | Diagnostics (desktop app) | Diagnostic capture · Stored report · Desktop integration · Privacy           |
-| Advanced | About                     | Credits                                                                      |
+| Group       | Page                      | Sections                                                                     |
+| ----------- | ------------------------- | ---------------------------------------------------------------------------- |
+| App         | General                   | Updates (desktop app) · Room list · Date & time · Keyboard shortcuts         |
+| App         | Appearance                | Theme · Text · Message display · Window (Linux shell)                        |
+| App         | Notifications             | System · Direct messages · Rooms · Mentions · Keywords                       |
+| Chat        | Messages                  | Composer · Timeline · Drafts                                                 |
+| Chat        | Media & links             | Media · GIFs · Links                                                         |
+| Chat        | Privacy                   | Activity · Blocked users                                                     |
+| Account     | Account                   | Profile · Matrix ID · Password · Contact                                     |
+| Account     | Security & recovery       | Verification · Recovery · Certificate identities · Danger zone               |
+| Account     | Sessions                  | This session · Other sessions · Export & import keys                         |
+| AI & Agents | Agents                    | Agent accounts · Approval alerts · Message notifications                     |
+| AI & Agents | Voice assistant (desktop) | Provider & connection · Direct conversation · Voice & microphone · Room assistant |
+| Advanced    | Advanced                  | Experimental · Calls · Developer · Maintenance                               |
+| Advanced    | Diagnostics (desktop app) | Diagnostic capture · Stored report · Desktop integration · Privacy           |
+| Advanced    | About                     | What's new · Credits                                                         |
 
 The full list of rows, with the page and section each lives on, what it
 stores, and where it was before the 2026-11 regroup, is pinned in
@@ -62,6 +63,8 @@ Ask what the user is doing when they want it:
 - What others can see about them, or who can reach them: **Privacy**.
 - Their profile and sign-in details: **Account**; encryption and recovery:
   **Security & recovery**; logged-in devices: **Sessions**.
+- AI agent accounts, approval alerts, and agent message filters: **Agents**;
+  OpenAI Realtime / Gemini Live voice assistant settings: **Voice assistant**.
 - Anything experimental, for developers, a status readout, or a maintenance
   action: **Advanced**. Support data goes on **Diagnostics**.
 
@@ -125,25 +128,25 @@ iOS Settings uses the same groups, page names and section names for the
 pages it has. The account summary row at the top of the list opens
 Account; Log out is the last row.
 
-| Group    | Page                | Sections                                                                                   |
-| -------- | ------------------- | ------------------------------------------------------------------------------------------ |
-| (top)    | Account             | Account · Profile · Avatar · Contact · Presence · Status                                   |
-| App      | General             | Date & time                                                                                |
-| App      | Appearance          | Theme · Text · Message display                                                             |
-| App      | Notifications       | Permission · Direct messages · Rooms · Mentions · Keywords · Agent approvals · Previews · Troubleshooting |
-| Chat     | Messages            | Timeline · Drafts                                                                          |
-| Chat     | Media & links       | Media · GIFs · Links                                                                       |
-| Chat     | Voice               | Direct Live Voice · Live Voice · Voice & microphone · Room replies & instructions          |
-| Chat     | Privacy             | Activity · Blocked users                                                                   |
-| Account  | Security & recovery | Verification · Recovery · Danger zone                                                      |
-| Account  | Sessions            | Sessions                                                                                   |
-| Advanced | Advanced            | Calls · Security details                                                                   |
-| Advanced | Diagnostics         | Delivery · Local delivery diagnostics                                                      |
-| Advanced | About               | Build · Links (What's new, Licenses, Privacy policy, Support)                              |
+| Group       | Page                | Sections                                                                                       |
+| ----------- | ------------------- | ---------------------------------------------------------------------------------------------- |
+| (top)       | Account             | Account · Profile · Avatar · Contact · Presence · Status                                       |
+| App         | General             | Room list · Date & time                                                                        |
+| App         | Appearance          | Theme · Text · Message display                                                                 |
+| App         | Notifications       | Permission · Direct messages · Rooms · Mentions · Keywords · Previews · Troubleshooting        |
+| Chat        | Messages            | Timeline · Drafts                                                                              |
+| Chat        | Media & links       | Media · GIFs · Links                                                                           |
+| Chat        | Privacy             | Activity · Blocked users                                                                       |
+| Account     | Security & recovery | Verification · Recovery · Danger zone                                                          |
+| Account     | Sessions            | Sessions                                                                                       |
+| AI & Agents | Agents              | Agent accounts · Approval alerts · Message notifications                                       |
+| AI & Agents | Voice assistant     | Provider & connection · Direct conversation · Voice & microphone · Room assistant              |
+| Advanced    | Advanced            | Calls · Security details                                                                       |
+| Advanced    | Diagnostics         | Delivery · Local delivery diagnostics                                                          |
+| Advanced    | About               | Build · Links (What's new, Licenses, Privacy policy, Support)                                  |
 
-Notifications › Agent approvals links to the Agent notifications page
-(agent accounts and message categories), and Notifications ›
-Troubleshooting links to Diagnostics; Support links there too.
+Notifications › Troubleshooting links to Diagnostics; Support links there too.
+Voice assistant › Room assistant links to Agents to manage agent accounts.
 
 Every row, its accessibility identifier and the key it stores is pinned in
 `synara-ios/Synara/Features/SettingsInventory.swift`. The root list is built

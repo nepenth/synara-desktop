@@ -1,5 +1,5 @@
 import { createTheme } from '@vanilla-extract/css';
-import { color } from 'folds';
+import { color } from './app/theme';
 
 export const synaraLightTheme = createTheme(color, {
   Background: {

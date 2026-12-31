@@ -12,7 +12,7 @@ pub async fn matrix_mdirect_snapshot(
 pub async fn matrix_get_user_image_pack(
     core: State<'_, Arc<synara_core::Core>>,
 ) -> Result<NativeUserImagePackSnapshot, MatrixAuthCommandError> {
-    crate::bridge::user_image_pack::user_image_pack(core.inner().as_ref()).await
+    crate::bridge::image_packs::user_image_pack(core.inner().as_ref()).await
 }
 
 /// V-SEND.R-PACK-READ: `im.ponies.room_emotes` state packs for a room.
@@ -21,7 +21,7 @@ pub async fn matrix_get_room_image_packs(
     core: State<'_, Arc<synara_core::Core>>,
     room_id: String,
 ) -> Result<NativeRoomImagePacksSnapshot, MatrixAuthCommandError> {
-    crate::bridge::room_image_packs::room_image_packs(core.inner().as_ref(), room_id).await
+    crate::bridge::image_packs::room_image_packs(core.inner().as_ref(), room_id).await
 }
 
 /// V-SEND.R-PACK-READ: global packs enabled via `im.ponies.emote_rooms`.
@@ -29,7 +29,7 @@ pub async fn matrix_get_room_image_packs(
 pub async fn matrix_get_global_image_packs(
     core: State<'_, Arc<synara_core::Core>>,
 ) -> Result<NativeGlobalImagePacksSnapshot, MatrixAuthCommandError> {
-    crate::bridge::global_image_packs::global_image_packs(core.inner().as_ref()).await
+    crate::bridge::image_packs::global_image_packs(core.inner().as_ref()).await
 }
 
 /// V-SEND.R-PACK-WRITE — replace the personal `im.ponies.user_emotes`
@@ -41,7 +41,7 @@ pub async fn matrix_set_user_image_pack(
     core: State<'_, Arc<synara_core::Core>>,
     content: serde_json::Value,
 ) -> Result<MatrixProfileWriteResult, MatrixAuthCommandError> {
-    crate::bridge::image_pack_writes::set_user_image_pack(core.inner().as_ref(), content).await
+    crate::bridge::image_packs::set_user_image_pack(core.inner().as_ref(), content).await
 }
 
 /// V-SEND.R-PACK-WRITE — replace the global `im.ponies.emote_rooms`
@@ -53,7 +53,7 @@ pub async fn matrix_set_global_image_packs(
     core: State<'_, Arc<synara_core::Core>>,
     content: serde_json::Value,
 ) -> Result<MatrixProfileWriteResult, MatrixAuthCommandError> {
-    crate::bridge::image_pack_writes::set_global_image_packs(core.inner().as_ref(), content).await
+    crate::bridge::image_packs::set_global_image_packs(core.inner().as_ref(), content).await
 }
 
 /// V-SEND.R-PACK-WRITE — create/update/delete a `im.ponies.room_emotes` state
@@ -67,7 +67,7 @@ pub async fn matrix_set_room_image_pack(
     state_key: String,
     content: serde_json::Value,
 ) -> Result<MatrixProfileWriteResult, MatrixAuthCommandError> {
-    crate::bridge::image_pack_writes::set_room_image_pack(
+    crate::bridge::image_packs::set_room_image_pack(
         core.inner().as_ref(),
         room_id,
         state_key,

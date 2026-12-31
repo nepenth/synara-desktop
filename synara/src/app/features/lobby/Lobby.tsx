@@ -1,17 +1,16 @@
 import React, { MouseEventHandler, useCallback, useMemo, useRef, useState } from 'react';
 import {
+  Icon,
+  Icons,
   Box,
   Chip,
-  Icon,
   IconButton,
-  Icons,
   Line,
   Scroll,
   Spinner,
   Text,
-  color,
-  config,
-} from 'folds';
+} from '../../components/ui';
+import { color, config } from '../../theme';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useAtom, useAtomValue } from 'jotai';
 import { useNavigate } from 'react-router-dom';

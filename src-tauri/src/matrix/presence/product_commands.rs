@@ -8,7 +8,7 @@ pub async fn matrix_presence_snapshot(
     core: State<'_, Arc<synara_core::Core>>,
     user_id: String,
 ) -> Result<NativePresenceSnapshotResult, MatrixAuthCommandError> {
-    crate::bridge::presence_snapshot::presence_snapshot(core.inner().as_ref(), user_id).await
+    crate::bridge::presence::presence_snapshot(core.inner().as_ref(), user_id).await
 }
 
 #[tauri::command]
@@ -16,7 +16,7 @@ pub async fn matrix_presence_subscribe(
     core: State<'_, Arc<synara_core::Core>>,
     user_id: String,
 ) -> Result<NativePresenceSubscription, MatrixAuthCommandError> {
-    crate::bridge::presence_subscriptions::presence_subscribe(core.inner().as_ref(), user_id).await
+    crate::bridge::presence::presence_subscribe(core.inner().as_ref(), user_id).await
 }
 
 #[tauri::command]
@@ -24,11 +24,7 @@ pub async fn matrix_presence_unsubscribe(
     core: State<'_, Arc<synara_core::Core>>,
     subscription_id: String,
 ) -> Result<(), MatrixAuthCommandError> {
-    crate::bridge::presence_subscriptions::presence_unsubscribe(
-        core.inner().as_ref(),
-        subscription_id,
-    )
-    .await
+    crate::bridge::presence::presence_unsubscribe(core.inner().as_ref(), subscription_id).await
 }
 
 #[tauri::command]
@@ -37,7 +33,7 @@ pub async fn matrix_presence_set(
     state: String,
     status_msg: Option<String>,
 ) -> Result<NativePresenceWriteResult, MatrixAuthCommandError> {
-    crate::bridge::presence_set::presence_set(core.inner().as_ref(), state, status_msg).await
+    crate::bridge::presence::presence_set(core.inner().as_ref(), state, status_msg).await
 }
 
 pub(super) fn map_presence_error(diagnostic_id: &'static str) -> MatrixAuthCommandError {

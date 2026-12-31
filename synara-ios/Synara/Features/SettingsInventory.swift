@@ -11,10 +11,11 @@ enum SettingsPage: String, Hashable, CaseIterable, Identifiable {
     case notifications
     case messages
     case mediaLinks
-    case voice
     case privacy
     case security
     case sessions
+    case agents
+    case voice
     case advanced
     case diagnostics
     case about
@@ -32,6 +33,7 @@ enum SettingsGroup: String, CaseIterable {
     case app
     case chat
     case account
+    case aiAndAgents
     case advanced
 
     var title: String {
@@ -39,6 +41,7 @@ enum SettingsGroup: String, CaseIterable {
         case .app: return String(localized: "App")
         case .chat: return String(localized: "Chat")
         case .account: return String(localized: "Account")
+        case .aiAndAgents: return String(localized: "AI & Agents")
         case .advanced: return String(localized: "Advanced")
         }
     }
@@ -65,7 +68,8 @@ extension SettingsPage {
         case .notifications: return String(localized: "Notifications")
         case .messages: return String(localized: "Messages")
         case .mediaLinks: return String(localized: "Media & links")
-        case .voice: return String(localized: "Voice")
+        case .agents: return String(localized: "Agents")
+        case .voice: return String(localized: "Voice assistant")
         case .privacy: return String(localized: "Privacy")
         case .security: return String(localized: "Security & recovery")
         case .sessions: return String(localized: "Sessions")
@@ -87,6 +91,7 @@ extension SettingsPage {
         case .notifications: return "bell"
         case .messages: return "text.bubble"
         case .mediaLinks: return "play.rectangle"
+        case .agents: return "cpu"
         case .voice: return "waveform"
         case .privacy: return "hand.raised"
         case .security: return "lock.shield"
@@ -111,6 +116,7 @@ extension SettingsPage {
         case .notifications: return "NotificationSettingsLink"
         case .messages: return "MessagesSettingsLink"
         case .mediaLinks: return "RichLinkSettingsLink"
+        case .agents: return "AgentsSettingsLink"
         case .voice: return "VoiceSettingsLink"
         case .privacy: return "PrivacySettingsLink"
         case .security: return "SecuritySettingsLink"
@@ -134,6 +140,7 @@ extension SettingsPage {
         case .notifications: return "NotificationSettingsScreen"
         case .messages: return "MessagesSettingsScreen"
         case .mediaLinks: return "RichLinkSettingsScreen"
+        case .agents: return "AgentsSettingsScreen"
         case .voice: return "VoiceSettingsScreen"
         case .privacy: return "PrivacySettingsScreen"
         case .security: return "SecuritySettingsScreen"
@@ -286,34 +293,6 @@ enum SettingsInventory {
                 Row(title: "Keyword", identifier: "NotificationKeywordField", stores: "push rules: keywords"),
                 Row(title: "Add keyword", identifier: "NotificationAddKeywordButton", stores: "push rules: keywords"),
             ]),
-            Section(title: "Agent approvals", rows: [
-                Row(title: "Urgent agent approvals", identifier: "TimeSensitiveAgentApprovalsToggle",
-                    key: SynaraSharedConstants.timeSensitiveAgentApprovalsKey),
-                Row(title: "Show approval details", identifier: "ApprovalNotificationDetailsToggle",
-                    key: SynaraSharedConstants.approvalNotificationDetailsKey),
-                Row(title: "Approve once without unlocking", identifier: "ApproveOnceWithoutUnlockToggle",
-                    key: SynaraSharedConstants.approveOnceWithoutUnlockKey),
-                Row(title: "Agent notifications", identifier: "AgentNotificationSettingsLink",
-                    stores: "pushes Agent notifications"),
-            ]),
-            Section(title: "Agent notifications › Agent accounts", rows: [
-                Row(title: "Agents", identifier: "AgentNotificationAgent-",
-                    stores: "account data: agent notification preferences (remove)"),
-                Row(title: "Agent Matrix user ID", identifier: "AgentNotificationUserIDField",
-                    stores: "account data: agent notification preferences"),
-                Row(title: "Add agent", identifier: "AgentNotificationAddButton",
-                    stores: "account data: agent notification preferences"),
-            ]),
-            Section(title: "Agent notifications › Message categories", rows: [
-                Row(title: "Notify for tool activity", identifier: "AgentNotifyToolActivityToggle",
-                    stores: "account data: agent notification preferences"),
-                Row(title: "Notify for commentary", identifier: "AgentNotifyCommentaryToggle",
-                    stores: "account data: agent notification preferences"),
-                Row(title: "Notify for final responses", identifier: "AgentNotifyFinalResponsesToggle",
-                    stores: "account data: agent notification preferences"),
-                Row(title: "Refresh settings", identifier: "RefreshAgentNotificationPreferencesButton",
-                    stores: "account data: agent notification preferences (read)"),
-            ]),
             Section(title: "Previews", rows: [
                 Row(title: "Show message content in notifications", identifier: "LockScreenMessagePreviewsToggle",
                     key: SynaraSharedConstants.lockScreenMessagePreviewsKey, was: "Notifications › Privacy"),
@@ -356,42 +335,6 @@ enum SettingsInventory {
                     key: RichLinkSettings.facebookEmbedsKey, was: "GIFs & Link Previews"),
                 Row(title: "Shorten long links", identifier: "RichLinkShortenLinksToggle",
                     key: SynaraShortLinks.settingKey, was: "GIFs & Link Previews"),
-            ]),
-        ]),
-        SettingsInventoryPage(page: .voice, placement: .group(.chat), sections: [
-            Section(title: "Direct Live Voice", rows: [
-                Row(title: "Start Live Voice", identifier: "LiveVoiceStartGeneralButton",
-                    stores: "standalone live voice session"),
-            ]),
-            Section(title: "Live Voice", rows: [
-                Row(title: "Protocol", identifier: "LiveVoiceProtocolPicker",
-                    key: LiveVoiceSettings.protocolKey),
-                Row(title: "Endpoint URL", identifier: "LiveVoiceEndpointURLField",
-                    key: LiveVoiceSettings.endpointURLKey),
-                Row(title: "Model", identifier: "LiveVoiceModelField",
-                    key: LiveVoiceSettings.modelKey),
-                Row(title: "Access token / API key", identifier: "LiveVoiceBearerTokenField",
-                    stores: "keychain + E2EE account data: in.synara.live_voice.token"),
-                Row(title: "Save token", identifier: "LiveVoiceSaveTokenButton",
-                    stores: "keychain + E2EE account data: in.synara.live_voice.token"),
-                Row(title: "Clear token", identifier: "LiveVoiceClearTokenButton",
-                    stores: "keychain + E2EE account data: in.synara.live_voice.token (clear)"),
-            ]),
-            Section(title: "Voice & microphone", rows: [
-                Row(title: "Test & refresh voices", identifier: "LiveVoiceProbeButton",
-                    stores: "ephemeral capability probe"),
-                Row(title: "Voice ID", identifier: "LiveVoiceVoiceIDField",
-                    key: LiveVoiceSettings.voicePresetKey),
-                Row(title: "Microphone mode", identifier: "LiveVoicePushToTalkToggle",
-                    key: LiveVoiceSettings.pushToTalkKey),
-            ]),
-            Section(title: "Room replies & instructions", rows: [
-                Row(title: "Read agent replies aloud", identifier: "LiveVoiceAutoSpeakToggle",
-                    key: LiveVoiceSettings.autoSpeakAgentRepliesKey),
-                Row(title: "Room reply summary depth", identifier: "LiveVoiceRoomReplyDetailPicker",
-                    key: LiveVoiceSettings.roomReplyDetailKey),
-                Row(title: "Room instructions", identifier: "LiveVoiceRoomInstructionsField",
-                    key: LiveVoiceSettings.roomInstructionsKey),
             ]),
         ]),
         SettingsInventoryPage(page: .privacy, placement: .group(.chat), sections: [
@@ -451,6 +394,88 @@ enum SettingsInventory {
                     was: "Account › Sessions"),
                 Row(title: "Refresh sessions", identifier: "RefreshSessionsButton", stores: "reads the device list",
                     was: "Account (toolbar)"),
+            ]),
+        ]),
+        SettingsInventoryPage(page: .agents, placement: .group(.aiAndAgents), sections: [
+            Section(title: "Agent accounts", rows: [
+                Row(title: "Agents", identifier: "AgentNotificationAgent-",
+                    stores: "account data: agent notification preferences (remove)",
+                    was: "Notifications › Agent notifications"),
+                Row(title: "Agent Matrix user ID", identifier: "AgentNotificationUserIDField",
+                    stores: "account data: agent notification preferences",
+                    was: "Notifications › Agent notifications"),
+                Row(title: "Add agent", identifier: "AgentNotificationAddButton",
+                    stores: "account data: agent notification preferences",
+                    was: "Notifications › Agent notifications"),
+            ]),
+            Section(title: "Approval alerts", rows: [
+                Row(title: "Urgent agent approvals", identifier: "TimeSensitiveAgentApprovalsToggle",
+                    key: SynaraSharedConstants.timeSensitiveAgentApprovalsKey,
+                    was: "Notifications › Agent approvals"),
+                Row(title: "Show approval details", identifier: "ApprovalNotificationDetailsToggle",
+                    key: SynaraSharedConstants.approvalNotificationDetailsKey,
+                    was: "Notifications › Agent approvals"),
+                Row(title: "Approve once without unlocking", identifier: "ApproveOnceWithoutUnlockToggle",
+                    key: SynaraSharedConstants.approveOnceWithoutUnlockKey,
+                    was: "Notifications › Agent approvals"),
+            ]),
+            Section(title: "Message notifications", rows: [
+                Row(title: "Notify for tool activity", identifier: "AgentNotifyToolActivityToggle",
+                    stores: "account data: agent notification preferences",
+                    was: "Notifications › Agent notifications"),
+                Row(title: "Notify for commentary", identifier: "AgentNotifyCommentaryToggle",
+                    stores: "account data: agent notification preferences",
+                    was: "Notifications › Agent notifications"),
+                Row(title: "Notify for final responses", identifier: "AgentNotifyFinalResponsesToggle",
+                    stores: "account data: agent notification preferences",
+                    was: "Notifications › Agent notifications"),
+                Row(title: "Refresh settings", identifier: "RefreshAgentNotificationPreferencesButton",
+                    stores: "account data: agent notification preferences (read)",
+                    was: "Notifications › Agent notifications"),
+            ]),
+        ]),
+        SettingsInventoryPage(page: .voice, placement: .group(.aiAndAgents), sections: [
+            Section(title: "Provider & connection", rows: [
+                Row(title: "Provider preset", identifier: "LiveVoiceProviderPresetPicker",
+                    stores: "ui preset for protocol & endpoint URL"),
+                Row(title: "Protocol", identifier: "LiveVoiceProtocolPicker",
+                    key: LiveVoiceSettings.protocolKey, was: "Voice › Live Voice"),
+                Row(title: "Endpoint URL", identifier: "LiveVoiceEndpointURLField",
+                    key: LiveVoiceSettings.endpointURLKey, was: "Voice › Live Voice"),
+                Row(title: "Model", identifier: "LiveVoiceModelField",
+                    key: LiveVoiceSettings.modelKey, was: "Voice › Live Voice"),
+                Row(title: "API key / Access token", identifier: "LiveVoiceBearerTokenField",
+                    stores: "keychain + E2EE account data: in.synara.live_voice.token",
+                    was: "Voice › Live Voice"),
+                Row(title: "Save token", identifier: "LiveVoiceSaveTokenButton",
+                    stores: "keychain + E2EE account data: in.synara.live_voice.token",
+                    was: "Voice › Live Voice"),
+                Row(title: "Clear token", identifier: "LiveVoiceClearTokenButton",
+                    stores: "keychain + E2EE account data: in.synara.live_voice.token (clear)",
+                    was: "Voice › Live Voice"),
+            ]),
+            Section(title: "Direct conversation", rows: [
+                Row(title: "Start Live Voice", identifier: "LiveVoiceStartGeneralButton",
+                    stores: "standalone live voice session", was: "Voice › Direct Live Voice"),
+            ]),
+            Section(title: "Voice & microphone", rows: [
+                Row(title: "Test & refresh voices", identifier: "LiveVoiceProbeButton",
+                    stores: "ephemeral capability probe"),
+                Row(title: "Voice ID", identifier: "LiveVoiceVoiceIDField",
+                    key: LiveVoiceSettings.voicePresetKey),
+                Row(title: "Microphone mode", identifier: "LiveVoicePushToTalkToggle",
+                    key: LiveVoiceSettings.pushToTalkKey),
+            ]),
+            Section(title: "Room assistant", rows: [
+                Row(title: "Read agent replies aloud", identifier: "LiveVoiceAutoSpeakToggle",
+                    key: LiveVoiceSettings.autoSpeakAgentRepliesKey,
+                    was: "Voice › Room replies & instructions"),
+                Row(title: "Room reply summary depth", identifier: "LiveVoiceRoomReplyDetailPicker",
+                    key: LiveVoiceSettings.roomReplyDetailKey,
+                    was: "Voice › Room replies & instructions"),
+                Row(title: "Room instructions", identifier: "LiveVoiceRoomInstructionsField",
+                    key: LiveVoiceSettings.roomInstructionsKey,
+                    was: "Voice › Room replies & instructions"),
             ]),
         ]),
         SettingsInventoryPage(page: .advanced, placement: .group(.advanced), sections: [

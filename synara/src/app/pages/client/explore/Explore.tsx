@@ -2,20 +2,20 @@ import React, { FormEventHandler, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import FocusTrap from '../../../components/FocusTrap';
 import {
+  Icon,
+  Icons,
   Avatar,
   Box,
   Button,
   Header,
-  Icon,
   IconButton,
-  Icons,
   Input,
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
   Text,
-  config,
-} from 'folds';
+} from '../../../components/ui';
+import { config } from '../../../theme';
 import { Dialog } from '../../../components/modal-dialog';
 import {
   NavCategory,

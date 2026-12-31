@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Icon, Icons, Text } from 'folds';
+import { Icon, Icons, SynaraSegmentedControl, Text } from '../../components/ui';
 import FocusTrap from '../../components/FocusTrap';
 import { isSynaraDesktop } from '../../utils/desktop';
 import { showToast } from '../../components/toast';
-import { SynaraSegmentedControl } from '../../components/ui';
 import {
   configureLiveVoice,
   listenLiveVoiceTranscript,
@@ -486,7 +485,7 @@ export function GeneralLiveVoiceModal() {
 
               {!configured ? (
                 <Text size="T200" priority="300" style={{ textAlign: 'center' }}>
-                  Configure a Live Voice endpoint in Settings → Voice to start a direct
+                  Configure a voice provider in Settings → Voice assistant to start a direct
                   conversation.
                 </Text>
               ) : null}

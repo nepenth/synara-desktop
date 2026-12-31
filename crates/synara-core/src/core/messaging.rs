@@ -341,20 +341,6 @@ pub(super) async fn timeline_close(
     Ok(closed)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_timeline_close(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixTimelineCloseRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-timeline-close-invalid-payload"))?;
-        let response = timeline_close(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-timeline-close-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_timeline_open`.
 pub(super) async fn timeline_open(
     state: &Arc<CoreState>,
@@ -398,20 +384,6 @@ pub(super) async fn timeline_open(
     Ok(readback)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_timeline_open(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixTimelineOpenRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-timeline-open-invalid-payload"))?;
-        let response = timeline_open(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-timeline-open-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_timeline_jump_latest`.
 pub(super) async fn timeline_jump_latest(
     state: &Arc<CoreState>,
@@ -428,20 +400,6 @@ pub(super) async fn timeline_jump_latest(
         .await
         .map_err(timeline_open_owner_error)?;
     Ok(readback)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_timeline_jump_latest(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixTimelineJumpLatestRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-timeline-jump-latest-invalid-payload"))?;
-        let response = timeline_jump_latest(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-timeline-jump-latest-serialization-failed"))
-    })
 }
 
 /// Typed `matrix_timeline_snapshot`.
@@ -477,20 +435,6 @@ pub(super) async fn timeline_snapshot_after(
         .map_err(timeline_open_owner_error)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_timeline_snapshot(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixTimelineSnapshotRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-timeline-snapshot-invalid-payload"))?;
-        let response = timeline_snapshot(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-timeline-snapshot-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_timeline_retry_decryption`.
 pub(super) async fn timeline_retry_decryption(
     state: &Arc<CoreState>,
@@ -505,20 +449,6 @@ pub(super) async fn timeline_retry_decryption(
         .await
         .map_err(timeline_open_owner_error)?;
     Ok(requested)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_timeline_retry_decryption(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixTimelineSnapshotRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-timeline-retry-decryption-invalid-payload"))?;
-        let response = timeline_retry_decryption(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-timeline-retry-decryption-serialization-failed"))
-    })
 }
 
 pub(super) fn timeline_open_owner_error(diagnostic_id: &'static str) -> MatrixIpcError {
@@ -551,21 +481,6 @@ pub(super) async fn timeline_event_readback(
     Ok(readback)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_timeline_event_readback(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixTimelineEventReadbackRequest =
-            serde_json::from_value(request.payload)
-                .map_err(|_| core_state_error("p2-timeline-event-readback-invalid-payload"))?;
-        let response = timeline_event_readback(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-timeline-event-readback-serialization-failed"))
-    })
-}
-
 pub(super) fn timeline_event_readback_owner_error(diagnostic_id: &'static str) -> MatrixIpcError {
     let category = match diagnostic_id {
         "d0.3-timeline-invalid-room-id" | "v-crypto.6-invalid-event-id" => {
@@ -593,21 +508,6 @@ pub(super) async fn timeline_timestamp_to_event(
         .await
         .map_err(timeline_timestamp_to_event_owner_error)?;
     Ok(readback)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_timeline_timestamp_to_event(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixTimelineTimestampToEventRequest =
-            serde_json::from_value(request.payload)
-                .map_err(|_| core_state_error("p2-timeline-timestamp-to-event-invalid-payload"))?;
-        let response = timeline_timestamp_to_event(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-timeline-timestamp-to-event-serialization-failed"))
-    })
 }
 
 pub(super) fn timeline_timestamp_to_event_owner_error(
@@ -640,20 +540,6 @@ pub(super) async fn timeline_paginate(
         .await
         .map_err(timeline_view_owner_error)?;
     Ok(snapshot)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_timeline_paginate(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixTimelinePaginateRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-timeline-paginate-invalid-payload"))?;
-        let response = timeline_paginate(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-timeline-paginate-serialization-failed"))
-    })
 }
 
 pub(super) fn timeline_view_owner_error(diagnostic_id: &'static str) -> MatrixIpcError {
@@ -697,20 +583,6 @@ pub(super) async fn timeline_set_read_state(
     Ok(readback)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_timeline_set_read_state(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixTimelineSetReadStateRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-timeline-set-read-state-invalid-payload"))?;
-        let response = timeline_set_read_state(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-timeline-set-read-state-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_timeline_follow_live`.
 pub(super) async fn timeline_follow_live(
     state: &Arc<CoreState>,
@@ -730,20 +602,6 @@ pub(super) async fn timeline_follow_live(
     Ok(snapshot)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_timeline_follow_live(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixTimelineFollowLiveRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-timeline-follow-live-invalid-payload"))?;
-        let response = timeline_follow_live(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-timeline-follow-live-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_timeline_reaction_toggle`.
 pub(super) async fn timeline_reaction_toggle(
     state: &Arc<CoreState>,
@@ -760,20 +618,6 @@ pub(super) async fn timeline_reaction_toggle(
     Ok(result)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_timeline_reaction_toggle(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixTimelineReactionKeyRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-timeline-reaction-toggle-invalid-payload"))?;
-        let response = timeline_reaction_toggle(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-timeline-reaction-toggle-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_reaction_ensure`.
 pub(super) async fn reaction_ensure(
     state: &Arc<CoreState>,
@@ -788,20 +632,6 @@ pub(super) async fn reaction_ensure(
         .await
         .map_err(timeline_reaction_owner_error)?;
     Ok(result)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_reaction_ensure(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixTimelineReactionKeyRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-reaction-ensure-invalid-payload"))?;
-        let response = reaction_ensure(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-reaction-ensure-serialization-failed"))
-    })
 }
 
 /// Exact payload for `matrix_agent_approvals_list`.
@@ -830,20 +660,6 @@ pub(super) async fn agent_approvals_list(
     Ok(result)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_agent_approvals_list(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixAgentApprovalsListRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("agent-approval-inbox-invalid-payload"))?;
-        let response = agent_approvals_list(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("agent-approval-inbox-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_agent_approval_decide`.
 pub(super) async fn agent_approval_decide(
     state: &Arc<CoreState>,
@@ -864,21 +680,6 @@ pub(super) async fn agent_approval_decide(
             MatrixIpcError::new(MatrixIpcErrorCategory::Forbidden).with_diagnostic(diagnostic)
         })?;
     Ok(result)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_agent_approval_decide(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixAgentApprovalDecisionRequest =
-            serde_json::from_value(request.payload)
-                .map_err(|_| core_state_error("agent-approval-invalid-payload"))?;
-        let response = agent_approval_decide(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("agent-approval-serialization-failed"))
-    })
 }
 
 /// Typed `matrix_agent_question_answer`.
@@ -902,20 +703,6 @@ pub(super) async fn agent_question_answer(
         })
 }
 
-#[cfg(test)]
-pub(super) fn matrix_agent_question_answer(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixAgentQuestionAnswerRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("agent-question-invalid-payload"))?;
-        let response = agent_question_answer(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("agent-question-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_reaction_redact`.
 pub(super) async fn reaction_redact(
     state: &Arc<CoreState>,
@@ -935,20 +722,6 @@ pub(super) async fn reaction_redact(
         .await
         .map_err(timeline_reaction_owner_error)?;
     Ok(result)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_reaction_redact(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixReactionRedactRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-reaction-redact-invalid-payload"))?;
-        let response = reaction_redact(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-reaction-redact-serialization-failed"))
-    })
 }
 
 pub(super) fn timeline_reaction_owner_error(diagnostic_id: &'static str) -> MatrixIpcError {
@@ -986,17 +759,6 @@ pub(super) async fn send_text(
         .await
         .map_err(send_text_owner_error)?;
     Ok(result)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_send_text(state: Arc<CoreState>, request: CommandEnvelope) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixSendTextRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-send-text-invalid-payload"))?;
-        let response = send_text(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-send-text-serialization-failed"))
-    })
 }
 
 /// Typed `matrix_local_echo_discard`.
@@ -1039,20 +801,6 @@ pub(super) async fn local_echo_discard(
     })
 }
 
-#[cfg(test)]
-pub(super) fn matrix_local_echo_discard(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixLocalEchoRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-local-echo-discard-invalid-payload"))?;
-        let response = local_echo_discard(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-local-echo-discard-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_local_echo_retry`.
 pub(super) async fn local_echo_retry(
     state: &Arc<CoreState>,
@@ -1071,20 +819,6 @@ pub(super) async fn local_echo_retry(
         room_id: payload.room_id,
         transaction_id,
         status: crate::dto::LocalEchoRetryStatus::Retrying,
-    })
-}
-
-#[cfg(test)]
-pub(super) fn matrix_local_echo_retry(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixLocalEchoRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-local-echo-retry-invalid-payload"))?;
-        let response = local_echo_retry(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-local-echo-retry-serialization-failed"))
     })
 }
 
@@ -1162,17 +896,6 @@ pub(super) async fn send_poll(
     Ok(result)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_send_poll(state: Arc<CoreState>, request: CommandEnvelope) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixSendPollRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-send-poll-invalid-payload"))?;
-        let response = send_poll(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-send-poll-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_poll_respond`.
 pub(super) async fn poll_respond(
     state: &Arc<CoreState>,
@@ -1187,20 +910,6 @@ pub(super) async fn poll_respond(
         .await
         .map_err(send_text_owner_error)?;
     Ok(result)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_poll_respond(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixPollRespondRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-poll-respond-invalid-payload"))?;
-        let response = poll_respond(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-poll-respond-serialization-failed"))
-    })
 }
 
 /// Typed `matrix_edit_message`.
@@ -1229,20 +938,6 @@ pub(super) async fn edit_message(
     Ok(result)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_edit_message(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixEditMessageRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-edit-message-invalid-payload"))?;
-        let response = edit_message(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-edit-message-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_timeline_edit_text`.
 pub(super) async fn timeline_edit_text(
     state: &Arc<CoreState>,
@@ -1262,20 +957,6 @@ pub(super) async fn timeline_edit_text(
         .await
         .map_err(timeline_action_owner_error)?;
     Ok(readback)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_timeline_edit_text(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixTimelineEditTextRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-timeline-edit-text-invalid-payload"))?;
-        let response = timeline_edit_text(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-timeline-edit-text-serialization-failed"))
-    })
 }
 
 /// Typed `matrix_timeline_redact`.
@@ -1298,20 +979,6 @@ pub(super) async fn timeline_redact(
     Ok(readback)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_timeline_redact(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixTimelineRedactRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-timeline-redact-invalid-payload"))?;
-        let response = timeline_redact(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-timeline-redact-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_timeline_report`.
 pub(super) async fn timeline_report(
     state: &Arc<CoreState>,
@@ -1332,20 +999,6 @@ pub(super) async fn timeline_report(
     Ok(readback)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_timeline_report(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixTimelineReportRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-timeline-report-invalid-payload"))?;
-        let response = timeline_report(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-timeline-report-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_timeline_pin`.
 pub(super) async fn timeline_pin(
     state: &Arc<CoreState>,
@@ -1360,20 +1013,6 @@ pub(super) async fn timeline_pin(
         .await
         .map_err(timeline_action_owner_error)?;
     Ok(readback)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_timeline_pin(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixTimelinePinRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-timeline-pin-invalid-payload"))?;
-        let response = timeline_pin(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-timeline-pin-serialization-failed"))
-    })
 }
 
 /// Typed `matrix_timeline_unpin`.
@@ -1392,20 +1031,6 @@ pub(super) async fn timeline_unpin(
     Ok(readback)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_timeline_unpin(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixTimelinePinRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-timeline-unpin-invalid-payload"))?;
-        let response = timeline_unpin(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-timeline-unpin-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_pinned_events`.
 pub(super) async fn pinned_events(
     state: &Arc<CoreState>,
@@ -1420,20 +1045,6 @@ pub(super) async fn pinned_events(
         .await
         .map_err(pinned_events_owner_error)?;
     Ok(snapshot)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_pinned_events(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixPinnedEventsRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-pinned-events-invalid-payload"))?;
-        let response = pinned_events(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-pinned-events-serialization-failed"))
-    })
 }
 
 /// Typed `matrix_timeline_poll_vote`.
@@ -1452,20 +1063,6 @@ pub(super) async fn timeline_poll_vote(
     Ok(readback)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_timeline_poll_vote(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixTimelinePollVoteRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-timeline-poll-vote-invalid-payload"))?;
-        let response = timeline_poll_vote(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-timeline-poll-vote-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_timeline_call_decline`.
 pub(super) async fn timeline_call_decline(
     state: &Arc<CoreState>,
@@ -1480,20 +1077,6 @@ pub(super) async fn timeline_call_decline(
         .await
         .map_err(timeline_action_owner_error)?;
     Ok(readback)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_timeline_call_decline(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixTimelineCallDeclineRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-timeline-call-decline-invalid-payload"))?;
-        let response = timeline_call_decline(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-timeline-call-decline-serialization-failed"))
-    })
 }
 
 /// Typed `matrix_timeline_forward_text`.
@@ -1518,20 +1101,6 @@ pub(super) async fn timeline_forward_text(
     Ok(readback)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_timeline_forward_text(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixTimelineForwardTextRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-timeline-forward-text-invalid-payload"))?;
-        let response = timeline_forward_text(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-timeline-forward-text-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_timeline_forward_media`.
 pub(super) async fn timeline_forward_media(
     state: &Arc<CoreState>,
@@ -1553,20 +1122,6 @@ pub(super) async fn timeline_forward_media(
     Ok(readback)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_timeline_forward_media(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixTimelineForwardMediaRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-timeline-forward-media-invalid-payload"))?;
-        let response = timeline_forward_media(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-timeline-forward-media-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_composer_set_reply_draft`.
 pub(super) async fn composer_set_reply_draft(
     state: &Arc<CoreState>,
@@ -1581,21 +1136,6 @@ pub(super) async fn composer_set_reply_draft(
         .await
         .map_err(timeline_action_owner_error)?;
     Ok(readback)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_composer_set_reply_draft(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixComposerSetReplyDraftRequest =
-            serde_json::from_value(request.payload)
-                .map_err(|_| core_state_error("p2-composer-set-reply-draft-invalid-payload"))?;
-        let response = composer_set_reply_draft(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-composer-set-reply-draft-serialization-failed"))
-    })
 }
 
 /// Typed `matrix_composer_clear_reply_draft`.
@@ -1618,20 +1158,6 @@ pub(super) async fn composer_clear_reply_draft(
     Ok(readback)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_composer_clear_reply_draft(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixComposerClearReplyDraftRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-composer-clear-reply-draft-invalid-payload"))?;
-        let response = composer_clear_reply_draft(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-composer-clear-reply-draft-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_composer_get_reply_draft`.
 pub(super) async fn composer_get_reply_draft(
     state: &Arc<CoreState>,
@@ -1646,20 +1172,6 @@ pub(super) async fn composer_get_reply_draft(
         .await
         .map_err(timeline_action_owner_error)?;
     Ok(readback)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_composer_get_reply_draft(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixComposerReplyDraftRoomRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-composer-get-reply-draft-invalid-payload"))?;
-        let response = composer_get_reply_draft(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-composer-get-reply-draft-serialization-failed"))
-    })
 }
 
 pub(super) fn pinned_events_owner_error(diagnostic_id: &'static str) -> MatrixIpcError {
@@ -1680,17 +1192,6 @@ pub(super) async fn thread_list(
         .await
         .map_err(timeline_action_owner_error)?;
     Ok(snapshot)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_thread_list(state: Arc<CoreState>, request: CommandEnvelope) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixThreadListRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-thread-list-invalid-payload"))?;
-        let response = thread_list(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-thread-list-serialization-failed"))
-    })
 }
 
 pub(super) fn timeline_action_owner_error(diagnostic_id: &'static str) -> MatrixIpcError {
@@ -1747,144 +1248,4 @@ pub(super) fn timeline_action_owner_error(diagnostic_id: &'static str) -> Matrix
         _ => MatrixIpcErrorCategory::Unknown,
     };
     MatrixIpcError::new(category).with_diagnostic(diagnostic_id)
-}
-
-/// Registers this domain's JSON adapters with the test-only command registry.
-#[cfg(test)]
-pub(super) fn register_commands(registry: &mut CommandRegistry) {
-    registry
-        .register("matrix_send_text", matrix_send_text)
-        .expect("built-in matrix_send_text must remain in the command census");
-    registry
-        .register("matrix_local_echo_discard", matrix_local_echo_discard)
-        .expect("built-in matrix_local_echo_discard must remain in the command census");
-    registry
-        .register("matrix_local_echo_retry", matrix_local_echo_retry)
-        .expect("built-in matrix_local_echo_retry must remain in the command census");
-    registry
-        .register("matrix_send_poll", matrix_send_poll)
-        .expect("built-in matrix_send_poll must remain in the command census");
-    registry
-        .register("matrix_poll_respond", matrix_poll_respond)
-        .expect("built-in matrix_poll_respond must remain in the command census");
-    registry
-        .register("matrix_edit_message", matrix_edit_message)
-        .expect("built-in matrix_edit_message must remain in the command census");
-    registry
-        .register("matrix_agent_approval_decide", matrix_agent_approval_decide)
-        .expect("built-in matrix_agent_approval_decide must remain in the command census");
-    registry
-        .register("matrix_agent_approvals_list", matrix_agent_approvals_list)
-        .expect("built-in matrix_agent_approvals_list must remain in the command census");
-    registry
-        .register("matrix_agent_question_answer", matrix_agent_question_answer)
-        .expect("built-in matrix_agent_question_answer must remain in the command census");
-    registry
-        .register("matrix_timeline_close", matrix_timeline_close)
-        .expect("built-in matrix_timeline_close must remain in the command census");
-    registry
-        .register("matrix_timeline_open", matrix_timeline_open)
-        .expect("built-in matrix_timeline_open must remain in the command census");
-    registry
-        .register(
-            "matrix_timeline_retry_decryption",
-            matrix_timeline_retry_decryption,
-        )
-        .expect("built-in matrix_timeline_retry_decryption must remain in the command census");
-    registry
-        .register("matrix_timeline_snapshot", matrix_timeline_snapshot)
-        .expect("built-in matrix_timeline_snapshot must remain in the command census");
-    registry
-        .register("matrix_timeline_jump_latest", matrix_timeline_jump_latest)
-        .expect("built-in matrix_timeline_jump_latest must remain in the command census");
-    registry
-        .register(
-            "matrix_timeline_event_readback",
-            matrix_timeline_event_readback,
-        )
-        .expect("built-in matrix_timeline_event_readback must remain in the command census");
-    registry
-        .register(
-            "matrix_timeline_timestamp_to_event",
-            matrix_timeline_timestamp_to_event,
-        )
-        .expect("built-in matrix_timeline_timestamp_to_event must remain in the command census");
-    registry
-        .register("matrix_timeline_paginate", matrix_timeline_paginate)
-        .expect("built-in matrix_timeline_paginate must remain in the command census");
-    registry
-        .register("matrix_timeline_follow_live", matrix_timeline_follow_live)
-        .expect("built-in matrix_timeline_follow_live must remain in the command census");
-    registry
-        .register(
-            "matrix_timeline_reaction_toggle",
-            matrix_timeline_reaction_toggle,
-        )
-        .expect("built-in matrix_timeline_reaction_toggle must remain in the command census");
-    registry
-        .register(
-            "matrix_timeline_set_read_state",
-            matrix_timeline_set_read_state,
-        )
-        .expect("built-in matrix_timeline_set_read_state must remain in the command census");
-    registry
-        .register("matrix_reaction_ensure", matrix_reaction_ensure)
-        .expect("built-in matrix_reaction_ensure must remain in the command census");
-    registry
-        .register("matrix_reaction_redact", matrix_reaction_redact)
-        .expect("built-in matrix_reaction_redact must remain in the command census");
-    registry
-        .register("matrix_timeline_edit_text", matrix_timeline_edit_text)
-        .expect("built-in matrix_timeline_edit_text must remain in the command census");
-    registry
-        .register("matrix_timeline_redact", matrix_timeline_redact)
-        .expect("built-in matrix_timeline_redact must remain in the command census");
-    registry
-        .register("matrix_timeline_report", matrix_timeline_report)
-        .expect("built-in matrix_timeline_report must remain in the command census");
-    registry
-        .register("matrix_timeline_pin", matrix_timeline_pin)
-        .expect("built-in matrix_timeline_pin must remain in the command census");
-    registry
-        .register("matrix_timeline_unpin", matrix_timeline_unpin)
-        .expect("built-in matrix_timeline_unpin must remain in the command census");
-    registry
-        .register("matrix_pinned_events", matrix_pinned_events)
-        .expect("built-in matrix_pinned_events must remain in the command census");
-    registry
-        .register("matrix_timeline_poll_vote", matrix_timeline_poll_vote)
-        .expect("built-in matrix_timeline_poll_vote must remain in the command census");
-    registry
-        .register("matrix_timeline_call_decline", matrix_timeline_call_decline)
-        .expect("built-in matrix_timeline_call_decline must remain in the command census");
-    registry
-        .register("matrix_timeline_forward_text", matrix_timeline_forward_text)
-        .expect("built-in matrix_timeline_forward_text must remain in the command census");
-    registry
-        .register(
-            "matrix_timeline_forward_media",
-            matrix_timeline_forward_media,
-        )
-        .expect("built-in matrix_timeline_forward_media must remain in the command census");
-    registry
-        .register(
-            "matrix_composer_set_reply_draft",
-            matrix_composer_set_reply_draft,
-        )
-        .expect("built-in matrix_composer_set_reply_draft must remain in the command census");
-    registry
-        .register(
-            "matrix_composer_clear_reply_draft",
-            matrix_composer_clear_reply_draft,
-        )
-        .expect("built-in matrix_composer_clear_reply_draft must remain in the command census");
-    registry
-        .register(
-            "matrix_composer_get_reply_draft",
-            matrix_composer_get_reply_draft,
-        )
-        .expect("built-in matrix_composer_get_reply_draft must remain in the command census");
-    registry
-        .register("matrix_thread_list", matrix_thread_list)
-        .expect("built-in matrix_thread_list must remain in the command census");
 }

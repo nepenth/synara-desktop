@@ -1,6 +1,6 @@
 import React, { MouseEventHandler, ReactNode } from 'react';
 import classNames from 'classnames';
-import { Icon, Icons } from 'folds';
+import { Icon, Icons } from '../ui';
 import * as css from './styles.css';
 
 type NavSectionHeaderProps = {

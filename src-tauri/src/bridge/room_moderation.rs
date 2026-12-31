@@ -1,4 +1,4 @@
-//! Desktop bridges for room invite/kick/ban/unban through `Core::command`.
+//! Desktop bridges for room invite/kick/ban/unban through typed `Core` methods.
 
 use synara_core::transport::{MatrixIpcError, MatrixIpcErrorCategory};
 use synara_core::Core;

@@ -1,4 +1,4 @@
-//! Desktop bridge for `matrix_room_set_read_state` through `Core::command`.
+//! Desktop bridge for `matrix_room_set_read_state` through typed `Core` methods.
 
 use synara_core::app::timeline::{NativeRoomReadStateReadback, NativeTimelineReadAction};
 use synara_core::transport::{MatrixIpcError, MatrixIpcErrorCategory};

@@ -1,6 +1,5 @@
 import React, { ReactNode } from 'react';
-import { Box } from 'folds';
-import { HorizonWash } from '../../components/ui';
+import { Box, HorizonWash } from '../../components/ui';
 
 type ClientLayoutProps = {
   children: ReactNode;

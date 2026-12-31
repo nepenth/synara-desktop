@@ -86,7 +86,6 @@ export function useGeneralLiveVoiceOpen(): boolean {
 }
 
 const activeThreadRootByRoom = new Map<string, string | undefined>();
-const selectedAgentByRoom = new Map<string, string | undefined>();
 const listeners = new Set<() => void>();
 
 function notify() {
@@ -98,14 +97,6 @@ export function setLiveVoiceActiveThreadRoot(roomId: string, threadRoot: string 
     activeThreadRootByRoom.set(roomId, threadRoot);
   } else {
     activeThreadRootByRoom.delete(roomId);
-  }
-}
-
-export function setLiveVoiceSelectedAgent(roomId: string, agentUserId: string | undefined): void {
-  if (agentUserId) {
-    selectedAgentByRoom.set(roomId, agentUserId);
-  } else {
-    selectedAgentByRoom.delete(roomId);
   }
 }
 
@@ -255,7 +246,6 @@ export function LiveVoiceController() {
                 roomMemberIds: joinedIds,
                 agentUserIds: prefs.agentUserIds,
                 currentUserId: getSafeMyUserId(),
-                selectedAgentId: selectedAgentByRoom.get(evt.roomId),
               });
             }
             const threadRoot = activeThreadRootByRoom.get(evt.roomId);

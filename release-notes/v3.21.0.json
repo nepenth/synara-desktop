@@ -1,0 +1,22 @@
+{
+  "version": "3.21.0",
+  "headline": "Smarter agent approvals and sharper iOS X embeds",
+  "items": [
+    {
+      "text": "Approve Hermes agent requests for the whole session, review scheduled jobs, and see why commands were flagged with live countdowns.",
+      "platforms": ["desktop", "ios"]
+    },
+    {
+      "text": "Answer multi-select agent questions right inside the approval card, with stricter controls when only Deny is offered.",
+      "platforms": ["desktop", "ios"]
+    },
+    {
+      "text": "X embeds on iPhone and iPad now scale cleanly to the room width, shrink accurately as content loads, and play videos inline.",
+      "platforms": ["ios"]
+    },
+    {
+      "text": "Streamlined desktop interface with native Synara controls and a cleaner, faster shared Rust core.",
+      "platforms": ["desktop"]
+    }
+  ]
+}

@@ -1,20 +1,19 @@
 import React, { ReactNode, useCallback, useRef, useState } from 'react';
 import {
+  Icon,
+  Icons,
+  as,
   Avatar,
   Badge,
   Box,
   Button,
-  Icon,
-  Icons,
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
   Spinner,
   Text,
-  as,
-  color,
-  config,
-} from 'folds';
+} from '../ui';
+import { color, config } from '../../theme';
 import { Dialog } from '../modal-dialog';
 import classNames from 'classnames';
 import FocusTrap from '../FocusTrap';

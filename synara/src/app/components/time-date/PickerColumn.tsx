@@ -1,7 +1,7 @@
 import React, { ReactNode } from 'react';
-import { Box, Text, Scroll } from 'folds';
 import { CutoutCard } from '../cutout-card';
 import * as css from './styles.css';
+import { Box, Scroll, Text } from '../ui';
 
 export function PickerColumn({ title, children }: { title: string; children: ReactNode }) {
   return (

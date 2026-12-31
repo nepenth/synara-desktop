@@ -1,4 +1,4 @@
-//! Desktop bridges for invite snapshot/accept/decline through `Core::command`.
+//! Desktop bridges for invite snapshot/accept/decline through typed `Core` methods.
 
 use synara_core::app::room_list::NativeInviteSnapshot;
 use synara_core::transport::{MatrixIpcError, MatrixIpcErrorCategory};

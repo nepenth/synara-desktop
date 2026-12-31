@@ -1,17 +1,17 @@
 import React, { ReactNode } from 'react';
 import {
-  Box,
-  Scroll,
-  Line,
   as,
-  TooltipProvider,
-  Tooltip,
-  Text,
-  IconButton,
   Icon,
   IconSrc,
   Icons,
-} from 'folds';
+  Box,
+  IconButton,
+  Line,
+  Scroll,
+  Text,
+  Tooltip,
+  TooltipProvider,
+} from '../../ui';
 import classNames from 'classnames';
 import * as css from './styles.css';
 

@@ -1,10 +1,11 @@
-import { AvatarFallback, AvatarImage, color } from 'folds';
+import { color } from '../../theme';
 import React, { ReactEventHandler, ReactNode, useEffect, useState } from 'react';
 import classNames from 'classnames';
 import * as css from './UserAvatar.css';
 import colorMXID from '../../../util/colorMXID';
 import { useNativeMatrixMediaSrc } from '../../hooks/useNativeMatrixMediaSrc';
 import { NATIVE_AVATAR_THUMBNAIL_PX } from '../../matrix/media';
+import { AvatarFallback, AvatarImage } from '../ui';
 
 type UserAvatarProps = {
   className?: string;

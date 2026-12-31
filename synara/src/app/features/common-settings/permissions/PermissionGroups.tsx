@@ -1,6 +1,6 @@
 /* eslint-disable react/no-array-index-key */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Badge, Box, Button, config, Menu, Spinner, Text } from 'folds';
+import { config } from '../../../theme';
 import { produce } from 'immer';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../styles.css';
@@ -21,6 +21,7 @@ import { isSynaraDesktop, invokeDesktopWithAvailability } from '../../../utils/d
 import { setRoomPowerLevelsWithNativeOwner } from './nativeRoomPowerLevelsOwner';
 import { SettingsSection } from '../../../components/settings-layout';
 import { SettingsSelectButton } from '../../settings/SettingsSelectButton';
+import { Badge, Box, Button, Menu, Spinner, Text } from '../../../components/ui';
 
 const USER_DEFAULT_LOCATION: PermissionLocation = {
   user: true,

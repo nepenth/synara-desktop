@@ -1,0 +1,8 @@
+Synara 3.22.0 reorganizes Settings into five shared groups with a dedicated AI & Agents section (Agents and Voice assistant), adds OpenAI/Gemini Live/Custom provider presets and clearer broad-audience copy across desktop and iOS, and fixes desktop /gif picker focus.
+
+What to test:
+- Open Settings and confirm the five groups appear in order: App, Chat, Account, AI & Agents, and Advanced.
+- Open Settings › AI & Agents › Agents and verify Agent accounts, Approval alerts, and Message notifications appear together, with category toggles disabled until an agent account is added.
+- Open Settings › AI & Agents › Voice assistant and verify the OpenAI / Gemini Live / Custom provider preset selector, clearer connection setup, and the Manage agent accounts link under Room assistant.
+- Open Settings › Notifications and confirm push rule mode labels read All messages, Mentions and keywords, and Off.
+- Confirm Settings › About › What's New shows 3.22.0 and Settings › About › Privacy policy lists Voice assistant & media in the data inventory.

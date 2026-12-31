@@ -120,15 +120,15 @@ export const closeExperimentalWidgets = async (sessionId?: string): Promise<void
 export const WIDGETS_SETTINGS_PATH = 'Settings → Advanced → Experimental';
 
 export const widgetsSettingsDescription =
-  'Default off. This device only — not synced to the account or other devices. Widgets run third-party or local web code as you. Room-state widgets cannot load localhost; agent URLs may use loopback.';
+  'Default off. This device only — not synced to the account or other devices. Widgets run external or local web apps with permissions you grant. Room widgets can only load HTTPS sites; custom widgets added here may use localhost.';
 
 export function widgetsPanelEmptyCopy(experimentalWidgetsEnabled: boolean): string {
   if (!experimentalWidgetsEnabled) {
     return `Experimental Widgets are off. Enable them in ${WIDGETS_SETTINGS_PATH}.`;
   }
-  return `No room widgets or agent URLs yet. Add an agent URL in ${WIDGETS_SETTINGS_PATH}, or wait for a room-state widget (m.widget).`;
+  return `No room widgets or custom URLs yet. Add a custom widget URL in ${WIDGETS_SETTINGS_PATH}, or wait for a room-state widget (m.widget).`;
 }
 
 export function widgetsAgentHowToCopy(): string {
-  return 'Agents: add a name and an https or http://127.0.0.1 URL in Settings, Open from this panel, then optionally grant send m.room.message.';
+  return 'Custom widgets: add a name and an https or http://127.0.0.1 URL in Settings, Open from this panel, then optionally grant send m.room.message.';
 }

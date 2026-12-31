@@ -5,11 +5,11 @@ import React, {
   ReactNode,
   forwardRef,
 } from 'react';
-import { Line } from 'folds';
 import { Editor } from 'slate';
 
 import { CustomEditor, EditorChangeHandler, Toolbar } from '../../components/editor';
 import * as css from './RoomComposer.css';
+import { Line } from '../../components/ui';
 
 type RoomComposerProps = {
   editor: Editor;

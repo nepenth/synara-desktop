@@ -56,7 +56,7 @@ publication_helper="$repo_root/scripts/lib/publish-generated-apple-pair.sh"
 node "$repo_root/scripts/check-synara-nse-core-production-features.mjs"
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
-  fail "Apple binding generation requires macOS with Xcode and Apple Rust targets; host is $(uname -s). Run scripts/check-synara-core-swift-scaffold.mjs for host-neutral validation."
+  fail "Apple binding generation requires macOS with Xcode and Apple Rust targets; host is $(uname -s). Run cargo xtask check-swift-scaffold for host-neutral validation."
 fi
 
 command -v cargo >/dev/null || fail "cargo is required"

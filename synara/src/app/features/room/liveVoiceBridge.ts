@@ -5,7 +5,6 @@ import {
   type DesktopUnlisten,
 } from '../../utils/desktop';
 import {
-  getCachedAccountData,
   loadNativeAccountData,
   setNativeAccountData,
   type AccountDataObject,
@@ -311,10 +310,6 @@ export async function loadSyncedLiveVoiceSettings(): Promise<LiveVoiceSyncedSett
   return parseSyncedLiveVoiceSettings(content);
 }
 
-export function getCachedSyncedLiveVoiceSettings(): LiveVoiceSyncedSettings {
-  return parseSyncedLiveVoiceSettings(getCachedAccountData(LIVE_VOICE_ACCOUNT_DATA_TYPE));
-}
-
 export async function saveSyncedLiveVoiceSettings(
   settings: Omit<LiveVoiceSyncedSettings, 'version'>
 ): Promise<void> {
@@ -418,100 +413,67 @@ export function formatDelegationMatrixMessage(event: LiveVoiceDelegateEvent): st
   return trimmed;
 }
 
-export async function getLiveVoiceStatus(): Promise<DesktopLiveVoiceStatus | null> {
+async function invokeLiveVoice<T>(
+  command: string,
+  args?: Record<string, unknown>
+): Promise<T | null> {
   if (!isSynaraDesktop()) return null;
-  const res = await invokeDesktopWithAvailability<DesktopLiveVoiceStatus>(
-    'desktop_live_voice_status'
-  );
+  const res = await invokeDesktopWithAvailability<T>(command, args);
   return res.available ? (res.value ?? null) : null;
 }
 
-export async function configureLiveVoice(
+async function listenLiveVoiceEvent<T>(
+  eventName: string,
+  handler: (payload: T) => void
+): Promise<DesktopUnlisten> {
+  if (!isSynaraDesktop()) return () => {};
+  return (await listen<T>(eventName, (evt) => handler(evt.payload))) ?? (() => {});
+}
+
+export const getLiveVoiceStatus = (): Promise<DesktopLiveVoiceStatus | null> =>
+  invokeLiveVoice<DesktopLiveVoiceStatus>('desktop_live_voice_status');
+
+export const configureLiveVoice = (
   input: DesktopLiveVoiceConfigureInput
-): Promise<DesktopLiveVoiceStatus | null> {
-  if (!isSynaraDesktop()) return null;
-  const res = await invokeDesktopWithAvailability<DesktopLiveVoiceStatus>(
-    'desktop_live_voice_configure',
-    { input }
-  );
-  return res.available ? (res.value ?? null) : null;
-}
+): Promise<DesktopLiveVoiceStatus | null> =>
+  invokeLiveVoice<DesktopLiveVoiceStatus>('desktop_live_voice_configure', { input });
 
-export async function probeLiveVoiceCapabilities(
+export const probeLiveVoiceCapabilities = (
   input: DesktopLiveVoiceProbeInput = {}
-): Promise<DesktopLiveVoiceProbeResult | null> {
-  if (!isSynaraDesktop()) return null;
-  const res = await invokeDesktopWithAvailability<DesktopLiveVoiceProbeResult>(
-    'desktop_live_voice_probe',
-    { input }
-  );
-  return res.available ? (res.value ?? null) : null;
-}
+): Promise<DesktopLiveVoiceProbeResult | null> =>
+  invokeLiveVoice<DesktopLiveVoiceProbeResult>('desktop_live_voice_probe', { input });
 
-export async function startLiveVoice(input: {
+export const startLiveVoice = (input: {
   roomId?: string;
   mode?: LiveVoiceMode;
   voice?: string;
-}): Promise<DesktopLiveVoiceStatus | null> {
-  if (!isSynaraDesktop()) return null;
-  const res = await invokeDesktopWithAvailability<DesktopLiveVoiceStatus>(
-    'desktop_live_voice_start',
-    {
-      input: {
-        roomId: input.roomId ?? '',
-        mode: input.mode ?? 'delegation',
-        voice: input.voice,
-      },
-    }
-  );
-  return res.available ? (res.value ?? null) : null;
-}
+}): Promise<DesktopLiveVoiceStatus | null> =>
+  invokeLiveVoice<DesktopLiveVoiceStatus>('desktop_live_voice_start', {
+    input: {
+      roomId: input.roomId ?? '',
+      mode: input.mode ?? 'delegation',
+      voice: input.voice,
+    },
+  });
 
-export async function stopLiveVoice(): Promise<DesktopLiveVoiceStatus | null> {
-  if (!isSynaraDesktop()) return null;
-  const res =
-    await invokeDesktopWithAvailability<DesktopLiveVoiceStatus>('desktop_live_voice_stop');
-  return res.available ? (res.value ?? null) : null;
-}
+export const stopLiveVoice = (): Promise<DesktopLiveVoiceStatus | null> =>
+  invokeLiveVoice<DesktopLiveVoiceStatus>('desktop_live_voice_stop');
 
-export async function setLiveVoicePtt(active: boolean): Promise<DesktopLiveVoiceStatus | null> {
-  if (!isSynaraDesktop()) return null;
-  const res = await invokeDesktopWithAvailability<DesktopLiveVoiceStatus>(
-    'desktop_live_voice_set_ptt',
-    { active }
-  );
-  return res.available ? (res.value ?? null) : null;
-}
+export const setLiveVoicePtt = (active: boolean): Promise<DesktopLiveVoiceStatus | null> =>
+  invokeLiveVoice<DesktopLiveVoiceStatus>('desktop_live_voice_set_ptt', { active });
 
-export async function setLiveVoiceMuted(muted: boolean): Promise<DesktopLiveVoiceStatus | null> {
-  if (!isSynaraDesktop()) return null;
-  const res = await invokeDesktopWithAvailability<DesktopLiveVoiceStatus>(
-    'desktop_live_voice_set_muted',
-    { muted }
-  );
-  return res.available ? (res.value ?? null) : null;
-}
+export const setLiveVoiceMuted = (muted: boolean): Promise<DesktopLiveVoiceStatus | null> =>
+  invokeLiveVoice<DesktopLiveVoiceStatus>('desktop_live_voice_set_muted', { muted });
 
-export async function syncLiveVoiceToken(): Promise<DesktopLiveVoiceStatus | null> {
-  if (!isSynaraDesktop()) return null;
-  const res = await invokeDesktopWithAvailability<DesktopLiveVoiceStatus>(
-    'desktop_live_voice_sync_token'
-  );
-  return res.available ? (res.value ?? null) : null;
-}
+export const syncLiveVoiceToken = (): Promise<DesktopLiveVoiceStatus | null> =>
+  invokeLiveVoice<DesktopLiveVoiceStatus>('desktop_live_voice_sync_token');
 
-export async function summarizeMessageWithLiveVoice(input: {
+export const summarizeMessageWithLiveVoice = (input: {
   roomId: string;
   text: string;
   senderName?: string;
-}): Promise<DesktopLiveVoiceStatus | null> {
-  if (!isSynaraDesktop()) return null;
-  const res = await invokeDesktopWithAvailability<DesktopLiveVoiceStatus>(
-    'desktop_live_voice_summarize_text',
-    { input }
-  );
-  return res.available ? (res.value ?? null) : null;
-}
+}): Promise<DesktopLiveVoiceStatus | null> =>
+  invokeLiveVoice<DesktopLiveVoiceStatus>('desktop_live_voice_summarize_text', { input });
 
 export async function sendLiveVoiceToolUpdate(input: {
   roomId: string;
@@ -519,58 +481,112 @@ export async function sendLiveVoiceToolUpdate(input: {
   text: string;
   senderName?: string;
 }): Promise<boolean> {
-  if (!isSynaraDesktop()) return false;
-  const res = await invokeDesktopWithAvailability<boolean>('desktop_live_voice_send_tool_update', {
-    input,
-  });
-  return res.available ? Boolean(res.value) : false;
+  return Boolean(await invokeLiveVoice<boolean>('desktop_live_voice_send_tool_update', { input }));
 }
 
-export async function listenLiveVoiceState(
+export const listenLiveVoiceState = (
   handler: (status: DesktopLiveVoiceStatus) => void
-): Promise<DesktopUnlisten> {
-  if (!isSynaraDesktop()) return () => {};
-  return (
-    (await listen<DesktopLiveVoiceStatus>(EVENT_LIVE_VOICE_STATE, (evt) => handler(evt.payload))) ??
-    (() => {})
-  );
-}
+): Promise<DesktopUnlisten> => listenLiveVoiceEvent(EVENT_LIVE_VOICE_STATE, handler);
 
-export async function listenLiveVoiceLevel(
+export const listenLiveVoiceLevel = (
   handler: (level: LiveVoiceLevelEvent) => void
-): Promise<DesktopUnlisten> {
-  if (!isSynaraDesktop()) return () => {};
-  return (
-    (await listen<LiveVoiceLevelEvent>(EVENT_LIVE_VOICE_LEVEL, (evt) => handler(evt.payload))) ??
-    (() => {})
-  );
-}
+): Promise<DesktopUnlisten> => listenLiveVoiceEvent(EVENT_LIVE_VOICE_LEVEL, handler);
 
-export async function listenLiveVoiceDelegate(
+export const listenLiveVoiceDelegate = (
   handler: (event: LiveVoiceDelegateEvent) => void
-): Promise<DesktopUnlisten> {
-  if (!isSynaraDesktop()) return () => {};
-  return (
-    (await listen<LiveVoiceDelegateEvent>(EVENT_LIVE_VOICE_DELEGATE, (evt) =>
-      handler(evt.payload)
-    )) ?? (() => {})
-  );
-}
+): Promise<DesktopUnlisten> => listenLiveVoiceEvent(EVENT_LIVE_VOICE_DELEGATE, handler);
 
-export async function listenLiveVoiceTranscript(
+export const listenLiveVoiceTranscript = (
   handler: (event: LiveVoiceTranscriptEvent) => void
-): Promise<DesktopUnlisten> {
-  if (!isSynaraDesktop()) return () => {};
-  return (
-    (await listen<LiveVoiceTranscriptEvent>(EVENT_LIVE_VOICE_TRANSCRIPT, (evt) =>
-      handler(evt.payload)
-    )) ?? (() => {})
-  );
-}
+): Promise<DesktopUnlisten> => listenLiveVoiceEvent(EVENT_LIVE_VOICE_TRANSCRIPT, handler);
 
-export async function listenLiveVoiceSettingsUpdated(
-  handler: () => void
-): Promise<DesktopUnlisten> {
-  if (!isSynaraDesktop()) return () => {};
-  return (await listen(EVENT_LIVE_VOICE_SETTINGS_UPDATED, () => handler())) ?? (() => {});
+export const listenLiveVoiceSettingsUpdated = (handler: () => void): Promise<DesktopUnlisten> =>
+  listenLiveVoiceEvent<unknown>(EVENT_LIVE_VOICE_SETTINGS_UPDATED, () => handler());
+
+export type LiveVoiceAutoSpeakRow = {
+  kind: string;
+  eventId?: string;
+  senderId?: string;
+  senderName?: string;
+  body?: string;
+  originServerTs?: number;
+  isAgentApproval?: boolean;
+  agentApprovalDecision?: unknown;
+  isLocalEcho?: boolean;
+};
+
+/**
+ * Pure filter deciding whether an incoming timeline row should be forwarded as
+ * a closed-loop `role: "tool"` update to an active Live Voice delegation call.
+ *
+ * - Never forwards history, backfilled older pages (`originServerTs <= baselineTsMs`),
+ *   own messages, local echoes, or empty bodies.
+ * - When `configuredAgentIds` is non-empty, restricts strictly to configured
+ *   agents so silent alert bots in 3-member rooms are never spoken aloud.
+ * - When `configuredAgentIds` is empty, only forwards in 1:1 DMs (`isDirect`).
+ */
+export function selectLiveVoiceAutoSpeakUpdates(params: {
+  rows: readonly LiveVoiceAutoSpeakRow[];
+  seenEventIds: Set<string>;
+  baselineTsMs: number;
+  ownUserId?: string;
+  configuredAgentIds: readonly string[];
+  isDirect: boolean;
+}): Array<{
+  eventId: string;
+  kind: 'reply' | 'approval';
+  text: string;
+  senderName?: string;
+}> {
+  const { rows, seenEventIds, baselineTsMs, ownUserId, configuredAgentIds, isDirect } = params;
+  const agentSet =
+    configuredAgentIds.length > 0 ? new Set(configuredAgentIds.map((id) => id.trim())) : null;
+  const updates: Array<{
+    eventId: string;
+    kind: 'reply' | 'approval';
+    text: string;
+    senderName?: string;
+  }> = [];
+
+  for (const row of rows) {
+    if (!row.eventId) continue;
+    if (seenEventIds.has(row.eventId)) continue;
+    seenEventIds.add(row.eventId);
+
+    if (row.kind !== 'message' || row.isLocalEcho) continue;
+    if (
+      row.originServerTs === undefined ||
+      !Number.isFinite(row.originServerTs) ||
+      row.originServerTs <= baselineTsMs
+    ) {
+      continue;
+    }
+    if (!row.body || !row.body.trim()) continue;
+    if (ownUserId && row.senderId === ownUserId) continue;
+
+    if (agentSet) {
+      if (!row.senderId || !agentSet.has(row.senderId)) continue;
+    } else if (!isDirect) {
+      continue;
+    }
+
+    if (row.isAgentApproval) {
+      if (row.agentApprovalDecision) continue;
+      updates.push({
+        eventId: row.eventId,
+        kind: 'approval',
+        text: row.body,
+        senderName: row.senderName,
+      });
+    } else {
+      updates.push({
+        eventId: row.eventId,
+        kind: 'reply',
+        text: row.body,
+        senderName: row.senderName,
+      });
+    }
+  }
+
+  return updates;
 }

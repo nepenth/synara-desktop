@@ -1,5 +1,6 @@
 import React, { RefObject, useEffect, useMemo, useRef } from 'react';
-import { Text, Box, Button, Icon, Icons, config, Spinner, IconButton, Line, toRem } from 'folds';
+import { Icon, Icons, Box, Button, IconButton, Line, Spinner, Text } from '../../components/ui';
+import { config, toRem } from '../../theme';
 import { useAtomValue } from 'jotai';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useInfiniteQuery } from '@tanstack/react-query';

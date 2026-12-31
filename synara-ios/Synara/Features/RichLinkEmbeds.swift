@@ -2,6 +2,7 @@ import AVFoundation
 import AVKit
 import SwiftUI
 import UIKit
+import WebKit
 
 /// A Klipy or GIPHY link played in place, loaded straight from the provider
 /// as its terms require. If it fails to load, `onFailure` lets the row show
@@ -46,27 +47,351 @@ struct InlineGifView: View {
     }
 }
 
-/// The X card for an x.com or twitter.com status link; nothing while it
-/// loads or when X has no post, so the link in the message stands alone.
+private enum XEmbedLoadState {
+    case loading
+    case ready
+    case unavailable
+}
+
+/// Official first-party X post embed rendered via X's `platform.twitter.com/embed/Tweet.html`
+/// document inside a lightweight non-persistent `WKWebView` (`UIViewRepresentable`, safe inside
+/// `UIHostingConfiguration` collection view cells).
 struct XPostEmbedView: View {
     let url: String
-    @State private var post: XPost?
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.openURL) private var openURL
+    @State private var height: CGFloat?
+    @State private var loadState: XEmbedLoadState = .loading
+
+    private var theme: XPostEmbed.Theme {
+        colorScheme == .dark ? .dark : .light
+    }
+
+    private var loadKey: String {
+        "\(url)|\(theme.rawValue)"
+    }
+
+    private var hasValidStatusID: Bool {
+        XPostEmbed.statusID(url) != nil
+    }
+
+    private var webViewHeight: CGFloat {
+        height ?? XPostEmbed.defaultHeight
+    }
 
     var body: some View {
-        // A zero-size stand-in, so the load task has a view to run on.
-        ZStack {
-            if let post {
-                XPostCard(post: post)
+        Group {
+            if loadState == .unavailable || hasValidStatusID == false {
+                Color.clear
+                    .frame(width: 0, height: 0)
+                    .accessibilityHidden(true)
             } else {
-                Color.clear.frame(width: 0, height: 0)
+                XPostEmbedWebView(
+                    postURL: url,
+                    theme: theme,
+                    onEvent: handleEvent,
+                    onOpenExternalURL: { target in
+                        openURL(target)
+                    }
+                )
+                .id(loadKey)
+                .frame(maxWidth: 460, minHeight: webViewHeight, maxHeight: webViewHeight)
+                .frame(height: loadState == .ready ? webViewHeight : 0, alignment: .top)
+                .frame(maxWidth: 460, alignment: .leading)
+                .clipped()
+                .clipShape(RoundedRectangle(cornerRadius: SynaraRadius.card, style: .continuous))
+                .opacity(loadState == .ready ? 1 : 0)
+                .allowsHitTesting(loadState == .ready)
+                .accessibilityLabel(Text("Post on X"))
+                .accessibilityIdentifier("XPostCard")
             }
         }
-        .accessibilityHidden(post == nil)
-        .task(id: url) {
-            post = nil
-            let loaded = await XPostStore.shared.post(for: url)
-            if Task.isCancelled == false {
-                post = loaded
+        .onChange(of: loadKey) { _ in
+            height = nil
+            loadState = .loading
+        }
+        .task(id: loadKey) {
+            try? await Task.sleep(nanoseconds: XPostEmbed.loadTimeoutSeconds * 1_000_000_000)
+            guard Task.isCancelled == false, loadState == .loading else {
+                return
+            }
+            loadState = .unavailable
+        }
+    }
+
+    private func handleEvent(_ event: XPostEmbed.EmbedEvent) {
+        switch event {
+        case let .resize(nextHeight):
+            if height != nextHeight {
+                height = nextHeight
+            }
+            loadState = .ready
+        case .rendered:
+            loadState = .ready
+        case .noResults:
+            loadState = .unavailable
+        }
+    }
+}
+
+private final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
+    weak var delegate: WKScriptMessageHandler?
+
+    init(_ delegate: WKScriptMessageHandler) {
+        self.delegate = delegate
+    }
+
+    func userContentController(
+        _ userContentController: WKUserContentController,
+        didReceive message: WKScriptMessage
+    ) {
+        delegate?.userContentController(userContentController, didReceive: message)
+    }
+}
+
+private struct XPostEmbedWebView: UIViewRepresentable {
+    let postURL: String
+    let theme: XPostEmbed.Theme
+    let onEvent: (XPostEmbed.EmbedEvent) -> Void
+    let onOpenExternalURL: (URL) -> Void
+
+    final class EmbedWebView: WKWebView {
+        private var lastReportedWidth: CGFloat = 0
+        private var lastBoundsSize: CGSize = .zero
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            if bounds.size != lastBoundsSize {
+                lastBoundsSize = bounds.size
+                if scrollView.contentOffset != .zero {
+                    scrollView.setContentOffset(.zero, animated: false)
+                }
+            }
+            if bounds.width > 0, abs(bounds.width - lastReportedWidth) >= 1 {
+                lastReportedWidth = bounds.width
+                evaluateJavaScript(
+                    "window.__synaraXReportHeight && window.__synaraXReportHeight();",
+                    completionHandler: nil
+                )
+            }
+        }
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(
+            embedID: XPostEmbed.makeEmbedID(),
+            onEvent: onEvent,
+            onOpenExternalURL: onOpenExternalURL
+        )
+    }
+
+    func makeUIView(context: Context) -> EmbedWebView {
+        let controller = WKUserContentController()
+        let userScript = WKUserScript(
+            source: XPostEmbed.bridgeScript(fallbackEmbedID: context.coordinator.embedID),
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        )
+        controller.addUserScript(userScript)
+        controller.add(WeakScriptMessageHandler(context.coordinator), name: XPostEmbed.scriptMessageHandlerName)
+
+        let config = XPostEmbed.makeWebViewConfiguration(userContentController: controller)
+        let webView = EmbedWebView(
+            frame: CGRect(x: 0, y: 0, width: 320, height: XPostEmbed.defaultHeight),
+            configuration: config
+        )
+        webView.navigationDelegate = context.coordinator
+        webView.uiDelegate = context.coordinator
+        webView.scrollView.isScrollEnabled = false
+        webView.scrollView.bounces = false
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
+        webView.scrollView.automaticallyAdjustsScrollIndicatorInsets = false
+        webView.scrollView.showsVerticalScrollIndicator = false
+        webView.scrollView.showsHorizontalScrollIndicator = false
+        webView.isOpaque = false
+        webView.backgroundColor = .clear
+        webView.scrollView.backgroundColor = .clear
+
+        if let embedURL = XPostEmbed.embedURL(
+            for: postURL,
+            embedID: context.coordinator.embedID,
+            theme: theme
+        ) {
+            context.coordinator.loadedURL = embedURL
+            webView.load(URLRequest(url: embedURL))
+        } else {
+            Task { @MainActor in
+                onEvent(.noResults)
+            }
+        }
+        return webView
+    }
+
+    func updateUIView(_ webView: EmbedWebView, context: Context) {
+        context.coordinator.onEvent = onEvent
+        context.coordinator.onOpenExternalURL = onOpenExternalURL
+        guard let nextURL = XPostEmbed.embedURL(
+            for: postURL,
+            embedID: context.coordinator.embedID,
+            theme: theme
+        ) else {
+            webView.pauseAllMediaPlayback()
+            webView.closeAllMediaPresentations()
+            webView.stopLoading()
+            Task { @MainActor in
+                onEvent(.noResults)
+            }
+            return
+        }
+        if context.coordinator.loadedURL != nextURL {
+            context.coordinator.loadedURL = nextURL
+            webView.pauseAllMediaPlayback()
+            webView.closeAllMediaPresentations()
+            webView.load(URLRequest(url: nextURL))
+        }
+    }
+
+    static func dismantleUIView(_ webView: EmbedWebView, coordinator: Coordinator) {
+        webView.pauseAllMediaPlayback()
+        webView.closeAllMediaPresentations()
+        webView.stopLoading()
+        webView.navigationDelegate = nil
+        webView.uiDelegate = nil
+        webView.configuration.userContentController.removeScriptMessageHandler(
+            forName: XPostEmbed.scriptMessageHandlerName
+        )
+    }
+
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+        var embedID: String
+        var onEvent: (XPostEmbed.EmbedEvent) -> Void
+        var onOpenExternalURL: (URL) -> Void
+        var loadedURL: URL?
+
+        init(
+            embedID: String,
+            onEvent: @escaping (XPostEmbed.EmbedEvent) -> Void,
+            onOpenExternalURL: @escaping (URL) -> Void
+        ) {
+            self.embedID = embedID
+            self.onEvent = onEvent
+            self.onOpenExternalURL = onOpenExternalURL
+        }
+
+        func userContentController(
+            _ userContentController: WKUserContentController,
+            didReceive message: WKScriptMessage
+        ) {
+            guard message.name == XPostEmbed.scriptMessageHandlerName,
+                  XPostEmbed.isAllowedScriptMessageOrigin(
+                      scheme: message.frameInfo.securityOrigin.`protocol`,
+                      host: message.frameInfo.securityOrigin.host,
+                      isMainFrame: message.frameInfo.isMainFrame,
+                      requestURL: message.frameInfo.request.url
+                  ),
+                  let event = XPostEmbed.parseEmbedEvent(message.body, expectedEmbedID: embedID)
+            else {
+                return
+            }
+            Task { @MainActor [weak self] in
+                self?.onEvent(event)
+            }
+        }
+
+        func webView(
+            _ webView: WKWebView,
+            decidePolicyFor navigationAction: WKNavigationAction,
+            decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+        ) {
+            guard let target = navigationAction.request.url else {
+                decisionHandler(.cancel)
+                return
+            }
+            if navigationAction.navigationType == .linkActivated {
+                if XPostEmbed.isSafeExternalLink(target) {
+                    Task { @MainActor [weak self] in
+                        self?.onOpenExternalURL(target)
+                    }
+                }
+                decisionHandler(.cancel)
+                return
+            }
+            if navigationAction.targetFrame?.isMainFrame == true,
+               XPostEmbed.isAllowedEmbedNavigation(target)
+            {
+                decisionHandler(.allow)
+                return
+            }
+            decisionHandler(.cancel)
+        }
+
+        func webView(
+            _ webView: WKWebView,
+            decidePolicyFor navigationResponse: WKNavigationResponse,
+            decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void
+        ) {
+            if navigationResponse.isForMainFrame {
+                let statusCode = (navigationResponse.response as? HTTPURLResponse)?.statusCode
+                if XPostEmbed.isAllowedEmbedResponse(
+                    url: navigationResponse.response.url,
+                    statusCode: statusCode
+                ) == false {
+                    Task { @MainActor [weak self] in
+                        self?.onEvent(.noResults)
+                    }
+                    decisionHandler(.cancel)
+                    return
+                }
+            }
+            decisionHandler(.allow)
+        }
+
+        func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+            if let committedURL = webView.url,
+               XPostEmbed.isAllowedEmbedNavigation(committedURL) == false
+            {
+                webView.stopLoading()
+                Task { @MainActor [weak self] in
+                    self?.onEvent(.noResults)
+                }
+            }
+        }
+
+        func webView(
+            _ webView: WKWebView,
+            createWebViewWith configuration: WKWebViewConfiguration,
+            for navigationAction: WKNavigationAction,
+            windowFeatures: WKWindowFeatures
+        ) -> WKWebView? {
+            if navigationAction.navigationType == .linkActivated,
+               let target = navigationAction.request.url,
+               XPostEmbed.isSafeExternalLink(target)
+            {
+                Task { @MainActor [weak self] in
+                    self?.onOpenExternalURL(target)
+                }
+            }
+            return nil
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            handleLoadFailure(error)
+        }
+
+        func webView(
+            _ webView: WKWebView,
+            didFailProvisionalNavigation navigation: WKNavigation!,
+            withError error: Error
+        ) {
+            handleLoadFailure(error)
+        }
+
+        private func handleLoadFailure(_ error: Error) {
+            if XPostEmbed.isIgnoredNavigationError(error as NSError) {
+                return
+            }
+            Task { @MainActor [weak self] in
+                self?.onEvent(.noResults)
             }
         }
     }
@@ -256,83 +581,6 @@ struct LinkPreviewCard: View {
     }
 }
 
-struct XPostCard: View {
-    let post: XPost
-    @Environment(\.openURL) private var openURL
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: SynaraSpacing.small) {
-            HStack(spacing: SynaraSpacing.small) {
-                RemoteAnimatedImage(url: post.avatarURL.flatMap(URL.init(string:))) {
-                    Circle().fill(SynaraColor.secondarySurface)
-                }
-                .frame(width: 32, height: 32)
-                .clipShape(Circle())
-                .accessibilityHidden(true)
-
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(post.authorName)
-                        .font(SynaraTypography.emphasis)
-                        .foregroundStyle(SynaraColor.primaryText)
-                        .lineLimit(1)
-                    Text(verbatim: "@\(post.authorHandle)")
-                        .font(SynaraTypography.messageMeta)
-                        .foregroundStyle(SynaraColor.secondaryText)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 0)
-            }
-            .accessibilityElement(children: .combine)
-
-            if post.text.isEmpty == false {
-                Text(verbatim: post.text)
-                    .font(SynaraTypography.messageBody)
-                    .foregroundStyle(SynaraColor.primaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
-            }
-
-            let media = post.cardMedia
-            if media.count == 1, let item = media.first {
-                XPostMediaView(media: item, index: 1, count: 1)
-                    .aspectRatio(CGFloat(item.aspectRatio ?? 16.0 / 9.0), contentMode: .fit)
-                    .frame(maxWidth: .infinity, maxHeight: 360)
-            } else if media.count > 1 {
-                LazyVGrid(
-                    columns: [GridItem(.flexible(), spacing: 4), GridItem(.flexible(), spacing: 4)],
-                    spacing: 4
-                ) {
-                    ForEach(Array(media.enumerated()), id: \.element) { index, item in
-                        XPostMediaView(media: item, index: index + 1, count: media.count)
-                            .frame(height: 120)
-                    }
-                }
-            }
-
-            if let source = URL(string: post.url) {
-                Button {
-                    openURL(source)
-                } label: {
-                    Text("View on X")
-                        .font(SynaraTypography.messageMeta)
-                        .foregroundStyle(SynaraColor.accentText)
-                        .frame(minHeight: SynaraHitTarget.minimum, alignment: .leading)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint(Text("Opens the post in your browser"))
-                .accessibilityIdentifier("XPostSourceLink")
-            }
-        }
-        .padding(SynaraSpacing.medium)
-        .frame(maxWidth: 460, alignment: .leading)
-        .synaraCard(fill: SynaraColor.surface)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("Post by \(post.authorName) on X"))
-        .accessibilityIdentifier("XPostCard")
-    }
-}
-
 struct FacebookVideoCard: View {
     let video: FacebookVideo
     var onPlaybackFailed: (() -> Void)? = nil
@@ -426,102 +674,6 @@ private struct FacebookVideoPlayerView: View {
             validateURL: { FacebookVideoEmbed.isFbCDN($0) },
             onPlaybackFailed: onPlaybackFailed
         )
-    }
-}
-
-/// A photo, or a video or GIF that plays inline once tapped.
-private struct XPostMediaView: View {
-    let media: XPostMedia
-    let index: Int
-    let count: Int
-    @State private var gifPlayer: AVQueuePlayer?
-    @State private var looper: AVPlayerLooper?
-
-    var body: some View {
-        ZStack {
-            Color.black
-            switch media {
-            case let .photo(url, _, _):
-                RemoteAnimatedImage(url: URL(string: url), contentMode: .scaleAspectFill) {
-                    SynaraColor.secondarySurface
-                }
-                .accessibilityElement()
-                .accessibilityLabel(Text(count > 1 ? "Photo \(index) of \(count)" : "Photo"))
-                .accessibilityAddTraits(.isImage)
-            case let .video(src, poster, _, _):
-                InlineVideoPlayerView(
-                    src: src,
-                    poster: poster,
-                    playAccessibilityLabel: String(localized: "Play video from the post"),
-                    videoAccessibilityLabel: String(localized: "Video from the post"),
-                    playButtonIdentifier: "XPostPlayVideo",
-                    validateURL: { RemoteContentURL.safeHost($0) == XPostEmbed.videoHost }
-                )
-            case let .gif(src, poster, _, _):
-                playableGif(src: src, poster: poster)
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: SynaraRadius.card, style: .continuous))
-        .onChange(of: media) { _ in
-            teardownGif()
-        }
-        .onDisappear {
-            teardownGif()
-        }
-    }
-
-    @ViewBuilder
-    private func playableGif(src: String, poster: String?) -> some View {
-        if let gifPlayer {
-            LoopingVideoView(player: gifPlayer)
-                .accessibilityElement()
-                .accessibilityLabel(Text("GIF from the post"))
-                .accessibilityAddTraits(.startsMediaSession)
-        } else {
-            Button {
-                startGif(src: src)
-            } label: {
-                ZStack {
-                    if let poster, let posterURL = URL(string: poster) {
-                        RemoteAnimatedImage(url: posterURL, contentMode: .scaleAspectFill) {
-                            Color.black
-                        }
-                    }
-                    Image(systemName: "play.circle.fill")
-                        .font(.system(size: 44, weight: .regular))
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(Color.white, Color.black.opacity(0.55))
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Play GIF from the post"))
-            .accessibilityAddTraits(.startsMediaSession)
-            .accessibilityIdentifier("XPostPlayGif")
-        }
-    }
-
-    private func startGif(src: String) {
-        guard let url = URL(string: src), RemoteContentURL.safeHost(src) == XPostEmbed.videoHost else {
-            return
-        }
-        // No cookies travel with X media requests.
-        let asset = AVURLAsset(url: url, options: [AVURLAssetHTTPCookiesKey: [HTTPCookie]()])
-        let item = AVPlayerItem(asset: asset)
-        // X's GIFs are short MP4s: they loop silently, as a GIF would.
-        let queue = AVQueuePlayer()
-        queue.isMuted = true
-        looper = AVPlayerLooper(player: queue, templateItem: item)
-        gifPlayer = queue
-        queue.play()
-    }
-
-    private func teardownGif() {
-        gifPlayer?.pause()
-        looper?.disableLooping()
-        looper = nil
-        gifPlayer?.removeAllItems()
-        gifPlayer = nil
     }
 }
 
@@ -1119,29 +1271,6 @@ private struct InlineVideoPlayerLayerView: UIViewRepresentable {
         }
         if hostViewBox.view !== view {
             hostViewBox.view = view
-        }
-    }
-}
-
-/// A player layer without controls, for X's looping GIFs.
-private struct LoopingVideoView: UIViewRepresentable {
-    let player: AVPlayer
-
-    final class PlayerView: UIView {
-        override static var layerClass: AnyClass { AVPlayerLayer.self }
-        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
-    }
-
-    func makeUIView(context: Context) -> PlayerView {
-        let view = PlayerView()
-        view.playerLayer.videoGravity = .resizeAspect
-        view.playerLayer.player = player
-        return view
-    }
-
-    func updateUIView(_ view: PlayerView, context: Context) {
-        if view.playerLayer.player !== player {
-            view.playerLayer.player = player
         }
     }
 }

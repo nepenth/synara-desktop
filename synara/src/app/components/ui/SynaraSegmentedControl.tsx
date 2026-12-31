@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import classNames from 'classnames';
-import { Icon, Icons } from 'folds';
+import { Icon } from './Icon';
+import { Icons } from './Icons';
 import * as css from './SynaraSegmentedControl.css';
 import { SelectionIndicator } from './slidingSelection.css';
 import { useSlidingSelection } from './slidingSelection';

@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Box, Button, Spinner, Switch, Text } from 'folds';
 import { SettingTile } from '../../../components/setting-tile';
 import { composerErrorMessage } from '../../room/composerSendError';
 import {
@@ -14,6 +13,7 @@ import {
 import { InlineMessage } from '../../../components/inline-message';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { SettingsDestructiveButton, SettingsTonalButton } from '../styles.css';
+import { Box, Button, Spinner, Switch, Text } from '../../../components/ui';
 
 const EMPTY_STATUS: NativeX509IdentityStatus = {
   enabled: false,
@@ -108,7 +108,7 @@ export function X509IdentityCard() {
     <Box direction="Column" gap="400">
       <SettingTile
         title="X.509 identity (experimental)"
-        description="Sit beside emoji verification. Trusts whoever the imported CA issued a Matrix ID for — including bots — via matrix:u/… or email SAN. Enabling this shares encrypted room keys with those users’ devices without an emoji prompt. A CA-re-signed identity reset is accepted without the usual pin warning; that is not the same as comparing emoji. Changes apply after a session reload."
+        description="Optional certificate-based trust alongside emoji verification. Trusts Matrix accounts—including bots—issued by an imported Certificate Authority (via matrix:u/… or email SAN). Enabling this shares encrypted room keys with those accounts’ devices without an emoji prompt, and accepts CA-re-signed identity resets without the usual pin warning. Changes apply after a session reload."
         after={
           <Switch
             variant="Primary"

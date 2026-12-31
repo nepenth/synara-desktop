@@ -1,8 +1,8 @@
 import React, { ComponentProps, forwardRef, useCallback, useEffect, useId, useRef } from 'react';
-import { Dialog as FoldsDialog, Modal as FoldsModal } from 'folds';
 import classNames from 'classnames';
 import * as css from './ModalDialog.css';
 import { holdAppInert } from './appInert';
+import { Dialog as FoldsDialog, Modal as FoldsModal } from '../ui';
 
 type DialogSemanticsProps = {
   /** `alertdialog` for confirmations that interrupt the user. */

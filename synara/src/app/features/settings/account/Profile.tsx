@@ -6,10 +6,21 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import { Box, Text, IconButton, Icon, Icons, Input, Avatar, Button, config, Spinner } from 'folds';
+import {
+  Icon,
+  Icons,
+  Avatar,
+  Box,
+  Button,
+  IconButton,
+  Input,
+  Spinner,
+  SynaraSegmentedControl,
+  Text,
+} from '../../../components/ui';
+import { config } from '../../../theme';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { InlineMessage } from '../../../components/inline-message';
-import { SynaraSegmentedControl } from '../../../components/ui';
 import { SequenceCard } from '../../../components/sequence-card';
 import {
   SequenceCardStyle,

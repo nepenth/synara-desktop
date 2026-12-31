@@ -1,17 +1,17 @@
 import React, { FormEventHandler, ReactNode, RefObject, useRef } from 'react';
 import {
+  Icon,
+  Icons,
   Box,
   Button,
   Header,
-  Icon,
   IconButton,
-  Icons,
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
   Spinner,
   Text,
-} from 'folds';
+} from '../ui';
 import classNames from 'classnames';
 import FocusTrap from '../FocusTrap';
 import { Dialog } from '../modal-dialog';

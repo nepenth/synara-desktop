@@ -6,7 +6,8 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Box, Button, Icon, IconButton, Icons, Line, Spinner, Text, config } from 'folds';
+import { Icon, Icons, Box, Button, IconButton, Line, Spinner, Text } from '../../components/ui';
+import { config } from '../../theme';
 import { Descendant, Editor, Transforms } from 'slate';
 import { ReactEditor } from 'slate-react';
 import { isKeyHotkey } from 'is-hotkey';

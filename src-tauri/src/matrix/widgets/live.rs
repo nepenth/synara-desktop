@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use matrix_sdk::Client;
+use synara_core::app::SessionClient as Client;
 use tauri::AppHandle;
 
 use super::host::{deliver_to_widget_window, destroy_widget_window};

@@ -43,7 +43,6 @@ mod desktop_url;
 mod desktop_voice_recorder;
 mod desktop_webview_performance;
 mod desktop_window_drag;
-mod desktop_x_embed;
 // P1.2: compile-only Matrix Rust SDK linkage; no production client session.
 // P1.3: Matrix IPC schema foundation (types/helpers only; no production commands).
 mod matrix;
@@ -347,19 +346,6 @@ struct SynaraThumbnailHint {
     crop: bool,
 }
 
-impl SynaraThumbnailHint {
-    fn media_format(self) -> matrix_sdk::media::MediaFormat {
-        let mut settings =
-            matrix_sdk::media::MediaThumbnailSettings::new(self.width.into(), self.height.into());
-        settings.method = if self.crop {
-            matrix_sdk::ruma::api::client::media::get_content_thumbnail::v3::Method::Crop
-        } else {
-            matrix_sdk::ruma::api::client::media::get_content_thumbnail::v3::Method::Scale
-        };
-        matrix_sdk::media::MediaFormat::Thumbnail(settings)
-    }
-}
-
 fn thumbnail_bucket(requested: u32) -> u32 {
     THUMBNAIL_SIZE_BUCKETS
         .iter()
@@ -405,26 +391,7 @@ fn synara_media_status(status: tauri::http::StatusCode) -> tauri::http::Response
     synara_media_response(status, Vec::new(), None)
 }
 
-/// Serve a server thumbnail of a plain source. `None` falls back to the
-/// original (no thumbnail, an encrypted source, or a non-image reply).
-async fn synara_thumbnail_response(
-    client: &matrix_sdk::Client,
-    source: &matrix_sdk::ruma::events::room::MediaSource,
-    hint: Option<SynaraThumbnailHint>,
-) -> Option<tauri::http::Response<Vec<u8>>> {
-    let hint = hint?;
-    // The homeserver cannot thumbnail an encrypted attachment.
-    let matrix_sdk::ruma::events::room::MediaSource::Plain(_) = source else {
-        return None;
-    };
-    let request = matrix_sdk::media::MediaRequestParameters {
-        source: source.clone(),
-        format: hint.media_format(),
-    };
-    let bytes =
-        synara_core::app::media::fetch_media_cached(client, &request, THUMBNAIL_MEDIA_MAX_BYTES)
-            .await
-            .ok()?;
+fn synara_image_response(bytes: Vec<u8>) -> Option<tauri::http::Response<Vec<u8>>> {
     let content_type = image_content_type(&bytes)?;
     Some(synara_media_response(
         tauri::http::StatusCode::OK,
@@ -433,22 +400,11 @@ async fn synara_thumbnail_response(
     ))
 }
 
-async fn synara_original_response(
-    client: &matrix_sdk::Client,
-    source: matrix_sdk::ruma::events::room::MediaSource,
+fn synara_original_body_response(
+    bytes: Vec<u8>,
     declared_mime_type: Option<&str>,
     range: Option<&str>,
 ) -> tauri::http::Response<Vec<u8>> {
-    let request = matrix_sdk::media::MediaRequestParameters {
-        source,
-        format: matrix_sdk::media::MediaFormat::File,
-    };
-    let Ok(bytes) =
-        synara_core::app::media::fetch_media_cached(client, &request, TIMELINE_MEDIA_MAX_BYTES)
-            .await
-    else {
-        return synara_media_status(tauri::http::StatusCode::NOT_FOUND);
-    };
     let Some(content_type) = timeline_media_content_type(&bytes, declared_mime_type) else {
         return synara_media_status(tauri::http::StatusCode::UNSUPPORTED_MEDIA_TYPE);
     };
@@ -478,26 +434,63 @@ async fn synara_media_for_path<R: tauri::Runtime>(
         let Some((client, source)) = state.resolve_timeline_media(handle).await else {
             return synara_media_status(tauri::http::StatusCode::NOT_FOUND);
         };
-        if let Some(response) = synara_thumbnail_response(&client, &source.source, hint).await {
-            return response;
+        if let Some(hint) = hint {
+            if let Ok(Some(bytes)) = synara_core::app::media::fetch_thumbnail_bytes(
+                &client,
+                &source.source,
+                hint.width,
+                hint.height,
+                hint.crop,
+                THUMBNAIL_MEDIA_MAX_BYTES,
+            )
+            .await
+            {
+                if let Some(response) = synara_image_response(bytes) {
+                    return response;
+                }
+            }
         }
-        return synara_original_response(
+        let Ok(bytes) = synara_core::app::media::fetch_file_bytes(
             &client,
             source.source,
-            source.declared_mime_type.as_deref(),
-            range,
+            TIMELINE_MEDIA_MAX_BYTES,
         )
-        .await;
+        .await
+        else {
+            return synara_media_status(tauri::http::StatusCode::NOT_FOUND);
+        };
+        return synara_original_body_response(bytes, source.declared_mime_type.as_deref(), range);
     }
     if let Ok(content_uri) = matrix::auth::product::parse_media_download_uri(handle) {
         let Some(client) = state.media_client().await else {
             return synara_media_status(tauri::http::StatusCode::NOT_FOUND);
         };
-        let source = matrix_sdk::ruma::events::room::MediaSource::Plain(content_uri);
-        if let Some(response) = synara_thumbnail_response(&client, &source, hint).await {
-            return response;
+        if let Some(hint) = hint {
+            if let Ok(bytes) = synara_core::app::media::fetch_plain_mxc_thumbnail_bytes(
+                &client,
+                content_uri.clone(),
+                hint.width,
+                hint.height,
+                hint.crop,
+                THUMBNAIL_MEDIA_MAX_BYTES,
+            )
+            .await
+            {
+                if let Some(response) = synara_image_response(bytes) {
+                    return response;
+                }
+            }
         }
-        return synara_original_response(&client, source, None, range).await;
+        let Ok(bytes) = synara_core::app::media::fetch_plain_mxc_file_bytes(
+            &client,
+            content_uri,
+            TIMELINE_MEDIA_MAX_BYTES,
+        )
+        .await
+        else {
+            return synara_media_status(tauri::http::StatusCode::NOT_FOUND);
+        };
+        return synara_original_body_response(bytes, None, range);
     }
     if handle.len() != 64 || !handle.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return synara_media_status(tauri::http::StatusCode::NOT_FOUND);
@@ -505,18 +498,15 @@ async fn synara_media_for_path<R: tauri::Runtime>(
     let Some((client, source)) = state.resolve_invite_avatar(handle).await else {
         return synara_media_status(tauri::http::StatusCode::NOT_FOUND);
     };
-    let request = matrix_sdk::media::MediaRequestParameters {
-        source: matrix_sdk::ruma::events::room::MediaSource::Plain(source.mxc_uri),
-        format: matrix_sdk::media::MediaFormat::Thumbnail(
-            matrix_sdk::media::MediaThumbnailSettings::new(
-                matrix_sdk::ruma::UInt::from(96_u8),
-                matrix_sdk::ruma::UInt::from(96_u8),
-            ),
-        ),
-    };
-    let Ok(bytes) =
-        synara_core::app::media::fetch_media_cached(&client, &request, INVITE_AVATAR_MAX_BYTES)
-            .await
+    let Ok(bytes) = synara_core::app::media::fetch_plain_mxc_thumbnail_bytes(
+        &client,
+        source.mxc_uri,
+        96,
+        96,
+        false,
+        INVITE_AVATAR_MAX_BYTES,
+    )
+    .await
     else {
         return synara_media_status(tauri::http::StatusCode::NOT_FOUND);
     };
@@ -702,7 +692,6 @@ pub fn run() {
             desktop_notifications::desktop_take_notification_responses,
             desktop::desktop_open_external_url,
             desktop_facebook_embed::desktop_facebook_video,
-            desktop_x_embed::desktop_x_post,
             desktop_link_preview::desktop_link_preview,
             desktop_file_transfer::desktop_save_file,
             desktop_file_transfer::desktop_save_file_begin,
@@ -1143,17 +1132,33 @@ pub fn run() {
                 .traffic_light_position(desktop_traffic_lights::position());
             #[cfg(target_os = "linux")]
             let window_builder = window_builder.decorations(false);
+            let page_load_app_url = navigation_url.clone();
             let window = window_builder
                 .initialization_script(bridge_script)
-                .on_navigation(move |url| desktop_navigation::is_app_navigation(&navigation_url, url))
+                .on_navigation(move |url| {
+                    #[cfg(target_os = "windows")]
+                    {
+                        desktop_navigation::is_app_navigation(&navigation_url, url)
+                    }
+                    #[cfg(not(target_os = "windows"))]
+                    {
+                        desktop_navigation::is_app_or_embed_navigation(&navigation_url, url)
+                    }
+                })
                 // A reload drops the page's timeline views without unmounting
                 // them: close their delta channels with the old page.
-                .on_page_load(|window, payload| {
+                .on_page_load(move |window, payload| {
                     if payload.event() == PageLoadEvent::Started {
                         if let Some(channels) =
                             window.try_state::<Arc<matrix::timeline::TimelineViewChannels>>()
                         {
                             channels.close_webview(window.label());
+                        }
+                        if !desktop_navigation::is_app_navigation(
+                            &page_load_app_url,
+                            payload.url(),
+                        ) {
+                            let _ = window.navigate(page_load_app_url.clone());
                         }
                     }
                 })

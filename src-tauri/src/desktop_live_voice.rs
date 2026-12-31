@@ -12,7 +12,7 @@
 //! delegation safety guards are delegated to the shared `synara_core::app::live_voice`
 //! module so Desktop and iOS stay in lockstep.
 
-use std::collections::{HashSet, VecDeque};
+use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -22,30 +22,23 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, Sample, SampleFormat};
 use futures_util::{SinkExt, StreamExt};
 use serde::{Deserialize, Serialize};
-use synara_core::app::live_voice::{
-    build_live_voice_dial_request, build_voice_summary_prompt, compute_playback_mute_until_ms,
-    decode_protocol_server_events, default_live_voice_input_sample_rate,
-    default_live_voice_output_sample_rate, encode_gemini_activity_end,
-    encode_gemini_activity_start, encode_gemini_audio_chunk, encode_gemini_audio_stream_end,
-    encode_gemini_probe_setup, encode_gemini_setup_with_instructions, encode_gemini_tool_response,
-    encode_gemini_user_text, encode_openai_audio_append, encode_openai_audio_commit,
-    encode_openai_capabilities_get, encode_openai_function_call_output,
-    encode_openai_response_cancel, encode_openai_response_create,
-    encode_openai_session_update_with_instructions, encode_openai_user_text_frames,
-    evaluate_delegate_tool_call, fallback_openai_dialect_for_error_param,
-    format_agent_approval_spoken_prompt, format_agent_reply_spoken_prompt_with_detail,
-    is_allowed_sample_rate, live_voice_endpoint_origin, normalize_live_voice_id,
-    normalize_live_voice_model, normalize_live_voice_room_instructions, scrub_live_voice_error,
-    should_close_summary_after_drain, should_flush_playback_on_yield,
-    should_transmit_live_voice_mic, validate_live_voice_endpoint, LiveVoiceCapabilities,
-    LiveVoiceDelegateDecision, LiveVoiceDelegateDeduplicator, LiveVoiceDelegateKind, LiveVoiceMode,
-    LiveVoiceProtocol, LiveVoiceReplyDetail, LiveVoiceServerEvent, LiveVoiceUplinkFramer,
-    OpenAiRealtimeDialect, MAX_WS_MESSAGE_BYTES, PLAYBACK_MAX_BUFFERED_SECONDS,
-    PLAYBACK_PREBUFFER_MAX_WAIT_MS, PLAYBACK_PREBUFFER_MS, PLAYBACK_TAIL_GUARD_MS,
-    SUMMARY_DRAIN_TIMEOUT_MS,
-};
+use synara_core::app::live_voice::format_agent_approval_spoken_prompt;
 use synara_core::app::live_voice_token::{
     validate_bearer_token, LiveVoiceTokenPullOutcome, LiveVoiceTokenSyncState,
+};
+use synara_live_voice::{
+    build_live_voice_dial_request, build_voice_summary_prompt, compute_playback_mute_until_ms,
+    decode_protocol_server_events, default_live_voice_input_sample_rate,
+    default_live_voice_output_sample_rate, encode_gemini_probe_setup,
+    encode_gemini_setup_with_instructions, encode_gemini_user_text, encode_openai_capabilities_get,
+    encode_openai_user_text_frames, format_agent_reply_spoken_prompt_with_detail,
+    is_allowed_sample_rate, live_voice_endpoint_origin, normalize_live_voice_id,
+    normalize_live_voice_model, normalize_live_voice_room_instructions, prebuffer_samples_for_rate,
+    scrub_live_voice_error, should_transmit_live_voice_mic, validate_live_voice_endpoint,
+    LiveVoiceCapabilities, LiveVoiceMode, LiveVoiceProtocol, LiveVoiceReplyDetail,
+    LiveVoiceServerEvent, LiveVoiceSessionAction, LiveVoiceSessionConfig, LiveVoiceSessionMachine,
+    LiveVoiceUplinkFramer, OpenAiRealtimeDialect, MAX_WS_MESSAGE_BYTES,
+    PLAYBACK_MAX_BUFFERED_SECONDS, PLAYBACK_PREBUFFER_MAX_WAIT_MS, PLAYBACK_TAIL_GUARD_MS,
 };
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tokio::sync::{mpsc as tokio_mpsc, Mutex as TokioMutex};
@@ -1372,8 +1365,7 @@ fn spawn_playback_thread(
 
             let min_out_samples = ((out_rate as usize) * (PLAYBACK_MAX_BUFFERED_SECONDS as usize))
                 .max(48_000 * (PLAYBACK_MAX_BUFFERED_SECONDS as usize));
-            let prebuffer_samples =
-                ((u64::from(out_rate) * PLAYBACK_PREBUFFER_MS) / 1_000) as usize;
+            let prebuffer_samples = prebuffer_samples_for_rate(out_rate);
             let ring = Arc::new(SpscAudioRing::new(min_out_samples, prebuffer_samples));
             let ring_cb = Arc::clone(&ring);
             let buffered_cb = Arc::clone(&playback_buffered_samples);
@@ -1651,337 +1643,126 @@ async fn start_session_locked(
         }
     };
 
-    // Protocol-specific handshake & capability negotiation.
-    let mut active_dialect = OpenAiRealtimeDialect::Ga;
-    let mut input_sample_rate = default_live_voice_input_sample_rate(protocol);
-    let mut output_sample_rate = default_live_voice_output_sample_rate(protocol);
+    // Protocol-specific handshake & capability negotiation via the pure Sans-IO state machine.
+    let mut machine = LiveVoiceSessionMachine::new(LiveVoiceSessionConfig {
+        protocol,
+        endpoint_url: endpoint_url.clone(),
+        initial_dialect: OpenAiRealtimeDialect::Ga,
+        mode,
+        voice: voice.clone(),
+        room_id: room_id.clone(),
+        room_instructions: room_instructions.clone(),
+        ptt_mode,
+        // Gemini Live fixes automaticActivityDetection in the initial `setup` frame.
+        gemini_vad_disabled: ptt_mode || mode == LiveVoiceMode::Qa,
+        auto_close_after_reply,
+        input_sample_rate: default_live_voice_input_sample_rate(protocol),
+        output_sample_rate: default_live_voice_output_sample_rate(protocol),
+        scrub_token: token.as_ref().map(|t| t.as_str().to_owned()),
+    });
     let handshake_deadline = Instant::now() + HANDSHAKE_TIMEOUT;
 
-    match protocol {
-        LiveVoiceProtocol::OpenaiRealtime => {
-            // 1. Wait for `session.created` to detect dialect (GA / xAI / Beta) and rates.
-            let mut got_created = false;
-            while !got_created {
-                let remaining = handshake_deadline.saturating_duration_since(Instant::now());
-                if remaining.is_zero() {
-                    let msg = "Timed out waiting for session.created.".to_owned();
-                    set_error_state(&app, &state.inner, msg.clone());
-                    return Err(msg);
-                }
-                match tokio::time::timeout(remaining, ws_stream.next()).await {
-                    Ok(Some(Ok(WsMessage::Ping(p)))) => {
-                        let _ = ws_stream.send(WsMessage::Pong(p)).await;
-                    }
-                    Ok(Some(Ok(WsMessage::Text(raw)))) => {
-                        for ev in decode_protocol_server_events(
-                            protocol,
-                            &endpoint_url,
-                            &raw,
-                            output_sample_rate,
-                        ) {
-                            match ev {
-                                LiveVoiceServerEvent::SessionCreated {
-                                    dialect,
-                                    capabilities,
-                                } => {
-                                    if let Some(d) = dialect {
-                                        active_dialect = d;
-                                    }
-                                    if let Some(r) = capabilities.input_sample_rate {
-                                        input_sample_rate = r;
-                                    }
-                                    if let Some(r) = capabilities.output_sample_rate {
-                                        output_sample_rate = r;
-                                    }
-                                    if !capabilities.voices.is_empty()
-                                        || capabilities.model.is_some()
-                                    {
-                                        let mut guard =
-                                            state.inner.lock().unwrap_or_else(|p| p.into_inner());
-                                        guard.discovered_for_endpoint = endpoint_url.clone();
-                                        guard.discovered_capabilities = Some(capabilities);
-                                    }
-                                    got_created = true;
-                                    break;
-                                }
-                                LiveVoiceServerEvent::Error { message, .. } => {
-                                    let msg = scrub_live_voice_error(&message, raw_token);
-                                    set_error_state(&app, &state.inner, msg.clone());
-                                    return Err(msg);
-                                }
-                                _ => {}
-                            }
-                        }
-                    }
-                    Ok(Some(Ok(WsMessage::Close(frame)))) => {
-                        let reason = frame
-                            .as_ref()
-                            .map(|f| f.reason.trim())
-                            .filter(|r| !r.is_empty())
-                            .map(|r| scrub_live_voice_error(r, raw_token))
-                            .unwrap_or_else(|| {
-                                "Live voice server closed before session.created.".to_owned()
-                            });
-                        set_error_state(&app, &state.inner, reason.clone());
-                        return Err(reason);
-                    }
-                    Ok(None) => {
-                        let msg = "Live voice server closed before session.created.".to_owned();
-                        set_error_state(&app, &state.inner, msg.clone());
-                        return Err(msg);
-                    }
-                    Ok(Some(Err(e))) => {
-                        let msg = scrub_live_voice_error(
-                            &format!("Live voice handshake failed: {e}"),
-                            raw_token,
-                        );
-                        set_error_state(&app, &state.inner, msg.clone());
-                        return Err(msg);
-                    }
-                    Err(_) => {
-                        let msg = "Timed out waiting for session.created.".to_owned();
-                        set_error_state(&app, &state.inner, msg.clone());
-                        return Err(msg);
-                    }
-                    Ok(Some(Ok(_))) => {}
-                }
-            }
-
-            // 2. Send `session.update` matching the detected dialect; allow one fallback flip.
-            let mut flipped_once = false;
-            let update_payload = encode_openai_session_update_with_instructions(
-                active_dialect,
-                mode,
-                &voice,
-                ptt_mode,
-                input_sample_rate,
-                output_sample_rate,
-                Some(room_instructions.as_str()),
+    if protocol == LiveVoiceProtocol::GeminiLive {
+        let setup_payload = encode_gemini_setup_with_instructions(
+            mode,
+            &model,
+            &voice,
+            ptt_mode,
+            Some(room_instructions.as_str()),
+        );
+        if let Err(e) = ws_stream.send(WsMessage::Text(setup_payload.into())).await {
+            let msg = scrub_live_voice_error(
+                &format!("Failed sending Gemini Live setup: {e}"),
+                raw_token,
             );
-            if let Err(e) = ws_stream.send(WsMessage::Text(update_payload.into())).await {
-                let msg = scrub_live_voice_error(
-                    &format!("Failed sending session.update: {e}"),
-                    raw_token,
-                );
-                set_error_state(&app, &state.inner, msg.clone());
-                return Err(msg);
-            }
-
-            loop {
-                let remaining = handshake_deadline.saturating_duration_since(Instant::now());
-                if remaining.is_zero() {
-                    let msg = "Timed out waiting for session.updated.".to_owned();
-                    set_error_state(&app, &state.inner, msg.clone());
-                    return Err(msg);
-                }
-                match tokio::time::timeout(remaining, ws_stream.next()).await {
-                    Ok(Some(Ok(WsMessage::Ping(p)))) => {
-                        let _ = ws_stream.send(WsMessage::Pong(p)).await;
-                    }
-                    Ok(Some(Ok(WsMessage::Text(raw)))) => {
-                        let mut updated = false;
-                        for ev in decode_protocol_server_events(
-                            protocol,
-                            &endpoint_url,
-                            &raw,
-                            output_sample_rate,
-                        ) {
-                            match ev {
-                                LiveVoiceServerEvent::Capabilities { capabilities } => {
-                                    if let Some(r) = capabilities.input_sample_rate {
-                                        input_sample_rate = r;
-                                    }
-                                    if let Some(r) = capabilities.output_sample_rate {
-                                        output_sample_rate = r;
-                                    }
-                                    if !capabilities.voices.is_empty()
-                                        || capabilities.model.is_some()
-                                    {
-                                        let mut guard =
-                                            state.inner.lock().unwrap_or_else(|p| p.into_inner());
-                                        guard.discovered_for_endpoint = endpoint_url.clone();
-                                        guard.discovered_capabilities = Some(capabilities);
-                                    }
-                                }
-                                LiveVoiceServerEvent::SessionUpdated => {
-                                    updated = true;
-                                    break;
-                                }
-                                LiveVoiceServerEvent::Error { param, message, .. } => {
-                                    if !flipped_once {
-                                        if let Some(next_dialect) =
-                                            fallback_openai_dialect_for_error_param(
-                                                active_dialect,
-                                                param.as_deref(),
-                                            )
-                                        {
-                                            flipped_once = true;
-                                            active_dialect = next_dialect;
-                                            let retry =
-                                                encode_openai_session_update_with_instructions(
-                                                    active_dialect,
-                                                    mode,
-                                                    &voice,
-                                                    ptt_mode,
-                                                    input_sample_rate,
-                                                    output_sample_rate,
-                                                    Some(room_instructions.as_str()),
-                                                );
-                                            if let Err(e) =
-                                                ws_stream.send(WsMessage::Text(retry.into())).await
-                                            {
-                                                let msg = scrub_live_voice_error(
-                                                    &format!(
-                                                        "Failed resending session.update: {e}"
-                                                    ),
-                                                    raw_token,
-                                                );
-                                                set_error_state(&app, &state.inner, msg.clone());
-                                                return Err(msg);
-                                            }
-                                            continue;
-                                        }
-                                    }
-                                    let msg = scrub_live_voice_error(&message, raw_token);
-                                    set_error_state(&app, &state.inner, msg.clone());
-                                    return Err(msg);
-                                }
-                                _ => {}
-                            }
-                        }
-                        if updated {
-                            break;
-                        }
-                    }
-                    Ok(Some(Ok(WsMessage::Close(frame)))) => {
-                        let reason = frame
-                            .as_ref()
-                            .map(|f| f.reason.trim())
-                            .filter(|r| !r.is_empty())
-                            .map(|r| scrub_live_voice_error(r, raw_token))
-                            .unwrap_or_else(|| {
-                                "Live voice server closed before session.updated.".to_owned()
-                            });
-                        set_error_state(&app, &state.inner, reason.clone());
-                        return Err(reason);
-                    }
-                    Ok(None) => {
-                        let msg = "Live voice server closed before session.updated.".to_owned();
-                        set_error_state(&app, &state.inner, msg.clone());
-                        return Err(msg);
-                    }
-                    Ok(Some(Err(e))) => {
-                        let msg = scrub_live_voice_error(
-                            &format!("Live voice setup failed: {e}"),
-                            raw_token,
-                        );
-                        set_error_state(&app, &state.inner, msg.clone());
-                        return Err(msg);
-                    }
-                    Err(_) => {
-                        let msg = "Timed out waiting for session.updated.".to_owned();
-                        set_error_state(&app, &state.inner, msg.clone());
-                        return Err(msg);
-                    }
-                    Ok(Some(Ok(_))) => {}
-                }
-            }
-        }
-        LiveVoiceProtocol::GeminiLive => {
-            let setup_payload = encode_gemini_setup_with_instructions(
-                mode,
-                &model,
-                &voice,
-                ptt_mode,
-                Some(room_instructions.as_str()),
-            );
-            if let Err(e) = ws_stream.send(WsMessage::Text(setup_payload.into())).await {
-                let msg = scrub_live_voice_error(
-                    &format!("Failed sending Gemini Live setup: {e}"),
-                    raw_token,
-                );
-                set_error_state(&app, &state.inner, msg.clone());
-                return Err(msg);
-            }
-            loop {
-                let remaining = handshake_deadline.saturating_duration_since(Instant::now());
-                if remaining.is_zero() {
-                    let msg = "Timed out waiting for Gemini Live setupComplete.".to_owned();
-                    set_error_state(&app, &state.inner, msg.clone());
-                    return Err(msg);
-                }
-                match tokio::time::timeout(remaining, ws_stream.next()).await {
-                    Ok(Some(Ok(WsMessage::Ping(p)))) => {
-                        let _ = ws_stream.send(WsMessage::Pong(p)).await;
-                    }
-                    Ok(Some(Ok(WsMessage::Text(raw)))) => {
-                        let mut ready = false;
-                        for ev in decode_protocol_server_events(
-                            protocol,
-                            &endpoint_url,
-                            &raw,
-                            output_sample_rate,
-                        ) {
-                            match ev {
-                                LiveVoiceServerEvent::SessionCreated { capabilities, .. } => {
-                                    if !capabilities.voices.is_empty()
-                                        || capabilities.model.is_some()
-                                    {
-                                        let mut guard =
-                                            state.inner.lock().unwrap_or_else(|p| p.into_inner());
-                                        guard.discovered_for_endpoint = endpoint_url.clone();
-                                        guard.discovered_capabilities = Some(capabilities);
-                                    }
-                                    ready = true;
-                                    break;
-                                }
-                                LiveVoiceServerEvent::Error { message, .. } => {
-                                    let msg = scrub_live_voice_error(&message, raw_token);
-                                    set_error_state(&app, &state.inner, msg.clone());
-                                    return Err(msg);
-                                }
-                                _ => {}
-                            }
-                        }
-                        if ready {
-                            break;
-                        }
-                    }
-                    Ok(Some(Ok(WsMessage::Close(frame)))) => {
-                        let reason = frame
-                            .as_ref()
-                            .map(|f| f.reason.trim())
-                            .filter(|r| !r.is_empty())
-                            .map(|r| scrub_live_voice_error(r, raw_token))
-                            .unwrap_or_else(|| {
-                                "Gemini Live server closed before setupComplete.".to_owned()
-                            });
-                        set_error_state(&app, &state.inner, reason.clone());
-                        return Err(reason);
-                    }
-                    Ok(None) => {
-                        let msg = "Gemini Live server closed before setupComplete.".to_owned();
-                        set_error_state(&app, &state.inner, msg.clone());
-                        return Err(msg);
-                    }
-                    Ok(Some(Err(e))) => {
-                        let msg = scrub_live_voice_error(
-                            &format!("Gemini Live handshake failed: {e}"),
-                            raw_token,
-                        );
-                        set_error_state(&app, &state.inner, msg.clone());
-                        return Err(msg);
-                    }
-                    Err(_) => {
-                        let msg = "Timed out waiting for Gemini Live setupComplete.".to_owned();
-                        set_error_state(&app, &state.inner, msg.clone());
-                        return Err(msg);
-                    }
-                    Ok(Some(Ok(_))) => {}
-                }
-            }
+            set_error_state(&app, &state.inner, msg.clone());
+            return Err(msg);
         }
     }
+
+    let timeout_stage = match protocol {
+        LiveVoiceProtocol::OpenaiRealtime => "session.created / session.updated",
+        LiveVoiceProtocol::GeminiLive => "Gemini Live setupComplete",
+    };
+    let mut handshake_ready = false;
+    while !handshake_ready {
+        let remaining = handshake_deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            let msg = format!("Timed out waiting for {timeout_stage}.");
+            set_error_state(&app, &state.inner, msg.clone());
+            return Err(msg);
+        }
+        match tokio::time::timeout(remaining, ws_stream.next()).await {
+            Ok(Some(Ok(WsMessage::Ping(p)))) => {
+                let _ = ws_stream.send(WsMessage::Pong(p)).await;
+            }
+            Ok(Some(Ok(WsMessage::Text(raw)))) => {
+                for action in machine.handle_raw_server_message(&raw, 0) {
+                    match action {
+                        LiveVoiceSessionAction::CapabilitiesDiscovered {
+                            endpoint_url: cap_url,
+                            capabilities,
+                        } => {
+                            let mut guard = state.inner.lock().unwrap_or_else(|p| p.into_inner());
+                            guard.discovered_for_endpoint = cap_url;
+                            guard.discovered_capabilities = Some(capabilities);
+                        }
+                        LiveVoiceSessionAction::SendTextFrame(payload) => {
+                            if let Err(e) = ws_stream.send(WsMessage::Text(payload.into())).await {
+                                let msg = scrub_live_voice_error(
+                                    &format!("Failed sending session.update: {e}"),
+                                    raw_token,
+                                );
+                                set_error_state(&app, &state.inner, msg.clone());
+                                return Err(msg);
+                            }
+                        }
+                        LiveVoiceSessionAction::HandshakeReady { .. } => {
+                            handshake_ready = true;
+                        }
+                        LiveVoiceSessionAction::CloseSession { error } => {
+                            let msg = error.unwrap_or_else(|| {
+                                format!("Live voice server closed before {timeout_stage}.")
+                            });
+                            set_error_state(&app, &state.inner, msg.clone());
+                            return Err(msg);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            Ok(Some(Ok(WsMessage::Close(frame)))) => {
+                let reason = frame
+                    .as_ref()
+                    .map(|f| f.reason.trim())
+                    .filter(|r| !r.is_empty())
+                    .map(|r| scrub_live_voice_error(r, raw_token))
+                    .unwrap_or_else(|| format!("Live voice server closed before {timeout_stage}."));
+                set_error_state(&app, &state.inner, reason.clone());
+                return Err(reason);
+            }
+            Ok(None) => {
+                let msg = format!("Live voice server closed before {timeout_stage}.");
+                set_error_state(&app, &state.inner, msg.clone());
+                return Err(msg);
+            }
+            Ok(Some(Err(e))) => {
+                let msg =
+                    scrub_live_voice_error(&format!("Live voice handshake failed: {e}"), raw_token);
+                set_error_state(&app, &state.inner, msg.clone());
+                return Err(msg);
+            }
+            Err(_) => {
+                let msg = format!("Timed out waiting for {timeout_stage}.");
+                set_error_state(&app, &state.inner, msg.clone());
+                return Err(msg);
+            }
+            Ok(Some(Ok(_))) => {}
+        }
+    }
+
+    let input_sample_rate = machine.input_sample_rate();
+    let output_sample_rate = machine.output_sample_rate();
 
     if let Some(prompt_text) = initial_user_text {
         let frames: Vec<String> = match protocol {
@@ -2046,9 +1827,6 @@ async fn start_session_locked(
 
     let inner_task = Arc::clone(&state.inner);
     let app_task = app.clone();
-    let room_id_task = room_id.clone();
-    let endpoint_url_task = endpoint_url.clone();
-    let voice_task = voice.clone();
     let stop_task = Arc::clone(&stop_flag);
     let flush_task = Arc::clone(&flush_flag);
     let ptt_active_task = Arc::clone(&ptt_active);
@@ -2059,80 +1837,115 @@ async fn start_session_locked(
     let ws_handle = tokio::spawn(async move {
         let (mut ws_sink, mut ws_rx) = ws_stream.split();
         let mut session_err: Option<String> = None;
-        let mut dedupe = LiveVoiceDelegateDeduplicator::new();
-        let mut draining_summary_since_mono_ms: Option<u64> = None;
-        let mut last_audio_rx_mono_ms: u64 = 0;
         let mut drain_interval = tokio::time::interval(Duration::from_millis(80));
         drain_interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
 
-        let mut pending_commit_response = false;
-        let mut pending_openai_tool_outputs: Vec<String> = Vec::new();
-        let mut cancelled_gemini_call_ids: HashSet<String> = HashSet::new();
-        let mut ptt_mode_live = ptt_mode;
-        let mut output_sample_rate = output_sample_rate;
-        // Gemini Live fixes automaticActivityDetection in the initial `setup` frame.
-        let gemini_vad_disabled = ptt_mode || mode == LiveVoiceMode::Qa;
+        let dispatch_actions = async |actions: Vec<LiveVoiceSessionAction>,
+                                      ws_sink: &mut futures_util::stream::SplitSink<_, _>,
+                                      session_err: &mut Option<String>|
+               -> bool {
+            let mut should_close = false;
+            for action in actions {
+                match action {
+                    LiveVoiceSessionAction::SendTextFrame(payload) => {
+                        if ws_sink.send(WsMessage::Text(payload.into())).await.is_err() {
+                            return true;
+                        }
+                    }
+                    LiveVoiceSessionAction::FlushPlayback => {
+                        pb_until_task.store(0, Ordering::Relaxed);
+                        if downlink_tx.try_send(DownlinkMsg::Flush).is_err() {
+                            flush_task.store(true, Ordering::Release);
+                        }
+                    }
+                    LiveVoiceSessionAction::PlayAudio {
+                        pcm16_le,
+                        sample_rate,
+                    } => {
+                        let _ = downlink_tx.try_send(DownlinkMsg::Audio {
+                            pcm_bytes: pcm16_le,
+                            sample_rate,
+                        });
+                    }
+                    LiveVoiceSessionAction::EmitTranscript(ev) => {
+                        let _ = app_task.emit_to(
+                            "main",
+                            EVENT_LIVE_VOICE_TRANSCRIPT,
+                            LiveVoiceTranscriptPayload {
+                                room_id: ev.room_id,
+                                delta: ev.delta,
+                                done: ev.done,
+                                reason: ev.reason,
+                                final_text: None,
+                            },
+                        );
+                    }
+                    LiveVoiceSessionAction::EmitDelegate(ev) => {
+                        let _ = app_task.emit_to(
+                            "main",
+                            EVENT_LIVE_VOICE_DELEGATE,
+                            LiveVoiceDelegatePayload {
+                                room_id: ev.room_id,
+                                kind: ev.kind.as_str().to_owned(),
+                                text: ev.text,
+                                call_id: ev.call_id,
+                            },
+                        );
+                    }
+                    LiveVoiceSessionAction::CapabilitiesDiscovered {
+                        endpoint_url: cap_url,
+                        capabilities,
+                    } => {
+                        let mut guard = inner_task.lock().unwrap_or_else(|p| p.into_inner());
+                        guard.discovered_for_endpoint = cap_url;
+                        guard.discovered_capabilities = Some(capabilities);
+                    }
+                    LiveVoiceSessionAction::HandshakeReady { .. } => {}
+                    LiveVoiceSessionAction::CloseSession { error } => {
+                        if let Some(err) = error {
+                            *session_err = Some(err);
+                        } else {
+                            let _ = ws_sink.close().await;
+                        }
+                        should_close = true;
+                        break;
+                    }
+                }
+            }
+            should_close
+        };
 
         loop {
             tokio::select! {
-                _ = drain_interval.tick(), if draining_summary_since_mono_ms.is_some() => {
+                _ = drain_interval.tick(), if machine.is_draining_summary() => {
                     let now_ms = elapsed_mono_ms(session_start);
-                    let started_ms = draining_summary_since_mono_ms.unwrap();
-                    let since_reply_done = now_ms.saturating_sub(started_ms);
-                    let since_last_audio = if last_audio_rx_mono_ms > 0 {
-                        now_ms.saturating_sub(last_audio_rx_mono_ms)
-                    } else {
-                        since_reply_done
-                    };
-                    if should_close_summary_after_drain(
+                    if let Some(action) = machine.poll_summary_drain(
                         buffered_task.load(Ordering::Relaxed),
-                        now_ms,
                         pb_until_task.load(Ordering::Relaxed),
-                        since_reply_done,
-                        since_last_audio,
-                        SUMMARY_DRAIN_TIMEOUT_MS,
+                        now_ms,
                     ) {
-                        let _ = ws_sink.close().await;
+                        let _ = dispatch_actions(vec![action], &mut ws_sink, &mut session_err).await;
                         break;
                     }
                 }
                 cmd = cmd_rx.recv() => {
                     match cmd {
                         Some(SessionCommand::RawTextFrames(frames)) => {
-                            let mut failed = false;
-                            for payload in frames {
-                                if ws_sink.send(WsMessage::Text(payload.into())).await.is_err() {
-                                    failed = true;
-                                    break;
-                                }
-                            }
-                            if failed {
+                            let actions = frames.into_iter().map(LiveVoiceSessionAction::SendTextFrame).collect();
+                            if dispatch_actions(actions, &mut ws_sink, &mut session_err).await {
                                 break;
                             }
                         }
                         Some(SessionCommand::MuteChanged(now_muted)) => {
-                            if now_muted
-                                && protocol == LiveVoiceProtocol::GeminiLive
-                                && !gemini_vad_disabled
-                            {
-                                let _ = ws_sink
-                                    .send(WsMessage::Text(encode_gemini_audio_stream_end().into()))
-                                    .await;
+                            let actions = machine.handle_mute_changed(now_muted);
+                            if dispatch_actions(actions, &mut ws_sink, &mut session_err).await {
+                                break;
                             }
                         }
                         Some(SessionCommand::PttModeChanged(next_ptt_mode)) => {
-                            ptt_mode_live = next_ptt_mode;
-                            if protocol == LiveVoiceProtocol::OpenaiRealtime {
-                                let update = encode_openai_session_update_with_instructions(
-                                    active_dialect,
-                                    mode,
-                                    &voice_task,
-                                    ptt_mode_live,
-                                    input_sample_rate,
-                                    output_sample_rate,
-                                    Some(room_instructions.as_str()),
-                                );
-                                let _ = ws_sink.send(WsMessage::Text(update.into())).await;
+                            let actions = machine.handle_ptt_mode_changed(next_ptt_mode);
+                            if dispatch_actions(actions, &mut ws_sink, &mut session_err).await {
+                                break;
                             }
                         }
                         Some(SessionCommand::Fail(msg)) => {
@@ -2151,60 +1964,21 @@ async fn start_session_locked(
                         Some(UplinkPacket::PttPressed) => {
                             let was_playing = buffered_task.load(Ordering::Relaxed) > 0
                                 || elapsed_mono_ms(session_start) < pb_until_task.load(Ordering::Relaxed);
-                            if was_playing {
-                                pb_until_task.store(0, Ordering::Relaxed);
-                                if downlink_tx.try_send(DownlinkMsg::Flush).is_err() {
-                                    flush_task.store(true, Ordering::Release);
-                                }
-                                if protocol == LiveVoiceProtocol::OpenaiRealtime {
-                                    let _ = ws_sink
-                                        .send(WsMessage::Text(encode_openai_response_cancel().into()))
-                                        .await;
-                                }
-                            }
-                            if protocol == LiveVoiceProtocol::GeminiLive
-                                && gemini_vad_disabled
-                                && ws_sink
-                                    .send(WsMessage::Text(encode_gemini_activity_start().into()))
-                                    .await
-                                    .is_err()
-                            {
+                            let actions = machine.handle_ptt_pressed(was_playing);
+                            if dispatch_actions(actions, &mut ws_sink, &mut session_err).await {
                                 break;
                             }
                         }
                         Some(UplinkPacket::AudioFrame(frame)) => {
-                            let text_frame = match protocol {
-                                LiveVoiceProtocol::OpenaiRealtime => encode_openai_audio_append(&frame),
-                                LiveVoiceProtocol::GeminiLive => encode_gemini_audio_chunk(&frame, input_sample_rate),
-                            };
-                            if ws_sink.send(WsMessage::Text(text_frame.into())).await.is_err() {
+                            let action = machine.handle_uplink_audio_frame(&frame);
+                            if dispatch_actions(vec![action], &mut ws_sink, &mut session_err).await {
                                 break;
                             }
                         }
                         Some(UplinkPacket::PttReleased) => {
-                            match protocol {
-                                LiveVoiceProtocol::OpenaiRealtime => {
-                                    if ptt_mode_live {
-                                        pending_commit_response = true;
-                                        if ws_sink
-                                            .send(WsMessage::Text(encode_openai_audio_commit().into()))
-                                            .await
-                                            .is_err()
-                                        {
-                                            break;
-                                        }
-                                    }
-                                }
-                                LiveVoiceProtocol::GeminiLive => {
-                                    if gemini_vad_disabled
-                                        && ws_sink
-                                            .send(WsMessage::Text(encode_gemini_activity_end().into()))
-                                            .await
-                                            .is_err()
-                                    {
-                                        break;
-                                    }
-                                }
+                            let actions = machine.handle_ptt_released();
+                            if dispatch_actions(actions, &mut ws_sink, &mut session_err).await {
+                                break;
                             }
                         }
                         None => break,
@@ -2216,248 +1990,11 @@ async fn start_session_locked(
                             let _ = ws_sink.send(WsMessage::Pong(payload)).await;
                         }
                         Some(Ok(WsMessage::Text(raw))) => {
-                            let events = decode_protocol_server_events(
-                                protocol,
-                                &endpoint_url_task,
-                                &raw,
-                                output_sample_rate,
-                            );
-                            let mut fatal_break = false;
-                            for event in events {
-                                match event {
-                                    LiveVoiceServerEvent::InputCommitted => {
-                                        if pending_commit_response {
-                                            pending_commit_response = false;
-                                            let _ = ws_sink
-                                                .send(WsMessage::Text(
-                                                    encode_openai_response_create(false).into(),
-                                                ))
-                                                .await;
-                                        }
-                                    }
-                                    LiveVoiceServerEvent::SpeechStarted => {
-                                        if should_flush_playback_on_yield(
-                                            ptt_mode_live,
-                                            ptt_active_task.load(Ordering::Relaxed),
-                                        ) {
-                                            pb_until_task.store(0, Ordering::Relaxed);
-                                            if downlink_tx.try_send(DownlinkMsg::Flush).is_err() {
-                                                flush_task.store(true, Ordering::Release);
-                                            }
-                                        }
-                                    }
-                                    LiveVoiceServerEvent::AudioDelta { pcm16_le, sample_rate } => {
-                                        last_audio_rx_mono_ms = elapsed_mono_ms(session_start);
-                                        let _ = downlink_tx.try_send(DownlinkMsg::Audio {
-                                            pcm_bytes: pcm16_le,
-                                            sample_rate,
-                                        });
-                                    }
-                                    LiveVoiceServerEvent::TranscriptDelta { delta } => {
-                                        if !delta.is_empty() {
-                                            let _ = app_task.emit_to(
-                                                "main",
-                                                EVENT_LIVE_VOICE_TRANSCRIPT,
-                                                LiveVoiceTranscriptPayload {
-                                                    room_id: room_id_task.clone(),
-                                                    delta,
-                                                    done: false,
-                                                    reason: None,
-                                                    final_text: None,
-                                                },
-                                            );
-                                        }
-                                    }
-                                    LiveVoiceServerEvent::ResponseDone { cancelled, status } => {
-                                        if cancelled
-                                            && should_flush_playback_on_yield(
-                                                ptt_mode_live,
-                                                ptt_active_task.load(Ordering::Relaxed),
-                                            )
-                                        {
-                                            pb_until_task.store(0, Ordering::Relaxed);
-                                            if downlink_tx.try_send(DownlinkMsg::Flush).is_err() {
-                                                flush_task.store(true, Ordering::Release);
-                                            }
-                                        }
-                                        let _ = app_task.emit_to(
-                                            "main",
-                                            EVENT_LIVE_VOICE_TRANSCRIPT,
-                                            LiveVoiceTranscriptPayload {
-                                                room_id: room_id_task.clone(),
-                                                delta: String::new(),
-                                                done: true,
-                                                reason: status,
-                                                final_text: None,
-                                            },
-                                        );
-                                        // Flush any queued OpenAI function_call_outputs AFTER response.done.
-                                        // Skip `response.create` when `cancelled` so we do not talk over barge-in.
-                                        if protocol == LiveVoiceProtocol::OpenaiRealtime
-                                            && !pending_openai_tool_outputs.is_empty()
-                                        {
-                                            let outputs = std::mem::take(&mut pending_openai_tool_outputs);
-                                            for output_frame in outputs {
-                                                let _ = ws_sink
-                                                    .send(WsMessage::Text(output_frame.into()))
-                                                    .await;
-                                            }
-                                            if !cancelled {
-                                                let _ = ws_sink
-                                                    .send(WsMessage::Text(
-                                                        encode_openai_response_create(true).into(),
-                                                    ))
-                                                    .await;
-                                            }
-                                        }
-                                        if auto_close_after_reply
-                                            && draining_summary_since_mono_ms.is_none()
-                                        {
-                                            draining_summary_since_mono_ms =
-                                                Some(elapsed_mono_ms(session_start));
-                                        }
-                                    }
-                                    LiveVoiceServerEvent::ToolCallCancelled { ids } => {
-                                        for id in ids {
-                                            cancelled_gemini_call_ids.insert(id);
-                                        }
-                                    }
-                                    LiveVoiceServerEvent::ToolCall { name, call_id, arguments_json } => {
-                                        if protocol == LiveVoiceProtocol::GeminiLive
-                                            && cancelled_gemini_call_ids.remove(&call_id)
-                                        {
-                                            continue;
-                                        }
-                                        let (status_str, msg_str) = if mode != LiveVoiceMode::Delegation {
-                                            let msg = if mode == LiveVoiceMode::General {
-                                                "Room delegation is unavailable in General Live Voice mode."
-                                            } else {
-                                                "Tools are disabled in Voice Summary mode."
-                                            };
-                                            ("rejected", msg)
-                                        } else {
-                                            let decision = evaluate_delegate_tool_call(
-                                                &room_id_task,
-                                                &name,
-                                                Some(call_id.as_str()).filter(|s| !s.is_empty()),
-                                                &arguments_json,
-                                            );
-                                            let now_ms = elapsed_mono_ms(session_start);
-                                            match decision {
-                                                LiveVoiceDelegateDecision::SendTask { room_id, text, call_id: cid } => {
-                                                    if dedupe.accept(now_ms, &room_id, LiveVoiceDelegateKind::Task, &text) {
-                                                        let _ = app_task.emit_to(
-                                                            "main",
-                                                            EVENT_LIVE_VOICE_DELEGATE,
-                                                            LiveVoiceDelegatePayload {
-                                                                room_id,
-                                                                kind: "task".to_owned(),
-                                                                text,
-                                                                call_id: cid,
-                                                            },
-                                                        );
-                                                        ("dispatched", "Posted to the Matrix room for the room agent. Briefly confirm what you sent and wait for their reply without answering on their behalf.")
-                                                    } else {
-                                                        ("duplicate", "Already sent that request to the room.")
-                                                    }
-                                                }
-                                                LiveVoiceDelegateDecision::SteerTask { room_id, text, call_id: cid } => {
-                                                    if dedupe.accept(now_ms, &room_id, LiveVoiceDelegateKind::Interrupt, &text) {
-                                                        let _ = app_task.emit_to(
-                                                            "main",
-                                                            EVENT_LIVE_VOICE_DELEGATE,
-                                                            LiveVoiceDelegatePayload {
-                                                                room_id,
-                                                                kind: "interrupt".to_owned(),
-                                                                text,
-                                                                call_id: cid,
-                                                            },
-                                                        );
-                                                        ("dispatched", "Posted follow-up to the Matrix room for the room agent. Confirm briefly and wait for their reply.")
-                                                    } else {
-                                                        ("duplicate", "Already sent that follow-up to the room.")
-                                                    }
-                                                }
-                                                LiveVoiceDelegateDecision::CancelTurn { room_id, call_id: cid } => {
-                                                    if dedupe.accept(now_ms, &room_id, LiveVoiceDelegateKind::Cancel, "") {
-                                                        let _ = app_task.emit_to(
-                                                            "main",
-                                                            EVENT_LIVE_VOICE_DELEGATE,
-                                                            LiveVoiceDelegatePayload {
-                                                                room_id,
-                                                                kind: "cancel".to_owned(),
-                                                                text: String::new(),
-                                                                call_id: cid,
-                                                            },
-                                                        );
-                                                        ("dispatched", "Posted stop request to the Matrix room for the room agent. Confirm briefly.")
-                                                    } else {
-                                                        ("duplicate", "Cancel request already sent.")
-                                                    }
-                                                }
-                                                LiveVoiceDelegateDecision::BlockedCommand { .. } => {
-                                                    ("rejected", "Slash and bang chat commands cannot be run by voice. Ask the user to confirm or type them on screen.")
-                                                }
-                                                LiveVoiceDelegateDecision::Ignored => {
-                                                    ("ignored", "Unsupported tool call.")
-                                                }
-                                            }
-                                        };
-
-                                        if !call_id.is_empty() {
-                                            match protocol {
-                                                LiveVoiceProtocol::OpenaiRealtime => {
-                                                    pending_openai_tool_outputs.push(
-                                                        encode_openai_function_call_output(
-                                                            &call_id,
-                                                            status_str,
-                                                            msg_str,
-                                                        ),
-                                                    );
-                                                }
-                                                LiveVoiceProtocol::GeminiLive => {
-                                                    let resp = encode_gemini_tool_response(
-                                                        &call_id,
-                                                        &name,
-                                                        status_str,
-                                                        msg_str,
-                                                    );
-                                                    let _ = ws_sink
-                                                        .send(WsMessage::Text(resp.into()))
-                                                        .await;
-                                                }
-                                            }
-                                        }
-                                    }
-                                    LiveVoiceServerEvent::Error {
-                                        message,
-                                        non_fatal,
-                                        commit_empty,
-                                        ..
-                                    } => {
-                                        if non_fatal {
-                                            if commit_empty {
-                                                pending_commit_response = false;
-                                            }
-                                        } else {
-                                            session_err = Some(scrub_live_voice_error(
-                                                &message,
-                                                token_for_scrub.as_ref().map(|t| t.as_str()),
-                                            ));
-                                            fatal_break = true;
-                                            break;
-                                        }
-                                    }
-                                    LiveVoiceServerEvent::Capabilities { capabilities } => {
-                                        if let Some(r) = capabilities.output_sample_rate {
-                                            output_sample_rate = r;
-                                        }
-                                    }
-                                    LiveVoiceServerEvent::SessionCreated { .. }
-                                    | LiveVoiceServerEvent::SessionUpdated => {}
-                                }
-                            }
-                            if fatal_break {
+                            // Keep yield/flush gating locked to the UI/mute atomic rather than
+                            // waiting for the capture thread's next 12 ms PttReleased poll.
+                            machine.sync_ptt_active(ptt_active_task.load(Ordering::Relaxed));
+                            let actions = machine.handle_raw_server_message(&raw, elapsed_mono_ms(session_start));
+                            if dispatch_actions(actions, &mut ws_sink, &mut session_err).await {
                                 break;
                             }
                         }

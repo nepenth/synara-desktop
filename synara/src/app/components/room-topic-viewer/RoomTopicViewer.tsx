@@ -1,5 +1,5 @@
 import React from 'react';
-import { as, Box, Header, Icon, IconButton, Icons, Scroll, Text } from 'folds';
+import { as, Icon, Icons, Box, Header, IconButton, Scroll, Text } from '../ui';
 import { Modal } from '../modal-dialog';
 import classNames from 'classnames';
 import * as css from './style.css';

@@ -48,7 +48,7 @@ export type InventorySection = {
 
 export type InventoryPage = {
   page: string;
-  group: 'App' | 'Chat' | 'Account' | 'Advanced';
+  group: 'App' | 'Chat' | 'Account' | 'AI & Agents' | 'Advanced';
   when?: InventoryCondition;
   sections: InventorySection[];
 };
@@ -156,7 +156,7 @@ export const SETTINGS_INVENTORY: InventoryPage[] = [
             stores: ['settings.threadDisplay', 'settings.threadDisplayChosen'],
             was: 'Appearance › Text',
           },
-          { title: 'Legacy username color', stores: 'settings.legacyUsernameColor' },
+          { title: 'Per-user name colors', stores: 'settings.legacyUsernameColor' },
         ],
       },
       {
@@ -188,36 +188,6 @@ export const SETTINGS_INVENTORY: InventoryPage[] = [
             when: 'state',
           },
           { title: 'Notification sound', stores: 'settings.isNotificationSounds' },
-        ],
-      },
-      {
-        title: 'Agent notifications',
-        was: 'Notifications › Agent notifications',
-        rows: [
-          { title: 'Agent accounts', stores: 'account data: agent notification preferences' },
-          {
-            title: 'Notify for tool activity',
-            stores: 'account data: agent notification preferences',
-            when: 'state',
-            indexed: false,
-          },
-          {
-            title: 'Notify for commentary',
-            stores: 'account data: agent notification preferences',
-            when: 'state',
-            indexed: false,
-          },
-          {
-            title: 'Notify for final responses',
-            stores: 'account data: agent notification preferences',
-            when: 'state',
-            indexed: false,
-          },
-          {
-            title: 'Show approval details',
-            stores: 'settings.showApprovalNotificationDetails',
-            was: 'Notifications › System',
-          },
         ],
       },
       {
@@ -319,64 +289,6 @@ export const SETTINGS_INVENTORY: InventoryPage[] = [
             was: 'Media & links › Links',
           },
           { title: 'Shorten long links', stores: 'settings.shortenLinks' },
-        ],
-      },
-    ],
-  },
-  {
-    page: 'Voice',
-    group: 'Chat',
-    when: 'synaraDesktop',
-    sections: [
-      {
-        title: 'Live Voice',
-        was: 'Voice › Live Voice',
-        when: 'synaraDesktop',
-        rows: [
-          {
-            title: 'Direct Live Voice',
-            stores: 'standalone live voice session',
-            when: 'synaraDesktop',
-          },
-          {
-            title: 'Voice endpoint',
-            stores: [
-              'account data: in.synara.live_voice',
-              'account data (E2EE): in.synara.live_voice.token',
-              'keyring: live-voice bearer token',
-            ],
-            when: 'synaraDesktop',
-          },
-          {
-            title: 'Protocol',
-            stores: 'account data: in.synara.live_voice',
-            when: 'synaraDesktop',
-          },
-          {
-            title: 'Voice',
-            stores: 'account data: in.synara.live_voice',
-            when: 'synaraDesktop',
-          },
-          {
-            title: 'Microphone mode',
-            stores: 'account data: in.synara.live_voice',
-            when: 'synaraDesktop',
-          },
-          {
-            title: 'Read agent replies aloud',
-            stores: 'account data: in.synara.live_voice',
-            when: 'synaraDesktop',
-          },
-          {
-            title: 'Room reply summary depth',
-            stores: 'account data: in.synara.live_voice',
-            when: 'synaraDesktop',
-          },
-          {
-            title: 'Room instructions',
-            stores: 'account data: in.synara.live_voice',
-            when: 'synaraDesktop',
-          },
         ],
       },
     ],
@@ -509,6 +421,136 @@ export const SETTINGS_INVENTORY: InventoryPage[] = [
         rows: [
           { title: 'Export message keys', stores: 'room keys export file' },
           { title: 'Import message keys', stores: 'room keys import file' },
+        ],
+      },
+    ],
+  },
+  {
+    page: 'Agents',
+    group: 'AI & Agents',
+    sections: [
+      {
+        title: 'Agent accounts',
+        was: 'Notifications › Agent notifications',
+        rows: [],
+      },
+      {
+        title: 'Approval alerts',
+        was: 'Notifications › Agent notifications',
+        rows: [
+          {
+            title: 'Show approval details',
+            stores: 'settings.showApprovalNotificationDetails',
+            was: 'Notifications › System',
+          },
+        ],
+      },
+      {
+        title: 'Message notifications',
+        was: 'Notifications › Agent notifications',
+        rows: [
+          {
+            title: 'Notify for tool activity',
+            stores: 'account data: agent notification preferences',
+            when: 'state',
+            indexed: false,
+          },
+          {
+            title: 'Notify for commentary',
+            stores: 'account data: agent notification preferences',
+            when: 'state',
+            indexed: false,
+          },
+          {
+            title: 'Notify for final responses',
+            stores: 'account data: agent notification preferences',
+            when: 'state',
+            indexed: false,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    page: 'Voice assistant',
+    group: 'AI & Agents',
+    when: 'synaraDesktop',
+    sections: [
+      {
+        title: 'Provider & connection',
+        was: 'Voice › Live Voice',
+        when: 'synaraDesktop',
+        rows: [
+          {
+            title: 'Voice endpoint',
+            stores: [
+              'account data: in.synara.live_voice',
+              'account data (E2EE): in.synara.live_voice.token',
+              'keyring: live-voice bearer token',
+            ],
+            when: 'synaraDesktop',
+          },
+          {
+            title: 'Provider preset',
+            stores: 'account data: in.synara.live_voice',
+            when: 'synaraDesktop',
+          },
+          {
+            title: 'Protocol',
+            stores: 'account data: in.synara.live_voice',
+            when: 'synaraDesktop',
+          },
+        ],
+      },
+      {
+        title: 'Direct conversation',
+        was: 'Voice › Live Voice',
+        when: 'synaraDesktop',
+        rows: [
+          {
+            title: 'Direct Live Voice',
+            stores: 'standalone live voice session',
+            when: 'synaraDesktop',
+          },
+        ],
+      },
+      {
+        title: 'Voice & microphone',
+        was: 'Voice › Live Voice',
+        when: 'synaraDesktop',
+        rows: [
+          {
+            title: 'Voice',
+            stores: 'account data: in.synara.live_voice',
+            when: 'synaraDesktop',
+          },
+          {
+            title: 'Microphone mode',
+            stores: 'account data: in.synara.live_voice',
+            when: 'synaraDesktop',
+          },
+        ],
+      },
+      {
+        title: 'Room assistant',
+        was: 'Voice › Live Voice',
+        when: 'synaraDesktop',
+        rows: [
+          {
+            title: 'Read agent replies aloud',
+            stores: 'account data: in.synara.live_voice',
+            when: 'synaraDesktop',
+          },
+          {
+            title: 'Room reply summary depth',
+            stores: 'account data: in.synara.live_voice',
+            when: 'synaraDesktop',
+          },
+          {
+            title: 'Room instructions',
+            stores: 'account data: in.synara.live_voice',
+            when: 'synaraDesktop',
+          },
         ],
       },
     ],

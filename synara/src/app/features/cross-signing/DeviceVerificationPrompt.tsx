@@ -1,19 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Icon,
+  Icons,
   Box,
   Button,
-  config,
   Header,
-  Icon,
   IconButton,
-  Icons,
   Line,
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
   Spinner,
   Text,
-} from 'folds';
+} from '../../components/ui';
+import { config } from '../../theme';
 import { Dialog } from '../../components/modal-dialog';
 import { InlineMessage } from '../../components/inline-message';
 import FocusTrap from '../../components/FocusTrap';

@@ -1,5 +1,4 @@
 import React from 'react';
-import { Switch } from 'folds';
 import { useTranslation } from 'react-i18next';
 import { SequenceCard } from '../../../components/sequence-card';
 import { useSetting } from '../../../state/hooks/settings';
@@ -9,7 +8,7 @@ import { SequenceCardStyle } from '../styles.css';
 import { useClientConfig } from '../../../hooks/useClientConfig';
 import { gifPickerEnabled } from '../../../utils/gifProvider';
 import { SettingsPage, SettingsSection } from '../../../components/settings-layout';
-import { SynaraSegmentedControl } from '../../../components/ui';
+import { Switch, SynaraSegmentedControl } from '../../../components/ui';
 
 function Media() {
   const [mediaAutoLoad, setMediaAutoLoad] = useSetting(settingsAtom, 'mediaAutoLoad');
@@ -114,7 +113,7 @@ function Links() {
           title={t('modernization.settings.x_embeds.title', 'Show X posts')}
           description={t(
             'modernization.settings.x_embeds.description',
-            'Show the post and play its video for x.com links. Your device contacts X, which can see your IP address.'
+            "Show X's official embed and play its video for x.com links. Your device loads the embed from X, which can see your IP address and may store cookies or site data."
           )}
           after={<Switch variant="Primary" value={xEmbeds} onChange={setXEmbeds} />}
         />

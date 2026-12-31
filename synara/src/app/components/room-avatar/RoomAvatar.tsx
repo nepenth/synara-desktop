@@ -1,4 +1,5 @@
-import { AvatarFallback, AvatarImage, Icon, Icons, color } from 'folds';
+import { Icon, Icons, AvatarFallback, AvatarImage } from '../ui';
+import { color } from '../../theme';
 import React, {
   ComponentProps,
   ReactEventHandler,

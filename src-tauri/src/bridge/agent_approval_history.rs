@@ -1,4 +1,4 @@
-//! Desktop bridges for `in.synara.agent_approval_history` through `Core::command`.
+//! Desktop bridges for `in.synara.agent_approval_history` through typed `Core` methods.
 
 use synara_core::app::account_data::NativeAgentApprovalHistorySnapshot;
 use synara_core::transport::{MatrixIpcError, MatrixIpcErrorCategory};

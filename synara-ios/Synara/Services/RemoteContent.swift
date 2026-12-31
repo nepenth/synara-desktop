@@ -50,7 +50,10 @@ enum RemoteContentURL {
             || host == "::"
             || host.hasPrefix("fc")
             || host.hasPrefix("fd")
-            || host.hasPrefix("fe80")
+            || host.hasPrefix("fe8")
+            || host.hasPrefix("fe9")
+            || host.hasPrefix("fea")
+            || host.hasPrefix("feb")
             || host.hasPrefix("::ffff:")
     }
 

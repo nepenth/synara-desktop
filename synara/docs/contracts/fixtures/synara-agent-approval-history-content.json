@@ -15,6 +15,21 @@
         }
       ]
     },
+    "approveSession": {
+      "version": 1,
+      "items": [
+        {
+          "roomId": "!room:example.org",
+          "eventId": "$session",
+          "sender": "@hermes:example.org",
+          "decision": "approve_session",
+          "decidedAt": 1770000000000,
+          "originServerTs": 1769999700000,
+          "expiresAt": 1770000000000,
+          "summary": "npm test"
+        }
+      ]
+    },
     "mixedDecisions": {
       "version": 1,
       "items": [

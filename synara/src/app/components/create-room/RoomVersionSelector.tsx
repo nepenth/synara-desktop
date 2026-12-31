@@ -1,5 +1,6 @@
 import React, { MouseEventHandler, useState } from 'react';
-import { Box, Button, config, Icon, Icons, Menu, PopOut, RectCords, Text, toRem } from 'folds';
+import { Icon, Icons, Box, Button, Menu, PopOut, RectCords, Text } from '../ui';
+import { config, toRem } from '../../theme';
 import FocusTrap from '../FocusTrap';
 import { SettingTile } from '../setting-tile';
 import { SequenceCard } from '../sequence-card';

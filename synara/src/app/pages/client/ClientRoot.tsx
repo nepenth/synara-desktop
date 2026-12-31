@@ -1,19 +1,18 @@
 import {
+  Icon,
+  Icons,
   Box,
   Button,
-  color,
-  config,
   Dialog,
-  Icon,
   IconButton,
-  Icons,
   Menu,
   MenuItem,
   PopOut,
   RectCords,
   Spinner,
   Text,
-} from 'folds';
+} from '../../components/ui';
+import { color, config } from '../../theme';
 /** The installed native session, as `initClient` returns it. */
 type ClientMatrix = Awaited<ReturnType<typeof initClient>>;
 import FocusTrap from '../../components/FocusTrap';

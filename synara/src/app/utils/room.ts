@@ -1,4 +1,4 @@
-import { IconName, IconSrc } from 'folds';
+import { IconName, IconSrc } from '../components/ui';
 
 import { AccountDataEvent, MarkedUnreadContent } from '../../types/matrix/accountData';
 import type { EventId, RoomId, UserId } from '../features/matrix-dto/ids';

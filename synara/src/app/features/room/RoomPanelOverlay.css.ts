@@ -1,5 +1,5 @@
 import { style } from '@vanilla-extract/css';
-import { color, toRem } from 'folds';
+import { color, toRem } from '../../theme';
 
 /**
  * Below the Desktop width the members drawer and the room's side panels open

@@ -1,4 +1,4 @@
-//! Desktop bridges for room leave/join through `Core::command`.
+//! Desktop bridges for room leave/join through typed `Core` methods.
 
 use synara_core::transport::{MatrixIpcError, MatrixIpcErrorCategory};
 use synara_core::Core;

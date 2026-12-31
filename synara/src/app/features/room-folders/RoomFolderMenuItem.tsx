@@ -1,8 +1,8 @@
 import React, { MouseEventHandler, useState } from 'react';
 import {
-  Box,
   Icon,
   Icons,
+  Box,
   Line,
   Menu,
   MenuItem,
@@ -10,10 +10,8 @@ import {
   RectCords,
   Spinner,
   Text,
-  color,
-  config,
-  toRem,
-} from 'folds';
+} from '../../components/ui';
+import { color, config, toRem } from '../../theme';
 import FocusTrap from '../../components/FocusTrap';
 import { stopPropagation } from '../../utils/keyboard';
 import { useNativeRoomListSnapshot, useNativeRoomSummary } from '../../state/room-list/roomList';

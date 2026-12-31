@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use matrix_sdk::Client;
+use synara_core::app::SessionClient as Client;
 use tauri::{AppHandle, Emitter};
 
 pub use synara_core::app::notifications::{

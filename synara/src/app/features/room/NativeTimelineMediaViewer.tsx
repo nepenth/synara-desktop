@@ -1,17 +1,17 @@
 import React, { useState } from 'react';
 import FocusTrap from '../../components/FocusTrap';
 import {
+  Icon,
+  Icons,
   Box,
   Button,
   Header,
-  Icon,
   IconButton,
-  Icons,
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
   Text,
-} from 'folds';
+} from '../../components/ui';
 import { Modal } from '../../components/modal-dialog';
 import { stopPropagation } from '../../utils/keyboard';
 import {

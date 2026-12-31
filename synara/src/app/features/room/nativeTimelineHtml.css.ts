@@ -1,6 +1,6 @@
 import { createVar, globalStyle, style } from '@vanilla-extract/css';
 import { recipe } from '@vanilla-extract/recipes';
-import { color, config, toRem } from 'folds';
+import { color, config, toRem } from '../../theme';
 import { NATIVE_SYNTAX_PALETTES, type NativeSyntaxPalette } from './nativeTimelineSyntaxPalette';
 import {
   avatarSurface,
@@ -1231,6 +1231,22 @@ export const XPostSource = style({
   fontSize: toRem(12),
   color: 'inherit',
   opacity: 0.75,
+});
+
+export const XPostEmbedFrame = style({
+  maxWidth: toRem(460),
+  width: '100%',
+  minWidth: 0,
+  marginTop: config.space.S200,
+  borderRadius: toRem(12),
+  overflow: 'hidden',
+});
+
+export const XPostEmbedIframe = style({
+  display: 'block',
+  width: '100%',
+  border: 0,
+  background: 'transparent',
 });
 
 const historyStatusOverlay = {

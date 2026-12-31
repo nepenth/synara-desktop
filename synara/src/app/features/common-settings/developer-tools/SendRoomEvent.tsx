@@ -1,17 +1,17 @@
 import React, { useCallback, useRef, useState, FormEventHandler, useEffect } from 'react';
 import type { MatrixError } from '../../../utils/matrix';
 import {
-  Box,
   Icon,
   Icons,
-  Text,
-  config,
+  Box,
   Button,
-  Spinner,
-  TextArea as TextAreaComponent,
-  Input,
   IconButton,
-} from 'folds';
+  Input,
+  Spinner,
+  Text,
+  TextArea as TextAreaComponent,
+} from '../../../components/ui';
+import { config } from '../../../theme';
 import { InlineMessage } from '../../../components/inline-message';
 import { SettingsTonalButton } from '../../settings/styles.css';
 import { Page, PageHeader } from '../../../components/page';

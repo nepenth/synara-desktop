@@ -7,7 +7,8 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Box, color, Icon, Icons, Input, Spinner, Text, toRem } from 'folds';
+import { Icon, Icons, Box, Input, Spinner, Text } from '../ui';
+import { color, toRem } from '../../theme';
 import { isKeyHotkey } from 'is-hotkey';
 import { getMxIdServer } from '../../utils/matrix';
 import { replaceSpaceWithDash } from '../../utils/common';

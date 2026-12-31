@@ -111,7 +111,14 @@ enum SynaraNotificationActionContract {
             )
         }
 
-        // Permanent approval must not fire from a background notification action.
+        // Session and permanent approvals must not fire from a background notification action.
+        if action == .approveSession {
+            return .openRoom(
+                roomID: roomID,
+                eventID: eventID,
+                reason: "approve-session-requires-in-app-action"
+            )
+        }
         if action == .approveAlways {
             return .openRoom(
                 roomID: roomID,

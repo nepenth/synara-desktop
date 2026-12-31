@@ -2,17 +2,20 @@
 
 Originally accepted: 2026-08-18 via PR #1001.
 
-Last reviewed: 2026-12-27.
+Last reviewed: 2026-12-28.
 
-Status: accepted and implemented. This status describes the media boundary,
+Status: accepted as amended by [ADR 0008](0008-architecture-streamlining-and-crate-topology.md). This status describes the media boundary,
 not completion of every historical shared-Core phase or release gate.
 
 ## Context
 
 Timeline events need to identify, authorize, decrypt, download, and display
-media without placing raw sources, local paths, or large byte arrays in the
-generic Core JSON command envelope. That envelope is capped at 1 MiB and is
-appropriate for bounded control/data models, not bulk transport.
+media without placing raw sources, local paths, or large byte arrays in bounded
+typed control DTOs or any generic JSON command surface (the original
+`Core::command` envelope was retired by
+[ADR 0008](0008-architecture-streamlining-and-crate-topology.md)). Control DTOs
+remain capped at 1 MiB and are appropriate for bounded models, not bulk
+transport.
 
 Encrypted `mxc://` sources also carry authority and key material that should
 not be reconstructed independently by presenters.
@@ -30,7 +33,7 @@ or requiring the presenter to understand Matrix encryption metadata.
 - Desktop resolves timeline handles through the `synara-media://` native
   protocol and the narrow `matrix_media_download` shell adapter.
 - Send/upload workflows use their dedicated native queues and byte/file
-  handoffs rather than `Core::command` JSON.
+  handoffs rather than bounded JSON control DTOs.
 - Cache, integrity, quota, and retry policy may live in Core when shared;
   filesystem paths, OS file coordination, and display remain platform-owned.
 
@@ -40,7 +43,8 @@ do not inherit permission to use the generic envelope.
 
 ## Must not
 
-- Put media/attachment bytes or local filesystem paths in `Core::command`.
+- Put media/attachment bytes or local filesystem paths in generic JSON or
+  bounded control DTOs.
 - Put raw `mxc://` media sources or encryption material on timeline presentation
   DTOs when an opaque handle is required.
 - Let React or SwiftUI independently decrypt timeline media.
@@ -86,3 +90,4 @@ do not inherit permission to use the generic envelope.
 - [ADR 0003 — shared native Rust core](0003-shared-native-rust-core.md)
 - [ADR 0004 — Rust and platform ownership boundaries](0004-rust-language-boundaries.md)
 - [ADR 0007 — holistic UX philosophy & interaction architecture](0007-holistic-ux-interaction-architecture.md)
+- [ADR 0008 — architecture streamlining, typed-only Core, and crate topology](0008-architecture-streamlining-and-crate-topology.md)

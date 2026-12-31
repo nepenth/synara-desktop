@@ -2,8 +2,8 @@ use super::*;
 use crate::matrix::user_profile::NativeOwnProfileOwner;
 use synara_core::app::auth::{
     abort_oauth_login, account_management_url_for_client, finish_oauth_login, logout_sdk_client,
-    require_native_sliding_sync, start_oauth_login, DesktopOAuthLoopback,
-    OAuthAccountManagementAction, OAuthClientPlatform,
+    require_native_sliding_sync, restore_oauth_session, session_auth_kind, start_oauth_login,
+    DesktopOAuthLoopback, OAuthAccountManagementAction, OAuthClientPlatform, SessionAuthKind,
     LOGIN_SLIDING_SYNC_UNSUPPORTED_DIAGNOSTIC_ID, OAUTH_LOGIN_TIMEOUT,
 };
 use synara_core::app::media_cache::NativeMediaRetentionOwner;
@@ -502,12 +502,7 @@ pub async fn matrix_login_oauth(
         }
     };
 
-    if client
-        .oauth()
-        .restore_session(
-            completed.oauth_session.clone(),
-            matrix_sdk::store::RoomLoadSettings::default(),
-        )
+    if restore_oauth_session(&client, completed.oauth_session.clone())
         .await
         .is_err()
     {
@@ -641,19 +636,19 @@ pub async fn matrix_session_auth_info(
             account_management_url: None,
         });
     };
-    match client.session() {
-        Some(matrix_sdk::authentication::AuthSession::OAuth(_)) => {
+    match session_auth_kind(&client) {
+        SessionAuthKind::OAuth => {
             let url = account_management_url_for_client(&client, None).await;
             Ok(MatrixSessionAuthInfo {
                 auth_kind: "oauth",
                 account_management_url: url,
             })
         }
-        Some(matrix_sdk::authentication::AuthSession::Matrix(_)) => Ok(MatrixSessionAuthInfo {
+        SessionAuthKind::Matrix => Ok(MatrixSessionAuthInfo {
             auth_kind: "matrix",
             account_management_url: None,
         }),
-        _ => Ok(MatrixSessionAuthInfo {
+        SessionAuthKind::None => Ok(MatrixSessionAuthInfo {
             auth_kind: "none",
             account_management_url: None,
         }),
@@ -1413,48 +1408,6 @@ pub(super) struct LogoutPlan {
     ending: Option<SessionEnding>,
 }
 
-/// What a `matrix_logout` call may do to the account's local store.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum LogoutIntent {
-    /// The user confirmed Log Out in the dialog (`wipeLocalData: true`).
-    UserConfirmedWipe,
-    /// Any other caller, including the renderer's automatic clean-up after a
-    /// server-ended session: end the session, never wipe.
-    LocalOnly,
-    /// The rejection watcher retiring a rejected generation. Never wipes.
-    ServerEnded,
-}
-
-impl LogoutIntent {
-    pub(super) fn from_request(
-        expected_session_generation: Option<u64>,
-        wipe_local_data: Option<bool>,
-    ) -> Self {
-        match (expected_session_generation, wipe_local_data) {
-            (Some(_), _) => Self::ServerEnded,
-            (None, Some(true)) => Self::UserConfirmedWipe,
-            (None, _) => Self::LocalOnly,
-        }
-    }
-}
-
-/// Why this session ends, which decides what happens to its local store.
-pub(super) enum SessionEnding {
-    /// The user signed out: the store and its key are wiped (D-LOGOUT-WIPE),
-    /// whether or not the homeserver answered `/logout`.
-    SignedOut(AccountIdentity),
-    /// Synara ended the session without a request to wipe. The store stays,
-    /// and any soft-logout record is cleared: the device is gone from the
-    /// server, so the next sign-in treats the store as a leftover.
-    EndedBySynara(AccountIdentity),
-    /// The homeserver rejected the session. Nothing is wiped now; the next
-    /// sign-in reuses the store only after a soft logout.
-    ServerEnded {
-        account: AccountIdentity,
-        soft_logout_device_id: Option<String>,
-    },
-}
-
 use synara_core::app::lifecycle::session;
 pub(super) use synara_core::app::lifecycle::session::remote_logout_allowed;
 
@@ -1622,7 +1575,7 @@ pub async fn matrix_set_exclude_unverified_devices(
     let app_data_root = app_data_root(&app)?;
     let identity = active.identity.clone();
     let account = account_identity(&identity)?;
-    let indexed_message_search = active._image_packs.indexed_message_search();
+    let indexed_message_search = active.image_packs.indexed_message_search();
     let session_generation = active.sync.session_generation();
 
     // Stop owners, detach Core, and pause+drop the old Client so SQLite locks
@@ -1728,22 +1681,11 @@ async fn wire_desktop_session(
     .await?;
     session::attach_owner_set(
         core,
-        session::SessionOwnerSet {
-            typing: active.typing.clone(),
-            presence: active.presence.clone(),
-            rtc_transports: active.rtc_transports.clone(),
-            user_status: active.user_status.clone(),
-            widgets: Some(active.widgets.clone()),
-            verification: active.verification.clone(),
-            devices: active.devices.clone(),
-            dehydrated_devices: active.dehydrated_devices.clone(),
-            join_rules: active.join_rules.clone(),
-            image_packs: active._image_packs.clone(),
-            http_pusher: None,
-            timelines: active.timelines.clone(),
-            notification_decisions: Some(notification_decisions),
-            sync: active.sync.clone(),
-        },
+        active.owner_set(
+            Some(active.widgets.clone()),
+            None,
+            Some(notification_decisions),
+        ),
     )
     .map_err(|kind| MatrixAuthCommandError::unavailable(kind.attach_diagnostic_id()))?;
     Ok(())
@@ -1922,24 +1864,12 @@ pub(super) fn authenticated_login_identity(
     homeserver_url: &str,
     requested: &AccountIdentity,
 ) -> Result<AccountIdentity, MatrixAuthCommandError> {
-    let normalized = normalize_homeserver_url(homeserver_url)
-        .map_err(|_| MatrixAuthCommandError::invalid_input("d0.1-login-identity-invalid"))?;
-    let identity = AccountIdentity::new(user_id, normalized.as_str())
-        .map_err(|_| MatrixAuthCommandError::invalid_input("d0.1-login-identity-invalid"))?;
-    let live_url = url::Url::parse(identity.homeserver_url())
-        .map_err(|_| MatrixAuthCommandError::invalid_input("d0.1-login-identity-invalid"))?;
-    let requested_url = url::Url::parse(requested.homeserver_url())
-        .map_err(|_| MatrixAuthCommandError::invalid_input("d0.1-login-identity-invalid"))?;
-    if identity.user_id() != requested.user_id() || live_url != requested_url {
-        return Err(MatrixAuthCommandError::new(
-            "InvalidRequest",
-            "The authenticated Matrix identity did not match the requested account.",
-            "d0.1-login-identity-mismatch",
-        ));
-    }
-    // URL equivalence must not silently rekey an existing account layout or
-    // Keyring lookup: keep the exact requested account identity on success.
-    Ok(requested.clone())
+    synara_core::app::lifecycle::session::authenticated_login_identity(
+        user_id,
+        homeserver_url,
+        requested,
+    )
+    .map_err(MatrixAuthCommandError::from)
 }
 
 pub(super) use synara_core::app::lifecycle::session::accept_authenticated_identity;
@@ -2098,32 +2028,35 @@ impl DesktopSessionOwners {
         let room_key_transfer = self.devices.room_key_transfer();
         (
             ManagedMatrixSession {
-                client,
-                session_persistence,
-                identity,
-                sync: self.sync,
-                invite_avatars: self.join_rules.invite_avatars(),
-                timelines,
+                core: CoreSessionRuntime {
+                    client,
+                    session_persistence,
+                    identity,
+                    sync: self.sync,
+                    invite_avatars: self.join_rules.invite_avatars(),
+                    timelines,
+                    verification: self.verification,
+                    devices: self.devices,
+                    dehydrated_devices: self.dehydrated_devices,
+                    image_packs: self.image_packs,
+                    typing: self.typing,
+                    presence: self.presence,
+                    rtc_transports: self.rtc_transports,
+                    user_status: self.user_status,
+                    join_rules: self.join_rules,
+                    own_profile: self.own_profile,
+                    media_retention: self.media_retention,
+                    exclude_unverified_devices:
+                        synara_core::app::client_builder::exclude_unverified_devices_setting_enabled(
+                        ),
+                },
                 attachments: AttachmentSendQueue::new(session_generation),
-                verification: self.verification,
-                devices: self.devices,
-                dehydrated_devices: self.dehydrated_devices,
-                _image_packs: self.image_packs,
-                typing: self.typing,
-                presence: self.presence,
-                rtc_transports: self.rtc_transports,
-                user_status: self.user_status,
                 widgets: self.widgets,
-                join_rules: self.join_rules,
-                _own_profile: self.own_profile,
-                _media_retention: self.media_retention,
                 _room_list_live: room_list_live,
                 notification_observations: self.notification_observations,
                 room_key_transfer,
                 selected_room_key_import: None,
                 next_room_key_import_selection_id: 0,
-                exclude_unverified_devices:
-                    synara_core::app::client_builder::exclude_unverified_devices_setting_enabled(),
             },
             self.notification_decisions,
         )
@@ -2157,15 +2090,17 @@ fn start_room_surface_owners(
     Ok((own_profile, media_retention))
 }
 
+#[cfg(test)]
+use synara_core::app::lifecycle::session::archive_and_rebuild_store_with_vault;
+pub(super) use synara_core::app::lifecycle::session::{
+    ensure_crypto_ready as core_ensure_crypto_ready, record_server_ended_session,
+    wipe_after_sign_out_with, LogoutIntent, SessionEnding, SignInVaults,
+};
+
 pub(super) async fn ensure_crypto_ready(client: &Client) -> Result<(), MatrixAuthCommandError> {
-    if client.encryption().cross_signing_status().await.is_none() {
-        return Err(MatrixAuthCommandError::new(
-            "Unknown",
-            "Native Matrix encryption is unavailable.",
-            "d0.5-crypto-machine-unavailable",
-        ));
-    }
-    Ok(())
+    core_ensure_crypto_ready(client)
+        .await
+        .map_err(MatrixAuthCommandError::from)
 }
 
 pub(super) fn map_sync_error(diagnostic_id: &'static str) -> MatrixAuthCommandError {
@@ -2199,72 +2134,14 @@ fn archive_and_rebuild_store(
     app_data_root: &Path,
     identity: &AccountIdentity,
 ) -> Result<(), MatrixAuthCommandError> {
-    archive_and_rebuild_store_with_vault(app_data_root, identity, &KeyringStoreKeyVault::new())
+    synara_core::app::lifecycle::session::archive_and_rebuild_store_with_vault(
+        app_data_root,
+        identity,
+        &KeyringStoreKeyVault::new(),
+    )
+    .map_err(MatrixAuthCommandError::from)
 }
 
-fn archive_and_rebuild_store_with_vault(
-    app_data_root: &Path,
-    identity: &AccountIdentity,
-    vault: &(impl StoreKeyVault + ?Sized),
-) -> Result<(), MatrixAuthCommandError> {
-    let recovery_failed = || {
-        MatrixAuthCommandError::new(
-            "Unknown",
-            "Local Matrix store recovery could not be completed.",
-            "p3.2-login-store-recovery-failed",
-        )
-    };
-    let paths = StorePaths::derive(app_data_root, identity).map_err(|_| recovery_failed())?;
-    reset_store_for_recovery(&paths).map_err(|_| recovery_failed())?;
-    // The rebuilt store holds no device: a soft-logout record must not make
-    // the next sign-in claim the archived one.
-    synara_core::app::lifecycle::clear_session_end_record(&paths).map_err(|_| recovery_failed())?;
-    store_key_after_confirmed_reset(vault, identity)
-        .map(|_| ())
-        .map_err(|error| match error {
-            // A locked keyring: the archive is done; the next confirmed
-            // reset (after the user unlocks it) finishes the key.
-            StoreKeyVaultError::BackendUnavailable { .. } => {
-                MatrixAuthCommandError::unavailable("p3.2-login-store-locked")
-            }
-            _ => recovery_failed(),
-        })
-}
-
-fn map_store_migration_error(error: StoreMigrationError) -> MatrixAuthCommandError {
-    MatrixAuthCommandError::unavailable(error.diagnostic_id())
-}
-
-fn map_store_key_vault_error(error: StoreKeyVaultError) -> MatrixAuthCommandError {
-    let diagnostic_id = match error {
-        StoreKeyVaultError::BackendUnavailable { .. } => "p3.2-login-store-locked",
-        StoreKeyVaultError::MissingKeyForExistingStore | StoreKeyVaultError::CorruptPayload => {
-            "p3.2-login-store-reset-required"
-        }
-        StoreKeyVaultError::NotFound | StoreKeyVaultError::Encoding => {
-            "p3.2-login-store-open-failed"
-        }
-    };
-    MatrixAuthCommandError::unavailable(diagnostic_id)
-}
-
-/// The two vaults a sign-in may have to clean: session material and the
-/// account's store key.
-pub(super) struct SignInVaults<'a, V: ?Sized, K: ?Sized> {
-    pub(super) session: &'a V,
-    pub(super) key: &'a K,
-}
-
-/// Settle the account's store after [`inspect_sign_in_store`] and before the
-/// sign-in builds its client. Returns the memory-only sign-in to install, if
-/// any.
-///
-/// - Soft logout: a memory-only sign-in is revoked; `/login` reuses the device.
-/// - Leftover: the credentials are proved first (`sign_in`, a memory-only
-///   sign-in, unless one exists); a refused or offline sign-in returns its
-///   error and removes nothing. Only then are the store, its key and its
-///   session material removed.
-/// - Fresh after a finished pending wipe: leftover session material goes.
 pub(super) async fn settle_sign_in_store<SignIn, SignInFuture, V, K>(
     app_data_root: &Path,
     requested_identity: &AccountIdentity,
@@ -2280,98 +2157,19 @@ where
     V: crate::matrix::lifecycle::SessionMaterialVault + ?Sized,
     K: StoreKeyVault + ?Sized,
 {
-    let SignInVaults {
-        session: session_vault,
-        key: key_vault,
-    } = vaults;
-    match (sign_in_store, detached) {
-        // The homeserver still holds the soft-logged-out device: drop the
-        // new one and sign in again reusing it.
-        (SignInStore::ReuseSoftLogout { .. }, Some(detached)) => {
-            detached.revoke();
-            Ok(None)
-        }
-        (SignInStore::ReuseSoftLogout { .. }, None) => Ok(None),
-        (SignInStore::Leftover, detached) => {
-            // Only credentials the homeserver accepted may cost the leftover
-            // store: sign in on a memory-only client first.
-            let detached = match detached {
-                Some(detached) => detached,
-                None => {
-                    let detached = sign_in().await?;
-                    if let Err(error) = authenticated_login_identity(
-                        detached.identity().user_id(),
-                        detached.identity().homeserver_url(),
-                        requested_identity,
-                    ) {
-                        // The store looked up for this username belongs to
-                        // another account; look it up afresh next time.
-                        forget_remembered_account();
-                        detached.revoke();
-                        return Err(error);
-                    }
-                    detached
-                }
-            };
-            // Dropping `detached` on an error revokes its session.
-            replace_leftover_store(app_data_root, requested_identity, session_vault, key_vault)?;
-            Ok(Some(detached))
-        }
-        (
-            SignInStore::Fresh {
-                finished_pending_wipe,
-            },
-            detached,
-        ) => {
-            if *finished_pending_wipe {
-                // Material an interrupted sign-out left names the removed device.
-                clear_stale_session_material(requested_identity, session_vault)?;
-            }
-            Ok(detached)
-        }
-    }
+    synara_core::app::lifecycle::session::settle_sign_in_store(
+        app_data_root,
+        requested_identity,
+        sign_in_store,
+        detached,
+        sign_in,
+        forget_remembered_account,
+        vaults,
+        map_auth_error,
+    )
+    .await
 }
 
-/// Remove a leftover store (one a sign-in may not reuse) with its key and
-/// session material, after the homeserver accepted the credentials and
-/// before the new session opens a store.
-fn replace_leftover_store<
-    V: crate::matrix::lifecycle::SessionMaterialVault + ?Sized,
-    K: StoreKeyVault + ?Sized,
->(
-    app_data_root: &Path,
-    identity: &AccountIdentity,
-    session_vault: &V,
-    key_vault: &K,
-) -> Result<(), MatrixAuthCommandError> {
-    // The material names the leftover's device: restoring it onto the new
-    // store would re-create that device ID.
-    clear_stale_session_material(identity, session_vault)?;
-    synara_core::ffi_runtime::block_in_place_if_worker(|| {
-        wipe_leftover_store(app_data_root, identity, key_vault)
-    })
-    .map_err(map_auth_error)
-}
-
-/// Forget session material whose store is gone. Keyring work is
-/// synchronous D-Bus/Keychain I/O.
-fn clear_stale_session_material<V: crate::matrix::lifecycle::SessionMaterialVault + ?Sized>(
-    identity: &AccountIdentity,
-    session_vault: &V,
-) -> Result<(), MatrixAuthCommandError> {
-    synara_core::ffi_runtime::block_in_place_if_worker(|| {
-        synara_core::app::lifecycle::clear_session_material(session_vault, identity)
-    })
-    .map(|_| ())
-    .map_err(|_| MatrixAuthCommandError::unavailable("d0.1-session-clear-failed"))
-}
-
-/// The user's sign-out, last step: wipe the account's store tree and store
-/// key, durably. Runs after the session left the slot and Core closed, under
-/// the transition gate. When credential cleanup or Core close did not
-/// finish, or the wipe itself cannot (a file still open, a locked keyring),
-/// a "wipe pending" marker makes the next restore or sign-in finish it
-/// before anything opens the store. Never fails the logout.
 pub(super) fn wipe_after_sign_out(
     app_data_root: &Path,
     identity: &AccountIdentity,
@@ -2385,32 +2183,6 @@ pub(super) fn wipe_after_sign_out(
     );
 }
 
-pub(super) fn wipe_after_sign_out_with<K: StoreKeyVault + ?Sized>(
-    app_data_root: &Path,
-    identity: &AccountIdentity,
-    teardown_finished: bool,
-    key_vault: &K,
-) {
-    let Ok(target) =
-        synara_core::app::lifecycle::WipeTarget::resolve(app_data_root, identity.clone())
-    else {
-        return;
-    };
-    synara_core::ffi_runtime::block_in_place_if_worker(|| {
-        if teardown_finished {
-            let _ = synara_core::app::lifecycle::wipe_account_store_durably(&target, key_vault);
-        } else {
-            let _ = synara_core::app::lifecycle::mark_wipe_pending(&target);
-        }
-    });
-}
-
-/// Logout with no installed session (the renderer's clean-up after a
-/// server-ended session, or a confirmed Log Out that lost the race to the
-/// rejection watcher). Clears whatever credentials the locator names. Wipes
-/// only for [`LogoutIntent::UserConfirmedWipe`]: the account the locator
-/// names, else the account the watcher just retired. When the credential
-/// clean-up failed, the wipe is only marked pending.
 pub(super) fn finish_orphan_sign_out<
     V: crate::matrix::lifecycle::SessionMaterialVault + ?Sized,
     K: StoreKeyVault + ?Sized,
@@ -2422,27 +2194,17 @@ pub(super) fn finish_orphan_sign_out<
     key_vault: &K,
     record_pending_cleanup: impl FnOnce(MatrixLoginIdentity),
 ) -> Result<(), MatrixAuthCommandError> {
-    let located = read_active_identity(root).ok();
-    let cleared = clear_persisted_logout_material(session_vault, root).inspect_err(|_| {
-        if let Some(identity) = located.clone() {
-            record_pending_cleanup(identity);
-        }
-    });
-    if intent == LogoutIntent::UserConfirmedWipe {
-        let account = located
-            .as_ref()
-            .and_then(|identity| account_identity(identity).ok())
-            .or(server_ended_account);
-        if let Some(account) = account {
-            wipe_after_sign_out_with(root, &account, cleared.is_ok(), key_vault);
-        }
-    }
-    cleared
+    synara_core::app::lifecycle::session::finish_orphan_sign_out(
+        root,
+        intent,
+        server_ended_account,
+        session_vault,
+        key_vault,
+        record_pending_cleanup,
+    )
+    .map_err(MatrixAuthCommandError::from)
 }
 
-/// A sign-out of this account whose wipe has not finished: nothing of it may
-/// come back. Forget what credentials are left, finish the wipe, and report
-/// that no session can be restored.
 pub(super) fn refuse_restore_after_sign_out(
     app_data_root: &Path,
     identity: &MatrixLoginIdentity,
@@ -2467,56 +2229,14 @@ pub(super) fn refuse_restore_after_sign_out_with<
     session_vault: &V,
     key_vault: &K,
 ) -> Result<(), MatrixAuthCommandError> {
-    let target = synara_core::app::lifecycle::WipeTarget::resolve(app_data_root, account.clone())
-        .map_err(|_| {
-        MatrixAuthCommandError::unavailable("p3.2-login-store-migration-failed")
-    })?;
-    // An unreadable marker is "could not determine": fail this restore (the
-    // splash offers Retry) and touch neither credentials nor the store.
-    let pending = synara_core::app::lifecycle::has_pending_wipe(&target)
-        .map_err(|_| MatrixAuthCommandError::unavailable("p3.2-login-store-open-failed"))?;
-    if !pending {
-        return Ok(());
-    }
-    synara_core::ffi_runtime::block_in_place_if_worker(|| {
-        let _ = clear_native_logout_material(session_vault, identity, app_data_root);
-        let _ = synara_core::app::lifecycle::complete_pending_wipe(&target, key_vault);
-    });
-    Err(MatrixAuthCommandError::new(
-        "Forbidden",
-        "No restorable native Matrix session is available.",
-        "d0.1-session-restore-failed",
-    ))
-}
-
-/// Record how a server-ended session ended in its store, for the next
-/// sign-in: a soft logout keeps the device, anything else does not.
-pub(super) fn record_server_ended_session(
-    app_data_root: &Path,
-    identity: &AccountIdentity,
-    soft_logout_device_id: Option<&str>,
-) {
-    let Ok(paths) = StorePaths::derive(app_data_root, identity) else {
-        return;
-    };
-    let _ = match soft_logout_device_id {
-        Some(device_id) => synara_core::app::lifecycle::record_soft_logout(&paths, device_id),
-        None => synara_core::app::lifecycle::clear_session_end_record(&paths),
-    };
-}
-
-fn map_store_client_build_error(error: ClientBuilderError) -> MatrixAuthCommandError {
-    let diagnostic_id = match error.to_factory_error().category {
-        crate::matrix::ipc::MatrixIpcErrorCategory::StoreLocked => "p3.2-login-store-locked",
-        crate::matrix::ipc::MatrixIpcErrorCategory::StoreCorrupt => {
-            "p3.2-login-store-reset-required"
-        }
-        crate::matrix::ipc::MatrixIpcErrorCategory::StoreUnavailable => {
-            "p3.2-login-store-open-failed"
-        }
-        _ => "p3.2-login-store-open-failed",
-    };
-    MatrixAuthCommandError::unavailable(diagnostic_id)
+    synara_core::app::lifecycle::session::refuse_restore_after_sign_out_with(
+        app_data_root,
+        identity,
+        account,
+        session_vault,
+        key_vault,
+    )
+    .map_err(MatrixAuthCommandError::from)
 }
 
 pub(super) async fn build_client(
@@ -2524,56 +2244,23 @@ pub(super) async fn build_client(
     identity: AccountIdentity,
     indexed_message_search: bool,
 ) -> Result<(Client, SessionPersistenceOwner), MatrixAuthCommandError> {
-    // Probe before migration creates the account layout or revision manifest.
-    // Once an account root already exists, a Keychain miss must fail closed:
-    // generating a replacement key could make encrypted SQLite data
-    // unrecoverable. The probe is read-only and surfaces only a static error.
-    let store_paths = StorePaths::derive(app_data_root, &identity)
-        .map_err(|_| MatrixAuthCommandError::unavailable("p3.2-login-store-migration-failed"))?;
-    // No store may be created or opened while a sign-out wipe of this account
-    // is pending (sign-in and restore settle it first; this covers the rest).
-    if let Ok(target) =
-        synara_core::app::lifecycle::WipeTarget::resolve(app_data_root, identity.clone())
-    {
-        // Unreadable marker: fail without destroying anything.
-        let pending = synara_core::app::lifecycle::has_pending_wipe(&target)
-            .map_err(|_| MatrixAuthCommandError::unavailable("p3.2-login-store-open-failed"))?;
-        if pending {
-            synara_core::ffi_runtime::block_in_place_if_worker(|| {
-                synara_core::app::lifecycle::complete_pending_wipe(
-                    &target,
-                    &KeyringStoreKeyVault::new(),
-                )
-            })
-            .map_err(|_| {
-                MatrixAuthCommandError::unavailable(
-                    synara_core::app::auth::LOGIN_STORE_WIPE_INCOMPLETE_DIAGNOSTIC_ID,
-                )
-            })?;
-        }
-    }
-    let key_creation_policy = store_paths
-        .key_creation_policy()
-        .map_err(|_| MatrixAuthCommandError::unavailable("p3.2-login-store-migration-failed"))?;
-
-    // Revision-aware Keychain/Secret-Service lookup copies a valid legacy key
-    // forward before creation. Only a genuinely fresh account root may receive
-    // a newly generated key; unavailable or corrupt Keychain data never does.
-    let store_key =
-        get_or_migrate_store_key(&KeyringStoreKeyVault::new(), &identity, key_creation_policy)
-            .map_err(map_store_key_vault_error)?;
-
-    // Run deterministic revision migrations before the SDK opens encrypted
-    // SQLite. A corrupt/ahead/missing migration chain is a reset *decision*,
-    // never an automatic wipe; only the static safe diagnostic crosses IPC.
-    migrate_store_to_current(&store_paths).map_err(map_store_migration_error)?;
-    let config = desktop_client_config(app_data_root, identity.clone(), Some(store_key))
-        .map_err(|_| MatrixAuthCommandError::unavailable("p3.2-login-store-migration-failed"))?
-        .with_indexed_message_search(indexed_message_search);
-    let client = build_unauthenticated_client(&config)
+    let (client, session_persistence) =
+        synara_core::app::lifecycle::session::prepare_account_store_client(
+            app_data_root,
+            identity.clone(),
+            &KeyringStoreKeyVault::new(),
+            |root, account, store_key| {
+                desktop_client_config(root, account, Some(store_key))
+                    .map(|config| config.with_indexed_message_search(indexed_message_search))
+                    .map_err(|_| {
+                        synara_core::app::lifecycle::session::SessionFault::unavailable(
+                            "p3.2-login-store-migration-failed",
+                        )
+                    })
+            },
+        )
         .await
-        .map_err(map_store_client_build_error)?;
-    let session_persistence = SessionPersistenceOwner::new();
+        .map_err(MatrixAuthCommandError::from)?;
     install_session_rotation_callbacks(
         &client,
         identity,
@@ -3045,8 +2732,10 @@ mod tests {
         let policy = paths.key_creation_policy().unwrap();
         assert_eq!(policy, StoreKeyCreationPolicy::ForbidForExistingStore);
         assert_eq!(
-            map_store_key_vault_error(
-                get_or_migrate_store_key(&vault, &identity, policy).unwrap_err()
+            MatrixAuthCommandError::from(
+                synara_core::app::lifecycle::session::map_store_key_vault_fault(
+                    get_or_migrate_store_key(&vault, &identity, policy).unwrap_err()
+                )
             )
             .diagnostic_id,
             "p3.2-login-store-reset-required"
@@ -3563,9 +3252,19 @@ mod tests {
 
     #[test]
     fn store_recovery_maps_only_static_login_diagnostics() {
-        let reset = map_store_migration_error(StoreMigrationError::CorruptManifest);
+        let map_migration = |err| {
+            MatrixAuthCommandError::from(
+                synara_core::app::lifecycle::session::map_store_migration_fault(err),
+            )
+        };
+        let map_key_vault = |err| {
+            MatrixAuthCommandError::from(
+                synara_core::app::lifecycle::session::map_store_key_vault_fault(err),
+            )
+        };
+        let reset = map_migration(StoreMigrationError::CorruptManifest);
         assert_eq!(reset.diagnostic_id, "p3.2-login-store-reset-required");
-        let migration = map_store_migration_error(StoreMigrationError::RevisionAhead {
+        let migration = map_migration(StoreMigrationError::RevisionAhead {
             observed: 2,
             known: 1,
         });
@@ -3573,18 +3272,16 @@ mod tests {
             migration.diagnostic_id,
             "p3.2-login-store-migration-required"
         );
-        let failed =
-            map_store_migration_error(StoreMigrationError::StepFailed { step_id: "r2-test" });
+        let failed = map_migration(StoreMigrationError::StepFailed { step_id: "r2-test" });
         assert_eq!(failed.diagnostic_id, "p3.2-login-store-migration-failed");
 
-        let locked = map_store_key_vault_error(StoreKeyVaultError::BackendUnavailable {
+        let locked = map_key_vault(StoreKeyVaultError::BackendUnavailable {
             diagnostic_id: "r0.4-keyring-platform-failure",
         });
         assert_eq!(locked.diagnostic_id, "p3.2-login-store-locked");
-        let corrupt = map_store_key_vault_error(StoreKeyVaultError::CorruptPayload);
+        let corrupt = map_key_vault(StoreKeyVaultError::CorruptPayload);
         assert_eq!(corrupt.diagnostic_id, "p3.2-login-store-reset-required");
-        let missing_existing =
-            map_store_key_vault_error(StoreKeyVaultError::MissingKeyForExistingStore);
+        let missing_existing = map_key_vault(StoreKeyVaultError::MissingKeyForExistingStore);
         assert_eq!(
             missing_existing.diagnostic_id,
             "p3.2-login-store-reset-required"
@@ -3593,19 +3290,24 @@ mod tests {
 
     #[test]
     fn sdk_store_build_errors_preserve_locked_vs_open_failed_boundary() {
-        let locked = map_store_client_build_error(ClientBuilderError::SdkBuild {
+        let map_build = |err| {
+            MatrixAuthCommandError::from(
+                synara_core::app::lifecycle::session::map_store_client_build_fault(err),
+            )
+        };
+        let locked = map_build(ClientBuilderError::SdkBuild {
             category: crate::matrix::ipc::MatrixIpcErrorCategory::StoreLocked,
             diagnostic_id: "p2.3-sdk-build-store-locked",
             message: "store is locked".into(),
         });
         assert_eq!(locked.diagnostic_id, "p3.2-login-store-locked");
-        let unavailable = map_store_client_build_error(ClientBuilderError::SdkBuild {
+        let unavailable = map_build(ClientBuilderError::SdkBuild {
             category: crate::matrix::ipc::MatrixIpcErrorCategory::StoreUnavailable,
             diagnostic_id: "p2.3-sdk-build-store",
             message: "store initialization failed".into(),
         });
         assert_eq!(unavailable.diagnostic_id, "p3.2-login-store-open-failed");
-        let corrupt = map_store_client_build_error(ClientBuilderError::SdkBuild {
+        let corrupt = map_build(ClientBuilderError::SdkBuild {
             category: crate::matrix::ipc::MatrixIpcErrorCategory::StoreCorrupt,
             diagnostic_id: "test-confirmed-store-corrupt",
             message: "confirmed corruption".into(),

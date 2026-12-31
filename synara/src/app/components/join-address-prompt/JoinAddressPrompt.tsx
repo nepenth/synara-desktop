@@ -1,20 +1,19 @@
 import React, { FormEventHandler, useState } from 'react';
 import FocusTrap from '../FocusTrap';
 import {
-  Overlay,
-  OverlayCenter,
-  OverlayBackdrop,
-  Header,
-  config,
-  Box,
-  Text,
-  IconButton,
   Icon,
   Icons,
+  Box,
   Button,
+  Header,
+  IconButton,
   Input,
-  color,
-} from 'folds';
+  Overlay,
+  OverlayBackdrop,
+  OverlayCenter,
+  Text,
+} from '../ui';
+import { config, color } from '../../theme';
 import { Dialog } from '../modal-dialog';
 import { stopPropagation } from '../../utils/keyboard';
 import { isRoomAlias, isRoomId } from '../../utils/matrix';

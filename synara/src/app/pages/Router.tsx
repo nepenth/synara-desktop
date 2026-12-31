@@ -1,5 +1,4 @@
 import React from 'react';
-import { Box, Button, Text } from 'folds';
 import {
   Outlet,
   Route,
@@ -84,6 +83,7 @@ import { RouteError } from './RouteError';
 import { ApprovalInboxProvider } from '../features/approvals/ApprovalInboxProvider';
 import { Approvals } from '../features/approvals/Approvals';
 import { lastActiveRoomPath, readStoredActivePaths } from './client/lastActiveRoomPath';
+import { Box, Button, Text } from '../components/ui';
 
 /**
  * Home and Direct index routes reopen the scope's last room (NAV-1). Only a

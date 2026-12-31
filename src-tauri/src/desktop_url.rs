@@ -56,7 +56,10 @@ fn is_private_ipv6(host: &str) -> bool {
         || host == "::"
         || host.starts_with("fc")
         || host.starts_with("fd")
-        || host.starts_with("fe80")
+        || host.starts_with("fe8")
+        || host.starts_with("fe9")
+        || host.starts_with("fea")
+        || host.starts_with("feb")
         || host.starts_with("::ffff:")
 }
 
@@ -137,6 +140,8 @@ mod tests {
         assert!(!is_safe_external_url("https://user:pass@example.org/"));
         assert!(!is_safe_external_url("mailto:not-an-email"));
         assert!(!is_safe_external_url("matrix:"));
+        assert!(!is_safe_agent_url("https://[fe90::1]/"));
+        assert!(!is_safe_agent_url("https://[febf::1]/"));
     }
 
     #[test]

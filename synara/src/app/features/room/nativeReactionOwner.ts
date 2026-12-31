@@ -42,7 +42,12 @@ export type NativeAgentApprovalDecisionResult = {
   decidedAt?: number;
 };
 
-const APPROVAL_DECISIONS: ReadonlySet<string> = new Set(['approve_once', 'approve_always', 'deny']);
+const APPROVAL_DECISIONS: ReadonlySet<string> = new Set([
+  'approve_once',
+  'approve_session',
+  'approve_always',
+  'deny',
+]);
 
 /**
  * The decision to record for a successful call. `applied` is the clicked
@@ -148,20 +153,6 @@ export function toggleReactionWithNativeOwner(
     request,
     new Set(['added', 'removed']),
     expectedOwn
-  );
-}
-
-/** Native idempotent add used by approval controls; never implemented as a toggle. */
-export function ensureReactionWithNativeOwner(
-  input: ReactionInput,
-  invoke: NativeReactionInvoke = defaultInvoke
-) {
-  return invokeNativeReaction(
-    'matrix_reaction_ensure',
-    input,
-    invoke,
-    input,
-    new Set(['added', 'already_present'])
   );
 }
 

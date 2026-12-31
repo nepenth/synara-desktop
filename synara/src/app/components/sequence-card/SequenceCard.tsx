@@ -1,5 +1,5 @@
 import React, { ComponentProps } from 'react';
-import { Box, as } from 'folds';
+import { as, Box } from '../ui';
 import classNames from 'classnames';
 import { ContainerColor, ContainerColorVariants } from '../../styles/ContainerColor.css';
 import * as css from './style.css';

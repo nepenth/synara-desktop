@@ -96,11 +96,6 @@ pub struct MatrixThreepidEmailRequest {
     pub email: String,
 }
 
-#[cfg(test)]
-pub(super) fn own_profile_read_payload_is_empty(payload: &serde_json::Value) -> bool {
-    payload.is_null() || payload.as_object().is_some_and(serde_json::Map::is_empty)
-}
-
 /// Exact React/Tauri envelope payload for `matrix_media_preview`.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -133,20 +128,6 @@ pub(super) async fn media_preview(
     Ok(result)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_media_preview(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixMediaPreviewRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-media-preview-invalid-payload"))?;
-        let response = media_preview(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-media-preview-serialization-failed"))
-    })
-}
-
 pub(super) fn media_preview_owner_error(diagnostic_id: &'static str) -> MatrixIpcError {
     let category = match diagnostic_id {
         "v-send.r-media-preview-invalid"
@@ -175,20 +156,6 @@ pub(super) async fn set_own_display_name(
     Ok(result)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_set_own_display_name(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixSetOwnDisplayNameRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-set-own-display-name-invalid-payload"))?;
-        let response = set_own_display_name(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-set-own-display-name-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_set_own_avatar`.
 pub(super) async fn set_own_avatar(
     state: &Arc<CoreState>,
@@ -205,20 +172,6 @@ pub(super) async fn set_own_avatar(
     Ok(result)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_set_own_avatar(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixSetOwnAvatarRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-set-own-avatar-invalid-payload"))?;
-        let response = set_own_avatar(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-set-own-avatar-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_get_own_profile`.
 pub(super) async fn get_own_profile(
     state: &Arc<CoreState>,
@@ -232,21 +185,6 @@ pub(super) async fn get_own_profile(
         .await
         .map_err(own_profile_owner_error)?;
     Ok(result)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_get_own_profile(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        if !own_profile_read_payload_is_empty(&request.payload) {
-            return Err(core_state_error("p2-get-own-profile-invalid-payload"));
-        }
-        let response = get_own_profile(&state).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-get-own-profile-serialization-failed"))
-    })
 }
 
 pub(super) fn own_profile_owner_error(diagnostic_id: &'static str) -> MatrixIpcError {
@@ -325,23 +263,6 @@ pub(super) async fn ignored_users_snapshot(
     Ok(result)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_ignored_users_snapshot(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        if !own_profile_read_payload_is_empty(&request.payload) {
-            return Err(core_state_error(
-                "p2-ignored-users-snapshot-invalid-payload",
-            ));
-        }
-        let response = ignored_users_snapshot(&state).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-ignored-users-snapshot-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_ignored_users_ignore`.
 pub(super) async fn ignored_users_ignore(
     state: &Arc<CoreState>,
@@ -358,20 +279,6 @@ pub(super) async fn ignored_users_ignore(
     Ok(result)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_ignored_users_ignore(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixIgnoredUsersUserRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-ignored-users-ignore-invalid-payload"))?;
-        let response = ignored_users_ignore(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-ignored-users-ignore-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_ignored_users_unignore`.
 pub(super) async fn ignored_users_unignore(
     state: &Arc<CoreState>,
@@ -386,20 +293,6 @@ pub(super) async fn ignored_users_unignore(
         .await
         .map_err(ignored_users_owner_error)?;
     Ok(result)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_ignored_users_unignore(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixIgnoredUsersUserRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-ignored-users-unignore-invalid-payload"))?;
-        let response = ignored_users_unignore(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-ignored-users-unignore-serialization-failed"))
-    })
 }
 
 pub(super) fn report_user_owner_error(diagnostic_id: &'static str) -> MatrixIpcError {
@@ -429,17 +322,6 @@ pub(super) async fn report_user(
     Ok(result)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_report_user(state: Arc<CoreState>, request: CommandEnvelope) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixReportUserRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-report-user-invalid-payload"))?;
-        let response = report_user(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-report-user-serialization-failed"))
-    })
-}
-
 pub(super) fn user_directory_search_owner_error(diagnostic_id: &'static str) -> MatrixIpcError {
     let category = match diagnostic_id {
         "v-search.directory-empty-term"
@@ -466,20 +348,6 @@ pub(super) async fn user_directory_search(
         .await
         .map_err(user_directory_search_owner_error)?;
     Ok(result)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_user_directory_search(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixUserDirectorySearchRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-user-directory-search-invalid-payload"))?;
-        let response = user_directory_search(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-user-directory-search-serialization-failed"))
-    })
 }
 
 pub(super) fn message_search_owner_error(diagnostic_id: &'static str) -> MatrixIpcError {
@@ -570,20 +438,6 @@ pub(super) async fn message_search(
     Ok(result)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_message_search(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixMessageSearchRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-message-search-invalid-payload"))?;
-        let response = message_search(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-message-search-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_threepid_snapshot`.
 pub(super) async fn threepid_snapshot(
     state: &Arc<CoreState>,
@@ -597,21 +451,6 @@ pub(super) async fn threepid_snapshot(
         .await
         .map_err(threepid_owner_error)?;
     Ok(result)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_threepid_snapshot(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        if !own_profile_read_payload_is_empty(&request.payload) {
-            return Err(core_state_error("p2-threepid-snapshot-invalid-payload"));
-        }
-        let response = threepid_snapshot(&state).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-threepid-snapshot-serialization-failed"))
-    })
 }
 
 /// Typed `matrix_threepid_delete`.
@@ -630,20 +469,6 @@ pub(super) async fn threepid_delete(
     Ok(result)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_threepid_delete(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixThreepidAddressRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-threepid-delete-invalid-payload"))?;
-        let response = threepid_delete(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-threepid-delete-serialization-failed"))
-    })
-}
-
 /// Typed `matrix_threepid_request_email_token`.
 pub(super) async fn threepid_request_email_token(
     state: &Arc<CoreState>,
@@ -658,20 +483,6 @@ pub(super) async fn threepid_request_email_token(
         .await
         .map_err(threepid_owner_error)?;
     Ok(result)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_threepid_request_email_token(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        let payload: MatrixThreepidEmailRequest = serde_json::from_value(request.payload)
-            .map_err(|_| core_state_error("p2-threepid-request-email-token-invalid-payload"))?;
-        let response = threepid_request_email_token(&state, payload).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-threepid-request-email-token-serialization-failed"))
-    })
 }
 
 /// Typed `matrix_threepid_add_email`.
@@ -689,21 +500,6 @@ pub(super) async fn threepid_add_email(
     Ok(result)
 }
 
-#[cfg(test)]
-pub(super) fn matrix_threepid_add_email(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        if !own_profile_read_payload_is_empty(&request.payload) {
-            return Err(core_state_error("p2-threepid-add-email-invalid-payload"));
-        }
-        let response = threepid_add_email(&state).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-threepid-add-email-serialization-failed"))
-    })
-}
-
 /// `matrix_media_config` has no renderer payload. Core owns the envelope and
 /// exact legacy object serialization only; the Platform remains the sole owner
 /// of the Matrix SDK client/session/cache/store and its cache/network load.
@@ -718,21 +514,6 @@ pub(super) async fn media_config(
         .map_err(media_config_transport_error)?;
     let response = MatrixMediaConfigResponse::from_platform(config)?;
     Ok(response)
-}
-
-#[cfg(test)]
-pub(super) fn matrix_media_config(
-    state: Arc<CoreState>,
-    request: CommandEnvelope,
-) -> CommandFuture {
-    Box::pin(async move {
-        if !request.payload.is_null() {
-            return Err(core_state_error("p2-media-config-invalid-payload"));
-        }
-        let response = media_config(&state).await?;
-        serde_json::to_value(response)
-            .map_err(|_| core_state_error("p2-media-config-serialization-failed"))
-    })
 }
 
 /// Map the closed Platform media observation to static Core transport errors.
@@ -757,63 +538,4 @@ pub(super) fn media_config_transport_error(error: PlatformMediaConfigError) -> M
                 .with_diagnostic("p2-media-config-unsafe-size")
         }
     }
-}
-
-/// Registers this domain's JSON adapters with the test-only command registry.
-#[cfg(test)]
-pub(super) fn register_commands(registry: &mut CommandRegistry) {
-    registry
-        .register("matrix_media_config", matrix_media_config)
-        .expect("built-in matrix_media_config must remain in the command census");
-    registry
-        .register("matrix_media_preview", matrix_media_preview)
-        .expect("built-in matrix_media_preview must remain in the command census");
-    registry
-        .register("matrix_set_own_display_name", matrix_set_own_display_name)
-        .expect("built-in matrix_set_own_display_name must remain in the command census");
-    registry
-        .register("matrix_set_own_avatar", matrix_set_own_avatar)
-        .expect("built-in matrix_set_own_avatar must remain in the command census");
-    registry
-        .register("matrix_get_own_profile", matrix_get_own_profile)
-        .expect("built-in matrix_get_own_profile must remain in the command census");
-    registry
-        .register(
-            "matrix_ignored_users_snapshot",
-            matrix_ignored_users_snapshot,
-        )
-        .expect("built-in matrix_ignored_users_snapshot must remain in the command census");
-    registry
-        .register("matrix_ignored_users_ignore", matrix_ignored_users_ignore)
-        .expect("built-in matrix_ignored_users_ignore must remain in the command census");
-    registry
-        .register(
-            "matrix_ignored_users_unignore",
-            matrix_ignored_users_unignore,
-        )
-        .expect("built-in matrix_ignored_users_unignore must remain in the command census");
-    registry
-        .register("matrix_report_user", matrix_report_user)
-        .expect("built-in matrix_report_user must remain in the command census");
-    registry
-        .register("matrix_user_directory_search", matrix_user_directory_search)
-        .expect("built-in matrix_user_directory_search must remain in the command census");
-    registry
-        .register("matrix_message_search", matrix_message_search)
-        .expect("built-in matrix_message_search must remain in the command census");
-    registry
-        .register("matrix_threepid_snapshot", matrix_threepid_snapshot)
-        .expect("built-in matrix_threepid_snapshot must remain in the command census");
-    registry
-        .register("matrix_threepid_delete", matrix_threepid_delete)
-        .expect("built-in matrix_threepid_delete must remain in the command census");
-    registry
-        .register(
-            "matrix_threepid_request_email_token",
-            matrix_threepid_request_email_token,
-        )
-        .expect("built-in matrix_threepid_request_email_token must remain in the command census");
-    registry
-        .register("matrix_threepid_add_email", matrix_threepid_add_email)
-        .expect("built-in matrix_threepid_add_email must remain in the command census");
 }

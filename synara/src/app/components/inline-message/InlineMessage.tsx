@@ -1,5 +1,5 @@
 import React, { ReactNode } from 'react';
-import { Icon, Icons, Text } from 'folds';
+import { Icon, Icons, Text } from '../ui';
 import classNames from 'classnames';
 import * as css from './InlineMessage.css';
 

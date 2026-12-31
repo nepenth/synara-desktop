@@ -1,4 +1,4 @@
-//! Desktop bridge for experimental widget commands through `Core::command`.
+//! Desktop bridge for experimental widget commands through typed `Core` methods.
 
 use synara_core::app::widgets::{
     AgentWidgetEntry, ListedWidget, WidgetKind, WidgetListSnapshot, WidgetOpenResult,

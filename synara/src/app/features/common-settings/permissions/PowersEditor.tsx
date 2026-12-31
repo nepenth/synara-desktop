@@ -1,22 +1,21 @@
 import React, { FormEventHandler, MouseEventHandler, useCallback, useMemo, useState } from 'react';
 import {
-  Box,
-  Text,
   Icon,
   Icons,
-  IconButton,
-  Scroll,
+  Box,
   Button,
+  IconButton,
   Input,
-  RectCords,
-  PopOut,
   Menu,
-  config,
+  PopOut,
+  RectCords,
+  Scroll,
   Spinner,
-  toRem,
-  TooltipProvider,
+  Text,
   Tooltip,
-} from 'folds';
+  TooltipProvider,
+} from '../../../components/ui';
+import { config, toRem } from '../../../theme';
 import { HexColorPicker } from 'react-colorful';
 import { useAtomValue } from 'jotai';
 import { Page, PageContent, PageHeader } from '../../../components/page';

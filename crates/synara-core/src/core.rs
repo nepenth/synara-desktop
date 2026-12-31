@@ -1,8 +1,8 @@
-//! Shared native-core entry points (P2 foundation).
+//! Shared native-core entry points.
 //!
-//! `Core` owns safe session projection/lifecycle plus the transport command
-//! registry. It intentionally has no Tauri dependency; P2 command groups add
-//! handlers, P3 makes the desktop shell a thin `Core::command` registrar.
+//! `Core` owns safe session projection/lifecycle plus typed command methods
+//! called directly by desktop (`src-tauri`) and UniFFI (`shared_core_ffi`).
+//! It intentionally has no Tauri dependency.
 
 use std::sync::{Arc, Mutex};
 
@@ -129,8 +129,6 @@ use room_administration::*;
 mod room_folders;
 use room_folders::*;
 mod session_crypto;
-#[cfg(test)]
-use crate::transport::{CommandEnvelope, CommandFuture, CommandRegistry, CommandResponseEnvelope};
 use session_crypto::*;
 mod typed_api;
 
@@ -306,31 +304,13 @@ impl CoreState {
 /// Platform-neutral native engine root.
 pub struct Core {
     state: Arc<CoreState>,
-    /// JSON envelope dispatch, kept only for handler and census tests.
-    #[cfg(test)]
-    registry: CommandRegistry,
 }
 
 impl Core {
     /// Build a core over `platform`. Shells instantiate this once at startup
-    /// and call the typed methods; tests also get the JSON command registry.
+    /// and call the typed methods directly.
     pub fn new(platform: Arc<dyn Platform>) -> Self {
-        let core = Self::with_state(platform);
-        #[cfg(test)]
-        let core = Self {
-            registry: built_in_registry(),
-            ..core
-        };
-        core
-    }
-
-    /// Test-only: a core whose JSON command dispatch uses `registry`.
-    #[cfg(test)]
-    pub fn with_registry(platform: Arc<dyn Platform>, registry: CommandRegistry) -> Self {
-        Self {
-            registry,
-            ..Self::with_state(platform)
-        }
+        Self::with_state(platform)
     }
 
     fn with_state(platform: Arc<dyn Platform>) -> Self {
@@ -354,28 +334,7 @@ impl Core {
                 sync: Mutex::new(None),
                 widgets: Mutex::new(None),
             }),
-            #[cfg(test)]
-            registry: CommandRegistry::new(),
         }
-    }
-
-    /// Test-only: dispatch one validated `matrix_*` envelope to its JSON adapter.
-    #[cfg(test)]
-    pub async fn command(
-        &self,
-        request: CommandEnvelope,
-    ) -> Result<CommandResponseEnvelope, MatrixIpcError> {
-        request
-            .validate()
-            .map_err(|_| core_state_error("p2-command-invalid-envelope"))?;
-        let handler = self
-            .registry
-            .handler(&request.command)
-            .ok_or_else(|| core_state_error("p2-command-unregistered"))?;
-        let response_payload = handler
-            .handle(Arc::clone(&self.state), request.clone())
-            .await?;
-        Ok(request.response(response_payload))
     }
 
     /// Open a safe session projection. Credential material remains in the
@@ -642,7 +601,7 @@ impl Core {
     }
 
     /// Password UIAA for a pending device delete. The password is a method
-    /// argument, never a `Core::command` JSON field.
+    /// argument, never a generic JSON field.
     pub async fn device_delete_password(
         &self,
         operation_id: u64,
@@ -660,7 +619,7 @@ impl Core {
     }
 
     /// Restore encryption backup. Recovery secret is a method argument,
-    /// never a `Core::command` JSON field.
+    /// never a generic JSON field.
     pub async fn restore_backup(
         &self,
         recovery_secret: &str,
@@ -843,7 +802,7 @@ impl Core {
     }
 
     /// Password UIAA for a pending email 3PID attach. Password is a method
-    /// argument, never a `Core::command` JSON field.
+    /// argument, never a generic JSON field.
     pub async fn threepid_add_email_password(
         &self,
         password: &str,
@@ -859,7 +818,7 @@ impl Core {
     }
 
     /// Change the signed-in user's password. Both passwords are method
-    /// arguments, never `Core::command` JSON fields.
+    /// arguments, never generic JSON fields.
     pub async fn change_own_password(
         &self,
         current_password: &str,
@@ -877,7 +836,7 @@ impl Core {
     }
 
     /// Own-avatar bytes upload. Bytes are a method argument, never a
-    /// `Core::command` JSON field. Returns an `mxc://` URI only.
+    /// generic JSON field. Returns an `mxc://` URI only.
     pub async fn upload_avatar(
         &self,
         payload: Vec<u8>,
@@ -894,7 +853,7 @@ impl Core {
     }
 
     /// Generic content upload. Bytes are a method argument, never a
-    /// `Core::command` JSON field. Returns an `mxc://` URI only.
+    /// generic JSON field. Returns an `mxc://` URI only.
     pub async fn upload_content(
         &self,
         payload: Vec<u8>,
@@ -912,7 +871,7 @@ impl Core {
     }
 
     /// Send a room attachment. Bytes are a method argument, never a
-    /// `Core::command` JSON field.
+    /// generic JSON field.
     pub async fn send_room_attachment(
         &self,
         request: SendRoomAttachmentRequest,
@@ -928,7 +887,7 @@ impl Core {
     }
 
     /// Original-file download for a plain `mxc://`. Bytes are a method
-    /// return, never a `Core::command` JSON field. Timeline-media handles
+    /// return, never a generic JSON field. Timeline-media handles
     /// stay on `timeline_media_bytes`. Encrypted sources are not this API.
     pub async fn download_plain_media(&self, content_uri: &str) -> Result<Vec<u8>, MatrixIpcError> {
         let owner = self.state.image_pack_owner()?.ok_or_else(|| {
@@ -942,7 +901,7 @@ impl Core {
     }
 
     /// Thumbnail download for a plain `mxc://`. Bytes are a method return,
-    /// never a `Core::command` JSON field. Timeline-media handles stay on
+    /// never a generic JSON field. Timeline-media handles stay on
     /// `timeline_media_bytes`. Encrypted sources are not this API.
     pub async fn thumbnail_plain_media(
         &self,
@@ -961,7 +920,7 @@ impl Core {
     }
 
     /// Register an HTTP pusher. Push key and gateway stay method arguments,
-    /// never `Core::command` JSON fields.
+    /// never generic JSON fields.
     pub async fn register_http_pusher(
         &self,
         push_key: &str,
@@ -981,7 +940,7 @@ impl Core {
     }
 
     /// Delete an HTTP pusher. Push key stays a method argument, never a
-    /// `Core::command` JSON field.
+    /// generic JSON field.
     pub async fn delete_http_pusher(
         &self,
         push_key: &str,
@@ -1159,27 +1118,6 @@ impl Core {
             .ok_or("p4-s12-sync-not-attached")?;
         owner.stop().await.map_err(|_| "p4-s12-sync-stop-failed")
     }
-
-    #[cfg(test)]
-    pub fn registered_commands(&self) -> Vec<String> {
-        self.registry.command_names()
-    }
-}
-
-#[cfg(test)]
-fn built_in_registry() -> CommandRegistry {
-    let mut registry = CommandRegistry::new();
-    session_crypto::register_commands(&mut registry);
-    room_administration::register_commands(&mut registry);
-    notifications::register_commands(&mut registry);
-    account_data::register_commands(&mut registry);
-    room_folders::register_commands(&mut registry);
-    messaging::register_commands(&mut registry);
-    profile_media::register_commands(&mut registry);
-    realtime::register_commands(&mut registry);
-    native_extras::register_commands(&mut registry);
-    composer::register_commands(&mut registry);
-    registry
 }
 
 fn core_state_error(diagnostic_id: &'static str) -> MatrixIpcError {

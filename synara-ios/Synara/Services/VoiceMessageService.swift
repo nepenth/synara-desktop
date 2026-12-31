@@ -31,61 +31,21 @@ enum VoiceMessageLogic {
     ]
 
     /// Downsample recorded amplitude samples (`0...1`) into `bars` normalized
-    /// MSC1767 waveform peaks (`0.0...1.0`).
+    /// MSC1767 waveform peaks (`0.0...1.0`) via shared `synara-core` math.
     static func extractWaveformPeaks(from samples: [Float], bars: Int = outboundWaveformBars) -> [Float] {
-        let count = max(1, min(256, bars))
-        guard samples.isEmpty == false else { return [] }
-
-        var rawPeaks = Array(repeating: Float(0), count: count)
-        let blockSize = Double(samples.count) / Double(count)
-        var maxPeak: Float = 0
-
-        for index in 0..<count {
-            let start = Int(floor(Double(index) * blockSize))
-            let end = max(start + 1, min(samples.count, Int(floor(Double(index + 1) * blockSize))))
-            var peak: Float = 0
-            for cursor in start..<end {
-                let value = samples[cursor]
-                guard value.isFinite else { continue }
-                let absValue = abs(value)
-                if absValue > peak {
-                    peak = absValue
-                }
-            }
-            rawPeaks[index] = peak
-            if peak > maxPeak {
-                maxPeak = peak
-            }
-        }
-
-        guard maxPeak > 0 else { return rawPeaks }
-        let scale: Float = maxPeak < 0.85 ? (0.85 / maxPeak) : (1.0 / maxPeak)
-        return rawPeaks.map { peak in
-            let scaled = min(1.0, max(0.0, peak * scale))
-            return (scaled * 1000).rounded() / 1000
-        }
+        SynaraCore.voiceExtractWaveformPeaks(samples: samples, bars: UInt32(max(1, min(256, bars))))
     }
 
     /// Resample MSC1767 `0...1024` integer waveform samples into `targetBars`
-    /// normalized `0...1` values for SwiftUI waveform rendering.
+    /// normalized `0...1` values for SwiftUI waveform rendering via shared
+    /// `synara-core` math.
     static func normalizeWaveformForDisplay(_ waveform: [UInt16]?, targetBars: Int = 36) -> [CGFloat] {
         guard let waveform, waveform.isEmpty == false else { return [] }
-        let bars = max(1, min(128, targetBars))
-        var result = Array(repeating: CGFloat(0), count: bars)
-        let step = Double(waveform.count) / Double(bars)
-
-        for index in 0..<bars {
-            let start = Int(floor(Double(index) * step))
-            let end = max(start + 1, min(waveform.count, Int(floor(Double(index + 1) * step))))
-            var peak: UInt16 = 0
-            for cursor in start..<end {
-                if waveform[cursor] > peak {
-                    peak = waveform[cursor]
-                }
-            }
-            result[index] = min(1.0, max(0.0, CGFloat(peak) / 1024.0))
-        }
-        return result
+        return SynaraCore.voiceNormalizeWaveformForDisplay(
+            waveform: waveform,
+            targetBars: UInt32(max(1, min(128, targetBars)))
+        )
+        .map { CGFloat($0) }
     }
 
     static func formatDuration(milliseconds: UInt64?) -> String {

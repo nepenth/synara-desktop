@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Box, Icon, IconButton, Icons, Text } from 'folds';
+import { Icon, Icons, Box, IconButton, Text } from '../../components/ui';
 import { isDesktopPlatform, openPlatformExternalUrl } from '../../platform';
 import {
   convertDesktopFileSrc,

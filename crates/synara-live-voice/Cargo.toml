@@ -1,0 +1,16 @@
+[package]
+name = "synara-live-voice"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Pure Sans-IO Live Voice protocol codec, URL/secret policy, playback timing policy, and session state machine shared by Synara desktop and iOS."
+
+[dependencies]
+regex = "1"
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+url = { workspace = true }

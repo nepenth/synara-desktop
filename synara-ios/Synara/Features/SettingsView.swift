@@ -139,6 +139,8 @@ struct SettingsPageView: View {
             MessagesSettingsView()
         case .mediaLinks:
             RichLinkSettingsView()
+        case .agents:
+            AgentsSettingsView()
         case .voice:
             VoiceSettingsView()
         case .privacy:
@@ -1116,10 +1118,19 @@ private struct PrivacySettingsView: View {
     }
 }
 
-/// Dedicated Settings → Voice page for OpenAI Realtime & Gemini Live.
+/// Dedicated Settings → Voice assistant page for OpenAI Realtime & Gemini Live.
+private enum VoiceProviderPreset: String, CaseIterable {
+    case openai
+    case gemini
+    case custom
+}
+
+private let openAIRealtimeDefaultEndpoint = "wss://api.openai.com/v1/realtime"
+
 private struct VoiceSettingsView: View {
     @Environment(\.appEnvironment) private var environment
     @ObservedObject private var liveVoice = LiveVoiceService.shared
+    @State private var liveVoiceProviderPreset: VoiceProviderPreset = .openai
     @State private var liveVoiceProtocol: LiveVoiceProtocol = .openaiRealtime
     @State private var liveVoiceEndpointDraft = ""
     @State private var liveVoiceModelDraft = ""
@@ -1184,11 +1195,32 @@ private struct VoiceSettingsView: View {
         }
     }
 
+    private static func deriveProviderPreset(
+        protocol proto: LiveVoiceProtocol,
+        endpointURL: String
+    ) -> VoiceProviderPreset {
+        let trimmed = endpointURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let defaultGemini = LiveVoiceSettings.defaultEndpoint(for: .geminiLive)
+        if proto == .geminiLive && (trimmed.isEmpty || trimmed == defaultGemini) {
+            return .gemini
+        }
+        if proto == .openaiRealtime && trimmed == openAIRealtimeDefaultEndpoint {
+            return .openai
+        }
+        if trimmed.isEmpty { return .openai }
+        return .custom
+    }
+
+    private var hasValidEndpoint: Bool {
+        let trimmed = liveVoiceEndpointDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty == false && liveVoiceValidationError == nil
+    }
+
     private var tokenSyncBadgeText: String {
         guard liveVoice.hasStoredToken else { return String(localized: "Not set") }
         switch liveVoice.tokenSyncState {
         case .synced:
-            return String(localized: "Synced via E2EE Recovery")
+            return String(localized: "Synced via Recovery")
         case .localOnly, .none:
             return String(localized: "Saved on this device")
         }
@@ -1207,27 +1239,51 @@ private struct VoiceSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Button {
-                    SynaraHaptics.trigger(.lightImpact)
-                    flushPendingLiveVoiceSync()
-                    environment.router.present(.generalVoice)
-                } label: {
-                    Label("Start Live Voice", systemImage: "waveform")
-                        .frame(maxWidth: .infinity)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Provider preset")
+                        .font(SynaraTypography.supporting)
+                    Picker("Provider preset", selection: $liveVoiceProviderPreset) {
+                        Text("OpenAI").tag(VoiceProviderPreset.openai)
+                        Text("Gemini Live").tag(VoiceProviderPreset.gemini)
+                        Text("Custom").tag(VoiceProviderPreset.custom)
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("LiveVoiceProviderPresetPicker")
+                    .onChange(of: liveVoiceProviderPreset) { next in
+                        guard isHydratingLiveVoice == false else { return }
+                        if next == .custom { return }
+                        liveVoiceProbeGeneration &+= 1
+                        liveVoiceProbing = false
+                        liveVoiceIDDraft = ""
+                        environment.settings.setString(nil, for: LiveVoiceSettings.voicePresetKey)
+                        liveVoice.clearDiscoveredCapabilities()
+                        liveVoiceProbeNotice = nil
+                        if next == .openai {
+                            liveVoiceProtocol = .openaiRealtime
+                            environment.settings.setString(LiveVoiceProtocol.openaiRealtime.storageValue, for: LiveVoiceSettings.protocolKey)
+                            liveVoiceEndpointDraft = openAIRealtimeDefaultEndpoint
+                            environment.settings.setString(openAIRealtimeDefaultEndpoint, for: LiveVoiceSettings.endpointURLKey)
+                            if liveVoiceModelDraft.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("gemini") {
+                                liveVoiceModelDraft = ""
+                                environment.settings.setString(nil, for: LiveVoiceSettings.modelKey)
+                            }
+                        } else if next == .gemini {
+                            let defaultGemini = LiveVoiceSettings.defaultEndpoint(for: .geminiLive)
+                            liveVoiceProtocol = .geminiLive
+                            environment.settings.setString(LiveVoiceProtocol.geminiLive.storageValue, for: LiveVoiceSettings.protocolKey)
+                            liveVoiceEndpointDraft = defaultGemini
+                            environment.settings.setString(defaultGemini, for: LiveVoiceSettings.endpointURLKey)
+                            if liveVoiceModelDraft.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("gpt") {
+                                liveVoiceModelDraft = ""
+                                environment.settings.setString(nil, for: LiveVoiceSettings.modelKey)
+                            }
+                        }
+                        liveVoice.refreshTokenPresence(forOrigin: currentLiveVoiceOrigin)
+                        syncLiveVoicePreferencesIfValid()
+                    }
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .disabled(liveVoiceEndpointDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || liveVoiceValidationError != nil)
-                .accessibilityIdentifier("LiveVoiceStartGeneralButton")
-                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-                .listRowBackground(Color.clear)
-            } header: {
-                Text("Direct Live Voice")
-            } footer: {
-                Text("Talk directly with your configured voice endpoint outside any Matrix room, or start a room session from any room's header.")
-            }
+                .padding(.vertical, 2)
 
-            Section {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Protocol")
                         .font(SynaraTypography.supporting)
@@ -1255,6 +1311,10 @@ private struct VoiceSettingsView: View {
                             liveVoiceEndpointDraft = ""
                             environment.settings.setString(nil, for: LiveVoiceSettings.endpointURLKey)
                         }
+                        liveVoiceProviderPreset = Self.deriveProviderPreset(
+                            protocol: next,
+                            endpointURL: liveVoiceEndpointDraft
+                        )
                         liveVoice.refreshTokenPresence(forOrigin: currentLiveVoiceOrigin)
                         syncLiveVoicePreferencesIfValid()
                     }
@@ -1274,6 +1334,10 @@ private struct VoiceSettingsView: View {
                         environment.settings.setString(
                             trimmed.isEmpty ? nil : trimmed,
                             for: LiveVoiceSettings.endpointURLKey
+                        )
+                        liveVoiceProviderPreset = Self.deriveProviderPreset(
+                            protocol: liveVoiceProtocol,
+                            endpointURL: trimmed
                         )
                         liveVoice.clearDiscoveredCapabilities()
                         liveVoiceProbeNotice = nil
@@ -1303,7 +1367,7 @@ private struct VoiceSettingsView: View {
 
                 VStack(alignment: .leading, spacing: SynaraSpacing.small) {
                     HStack {
-                        Text("Access token / API key")
+                        Text("API key / Access token")
                             .font(SynaraTypography.supporting.weight(.medium))
                         Spacer()
                         HStack(spacing: SynaraSpacing.xSmall) {
@@ -1378,9 +1442,34 @@ private struct VoiceSettingsView: View {
                         .foregroundStyle(SynaraColor.secondaryText)
                 }
             } header: {
-                Text("Live Voice")
+                Text("Provider & connection")
             } footer: {
-                Text("Connect any OpenAI Realtime or Gemini Live endpoint over trusted wss:// (or loopback ws://). Leave blank to hide Live Voice controls across rooms. Endpoint preferences sync via Matrix account data; API keys and tokens are encrypted via Matrix Secret Storage (Recovery) with local Keychain fallback.")
+                Text("Connect an OpenAI Realtime or Gemini Live endpoint over secure wss:// (ws://localhost is allowed for local servers). Leave blank to hide Voice assistant controls across rooms. Connection preferences sync via Matrix account data; API keys are encrypted with Recovery (or stored in Keychain if Recovery is locked).")
+            }
+
+            Section {
+                Button {
+                    SynaraHaptics.trigger(.lightImpact)
+                    flushPendingLiveVoiceSync()
+                    environment.router.present(.generalVoice)
+                } label: {
+                    Label("Start Live Voice", systemImage: "waveform")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .disabled(hasValidEndpoint == false)
+                .accessibilityIdentifier("LiveVoiceStartGeneralButton")
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                .listRowBackground(Color.clear)
+            } header: {
+                Text("Direct conversation")
+            } footer: {
+                Text(
+                    hasValidEndpoint
+                        ? String(localized: "Talk directly with your configured voice provider outside any Matrix room, or start a room session from any room’s header.")
+                        : String(localized: "Connect a voice provider above to start a direct conversation outside any Matrix room.")
+                )
             }
 
             Section {
@@ -1480,8 +1569,8 @@ private struct VoiceSettingsView: View {
                         liveVoice.isMicModeLocked
                             ? String(localized: "End and reconnect your Gemini Live call to switch microphone mode.")
                             : (liveVoicePushToTalk
-                                ? String(localized: "Hold to speak with playback mic-mute guard.")
-                                : String(localized: "Hands-free open mic with Apple hardware echo cancellation and barge-in."))
+                                ? String(localized: "Hold the Talk button while speaking.")
+                                : String(localized: "Keep the mic open; you can interrupt while the assistant speaks."))
                     )
                     .font(SynaraTypography.messageMeta)
                     .foregroundStyle(SynaraColor.secondaryText)
@@ -1495,7 +1584,7 @@ private struct VoiceSettingsView: View {
                 Toggle(isOn: $liveVoiceAutoSpeakAgentReplies) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Read agent replies aloud")
-                        Text("While a Live Voice call is active, speak newly arriving replies and approval prompts from your configured agents.")
+                        Text("While a Voice assistant call is active, speak newly arriving replies and approval prompts from your configured agents.")
                             .font(SynaraTypography.messageMeta)
                             .foregroundStyle(SynaraColor.secondaryText)
                     }
@@ -1505,6 +1594,10 @@ private struct VoiceSettingsView: View {
                     guard isHydratingLiveVoice == false else { return }
                     environment.settings.set(value, for: LiveVoiceSettings.autoSpeakAgentRepliesKey)
                     syncLiveVoicePreferencesIfValid()
+                }
+
+                NavigationLink(value: SettingsPage.agents) {
+                    Text("Manage agent accounts")
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
@@ -1536,7 +1629,7 @@ private struct VoiceSettingsView: View {
                     Text("Room instructions (optional)")
                         .font(SynaraTypography.supporting)
                     TextField(
-                        "Optional extra guidance for Matrix room voice calls",
+                        "e.g. Keep summaries concise and highlight decisions or action items",
                         text: $liveVoiceRoomInstructionsDraft,
                         axis: .vertical
                     )
@@ -1551,20 +1644,20 @@ private struct VoiceSettingsView: View {
                         )
                         scheduleLiveVoiceSync()
                     }
-                    Text("Synced across devices. Appended to Synara's built-in room voice instructions.")
+                    Text("Synced across devices. Appended to Synara’s built-in room voice instructions without changing confirmation or safety rules.")
                         .font(SynaraTypography.messageMeta)
                         .foregroundStyle(SynaraColor.secondaryText)
                 }
                 .padding(.vertical, 2)
             } header: {
-                Text("Room replies & instructions")
+                Text("Room assistant")
             }
         }
         .navigationTitle(SettingsPage.voice.title)
         .synaraSettingsChrome()
         .accessibilityIdentifier(SettingsPage.voice.screenIdentifier)
         .confirmationDialog(
-            "Clear stored Live Voice token?",
+            "Clear stored Voice assistant token?",
             isPresented: $showsClearTokenConfirmation,
             titleVisibility: .visible
         ) {
@@ -1573,7 +1666,7 @@ private struct VoiceSettingsView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Synara will remove your saved Live Voice API key or access token from this device and Recovery sync.")
+            Text("Synara will remove your saved Voice assistant API key or access token from this device and Recovery sync.")
         }
         .onDisappear {
             flushPendingLiveVoiceSync()
@@ -1582,6 +1675,10 @@ private struct VoiceSettingsView: View {
             isHydratingLiveVoice = true
             liveVoiceProtocol = LiveVoiceSettings.voiceProtocol(in: environment.settings)
             liveVoiceEndpointDraft = LiveVoiceSettings.endpointURLString(in: environment.settings)
+            liveVoiceProviderPreset = Self.deriveProviderPreset(
+                protocol: liveVoiceProtocol,
+                endpointURL: liveVoiceEndpointDraft
+            )
             liveVoiceModelDraft = LiveVoiceSettings.modelString(in: environment.settings)
             liveVoiceIDDraft = LiveVoiceSettings.voiceID(in: environment.settings)
             liveVoicePushToTalk = LiveVoiceSettings.isPushToTalk(in: environment.settings)
@@ -1597,6 +1694,10 @@ private struct VoiceSettingsView: View {
                     LiveVoiceSettings.applySyncedSettings(synced, to: environment.settings)
                     liveVoiceProtocol = synced.protocol
                     liveVoiceEndpointDraft = synced.endpointUrl
+                    liveVoiceProviderPreset = Self.deriveProviderPreset(
+                        protocol: synced.protocol,
+                        endpointURL: synced.endpointUrl
+                    )
                     liveVoiceModelDraft = synced.model
                     liveVoiceIDDraft = synced.voice
                     liveVoicePushToTalk = synced.pttMode
@@ -1934,18 +2035,14 @@ final class PushRuleSettingsModel: ObservableObject {
 }
 
 /// Notification preferences, ordered by what a user came to change: the iOS
-/// permission, then the push rules, then agent approvals and previews. Push
-/// registration and the local delivery log are diagnostics and live on the
-/// Diagnostics page (`NotificationDiagnosticsSettingsView`), linked from here
-/// and from Support.
+/// permission, then the push rules, then previews. Agent accounts and
+/// approvals live on Settings › Agents. Push registration and the local
+/// delivery log live on Diagnostics (`NotificationDiagnosticsSettingsView`).
 private struct NotificationSettingsView: View {
     @Environment(\.appEnvironment) private var environment
     @State private var notificationStatus: NotificationPermissionStatus = .unavailable
     @State private var isRequestingNotifications = false
     @State private var showLockScreenMessagePreviews = SynaraSharedConstants.defaultLockScreenMessagePreviews
-    @State private var timeSensitiveAgentApprovals = SynaraSharedConstants.defaultTimeSensitiveAgentApprovals
-    @State private var approvalNotificationDetails = SynaraSharedConstants.defaultApprovalNotificationDetails
-    @State private var approveOnceWithoutUnlock = SynaraSharedConstants.defaultApproveOnceWithoutUnlock
     @StateObject private var pushRuleSettings = PushRuleSettingsModel()
     @State private var keywordDraft = ""
 
@@ -1990,52 +2087,6 @@ private struct NotificationSettingsView: View {
             pushRuleSections
 
             Section {
-                Toggle("Urgent agent approvals", isOn: $timeSensitiveAgentApprovals)
-                    .accessibilityIdentifier("TimeSensitiveAgentApprovalsToggle")
-                    .onChange(of: timeSensitiveAgentApprovals) { value in
-                        environment.settings.set(
-                            value,
-                            for: SynaraSharedConstants.timeSensitiveAgentApprovalsKey
-                        )
-                    }
-                Toggle("Show approval details", isOn: $approvalNotificationDetails)
-                    .accessibilityIdentifier("ApprovalNotificationDetailsToggle")
-                    .onChange(of: approvalNotificationDetails) { value in
-                        environment.settings.set(
-                            value,
-                            for: SynaraSharedConstants.approvalNotificationDetailsKey
-                        )
-                    }
-                Toggle(
-                    SynaraApprovalNotificationSettingsCopy.approveOnceWithoutUnlockTitle,
-                    isOn: $approveOnceWithoutUnlock
-                )
-                    .accessibilityIdentifier("ApproveOnceWithoutUnlockToggle")
-                    .onChange(of: approveOnceWithoutUnlock) { value in
-                        environment.settings.set(
-                            value,
-                            for: SynaraSharedConstants.approveOnceWithoutUnlockKey
-                        )
-                        SynaraNotificationActionContract.registerCategories(
-                            approveOnceWithoutUnlock: value
-                        )
-                    }
-                NavigationLink("Agent notifications") {
-                    AgentNotificationSettingsView()
-                }
-                .accessibilityIdentifier("AgentNotificationSettingsLink")
-            } header: {
-                Text("Agent approvals")
-            } footer: {
-                Text(
-                    SynaraApprovalNotificationSettingsCopy.footer(
-                        approveOnceWithoutUnlock: approveOnceWithoutUnlock
-                    )
-                )
-                .accessibilityIdentifier("AgentApprovalsFooter")
-            }
-
-            Section {
                 Toggle("Show message content in notifications", isOn: $showLockScreenMessagePreviews)
                     .accessibilityIdentifier("LockScreenMessagePreviewsToggle")
                     .onChange(of: showLockScreenMessagePreviews) { value in
@@ -2071,15 +2122,6 @@ private struct NotificationSettingsView: View {
         .task {
             showLockScreenMessagePreviews = environment.settings.bool(
                 for: SynaraSharedConstants.lockScreenMessagePreviewsKey
-            )
-            timeSensitiveAgentApprovals = environment.settings.bool(
-                for: SynaraSharedConstants.timeSensitiveAgentApprovalsKey
-            )
-            approvalNotificationDetails = environment.settings.bool(
-                for: SynaraSharedConstants.approvalNotificationDetailsKey
-            )
-            approveOnceWithoutUnlock = environment.settings.bool(
-                for: SynaraSharedConstants.approveOnceWithoutUnlockKey
             )
             notificationStatus = await environment.notificationPermission.currentStatus()
             await pushRuleSettings.load(using: environment.matrix)
@@ -2204,8 +2246,8 @@ private struct NotificationSettingsView: View {
                 Task { await onChange(mode) }
             }
         )) {
-            Text("All").tag("all")
-            Text("Mentions").tag("mentions")
+            Text("All messages").tag("all")
+            Text("Mentions and keywords").tag("mentions")
             Text("Off").tag("mute")
         }
         .accessibilityIdentifier(identifier)
@@ -2496,7 +2538,7 @@ private struct RichLinkSettingsView: View {
                         environment.settings.set(value, for: RichLinkSettings.xEmbedsKey)
                     }
             } footer: {
-                Text("Show the post and play its video for x.com links. Your device contacts X, which can see your IP address.")
+                Text("Show X's official embed and play its video for x.com links. Your device loads the embed from X in temporary storage; X can see your IP address.")
             }
 
             Section {
@@ -2572,7 +2614,7 @@ private struct GeneralSettingsView: View {
             } header: {
                 Text("Room list")
             } footer: {
-                Text("Shows non-low-priority rooms with recent activity alongside pinned rooms without moving them out of folders.")
+                Text("Shows active rooms (excluding Low Priority) alongside pinned rooms without moving them out of folders.")
             }
 
             Section {
@@ -4225,6 +4267,10 @@ private struct PrivacyPolicySettingsView: View {
                 DataInventoryRow(
                     title: String(localized: "Notifications"),
                     detail: String(localized: "APNs device tokens and Matrix pusher registration are used only when notifications are enabled.")
+                )
+                DataInventoryRow(
+                    title: String(localized: "Voice assistant & media"),
+                    detail: String(localized: "Optional Voice assistant providers, GIF search, link previews, and third-party embeds are contacted only when configured or enabled.")
                 )
                 DataInventoryRow(
                     title: String(localized: "Diagnostics"),

@@ -1,67 +1,7 @@
-import { WritableAtom, atom } from 'jotai';
-import { produce } from 'immer';
-import {
-  atomWithLocalStorage,
-  getLocalStorageItem,
-  setLocalStorageItem,
-} from './utils/atomWithLocalStorage';
 import { OPENED_SIDEBAR_FOLDER_PREFIX } from './sessions';
+import { makePersistedSetAtom, type PersistedSetAtom } from './persistedSetAtom';
 
-const OPENED_SIDEBAR_FOLDER = OPENED_SIDEBAR_FOLDER_PREFIX;
+export type OpenedSidebarFolderAtom = PersistedSetAtom<'id'>;
 
-type OpenedSidebarFolderAction =
-  | {
-      type: 'PUT';
-      id: string;
-    }
-  | {
-      type: 'DELETE';
-      id: string;
-    };
-
-export type OpenedSidebarFolderAtom = WritableAtom<
-  Set<string>,
-  [OpenedSidebarFolderAction],
-  undefined
->;
-
-export const makeOpenedSidebarFolderAtom = (userId: string): OpenedSidebarFolderAtom => {
-  const storeKey = `${OPENED_SIDEBAR_FOLDER}${userId}`;
-
-  const baseOpenedSidebarFolderAtom = atomWithLocalStorage<Set<string>>(
-    storeKey,
-    (key) => {
-      const arrayValue = getLocalStorageItem<string[]>(key, []);
-      return new Set(arrayValue);
-    },
-    (key, value) => {
-      const arrayValue = Array.from(value);
-      setLocalStorageItem(key, arrayValue);
-    }
-  );
-
-  const openedSidebarFolderAtom = atom<Set<string>, [OpenedSidebarFolderAction], undefined>(
-    (get) => get(baseOpenedSidebarFolderAtom),
-    (get, set, action) => {
-      if (action.type === 'DELETE') {
-        set(
-          baseOpenedSidebarFolderAtom,
-          produce(get(baseOpenedSidebarFolderAtom), (draft) => {
-            draft.delete(action.id);
-          })
-        );
-        return;
-      }
-      if (action.type === 'PUT') {
-        set(
-          baseOpenedSidebarFolderAtom,
-          produce(get(baseOpenedSidebarFolderAtom), (draft) => {
-            draft.add(action.id);
-          })
-        );
-      }
-    }
-  );
-
-  return openedSidebarFolderAtom;
-};
+export const makeOpenedSidebarFolderAtom = (userId: string): OpenedSidebarFolderAtom =>
+  makePersistedSetAtom(OPENED_SIDEBAR_FOLDER_PREFIX, userId, 'id');

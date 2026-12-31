@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Box, Button, config, Icon, Icons, Line, Text } from 'folds';
+import { Icon, Icons, Box, Button, Line, Text } from '../../components/ui';
+import { config } from '../../theme';
 import type { NativeSession } from '../../native/nativeSession';
 import { useSyncState } from '../../hooks/useSyncState';
 import { ContainerColor } from '../../styles/ContainerColor.css';

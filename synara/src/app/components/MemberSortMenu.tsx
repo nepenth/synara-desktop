@@ -1,6 +1,7 @@
 import FocusTrap from './FocusTrap';
 import React from 'react';
-import { config, Icon, Icons, Menu, MenuItem, Text } from 'folds';
+import { Icon, Icons, Menu, MenuItem, Text } from './ui';
+import { config } from '../theme';
 import * as depthCss from '../styles/Depth.css';
 import { stopPropagation } from '../utils/keyboard';
 import { useMemberSortMenu } from '../hooks/useMemberSort';

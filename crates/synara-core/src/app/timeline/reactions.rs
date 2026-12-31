@@ -74,6 +74,18 @@ pub fn same_reaction_key(left: &str, right: &str) -> bool {
     left == right || fold_reaction_key(left) == fold_reaction_key(right)
 }
 
+#[cfg(feature = "full-uniffi")]
+#[uniffi::export]
+pub fn reaction_key_fold(key: String) -> String {
+    fold_reaction_key(&key).into_owned()
+}
+
+#[cfg(feature = "full-uniffi")]
+#[uniffi::export]
+pub fn reaction_key_same(left: String, right: String) -> bool {
+    same_reaction_key(&left, &right)
+}
+
 /// How strongly a spelling asks for emoji presentation: one point per
 /// U+FE0F, minus one per U+FE0E. The pill shows the highest-ranked spelling.
 fn emoji_presentation_rank(key: &str) -> isize {

@@ -8,22 +8,28 @@ diagnostics_dir="${2:-}"
 max_executable_bytes="${SYNARA_NSE_MAX_EXECUTABLE_BYTES:-25000000}"
 
 if [[ -z "$product_path" || ! -d "$product_path" ]]; then
-  echo "Usage: $0 <Synara.xcarchive|Synara.app> [diagnostics-directory]" >&2
+  echo "Usage: $0 <Synara.xcarchive|Synara.app|SynaraNotificationService.appex> [diagnostics-directory]" >&2
   exit 1
 fi
 
-if [[ "$product_path" == *.app ]]; then
+if [[ "$product_path" == *.appex ]]; then
+  appex="$product_path"
+  app_path=""
+elif [[ "$product_path" == *.app ]]; then
   app_path="$product_path"
+  appex="$app_path/PlugIns/SynaraNotificationService.appex"
 else
   app_path="$product_path/Products/Applications/Synara.app"
+  appex="$app_path/PlugIns/SynaraNotificationService.appex"
 fi
-appex="$app_path/PlugIns/SynaraNotificationService.appex"
 if [[ ! -d "$appex" ]]; then
   echo "Release archive is missing SynaraNotificationService.appex: $appex" >&2
   exit 1
 fi
 
-"$repo_root/synara-ios/scripts/check-notification-capabilities.sh" "$app_path"
+if [[ -n "$app_path" ]]; then
+  "$repo_root/synara-ios/scripts/check-notification-capabilities.sh" "$app_path"
+fi
 
 executable_name="$(plutil -extract CFBundleExecutable raw "$appex/Info.plist")"
 executable="$appex/$executable_name"

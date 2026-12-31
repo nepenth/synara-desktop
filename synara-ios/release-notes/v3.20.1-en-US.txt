@@ -1,0 +1,8 @@
+Synara 3.20.1 restores X post previews and inline video playback using X's official first-party embed in temporary storage.
+
+What to test:
+- Share or open a room containing an x.com video post and verify the preview renders and plays inline.
+- Toggle between light and dark mode and verify the X embed matches the active theme and resizes cleanly.
+- Tap a link inside an X embed and confirm it opens externally in Safari.
+- Check a deleted or unavailable X post collapses cleanly after loading/timeout.
+- Confirm Settings › Media & links › Show X posts shows the updated privacy copy and Settings › About › What's New shows 3.20.1.

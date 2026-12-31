@@ -11,7 +11,7 @@ use crate::matrix::room_directory::{
 pub async fn matrix_room_directory_protocols(
     core: State<'_, Arc<synara_core::Core>>,
 ) -> Result<NativeRoomDirectoryProtocols, MatrixAuthCommandError> {
-    crate::bridge::directory_protocols::room_directory_protocols(core.inner().as_ref()).await
+    crate::bridge::directory::room_directory_protocols(core.inner().as_ref()).await
 }
 
 /// Searches the public room directory through the sole managed Matrix SDK
@@ -30,7 +30,7 @@ pub async fn matrix_room_directory_search(
     limit: u64,
     since: Option<String>,
 ) -> Result<NativeRoomDirectorySearchResponse, MatrixAuthCommandError> {
-    crate::bridge::directory_search::room_directory_search(
+    crate::bridge::directory::room_directory_search(
         core.inner().as_ref(),
         session_generation,
         request_id,
@@ -52,7 +52,7 @@ pub async fn matrix_room_directory_cancel(
     session_generation: u64,
     request_id: u64,
 ) -> Result<NativeRoomDirectorySearchResponse, MatrixAuthCommandError> {
-    crate::bridge::directory_search::room_directory_cancel(
+    crate::bridge::directory::room_directory_cancel(
         core.inner().as_ref(),
         session_generation,
         request_id,
