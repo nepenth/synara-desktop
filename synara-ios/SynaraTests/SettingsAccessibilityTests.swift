@@ -679,6 +679,14 @@ final class DesignLanguageGuardTests: XCTestCase {
         XCTAssertTrue(settings.contains(".searchable("))
         XCTAssertTrue(settings.contains("RecoveryKeyRevealToggleButton"))
         XCTAssertFalse(settings.contains("AccountVerifyThisDeviceButton"))
+        XCTAssertTrue(settings.contains("SynaraPersonGlyph"))
+        XCTAssertTrue(settings.contains("SettingsAccountAvatarPreview"))
+
+        let placeholder = try String(
+            contentsOf: synaraRoot.appendingPathComponent("Features/PlaceholderScreen.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(placeholder.contains("SynaraPersonGlyph"))
 
         let agentSettings = try String(
             contentsOf: synaraRoot.appendingPathComponent("Features/AgentNotificationSettingsView.swift"),

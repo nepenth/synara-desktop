@@ -49,12 +49,11 @@ final class SettingsInventoryTests: XCTestCase {
             }.joined(separator: " | ")
         }
         XCTAssertEqual(layout, [
-            "account: Account [SettingsAccountUser, SettingsAccountDevice, SettingsAccountHomeserver]"
-                + " | Profile [SettingsDisplayNameField, SettingsSaveDisplayNameButton]"
-                + " | Avatar [SettingsAvatarUploadButton]"
-                + " | Contact [SettingsEmail-, SettingsEmailField, SettingsAddEmailButton, SettingsConfirmEmailButton]"
-                + " | Presence [SettingsPresenceStatus, SettingsPresenceMessage]"
-                + " | Status [SettingsUserStatusEmoji, SettingsUserStatusText, SettingsUserStatusSave, SettingsUserStatusClear]",
+            "account: Profile [SettingsAvatarUploadButton, SettingsDisplayNameField, SettingsSaveDisplayNameButton]"
+                + " | Account details [SettingsAccountUser, SettingsAccountDevice, SettingsAccountHomeserver]"
+                + " | Availability [SettingsPresenceStatus, SettingsPresenceMessage]"
+                + " | Custom status [SettingsUserStatusEmoji, SettingsUserStatusText, SettingsUserStatusSave, SettingsUserStatusClear]"
+                + " | Email addresses [SettingsEmail-, SettingsEmailField, SettingsAddEmailButton, SettingsConfirmEmailButton]",
             "general: Room list [GeneralRecentPinnedToggle, GeneralRecentPinnedDaysPicker]"
                 + " | Date & time [AppearanceHour24Toggle]",
             "appearance: Theme [AppearanceThemeRow, AppearancePreset-, AppearanceBaseColorPicker, AppearanceBaseColorReset]"

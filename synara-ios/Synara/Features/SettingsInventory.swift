@@ -196,38 +196,36 @@ enum SettingsInventory {
 
     static let pages: [SettingsInventoryPage] = [
         SettingsInventoryPage(page: .account, placement: .accountSummary, sections: [
-            Section(title: "Account", rows: [
-                Row(title: "User", identifier: "SettingsAccountUser", stores: "session: Matrix user ID"),
-                Row(title: "Device", identifier: "SettingsAccountDevice", stores: "session: device ID"),
-                Row(title: "Homeserver", identifier: "SettingsAccountHomeserver", stores: "session: homeserver"),
-            ]),
             Section(title: "Profile", rows: [
+                Row(title: "Change photo", identifier: "SettingsAvatarUploadButton",
+                    stores: "homeserver profile: avatar"),
                 Row(title: "Display name", identifier: "SettingsDisplayNameField",
                     stores: "homeserver profile: display name"),
                 Row(title: "Save display name", identifier: "SettingsSaveDisplayNameButton",
                     stores: "homeserver profile: display name"),
             ]),
-            Section(title: "Avatar", rows: [
-                Row(title: "Upload avatar", identifier: "SettingsAvatarUploadButton",
-                    stores: "homeserver profile: avatar"),
+            Section(title: "Account details", rows: [
+                Row(title: "User", identifier: "SettingsAccountUser", stores: "session: Matrix user ID"),
+                Row(title: "Device", identifier: "SettingsAccountDevice", stores: "session: device ID"),
+                Row(title: "Homeserver", identifier: "SettingsAccountHomeserver", stores: "session: homeserver"),
             ]),
-            Section(title: "Contact", rows: [
-                Row(title: "Email addresses", identifier: "SettingsEmail-", stores: "homeserver 3PIDs: remove"),
-                Row(title: "Email", identifier: "SettingsEmailField", stores: "homeserver 3PIDs"),
-                Row(title: "Add email", identifier: "SettingsAddEmailButton", stores: "homeserver 3PIDs"),
-                Row(title: "Confirm email", identifier: "SettingsConfirmEmailButton",
-                    stores: "homeserver 3PIDs (password step)"),
-            ]),
-            Section(title: "Presence", rows: [
-                Row(title: "Status", identifier: "SettingsPresenceStatus", stores: "homeserver presence"),
+            Section(title: "Availability", rows: [
+                Row(title: "Availability", identifier: "SettingsPresenceStatus", stores: "homeserver presence"),
                 Row(title: "Message", identifier: "SettingsPresenceMessage", stores: "read-only: presence message"),
             ]),
-            Section(title: "Status", rows: [
+            Section(title: "Custom status", rows: [
                 Row(title: "Emoji", identifier: "SettingsUserStatusEmoji", stores: "homeserver user status"),
-                Row(title: "What are you doing?", identifier: "SettingsUserStatusText",
+                Row(title: "Status message", identifier: "SettingsUserStatusText",
                     stores: "homeserver user status"),
                 Row(title: "Save status", identifier: "SettingsUserStatusSave", stores: "homeserver user status"),
                 Row(title: "Clear status", identifier: "SettingsUserStatusClear", stores: "homeserver user status"),
+            ]),
+            Section(title: "Email addresses", rows: [
+                Row(title: "Email addresses", identifier: "SettingsEmail-", stores: "homeserver 3PIDs: remove"),
+                Row(title: "Add an email address", identifier: "SettingsEmailField", stores: "homeserver 3PIDs"),
+                Row(title: "Add email", identifier: "SettingsAddEmailButton", stores: "homeserver 3PIDs"),
+                Row(title: "Confirm email", identifier: "SettingsConfirmEmailButton",
+                    stores: "homeserver 3PIDs (password step)"),
             ]),
         ]),
         SettingsInventoryPage(page: .general, placement: .group(.app), sections: [
