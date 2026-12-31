@@ -1,0 +1,8 @@
+Synara 3.22.1 improves iOS unread badge accuracy and stale notification cleanup, displays your profile avatar across iOS Settings and Account screens, and clarifies editable versus read-only controls in Account settings.
+
+What to test:
+- Receive a message push on iPhone, read the room on another client, and confirm the app icon badge clears promptly and stale room notifications are removed.
+- Confirm suppressed agent notifications do not inflate the unread badge count, and signing out clears the icon badge and delivered room notifications.
+- Open Settings and confirm your profile avatar appears on the account row and in the Account menu sheet.
+- Open Settings > Account and confirm the 64 pt profile avatar preview, Change photo, labeled Display name field, Account details (read-only), Availability, Custom status, and Email addresses sections.
+- Change your display name or upload a new avatar and confirm the root Settings row updates right away.

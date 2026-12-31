@@ -1,0 +1,22 @@
+{
+  "version": "3.22.1",
+  "headline": "Faster iOS badge clears and clearer Account settings",
+  "items": [
+    {
+      "text": "Unread badges on iOS clear faster and remove stale banners when you read rooms on another device.",
+      "platforms": ["ios"]
+    },
+    {
+      "text": "Settings and Account on iOS now show your profile avatar and clearer labels for display name, availability, custom status, and email.",
+      "platforms": ["ios"]
+    },
+    {
+      "text": "Signing out on iOS now clears the app icon badge and delivered room notifications.",
+      "platforms": ["ios"]
+    },
+    {
+      "text": "Maintenance release keeping desktop and iOS aligned on Synara 3.22.1.",
+      "platforms": ["desktop"]
+    }
+  ]
+}
