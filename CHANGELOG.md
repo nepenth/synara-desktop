@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## [3.22.1] - 2026-12-31
+
+- Unread badge & notification cleanup (iOS): deferred `SynaraAppIconBadgeStore` commits in the Notification Service Extension until non-suppressed delivery or deadline expiry (so suppressed `.agentPolicyFiltered` events do not inflate the badge count while explicit `aps.badge == 0` clears are preserved); cleared delivered room notifications (preserving local failed-approval notices) on background `aps.badge == 0` pushes including cold background launches before SwiftUI binding; and reset badge state and delivered room notifications on sign-out (`#1395`).
+- Push gateway contract docs: updated `docs/agent-approval-notification-proxy-spec.md` for `apns-priority: 10` (`apns-push-type: alert`) and `"content-available": 1` on `badge: 0`, scrubbed a pre-existing private path/hostname reference, and updated `synara-ios/docs/ios-push-preview-nse-handoff.md` (`#1395`).
+- Profile avatars & clearer Account settings (iOS): displayed the signed-in user's Matrix avatar via `SynaraPersonGlyph` in root Settings, Account settings (64 pt hero preview with immediate post-upload preview), and the Account menu sheet with live `.synaraOwnProfileDidUpdate` refresh; reorganized Account settings into **Profile**, **Account details**, **Availability**, **Custom status**, and **Email addresses** with labeled fields, inline feedback, and clear footers distinguishing editable settings from read-only session details (`#1396`).
+
 ## [3.22.0] - 2026-12-30
 
 - Settings reorganization into **AI & Agents** and **Voice assistant** (desktop & iOS): unified Settings into five matching groups (`App`, `Chat`, `Account`, `AI & Agents`, `Advanced`); added a dedicated **Agents** page consolidating agent accounts, approval alerts, and progressive message notification filters (disabled until an agent account is added); renamed **Voice** to **Voice assistant** with four matching sections (`Provider & connection`, `Direct conversation`, `Voice & microphone`, `Room assistant`), a 3-way `OpenAI` / `Gemini Live` / `Custom` provider preset, instant-apply voice/microphone/room toggles on desktop, and a direct link to manage agent accounts (`#1391`).
